@@ -265,7 +265,7 @@ def test_a_new_plot_is_a_bar_chart_with_no_aesthetic_until_it_is_given_and_the_c
     before = _problems(demo)
     _apply(demo, rb.new_plot(_raw(demo), "T1:FastP", "bare", "Quality Control"))
     plot = _plot(_raw(demo), "bare")
-    assert plot == {"ui_label": "Plot of FastP", "target_dataset": "FastP", "mapping": {}, "layers": [{"name": "geom_bar"}]}
+    assert plot == {"ui_label": "Plot of FastP", "target_dataset": "FastP", "mapping": {}, "layers": [{"name": "plotnine_geom_bar"}]}
     new = _problems(demo) - before
     assert new and all(path.startswith("analysis_groups.Quality Control.plots.bare") for (_, _, path) in new)
 

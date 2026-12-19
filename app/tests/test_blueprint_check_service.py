@@ -212,7 +212,7 @@ def _recipe():
     return {"id": "r", "data_engine": "polars", "plot_engine": "plotnine", "info": {"ui_label": "R"},
             "data_schemas": {"Summary": {"input_fields": {"a": {"type": "String"}}, "tier1": {"steps": [{"action": "x"}, {"action": "y"}, {"action": "z", "column": "a"}]}}},
             "joins": {"j": {"ingredients": [{"dataset_id": "Summary"}, {"dataset_id": "Nope"}], "tier1": {"steps": []}}},
-            "analysis_groups": {"g": {"plots": {"p": {"target_dataset": "j", "layers": [{"name": "geom_point"}], "tier3": {"steps": []}}}}}}
+            "analysis_groups": {"g": {"plots": {"p": {"target_dataset": "j", "layers": [{"name": "plotnine_geom_point"}], "tier3": {"steps": []}}}}}}
 
 
 @pytest.mark.parametrize("path, element, node_path, field, item, missing", [

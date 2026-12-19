@@ -47,7 +47,7 @@ def _data_analysis_recipe_text(version: int) -> str:
         f"id: my_pipeline\nversion: {version}\n"
         "analysis_groups:\n  g:\n    label: G\n    plots:\n      p:\n        label: P\n"
         "        spec:\n          target_dataset: C\n          mapping: {x: a}\n"
-        "          layers:\n            - name: geom_bar\n"
+        "          layers:\n            - name: plotnine_geom_bar\n"
     )
 
 
@@ -93,7 +93,7 @@ def test_data_analysis_recipe_sha256_covers_included_files(tmp_path):
     p.write_text(
         "id: x\nanalysis_groups:\n  g:\n    label: !include 'frag.yaml'\n    plots:\n      p:\n"
         "        label: P\n        spec:\n          target_dataset: C\n          mapping: {x: a}\n"
-        "          layers:\n            - name: geom_bar\n")
+        "          layers:\n            - name: plotnine_geom_bar\n")
     h1 = SessionManager.compute_data_analysis_recipe_sha256(p)
     inc.write_text("label: H\n")
     assert SessionManager.compute_data_analysis_recipe_sha256(p) != h1

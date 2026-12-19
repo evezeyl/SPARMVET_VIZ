@@ -53,7 +53,7 @@ def _fresh_cache():
 
 def staged_recipe() -> dict:
     raw = recipe()
-    raw["analysis_groups"]["g"]["plots"]["pa"] = {"target_dataset": "A", "mapping": {"x": "group"}, "layers": [{"name": "geom_bar", "params": {}}],
+    raw["analysis_groups"]["g"]["plots"]["pa"] = {"target_dataset": "A", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}],
                                                   "tier3": {"steps": [FILTER_A]}}
     return raw
 

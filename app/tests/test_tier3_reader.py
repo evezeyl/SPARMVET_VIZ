@@ -111,7 +111,7 @@ joins:
         target_dataset: C
         mapping: {{x: sample_id}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 {tier3_text}      p_plain:
         ui_label: Plain
@@ -119,7 +119,7 @@ joins:
         target_dataset: C
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
         clear_data_analysis_recipe_cache()

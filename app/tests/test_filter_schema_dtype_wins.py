@@ -19,7 +19,7 @@ def table(row):
 
 
 def plot(row):
-    recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}], "filters": [row]}}}
+    recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "plotnine_geom_col", "params": {}}], "filters": [row]}}}
     return VizFactory().render(FRAME.lazy(), recipe, "p").data["s"].to_list()
 
 

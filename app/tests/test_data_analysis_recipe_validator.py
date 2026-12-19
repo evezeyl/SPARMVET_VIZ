@@ -189,7 +189,7 @@ def _plot_spec(recipe):
 
 def test_a_wrong_layer_parameter_is_refused_with_ps04(tmp_path):
     def change(recipe):
-        _plot_spec(recipe)["layers"] = [{"name": "geom_point", "params": {"colr": "red"}}]
+        _plot_spec(recipe)["layers"] = [{"name": "plotnine_geom_point", "params": {"colr": "red"}}]
     problems = _problems(tmp_path, change)
     assert len(problems) == 1 and "PS04" in str(problems[0]) and "colr" in problems[0].problem
 

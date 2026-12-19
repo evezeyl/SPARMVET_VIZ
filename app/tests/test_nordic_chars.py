@@ -85,7 +85,7 @@ class NordicWorld(World):
         super().write_data_analysis_recipe(**kw)
         entry = self.data_analysis_recipes_dir / "tiny.yaml"
         text = entry.read_text(encoding="utf-8").replace("      group: {original_name: group,", "      " + COL + ": {original_name: " + COL + ",").replace("mapping: {x: group}", "mapping: {x: " + COL + "}")
-        text = text.replace("params: {}", "params: {}\n          - name: labs\n            params: {title: " + json.dumps(TITLE, ensure_ascii=False) + "}", 1)
+        text = text.replace("params: {}", "params: {}\n          - name: plotnine_labs\n            params: {title: " + json.dumps(TITLE, ensure_ascii=False) + "}", 1)
         entry.write_text(text, encoding="utf-8")
         bump(entry)
 

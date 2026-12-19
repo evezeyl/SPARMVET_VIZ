@@ -622,7 +622,7 @@ def test_vizfactory_does_not_skip_a_filter_on_a_missing_column():
     from viz_factory import VizFactory
 
     frame = pl.LazyFrame({"x": [1, 2, 3, 4], "y": [1.0, 2.0, 3.0, 4.0]})
-    spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_point", "params": {}}],
+    spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_point", "params": {}}],
             "filters": [{"column": "n50", "op": "ge", "value": 3}]}
     with pytest.raises(VisualizationError, match=r"Plot 'p'.*'n50'.*Fix:"):
         VizFactory().render(frame, {"plots": {"p": spec}, "plot_defaults": {}}, "p")

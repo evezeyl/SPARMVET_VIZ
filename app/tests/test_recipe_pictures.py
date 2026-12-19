@@ -39,9 +39,9 @@ PLOT = """      {name}:
         theme: {theme}
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
-          - name: labs
+          - name: plotnine_labs
             params: {{title: {title}}}
 """
 

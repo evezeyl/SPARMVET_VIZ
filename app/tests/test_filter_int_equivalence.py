@@ -30,7 +30,7 @@ def by_engine(rows):
 
 
 def by_plot(rows):
-    recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "i"}, "layers": [{"name": "geom_col", "params": {}}],
+    recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "i"}, "layers": [{"name": "plotnine_geom_col", "params": {}}],
                               "filters": rows}}}
     return VizFactory().render(FRAME.lazy(), recipe, "p").data["s"].to_list()
 

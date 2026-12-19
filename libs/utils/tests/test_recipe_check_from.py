@@ -22,7 +22,7 @@ CATALOGS = {
                                    "how": {"widget": "enum", "options": ["left", "inner"], "required": True},
                                    "on": {"widget": "string", "required": False}}},
     },
-    "components": {"geom_col"}, "component_arguments": {"geom_col": None}, "themes": set(), "old_action_names": {},
+    "components": {"plotnine_geom_col"}, "component_arguments": {"plotnine_geom_col": None}, "themes": set(), "old_action_names": {},
 }
 
 
@@ -39,7 +39,7 @@ def place(label: str, **extra) -> dict:
 
 
 def plot(source: str) -> dict:
-    return {"ui_label": "P", "description": "Drawn.", "from": source, "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}
+    return {"ui_label": "P", "description": "Drawn.", "from": source, "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}
 
 
 def recipe(**plots) -> dict:

@@ -109,7 +109,7 @@ def test_a_stored_decimal_threshold_gives_the_same_rows_in_home_plot_and_recipe_
     lf = pl.LazyFrame({"i": [88, 90, 91], "s": ["a", "b", "c"]})
     rows = [{"column": "i", "op": "ge", "value": "90.5", "dtype": "Int64"}]
     home = _apply_filter_rows(lf, rows).collect()["s"].to_list()
-    plot = VizFactory().render(lf, {"plots": {"p": {"mapping": {"x": "s", "y": "i"}, "layers": [{"name": "geom_col", "params": {}}],
+    plot = VizFactory().render(lf, {"plots": {"p": {"mapping": {"x": "s", "y": "i"}, "layers": [{"name": "plotnine_geom_col", "params": {}}],
                                                     "filters": rows}}}, "p").data["s"].to_list()
     node = {"node_type": "filter_row", "params": dict(rows[0]), "reason": "r", "id": "n1"}
     step = translate_t3_node(node)

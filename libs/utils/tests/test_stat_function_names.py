@@ -152,10 +152,10 @@ def test_the_message_for_an_unknown_module_lists_the_modules():
 
 def test_the_plot_check_shows_the_one_blocked_message_whatever_the_text():
     from utils.plot_text_check import STAT_FUNCTION_TEXT_BLOCKED, STAT_FUNCTION_TEXT_SUGGESTION
-    [(key, what, suggestion)] = layer_text_problems("stat_function", {"fun": "lambda x: math.arcsin(x)"})
+    [(key, what, suggestion)] = layer_text_problems("modif_stat_function", {"fun": "lambda x: math.arcsin(x)"})
     assert (key, what, suggestion) == ("fun", STAT_FUNCTION_TEXT_BLOCKED, STAT_FUNCTION_TEXT_SUGGESTION)
 
 
 def test_old_generic_refusals_still_show_a_fix():
-    [(_, _, suggestion)] = layer_text_problems("stat_function", {"fun": "lambda x: x ** 1000000"})
+    [(_, _, suggestion)] = layer_text_problems("modif_stat_function", {"fun": "lambda x: x ** 1000000"})
     assert suggestion.startswith("Suggestion: ") and "Suggestion: Suggestion" not in suggestion

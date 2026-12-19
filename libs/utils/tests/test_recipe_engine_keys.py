@@ -28,9 +28,9 @@ ACTIONS = {
         "how": {"widget": "enum", "options": ["left", "inner"], "required": True},
         "on": {"widget": "string", "required": False}}},
 }
-CATALOGS = {"actions": ACTIONS, "components": {"geom_col", "geom_point", "theme_bw"},
-            "component_arguments": {"geom_col": {"fill"}, "geom_point": None, "theme_bw": None},
-            "themes": {"theme_bw"}}
+CATALOGS = {"actions": ACTIONS, "components": {"plotnine_geom_col", "plotnine_geom_point", "modif_theme_bw"},
+            "component_arguments": {"plotnine_geom_col": {"fill"}, "plotnine_geom_point": None, "modif_theme_bw": None},
+            "themes": {"modif_theme_bw"}}
 FILTER = {"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}
 
 
@@ -56,7 +56,7 @@ def valid():
                          "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}},
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
             "p": {"ui_label": "P", "description": "Drawn.", "from": "AB", "mapping": {"x": "id", "y": "v"},
-                  "layers": [{"name": "geom_col"}]}}}},
+                  "layers": [{"name": "plotnine_geom_col"}]}}}},
     }
 
 
@@ -238,7 +238,7 @@ def test_a_data_engine_is_not_a_plot_engine():
 # -- the engine of a step or a component (the registry field, D-0238) -------------------------------------------------------------
 
 ENGINE_OF = {"action_engines": {"polars_filter_demo": "python-polars", "polars_join": "python-polars"},
-             "component_engines": {"geom_col": "python-plotnine", "geom_point": "python-plotnine", "theme_bw": "python-plotnine"}}
+             "component_engines": {"plotnine_geom_col": "python-plotnine", "plotnine_geom_point": "python-plotnine", "modif_theme_bw": "python-plotnine"}}
 
 
 def test_without_engine_information_the_check_says_so_in_its_coverage():
@@ -272,7 +272,7 @@ def test_the_engine_of_a_tier_is_its_own_value_else_the_recipes():
 
 
 def test_a_layer_of_another_plot_engine_is_refused_and_the_plot_engine_of_the_entry_decides():
-    engines = {**ENGINE_OF, "component_engines": {**ENGINE_OF["component_engines"], "geom_col": "python-other"}}
+    engines = {**ENGINE_OF, "component_engines": {**ENGINE_OF["component_engines"], "plotnine_geom_col": "python-other"}}
     catalogs = {**CATALOGS, **engines}
     raw = mutated(lambda r: None)
     problems = found(raw, "EN02", catalogs=catalogs)
@@ -381,7 +381,7 @@ def many_steps(raw):
     """Several steps and layers under the blocks, so that one EN02 per step would show."""
     raw["data_schemas"]["A"]["tier1"]["steps"] = [FILTER, FILTER, FILTER]
     raw["data_schemas"]["B"]["tier1"]["steps"] = [FILTER, FILTER]
-    raw["analysis_groups"]["g"]["plots"]["p"]["layers"] = [{"name": "geom_col"}, {"name": "geom_point"}, {"name": "theme_bw"}]
+    raw["analysis_groups"]["g"]["plots"]["p"]["layers"] = [{"name": "plotnine_geom_col"}, {"name": "plotnine_geom_point"}, {"name": "modif_theme_bw"}]
 
 
 def counts(raw):
@@ -407,7 +407,7 @@ def test_an_unknown_engine_on_a_plot_gives_one_t06_and_no_en02_for_its_layers():
 def test_a_known_engine_and_steps_of_another_library_still_give_one_en02_per_step_and_layer():
     # the real case: python-polars is an engine of the app, the steps belong to another library; the plot likewise
     engines = {"action_engines": {"polars_filter_demo": "python-other", "polars_join": "python-polars"},
-               "component_engines": {"geom_col": "python-other", "geom_point": "python-other", "theme_bw": "python-plotnine"}}
+               "component_engines": {"plotnine_geom_col": "python-other", "plotnine_geom_point": "python-other", "modif_theme_bw": "python-plotnine"}}
     raw = mutated(many_steps)
     problems = check(raw, catalogs={**CATALOGS, **engines}).problems
     assert len([p for p in problems if p.code == "EN02"]) == 5 + 2, "three steps of A, two of B, and the two layers of the other library"

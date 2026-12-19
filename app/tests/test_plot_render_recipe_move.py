@@ -45,8 +45,8 @@ def test_every_plot_dictionary_equals_the_one_recorded_before_the_move():
 
 
 def test_the_dictionary_is_a_copy_of_the_entry_and_carries_defaults_and_engine():
-    spec = {"layers": [{"name": "geom_bar"}]}
+    spec = {"layers": [{"name": "plotnine_geom_bar"}]}
     recipe = plot_render_recipe({"plot_engine": "python-plotnine", "plot_defaults": {"palette": "x"}}, "p", spec)
     assert recipe["plot_defaults"] == {"palette": "x"} and recipe["plot_engine"] == "python-plotnine"
     recipe["plots"]["p"]["layers"].append(1)
-    assert spec == {"layers": [{"name": "geom_bar"}]}, "the entry is copied, never shared"
+    assert spec == {"layers": [{"name": "plotnine_geom_bar"}]}, "the entry is copied, never shared"

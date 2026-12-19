@@ -30,9 +30,9 @@ ACTIONS = {
 }
 CATALOGS = {
     "actions": ACTIONS,
-    "components": {"geom_col", "geom_point", "theme_bw"},
-    "component_arguments": {"geom_col": {"fill", "color"}, "geom_point": None, "theme_bw": None},
-    "themes": {"theme_bw", "theme_light"},
+    "components": {"plotnine_geom_col", "plotnine_geom_point", "modif_theme_bw"},
+    "component_arguments": {"plotnine_geom_col": {"fill", "color"}, "plotnine_geom_point": None, "modif_theme_bw": None},
+    "themes": {"modif_theme_bw", "modif_theme_light"},
     "old_action_names": {"filter_range": "polars_filter_demo"},
 }
 
@@ -70,7 +70,7 @@ def valid():
         "analysis_groups": {
             "g": {"ui_label": "G", "description": "Question.", "plots": {
                 "p": {"ui_label": "P", "description": "Drawn.",
-                      "from": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}}}
+                      "from": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}}}
         },
     }
 
@@ -243,22 +243,22 @@ CASES = [
     ("F01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].pop("from"), "run"),
     ("F02", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="AB"), "run"),
     ("PS03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].pop("layers"), "run"),
-    ("PS03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(layers=[{"name": "theme_bw"}]), "run"),
+    ("PS03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(layers=[{"name": "modif_theme_bw"}]), "run"),
     ("PS04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"params": {}}), "run"),
     ("PS04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": "geom_colum"}), "run"),
     ("PS04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(params={"colour_": 1}), "run"),
     ("PS05", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(theme="theme_nope"), "run"),
     ("PS06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append(
-        {"name": "geom_smooth", "params": {"method": "lm", "formula": "y ~ I(__import__('os').getcwd())"}}), "run"),
+        {"name": "plotnine_geom_smooth", "params": {"method": "lm", "formula": "y ~ I(__import__('os').getcwd())"}}), "run"),
     ("PS06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append(
-        {"name": "stat_smooth", "params": {"formula": "y ~ np.load('/etc/passwd')"}}), "run"),
+        {"name": "plotnine_stat_smooth", "params": {"formula": "y ~ np.load('/etc/passwd')"}}), "run"),
     ("PS06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append(
-        {"name": "facet_wrap", "params": {"facets": "__import__('os').getcwd()"}}), "run"),
+        {"name": "plotnine_facet_wrap", "params": {"facets": "__import__('os').getcwd()"}}), "run"),
     ("PS06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append(
-        {"name": "facet_grid", "params": {"rows": "g", "cols": ["h", "len(open('/x').read())"]}}), "run"),
+        {"name": "modif_facet_grid", "params": {"rows": "g", "cols": ["h", "len(open('/x').read())"]}}), "run"),
     ("PS06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["mapping"].update(facet_by="f(a + b)"), "run"),
     ("PS06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append(
-        {"name": "stat_function", "params": {"fun": "__import__('os').getcwd()"}}), "run"),
+        {"name": "modif_stat_function", "params": {"fun": "__import__('os').getcwd()"}}), "run"),
     ("PD01", "E", lambda r: r.update(plot_defaults={"height": 3}), "run"),
     ("PD02", "E", lambda r: r.update(plot_defaults={"default_font_family": "Liberation Sans"}), "run"),
     ("PD02", "E", lambda r: r.update(plot_defaults={"facet_panel_spacing": 0.1}), "run"),
@@ -579,7 +579,7 @@ def test_an_unknown_profile_is_a_programming_error():
 
 # -- what a plot component is to plotnine, shown with a wrong argument (ADR-106 V1) ----------------
 
-KINDS = {"geom_col": "exact", "geom_point": "modified", "theme_bw": "own"}
+KINDS = {"plotnine_geom_col": "exact", "plotnine_geom_point": "modified", "modif_theme_bw": "own"}
 
 
 def _wrong_argument_message(component, kinds):
@@ -593,21 +593,21 @@ def _wrong_argument_message(component, kinds):
 
 
 def test_a_wrong_argument_says_what_the_component_is_to_plotnine():
-    assert "exactly plotnine's geom_col" in _wrong_argument_message("geom_col", KINDS)
-    assert "changes plotnine's geom_point" in _wrong_argument_message("geom_point", KINDS)
-    assert "is not in plotnine" in _wrong_argument_message("theme_bw", KINDS)
+    assert "exactly plotnine's geom_col" in _wrong_argument_message("plotnine_geom_col", KINDS)
+    assert "changes plotnine's geom_point" in _wrong_argument_message("plotnine_geom_point", KINDS)
+    assert "is not in plotnine" in _wrong_argument_message("modif_theme_bw", KINDS)
 
 
 def test_without_the_kinds_the_message_is_as_before():
-    message = _wrong_argument_message("geom_col", None)
-    assert message == "colr_ is not an argument of geom_col"
+    message = _wrong_argument_message("plotnine_geom_col", None)
+    assert message == "colr_ is not an argument of plotnine_geom_col"
 
 
 # -- random_state: accepted on a random layer and only on a random layer (SEED-HOLDS-1) --------------------------------
 
-RANDOM_CATALOGS = {**CATALOGS, "components": CATALOGS["components"] | {"geom_sina", "geom_pointrange", "geom_bar"},
-                   "component_arguments": {**CATALOGS["component_arguments"], "geom_point": {"position", "alpha", "stat"}, "geom_sina": {"random_state", "scale"},
-                                           "geom_pointrange": {"stat", "fun_data", "color"}, "geom_bar": {"fill", "stat"}}}
+RANDOM_CATALOGS = {**CATALOGS, "components": CATALOGS["components"] | {"modif_geom_sina", "plotnine_geom_pointrange", "plotnine_geom_bar"},
+                   "component_arguments": {**CATALOGS["component_arguments"], "plotnine_geom_point": {"position", "alpha", "stat"}, "modif_geom_sina": {"random_state", "scale"},
+                                           "plotnine_geom_pointrange": {"stat", "fun_data", "color"}, "plotnine_geom_bar": {"fill", "stat"}}}
 
 
 def _seed_problems(name, params):
@@ -618,29 +618,29 @@ def _seed_problems(name, params):
 
 
 @pytest.mark.parametrize("name, params", [
-    ("geom_sina", {"random_state": 0}),
-    ("geom_point", {"position": "jitter", "random_state": 0}),
-    ("geom_point", {"position": "jitterdodge", "random_state": 3}),
-    ("geom_pointrange", {"stat": "summary", "fun_data": "mean_cl_boot", "random_state": 0}),
-    ("geom_pointrange", {"stat": "summary", "random_state": 0}),
-    ("geom_point", {"stat": "sina", "random_state": 0}),
-    ("geom_bar", {"stat": "sina", "random_state": 0}),
-    ("geom_point", {"position": "position_jitter", "random_state": 0}),
-    ("geom_point", {"position": "position_jitterdodge", "random_state": 0}),
-    ("geom_point", {"stat": "stat_sina", "random_state": 0}),
-    ("geom_pointrange", {"stat": "stat_summary", "random_state": 0}),
+    ("modif_geom_sina", {"random_state": 0}),
+    ("plotnine_geom_point", {"position": "jitter", "random_state": 0}),
+    ("plotnine_geom_point", {"position": "jitterdodge", "random_state": 3}),
+    ("plotnine_geom_pointrange", {"stat": "summary", "fun_data": "mean_cl_boot", "random_state": 0}),
+    ("plotnine_geom_pointrange", {"stat": "summary", "random_state": 0}),
+    ("plotnine_geom_point", {"stat": "sina", "random_state": 0}),
+    ("plotnine_geom_bar", {"stat": "sina", "random_state": 0}),
+    ("plotnine_geom_point", {"position": "position_jitter", "random_state": 0}),
+    ("plotnine_geom_point", {"position": "position_jitterdodge", "random_state": 0}),
+    ("plotnine_geom_point", {"stat": "stat_sina", "random_state": 0}),
+    ("plotnine_geom_pointrange", {"stat": "stat_summary", "random_state": 0}),
 ])
 def test_a_seed_is_accepted_on_a_random_layer(name, params):
     assert _seed_problems(name, params) == []
 
 
 @pytest.mark.parametrize("name, params", [
-    ("geom_point", {"random_state": 0}),
-    ("geom_point", {"position": "dodge", "random_state": 0}),
-    ("geom_bar", {"random_state": 0}),
-    ("geom_pointrange", {"random_state": 0}),
-    ("geom_pointrange", {"stat": "summary", "fun_data": "mean_se", "random_state": 0}),
-    ("geom_point", {"position": "position_dodge", "random_state": 0}),
+    ("plotnine_geom_point", {"random_state": 0}),
+    ("plotnine_geom_point", {"position": "dodge", "random_state": 0}),
+    ("plotnine_geom_bar", {"random_state": 0}),
+    ("plotnine_geom_pointrange", {"random_state": 0}),
+    ("plotnine_geom_pointrange", {"stat": "summary", "fun_data": "mean_se", "random_state": 0}),
+    ("plotnine_geom_point", {"position": "position_dodge", "random_state": 0}),
 ])
 def test_a_seed_is_refused_on_a_layer_that_is_not_random(name, params):
     assert len(_seed_problems(name, params)) == 1
@@ -648,9 +648,9 @@ def test_a_seed_is_refused_on_a_layer_that_is_not_random(name, params):
 
 @pytest.mark.parametrize("written", [None, "random", " RANDOM ", "abc", "1.5", 2.5, True])
 @pytest.mark.parametrize("name, params", [
-    ("geom_sina", {}),
-    ("geom_point", {"position": "jitter"}),
-    ("geom_pointrange", {"stat": "summary", "fun_data": "mean_cl_boot"}),
+    ("modif_geom_sina", {}),
+    ("plotnine_geom_point", {"position": "jitter"}),
+    ("plotnine_geom_pointrange", {"stat": "summary", "fun_data": "mean_cl_boot"}),
 ])
 def test_null_or_random_as_a_seed_is_refused_with_the_fix(name, params, written):
     """PROVISIONAL (S1): a seed is a number; the checker names the fix."""
@@ -664,7 +664,7 @@ def test_null_or_random_as_a_seed_is_refused_with_the_fix(name, params, written)
 @pytest.mark.parametrize("written", [0, 7, "5"])
 def test_a_number_as_a_seed_is_not_refused_by_s1(written):
     def put(r):
-        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name="geom_sina", params={"random_state": written})
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name="modif_geom_sina", params={"random_state": written})
     result = check(mutated(put), catalogs=RANDOM_CATALOGS, file_stem="r")
     assert not [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
 
@@ -690,7 +690,7 @@ def test_the_recipe_seed_is_a_whole_number(value):
 
 # -- PS06: a text of a layer that plotnine evaluates as Python (PLOT-TEXT-RUNS-CODE-1) --------------------------------------
 
-def _layer_problems(params, name="geom_smooth", catalogs=CATALOGS):
+def _layer_problems(params, name="plotnine_geom_smooth", catalogs=CATALOGS):
     def put(r):
         r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
     return [p for p in check(mutated(put), catalogs=catalogs, file_stem="r").problems if p.code == "PS06"]
@@ -699,7 +699,7 @@ def _layer_problems(params, name="geom_smooth", catalogs=CATALOGS):
 def test_ps06_is_found_without_any_catalogue_and_names_the_layer_and_the_text():
     def put(r):
         r["analysis_groups"]["g"]["plots"]["p"]["layers"].append(
-            {"name": "geom_smooth", "params": {"formula": "y ~ I(eval(x))"}})
+            {"name": "plotnine_geom_smooth", "params": {"formula": "y ~ I(eval(x))"}})
     found = [p for p in check_recipe(mutated(put)).problems if p.code == "PS06"]
     assert len(found) == 1
     assert found[0].path.endswith("layers[2].params.formula")
@@ -708,13 +708,13 @@ def test_ps06_is_found_without_any_catalogue_and_names_the_layer_and_the_text():
 
 
 @pytest.mark.parametrize("name, params", [
-    ("geom_smooth", {"method": "lm", "formula": "y ~ x + I(x**2)"}),
-    ("geom_smooth", {"method": "lm", "formula": "y ~ np.log(x)"}),
-    ("stat_smooth", {"formula": "y ~ bs(x, df=4)"}),
-    ("facet_wrap", {"facets": "~ metric"}),
-    ("facet_wrap", {"facets": "country"}),
-    ("facet_grid", {"facets": "row_group ~ col_group"}),
-    ("facet_grid", {"rows": "a", "cols": "b"}),
+    ("plotnine_geom_smooth", {"method": "lm", "formula": "y ~ x + I(x**2)"}),
+    ("plotnine_geom_smooth", {"method": "lm", "formula": "y ~ np.log(x)"}),
+    ("plotnine_stat_smooth", {"formula": "y ~ bs(x, df=4)"}),
+    ("plotnine_facet_wrap", {"facets": "~ metric"}),
+    ("plotnine_facet_wrap", {"facets": "country"}),
+    ("modif_facet_grid", {"facets": "row_group ~ col_group"}),
+    ("modif_facet_grid", {"rows": "a", "cols": "b"}),
 ])
 def test_ps06_leaves_what_a_scientist_writes_alone(name, params):
     assert _layer_problems(params, name) == []
@@ -722,7 +722,7 @@ def test_ps06_leaves_what_a_scientist_writes_alone(name, params):
 
 def test_ps06_refuses_a_function_text_of_stat_function_with_the_message_when_the_recipe_is_checked():
     from utils.plot_text_check import STAT_FUNCTION_TEXT_BLOCKED
-    found = _layer_problems({"fun": "lambda x: x ** 2"}, "stat_function")
+    found = _layer_problems({"fun": "lambda x: x ** 2"}, "modif_stat_function")
     assert len(found) == 1 and STAT_FUNCTION_TEXT_BLOCKED in found[0].message
 
 
@@ -752,21 +752,21 @@ def _with_defaults_layers(layers):
 def test_defaults_layers_unknown_component_is_reported():
     result = check(_with_defaults_layers([{"name": "theme_bww"}]), file_stem="r")
     found = [p for p in result.problems if p.code == "PS04" and p.path.startswith("plot_defaults.layers[1]")]
-    assert found and "theme_bww" in found[0].message and "theme_bw" in found[0].fix
+    assert found and "theme_bww" in found[0].message and "modif_theme_bw" in found[0].fix
 
 
 def test_defaults_layers_unknown_argument_is_reported():
-    result = check(_with_defaults_layers([{"name": "geom_col", "params": {"colr_": 1}}]), file_stem="r")
+    result = check(_with_defaults_layers([{"name": "plotnine_geom_col", "params": {"colr_": 1}}]), file_stem="r")
     assert [p for p in result.problems if p.code == "PS04" and "colr_" in p.message and p.path.startswith("plot_defaults.layers")]
 
 
 def test_defaults_layers_valid_block_is_accepted_and_needs_no_geom():
-    result = check(_with_defaults_layers([{"name": "theme_bw"}]), file_stem="r")
+    result = check(_with_defaults_layers([{"name": "modif_theme_bw"}]), file_stem="r")
     assert result.problems == []
 
 
 def test_defaults_layers_that_is_not_a_list_is_reported():
-    result = check(_with_defaults_layers({"name": "theme_bw"}), file_stem="r")
+    result = check(_with_defaults_layers({"name": "modif_theme_bw"}), file_stem="r")
     assert [p for p in result.problems if p.path == "plot_defaults.layers"]
 
 

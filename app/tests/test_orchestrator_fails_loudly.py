@@ -119,7 +119,7 @@ analysis_groups:
         target_dataset: C
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
     list_data(entry, base=world.data_dir)      # W5 (D-0967): the files are listed in the example-data file

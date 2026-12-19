@@ -64,7 +64,7 @@ analysis_groups:
         target_dataset: C
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
         tier3:
           steps:

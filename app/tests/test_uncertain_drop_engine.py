@@ -70,7 +70,7 @@ def with_columns(**formulas):
 
 
 def plot(target, x="sample_id", tier3=None):
-    return {"target_dataset": target, "mapping": {"x": x}, "layers": [{"name": "geom_bar", "params": {}}], **({"tier3": {"steps": list(tier3)}} if tier3 else {})}
+    return {"target_dataset": target, "mapping": {"x": x}, "layers": [{"name": "plotnine_geom_bar", "params": {}}], **({"tier3": {"steps": list(tier3)}} if tier3 else {})}
 
 
 def join_of(*tables, steps=()):

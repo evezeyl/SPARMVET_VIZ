@@ -91,7 +91,7 @@ joins:
         from: {plot_from}
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
         listing = self.data_analysis_recipes_dir / "tiny.data.yaml"

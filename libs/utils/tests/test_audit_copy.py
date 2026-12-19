@@ -53,8 +53,8 @@ ACTIONS = {
 }
 CATALOGS = {
     "actions": ACTIONS,
-    "components": {"geom_col", "geom_point", "theme_bw"},
-    "component_arguments": {"geom_col": {"fill", "color"}, "geom_point": None, "theme_bw": None},
+    "components": {"plotnine_geom_col", "plotnine_geom_point", "modif_theme_bw"},
+    "component_arguments": {"plotnine_geom_col": {"fill", "color"}, "plotnine_geom_point": None, "modif_theme_bw": None},
     "themes": {"theme_bw", "theme_light"},
     "old_action_names": {},
 }
@@ -87,8 +87,8 @@ def original() -> dict:
                    "tier2": {"steps": [FILTER_W]}, "labels": {"v": "Value"}},
         },
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
-            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]},
-            "q": {"ui_label": "Q", "description": "Drawn.", "target_dataset": "A", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}}}},
+            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]},
+            "q": {"ui_label": "Q", "description": "Drawn.", "target_dataset": "A", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}}}},
     }
 
 

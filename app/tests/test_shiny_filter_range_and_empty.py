@@ -38,7 +38,7 @@ def range_app():
     schema["description"] = "One row per sample."
     # `u` declares its own missing word; the table's words stay empty (the ingestion reads the field's own list first)
     schema["input_fields"]["u"]["null_values"] = ["NA"]
-    plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "geom_bar", "params": {}}], label="Samples")
+    plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "plotnine_geom_bar", "params": {}}], label="Samples")
     plot["description"] = "Samples."
     recipe = minimal_recipe("rng", label="Rng", schemas={"t": schema}, plots={"rng_plot": plot})
     recipe["info"]["description"] = "Range line and empty text, for a browser test."

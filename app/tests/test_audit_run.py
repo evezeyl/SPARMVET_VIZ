@@ -70,7 +70,7 @@ class World(Staged):
         super().__init__(root)
 
     def write_recipe(self, **changes) -> None:
-        changes = {"analysis_groups/g/plots/pa": {"target_dataset": "A", "mapping": {"x": "group"}, "layers": [{"name": "geom_bar", "params": {}}],
+        changes = {"analysis_groups/g/plots/pa": {"target_dataset": "A", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}],
                                                   "tier3": {"steps": [DROP_GROUP]}}, **changes}
         super().write_recipe(**changes)
 

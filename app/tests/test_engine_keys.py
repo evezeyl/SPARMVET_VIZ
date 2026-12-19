@@ -41,8 +41,8 @@ def recipe() -> dict:
         "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}], "tier1": {"steps": []},
                         "tier2": {"steps": [FILTER]}}},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {
-            "pj": {"target_dataset": "J", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar", "params": {}}]},
-            "pc": {"target_dataset": "C", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar", "params": {}}]}}}},
+            "pj": {"target_dataset": "J", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]},
+            "pc": {"target_dataset": "C", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}},
     }
 
 

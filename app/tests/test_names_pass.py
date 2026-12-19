@@ -32,7 +32,7 @@ CATALOGS = {
     "actions": {"polars_join": {"params": {
         "right_ingredient": {"widget": "string", "required": True}, "how": {"widget": "enum", "options": ["left", "inner"], "required": True},
         "on": {"widget": "string", "required": False}, "left_on": {"widget": "string", "required": False}, "right_on": {"widget": "string", "required": False}}}},
-    "components": {"geom_col"}, "component_arguments": {"geom_col": {"fill", "color"}}, "themes": {"theme_bw"}, "old_action_names": {},
+    "components": {"plotnine_geom_col"}, "component_arguments": {"plotnine_geom_col": {"fill", "color"}}, "themes": {"modif_theme_bw"}, "old_action_names": {},
 }
 
 
@@ -52,7 +52,7 @@ def valid():
                          "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
                          "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}},
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
-            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}}}},
+            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}}}},
     }
 
 

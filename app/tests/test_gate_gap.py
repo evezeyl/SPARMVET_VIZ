@@ -66,7 +66,7 @@ def _break(fragment: Path):
 
 def _repair(fragment: Path):
     spec = yaml.safe_load(fragment.read_text())
-    spec["layers"] = [{"name": "geom_bar", "params": {}}]
+    spec["layers"] = [{"name": "plotnine_geom_bar", "params": {}}]
     fragment.write_text(yaml.safe_dump(spec, sort_keys=False))
 
 

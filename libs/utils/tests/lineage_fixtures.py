@@ -83,7 +83,7 @@ def join(ingredients: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional
 
 
 def plot(target: str, tier3: Optional[Sequence[dict]] = None) -> dict:
-    entry: dict = {"target_dataset": target, "mapping": {"x": "sample_id"}, "layers": [{"name": "geom_col"}]}
+    entry: dict = {"target_dataset": target, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}]}
     if tier3 is not None:
         entry["tier3"] = {"steps": list(tier3)}
     return entry

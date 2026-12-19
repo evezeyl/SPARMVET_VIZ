@@ -32,7 +32,7 @@ analysis_groups:
         description: d
         target_dataset: A
         mapping: {x: id}
-        layers: [{name: geom_col}]
+        layers: [{name: plotnine_geom_col}]
 """
 FIELDS_INLINE = "{id: {type: String, is_entity_id: true}}"
 

@@ -78,7 +78,7 @@ def _running(work: Path, with_broken: bool):
             (BROKEN, "broken plot", [CAST_NAMES], "The same plot whose tier-3 step fails on the values.")):
         if plot_id == BROKEN and not with_broken:
             continue
-        plot = minimal_plot("t", {"x": "year"}, [{"name": "geom_bar", "params": {}}], label=label, tier3=tier3)
+        plot = minimal_plot("t", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}], label=label, tier3=tier3)
         plot["description"] = text
         plots[plot_id] = plot
     recipe = minimal_recipe("t", label="T", schemas={"t": schema}, plots=plots)

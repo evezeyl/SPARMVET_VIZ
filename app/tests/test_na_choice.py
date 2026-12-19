@@ -27,7 +27,7 @@ def by_home(lf, row):
 
 
 def by_plot(lf, row):
-    return home_plot_data(lf, [row], {"mapping": {"x": "s"}, "layers": [{"name": "geom_bar", "params": {}}]})["s"].to_list()
+    return home_plot_data(lf, [row], {"mapping": {"x": "s"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]})["s"].to_list()
 
 
 def by_export(lf, row):

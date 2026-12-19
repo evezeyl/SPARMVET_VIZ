@@ -44,7 +44,7 @@ def views(f, rows):
     return {
         "table": _apply_filter_rows(f.lazy(), rows).collect()["s"].to_list(),
         "bundle": audited_lf(f.lazy(), filter_nodes(rows)).collect()["s"].to_list(),
-        "plot": home_plot_data(f.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}]})["s"].to_list(),
+        "plot": home_plot_data(f.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "plotnine_geom_col", "params": {}}]})["s"].to_list(),
         "re-run": rerun(),
     }
 
@@ -152,7 +152,7 @@ def test_a_filter_on_a_binary_column_is_a_plain_error_in_every_view():
     with pytest.raises(FilterValueError) as exc:
         _apply_filter_rows(f.lazy(), [row]).collect()
     assert "not offered" in str(exc.value)
-    recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}], "filters": [row]}}}
+    recipe = {"plots": {"p": {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "plotnine_geom_col", "params": {}}], "filters": [row]}}}
     with pytest.raises(FilterValueError) as plot:
         VizFactory().render(f.lazy(), recipe, "p")
     assert "ComputeError" not in str(plot.value) and "InvalidOperation" not in str(plot.value)

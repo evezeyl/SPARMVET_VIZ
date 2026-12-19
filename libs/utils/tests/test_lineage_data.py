@@ -51,7 +51,7 @@ def join(ingredients, steps=None, tier2=None, **extra):
 
 
 def plot(target, tier3=None, **extra):
-    entry = {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}], **extra}
+    entry = {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}], **extra}
     if tier3 is not None:
         entry["tier3"] = {"steps": list(tier3)}
     return entry

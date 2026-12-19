@@ -99,7 +99,7 @@ analysis_groups:
         target_dataset: {self.plot_target}
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """).replace("DATA/", str(self.data_dir) + "/"))
         list_data(entry, base=self.data_dir)      # W5 (D-0967): the recipe names no data file; the example-data file lists them
@@ -187,7 +187,7 @@ def test_a_recipe_with_no_such_table_gives_the_same_bundle_as_before(tmp_path, m
     text = recipe.read_text()
     # every table is plotted: one plot per table
     plots = "\n".join(f"      p_{t}:\n        ui_label: {t}\n        target_dataset: {t}\n        mapping: {{x: {c}}}\n        layers:\n"
-                      "          - name: geom_bar\n            params: {}"
+                      "          - name: plotnine_geom_bar\n            params: {}"
                       for t, c in {"T": "group", "U": "weight", "V": "color", "C": "group", "D": "color"}.items())
     recipe.write_text(text[:text.index("      p:\n")] + plots + "\n")
     bump(recipe)

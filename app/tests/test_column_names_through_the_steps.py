@@ -66,7 +66,7 @@ def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
         f"    tier1: {{steps: {json.dumps(list(join_t1))}}}", f"    tier2: {{steps: {json.dumps(list(join_t2))}}}",
         "analysis_groups:", "  g:", "    ui_label: G", "    plots:", "      p:", "        ui_label: P",
         "        target_dataset: C", "        mapping: {x: group}", "        layers:",
-        "          - name: geom_bar", "            params: {}",
+        "          - name: plotnine_geom_bar", "            params: {}",
     ]
     (recipes / "p.yaml").write_text("\n".join(lines) + "\n")
     (recipes / "p.data.yaml").write_text("recipe_id: p\ntables:\n  S: {path: ../data/S.tsv}\n  M: {path: ../data/M.tsv}\n")      # W5: the files are named here (D-1022)

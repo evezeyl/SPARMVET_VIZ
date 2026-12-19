@@ -46,7 +46,7 @@ def bundle(rows):
 
 
 def plot(rows):
-    return home_plot_data(FRAME.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}]})["s"].to_list()
+    return home_plot_data(FRAME.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "plotnine_geom_col", "params": {}}]})["s"].to_list()
 
 
 def rerun(rows):

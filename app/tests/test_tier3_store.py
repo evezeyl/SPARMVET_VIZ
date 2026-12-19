@@ -84,14 +84,14 @@ joins:
         from: {"c3" if t2 and t3 else ("c2" if t2 else "C")}
         mapping: {{x: sample_id}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
       p_plain:
         ui_label: Plain
         from: {"c2" if t2 else "C"}
         mapping: {{x: sample_id}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
         clear_data_analysis_recipe_cache()

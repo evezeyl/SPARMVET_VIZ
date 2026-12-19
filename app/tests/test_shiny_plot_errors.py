@@ -71,9 +71,9 @@ def staged_app():
                             entity_key="sample_id", label='table')
     schema["description"] = "One row per sample."
     plots = {
-        GOOD_A: minimal_plot("table", {"x": "group"}, [{"name": "geom_bar", "params": {}}], label=LABELS[GOOD_A]),
-        BAD: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "geom_col", "params": {}}, {"name": "scale_y_log10", "params": {}}], label=LABELS[BAD]),
-        GOOD_B: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "geom_col", "params": {}}], label=LABELS[GOOD_B]),
+        GOOD_A: minimal_plot("table", {"x": "group"}, [{"name": "plotnine_geom_bar", "params": {}}], label=LABELS[GOOD_A]),
+        BAD: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "plotnine_geom_col", "params": {}}, {"name": "plotnine_scale_y_log10", "params": {}}], label=LABELS[BAD]),
+        GOOD_B: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "plotnine_geom_col", "params": {}}], label=LABELS[GOOD_B]),
     }
     for plot in plots.values():
         plot["description"] = "A plot of the staged table."
@@ -217,7 +217,7 @@ def test_the_alerts_panel_holds_one_entry_however_often_the_plot_is_drawn(page: 
         _show_plot(page, BAD)
     found = _mentions_the_bad_plot(_alerts(page))
     assert len(found) == 1, found
-    assert "layer 2 (scale_y_log10)" in found[0] and "Fix:" in found[0], found
+    assert "layer 2 (plotnine_scale_y_log10)" in found[0] and "Fix:" in found[0], found
     assert "No current reactive context" not in _server_log()
 
 

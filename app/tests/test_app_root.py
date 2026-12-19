@@ -132,7 +132,7 @@ def test_every_writer_writes_under_the_app_root(tmp_path):
                                "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "joins": {"C": {"ingredients": ["T"], "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "target_dataset": "C", "mapping": {"x": "v"},
-                                                                   "layers": [{"name": "geom_bar", "params": {}}]}}}}}))
+                                                                   "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}}}))
     (recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T: {path: ../raw/T.tsv}\n")      # W5: the file is listed, relative to the recipe's folder (D-1148)
     clear_data_analysis_recipe_cache()
     orch = DataOrchestrator(recipes, example_base=recipes.parent)

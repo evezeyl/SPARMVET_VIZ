@@ -142,7 +142,7 @@ class TwoTables(World):
         target_dataset: {tid}
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}""")
             listing.append(f"  {tid}: {{path: ../data/{data.name}}}")
         entry = self.data_analysis_recipes_dir / "tiny.yaml"

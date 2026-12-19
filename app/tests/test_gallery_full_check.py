@@ -37,13 +37,13 @@ def _copy_of(tmp_path: Path, *names: str) -> Path:
 def _with_a_wrong_layer(work: Path) -> None:
     """A second example `bar_wrong` whose first layer is not a registered component."""
     shutil.copytree(work / "bar_simple", work / "bar_wrong")
-    text = (work / "bar_wrong" / RECIPE).read_text().replace("bar_simple", "bar_wrong").replace("name: geom_bar", "name: geom_barr")
+    text = (work / "bar_wrong" / RECIPE).read_text().replace("bar_simple", "bar_wrong").replace("name: plotnine_geom_bar", "name: geom_barr")
     (work / "bar_wrong" / RECIPE).write_text(text)
 
 
 def _with_a_wrong_argument_and_a_wrong_theme(work: Path) -> None:
     """Two more examples: `bar_colr` has an argument geom_bar does not have, `bar_theme` a theme that is not registered."""
-    for name, old, new in (("bar_colr", "{name: geom_bar, params: {}}", "{name: geom_bar, params: {colr: red}}"),
+    for name, old, new in (("bar_colr", "{name: plotnine_geom_bar, params: {}}", "{name: plotnine_geom_bar, params: {colr: red}}"),
                            ("bar_theme", "        layers:", "        theme: theme_nope\n        layers:")):
         shutil.copytree(work / "bar_simple", work / name)
         text = (work / name / RECIPE).read_text().replace("bar_simple", name)
@@ -54,9 +54,9 @@ def _with_a_wrong_argument_and_a_wrong_theme(work: Path) -> None:
 def test_the_catalogs_hold_the_registries():
     catalogs = checker_catalogs()
     assert {"polars_join", "modif_filter"} <= set(catalogs["actions"])
-    assert {"geom_bar", "stat_ecdf", "labs", "theme_minimal"} <= catalogs["components"]
-    assert "theme_minimal" in catalogs["themes"] and "geom_bar" not in catalogs["themes"]
-    assert "fill" in catalogs["component_arguments"]["geom_bar"]
+    assert {"plotnine_geom_bar", "plotnine_stat_ecdf", "plotnine_labs", "modif_theme_minimal"} <= catalogs["components"]
+    assert "modif_theme_minimal" in catalogs["themes"] and "plotnine_geom_bar" not in catalogs["themes"]
+    assert "fill" in catalogs["component_arguments"]["plotnine_geom_bar"]
 
 
 def test_every_shipped_example_passes_the_full_check():

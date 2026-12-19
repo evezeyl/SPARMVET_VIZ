@@ -67,9 +67,9 @@ def staged_app():
     (WORK / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label='t')
     schema["description"] = "One row per sample."
-    plot = minimal_plot("t", {"x": "year"}, [{"name": "geom_bar", "params": {}}], label="per year")
+    plot = minimal_plot("t", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}], label="per year")
     plot["description"] = "The number of samples per year."
-    other = minimal_plot("t", {"x": "score"}, [{"name": "geom_bar", "params": {}}], label="per score")
+    other = minimal_plot("t", {"x": "score"}, [{"name": "plotnine_geom_bar", "params": {}}], label="per score")
     other["description"] = "The number of samples per score: a second plot of the same table, with no audit steps."
     recipe = minimal_recipe("t", label="T", schemas={"t": schema}, plots={PLOT: plot, OTHER_PLOT: other})
     recipe["info"]["description"] = "A table of 30 samples and one plot, for a browser test of the audit step order."

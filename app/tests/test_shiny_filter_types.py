@@ -52,7 +52,7 @@ def typed_app():
     (WORK / "years.tsv").write_text("sample_id\tyear\n" + "".join(f"s{i}\t{y}\n" for i, y in enumerate(YEARS)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label='years')
     schema["description"] = "One row per sample."
-    plot = minimal_plot("years", {"x": "year"}, [{"name": "geom_bar", "params": {}}, {"name": "scale_x_discrete", "params": {}}], label="Samples per year",
+    plot = minimal_plot("years", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}, {"name": "plotnine_scale_x_discrete", "params": {}}], label="Samples per year",
                         tier3=[{"action": "polars_cast", "columns": ["year"], "dtype": "String"}])   # a number used as a category is cast: the plot draws
     plot["description"] = "Count of samples per year."
     recipe = minimal_recipe("years", label="Years", schemas={"years": schema}, plots={"years_plot": plot})

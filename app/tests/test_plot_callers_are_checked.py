@@ -63,8 +63,8 @@ def test_a_gallery_example_that_cannot_be_drawn_fails_in_the_one_form_and_leaves
         (work / folder).symlink_to(ROOT / folder)
     recipe = work / "assets" / "gallery_data" / "bar_simple" / "data_analysis_recipe.yaml"
     text = recipe.read_text()
-    assert "{name: geom_bar, params: {}}" in text
-    recipe.write_text(text.replace("{name: geom_bar, params: {}}", "{name: geom_bar, params: {size: big}}"))
+    assert "{name: plotnine_geom_bar, params: {}}" in text
+    recipe.write_text(text.replace("{name: plotnine_geom_bar, params: {}}", "{name: plotnine_geom_bar, params: {size: big}}"))
     monkeypatch.chdir(work)
     with pytest.raises(VisualizationError) as error:
         render_example(Path("assets/gallery_data/bar_simple"), tmp_path / "work", tmp_path / "out.png")

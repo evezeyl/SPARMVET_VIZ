@@ -80,22 +80,22 @@ analysis_groups:
         ui_label: On a table
         target_dataset: T
         mapping: {{x: group}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
       p_jitter:
         ui_label: With a random layer
         target_dataset: J
         mapping: {{x: group, y: score}}
-        layers: [{{name: geom_point, params: {{position: jitter}}}}]
+        layers: [{{name: plotnine_geom_point, params: {{position: jitter}}}}]
       p_join:
         ui_label: On a join
         target_dataset: J
         mapping: {{x: group}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
       p_steps:
         ui_label: With steps
         target_dataset: J
         mapping: {{x: sample_id}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
         tier3:
           steps: {json.dumps([{"action": "modif_filter", "column": "score", "op": "ge", "value": 3, "na": "remove"},
                               {"action": "polars_drop", "columns": ["site"]}])}
