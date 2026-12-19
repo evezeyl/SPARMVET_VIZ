@@ -25,6 +25,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -38,7 +39,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
-from app.modules.export_lineage import lineage_of_recipe
+from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -1543,10 +1544,17 @@ def define_export_server(input, output, session, *,
                 from utils.recipe_structure import recipe_structure_of_file as _rsf
                 _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # W2: the recipe the view ran (the session's copy)
                 if _mnf_path_obj:
-                    _mnf_str = str(_mnf_path_obj)
-                    _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
-                    # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
-                    _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
+                    # D-1514: a place the audit made (steps for one plot, a named place the audit created) is shown in the lineage like a named place, so the lineage is read from the
+                    # audit copy when there is one (it is the original plus the audit's places); without audit steps it is the recipe the view ran, unchanged
+                    _lineage_scratch = tempfile.mkdtemp(prefix="sparmvet_export_lineage_") if _audit_recipe else None
+                    try:
+                        _mnf_str = lineage_recipe_file(str(_mnf_path_obj), _audit_recipe, _lineage_scratch)
+                        _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
+                        # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
+                        _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
+                    finally:
+                        if _lineage_scratch:
+                            shutil.rmtree(_lineage_scratch, ignore_errors=True)
 
                     if _lineage_nodes:
                         import json as _json
