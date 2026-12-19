@@ -36,7 +36,7 @@ from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
-from app.modules.export_fault import export_fault_text
+from app.modules.export_fault import ZipMemberCollision, export_fault_text
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -667,6 +667,8 @@ class FingerprintedZip:
         self.sha256: dict[str, str] = {}
 
     def writestr(self, name, data, *args, **kwargs):
+        if name in self.sha256:        # the one place where members are added: a second member of one name would shadow the first (FROM-EXPORT-FIX point 4)
+            raise ZipMemberCollision(str(name))
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         self._archive.writestr(name, data, *args, **kwargs)
         self.sha256[name] = hashlib.sha256(raw).hexdigest()
@@ -970,6 +972,10 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify("\u274c " + _write_failure.text, type="error", duration=None)
             yield blocked_export_zip(_write_failure.text)
+        except ZipMemberCollision as _collision:      # FROM-EXPORT-FIX 4: two files of one name are refused with the plain line, never a zip with a shadowed table
+            with reactive.isolate():
+                _notify("\u274c " + _collision.text, type="error", duration=None)
+            yield blocked_export_zip(_collision.text)
         except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
             _fault_text, _machine = export_fault_text(_fault)
             if not _machine:
@@ -1184,6 +1190,16 @@ def define_export_server(input, output, session, *,
 
         def _safe_ds_name(ds_key: str) -> str:
             return _folder_of.get(ds_key) or folder_names([ds_key])[ds_key]
+
+        # FROM-EXPORT-FIX 4: two places that would write one file name are refused before anything is written, with both places named (the zip writer refuses it too, as the last guard)
+        _collisions = _ep.colliding_members(_graph0, _safe_ds_name, _audit_graph_files)
+        if _collisions:
+            _member, _whats = next(iter(_collisions.items()))
+            _collision = ZipMemberCollision(_member, tuple(_whats))
+            with reactive.isolate():
+                _notify("\u274c " + _collision.text, type="error", duration=None)
+            yield blocked_export_zip(_collision.text)
+            return
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as _archive:

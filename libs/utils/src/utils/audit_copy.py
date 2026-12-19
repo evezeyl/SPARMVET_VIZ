@@ -69,7 +69,18 @@ _TIER_OF_KIND = recipe_tiers.TIER_OF_KIND      # T1, T2, T3 and PS (the node "st
 
 
 class AuditCopyError(ValueError):
-    """An audit-copy operation that cannot be done; the message says why in plain words and the copy is left as it was."""
+    """An audit-copy operation that cannot be done; the message says why in plain words and the copy is left as it was.
+
+    When the cause is one audit step, the error also carries it as data (`step_id`, `place`, `reason`, `step_words`, `plots`: the id of the step as the user's list holds it, where it is
+    written, the reason given for it, the step in a few words, the plots it was sent for), so that a reader (the export's notice) fills in its fields and never says "not named"."""
+
+    def __init__(self, *args, step_id=None, place=None, reason=None, step_words=None, plots=None):
+        super().__init__(*args)
+        self.step_id = step_id
+        self.place = place
+        self.reason = reason
+        self.step_words = step_words
+        self.plots = list(plots or [])
 
 
 @dataclass(frozen=True)

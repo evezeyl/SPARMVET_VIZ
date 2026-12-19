@@ -17,7 +17,7 @@ Pure helpers over the recipe dictionary and the graph; `PlaceReader` is the only
 PROVISIONAL (no decision gives them): the README and report words that use these names; the dictionary shape of `PlaceFile`.
 
 # @deps
-# provides: class:PlaceFile, class:PlaceReader, class:WrittenFile, function:write_table_files, function:table_file_of_plot, function:places_with_files, function:file_node, function:plot_place, function:audited_nodes, function:tables_of_recipe, function:plot_table_of, function:place_file_member
+# provides: class:PlaceFile, class:PlaceReader, class:WrittenFile, function:write_table_files, function:table_file_of_plot, function:places_with_files, function:file_node, function:plot_place, function:audited_nodes, function:tables_of_recipe, function:plot_table_of, function:place_file_member, function:planned_members, function:colliding_members
 # consumes: app/modules/export_names.py (place_file_name), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (is_audit_step), app/modules/orchestrator.py (materialize_*), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_export_places.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (section 8.1), .claude/knowledge/decision_ledger.md (D-1503 to D-1507, D-1516)
@@ -32,6 +32,7 @@ from typing import Callable, List, Optional, Sequence, Set, Tuple
 
 import polars as pl
 
+from app.modules.export_fault import ZipMemberCollision
 from app.modules.export_names import place_file_name
 from app.modules.temp_folder import remove_folder
 from app.shared.build import tier1_path_for
@@ -234,6 +235,8 @@ def write_table_files(graph: RecipeGraph, reader: PlaceReader, folder_of: Callab
             text = table_text(frame)
             put(member, text.encode("utf-8"))
             done.append(WrittenFile(place, audited, member, frame.height, len(frame.columns), sha256_of_text(text)))
+        except ZipMemberCollision:
+            raise                                       # two files with one name is not a failed table: the export is refused (FROM-EXPORT-FIX point 4)
         except Exception as exc:                      # noqa: BLE001 - a table that fails is named in its ERROR file and in the notice, never dropped
             label = ("audited " if audited else "") + f"{place.kind} table {place.place_id or place.table}"
             if on_error is not None:
@@ -250,6 +253,29 @@ def write_table_files(graph: RecipeGraph, reader: PlaceReader, folder_of: Callab
             if node_id in wanted:
                 one(audit_graph, node_id, True)
     return done
+
+
+def planned_members(graph: RecipeGraph, folder_of: Callable[[str], str], audit_graph: Optional[RecipeGraph] = None) -> List[Tuple[str, str]]:
+    """`(member, what writes it)` for every table file `write_table_files` will write, in its order (the `_ERROR.txt` files of a failed table are not planned)."""
+    planned: List[Tuple[str, str]] = []
+    for place in places_with_files(graph):
+        planned.append((place_file_member(folder_of(place.table), place), f"the table of the place {place.node}"))
+    if audit_graph is not None:
+        wanted = audited_nodes(audit_graph)
+        for node_id in audit_graph.nodes():
+            if node_id in wanted:
+                place = place_file_of(audit_graph, node_id)
+                planned.append((place_file_member(folder_of(place.table), place, audited=True), f"the audited table of the place {place.node}"))
+    return planned
+
+
+def colliding_members(graph: RecipeGraph, folder_of: Callable[[str], str], audit_graph: Optional[RecipeGraph] = None) -> dict:
+    """`{member: [what writes it, ...]}` for the table files that two places would write under one name (a place called `c_audited` beside `c` that has an audited file, or names that differ by
+    capitals only: one file on a computer that ignores capitals). Empty when every file has its own name."""
+    seen: dict = {}
+    for member, what in planned_members(graph, folder_of, audit_graph):
+        seen.setdefault(member.casefold(), (member, []))[1].append(what)
+    return {member: whats for member, whats in seen.values() if len(whats) > 1}
 
 
 def table_file_of_plot(graph: RecipeGraph, plot_id: str, audit_graph: Optional[RecipeGraph] = None) -> Tuple[PlaceFile, Optional[PlaceFile]]:

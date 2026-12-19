@@ -61,11 +61,50 @@ def test_a_failing_step_at_each_kind_of_place_refuses_the_export_and_names_the_s
     assert "What to do" in text
 
 
-def test_two_steps_that_fail_are_both_named(tmp_path, monkeypatch):
-    nodes = failing("T3:p_steps_t3", None) + [step("T1:T", column="also_not_there", reason="a second reason")]
+PAIRS = [
+    # (id of the case, the two failing steps [(place, column, reason, for_plot)], shared named T3)
+    ("t1_and_t3", [("T1:T", "col_one", "reason one", None), ("T3:p_steps_t3", "col_two", "reason two", None)], False),
+    ("t3_and_t1_in_the_other_order", [("T3:p_steps_t3", "col_one", "reason one", None), ("T1:T", "col_two", "reason two", None)], False),
+    ("t2_and_t3", [("T2:c_t2", "col_one", "reason one", None), ("T3:p_steps_t3", "col_two", "reason two", None)], False),
+    ("t1_and_t2", [("T1:C", "col_one", "reason one", None), ("T2:c_t2", "col_two", "reason two", None)], False),
+    ("two_at_the_same_t3", [("T3:p_steps_t3", "col_one", "reason one", None), ("T3:p_steps_t3", "col_two", "reason two", None)], False),
+    ("shared_t1_and_one_plot_step", [("T1:T", "col_one", "reason one", None), ("T2:c_t2", "col_two", "reason two", "p_plain")], False),
+]
+
+
+@pytest.mark.parametrize("name, specs, shared", PAIRS, ids=[c[0] for c in PAIRS])
+def test_every_step_that_fails_by_itself_is_named_also_in_one_lineage(tmp_path, monkeypatch, name, specs, shared):
+    """FROM-EXPORT-FIX point 2: after the first failing step the search goes on with the table as it was before it, so a second failing step of the same lineage is named too, with a
+    line that says it was judged without the first. Before the fix only the upstream step was named."""
+    nodes = [step(place, column=column, reason=reason, for_plot=plot) for place, column, reason, plot in specs]
+    text = refused(tmp_path, monkeypatch, nodes, shared).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "reason one" in text and "reason two" in text, text
+    assert "col_one" in text and "col_two" in text, "the engine words of each step"
+    assert "Audit step 1:" in text and "Audit step 2:" in text
+    assert text.count("Audit step ") == 2, "each step once"
+    assert "judged without it" in text and "Found after step" in text, "the second step says it was judged without the first"
+    for block in text.split("Audit step ")[1:]:
+        own = "col_one" if "reason one" in block else "col_two"
+        assert own in block.split("The engine says:")[1].split("\n")[0], f"the engine words of a step are its own: {block}"
+
+
+def test_three_failing_steps_in_one_lineage_are_all_named(tmp_path, monkeypatch):
+    nodes = [step("T1:T", column="c1", reason="r1"), step("T2:c_t2", column="c2", reason="r2"), step("T3:p_steps_t3", column="c3", reason="r3")]
     text = refused(tmp_path, monkeypatch, nodes, False).read("EXPORT_NOT_CREATED.txt").decode()
-    assert REASON in text or "a second reason" in text
-    assert "Audit step 1:" in text
+    for reason in ("r1", "r2", "r3"):
+        assert reason in text, (reason, text)
+    assert text.count("Audit step ") == 3
+
+
+def test_a_step_that_works_beside_two_failing_ones_is_not_blamed(tmp_path, monkeypatch):
+    nodes = [step("T1:T", op="ne", value=4, reason="s4 failed"), step("T2:c_t2", column="c2", reason="r2"), step("T3:p_steps_t3", column="c3", reason="r3")]
+    text = refused(tmp_path, monkeypatch, nodes, False).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "r2" in text and "r3" in text and "s4 failed" not in text
+
+
+def test_a_single_failing_step_has_no_line_about_other_steps(tmp_path, monkeypatch):
+    text = refused(tmp_path, monkeypatch, failing("T1:T", None), False).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "judged without" not in text and "Found after" not in text
 
 
 def test_a_working_step_beside_a_failing_one_is_not_blamed(tmp_path, monkeypatch):
@@ -99,3 +138,26 @@ def test_the_errors_of_the_audit_and_of_the_recipe_are_told_as_the_steps():
 def test_the_notice_without_a_named_step_still_says_the_place_the_reason_and_what_to_do():
     text = blocked_audit_notice([StepFailure(None, "T2:c_t2", "the engine words", plots=["p_plain"])])
     assert "T2:c_t2" in text and "the engine words" in text and "p_plain" in text and "What to do" in text and "not named" in text
+
+
+# ------------------------------------------------------------------ FROM-EXPORT-FIX point 3: a refusal made while the audit copy is built
+COPY_REFUSALS = [
+    ("wrong_value_type", "T1:T", None, dict(column="score", op="ge", value="abc", reason="a text where a number is needed")),
+    ("one_plot_wrong_value_type", "T2:c_t2", "p_plain", dict(column="score", op="ge", value="abc", reason="a text for one plot")),
+]
+
+
+@pytest.mark.parametrize("name, place, for_plot, kwargs", COPY_REFUSALS, ids=[c[0] for c in COPY_REFUSALS])
+def test_a_step_the_copy_refuses_names_its_id_its_reason_its_place_and_its_plots(tmp_path, monkeypatch, name, place, for_plot, kwargs):
+    node = step(place, for_plot=for_plot, **kwargs)
+    text = refused(tmp_path, monkeypatch, [node], False).read("EXPORT_NOT_CREATED.txt").decode()
+    first = text.split("Audit step 1:")[1].splitlines()
+    assert node["id"] in first[0], "the step is named by its id, not 'not named'"
+    assert "not named" not in text and "not known" not in text and "none found" not in text, text
+    assert kwargs["reason"] in text, "the reason given for the step"
+    assert f"The place: {place}" in text
+    shown = text.split("The plots it concerns:")[1].splitlines()[0]
+    assert shown.strip(), shown
+    if for_plot:
+        assert for_plot in shown
+    assert "The step: " in text

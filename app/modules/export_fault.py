@@ -1,6 +1,6 @@
 """
 @deps
-provides: function:export_fault_text
+provides: function:export_fault_text, class:ZipMemberCollision
 consumes: app/shared/failure_kind.py (failure_kind, MACHINE), app/shared/write_failure.py (reason_words), libs/utils/src/utils/build_failure.py (machine_cause), libs/utils/src/utils/error_notice.py (notice)
 consumed_by: app/handlers/export_handlers.py (export_bundle_download), app/tests/test_export_fault.py
 doc: .claude/design/export_specification.md, .claude/knowledge/decision_ledger.md (D-0050 no silent error, D-1553 the plain line of a write that failed)
@@ -51,3 +51,19 @@ def export_fault_text(error: BaseException) -> tuple[str, bool]:
         return notice(f"The export was not created: the computer stopped it ({reason}). This is not a fault of your audit steps or your recipe", remedy), True
     return notice("The export was not created: an unexpected fault stopped it. Nothing was exported",
                   "try again; if it happens again, report it with the app's log, which holds the details", error), False
+
+
+class ZipMemberCollision(Exception):
+    """Two members of the export zip with one name (FROM-EXPORT-FIX point 4): the zip writer refuses the second, so that no table is shadowed by another. `.text` is the plain line (PROVISIONAL words);
+    `places` names what wrote each one when the caller knows it."""
+
+    def __init__(self, member: str, places: tuple = ()):
+        named = f": {' and '.join(places)}" if places else ""
+        self.member = member
+        self.places = tuple(places)
+        self.text = notice(f"The export was not created: two files of the bundle would have the same name, '{member}'{named}. One would hide the other",
+                           "give the places of the recipe names that differ by more than the ending _audited, then export again")
+        super().__init__(self.text)
+
+    def __str__(self) -> str:
+        return self.text
