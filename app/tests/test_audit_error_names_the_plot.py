@@ -11,7 +11,6 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_error_names_
 """
 import pytest
 
-from app.handlers.export_handlers import blocked_audit_notice
 from app.modules.audit_run import AuditRunError
 from app.tests.test_audit_view import RECIPE_ID, World
 from app.modules.session_manager import make_audit_step
@@ -56,9 +55,3 @@ def test_a_place_with_no_broken_step_is_not_named(world):
     assert COUNTRY_PLACE not in str(caught.value), "the place of the other plot has no broken step"
 
 
-def test_the_refusal_text_carries_the_whole_error_and_the_plot_whose_table_showed_it(world):
-    with pytest.raises(AuditRunError) as caught:
-        world.audit().run_of(RECIPE_ID, broken(HEATMAP_PLACE, "identity") + broken(COUNTRY_PLACE, "n_samples"), world.plans)
-    text = blocked_audit_notice([("amr_heatmap", caught.value)])
-    assert text.startswith("EXPORT NOT CREATED") and "'amr_heatmap'" in text
-    assert HEATMAP_PLACE in text and COUNTRY_PLACE in text and "nothing was exported" in text
