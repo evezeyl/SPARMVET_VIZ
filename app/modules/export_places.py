@@ -25,6 +25,7 @@ PROVISIONAL (no decision gives them): the README and report words that use these
 """
 from __future__ import annotations
 
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Set, Tuple
@@ -32,6 +33,7 @@ from typing import Callable, List, Optional, Sequence, Set, Tuple
 import polars as pl
 
 from app.modules.export_names import place_file_name
+from app.modules.temp_folder import remove_folder
 from app.shared.build import tier1_path_for
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import is_audit_step
@@ -146,7 +148,7 @@ class PlaceReader:
     export is then refused by the caller)."""
 
     def __init__(self, orchestrator, recipe_id: str, anchors_dir: Path, keys, told: Optional[Callable] = None, *,
-                 audit_loaded=None, audit_dir: Optional[Path] = None, audit_keys=None) -> None:
+                 audit_loaded=None, audit_dir: Optional[Path] = None, audit_keys=None, owns_audit_dir: bool = False) -> None:
         self.orch = orchestrator
         self.recipe_id = recipe_id
         self.anchors_dir = Path(anchors_dir)
@@ -155,6 +157,15 @@ class PlaceReader:
         self.audit_loaded = audit_loaded
         self.audit_dir = Path(audit_dir) if audit_dir is not None else None
         self.audit_keys = audit_keys
+        self._finalizer = None
+        if owns_audit_dir and self.audit_dir is not None:
+            # the audit's tables are scratch: the folder goes with the reader, and `close` removes it at once (a table of a failed export is never left behind)
+            self._finalizer = weakref.finalize(self, remove_folder, self.audit_dir)
+
+    def close(self) -> None:
+        """Remove the audit's own folder now when the reader owns it."""
+        if self._finalizer is not None:
+            self._finalizer()
 
     def _side(self, audited: bool):
         if not audited:
@@ -248,3 +259,177 @@ def table_file_of_plot(graph: RecipeGraph, plot_id: str, audit_graph: Optional[R
     wanted = audited_nodes(audit_graph)
     audited = audited_file_node(audit_graph, plot_place(audit_graph, plot_id), wanted)
     return original, (place_file_of(audit_graph, audited) if audited else None)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# What the README and the report say about the table files (D-1503 to D-1507; all words PROVISIONAL)
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class PlotData:
+    """What a plot reads and where its table is: the node it reads, the label and why of that place, its file and the audited file (None when no audit step changes it)."""
+    plot_id: str
+    folder: str
+    read_node: str
+    place_label: str
+    why: str
+    original: Optional[WrittenFile]
+    audited: Optional[WrittenFile]
+
+
+class ExportIndex:
+    """The files an export wrote, by place, and what each plot reads. Built once after the tables are written; the README and the report read it."""
+
+    def __init__(self, graph: RecipeGraph, written: Sequence[WrittenFile], folder_of: Callable[[str], str], audit_graph: Optional[RecipeGraph] = None) -> None:
+        self.graph = graph
+        self.audit_graph = audit_graph
+        self.written = list(written)
+        self.folder_of = folder_of
+        self._by = {(w.place.node, w.audited): w for w in self.written}
+
+    def get(self, node: str, audited: bool = False) -> Optional[WrittenFile]:
+        return self._by.get((node, audited))
+
+    def plot(self, plot_id: str) -> PlotData:
+        original, audited = table_file_of_plot(self.graph, plot_id, self.audit_graph)
+        read = plot_place(self.graph, plot_id)
+        node = self.graph.node(read)
+        entry = place_file_of(self.graph, read)
+        return PlotData(plot_id, self.folder_of(plot_table_of(self.graph, plot_id)), read, entry.ui_label, entry.why,
+                        self.get(original.node), self.get(audited.node, True) if audited is not None else None)
+
+    def plots_reading_file(self, node: str) -> List[str]:
+        """The plots whose table is the file of `node` (a plot that reads an empty place is listed at the place it equals)."""
+        return [p for p in self.graph.plots() if file_node(self.graph, plot_place(self.graph, p)) == node]
+
+    def tables(self) -> List[str]:
+        return tables_of_recipe(self.graph)
+
+
+def _size(written: WrittenFile) -> str:
+    return "NOT WRITTEN" if written.error is not None else f"{written.rows} rows x {written.columns} columns"
+
+
+def _place_words(place: PlaceFile) -> str:
+    base = {"T1": "the table", "T2": "named T2", "T3": "named T3"}[place.kind]
+    return base if place.kind == "T1" else f"{base} '{place.place_id}' ({place.ui_label})"
+
+
+def completion_lines(raw: dict) -> List[str]:
+    """The line on the completion of the ids (A.1, D-0613): the tables that take part get the ids of each other added, so the rows of each depend on the ids of the others; the `from:`
+    arrows do not show this. Empty when fewer than two tables take part."""
+    from utils.id_completion import participants
+    try:
+        names = [p.table for p in participants(raw)]
+    except Exception:             # noqa: BLE001 - a recipe whose completion cannot run is refused by the check; the export says nothing here
+        return []
+    if len(names) < 2:
+        return []
+    return [f"The tables {', '.join(names)} take part in the completion of the ids: the added lines of each depend on the ids of the others (an edge between these tables that `from:` does not show)."]
+
+
+def readme_table_lines(index: ExportIndex, plot_labels: dict, plot_file_of: Callable[[str], str]) -> List[str]:
+    """The README block "Tables and plots": per table folder its files (one per place with steps, with id, label and why), then per plot the place it reads and its file."""
+    lines = ["Tables and plots", "-" * 20]
+    for table in index.tables():
+        folder = index.folder_of(table)
+        lines.append(f"  {folder}/" if folder == table else f"  {folder}/   (the table '{table}'; another table has the same name on a system that ignores capitals)")
+        for w in index.written:
+            if w.place.table != table:
+                continue
+            tag = " (audit steps applied)" if w.audited else ""
+            why = f"; why: {w.place.why}" if w.place.why else ""
+            lines.append(f"    {Path(w.member).name}  {_place_words(w.place)}{tag}  [{_size(w)}]{why}")
+    lines.append("")
+    for plot in index.graph.plots():
+        data = index.plot(plot)
+        label = plot_labels.get(plot, plot)
+        where = f"{data.folder}/{data.original.place.member()}" if data.original is not None and data.original.error is None else "not written"
+        text = f"  plot {plot} ({label}): picture {data.folder}/plots/{plot_file_of(plot)}; reads {data.read_node} ({data.place_label}); its table is {where}"
+        if data.audited is not None:
+            text += f"; with the audit steps: {data.folder}/{Path(data.audited.member).name}"
+        lines.append(text)
+        if data.why:
+            lines.append(f"      why: {data.why}")
+    return lines
+
+
+def report_plot_data_lines(index: ExportIndex, plot_id: str, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`") -> List[str]:
+    """Under a plot in the report (D-1506, D-1507): "Data: <label of the place> (`<file>`)" and, when the place has one, its why line. `esc` and `code` make text and file names
+    safe for the report source."""
+    data = index.plot(plot_id)
+    names = []
+    if data.original is not None:
+        names.append(code(f"{data.folder}/{Path(data.original.member).name}"))
+    if data.audited is not None:
+        names.append(code(f"{data.folder}/{Path(data.audited.member).name}") + " (with the audit steps)")
+    lines = [f"*Data: {esc(data.place_label)} ({'; '.join(names) if names else 'no file'})*  "]
+    if data.why:
+        lines.append(f"*Why: {esc(data.why)}*  ")
+    return lines
+
+
+def report_table_result_lines(index: ExportIndex, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`") -> List[str]:
+    """The table results of `# Results` (D-1503): every named T3 that has a file, and every table no plot reads, each with its label, file name, size, why and the plots that read it.
+    Empty when there is none."""
+    lines: List[str] = []
+    read_tables = {plot_table_of(index.graph, p) for p in index.graph.plots()}
+    for w in index.written:
+        place = w.place
+        if w.audited or not (place.kind == "T3" or (place.kind == "T1" and place.table not in read_tables)):
+            continue
+        readers = index.plots_reading_file(place.node)
+        lines += [f"### {esc(place.ui_label)}", "", f"*Table file: {code(w.member)}, {_size(w)}*  "]
+        if place.why:
+            lines.append(f"*Why: {esc(place.why)}*  ")
+        lines.append(f"*Read by: {', '.join(esc(p) for p in readers) if readers else 'no plot'}*  ")
+        audited = index.get(place.node, True)
+        if audited is not None:
+            lines.append(f"*With the audit steps: {code(audited.member)}, {_size(audited)}*  ")
+        lines.append("")
+    return lines
+
+
+def report_technical_pointer_lines(index: ExportIndex, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`") -> List[str]:
+    """Every table of the bundle as a pointer with its file name, in the order of the lineage (D-1504): the source and joined tables, the named T2 and T3 (a place with no steps says
+    which place it equals), the audited files and the places the audit made. The report does not include the data (D-1504)."""
+    lines: List[str] = []
+    for node_id in index.graph.nodes():
+        node = index.graph.node(node_id)
+        if node.kind not in ("T1", "T2", "T3"):
+            continue
+        place = place_file_of(index.graph, node_id)
+        head = f"{esc(_place_words(place))} of {esc(place.table)}"
+        w = index.get(node_id)
+        if w is None:
+            equals = place_file_of(index.graph, file_node(index.graph, node_id))
+            lines.append(f"- {head}: no file of its own (no steps); it equals {esc(_place_words(equals))}")
+            continue
+        lines.append(f"- {head}: NOT WRITTEN, see {code(w.member)}" if w.error is not None else f"- {head}: {code(w.member)}, {_size(w)}")
+        for a in (a for a in index.written if a.audited and a.place.node == node_id):
+            lines.append(f"  - with the audit steps: {code(a.member)}" if a.error is None else f"  - with the audit steps: NOT WRITTEN, see {code(a.member)}")
+    for a in index.written:
+        if a.audited and not index.graph.has_node(a.place.node):
+            lines.append(f"- {esc(_place_words(a.place))} of {esc(a.place.table)}, made by the audit: {code(a.member)}, {_size(a)}")
+    return lines
+
+
+def audited_file_sentences(index: ExportIndex, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`") -> List[str]:
+    """One sentence per audited table file in the bundle: which file is which, which file is its original (none for a place the audit made) and which audit steps reach it
+    (the steps at the place and at every place above it)."""
+    if index.audit_graph is None:
+        return []
+    graph = index.audit_graph
+    sentences: List[str] = []
+    for w in index.written:
+        if not w.audited or w.error is not None:
+            continue
+        node = w.place.node
+        reaching = [n for n in [*graph.lineage_back(node), node] if graph.node(n).kind in ("T1", "T2", "T3")]
+        ids = [str(step.get("id")) for n in reaching for step in graph.node(n).steps if is_audit_step(step)]
+        original = index.get(node, False)
+        original_text = (f"the original is {code(original.member)}" if original is not None and original.error is None
+                         else "the audit made this place, so there is no original file of it" if not index.graph.has_node(node)
+                         else "its original has no file of its own")
+        sentences.append(f"{code(w.member)} is {esc(_place_words(w.place))} of {esc(w.place.table)} with the audit steps applied; {original_text}. "
+                         f"Steps that made the difference: {esc(', '.join(ids) if ids else 'none listed')}.")
+    return sentences
