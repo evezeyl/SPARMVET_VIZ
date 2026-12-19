@@ -37,7 +37,7 @@ def one(kind):
         import plotnine
         plot = plotnine.ggplot(df.to_pandas(), plotnine.aes("x", "y")) + plotnine.geom_smooth(**params)
     else:
-        spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_smooth", "params": params}]}
+        spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_smooth", "params": params}]}
         plot = VizFactory().render(df, {"plots": {"p": spec}, "plot_defaults": {}}, "p")
     buf = io.BytesIO()
     plot.draw().savefig(buf, format="png", dpi=50)
@@ -139,7 +139,7 @@ def test_after_every_component_was_used_the_defaults_of_every_plotnine_class_are
             except Exception:
                 continue    # a component that needs parameters it was not given is not what is measured here
         for method, extra in (("loess", {"span": 0.4}), ("mavg", {}), ("lm", {})):
-            spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_smooth", "params": {"method": method, **extra}}]}
+            spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_smooth", "params": {"method": method, **extra}}]}
             VizFactory().render(df, {"plots": {"p": spec}, "plot_defaults": {}}, "p").draw()
     assert drawn > 20, "too few components could be drawn for the check to mean anything"
     changed = {k: (before[k], v) for k, v in _defaults().items() if before[k] != v}
@@ -155,7 +155,7 @@ def test_a_dict_the_recipe_wrote_is_not_changed_by_the_draw():
     from viz_factory.viz_factory import VizFactory
     df = pl.DataFrame({"x": [float(i) for i in range(50)], "y": [float(i) ** 1.2 for i in range(50)]})
     method_args = {"span": 0.6}
-    spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_smooth", "params": {"method": "loess", "method_args": method_args}}]}
+    spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_smooth", "params": {"method": "loess", "method_args": method_args}}]}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         VizFactory().render(df, {"plots": {"p": spec}, "plot_defaults": {}}, "p").draw()

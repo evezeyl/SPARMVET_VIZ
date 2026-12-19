@@ -81,7 +81,6 @@ class TestNormaliseMeta:
 
     def test_canonical_keys_not_moved_to_meta(self):
         spec = {
-            "target_dataset": "FastP",
             "mapping": {"x": "sample_id", "y": "total_reads"},
             "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
             "theme": "theme_light",
@@ -90,7 +89,7 @@ class TestNormaliseMeta:
         }
         result = normalise_plot_spec(spec)
         assert "_meta" not in result
-        assert result["target_dataset"] == "FastP"
+        assert result["mapping"] == {"x": "sample_id", "y": "total_reads"}
 
     def test_geom_taxonomy_key_not_canonical(self):
         # 'geom' is a gallery taxonomy field, NOT in _CANONICAL_SPEC_KEYS
@@ -209,14 +208,16 @@ class TestSerialisePlotSpec:
         assert out["facet_by"] == "Country"
         assert out["palette"] == "viridis"
 
-    def test_target_dataset_first(self):
+    def test_from_first(self):
+        """The place the plot reads (`from:`, D-1425) is written first, and it survives the round trip."""
         spec = {
-            "target_dataset": "FastP",
+            "from": "FastP",
             "mapping": {"x": "sample_id", "y": "total_reads"},
             "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
         }
         out = serialise_plot_spec(normalise_plot_spec(spec))
-        assert list(out.keys())[0] == "target_dataset"
+        assert list(out.keys())[0] == "from" and out["from"] == "FastP"
+        assert list(out).count("from") == 1 and "target_dataset" not in out
 
 
 # ---------------------------------------------------------------------------
@@ -265,7 +266,7 @@ class TestRoundTrip:
     def test_round_trip_canonical_already(self):
         """A spec already in canonical form (mapping + layers) is stable."""
         raw = {
-            "target_dataset": "FastP",
+            "from": "FastP",
             "mapping": {"x": "sample_id", "y": "total_reads"},
             "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
             "theme": "theme_light",
@@ -328,7 +329,7 @@ class TestCanonicalSpecKeys:
         assert "factory_id" not in _CANONICAL_SPEC_KEYS
 
     def test_known_structural_keys_in_canonical(self):
-        for k in ("target_dataset", "mapping", "layers", "theme", "facet_by",
+        for k in ("mapping", "layers", "theme", "facet_by",
                   "palette", "labels", "guides", "filters", "_meta"):
             assert k in _CANONICAL_SPEC_KEYS, f"{k!r} missing from _CANONICAL_SPEC_KEYS"
 

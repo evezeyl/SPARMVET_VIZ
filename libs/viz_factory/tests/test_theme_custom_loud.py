@@ -34,7 +34,7 @@ def test_an_unknown_element_name_is_refused_naming_setting_name_choices_and_clos
     assert "axis_text_x" in text and "'element_texxt'" in text
     for existing in ("element_text", "element_line", "element_rect", "element_blank"):
         assert existing in text
-    assert "write name: modif_element_text" in text   # the closest match
+    assert "write name: element_text" in text   # the closest match
 
 
 def test_an_unknown_element_name_with_no_close_match_lists_the_choices():
@@ -45,19 +45,19 @@ def test_an_unknown_element_name_with_no_close_match_lists_the_choices():
 
 def test_element_blank_with_parameters_is_refused_not_ignored():
     with pytest.raises(VisualizationError) as raised:
-        plot(custom(axis_text_x={"name": "modif_element_blank", "params": {"size": 9}})).draw()
+        plot(custom(axis_text_x={"name": "element_blank", "params": {"size": 9}})).draw()
     assert "element_blank" in str(raised.value) and "size" in str(raised.value)
 
 
 def test_a_valid_element_blank_still_draws():
-    plot(custom(panel_grid_minor={"name": "modif_element_blank"})).draw()
-    plot(custom(panel_grid_minor={"name": "modif_element_blank", "params": {}})).draw()
+    plot(custom(panel_grid_minor={"name": "element_blank"})).draw()
+    plot(custom(panel_grid_minor={"name": "element_blank", "params": {}})).draw()
 
 
 @pytest.mark.parametrize("value", [
     {"params": {"size": 9}},                                  # no name
-    {"name": "modif_element_text", "params": [1]},                  # params not a mapping
-    {"name": "modif_element_text", "params": {"sizee": 9}},         # a parameter the element does not have
+    {"name": "element_text", "params": [1]},                  # params not a mapping
+    {"name": "element_text", "params": {"sizee": 9}},         # a parameter the element does not have
 ])
 def test_the_other_bad_element_dicts_are_refused_loudly_by_plotnine(value):
     with pytest.raises(VisualizationError) as raised:
@@ -67,14 +67,14 @@ def test_the_other_bad_element_dicts_are_refused_loudly_by_plotnine(value):
 
 def test_a_named_theme_given_an_element_dict_points_to_theme_custom():
     with pytest.raises(VisualizationError) as raised:
-        plot({"name": "modif_theme_bw", "params": {"axis_text_x": {"name": "modif_element_text", "params": {"size": 9}}}}).draw()
+        plot({"name": "modif_theme_bw", "params": {"axis_text_x": {"name": "element_text", "params": {"size": 9}}}}).draw()
     text = str(raised.value)
     assert "Suggestion:" in text and "step_theme_custom" in text
 
 
 def test_theme_custom_with_a_plotnine_refusal_gets_no_theme_custom_suggestion():
     with pytest.raises(VisualizationError) as raised:
-        plot(custom(axis_textt_x={"name": "modif_element_text", "params": {"size": 9}})).draw()
+        plot(custom(axis_textt_x={"name": "element_text", "params": {"size": 9}})).draw()
     assert "Suggestion:" not in str(raised.value)
 
 
