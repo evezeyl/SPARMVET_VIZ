@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import os
 import tempfile
 import zipfile
@@ -35,6 +36,7 @@ from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
+from app.modules.export_fault import export_fault_text
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -968,6 +970,13 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify("\u274c " + _write_failure.text, type="error", duration=None)
             yield blocked_export_zip(_write_failure.text)
+        except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
+            _fault_text, _machine = export_fault_text(_fault)
+            if not _machine:
+                logging.getLogger(__name__).exception("The export stopped for an unexpected fault")      # a programming error stays in the log
+            with reactive.isolate():
+                _notify("\u274c " + _fault_text, type="error", duration=None)
+            yield blocked_export_zip(_fault_text)
 
     async def _export_bundle_body():
         """
