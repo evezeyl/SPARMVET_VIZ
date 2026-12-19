@@ -101,6 +101,7 @@ from app.modules.t3_audit_engine import (
 from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_plot, source_tables_of_table
 from utils.lineage_data import lineage_of
 from utils import display_names, portable_names
+from utils.errors import RecipeLoadError
 from app.modules import tables_list
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
@@ -645,7 +646,7 @@ def define_server(input, output, session, *,
         picked = _picked_table()
         try:
             return place_path.resolve(_open_graph(), None if picked else _open_plot_id(), picked or _spec_table(spec), view)
-        except (RecipeGraphError, KeyError):
+        except (RecipeGraphError, RecipeLoadError, KeyError):      # a recipe that cannot be read has no place; the gate says why
             return None
 
     def _original_place_lf(node: str, keys=None):
