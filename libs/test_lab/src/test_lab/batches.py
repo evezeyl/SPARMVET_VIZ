@@ -2,7 +2,7 @@
 chooses, for each id that several batches hold, the one batch that is kept (step B).
 
 Design: `.claude/design/spaces/TEST_LAB.md` section 10 "Stack batches" (order E). Decisions: D-1211, D-1213, D-1216 to D-1220, D-1223, D-1224, D-1227 to D-1237, D-1248, D-1253,
-D-1254. The tool stays simple (D-1227): it concatenates, adds the column `batch`, and cleans nothing and changes no id and no cell (D-1247, the part D-1254 keeps). The
+D-1254, D-1549, D-1554, D-1555. The tool stays simple (D-1227): it concatenates, adds the column `batch`, and cleans nothing and changes no id and no cell (D-1247, the part D-1254 keeps). The
 user cleans the combined files afterwards with TEST_LAB's own file check and cleaning tool (D-1228, D-1254); step B (TB2: repeated ids, choices, rows not kept, the one
 log of the run) is the second half of this module, below the line "step B".
 
@@ -36,12 +36,21 @@ choice is offered only for an id with the same batches and row counts and is app
 "possible, check" is given to every kind that is not strong (dash and separator kinds, weak kinds, similar spellings); the Excel-date kind is not listed (it is no look-alike of another
 id); `keep_batch_for_all` does not overwrite a choice the user already made unless asked (`overwrite=True`); `reuse` applies only to ids still open; a row with no batch value stops the run.
 
+Name patterns (TB1b, D-1549, D-1554, D-1555): an output type is a NAME PATTERN (`*` any characters, `?` one character, capitals count, every other character is itself, a
+path separator is refused), not an exact file name; an exact name is a pattern without wildcards. `stack(batches, {name of the combined file: pattern}, ..., picks=)` finds the
+files of each batch DIRECTLY in its folder (`Batch.from_folder`; subfolders are not searched, hidden files are never taken). When two or more files of a batch match, nothing is
+chosen: the run is refused naming the batch, the pattern and every file with its number of rows, and the caller hands back `picks` ((batch, type) -> file name); a pick that matches
+no file, or where one file matches, is refused. A file found by two patterns is refused. The log records, for each type, the pattern, for each batch the file taken (size, SHA-256),
+the files left out and the files no pattern took (`Stacked.selection`, `Stacked.unmatched`, `read_stack_record`); with the same folders, patterns and picks the same bytes come
+out. PROVISIONAL (no decision covers it): hidden files and subfolders are listed and never taken; `[` and `]` are letters; a wildcard in a plain list of names is refused (the name
+of the combined file is the caller's); the name of a combined file is the whole file name the caller gives; an Excel file in the batch is refused even when no pattern takes it.
+
 Consumed by: `app/testlab` (TB-W). If deleted: TEST_LAB cannot stack the results of several batch runs.
 """
 # @deps
-# provides: function:propose_types, function:stack, function:write_stacked, function:log_text, function:read_combined, function:analyse, function:write_choices, function:choices_log_text, function:read_record, class:Batch, class:Proposal, class:Stacked, class:StackRefused, class:Combined, class:Analysis, class:Choices, class:Applied, constant:BATCH_COLUMN, constant:CHOICES_LOG_FILE
+# provides: function:propose_types, function:match_pattern, function:check_pattern, function:read_stack_record, class:Matching, class:TypeSelection, class:Unmatched, function:stack, function:write_stacked, function:log_text, function:read_combined, function:analyse, function:write_choices, function:choices_log_text, function:read_record, class:Batch, class:Proposal, class:Stacked, class:StackRefused, class:Combined, class:Analysis, class:Choices, class:Applied, constant:BATCH_COLUMN, constant:CHOICES_LOG_FILE
 # consumes: test_lab.reading (the strict read, the empty rows), test_lab.change_tables (tsv_bytes), test_lab.cleaning (MISSING_WORDS), utils.value_variants (the look-alike groups), standard library
-# consumed_by: libs/test_lab/tests/test_batches.py, libs/test_lab/tests/test_batches_ids.py
+# consumed_by: libs/test_lab/tests/test_batches.py, libs/test_lab/tests/test_batches_ids.py, libs/test_lab/tests/test_batches_patterns.py
 # doc: .claude/design/spaces/TEST_LAB.md#10, D-1211, D-1254
 # @end_deps
 from __future__ import annotations
@@ -77,6 +86,12 @@ class Batch:
     def __init__(self, name: str, files: Iterable):
         object.__setattr__(self, "name", name)
         object.__setattr__(self, "files", tuple(Path(f) for f in files))
+
+    @classmethod
+    def from_folder(cls, name: str, folder) -> "Batch":
+        """A batch made of everything that lies DIRECTLY in `folder` (D-1555: subfolders are not searched, a subfolder is listed as such), in name order, so that the
+        order of the file system never matters. Nothing is read."""
+        return cls(name, sorted(Path(folder).iterdir(), key=lambda p: p.name))
 
 
 @dataclass(frozen=True)
@@ -123,6 +138,7 @@ class Proposal:
     types: tuple[TypeRow, ...]
     notes: tuple[Note, ...]
     problems: tuple[Problem, ...]
+    matching: Optional["Matching"] = None       # set when patterns were given: what each pattern finds in each batch
 
     @property
     def proposed(self) -> tuple[str, ...]:
@@ -167,6 +183,44 @@ class Stacked:
     not_processed: tuple[NotProcessed, ...]
     notes: tuple[Note, ...]
     missing_ticked: tuple[tuple[str, str], ...] = ()
+    selection: tuple["TypeSelection", ...] = ()
+    unmatched: tuple["Unmatched", ...] = ()
+    encoding: str = "utf-8"
+    separator: str = "\t"
+
+
+@dataclass(frozen=True)
+class FileRef:
+    """A file of a batch as the log records it: name, size in bytes and SHA-256 of its bytes."""
+    file: str
+    size: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class BatchSelection:
+    """What a pattern took in one batch: the file taken (None when the batch has none), the files left out (the user picked another one, D-1554) and, when the user had to pick,
+    that pick (the file name)."""
+    batch: str
+    taken: Optional[FileRef]
+    left_out: tuple[FileRef, ...]
+    picked: bool = False
+
+
+@dataclass(frozen=True)
+class TypeSelection:
+    """One output type: the name of its combined file, the pattern and what it took in every batch (in the order of the batches)."""
+    name: str
+    pattern: str
+    batches: tuple[BatchSelection, ...]
+
+
+@dataclass(frozen=True)
+class Unmatched:
+    """A thing in a batch folder that no pattern took: `reason` is "no pattern", "hidden file" or "folder, not searched"."""
+    batch: str
+    file: str
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -185,23 +239,20 @@ def _label(batch: str, file: str) -> str:
     return f"{file} (batch {batch})"
 
 
-def propose_types(batches: Sequence[Batch]) -> Proposal:
+def propose_types(batches: Sequence[Batch], types=None, picks=()) -> Proposal:
     """Propose the output types from the exact file names (D-1223, D-1230). A name in every batch is a type; a name in two or more batches but not all is a type with gaps
     (each gap needs the user's tick, D-1218); a name in one batch only, with several batches, is not proposed (the user may still confirm it); with one batch every name is a type.
-    Nothing is read. An Excel file is refused with its words. No part of a name is dropped."""
+    Nothing is read. An Excel file is refused with its words. No part of a name is dropped.
+
+    With `types` (the patterns the user chose: output name -> pattern, or a list of exact names, D-1549) the proposal also holds `matching`: for each type and each batch the
+    files the pattern finds (`cells`), what is taken (a pick is needed when there are two or more, D-1554; `picks` are the user's: (batch, type) -> file name) and the files no
+    pattern took. Nothing is chosen for the user and nothing is stacked."""
     problems: list[Problem] = []
     names: dict[str, list[str]] = {}
     for b in batches:
-        seen: set[str] = set()
-        for f in b.files:
-            if _is_excel(f):
-                problems.append(Problem("excel", f"{_label(b.name, f.name)}: {EXCEL_WORDS}", file=f.name, batch=b.name))
-                continue
-            if f.name in seen:
-                problems.append(Problem("duplicate_file", f"Batch {b.name} holds two files called {f.name}. Select each file once.", file=f.name, batch=b.name))
-                continue
-            seen.add(f.name)
-            names.setdefault(f.name, []).append(b.name)
+        scan = _scan(b, problems)
+        for n in scan.regular:
+            names.setdefault(n, []).append(b.name)
     order = [b.name for b in batches]
     rows, notes = [], []
     for name in sorted(names):
@@ -214,7 +265,189 @@ def propose_types(batches: Sequence[Batch]) -> Proposal:
                                                 f"If it is the same output as a file of another batch, rename the file at its source and try again.", file=name, batch=present[0]))
         elif missing:
             notes.append(Note("name_gaps", f"{name} is not in batch {', '.join(missing)}. A batch without this file needs your tick.", file=name))
-    return Proposal(tuple(rows), tuple(notes), tuple(problems))
+    matching = None
+    if types is not None:
+        matching = _match_files(batches, types, picks, problems, count_rows=False)
+    return Proposal(tuple(rows), tuple(notes), tuple(problems), matching)
+
+
+# ---- name patterns (D-1549) --------------------------------------------------------------------------------------------------------
+
+_BAD_IN_NAME = "/\\\0\t\r\n"
+
+
+def check_pattern(pattern: str) -> Optional[str]:
+    """None when `pattern` is a name pattern this tool accepts, else why not (words for the user). A pattern is a file name: no path separator (the files lie directly in the
+    batch folder, D-1555), no tab or line break, not empty. `*` stands for any characters (none too) and `?` for exactly one; every other character, `[` included, is itself
+    (PROVISIONAL: no character classes)."""
+    if not isinstance(pattern, str) or pattern == "":
+        return "The pattern is empty. Write a file name, with `*` for the part that differs per batch."
+    if any(c in pattern for c in _BAD_IN_NAME):
+        return (f"The pattern `{reading.spell(pattern)}` holds a path separator, a tab or a line break. The files lie directly in the batch folder; subfolders are not searched, "
+                f"so a pattern is a file name only.")
+    return None
+
+
+def _regex(pattern: str):
+    return re.compile("".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern), re.DOTALL)
+
+
+def match_pattern(pattern: str, name: str) -> bool:
+    """True when the whole file `name` matches `pattern` (`*` any characters, `?` one character; capitals count on every system; no other character is special)."""
+    return _regex(pattern).fullmatch(name) is not None
+
+
+def _type_specs(types, problems: list) -> list:
+    """The output types as [(output file name, pattern)]. A mapping gives the name of each combined file; a plain list holds exact file names and each is its own pattern; a
+    wildcard in a plain list is refused (the tool does not invent the name of the combined file)."""
+    if isinstance(types, dict):
+        items = list(types.items())
+    else:
+        items = [(t, t) for t in dict.fromkeys(types)]
+        for name, _ in items:
+            if "*" in name or "?" in name:
+                problems.append(Problem("type_name", f"`{name}` holds a wildcard, so it cannot also be the name of the combined file. Give the type a name of its own, "
+                                                     f"for example `summary.tsv`. Nothing was written.", file=name))
+    specs = []
+    for name, pattern in items:
+        if not isinstance(name, str) or name == "" or name in (".", "..") or any(c in name for c in _BAD_IN_NAME):
+            problems.append(Problem("type_name", f"The name of a combined file must be a file name (no path separator, no tab or line break, not empty): `{reading.spell(str(name))}`. "
+                                                 f"Nothing was written.", file=str(name)))
+            continue
+        why = check_pattern(pattern)
+        if why:
+            problems.append(Problem("pattern", f"Type {name}: {why} Nothing was written.", file=name))
+            continue
+        if "*" in name or "?" in name:
+            continue
+        specs.append((name, pattern))
+    return specs
+
+
+@dataclass
+class _Scan:
+    regular: dict          # file name -> Path (regular, visible, not Excel), name order
+    hidden: list
+    folders: list
+
+
+def _scan(batch: Batch, problems: list) -> _Scan:
+    """What a batch folder holds: files, hidden files, folders. An Excel file is refused (D-1223); a name seen twice is refused. Name order, never file system order."""
+    regular: dict[str, Path] = {}
+    hidden: list[str] = []
+    folders: list[str] = []
+    for f in sorted(batch.files, key=lambda p: p.name):
+        if f.is_dir():
+            folders.append(f.name)
+        elif f.name.startswith("."):
+            hidden.append(f.name)
+        elif _is_excel(f):
+            problems.append(Problem("excel", f"{_label(batch.name, f.name)}: {EXCEL_WORDS}", file=f.name, batch=batch.name))
+        elif f.name in regular:
+            problems.append(Problem("duplicate_file", f"Batch {batch.name} holds two files called {f.name}. Select each file once.", file=f.name, batch=batch.name))
+        else:
+            regular[f.name] = f
+    return _Scan(regular, hidden, folders)
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One batch for one pattern: the files it finds (name order), the one taken (None when none is found or when two or more are found and the user has not picked)."""
+    batch: str
+    candidates: tuple[str, ...]
+    taken: Optional[str]
+
+
+@dataclass(frozen=True)
+class TypeMatch:
+    name: str
+    pattern: str
+    cells: tuple[Cell, ...]
+
+
+@dataclass(frozen=True)
+class Matching:
+    types: tuple[TypeMatch, ...]
+    unmatched: tuple[Unmatched, ...]
+    paths: dict            # (batch, file) -> Path of every regular file seen
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _count_rows(path: Path, encoding: str, separator: str) -> Optional[int]:
+    try:
+        read = reading.read_text(path, encoding, separator)
+    except (ReadRefused, OSError):
+        return None
+    return len(reading.automatic(read).lines)
+
+
+def _match_files(batches: Sequence[Batch], types, picks, problems: list, *, count_rows: bool, encoding: str = "utf-8", separator: str = "\t") -> Matching:
+    """The shared matching: which files of which batch each pattern finds; the picks of the user decide between two or more (D-1554). Problems are added to `problems`:
+    two_patterns (a file found by two patterns), pick_needed, pick_invalid, pick_not_needed, pick_unknown, pattern, type_name. No choice is ever made for the user."""
+    specs = _type_specs(types, problems)
+    picks = dict(picks or {})
+    scans = [(b, _scan(b, problems)) for b in batches]
+    known_batches = {b.name for b in batches}
+    known_types = {n for n, _ in specs}
+    for (pb, pt), pf in sorted(picks.items(), key=lambda kv: (str(kv[0][0]), str(kv[0][1]))):
+        if pb not in known_batches or pt not in known_types:
+            problems.append(Problem("pick_unknown", f"A pick names batch `{pb}` and type `{pt}`, which are not in this run. Nothing was written.", batch=pb if isinstance(pb, str) else None))
+    regexes = {n: _regex(p) for n, p in specs}
+    paths: dict = {}
+    claimed: dict[tuple[str, str], list[str]] = {}
+    cells_by_type: dict[str, list[Cell]] = {n: [] for n, _ in specs}
+    for b, scan in scans:
+        for fname, path in scan.regular.items():
+            paths[(b.name, fname)] = path
+            for n, p in specs:
+                if regexes[n].fullmatch(fname):
+                    claimed.setdefault((b.name, fname), []).append(n)
+    for (bn, fname), ts in sorted(claimed.items()):
+        if len(ts) > 1:
+            pats = " and ".join(f"`{dict(specs)[t]}`" for t in ts)
+            problems.append(Problem("two_patterns", f"In batch {bn}, the file {fname} is taken by two patterns: {pats}. A file belongs to one output type only: narrow a pattern. "
+                                                    f"Nothing was written.", file=fname, batch=bn))
+    for b, scan in scans:
+        for n, p in specs:
+            cands = tuple(f for f in scan.regular if n in claimed.get((b.name, f), ()))
+            pick = picks.get((b.name, n))
+            taken: Optional[str] = None
+            if len(cands) == 1:
+                taken = cands[0]
+                if pick is not None:
+                    if pick == cands[0]:
+                        problems.append(Problem("pick_not_needed", f"In batch {b.name}, only one file matches `{p}` ({cands[0]}), so there is nothing to pick. Remove the pick. "
+                                                                   f"Nothing was written.", batch=b.name))
+                    else:
+                        problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not a file that matches `{p}`; the file that matches is {cands[0]}. "
+                                                                f"Nothing was written.", batch=b.name))
+            elif len(cands) == 0:
+                if pick is not None:
+                    problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not a file that matches `{p}`: no file matches. Nothing was written.", batch=b.name))
+            else:
+                if pick is None:
+                    shown = []
+                    for c in cands:
+                        r = _count_rows(scan.regular[c], encoding, separator) if count_rows else None
+                        shown.append(f"{c} ({_plural(r, 'row')})" if r is not None else c)
+                    listing = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+                    problems.append(Problem("pick_needed", f"In batch {b.name}, {len(cands)} files match `{p}`: {listing}. Choose one, or narrow the pattern. Nothing is chosen "
+                                                           f"for you and nothing is stacked until you do. Nothing was written.", batch=b.name))
+                elif pick in cands:
+                    taken = pick
+                else:
+                    problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not one of the files that match `{p}`: {', '.join(cands)}. "
+                                                            f"Nothing was written.", batch=b.name))
+            cells_by_type[n].append(Cell(b.name, cands, taken))
+    unmatched: list[Unmatched] = []
+    for b, scan in scans:
+        rows = [(f, "no pattern") for f in scan.regular if not claimed.get((b.name, f))]
+        rows += [(f, "hidden file") for f in scan.hidden] + [(f, "folder, not searched") for f in scan.folders]
+        unmatched += [Unmatched(b.name, f, why) for f, why in sorted(rows)]
+    return Matching(tuple(TypeMatch(n, p, tuple(cells_by_type[n])) for n, p in specs), tuple(unmatched), paths)
 
 
 # ---- reading one file -------------------------------------------------------------------------------------------------------------
@@ -305,48 +538,48 @@ _PLURAL = {"number": "numbers", "date": "dates", "text": "text"}
 
 # ---- the stack --------------------------------------------------------------------------------------------------------------------
 
-def stack(batches: Sequence[Batch], types: Sequence[str], id_column: str, *, missing_ok: Iterable[tuple[str, str]] = (),
+def stack(batches: Sequence[Batch], types, id_column: str, *, missing_ok: Iterable[tuple[str, str]] = (), picks=(),
           encoding: str = "utf-8", separator: str = "\t") -> Stacked:
-    """Step A. `types` are the file names the user confirmed as output types; `id_column` is the common id column (D-1231); `missing_ok` are the (type, batch name) pairs the user
-    ticked as "this batch has no such file" (D-1218). The files are only read, with the named encoding and separator. Raises `StackRefused` with every problem; otherwise the
-    combined files hold the cells as read, the batches in the order given, each row ending with its batch name."""
+    """Step A. `types` are the output types the user confirmed: a mapping (name of the combined file -> name pattern, `*` and `?`, D-1549) or a list of exact file names (each
+    is its own pattern; a wildcard in a list is refused: the tool does not invent the name of a file). `id_column` is the common id column (D-1231); `missing_ok` are the
+    (type name, batch name) pairs the user ticked as "this batch has no such file" (D-1218); `picks` maps (batch name, type name) to the file the user picked when two or more
+    files of that batch match the pattern (D-1554; nothing is picked for the user). The files are only read, with the named encoding and separator. Raises `StackRefused` with every problem; otherwise the
+    combined files hold the cells as read, the batches in the order given, each row ending with its batch name, and `selection` and `unmatched` say which file was taken, which
+    was left out and which no pattern took (the log, D-1253). The same folders, patterns and picks give the same bytes (D-1248)."""
     problems: list[Problem] = []
     notes: list[Note] = []
     ticked = {tuple(p) for p in missing_ok}
-    types = tuple(dict.fromkeys(types))
     if not batches:
         problems.append(Problem("no_batch", "No batch was given. Nothing was written."))
     if not types:
-        problems.append(Problem("no_type", "No output type was confirmed. Confirm at least one file name as an output type. Nothing was written."))
+        problems.append(Problem("no_type", "No output type was confirmed. Confirm at least one name pattern as an output type. Nothing was written."))
     names = [b.name for b in batches]
     for i, n in enumerate(names):
         if n == "" or n != n.strip() or len(n) > MAX_BATCH_NAME or any(c in n for c in "\t\r\n"):
             problems.append(Problem("batch_name", f"The batch name `{n}` must have 1 to {MAX_BATCH_NAME} characters and no tab or line break. Nothing was written.", batch=n))
         elif names.count(n) > 1 and names.index(n) == i:
             problems.append(Problem("batch_name", f"Two batches are called `{n}`. Give each batch its own name. Nothing was written.", batch=n))
-    prop = propose_types(batches)
-    problems.extend(prop.problems)
-    notes.extend(n for n in prop.notes if n.kind == "one_batch_only" and n.file not in types)
-
-    by_batch: dict[str, dict[str, Path]] = {}
-    for b in batches:
-        by_batch.setdefault(b.name, {})
-        for f in b.files:
-            if not _is_excel(f):
-                by_batch[b.name].setdefault(f.name, f)
+    matching = _match_files(batches, types if types else [], picks, problems, count_rows=True, encoding=encoding, separator=separator)
+    types = tuple(t.name for t in matching.types)
+    patterns = {t.name: t.pattern for t in matching.types}
+    cells = {(t.name, c.batch): c for t in matching.types for c in t.cells}
 
     loaded: dict[str, dict[str, _File]] = {}
     for t in types:
         loaded[t] = {}
         for b in batches:
-            path = by_batch[b.name].get(t)
-            if path is None:
+            cell = cells[(t, b.name)]
+            if cell.taken is None:
+                if cell.candidates:
+                    continue                                     # two or more files and no pick: already refused, nothing is chosen
                 if (t, b.name) in ticked:
-                    notes.append(Note("missing_file", f"Batch {b.name} has no file {t}; you ticked that it has none. The combined file holds no row of this batch.", file=t, batch=b.name))
+                    notes.append(Note("missing_file", f"Batch {b.name} has no file that matches `{patterns[t]}`; you ticked that it has none. The combined file {t} holds no row of this batch.",
+                                      file=t, batch=b.name))
                 else:
-                    problems.append(Problem("missing_file", f"Batch {b.name} has no file {t}. If that is right, tick it for this batch. Nothing was written.", file=t, batch=b.name))
+                    problems.append(Problem("missing_file", f"No file in batch {b.name} matches `{patterns[t]}`. If that is right, tick it for this batch: the combined file {t} will have "
+                                                            f"no rows from {b.name}. Nothing was written.", file=t, batch=b.name))
                 continue
-            f = _read_file(b.name, path, encoding, separator, problems, notes)
+            f = _read_file(b.name, matching.paths[(b.name, cell.taken)], encoding, separator, problems, notes)
             if f is not None:
                 loaded[t][b.name] = f
 
@@ -407,17 +640,54 @@ def stack(batches: Sequence[Batch], types: Sequence[str], id_column: str, *, mis
         headers = files[0].headers + (BATCH_COLUMN,)
         rows = tuple(tuple(row) + (f.batch,) for f in files for row, _ in f.rows)
         out.append(StackedType(t, headers, rows, tuple(f.count for f in files)))
-    return Stacked(tuple(names), id_column, tuple(out), tuple(not_processed), tuple(notes), tuple(sorted(ticked)))
+    selection = []
+    for tm in matching.types:
+        cs = []
+        for c in tm.cells:
+            ref = lambda f: _file_ref(matching.paths[(c.batch, f)], f)
+            cs.append(BatchSelection(c.batch, ref(c.taken) if c.taken else None, tuple(ref(f) for f in c.candidates if f != c.taken), picked=len(c.candidates) > 1))
+        selection.append(TypeSelection(tm.name, tm.pattern, tuple(cs)))
+    return Stacked(tuple(names), id_column, tuple(out), tuple(not_processed), tuple(notes), tuple(sorted(ticked)), tuple(selection), matching.unmatched, encoding, separator)
+
+
+def _file_ref(path: Path, name: str) -> FileRef:
+    data = path.read_bytes()
+    return FileRef(name, len(data), hashlib.sha256(data).hexdigest())
 
 
 # ---- the log and the files --------------------------------------------------------------------------------------------------------
 
+STACK_RECORD_FORMAT = 1
+
+
 def log_text(stacked: Stacked) -> str:
-    """The log of step A (PROVISIONAL form): batches, id column, one block per combined file with the rows read and kept per file, the warnings, the types not processed.
-    No date and no machine value: the same run gives the same text."""
+    """The log of step A (PROVISIONAL form): batches, id column, for each type its pattern and, for each batch, the file taken with its size and SHA-256, the files left out
+    (the user picked another), the files no pattern took, one block per combined file with the rows read and kept per file, the warnings, the types not processed (D-1253,
+    D-1549, D-1554). Then the lines that start with `@`, for a program (`read_stack_record`): with them the same files, patterns and picks give the same combined file. No date,
+    no folder path and no machine value: the same run gives the same text."""
     lines = ["Stack batches, step A: the files of the batches were stacked. Nothing was cleaned, filled in or reordered. Your files were not changed.",
              f"Batches, in the order of the stack: {', '.join(stacked.batches)}",
              f"Id column: {stacked.id_column}"]
+    for ts in stacked.selection:
+        lines += ["", f"Output type {ts.name}, name pattern `{ts.pattern}`:"]
+        for bs in ts.batches:
+            if bs.taken is None:
+                lines.append(f"  batch {bs.batch}: no file (you ticked that this batch has none)" if (ts.name, bs.batch) in stacked.missing_ticked else f"  batch {bs.batch}: no file")
+            else:
+                how = f"; you picked it among {1 + len(bs.left_out)} files" if bs.picked else ""
+                lines.append(f"  batch {bs.batch}: {bs.taken.file}, {bs.taken.size} bytes, sha256 {bs.taken.sha256}{how}")
+    left = [(ts.name, bs.batch, f) for ts in stacked.selection for bs in ts.batches for f in bs.left_out]
+    lines.append("")
+    if left:
+        lines.append("Files left out (they matched a pattern; you picked another file):")
+        lines += [f"  batch {b}, type {t}: {f.file}, {f.size} bytes, sha256 {f.sha256}" for t, b, f in left]
+    else:
+        lines.append("Files left out: none")
+    if stacked.unmatched:
+        lines.append("Files no pattern took (not stacked):")
+        lines += [f"  batch {u.batch}: {u.file} ({u.reason})" for u in stacked.unmatched]
+    else:
+        lines.append("Files no pattern took: none")
     for t in stacked.types:
         lines.append("")
         lines.append(f"Combined file {t.name}: {len(t.rows)} row(s); columns: {', '.join(t.headers)}")
@@ -431,7 +701,65 @@ def log_text(stacked: Stacked) -> str:
     if stacked.notes:
         lines += ["", "Warnings:"]
         lines += [f"  {n.message}" for n in stacked.notes]
+    j = lambda d: json.dumps(d, ensure_ascii=True, sort_keys=True)
+    lines += ["", f"@stack_format {STACK_RECORD_FORMAT}",
+              "@run " + j({"id_column": stacked.id_column, "encoding": stacked.encoding, "separator": stacked.separator, "batches": list(stacked.batches)})]
+    for ts in stacked.selection:
+        lines.append("@type " + j({"name": ts.name, "pattern": ts.pattern}))
+        for bs in ts.batches:
+            if bs.taken is not None:
+                lines.append("@taken " + j({"type": ts.name, "batch": bs.batch, "file": bs.taken.file, "size": bs.taken.size, "sha256": bs.taken.sha256}))
+                if bs.picked:
+                    lines.append("@pick " + j({"type": ts.name, "batch": bs.batch, "file": bs.taken.file}))
+            for f in bs.left_out:
+                lines.append("@left_out " + j({"type": ts.name, "batch": bs.batch, "file": f.file, "size": f.size, "sha256": f.sha256}))
+    lines += ["@missing " + j({"type": t, "batch": b}) for t, b in stacked.missing_ticked]
+    lines += ["@unmatched " + j({"batch": u.batch, "file": u.file, "reason": u.reason}) for u in stacked.unmatched]
+    lines += ["@output " + j({"name": t.name, "sha256": hashlib.sha256(t.to_bytes()).hexdigest(), "rows": len(t.rows)}) for t in stacked.types]
     return "\n".join(lines) + "\n"
+
+
+def read_stack_record(record) -> dict:
+    """Read the `@` lines of the log of step A (text, or the path of a file). Returns `id_column`, `encoding`, `separator`, `batches`, `types` (name, pattern), `taken`, `picks`,
+    `left_out`, `missing` (type, batch), `unmatched`, `outputs` (name, sha256, rows). With the originals, `stack(...)` given these types and picks gives the same combined file;
+    the SHA-256 of each file taken says whether an original is still the one that was used."""
+    text = Path(record).read_text(encoding="utf-8") if isinstance(record, Path) else record
+    out = {"types": [], "taken": [], "picks": [], "left_out": [], "missing": [], "unmatched": [], "outputs": []}
+    seen_format = False
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.startswith("@"):
+            continue
+        key, _, rest = line[1:].partition(" ")
+        if key == "stack_format":
+            if rest.strip() != str(STACK_RECORD_FORMAT):
+                raise ValueError(f"The record cannot be read: line {n} names the format `{rest.strip()}`. Nothing was applied.")
+            seen_format = True
+            continue
+        try:
+            data = json.loads(rest)
+        except ValueError as exc:
+            raise ValueError(f"The record cannot be read: line {n} is not in the format of the log. Nothing was applied.") from exc
+        if key == "run":
+            out.update(id_column=data["id_column"], encoding=data["encoding"], separator=data["separator"], batches=data["batches"])
+        elif key == "type":
+            out["types"].append(data)
+        elif key == "taken":
+            out["taken"].append(data)
+        elif key == "pick":
+            out["picks"].append(data)
+        elif key == "left_out":
+            out["left_out"].append(data)
+        elif key == "missing":
+            out["missing"].append([data["type"], data["batch"]])
+        elif key == "unmatched":
+            out["unmatched"].append(data)
+        elif key == "output":
+            out["outputs"].append(data)
+        else:
+            raise ValueError(f"The record cannot be read: line {n} starts with an unknown mark `@{key}`. Nothing was applied.")
+    if not seen_format or "batches" not in out:
+        raise ValueError("The record cannot be read: it is not a log of step A of this tool. Nothing was applied.")
+    return out
 
 
 def write_stacked(stacked: Stacked, out_dir) -> Written:
