@@ -12,7 +12,6 @@ deps:
 
 ## 1. System & IDE Truths (Pinned Lifecycle)
 
-- **IDE Version:** Antigravity v1.19.6 (STABLE/PINNED).
 - **OS:** Fedora 43 KDE X1 (Velocifero Compute).
 - **Update Policy:** `update.mode: none` (DNF pinned). Do not attempt to upgrade generic apt/dnf OS layers outside of explicit commands.
 - **VENV Enforcement:** All execution MUST occur exclusively within the `./.venv/bin/python` environment at the project root.

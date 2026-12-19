@@ -202,7 +202,7 @@ HISTORY: 6 files kept for the record (`.claude/knowledge/archive/`). Task archiv
 | `rules_verification_testing.md` | IN FORCE | 2026-11-07 | Verification & Testing Protocols (rules_verification_testing.md) |
 | `rules_viz_factory.md` | IN FORCE | 2026-11-07 | Viz Factory & Artist Pillar Protocols (rules_viz_factory.md) |
 | `ui_implementation_contract.md` | IN FORCE | 2026-11-12 | UI Implementation contract |
-| `workspace_standard.md` | IN FORCE | 2026-11-08 | Antigravity Workspace Standard (v1.20.0) |
+| `workspace_standard.md` | IN FORCE | 2026-11-08 | SPARMVET_VIZ Workspace Standard (v1.20.0) |
 
 ## `.claude/tasks/`
 

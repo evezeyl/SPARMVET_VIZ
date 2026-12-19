@@ -614,3 +614,73 @@ Old text:
 | Playwright 1.5x with Chromium |
 ```
 Replaced by: the new text in the live file (see the git diff of this commit).
+
+
+# Pass 2 (2026-12-19, Eve's answer 273: D-1597): server.py size rule, IDE line, workspace title
+
+## B1: .claude/rules/rules_app_structure.md
+Old text:
+```text
+# Thin orchestrator only (242 lines; hard limit ~250, see §3).
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B2: .claude/rules/rules_app_structure.md
+Old text:
+```text
+6. **Five `define_server(...)` delegation calls** — one per handler module, in dependency order.
+
+**Hard limit:** `server.py` MUST NOT grow beyond ~250 lines. Any new reactive output/effect belongs in a handler.
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B3: .claude/rules/rules_runtime_environment.md
+Old text:
+```text
+- **IDE Version:** Antigravity v1.19.6 (STABLE/PINNED).
+
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B4: .claude/rules/workspace_standard.md
+Old text:
+```text
+# Antigravity Workspace Standard (v1.20.0)
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B5: .claude/INDEX.md
+Old text:
+```text
+Antigravity Workspace Standard (v1.20.0)
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B6: app/README.md
+Old text:
+```text
+`server.py` ≤ 250 lines. No reactive outputs there
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B7: .claude/knowledge/project_conventions.md
+Old text:
+```text
+(ADR-045, 237 lines, limit ~250) | Shared state/calcs → Handler delegation | `active_cfg`, `tier1_anchor`, 5× `define_server()` calls
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B8: app/src/server.py
+Old text:
+```text
+# ~250 lines at most (rules_app_structure.md section 3): shared state, shared calcs, shared utils,
+# five define_server() delegations.
+```
+Replaced by: the new text in the live file (D-1597).
+
+## B9: app/modules/orchestrator_helpers.py
+Old text:
+```text
+They live here rather than in server.py to keep that file within the 250-line cap.
+```
+Replaced by: the new text in the live file (D-1597).
