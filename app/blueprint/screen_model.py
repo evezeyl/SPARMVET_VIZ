@@ -401,10 +401,9 @@ class ScreenModel:
         mine = {pid: (tier, place) for pid, (tier, table, place) in index.items() if table == owner_id}
 
         def node(pid: str, tier: str, place: dict, depth: int) -> TreeNode:
-            steps = place.get("steps")
+            steps = recipe_tiers.place_steps(raw, pid)
             return TreeNode(f"tier:named_t{tier[-1]}:{pid}:{tier}", str(place.get("ui_label") or pid), depth, "tier",
-                            self._below(counts, f"{owner_path}.{tier}.{pid}"),
-                            _plural(len(steps), "step", "steps") if isinstance(steps, list) and steps else "empty")
+                            self._below(counts, f"{owner_path}.{tier}.{pid}"), _plural(len(steps), "step", "steps") if steps else "empty")
 
         found: List[TreeNode] = []
         shown: set = set()
@@ -517,8 +516,8 @@ class ScreenModel:
         body = self._at(raw, sel.path)
         if sel.kind != "tier":
             return []
-        held = body.get("steps") if sel.holder in NAMED_HOLDERS and isinstance(body, dict) else recipe_tiers.step_list(body, sel.tier)
-        return [s for s in (held if isinstance(held, list) else []) if isinstance(s, dict)]
+        held = recipe_tiers.place_steps(raw, sel.ident) if sel.holder in NAMED_HOLDERS else recipe_tiers.step_list(body, sel.tier)
+        return [s for s in held if isinstance(s, dict)]
 
     @staticmethod
     def _at(raw: Any, path: Sequence[Any]) -> Any:
