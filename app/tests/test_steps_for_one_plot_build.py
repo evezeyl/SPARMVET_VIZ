@@ -6,10 +6,10 @@ a step that leaves no row gives an empty table with its columns; a missing value
 rebuilds both; a place that is gone leaves no file; an error names the plot and the place.
 
 The recipes here are written to a file, which the app's recipe check refuses (AU05, only a session holds such a place): the engine is tested alone, so that the stored file is tested too.
-The audit copy handed in is at the end.
+The audit copy handed in is tested in `test_steps_for_one_plot_audit.py`.
 
 Mutation index (each seen failing): MUTATION B1 the place reads the named T2 instead of the named T3; MUTATION B2 it is stored under the name of a named T3; MUTATION B3 its key is made from the
-Tier 2 key; MUTATION B4 a place that is gone keeps its file; MUTATION B5 the first build after a change of Tier 1 keeps its file; MUTATION B6 the error text does not know the place.
+Tier 2 key; MUTATION B4 a place that is gone keeps its file; MUTATION B5 the first build after a change of Tier 1 keeps its file; MUTATION B6 the error text does not know the place; MUTATION B7 the plot is drawn from the shared T3.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_steps_for_one_plot_build.py -q
 """
@@ -21,8 +21,10 @@ import pytest
 import yaml
 
 from app.modules.orchestrator import plot_read_error_text
-from app.shared.build import named_place_path_for, plot_steps_path_for, tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import draw_plot, named_place_path_for, plot_steps_path_for, tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.engines import PlotEngines
 from app.tests.from_s5_world import FromWorld
+from utils import table_keys
 from utils.recipe_tiers import named_place_index, plot_entry
 from utils.step_for_one_plot import with_place_for_one_plot, without_audit_place
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -198,3 +200,22 @@ def test_a_step_that_cannot_run_names_the_place_and_an_error_of_a_value_names_th
     assert "no_such_column" in str(caught.value) and world.table("p_steps2").height == 4
     said = plot_read_error_text(made, "p_steps", ValueError("bad value"))
     assert "'p_steps' has audit steps of its own" in said and "'j3'" in said
+
+
+def picture(world, plot):
+    """The pixels of the plot as HOME draws it (`app.shared.build.draw_plot`)."""
+    import matplotlib.pyplot as plt
+    figure = draw_plot(PlotEngines(), table_keys.load_data_analysis_recipe(world.recipe_path).raw, plot, world.orch.materialize_plot_table(RECIPE_ID, plot, world.anchors))
+    try:
+        figure.canvas.draw()
+        return bytes(figure.canvas.buffer_rgba())
+    finally:
+        plt.close(figure)
+
+
+def test_the_picture_of_the_other_plot_is_unchanged_and_the_plot_with_its_own_steps_is_drawn_from_them(world):          # MUTATION B7
+    first = {plot: picture(world, plot) for plot in ("p_steps", "p_steps2")}
+    world.with_own_steps(audit_filter("group", "ne", "A"))
+    assert picture(world, "p_steps2") == first["p_steps2"] and picture(world, "p_steps") != first["p_steps"]
+    world.with_own_steps()          # the empty place is the shared T3 again
+    assert picture(world, "p_steps") == first["p_steps"]

@@ -19,7 +19,7 @@ Consumed by: the audit copy writer (`audit_copy.add_step_for_plot`, `remove_step
 # @deps
 # provides: function:place_for_one_plot, function:with_place_for_one_plot, function:without_audit_place, class:PlacePlan, class:NoPlaceError, constant:ITSELF, constant:NEW_T2, constant:NEW_T3, constant:NEW_PLOT_STEPS
 # consumes: libs/utils/src/utils/recipe_tiers.py (named_place_index, place_node, plot_entry, plot_from), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/audit_place_id.py
-# consumed_by: libs/utils/tests/test_step_for_one_plot.py
+# consumed_by: libs/utils/tests/test_step_for_one_plot.py, app/tests/test_steps_for_one_plot_build.py, app/tests/test_steps_for_one_plot_audit.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (section 3.7), .claude/knowledge/decision_ledger.md (D-1456, D-1469, D-1514, D-1612)
 # @end_deps
 """
