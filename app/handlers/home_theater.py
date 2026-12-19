@@ -640,8 +640,8 @@ def define_server(input, output, session, *,
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
         None for the Source view and for a stale choice (a place another recipe had): never another place picked for the user."""
-        if view == "SRC":
-            return None
+        if view == "SRC" or not recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
+            return None        # no recipe is chosen (zero usable recipes): there is no place to name
         picked = _picked_table()
         try:
             return place_path.resolve(_open_graph(), None if picked else _open_plot_id(), picked or _spec_table(spec), view)
