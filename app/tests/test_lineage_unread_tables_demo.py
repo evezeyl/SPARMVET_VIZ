@@ -54,11 +54,11 @@ def demo():
 
 def test_the_three_joins_no_plot_reads_are_lines_of_the_sample_id_and_the_other_lines_are_the_same(demo):
     _graph, index = demo
-    for levels, before in ((TIERS, 36), (WITH_SOURCE, 44)):
-        walk = index.walk(Start("T3:miaou", "sample_id"), levels=levels)
+    for levels, before in ((TIERS, 39), (WITH_SOURCE, 47)):   # the named T2 and T3 are lines, a plot (figure) is none; the source level adds the same 8 files as before
+        walk = index.walk(Start("P:miaou", "sample_id"), levels=levels)
         no_plot = [x for x in walk.lines if x.no_plot_reads]
         assert [x.place for x in no_plot] == NO_PLOT_READS, levels
-        assert len(walk.lines) == before + 3, levels                                                    # 36 -> 39 and 44 -> 47
+        assert len(walk.lines) == before + 3, levels                                                    # 39 -> 42 and 47 -> 50
         # "tick" is the walk's proof that it is the same column, not a default tick of the dialog (not decided: ledger D-0451).
         assert all(x.tier == "T1" and x.kind == "table" and x.state == "tick" and x.reason is None for x in no_plot)
         assert all(x.occurrences[0].name == "sample_id" and x.occurrences[0].type == "String" for x in no_plot)
@@ -68,7 +68,7 @@ def test_the_three_joins_no_plot_reads_are_lines_of_the_sample_id_and_the_other_
 
 def test_the_sources_no_join_links_are_not_lines_and_are_listed_as_outside_as_before(demo):
     _graph, index = demo
-    walk = index.walk(Start("T3:miaou", "sample_id"), levels=TIERS)
+    walk = index.walk(Start("P:miaou", "sample_id"), levels=TIERS)
     assert sorted(o.table for o in walk.outside) == ["QA_aggregated_no_key", "QA_year_types", "Quality_metrics", "Summary", "Summary_quality"]
     assert not {"T1:Quality_metrics", "T1:QA_year_types", "T1:QA_aggregated_no_key"} & set(walk.accounted)
 
@@ -78,7 +78,7 @@ def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_an
     graph, index = index_of(recipe_id)
     keys = sorted({name for table in graph.collections() for name in graph.declared_entity_keys(table)}) or ["sample_id"]      # a recipe that declares no key: the join column all shipped data share
     walked = no_plot = 0
-    for node in (n for n in graph.nodes() if graph.node(n).kind == "T3"):
+    for node in (n for n in graph.nodes() if graph.node(n).kind == "P"):
         for column in keys:
             plan = index.plan_end(node)
             if not isinstance(plan, Plan) or not plan.has(column):                                       # a plot that does not carry the column cannot be the place the user looks from
