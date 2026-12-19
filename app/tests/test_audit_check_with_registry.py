@@ -29,7 +29,7 @@ from app.modules.session_manager import extract_primary_keys
 from utils import join_keys, key_drop
 from utils.audit_copy import AuditCopyError, add_step, integrity_errors, start_audit
 from utils.recipe_check import check_recipe
-from utils.recipe_factory import minimal_join, minimal_recipe, minimal_schema
+from utils.recipe_factory import minimal_join, minimal_named_place, minimal_plot, minimal_recipe, minimal_schema
 from utils.recipe_graph import build_graph
 from utils.recipe_loader import load_recipe
 from utils.recipe_tiers import audit_steps_of
@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 AUD = "1a2b3c4d"
 FILTER_WRONG = {"action": "modif_filter", "column": "v", "op": "gt", "value": "abc", "na": "remove"}
 FILTER_RIGHT = {"action": "modif_filter", "column": "v", "op": "gt", "value": 1.5, "na": "remove"}
+KEEP_W = {"action": "modif_filter", "column": "w", "op": "ge", "value": 0, "na": "remove"}
 CATALOGS = checker_catalogs()
 
 
@@ -46,7 +47,10 @@ def recipe() -> dict:
     a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='A')
     b = minimal_schema({"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id", label='B')
     j = minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}])
-    plots = {"p": {"ui_label": "P", "target_dataset": "J", "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_bar"}]}}
+    # J has a named T2 and a named T3 (each holds one harmless step: a named place is written only with steps, F08); the plot p draws the named T3 and holds no steps (D-1426)
+    j["tier2"] = {"J_t2": minimal_named_place("T2", "J", [KEEP_W], "J second")}
+    j["tier3"] = {"p_t3": minimal_named_place("T3", "J_t2", [KEEP_W], "Steps of p")}
+    plots = {"p": minimal_plot("p_t3", {"x": "sample_id"}, label="P")}
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"J": j}, plots=plots)
 
 
@@ -68,7 +72,7 @@ def test_the_staged_recipe_passes_the_run_profile_with_the_real_registries_and_s
 # ---- point 2: the typed value of a filter in an audit step -------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("place, plain", [("T1:A", "data_schemas.A.tier1.steps[1].value"), ("T1:J", "joins.J.tier1.steps[2].value"),
-                                          ("T2:J", "joins.J.tier2.steps[1].value")])
+                                          ("T2:J_t2", "joins.J.tier2.J_t2.steps[2].value")])
 def test_a_wrong_typed_filter_value_in_an_audit_step_is_reported_before_the_run_naming_the_step(place, plain):
     audit = start_audit(recipe(), AUD)
     add_step(audit, place, FILTER_WRONG, "why")
@@ -77,7 +81,7 @@ def test_a_wrong_typed_filter_value_in_an_audit_step_is_reported_before_the_run_
     assert f"audit step audit_{AUD}_1 at {place}" in found[0].message and "'abc'" in found[0].message and "Float64" in found[0].message
 
 
-@pytest.mark.parametrize("place", ["T1:A", "T1:J", "T2:J"])
+@pytest.mark.parametrize("place", ["T1:A", "T1:J", "T2:J_t2"])
 def test_a_correct_filter_value_in_an_audit_step_passes(place):
     audit = start_audit(recipe(), AUD)
     add_step(audit, place, FILTER_RIGHT, "why")
@@ -142,7 +146,7 @@ def test_the_copy_refuses_to_drop_a_column_a_later_join_reads_as_a_key_and_chang
     assert audit.created == 0 and audit.recipe == before
 
 
-@pytest.mark.parametrize("place", ["T1:J", "T2:J", "T3:p"])
+@pytest.mark.parametrize("place", ["T1:J", "T2:J_t2", "T3:p_t3"])
 def test_the_same_key_dropped_after_the_join_that_reads_it_is_allowed(place):
     """D-0358: "we can have aggregations by count in a plot where the key does not matter": after the join, and in a plot's own steps, nothing reads the key as a key."""
     audit = start_audit(recipe(), AUD)
@@ -206,7 +210,7 @@ def test_the_sentence_is_one_text_for_the_copy_the_integrity_check_and_the_check
         add_step(audit, "T1:A", KEY_DROP, "why")
     assert str(raised.value) == sentence
     assert key_drop.key_drop_problem(raw, "T1:A", ["v"]) is None and key_drop.key_drop_problem(raw, "T1:A", "sample_id") is None and key_drop.key_drop_problem(raw, "T1:A", [3]) is None
-    assert key_drop.key_drop_problem(raw, "T1:J", ["sample_id"]) is None and key_drop.key_drop_problem(raw, "T3:p", ["sample_id"]) is None
+    assert key_drop.key_drop_problem(raw, "T1:J", ["sample_id"]) is None and key_drop.key_drop_problem(raw, "T3:p_t3", ["sample_id"]) is None
 
 
 def _shipped():
@@ -258,9 +262,20 @@ def test_the_declared_entity_key_of_a_shipped_recipe_is_the_pinned_one():
     assert "Gene_name" in join_keys.recipe_join_keys(raw) and "Gene_name" not in declared
 
 
+ASOF = {"action": "polars_join_asof", "right_ingredient": "B", "by": ["g"], "left_on": "v", "right_on": "w", "maintain_order": "left_right"}
+
+
 def test_the_rule_gives_the_join_keys_home_gives_on_the_staged_recipes():
     raw = recipe()
     assert join_keys.recipe_join_keys(raw) == extract_primary_keys(raw) == ["sample_id"]
-    raw["joins"]["J"]["tier2"] = {"steps": [{"action": "polars_join_asof", "right_ingredient": "B", "by": ["g"], "left_on": "v", "right_on": "w", "maintain_order": "left_right"}]}
+    raw["joins"]["J"]["tier1"]["steps"].append(ASOF)
     assert join_keys.recipe_join_keys(raw) == extract_primary_keys(raw)
+    assert set(join_keys.recipe_join_keys(raw)) >= {"g", "v", "w"}
+
+
+@pytest.mark.xfail(strict=True, reason="GAP outside HOME (libs/utils/join_keys.py, key worker): recipe_join_keys reads joins.*.tier1 and the old single `tier2`, not the steps of a NAMED T2; "
+                   "a join step written in a named T2 gives no key (reported by from-s5)")
+def test_the_join_keys_of_a_join_step_in_a_named_t2_are_found():
+    raw = recipe()
+    raw["joins"]["J"]["tier2"]["J_t2"]["steps"] = [ASOF]
     assert set(join_keys.recipe_join_keys(raw)) >= {"g", "v", "w"}
