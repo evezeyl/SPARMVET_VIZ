@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/session_import.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0312)
@@ -78,6 +78,21 @@ def portable_path(text) -> str | None:
     if not value or value.startswith(("/", "\\", "~")) or re.match(r"^[A-Za-z]:[\\/]", value) or "://" in value:
         return None
     return value
+
+
+def recipe_file_words(path, project_root=None) -> str:
+    """The recipe file as the bundle's README and report may NAME it (D-1460, FROM-EXPORT-FIX point 5): its path from the project root when the file lies in the project, else its file name only.
+    The absolute path of a file on this computer is never written. An empty value gives `n/a`."""
+    text = str(path or "").strip()
+    if not text:
+        return "n/a"
+    candidate = Path(text)
+    if project_root:
+        try:
+            return candidate.resolve().relative_to(Path(project_root).resolve()).as_posix()
+        except (ValueError, OSError):
+            pass
+    return candidate.name or "n/a"
 
 
 def session_format_problem(data, where: str) -> str | None:

@@ -28,7 +28,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from app.modules.session_register import portable_path
+from app.modules.session_register import portable_path, recipe_file_words
 
 from shiny import reactive, render, ui
 
@@ -247,7 +247,7 @@ def build_export_provenance(
         # W2: the recipe the view RAN, the session's flat copy of its template: `orchestrator.recipe_file`
         _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
-            data_analysis_recipe_path_str = str(_mp)
+            data_analysis_recipe_path_str = recipe_file_words(_mp, getattr(bootloader, "project_root", None))      # D-1460: the path from the project root, else the file name; never an absolute path
             data_analysis_recipe_name = Path(str(_mp)).stem
         _ran_on = orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None
         if _ran_on is not None:
