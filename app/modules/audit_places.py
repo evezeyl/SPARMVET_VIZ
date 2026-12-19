@@ -7,7 +7,7 @@ FLOW-3 (2026-11-27): the dialog that offered the places of a step as tick lines 
 together) is `RecipeGraph.chosen_places_problem`, written once in `utils.recipe_graph`.
 
 THE NODES THAT ARE WRITTEN AT A PLACE (`place_nodes`, `audit_copy_for`, `nodes_signature`): the audit node of HOME (`session_manager.make_audit_step`) with a `place` (`T1:<table>`,
-`T2:<table>` or `T3:<plot>`: the three tiers are ONE mechanism) and the plot it was started from (`started_from`), kept in ONE flat list (`home_state["audit_pipeline"]`, FLOW-3 stage B; PROVISIONAL name). A decision written for several plots or
+`T2:<named T2 id>` or `T3:<named T3 id>`: the three tiers are ONE mechanism; a plot is never a place, D-1456) and the plot it was started from (`started_from`), kept in ONE flat list (`home_state["audit_pipeline"]`, FLOW-3 stage B; PROVISIONAL name). A decision written for several plots or
 tables is one node per place, all with the id of the decision (removal by that id removes them all). The audit copy of the recipe (`utils.audit_copy`) is made from them, in the
 order they were committed, by the translation of the node into the registered action (`utils.t3_translator`, the one translation of the export too); the reason of the
 node is the `comment` of the step, which also carries the audit id (D-1280). The copy is the original plus audit steps and nothing else (`add_step` refuses an action that is not a filter or a column drop,
@@ -16,7 +16,7 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
 # consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
@@ -31,6 +31,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from utils.t3_translator import translate_t3_node
 from utils import display_names
+from utils.recipe_tiers import named_place_index
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
 from utils.audit_copy import AuditCopy, AuditCopyError, add_step, add_step_for_plot, require_reason, start_audit
@@ -38,55 +39,41 @@ from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph
 
 def plots_below(graph: RecipeGraph, places: Iterable[str]) -> List[str]:
-    """The plots that are built from any of the places, each once, in the order of the recipe: the plots below a table's place, and the plot of a `T3:<plot>` place itself
-    (its own tier 3 is where it reads). KeyError for an id that is not a node."""
+    """The plots that read any of the places, each once, in the order of the recipe: the plots whose figure hangs on the place or on a node below it (`RecipeGraph.plots_reading`,
+    D-1475: a step at a place reaches its descendants, and the screen lists the readers). A plot is never a place. KeyError for an id that is not a node."""
     reached = set()
     for nid in places:
-        reached.update(graph.below(nid))
-        if graph.node(nid).kind == "T3":
-            reached.add(nid)
-    return [graph.node(n).name for n in graph.nodes() if n in reached and graph.node(n).kind == "T3"]
+        reached.update(graph.plots_reading(nid))
+    return [plot for plot in graph.plots() if plot in reached]
 
 
-def steps_changing_table(graph: RecipeGraph, nodes: Iterable[dict], table: str, tier: str) -> List[dict]:
-    """The audit nodes whose place makes the table `table` differ at `tier` (`T1` or `T2`): a step at the tier 1 of the table or of a table it is built from, and (for `T2`) a
-    step at its own tier 2. A step at a plot's tier 3 changes no table; a table beside the place is changed by none. In the order given (the export says which steps made the
-    audited file differ from the original)."""
-    if tier not in ("T1", "T2"):
-        raise ValueError("tier is T1 or T2")
-    here = f"T1:{table}"
-    places = {here} | {n for n in graph.lineage_back(here) if graph.node(n).kind == "T1"}
-    if tier == "T2":
-        places.add(f"T2:{table}")
+def steps_changing_place(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:
+    """The audit nodes whose place makes the table at `node_id` differ: a step written at the node itself or at a place it is built from (a joined table reads the tier 1 of its tables,
+    so a step at the named T2 of one of them does not reach it). In the order given (the export says which steps made the audited file differ from the original). A node whose place the
+    graph does not have changes nothing. KeyError for an id that is not a node."""
+    places = {node_id} | set(graph.lineage_back(node_id))
     return [n for n in nodes if (n.get("place") or "") in places]
 
 
-def own_plot_place(plot_id: str) -> str:
-    """The place of a plot's own tier 3: `T3:<plot>`."""
-    return f"T3:{plot_id}"
+def steps_changing_table(graph: RecipeGraph, nodes: Iterable[dict], table: str, tier: str) -> List[dict]:
+    """`steps_changing_place` for the tier 1 of a table (`tier` "T1"). A table has several named T2s now, so there is no "T2 of a table": ask `steps_changing_place` with the node of the
+    named place (S6 reads this for the export)."""
+    if tier != "T1":
+        raise ValueError("tier is T1; a named T2 or T3 is asked by its node id with steps_changing_place")
+    return steps_changing_place(graph, nodes, f"T1:{table}")
 
 
 def nodes_reaching_plot(graph: RecipeGraph, nodes: Iterable[dict], plot_id: str) -> List[dict]:
-    """The audit nodes whose place the plot is built from: a place of its own tier 3, or a table place above it. In the order given; a node whose place the
-    graph does not have reaches no plot."""
-    plot_node = own_plot_place(plot_id)
-    found: List[dict] = []
-    for node in nodes:
-        place = node.get("place") or ""
-        if place == plot_node or (graph.has_node(place) and plot_node in graph.below(place)):
-            found.append(node)
-    return found
+    """The audit nodes whose place the plot is built from: the place its `from:` names or a place above it. In the order given; a node whose place the graph does not have reaches no plot.
+    A plot has no place of its own (D-1456: a step never lives on a plot)."""
+    built_from = set(graph.lineage_back(f"P:{plot_id}"))
+    return [node for node in nodes if (node.get("place") or "") in built_from]
 
 
 def nodes_reaching_node(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:
-    """The audit nodes whose place the node `node_id` (a table's `T1:<table>` or `T2:<table>`) is built from: the place itself or a place above it. In the order given; a node
-    whose place the graph does not have reaches nothing. HOME's T1 and T2 views ask it, so a step that cannot run elsewhere is not the error of a table it does not reach."""
-    found: List[dict] = []
-    for node in nodes:
-        place = node.get("place") or ""
-        if place == node_id or (graph.has_node(place) and node_id in graph.below(place)):
-            found.append(node)
-    return found
+    """The audit nodes whose place the node `node_id` (a tier 1, a named T2 or a named T3) is built from: the place itself or a place above it. In the order given; a node whose place the
+    graph does not have reaches nothing. HOME's table views ask it, so a step that cannot run elsewhere is not the error of a table it does not reach."""
+    return steps_changing_place(graph, nodes, node_id)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -174,21 +161,27 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
 
 
 def place_words(place: str) -> str:
-    """A place in plain words: `T1:ResFinder` is "Table ResFinder (tier 1)", `T3:amr_heatmap` is "Plot amr_heatmap (tier 3)"."""
+    """A place in plain words: `T1:ResFinder` is "Table ResFinder (tier 1)", `T2:one_row` is "Place one_row (tier 2)", `T3:per_country` is "Place per_country (tier 3)". The words of
+    a named place say its id (no recipe is at hand here); `place_line` says its `ui_label`. PROVISIONAL words."""
     tier, _, name = (place or "").partition(":")
-    if tier in ("T1", "T2") and name:
-        return f"Table {name} (tier {tier[1:]})"
-    return f"Plot {name} (tier 3)" if tier == "T3" and name else str(place)
+    if tier == "T1" and name:
+        return f"Table {name} (tier 1)"
+    if tier in ("T2", "T3") and name:
+        return f"Place {name} (tier {tier[1:]})"
+    return str(place)
 
 
 def place_line(place: str, raw: Any) -> str:
-    """The place of an audit step as the lineage panel writes a node: "ResFinder: Table, T1", "Year Distribution: Result data, T3" (the same names, `utils.display_names`). A place the recipe does
-    not have keeps its readable id; an empty or unreadable place is returned as it is. PROVISIONAL words."""
+    """The place of an audit step as the lineage panel writes a node: "ResFinder: Table, T1", "Multi-resistant samples per country: Place, T3" (the `ui_label` of a named place, the
+    shown name of a table, `utils.display_names`). A place the recipe does not have keeps its readable id; an empty or unreadable place is returned as it is. PROVISIONAL words."""
     tier, _, name = (place or "").partition(":")
     if not name or tier not in ("T1", "T2", "T3"):
         return str(place)
-    kind = display_names.PLOT if tier == "T3" else display_names.TABLE
-    return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), kind, name), tier == "T3", int(tier[1]))
+    if tier == "T1":
+        return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), False, 1)
+    held = named_place_index(raw).get(name)
+    label = display_names.readable_name(held[2].get("ui_label"), name) if held else display_names.readable_name(None, name)
+    return f"{label}: Place, T{tier[1]}"
 
 
 def t3_file_sentence(folder: str, plot_id: str, audited: bool, recipe_steps: bool, reads: str = "T2") -> str:
