@@ -66,6 +66,20 @@ class World:
         made = make_audit_step(node_type, params, reason=reason, place=place, started_from="subtab_amr_heatmap")
         return {**made, "for_plot": for_plot} if for_plot else made
 
+    def original_place(self, node_id):
+        """The original's table of a place (`T1:`, `T2:`, `T3:`) or of a figure (`P:`), lazy, as the orchestrator builds it (the stored tier 1 is built first)."""
+        from app.shared.build import tier1_path_for
+        node = self.graph.node(node_id)
+        t1_path = tier1_path_for(self.anchors, RECIPE_ID, node.table if node.kind != "P" else self.graph.plot_table(node.name))
+        if node.kind == "P":
+            return self.orch.materialize_plot_table(RECIPE_ID, node.name, self.anchors)
+        if node.kind == "T1":
+            return self.orch.materialize_tier1(RECIPE_ID, node.name, t1_path)
+        self.orch.materialize_tier1(RECIPE_ID, node.table, t1_path).collect()
+        if node.kind == "T2":
+            return self.orch.materialize_tier2(RECIPE_ID, node.name, t1_path)
+        return self.orch.materialize_tier3(RECIPE_ID, node.name, self.anchors)
+
     def original_table(self, plot_id):
         return self.orch.materialize_plot_table(RECIPE_ID, plot_id, self.anchors).collect()
 
