@@ -238,6 +238,9 @@ Also verify that all `!include` paths under `workspaces:` exist in
 `comparison_mode_enabled is true but t3_sandbox_enabled is false: comparison requires the audit`. The same applies when
 the `app_features_override` block of the deployment sets one of these flags.
 
+A third line of the same family: `comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity` (D-1535).
+Fix: set `interactivity_enabled: true`, or `comparison_mode_enabled: false` (in the file or in `app_features_override`; the message says which).
+
 The audit (T3 sandbox) requires all three companions active simultaneously, and comparison requires the audit (D-0018):
 `comparison_mode_enabled`, `session_management_enabled`, `export_enabled`.
 (`audit_report_enabled` was removed in 2026-05: the audit trail is part of every export.)

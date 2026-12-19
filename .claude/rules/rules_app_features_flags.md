@@ -53,7 +53,7 @@ interactivity_enabled: true/false   ← MASTER GATE for all below
 
 Design (Exploration and Audit, what each flag shows, D-0016, D-0019, D-0179, D-0310, D-0327): `.claude/design/spaces/HOME.md` sections 4, 5 and 22.
 
-**Dependency rule:** `bootloader` ignores `t3_sandbox_enabled`, `comparison_mode_enabled` and `session_management_enabled` when `interactivity_enabled: false` (`bootloader.py:760-769`). Setting them to `true` in a static app features produces no UI effect and logs a warning.
+**Dependency rule:** `bootloader` ignores `t3_sandbox_enabled` and `session_management_enabled` when `interactivity_enabled: false`. Setting them to `true` in a static app features produces no UI effect and logs a warning. `comparison_mode_enabled: true` with `interactivity_enabled: false` is refused at start (cascade 1 below; D-1535).
 
 **`export_enabled` is NOT in this group.** Export is independent of interactivity — even a static (read-only) app features can produce an export bundle. It belongs in Group A.
 
@@ -134,9 +134,9 @@ Design (the other keys of an app features file: `data_analysis_recipe_selector.v
 
 1. If `interactivity_enabled == False`:
    - Force `t3_sandbox_enabled = False` (as built, `bootloader.py:760-769`)
-   - Force `comparison_mode_enabled = False`
    - Force `session_management_enabled = False`
    - Print `[Bootloader] WARNING: <flag>=True ignored — interactivity_enabled=False` for each overridden flag.
+   - **`comparison_mode_enabled` is NOT forced: it is FATAL (D-1535; built, `AppFeaturesValidator` Rule 6b).** If `comparison_mode_enabled == True` and `interactivity_enabled == False`, judged on the flags of the file together with the deployment's `app_features_override`, the validator refuses the start with one plain line naming both flags (words PROVISIONAL: "comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity") and saying whether a value came from the override, as Rule 6 does. With the audit on as well, the one line is still this one, because of comparison. The Bootloader does not rewrite the value.
    - `export_enabled` is **NOT** forced — export is independent of interactivity (Group A).
 
 2. If `import_helper_enabled == False`:

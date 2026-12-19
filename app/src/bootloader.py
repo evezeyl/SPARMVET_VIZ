@@ -1048,10 +1048,11 @@ class Bootloader:
         if "data_analysis_recipe_selector_visible" not in features:
             features["data_analysis_recipe_selector_visible"] = bool(ms.get("visible", True))
 
-        # Group B: interactivity_enabled=False suppresses all interactive child flags.
+        # Group B: interactivity_enabled=False suppresses the interactive child flags below with a warning.
+        # comparison_mode_enabled is NOT among them: with interactivity off it is refused at start by
+        # AppFeaturesValidator (Rule 6b, D-1535), never rewritten here.
         if not features.get("interactivity_enabled", False):
-            for child in ("t3_sandbox_enabled", "comparison_mode_enabled",
-                          "session_management_enabled"):
+            for child in ("t3_sandbox_enabled", "session_management_enabled"):
                 if features.get(child, False):
                     print(
                         f"[Bootloader] WARNING: {child}=True ignored — "
