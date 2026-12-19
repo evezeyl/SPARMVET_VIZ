@@ -255,7 +255,7 @@ def example_params(name):
 
 
 def test_there_are_exact_components_to_audit():
-    assert len(EXACT) == 193
+    assert len(EXACT) == 196
 
 
 @pytest.mark.parametrize("name", EXACT)
@@ -373,12 +373,12 @@ def test_stat_function_refuses_a_text_where_plotnine_takes_a_function():
     assert attempt(lambda: PLOT_COMPONENTS["modif_stat_function"](p, {"fun": lambda x: x}))[0] == "ok"
 
 
-def test_every_modified_component_with_a_plot_object_has_its_exact_neighbour_except_the_four_left_open():
+def test_every_modified_component_with_a_plot_object_has_its_exact_neighbour_except_stat_function():
     """D-0091, D-0210: an exact `plotnine_<name>` is registered next to a `modif_<name>`. Not registered, each for a reason:
-    the 15 whose plotnine object is a typed value in its slot, not a layer (NOT_ADDABLE; D-0254, D-0277) and four that are open for Eve: the factory seeds
-    geom_jitter, geom_sina and stat_sina by name (D-0056), so a twin would not be plotnine's own call, and stat_function
-    waits for its own decision (D-0275)."""
-    open_for_eve = {"modif_geom_jitter", "modif_geom_sina", "modif_stat_sina", "modif_stat_function"}
+    the 15 whose plotnine object is a typed value in its slot, not a layer (NOT_ADDABLE; D-0254, D-0277) and stat_function, which
+    waits for its own decision (D-0275). The twins of geom_jitter, geom_sina and stat_sina exist since D-1603: they are plotnine's
+    own call, and a recipe that writes no seed for them is refused (`test_exact_random_twins.py`)."""
+    open_for_eve = {"modif_stat_function"}
     without = {n for n, s in COMPONENT_SCHEMAS.items()
                if s["plotnine"] == "modified" and "plotnine_" + plotnine_name_of(n) not in PLOT_COMPONENTS}
     assert without == set(NOT_ADDABLE) | open_for_eve

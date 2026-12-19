@@ -42,7 +42,7 @@ matplotlib.use("Agg")
 
 import viz_factory  # noqa: F401  (importing it registers the components)
 from utils.component_names import is_family, plotnine_name_of
-from utils.random_layers import ALWAYS_RANDOM, is_random_layer
+from utils.random_layers import ALWAYS_RANDOM, is_random_layer, unseeded_exact
 from viz_factory.registry import COMPONENT_SCHEMAS, PLOT_COMPONENTS
 from viz_factory.viz_factory import VizFactory
 
@@ -110,6 +110,10 @@ def _table():
 def _plot_hash(layers, mapping, random_state, draw_picture: bool) -> str:
     """A hash of what plotnine computes for the plot: the table of every layer after its statistic and position (all random
     numbers are drawn there). A theme changes the picture only, so for a theme the figure is drawn and its pixels hashed."""
+    # D-1603: an exact component that brings no seed (plotnine_geom_jitter, ...) is refused without one, so the case's seed is
+    # written on its layer; the other components get it from the factory
+    layers = [{**layer, "params": {**(layer.get("params") or {}), "random_state": random_state}}
+              if unseeded_exact(layer["name"], layer.get("params")) and random_state is not None else layer for layer in layers]
     spec = {"mapping": mapping, "layers": layers}
     with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
