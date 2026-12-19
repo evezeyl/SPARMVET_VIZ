@@ -1,8 +1,8 @@
 """The export holds the Result plus the audited steps whatever the mode and the data choice on screen (slice B; .claude/design/export_specification.md).
 
-The two things the mode decides are the AUDITED TABLE FILES (owner, 2026-11-24): an export made in Audit mode writes, beside the original, the audited table of every table
-an audit step changes (here the only step is written at the tier 3 of a plot, which changes no table, so there is no such file in any mode; `test_export_audited_tables.py` holds the
-cases with a step at a table), and (until ES-6) the folder `audit_recipe/`. No audit recipe is written any more (D-1311, ADR-108): the comparison below also holds for it.
+The audited table files do not depend on the view either (D-1622, 280.5): the export writes, beside the original, the audited table of every table an audit step changes, from Exploration
+and from Audit alike (`define_export_server` takes no mode). `test_export_audited_tables.py` holds the cases with a step at a table; here the only step is written at the tier 3 of a
+plot. No audit recipe is written any more (D-1311, ADR-108).
 
 The real export generator (run as `test_export_download_path.py` runs it) is called three times on the same recipe, data and audited steps with a
 different screen (`view`): "Exploration mode, data view T3", "Audit mode, data view Source (table 'T')", "Audit mode, data

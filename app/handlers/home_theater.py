@@ -3571,7 +3571,6 @@ def define_server(input, output, session, *,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
-        in_audit=_in_audit,
         session_manager=session_manager,
     )
 

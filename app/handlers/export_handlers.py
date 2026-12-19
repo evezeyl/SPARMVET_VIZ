@@ -723,7 +723,6 @@ def define_export_server(input, output, session, *,
                          notification_log=None,
                          session_processing_issues=None,
                          view_keys=None,
-                         in_audit=None,
                          session_manager=None):
     """Register export-bundle + system-tools handlers.
 
@@ -737,7 +736,6 @@ def define_export_server(input, output, session, *,
       home_state         : reactive.Value[dict] | None
       safe_input         : helper (input, key, default) → value
       view_keys          : reactive.Calc[DataAnalysisRecipeKeys]  the keys the open view was built on
-      in_audit           : callable() -> bool  True in Audit mode (HOME's `_in_audit`): only then the table files also come audited (`export_places.write_table_files`)
     The export makes the audit copy of the recipe itself from the committed audit steps (`audit_places.audit_copy_for`) and reads the tables of its places and plots through
     `export_places.PlaceReader` (the orchestrator): the same reader as HOME's plot, so a table file equals the table its plot is drawn from. The audit steps are applied to the
     plots whatever the mode on screen is: the export is the Result plus the audit.
@@ -1156,11 +1154,7 @@ def define_export_server(input, output, session, *,
             export: the plot and the check before the export read it, as HOME's plot does."""
             return _reader.plot(p_id, audited=_plot_is_audited(p_id))
 
-        _audit_now = False                      # audited TABLE FILES only in an export made in Audit mode; in Exploration mode the table files stay the originals
-        if _place_nodes_all and in_audit is not None:
-            with reactive.isolate():
-                _audit_now = bool(in_audit())
-        _audit_graph_files = _audit_graph if _audit_now else None
+        _audit_graph_files = _audit_graph       # D-1622 (280.5): the audited table files are written whatever the view the export is made from; a trial never reaches the export (only the committed steps do)
 
         # The audit pin of a plot (Reshuffle, or an audit override) is a step of the audit trail too, whatever the
         # audit-trail flag: listed in audit_steps.yaml, the Methods text and the report's audit table, and hashed.
@@ -1882,13 +1876,12 @@ def define_export_server(input, output, session, *,
                 for _sentence in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs):   # D-0782 point 5: for each decision the places written and not written, the rows before and after, and a flag when it is partial
                     qmd_lines.append(_qp(_sentence))
                     qmd_lines.append("")
-                # which table file is which (PROVISIONAL words): in an export made in Audit mode the audited table is written beside its original
+                # which table file is which (PROVISIONAL words): the audited table is written beside its original
                 if _audited_written:
-                    qmd_lines += ["This export was made in Audit mode, so the table file of every place a step reaches comes twice, the original and the audited one (`..._audited.tsv`):", ""]
+                    qmd_lines += ["The table file of every place an audit step reaches comes twice, the original and the audited one (`..._audited.tsv`):", ""]
                     qmd_lines += [f"- {_qp(_l)}" for _l in _ep.audited_file_sentences(_index, _qp, _qc)]
                 else:
-                    qmd_lines += ["The table files are the tables as the recipe builds them, without these steps; "
-                                  + ("this export was made in Exploration mode." if not _audit_now else "no step changes a table here."), ""]
+                    qmd_lines += ["The table files are the tables as the recipe builds them: no audit step changes a table here.", ""]
                 qmd_lines.append("")
 
             # the report in two parts (D-0491, D-1447, D-1503 to D-1507): `# Results` is what a user reads (the plots by group, the table results, the Methods with the audit steps),
@@ -2138,12 +2131,10 @@ def define_export_server(input, output, session, *,
                    *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],
                    "  The table of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
-                   *(["  This export was made in Audit mode: the audited table of every place a step reaches is written BESIDE its original (a place no step reaches has only its original):",
+                   *(["  The audited table of every place an audit step reaches is written BESIDE its original (a place no step reaches has only its original):",
                       *[f"    {_l}" for _l in _ep.audited_file_sentences(_index)]]
                      if _audited_written else
-                     ["  The table files are the tables as the recipe builds them, without these steps: "
-                      + ("this export was made in Exploration mode, where the table files are not audited."
-                         if not _audit_now else "no audit step changes a table here.")]),
+                     ["  The table files are the tables as the recipe builds them: no audit step changes a table here."]),
                    ] if _place_records else []),
                 *(["", _SET_ASIDE_HEADING, *[f"  {_line}" for _line in _set_aside_lines(_set_aside_records)]] if _set_aside_records else []),
                 "",

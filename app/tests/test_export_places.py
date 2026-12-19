@@ -259,3 +259,11 @@ def test_a_table_that_cannot_be_built_gets_an_error_file_and_the_others_are_writ
     assert "T/T3_t3a_ERROR.txt" in members and "T/T3_t3a.tsv" not in members
     assert "T/T1.tsv" in members and "T/T2_t2a.tsv" in members and told
     assert [w.error is not None for w in done if w.place.node == "T3:t3a"] == [True]
+
+
+def test_the_export_takes_no_mode_so_the_files_cannot_depend_on_the_view():
+    """D-1622 (280.5): no branch on the mode in the choice of the files. The function that writes the export takes no `in_audit`."""
+    import inspect
+    from app.handlers.export_handlers import define_export_server
+    assert "in_audit" not in inspect.signature(define_export_server).parameters
+    assert "audit_graph" in inspect.signature(ep.write_table_files).parameters

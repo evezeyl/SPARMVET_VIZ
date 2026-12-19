@@ -19,5 +19,4 @@ def audit_kwargs(world, nodes, in_audit=True, recipe_id="tiny"):
     state = {"audit_pipeline": list(nodes)}
     return dict(
         home_state=SimpleNamespace(get=lambda: state),
-        in_audit=lambda: in_audit,
     )
