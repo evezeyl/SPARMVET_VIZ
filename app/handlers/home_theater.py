@@ -998,7 +998,7 @@ def define_server(input, output, session, *,
             # (T3 of the recipe) with no exploration filter and no audited step on it: preview filters (Apply) change the data
             # TABLE of the view shown and never a plot. In Audit mode the plot is the audited plot: the same table plus the plot's
             # audited steps (Apply-gated); Compare's left pane never carries them (its own handler).
-            # GUARDED by test_filters_change_the_table_not_the_plot.py and test_shiny_smoke.py::TestPreviewFiltersOnReferenceViews.
+            # GUARDED by test_home_view_choices.py::test_an_exploration_filter_changes_the_table_of_the_view_shown_and_never_the_plot (headless, mutation V1) and test_shiny_smoke.py::TestPreviewFiltersOnReferenceViews.
             in_audit_plot = _in_audit()
             # PLOT-TABLE-ORDER-1: the plot gets its data from the same frame as the table of the audited T3 view: the table of the audit
             # copy (`_resolve_active_lf`), in which the audit steps of every tier run in one order (tier 1, tier 2, tier 3; inside a tier the order written).
