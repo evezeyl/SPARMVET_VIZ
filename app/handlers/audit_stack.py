@@ -36,7 +36,7 @@ from app.modules.audit_add import decisions, note_line, removal_notice, several_
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
 from utils.timestamps import sort_key
-from app.modules.audit_tiers import file_audit_lines, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
+from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
@@ -115,9 +115,9 @@ def _condition_summary(node: dict) -> str:
 
 
 def _reaches_no_plot(node: dict, reach_of: dict) -> bool:
-    """True for an audit step written at a table (not a plot) that no plot is built from: the place is known to the graph and its plots list is empty."""
+    """True for an audit step written at a place that no plot is built from: the place is known to the graph and its plots list is empty."""
     place = node.get("place") or ""
-    return bool(place) and not place.startswith("T3:") and place in reach_of and not reach_of[place]
+    return bool(place) and place in reach_of and not reach_of[place]
 
 
 def _place_banner(place: str, reach_of: dict, raw: dict):
@@ -127,43 +127,34 @@ def _place_banner(place: str, reach_of: dict, raw: dict):
     if not place:
         return ui.div(ui.div("Written at: no place is recorded in this step.", class_="spv-audit-place spv-audit-place-missing"))
     head = ui.div("Written at ", ui.tags.b(place_line(place, raw)), class_="spv-audit-place")
-    if place.startswith("T3:"):
-        return ui.div(head)
     if reach_of.get(place):
         n = len(reach_of[place])
-        more = f"{n} plot{'s are' if n != 1 else ' is'} built from there."
+        more = f"{n} plot{'s are' if n != 1 else ' is'} built from there: {', '.join(reach_of[place])}."
     else:
         more = "No plot is built from there, so no figure changes. The table changes, and its audited file is in the export (made in Audit mode)."
     return ui.div(head, ui.div(more, class_="spv-text-xxs text-muted"))
 
 
-def plot_target_dataset(raw_config: dict, p_id: str) -> str | None:
-    """The `target_dataset` of one plot: the plot entry holds it directly (D-0237); None when the plot or the key is absent."""
-    for gspec in (raw_config.get("analysis_groups") or {}).values():
-        plot_entry = (gspec.get("plots") or {}).get(p_id)
-        if plot_entry is not None:
-            return plot_entry.get("target_dataset")
-    top_plot = (raw_config.get("plots") or {}).get(p_id)
-    return top_plot.get("target_dataset") if top_plot else None
-
-
-def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict, open_tiers=None):
-    """The right panel of Audit mode per tier (D-0779; HOME-PLACE-ACCORDION-1): one accordion panel for each tier of the item shown, holding the recipe's own steps of that tier (violet) and, after them, the
-    audit steps written at that tier (the yellow cards, each with its place and its bin). With no item shown (no tier) the cards are listed as they were. A tier is open when it is new in this draw; one the user folded stays folded (`open_tiers(shown)`: the panels to draw open, `audit_tiers.tiers_open`; None = all open)."""
-    shown = tuple(tiers) if tiers else tuple(t for t in ("T1", "T2", "T3") if cards_by_tier.get(t))
+def _tier_accordion(raw: dict, graph, places, cards_by_place: dict, open_tiers=None):
+    """The right panel of Audit mode per place (D-0779; HOME-PLACE-ACCORDION-1): one accordion panel for each place of the item shown (`audit_tiers.tiers_of`: the tier 1 of its table, the named T2 and
+    named T3 on its path), holding the recipe's own steps of that place (violet) and, after them, the audit steps written at that place (the yellow cards, each with its place and its bin). A step
+    written at a place that is not on the path (a table a join reads) gets a panel of its own after them. With no item shown the cards are listed as they were. A place is open when it is new in
+    this draw; one the user folded stays folded (`open_tiers(shown)`: the panels to draw open, `audit_tiers.tiers_open`; None = all open)."""
+    shown = tuple(places) + tuple(p for p in cards_by_place if p not in places and cards_by_place[p] and graph.has_node(p))
     if not shown:
         return ui.span()
     panels = []
-    for tier in shown:
-        lines = recipe_lines(raw, tier, table, plot_id)
-        cards = cards_by_tier.get(tier, [])
-        in_file = file_audit_lines(raw, tier, table, plot_id)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
-        body = [ui.div(f"[{tier}] {line}", class_="audit-node-tier2") for line in lines]
+    for place in shown:
+        name = place_name(graph, raw, place)
+        lines = recipe_lines(raw, place)
+        cards = cards_by_place.get(place, [])
+        in_file = file_audit_lines(raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
+        body = [ui.div(f"[{name}] {line}", class_="audit-node-tier2") for line in lines]
         if not lines:
-            body.append(ui.div("The recipe writes no steps of its own here." if tier != "T2" else "The recipe writes no tier 2 steps: this table is the same as its tier 1.", class_="text-muted spv-text-sm"))
-        body.extend(ui.div(f"[{tier}] {line}", class_="audit-node-tier3") for line in in_file)
+            body.append(ui.div("The recipe writes no steps of its own here.", class_="text-muted spv-text-sm"))
+        body.extend(ui.div(f"[{name}] {line}", class_="audit-node-tier3") for line in in_file)
         body.extend(cards)
-        panels.append(ui.accordion_panel(tier_title(tier, len(lines), len(cards) + len(in_file)), *body, value=tier_value(tier)))
+        panels.append(ui.accordion_panel(tier_title(name, len(lines), len(cards) + len(in_file)), *body, value=tier_value(place)))
     opened = open_tiers(shown) if open_tiers is not None else [tier_value(t) for t in shown]
     return ui.accordion(*panels, id="audit_tier_accordion", open=opened, multiple=True, class_="spv-audit-tiers")
 
@@ -214,23 +205,21 @@ def define_server(input, output, session, *,
         return _graph_memo.get("graph")
 
     def _active_target_ds() -> str:
-        """Return the target_dataset for the currently active plot.
+        """Return the table of the item shown: the table the place shown belongs to, else the table the open plot reads (its `from:`).
 
         Falls back to active_collection_id() (first data analysis recipe collection) when
-        the active plot has no target_dataset — so the
-        audit panel always shows something rather than going blank.
+        no table can be named — so the audit panel always shows something rather than going blank.
         """
         state = home_state.get()
+        graph = _graph_of_open_recipe()
         table_place = table_shown_in_panel(state.get("audit_shown_place"))
-        if table_place:
-            # Audit mode, a TABLE is shown (slice 3b): the panel is about that table, and no plot is open
-            return table_place.partition(":")[2]
+        if table_place and graph is not None and graph.has_node(table_place):
+            # Audit mode, a place is shown (slice 3b): the panel is about the table that place belongs to, and no plot is open
+            return graph.node(table_place).table
         subtab = state.get("active_plot_subtab") or ""
         p_id = subtab.removeprefix("subtab_") if subtab else None
-        if p_id:
-            ds = plot_target_dataset(active_cfg().raw_config, p_id)
-            if ds:
-                return ds
+        if p_id and graph is not None and graph.has_node(f"P:{p_id}"):
+            return graph.plot_table(p_id)
         return active_collection_id()
 
     # ------------------------------------------------------------------
@@ -301,12 +290,12 @@ def define_server(input, output, session, *,
             plot_name = display_names.shown_name(display_names.shown_names(active_cfg().raw_config), display_names.PLOT, open_plot) if open_plot else "plot"
             no_steps_text = f"No T3 adjustments for {plot_name} yet."
         raw_now = active_cfg().raw_config
-        table_of_item, shown_tiers = tiers_of(table_place, open_plot, plot_target_dataset(raw_now, open_plot) if open_plot else None)
+        shown_places = tiers_of(graph, table_place, open_plot)[1] if graph is not None else ()
         if not all_nodes:
             return ui.div(
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
-                _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, {}, _open_tiers),
+                _tier_accordion(raw_now, graph, shown_places, {}, _open_tiers),
                 class_="spv-audit-mine",
             )
 
@@ -315,7 +304,7 @@ def define_server(input, output, session, *,
             class_="spv-audit-card-row",
         )
 
-        cards_by_tier: dict[str, list] = {"T1": [], "T2": [], "T3": []}
+        cards_by_place: dict[str, list] = {}
         seen_keys: set[tuple] = set()  # one card for each (decision, place): a decision written at several places has one card at each, and each has its own bin (D-0780, D-0782 point 6)
         coverage = {d["id"]: d for d in decisions(steps)}
         for node in reversed(all_nodes):  # newest first
@@ -363,8 +352,7 @@ def define_server(input, output, session, *,
             several_div = ui.div(several, class_="spv-audit-partial", role="status") if several else ui.span()
             bin_title = (several or "Remove this audit step at this place only (the other places of the decision keep it until you remove it there)")
 
-            tier_of_card = (node.get("place") or "T1:")[:2]
-            cards_by_tier.setdefault(tier_of_card if tier_of_card in cards_by_tier else "T1", []).append(
+            cards_by_place.setdefault(node.get("place") or "", []).append(
                 ui.div(
                     ui.div(
                         ui.span(f"{icon} {label}", class_="fw-bold spv-text-sm"),
@@ -398,7 +386,7 @@ def define_server(input, output, session, *,
                 )
             )
 
-        return ui.div(adj_header, _tier_accordion(raw_now, table_of_item, open_plot, shown_tiers, cards_by_tier, _open_tiers), class_="spv-audit-mine")
+        return ui.div(adj_header, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step at one place (D-0780)

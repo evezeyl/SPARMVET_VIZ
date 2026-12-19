@@ -131,7 +131,7 @@ def test_the_kind_drop_reads_the_column_chooser_and_names_the_columns(monkeypatc
     assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_actions_ui"), "a table at T1 is a place for a drop (D-0878)"
     with reactive.isolate():
         w.place.set(None)
-    assert "Show a table (T1 or T2) or a plot" in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui"), "nothing shown: no drop, and the bar says why"
+    assert "Show a place (the tier 1 of a table, a named T2 or a named T3)" in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui"), "nothing shown: no drop, and the bar says why"
 
 
 def test_the_condition_part_names_the_staged_rows_or_says_how_to_build_one(monkeypatch):

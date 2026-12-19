@@ -41,7 +41,7 @@ def refusal(layers, plot_defaults=None) -> VisualizationError:
 def test_the_factory_says_plot_layer_problem_and_fix_in_the_one_form(written):
     error = refusal([{"name": "plotnine_geom_point", "params": {"position": "jitter", "random_state": written}}])
     text = str(error)
-    assert re.match(r"^Plot 'p', layer 1 \(plotnine_geom_point\): random_state is .*, but a seed is a number\. Fix: write a number: random_state: 0", text), text
+    assert re.match(r"^Plot 'p', layer 1 \(plotnine_geom_point\): random_state is .*, but a seed is a number from 0 to 4294967295\. Fix: write a number: random_state: 0", text), text
     assert error.tip.startswith("write a number: random_state: 0") and "Fix:" not in error.tip
     assert error.pipeline_error.who == "data_analysis_recipe_author" and error.pipeline_error.surface == "plot_overlay"
 
@@ -53,7 +53,7 @@ def test_the_layer_is_named_by_its_place_in_the_recipe():
 
 def test_a_refused_recipe_default_names_plot_defaults():
     text = str(refusal([{"name": "plotnine_geom_point", "params": {"position": "jitter"}}], {"random_state": None}))
-    assert text.startswith("Plot 'p', plot_defaults: random_state is None, but a seed is a number. Fix: write a number")
+    assert text.startswith("Plot 'p', plot_defaults: random_state is None, but a seed is a number from 0 to 4294967295. Fix: write a number")
 
 
 def screen_text(source: Path, marker: str) -> str:

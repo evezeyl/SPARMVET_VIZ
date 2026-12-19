@@ -76,7 +76,7 @@ from utils.id_completion import plan_material
 from utils.recipe_graph import RecipeGraphError, build_graph
 # The one reading of a collection's tier-2 list (issue #77); `tier2_steps` is used from here by the app.
 from utils.recipe_tiers import (  # noqa: F401 - tier2_steps and tier3_steps stay until HOME and the export read the places (FROM-KEYWORD-FORMAT S5, S6)
-    NAMED_TIERS, is_audit_step, METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, named_place_index, place_parts, plot_entries, plot_from,
+    NAMED_TIERS, PLOT_STEPS, is_audit_step, METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, named_place_index, place_kind, place_parts, plot_entries, plot_from, plot_steps_places,
     tier2_steps, tier3_steps, without_audit_steps, without_data_engines, without_named_places)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
@@ -337,7 +337,8 @@ def place_key(raw: dict, place_id: str, parent_key: str) -> str:
 
     A named T2 reads the tier 1 of its table: `parent_key` is that Tier 1 key. A named T3 reads a named T2 of its table: `parent_key` is the key of that named T2.
     The key is the parent key and the own part: `s2` for a named T2, `s3` for a named T3, from its own steps (comments included) and the data engine that runs them
-    (`place_data_engine`). Nothing else of the place is in it: its id, `ui_label`, `why` and `description` are not (two places with the same steps and engine have the same key
+    (`place_data_engine`). A place "steps for this plot" reads a named T3 of its table: `parent_key` is the key of that named T3 and its own part is `ap` (its steps are audit steps; its own
+    label, so a step for every plot of the named T3, `a3`, and the same step for one plot never have the same key text). Nothing else of the place is in it: its id, `ui_label`, `why` and `description` are not (two places with the same steps and engine have the same key
     and are stored under their own names, `tier2_path_for`, `tier3_path_for`).
 
     The audit steps of the place (the steps with an audit id) are not in `s2` or `s3`: they are the part `a2` or `a3`, after it (and alone when the author wrote no step). A place
@@ -348,6 +349,8 @@ def place_key(raw: dict, place_id: str, parent_key: str) -> str:
         raise KeyError(f"The recipe has no named place '{place_id}'.")
     tier = held[0]
     own_label, audit_label = ("s2", "a2") if tier == "tier2" else ("s3", "a3")
+    if place_kind(raw, place_id) == PLOT_STEPS:
+        own_label, audit_label = "sp", "ap"      # `sp` only when a step is no audit step, which the checker refuses (F12): never the key of something else
     plain, audit_steps = place_parts(raw, place_id)
     if not (plain or audit_steps):
         return parent_key
@@ -514,7 +517,7 @@ def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: M
     """The keys of a loaded recipe over the content hashes of its data files (`dataset_file_hashes`); no file gives an empty batch hash.
 
     The key of every place is made from the key of the place it reads (D-1473): a named T2 from the Tier 1 key of its table, a named T3 from the key of the named T2 its
-    `from:` names, a plot takes the key of the place its `from:` names. A place whose parent has no key, or whose `from:` names nothing a named T3 may read (the checker
+    `from:` names, a place "steps for this plot" from the key of the named T3 its `from:` names, a plot takes the key of the place its `from:` names. A place whose parent has no key, or whose `from:` names nothing a named T3 may read (the checker
     refuses it, F05), is left out; `place_key_of` and `plot_key_of` say why."""
     tier1_keys: dict = {}
     without_file: dict = {}
@@ -535,6 +538,10 @@ def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: M
         parent = place.get("from")
         if tier == "tier3" and isinstance(parent, str) and index.get(parent, ("", "", None))[:2] == ("tier2", table) and parent in place_keys:
             place_keys[place_id] = place_key(raw, place_id, place_keys[parent])
+    for body in collection_bodies(raw).values():                    # then the places "steps for this plot": each reads a named T3 of its table
+        for place_id, parent in plot_steps_places(body).items():
+            if place_id not in place_keys and parent in place_keys:
+                place_keys[place_id] = place_key(raw, place_id, place_keys[parent])
     plot_froms = {plot_id: plot_from(entry) for plot_id, entry in plot_entries(raw).items()}
     # a plot whose `from:` names nothing, or a place that has no key, is left out: `plot_key_of` says why it has none
     plot_keys = {plot_id: (tier1_keys[source] if source in tier1_keys else place_keys[source])

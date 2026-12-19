@@ -74,7 +74,7 @@ def project(tmp_path: Path, branch: str = "build") -> Path:
 
 
 def run_cli(tmp_path: Path, *args: str):
-    return subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), *args],
+    return subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), *args],
                           capture_output=True, text=True, cwd=tmp_path, env=ENV)
 
 
@@ -427,3 +427,68 @@ class TestStarterMapping:
         plots = data["analysis_groups"]["g"]["plots"]
         assert set(plots) == {"p1", "p2", "p3"} and plots["p1"]["from"] == plots["p2"]["from"] != plots["p3"]["from"]
         assert (tmp_path / "recipes" / "r.yaml.before-from").exists()
+
+
+class TestSecondReviewCli:
+    """Points 1 to 3, 4 and 6 of the second review, through the script."""
+
+    def test_a_named_mapping_file_that_does_not_exist_is_refused(self, tmp_path):
+        project(tmp_path)
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "tipo.yaml")
+        assert done.returncode == 2 and "tipo.yaml does not exist" in done.stderr and "Traceback" not in done.stderr
+
+    def test_a_mapping_without_the_key_of_the_recipe_is_refused_with_the_keys_it_has(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "m.yaml").write_text("recipes:\n  recipes::typo:\n    places: {}\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "m.yaml")
+        assert done.returncode == 2 and "recipes::r" in done.stderr and "recipes::typo" in done.stderr
+
+    def test_broken_yaml_in_the_mapping_names_the_file_and_the_line_without_a_traceback(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "m.yaml").write_text("recipes:\n  a: [unclosed\n  b: 1\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "m.yaml")
+        assert done.returncode == 2 and "m.yaml is not valid YAML: line" in done.stderr and "Traceback" not in done.stderr
+
+    def test_a_mistyped_id_in_the_mapping_refuses_the_recipe_naming_it(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "m.yaml").write_text("recipes:\n  recipes::r:\n    plots:\n      pp:\n        from: A\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "m.yaml")
+        assert "REFUSED" in done.stdout and "'pp'" in done.stdout
+
+    def test_an_earlier_backup_refuses_in_the_dry_run_and_with_apply_and_nothing_changes(self, tmp_path):
+        project(tmp_path)
+        recipe = tmp_path / "recipes" / "r.yaml"
+        (tmp_path / "recipes" / "r.yaml.before-from").write_text("older\n", encoding="utf-8")
+        dry = run_cli(tmp_path, "recipes")
+        assert "REFUSED" in dry.stdout and "r.yaml.before-from exists already" in dry.stdout
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert done.returncode == 1 and "nothing was written" in done.stdout
+        assert recipe.read_text(encoding="utf-8") == OLD_RECIPE
+        assert (tmp_path / "recipes" / "r.yaml.before-from").read_text(encoding="utf-8") == "older\n"
+
+    def test_a_read_only_recipe_is_refused_plainly(self, tmp_path):
+        project(tmp_path)
+        recipe = tmp_path / "recipes" / "r.yaml"
+        os.chmod(recipe, 0o444)
+        try:
+            if os.access(recipe, os.W_OK):
+                pytest.skip("this account ignores file rights")
+            done = run_cli(tmp_path, "recipes", "--apply")
+            assert "read-only" in done.stdout and recipe.read_text(encoding="utf-8") == OLD_RECIPE
+            assert not (tmp_path / "recipes" / "r.yaml.before-from").exists()
+        finally:
+            os.chmod(recipe, 0o644)
+
+    def test_the_rights_of_a_private_recipe_stay_after_apply(self, tmp_path):
+        project(tmp_path)
+        recipe = tmp_path / "recipes" / "r.yaml"
+        os.chmod(recipe, 0o600)
+        assert run_cli(tmp_path, "recipes", "--apply").returncode == 0
+        assert recipe.stat().st_mode & 0o777 == 0o600
+        assert (tmp_path / "recipes" / "r.yaml.before-from").stat().st_mode & 0o777 == 0o600
+
+    def test_the_closing_line_says_what_was_and_was_not_done(self, tmp_path):
+        project(tmp_path)
+        assert "written: 2 file(s)" not in run_cli(tmp_path, "recipes", "--apply").stdout
+        again = run_cli(tmp_path, "recipes", "--apply")
+        assert "nothing to write" in again.stdout and "written: 0" not in again.stdout

@@ -669,6 +669,24 @@ def test_a_number_as_a_seed_is_not_refused_by_s1(written):
     assert not [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
 
 
+@pytest.mark.parametrize("written", [-1, "-3", 2 ** 32, 2 ** 70, "4294967296"])
+def test_a_seed_outside_the_range_of_the_generator_is_refused_plainly_by_the_check(written):
+    """numpy takes 0 to 2**32 - 1; a seed outside it must be refused here in plain words, not die later with numpy's own message."""
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name="modif_geom_sina", params={"random_state": written})
+    result = check(mutated(put), catalogs=RANDOM_CATALOGS, file_stem="r")
+    found = [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
+    assert len(found) == 1 and "0 to 4294967295" in found[0].message and "random_state: 0" in found[0].fix
+
+
+@pytest.mark.parametrize("written", [0, 2 ** 32 - 1, "4294967295"])
+def test_the_ends_of_the_range_are_seeds(written):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name="modif_geom_sina", params={"random_state": written})
+    result = check(mutated(put), catalogs=RANDOM_CATALOGS, file_stem="r")
+    assert not [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
+
+
 # -- PROVISIONAL (S3): plot_defaults.random_state is the one seed of the whole recipe --------------------------------
 
 def _with_plot_defaults(value):

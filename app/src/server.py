@@ -20,6 +20,7 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
+from utils.recipe_tiers import plot_table_of
 from utils.table_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
 from app.shared.engines import PlotEngines
@@ -58,7 +59,7 @@ def server(input, output, session):
         Issue #24 (Eve, 2026-11-08): if there is no join in the recipe, there is just no
         join — plots can be made directly from a data schema that isn't joined with
         anything else (materialize_tier1's "Path A"). So when `joins:` is empty, fall back
-        to the first plot's bare `target_dataset` instead of the placeholder
+        to the table the first plot's `from:` names instead of the placeholder
         "Untitled_Collection", which Path A doesn't recognise as a real dataset id.
         """
         cfg = active_cfg()
@@ -67,10 +68,10 @@ def server(input, output, session):
             return collections[0]
         for group_spec in cfg.raw_config.get("analysis_groups", {}).values():
             for plot_entry in group_spec.get("plots", {}).values():
-                target = plot_entry.get("target_dataset")
+                target = plot_table_of(cfg.raw_config, plot_entry)
                 if target:
                     return target
-        return "Untitled_Collection"  # no joins and no plot has a target_dataset either
+        return "Untitled_Collection"  # no joins and no plot names a table either
 
     # GATE-GAP-1: the gate version, published by recipe_gate_handlers (it checks the load gate when the user chooses a recipe or enters a user space, ADR-094, D-0768: no periodic check); active_cfg depends on it
     recipe_gate_version = reactive.Value(0)

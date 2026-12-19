@@ -22,7 +22,7 @@ for nothing else than which tables the plots read and which tier-2 lists have st
 from typing import Any, Dict, Iterable, Tuple
 
 from utils import engines
-from utils.recipe_tiers import collection_body, step_list
+from utils.recipe_tiers import collection_body, plot_table_of, step_list
 
 # What the tier 2 of a collection with no steps is recorded as: nothing ran, T2 equals T1 (the words of the README of the export).
 NOT_RUN = "none (T2 equals T1)"
@@ -59,7 +59,7 @@ def engine_record(raw: dict, plots: Iterable[Tuple[str, Any]], drawn: Dict[str, 
     plots = list(plots)
     tables: Dict[str, dict] = {}
     for _plot_id, entry in plots:
-        target = entry.get("target_dataset") if isinstance(entry, dict) else None
+        target = plot_table_of(raw, entry) if isinstance(entry, dict) else None
         body = collection_body(raw, target) if target else None
         if body is not None and target not in tables:
             tables[target] = _table_record(raw, target, body)

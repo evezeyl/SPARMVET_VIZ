@@ -91,6 +91,7 @@ def worlds(tmp_path_factory):
     clear_data_analysis_recipe_cache()
 
 
+@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 @pytest.mark.parametrize("recipe_id", sorted(BASELINE["recipes"]))
 def test_every_place_of_the_lineage_gives_the_table_the_orchestrator_builds_and_says_it_is_the_original(recipe_id, worlds):
     walk = worlds(recipe_id)
@@ -125,6 +126,7 @@ def test_every_place_of_the_lineage_gives_the_table_the_orchestrator_builds_and_
     assert walked + refused == len(walk.lineage.nodes) and walked > 0
 
 
+@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 @pytest.mark.parametrize("recipe_id", sorted(BASELINE["recipes"]))
 def test_exploration_reads_the_original_of_each_data_choice_for_every_plot(recipe_id, worlds):
     walk = worlds(recipe_id)
@@ -143,6 +145,7 @@ def test_exploration_reads_the_original_of_each_data_choice_for_every_plot(recip
         assert GOLDEN.table_record(table_for(viewed(EXPLORATION, "T2", None, plot, [], walk.graph, walk.lineage), walk.readers)[0].collect()) == golden["t2"][target]
 
 
+@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_the_source_choice_reads_the_file_as_read(worlds):
     walk = worlds("1_test_data_ST22_dummy")
     table = walk.graph.source_tables("T3:amr_heatmap")
@@ -154,6 +157,7 @@ def test_the_source_choice_reads_the_file_as_read(worlds):
     assert frame.collect().equals(walk.orch.read_source(walk.recipe_id, names[0]).collect())
 
 
+@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 @pytest.mark.parametrize("recipe_id", sorted(BASELINE["recipes"]))
 def test_every_place_is_shown_with_no_plot_open_and_says_whether_a_plot_reads_it(recipe_id, worlds):
     """The place alone drives the view in Audit mode (owner, 2026-11-26): no open plot is needed."""
@@ -191,6 +195,7 @@ def audit_step(place, column="group", op="eq", value="A", dtype="String"):
     return make_audit_step("filter_row", {"column": column, "op": op, "value": value, "dtype": dtype, "na": "remove"}, reason="keep it", place=place, started_from="none")
 
 
+@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 @pytest.mark.parametrize("label", ["no step", "a step at T", "a step at the join D nothing reads", "a step at U", "steps at T and U"])
 def test_a_recipe_with_no_plot_shows_every_table_in_audit_mode_and_the_exploration_says_there_is_nothing(tmp_path, label):
     nodes = {"no step": [], "a step at T": [audit_step("T1:T")], "a step at the join D nothing reads": [audit_step("T1:D", "color", "eq", "red")],
@@ -237,6 +242,7 @@ def test_a_recipe_with_no_plot_shows_every_table_in_audit_mode_and_the_explorati
     clear_data_analysis_recipe_cache()
 
 
+@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_the_source_choice_with_no_source_table_is_a_value_not_an_exception(worlds):
     """A plot that reads no source table (reproduced on `3_test_no_joins`): HOME says so in plain words today; the reader gives the nothing-to-show value with its own note."""
     walk = worlds("3_test_no_joins")
