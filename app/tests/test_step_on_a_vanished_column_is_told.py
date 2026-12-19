@@ -22,7 +22,7 @@ def world(tmp_path_factory):
     clear_data_analysis_recipe_cache()
 
 
-def _step(column, place="T3:mlst_bar"):
+def _step(column, place="T2:samples_with_era"):
     return make_audit_step("filter_row", {"column": column, "op": "ge", "value": 2000.0, "na": "remove"}, reason="made before the metadata update", place=place)
 
 
@@ -30,7 +30,7 @@ def test_a_step_on_a_column_that_is_gone_is_a_plain_error_at_that_step(world):
     gone = _step("column_the_new_metadata_lacks")
     with pytest.raises(AuditRunError) as caught:
         world.audit().run_of(RECIPE_ID, [gone], world.plans)
-    assert caught.value.step_id.startswith("audit_") and caught.value.place == "T3:mlst_bar"      # the id of the step in the audit copy
+    assert caught.value.step_id.startswith("audit_") and caught.value.place == "T2:samples_with_era"      # the id of the step in the audit copy
     assert "column_the_new_metadata_lacks" in str(caught.value), str(caught.value)
 
 
