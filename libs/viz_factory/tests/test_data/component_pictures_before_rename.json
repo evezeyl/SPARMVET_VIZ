@@ -1874,6 +1874,7 @@
  },
  "guide_direction": {
   "field": "own",
+  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
   "recipe": {
    "plots": {
     "p": {
@@ -1899,7 +1900,7 @@
     }
    }
   },
-  "sha256": "af9745ced1fd193d54e0a43827d486c27010f01fe477589f8a856b3afc2e8062",
+  "sha256": "6d9d0363418fc246df7ec4ec0ef0e0a002ccd5535403172655a46e5679b0e5d4",
   "shape": [
    480,
    640,
@@ -1941,6 +1942,7 @@
  },
  "guide_legend": {
   "field": "modified",
+  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
   "recipe": {
    "plots": {
     "p": {
@@ -1966,7 +1968,7 @@
     }
    }
   },
-  "sha256": "9460a3949ca23c7dd643e643286a9694571d33bb40fa64ca08309a0c9218787d",
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
   "shape": [
    480,
    640,
@@ -1975,6 +1977,7 @@
  },
  "guide_ncol": {
   "field": "own",
+  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
   "recipe": {
    "plots": {
     "p": {
@@ -2000,7 +2003,7 @@
     }
    }
   },
-  "sha256": "0dc889630240564fb6196199cefa34c72d72e2936328a0597bee3f2926aebd7a",
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
   "shape": [
    480,
    640,
@@ -2042,6 +2045,7 @@
  },
  "guide_nrow": {
   "field": "own",
+  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
   "recipe": {
    "plots": {
     "p": {
@@ -2067,7 +2071,7 @@
     }
    }
   },
-  "sha256": "9460a3949ca23c7dd643e643286a9694571d33bb40fa64ca08309a0c9218787d",
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
   "shape": [
    480,
    640,
@@ -2076,6 +2080,7 @@
  },
  "guide_reverse": {
   "field": "own",
+  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
   "recipe": {
    "plots": {
     "p": {
@@ -2101,7 +2106,7 @@
     }
    }
   },
-  "sha256": "e8ed36950f954b25af39e7ad05e1c601b1e56f1954834c85274f5b418831a1b3",
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
   "shape": [
    480,
    640,
@@ -2110,6 +2115,7 @@
  },
  "guide_title": {
   "field": "own",
+  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
   "recipe": {
    "plots": {
     "p": {
@@ -2135,7 +2141,7 @@
     }
    }
   },
-  "sha256": "5739f758b81856a891bac5cd1b286d7ac867b8cd27c7627cf149e61063ef8217",
+  "sha256": "ad5f7e78fdcfd9ed47420ae0db0012c3d53420ac496cbcd4deace865b1bebe5b",
   "shape": [
    480,
    640,
