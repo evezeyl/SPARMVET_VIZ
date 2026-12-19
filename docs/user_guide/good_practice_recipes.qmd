@@ -145,6 +145,18 @@ They break the lineage, or make it uncertain. What the code and the decisions na
 - a join of a kind the app cannot yet follow, and a self-join;
 - reading a column and then dropping it, when another table will give its values: do not declare the column instead.
 
+## Keep the lineage simple
+
+A simple lineage is easier to audit. The fewer steps and joins a column passes through, the easier it is to see where a removal reaches and what it changes.
+
+- A look-up table (a table of `additional_datasets_schemas`, for example a list of genes) is a poor place for an audit step. A removal of samples belongs in the table of the samples.
+- The complex example is the table "ST22 Anchor" of the demo recipe (`testing/recipes/1_test_data_ST22_dummy.yaml`). It joins six tables and has many rows per sample, one for each combination of a virulence gene and an AMR gene hit; so a removal there is hard to foresee. It is NOT one row per sample. Its lineage has several steps and joins. A trial of an audit step there must be checked on the screen before it is kept.
+
+Where a user removes samples, the rule for the user, which the author should know:
+
+- A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
+- To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
+
 ## Not decided yet
 
 These are not rules. Do not rely on them.
