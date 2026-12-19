@@ -794,9 +794,17 @@ Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes fro
 **279.3 (N5) Plots that share steps and each need their own:** Your answer (Eve, 2026-12-19): a, so it is safe everywhere: each plot gets its own named T3, the shared steps are written again in each, the repeat is stated with its reason (D-1428). Her note, already answered earlier (the rule of thumb of 249.36): usually, when all plots descend from the same node and no other plot depends on that node, the steps can be done once at the common-level table instead.
 **279.4 (N6 4) An old bundle is refused with one message:** Your answer (Eve, 2026-12-19): a. One message with the reason in one line (D-1459) and the two "Suggestion:" lines of 249.42. Her reason: the app is still in development, so an old bundle is refused, not converted.
 
-### 280. Six choices on trying steps in Exploration (D-1581, D-1583; asked 2026-12-19; later)
+### 280. Six choices on trying steps in Exploration (D-1581, D-1583; asked 2026-12-19)
 
-Your answer: ______
+(Coordinator block M-coord-trial-choices; design: `.claude/design/studies/home_trial_exploration_2026-12/DESIGN.md` section 9; viewpoints in `tmpAI/panel/trial_exploration/`. Nothing is built before the `from:` change is in dev. The decided warning sentences (D-0820, D-0821, D-1520, D-1521) and the word TRIAL inside the figure come in the same delivery as the first trial that changes a plot.)
+
+**280.1 One button (Try) or two (Apply and Try)?** Your answer (Eve, 2026-12-19): a. Try only. A table and its plots always agree; she can still look at the table, and the plot follows (marked TRIAL, not exported). Narrows D-0327.
+**280.2 The trial was made on one table, she moved to another, then presses Audit: which place does the trial keep?** Your answer: ______
+**280.3 She changes the condition while a trial is on:** Your answer: ______
+**280.4 Export while a trial is on:** Your answer: ______
+**280.5 The audited table files in the export:** Your answer: ______
+**280.6 Compare in a setup without Audit (web demo):** Your answer: ______
+
 
 ### 281. A readme for each recipe: a study is requested (Eve, 2026-12-19; not a question)
 
