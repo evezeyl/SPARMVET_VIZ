@@ -188,13 +188,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-19): reads the words of "Stack batches" (`spaces/TEST_LAB.md:394`). Sentence 1 CHANGE: not every file of a folder is wanted; the user must select files by a name PATTERN, for example `*_summary.tsv` selects all the summary files, and can add other tables, for example `*_cgMLST.tsv`. (Flag: this reopens in part D-1230, "a type is the exact same file name in every batch, no part of a name is dropped"; a pattern defines a type instead. Open for the design: a pattern that matches two files in one batch.) Sentence 2 CHANGE: the message names the batch (the folder) that lacks the column. Sentence 3 yes. Sentence 4 ok. Sentence 5 ok. Sentence 6 ok (reworded to match the order of work in 4). READING, flagged: the words are confirmed after these two changes; TB3 waits for the pattern design.
 
 249.35 **RECIPE-NAME-RULE and WRITE-TEST-AT-START**: still wanted? Recommend: narrow RECIPE-NAME-RULE to a check in the upload and the BLUEPRINT save only (the writers it names are gone); keep WRITE-TEST-AT-START as it is.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19) on RECIPE-NAME-RULE: b. Drop the rule: there is a better way now (the session keeps its own copy of the recipe, D-1034; the export holds the original, D-1292). Flag: this reverses the naming-convention part of D-0437 and D-0441 (b) and D-0390 (`name_date`, refusal of a same-name upload; the upload handler is deleted). READING, not asked: no `name_date` check is built and no shipped recipe is renamed. WRITE-TEST-AT-START: a. Split it: build now, as a small task, a plain error at every first write (sessions folder blank page `app/src/server.py:149`, `app/modules/session_manager.py:274`; export blaming Quarto `app/handlers/export_handlers.py:2070`; bootloader clean-up `app/src/bootloader.py:201-216`; bundle import), with no switch; the optional write test (D-0440, D-0441, off by default, with the conditions of the security check) stays a later task for when a deployment asks; the eight open choices wait.
 
 249.36 **RECIPE-SIMPLE-LINEAGES**: a rule of thumb only. Options: move to the recipe-maker guide and close / drop. Recommend: move to the guide.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Move the rule of thumb into the recipe-maker guide (with GUIDES-267-RULES-1) and close RECIPE-SIMPLE-LINEAGES; keep the ST22 Anchor table as the worked example of a complex lineage where Try must be checked.
 
 249.37 **DATA-ENGINE-STEP-COMPILER** (yes/no): still wanted after the one-form audit recipe (D-1280, D-1292)? Recommend: no, drop.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Drop DATA-ENGINE-STEP-COMPILER. Verified: the piece exists as `utils.t3_translator` (`translate_t3_node`), used by the audit places and the export; D-1278 corrected the 2026-11-12 "ok"; D-1280 and D-1292 removed the two-list form. If the translation needs describing, it is described once in `data_engine.md` under its real name when that page is updated for `from:`.
 
 #### Gallery
 
