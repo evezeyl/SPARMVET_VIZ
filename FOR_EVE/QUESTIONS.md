@@ -159,13 +159,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer: ______
 
 249.24 **AUDIT-FOLDER-WARNING-AND-DOCS** (yes/no): no audit recipe file exists any more (D-1292). Keep only the warning text in the Session docs? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): old premise (no audit folder, D-1280, D-1292): rewrite the task to keep only the warning text in the Session docs. READING, flagged: she said old tasks that do not fit are rewritten or dropped.
 
 249.25 **STUDY-RECIPE-VERSIONS** (yes/no): sessions keep their own copy (D-1034) and the export holds the original (D-1292). Close the study? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close STUDY-RECIPE-VERSIONS (deprecated: D-1034 session keeps its own copy, D-1292 export holds the original; scout-verified).
 
 249.26 **STUDY-RECIPE-PLACES** (yes/no): still wanted after the BLUEPRINT rebuild (D-1144)? Recommend: close; re-ask if a need appears.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close STUDY-RECIPE-PLACES (deprecated: D-1144 overtook it; re-ask only if a need appears).
 
 #### BLUEPRINT and TEST_LAB
 
@@ -173,10 +173,10 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer: ______
 
 249.28 **TESTLAB-REVIEW-1**: TEST_LAB is rebuilt (D-1187, TL1 to TL10). Close the 15 fixes the rebuild covers and list the rest as new TL tasks? (yes/no) Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close the 15 fixes of TESTLAB-REVIEW-1 that the rebuild (D-1187, TL1 to TL10) covers; list the rest as new TL tasks (scout-verified; the coordinator lists which are covered). READING, flagged.
 
 249.30 **BLUEPRINT-GLOBAL-PICTURE-1** (yes/no): maybe moot (the design is now `spaces/BLUEPRINT.md`). Close? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close BLUEPRINT-GLOBAL-PICTURE-1 (deprecated: the design is `spaces/BLUEPRINT.md`, D-1260).
 
 249.31 **BP-FORM-THEME-FIELDS**: it depended on the old form line. Rewrite on the new BLUEPRINT forms, or keep until you see the theme snippet? Recommend: rewrite on the new forms.
    Your answer: ______
@@ -210,13 +210,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 #### Release and deployment
 
 249.41 **Three branches built, not merged**: `task/bp-after-s21` (retires cytoscape and dagre), `task/release-anthropic-zip` (Windows long paths), `task/alerts-per-space`. Merge order? Recommend: bp-after-s21, then alerts-per-space, then release-anthropic-zip with its tests.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): drop `task/bp-after-s21` and `task/alerts-per-space` from the list (the branches do not exist, scout-verified from .git; coordinator to confirm with git). Only `task/release-anthropic-zip` remains; its merge status is checked with git before any merge.
 
 249.42 **V1-B-RENAME and VIZ-PARITY-30-1** (yes/no): 43 plotnine names are still not registered; the impact list waits for your yes. Read it and say yes or no.
    Your answer (Eve, 2026-12-18): yes. She accepts the impact list (`.claude/design/viz_rename_impact_2026-11-15.md`: 191 components, 123 `plotnine_`, 46 `modif_`, 22 `step_`; about 3,284 lines to change) and the rename is built TOGETHER with the `from:` change, in one migration of the recipes (a). Pictures must stay identical (a test proves it); old names refused with 'did you mean'.
 
 249.43 **INTERPRETER-ONE-PYTHON-1, ONE-PYTHON-TOMBSTONE-1, ONE-PYTHON-RULE-WORDING-1**: the branch `task/one-python` is gone and the code still needs `runtime.python_interpreter`. Options: rebuild now / drop / keep waiting. Recommend: rebuild after the release work; the rule wording needs your word.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): old: the branch `task/one-python` is gone (deleted by D-1047); drop the branch references. The decision D-0263 (remove the interpreter key) is still not built (`app/src/bootloader.py:1159`); the rule wording still needs her word. READING, flagged; to ask later.
 
 249.44 **VIZ-RENAME-BUILD-ORDER** (yes/no): the condition "before BLUEPRINT writes recipes" is overtaken. Drop the condition and wait only for your yes on the impact list? Recommend: yes.
    Your answer (Eve, 2026-12-18): yes. The condition 'before BLUEPRINT writes recipes' is dropped; the rename is built together with the `from:` change (see 249.42).
@@ -662,7 +662,7 @@ The panel rejects B as worded (a plot that shows a change the export cannot repr
 - (e) Does "User verified" (D-0670) stay?
   Your answer (Eve, 2026-12-19) to (e): a. The "User verified" mark stays (a checkbox per place on a trial; written in the audit log and on the step card; it does not block adding). Can be dropped after her testing if heavy.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): all five points answered above: (a) C, (b) after `from:` and the entry move, (c) filtering allowed as a trial only when the audit is off, clearly marked not exported or saved, (d) audited result by default, original in Compare, (e) "User verified" stays. Also 259.5k decided: a setup file with interactivity off and comparison on is REFUSED at start, with one plain line naming the two flags.
 
 ### 267. The last `from:` points (asked 2026-12-19; the build waits for (a), (c), (d), (e))
 
