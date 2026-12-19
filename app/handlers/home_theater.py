@@ -40,6 +40,7 @@ from __future__ import annotations
 # consumes: app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
+# consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
 # consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
 # consumes: app/shared/notices.py (alert_row, lines_of_space: each user space shows only its own Alerts lines, D-1412; a BLUEPRINT line is a button that opens the place that fixes it, D-1407)
@@ -62,6 +63,7 @@ from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
+from app.shared.safe_markdown import plain_markdown
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
@@ -1414,7 +1416,7 @@ def define_server(input, output, session, *,
             )
             return ui.div(
                 ui.tags.h5("No data analysis recipes yet", class_="mb-2"),
-                ui.markdown(f"{_why} Open {_hint}"),
+                plain_markdown(f"{_why} Open {_hint}"),
                 *[ui.tags.p(rejected_recipe_text(_name, _rec), class_="small mb-1")
                   for _name, _rec in sorted(_rejected.items())],
                 class_="alert alert-info m-3",
@@ -1485,7 +1487,7 @@ def define_server(input, output, session, *,
             )
 
         except Exception as e:
-            return ui.div(ui.markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
+            return ui.div(plain_markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
         lf_full.collect_schema().names()      # the stored table can be read (a failure here was never the alert above)
         return None
 
@@ -2882,7 +2884,7 @@ def define_server(input, output, session, *,
         except Exception:
             md_text = f"No help available for **{frame_widths.SPACE_LABELS.get(ws, ws)}**."
         m = ui.modal(
-            ui.markdown(md_text),
+            plain_markdown(md_text),
             title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help",
             easy_close=True,
             footer=ui.modal_button("Close"),
