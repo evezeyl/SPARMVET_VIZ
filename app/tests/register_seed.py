@@ -67,21 +67,18 @@ data_schemas:
       sample_id: {{original_name: sample_id, type: Categorical, ui_label: Sample, is_entity_id: true}}
       group: {{original_name: group, type: Categorical, ui_label: Group}}
     tier1: {{steps: []}}
-    tier2: {{steps: []}}
 joins:
   C:
     ui_label: C
-    ingredients:
-      - dataset_id: T
+    from: [T]
     tier1: {{steps: []}}
-    tier2: {{steps: []}}
 analysis_groups:
   g:
     ui_label: G
     plots:
       p:
         ui_label: P
-        target_dataset: C
+        from: C
         mapping: {{x: group}}
         layers:
           - name: plotnine_geom_bar
