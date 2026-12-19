@@ -25,8 +25,9 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.opening_build import run_opening
 from app.modules.orchestrator import DataOrchestrator
-from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema, write_recipe
+from utils.recipe_factory import minimal_named_place, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 
+T3 = "A_t3"      # the named T3 (the steps of the plot `p` before it, D-1426): the stored file of a recipe is `<recipe id>@A__T3_A_t3.parquet`
 KEEP = {"action": "modif_filter", "column": "v", "op": "ge", "value": 0, "na": "remove"}
 SMALL = {"action": "modif_filter", "column": "v", "op": "lt", "value": 100, "na": "remove"}
 BIG = {"action": "modif_filter", "column": "v", "op": "ge", "value": 100, "na": "remove"}
@@ -51,15 +52,17 @@ class Two:
         (self.data / "r1.tsv").write_text("sample_id\tv\ns1\t1\ns2\t2\ns3\t500\n")
         (self.data / "r2.tsv").write_text("sample_id\tv\ns7\t7\ns8\t800\n")
         for rid, plot_id, step in zip(self.ids, plot_ids, steps):
-            schema = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label=Path(str(self.data / f"{rid}.tsv")).stem)
-            plot = minimal_plot("A", {"x": "sample_id"}, tier3=list(step))
+            schema = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label=Path(str(self.data / f"{rid}.tsv")).stem,
+                                    tier2={"A_t2": minimal_named_place("T2", "A", [KEEP], "A second tier")},
+                                    tier3={T3: minimal_named_place("T3", "A_t2", list(step), "A third tier")})
+            plot = minimal_plot(T3, {"x": "sample_id"})
             write_recipe(self.recipes / f"{rid}.yaml", minimal_recipe(rid, schemas={"A": schema}, plots={plot_id: plot}), data={"A": f"../data/{rid}.tsv"})
         self.orch = DataOrchestrator(self.recipes, example_base=root)
 
-    def table(self, rid: str, plot_id: str = "p"):
+    def table(self, rid: str, place_id: str = T3):
         with contextlib.redirect_stdout(io.StringIO()):
             keys = self.orch.compute_data_analysis_recipe_keys(rid)
-            lf = self.orch.materialize_tier3(rid, plot_id, self.anchors, keys=keys)
+            lf = self.orch.materialize_tier3(rid, place_id, self.anchors, keys=keys)
         return lf.collect()
 
     def opening(self, rid: str):
@@ -106,9 +109,9 @@ def test_the_clean_up_at_the_opening_of_one_recipe_leaves_the_stored_files_of_th
     two = Two(tmp_path, plot_ids=("p", "q"))                # r1 has the plot p, r2 has a plot q on a table of the same id
     two.opening("r1")
     before = set(two.files())
-    assert any("__T3_p" in name for name in before)
+    assert any("__T3_A_t3" in name for name in before)
     result = two.opening("r2")
-    assert result.ok and any("__T3_p" in name for name in two.files()), "the opening of r2 removed the tier-3 file of r1"
+    assert result.ok and any("__T3_A_t3" in name for name in two.files()), "the opening of r2 removed the tier-3 file of r1"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -119,7 +122,7 @@ def test_the_clean_up_at_the_opening_of_one_recipe_leaves_the_stored_files_of_th
 def test_the_helper_names_every_stored_file_with_the_recipe_id(tmp_path):
     from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
     t1 = tier1_path_for(tmp_path, "r1", "A")
-    assert t1.name == "r1@A.parquet" and tier2_path_for(t1).name == "r1@A__T2.parquet" and tier3_path_for(tmp_path, "r1", "A", "p").name == "r1@A__T3_p.parquet"
+    assert t1.name == "r1@A.parquet" and tier2_path_for(t1, "a_t2").name == "r1@A__T2_a_t2.parquet" and tier3_path_for(tmp_path, "r1", "A", "p").name == "r1@A__T3_p.parquet"
     assert tier1_path_for(tmp_path, "r2", "A") != t1, "the same table id of two recipes is two files"
 
 
@@ -160,7 +163,7 @@ def test_the_opening_removes_the_stored_tables_of_the_older_naming_and_keeps_eve
     assert result.ok and sorted(result.unnamed) == ["A.parquet", "A__T2.parquet", "A__T3_p.parquet"]
     assert not any(path.exists() for path in old)
     assert (two.anchors / "not_ours.parquet").exists() and (two.anchors / "notes.txt").exists()
-    assert {"r1@A.parquet", "r1@A__T3_p.parquet"} <= set(two.files())
+    assert {"r1@A.parquet", "r1@A__T3_A_t3.parquet"} <= set(two.files())
     again = two.opening("r1")
     assert again.unnamed == [], "a second opening finds none"
     assert two.table("r1")["sample_id"].to_list() == R1_ROWS
@@ -216,10 +219,10 @@ def test_the_audit_copies_of_two_recipes_with_the_same_table_id_share_one_audit_
     names = sorted(p.name for p in audit_dir.glob("*.parquet"))
     assert any(n.startswith("r1@") for n in names) and any(n.startswith("r2@") for n in names), names
     import polars as pl
-    assert pl.read_parquet(run1.tables["A"].t1_path)["sample_id"].to_list() == ["s1", "s2"]
-    assert pl.read_parquet(run2.tables["A"].t1_path)["sample_id"].to_list() == ["s7"]
+    assert pl.read_parquet(run1.places["T1:A"].path)["sample_id"].to_list() == ["s1", "s2"]
+    assert pl.read_parquet(run2.places["T1:A"].path)["sample_id"].to_list() == ["s7"]
     run1_again = _audit(two, "r1", audit_dir)                          # the second recipe's run did not remove the first one's files
-    assert run1_again.built_tables == [] or all(t.t1 != "built" for t in run1_again.tables.values())
+    assert run1_again.built_tables == [] or all(t.source != "built" for t in run1_again.places.values())
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -237,7 +240,7 @@ def test_the_same_audit_step_at_the_shared_plot_id_of_two_recipes_gives_each_rec
     two.opening("r1")
     two.opening("r2")
     audit = PlaceAudit(two.orch, two.anchors, tmp_path / "audit_tables")
-    node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "s1", "dtype": "String", "na": "keep"}, reason="resequenced", place="T3:p",
+    node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "s1", "dtype": "String", "na": "keep"}, reason="resequenced", place=f"T3:{T3}",
                            started_from="subtab_p")
     with contextlib.redirect_stdout(io.StringIO()):
         for _ in range(2):
