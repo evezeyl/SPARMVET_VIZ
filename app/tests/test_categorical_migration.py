@@ -25,7 +25,9 @@ import yaml
 matplotlib.use("Agg")
 
 from utils.table_keys import clear_data_analysis_recipe_cache  # noqa: E402
+from utils.recipe_tiers import named_place_index, named_places  # noqa: E402
 from app.modules.orchestrator import DataOrchestrator  # noqa: E402
+from app.shared.build import tier1_path_for  # noqa: E402
 from app.tests.listed_data import copy_template  # noqa: E402
 from utils.config_loader import ConfigManager  # noqa: E402
 from viz_factory.viz_factory import VizFactory  # noqa: E402
@@ -62,9 +64,20 @@ def _recipes_dir(recipe_id, base=None):
     return {"retest": RETEST}.get(SUBDIR.get(recipe_id), PIPELINES)
 
 
-# The plots whose recorded counts are those of the table the plot DRAWS, its tier 3 (the Tier 2 of its target plus its own tier-3 steps); the other plots are recorded at their Tier 2, as they were before.
-# `virulence_bar` (VIRULENCE-GENES-SHAPE, Eve 2026-12-01) has no column to draw at Tier 2: its y is made by its tier 3.
+# The plots whose recorded counts are those of the table the plot DRAWS (the table its `from:` names, the named T3 with its own steps); the other plots are recorded at the place that was
+# their Tier 2 when the counts were recorded: the named T2 that holds the old tier 2 of their table, or the table itself (Tier 1) when the table had none. A plot that reads a named T3 is
+# followed back through its `from:` to that named T2 (`_recorded_place`).
+# `virulence_bar` (VIRULENCE-GENES-SHAPE, Eve 2026-12-01) has no column to draw at Tier 2: its y is made by its named T3.
 PLOTS_RECORDED_AT_TIER_3 = {("1_test_data_ST22_dummy", "virulence_bar")}
+
+
+def _recorded_place(raw, plot_id):
+    """The place whose table the recorded counts of a plot are those of: the place its `from:` names, followed back through named T3s to the named T2 (or the table) they read."""
+    index = named_place_index(raw)
+    source = dict(gb.plots_of(raw))[plot_id]
+    while index.get(source, ("", "", {}))[0] == "tier3":
+        source = index[source][2]["from"]
+    return source
 
 
 def _render(recipe_id, plot_id, base=None):
@@ -78,12 +91,14 @@ def _render(recipe_id, plot_id, base=None):
             orch = DataOrchestrator(rdir, example_base=ROOT)
             keys = orch.compute_data_analysis_recipe_keys(recipe_id)
             if (recipe_id, plot_id) in PLOTS_RECORDED_AT_TIER_3:
-                lf = orch.materialize_tier3(recipe_id, plot_id, work, keys=keys)
+                lf = orch.materialize_plot_table(recipe_id, plot_id, work, keys=keys)
             else:
-                target = dict(gb.plots_of(raw))[plot_id]
-                anchor = work / "a.parquet"
-                orch.materialize_tier1(recipe_id, target, anchor, keys=keys).collect()
-                lf = orch.materialize_tier2(recipe_id, target, anchor, keys=keys)
+                place = _recorded_place(raw, plot_id)
+                held = named_place_index(raw).get(place)
+                table = held[1] if held else place
+                orch.materialize_tier1(recipe_id, table, tier1_path_for(work, recipe_id, table), keys=keys).collect()
+                lf = (orch.materialize_tier2(recipe_id, place, tier1_path_for(work, recipe_id, table), keys=keys) if held
+                      else orch.materialize_tier1(recipe_id, table, tier1_path_for(work, recipe_id, table), keys=keys))
             plot = VizFactory().render(lf, raw, plot_id)
             fig = plot.draw()
         return plot, fig
@@ -178,14 +193,29 @@ CONTENT_CHANGED_BY_THE_COMPLETION = {
     }.items() for name in names} | {"stress_test_master/plots/stress_species_amr", "stress_test_master/t1/Master_Collection", "stress_test_master/t2/Master_Collection"}
 
 
+# The recipes that the mapping of the rewrite lists; a recipe not in it (no named place) is unchanged by it.
+MAPPED_RECIPES = {"1_test_data_ST22_dummy", "figshare_integration"}
+
+
+def _named_t2_of_old_tier2(recipe_id):
+    """{table: the named T2 that holds what was the tier 2 of that table}, from the reviewed mapping of the `from:` rewrite (`take: {tier2_of: <table>}`); a table not in it had no tier 2."""
+    mapping = yaml.safe_load((GOLDEN / "from_migration_mapping.yaml").read_text())["recipes"][f"testing/recipes::{recipe_id}"]["places"]
+    return {p["take"]["tier2_of"]: place_id for place_id, p in mapping.items() if (p.get("take") or {}).get("tier2_of")}
+
+
 def test_every_table_has_the_content_it_had_before():
-    """Rows, column names and the content hash of T1, T2 and every plotted table; the type text is not compared. The tables the completion of the ids changed are listed, no more."""
+    """Rows, column names and the content hash of T1, T2 and every plotted table; the type text is not compared. The tables the completion of the ids changed are listed, no more.
+    What was the tier 2 of a table is now read at the named T2 that holds its steps (the reviewed mapping names it), or at the table itself when it had none."""
     found = gb.build(PIPELINES, sorted(CONTENT_BEFORE), True)["recipes"]      # W5: the files are listed in the example-data files, relative to the project root
     problems = []
     for recipe_id, kinds in CONTENT_BEFORE.items():
+        t2_of = _named_t2_of_old_tier2(recipe_id) if recipe_id in MAPPED_RECIPES else {}
         for kind, tables in kinds.items():
             for name, rec in tables.items():
-                now = found[recipe_id][kind].get(name, {})
+                if kind == "t2":
+                    now = found[recipe_id]["t2"][t2_of[name]] if name in t2_of else found[recipe_id]["t1"].get(name, {})
+                else:
+                    now = found[recipe_id][kind].get(name, {})
                 got = {"rows": now.get("rows"), "names": [c.split(":")[0] for c in now.get("columns", [])], "sha256": now.get("sha256")}
                 if got != rec:
                     problems.append(f"{recipe_id}/{kind}/{name}")
@@ -262,8 +292,8 @@ def _join_pairs():
             continue
         types = _declared_types(raw)
         for join_name, join in (raw.get("joins") or {}).items():
-            ingredients = [i.get("dataset_id") for i in join.get("ingredients") or []]
-            steps = [s for key in ("tier1", "tier2") for s in ((join.get(key) or {}).get("steps") or [])]
+            ingredients = list(join.get("from") or [])      # the tables the joined table reads, in the order written (the first is the left side)
+            steps = list((join.get("tier1") or {}).get("steps") or []) + [s for place in named_places(join, "tier2").values() for s in place.get("steps") or []]
             for step in steps:
                 if step.get("action") != "polars_join":
                     continue

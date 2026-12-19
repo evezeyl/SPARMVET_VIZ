@@ -210,7 +210,7 @@ def test_keep_does_nothing_when_the_sessions_folder_cannot_be_written(world, tmp
 
 def _steps(sm: SessionManager, sid: str) -> None:
     nodes = [{"id": f"n{i}", "node_type": "filter_row", "place": place, "params": {"column": "x", "op": "eq", "value": 1}, "reason": "test", "active": True}
-             for i, place in enumerate(["T1:Quality_metrics", "T1:Quality_metrics", "T3:amr_heatmap"])]
+             for i, place in enumerate(["T1:Quality_metrics", "T1:Quality_metrics", "T3:hits_no_hit_labelled"])]      # the last is the named T3 that the plot amr_heatmap reads
     sm.write_t3_ghost(sid, nodes, {}, recipe_sha256=sm.read_register(sid)["recipe_copy"]["sha256"])
 
 
@@ -222,9 +222,9 @@ def test_the_question_is_read_only_and_names_the_steps(world):
     folder = world.manager.root / world.sid
     tree_before, register_bytes = _tree(folder), (folder / sr.REGISTER_FILE).read_bytes()
     question = tn.new_session_question(world.manager, world.sid)
-    assert (question.steps, dict(question.where)) == (3, {"Table Quality_metrics (tier 1)": 2, "Plot amr_heatmap (tier 3)": 1})
+    assert (question.steps, dict(question.where)) == (3, {"Table Quality_metrics (tier 1)": 2, "Place hits_no_hit_labelled (tier 3)": 1})
     text = " ".join(tn.question_lines(question))
-    assert "3 audit steps" in text and "2 at Table Quality_metrics (tier 1)" in text and "1 at Plot amr_heatmap (tier 3)" in text
+    assert "3 audit steps" in text and "2 at Table Quality_metrics (tier 1)" in text and "1 at Place hits_no_hit_labelled (tier 3)" in text
     assert folder.is_dir() and (folder / sr.REGISTER_FILE).read_bytes() == register_bytes and _tree(folder) == tree_before, "asking changes nothing (the Cancel case)"     # MUTATION M5 fails here
 
 

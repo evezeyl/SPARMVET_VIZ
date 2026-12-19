@@ -1,11 +1,12 @@
 """A key per stored table: a series of labelled parts (ADR-101, piece A3 of the HOME audit redesign).
 
 The properties, tested before and independently of the code that makes the keys (property tests first, ADR-101):
-  - the key of a table is `E-<32> . rC-<32> . dC-<32>`; the key of its tier 2 adds `s2-<32>`; no tier-2 steps, no `s2` part;
+  - the key of a table is `E-<32> . rC-<32> . dC-<32>`; the key of a named T2 of it adds `s2-<32>`; a place with no steps, no `s2` part (its key is the key of the place it reads);
   - the same inputs give the same key; ANY input of a table changes its key: a value written in its own definition or in the
     definition of anything upstream of it, the content of a data file it reads, its engine, the cache version;
   - a change in a table that this table does not depend on changes nothing of this key (two unrelated tables; a join and an
-    unrelated table); a change downstream (plots) or in a tier 2 moves no tier-1 key;
+    unrelated table); a change downstream (plots) or in a named T2 or named T3 moves no tier-1 key, and moves the key of that place and of the places and
+    plots that read it, no other (D-1473; also over every named place of every shipped recipe);
   - fail-safe (ADR-101 point 3): where the graph cannot say what a table depends on, the key is COARSE (the whole recipe, every file),
     never narrower than the truth;
   - end to end through `DataOrchestrator`: one source file changes and only the tables that read it are rebuilt, the others are
@@ -26,6 +27,7 @@ import copy
 import glob
 import re
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import polars as pl
@@ -35,9 +37,8 @@ import yaml
 from app.handlers.export_handlers import blocked_export_notice, changed_since_view
 from utils import table_keys
 from utils.table_keys import (
-    DataAnalysisRecipeKeys, TableKeyParts, batch_hash_of, canonical_hash, clear_data_analysis_recipe_cache, collection_tier2_key,
-    data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, table_definition_for_key, table_key_parts, tier1_key,
-    tier2_key,
+    DataAnalysisRecipeKeys, TableKeyParts, batch_hash_of, canonical_hash, clear_data_analysis_recipe_cache,
+    data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, place_key, table_definition_for_key, table_key_parts, tier1_key,
 )
 from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
@@ -46,7 +47,7 @@ from utils.config_loader import ConfigManager
 from utils.errors import IngestionError
 from utils.id_completion import plan_material
 from utils.recipe_graph import build_graph
-from utils.recipe_tiers import collection_bodies
+from utils.recipe_tiers import NAMED_TIERS, collection_bodies, named_place_index, plot_entries, plot_from
 
 ROOT = Path(__file__).resolve().parents[2]
 SHIPPED = sorted(p for p in      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
@@ -72,28 +73,41 @@ def field(label="Group"):
     return {"original_name": "group", "type": "Categorical", "ui_label": label}
 
 
-def schema(*, steps=(), tier2=()):
-    """A table of the shared recipe: it declares no entity id, so it takes part in no completion of the ids (that coupling of the keys is tested in test_id_completion_in_the_app.py)."""
-    return {"source": {"type": "local_tsv"}, "null_values": [], "strip": False,
+def place(table, steps=()):
+    """A named T2 of `table` (D-1452, D-1515): its id is the key it stands under, it reads its table by `from:`."""
+    return {"ui_label": "A named T2", "from": table, "steps": list(steps)}
+
+
+def schema(table, *, steps=(), places=None):
+    """A table of the shared recipe: it declares no entity id, so it takes part in no completion of the ids (that coupling of the keys is tested in test_id_completion_in_the_app.py).
+    `places` is {named T2 id: its steps}."""
+    body = {"ui_label": table, "source": {"type": "local_tsv"}, "null_values": [], "strip": False,
             "input_fields": {"sample_id": {"original_name": "sample_id", "type": "Categorical", "ui_label": "Sample"},
                              "group": field()},
-            "tier1": {"steps": list(steps)}, "tier2": {"steps": list(tier2)}}
+            "tier1": {"steps": list(steps)}}
+    if places:
+        body["tier2"] = {pid: place(table, st) for pid, st in places.items()}
+    return body
 
 
-def join(*ingredients, steps=(), tier2=()):
-    return {"ingredients": [{"dataset_id": i} for i in ingredients], "tier1": {"steps": list(steps)}, "tier2": {"steps": list(tier2)}}
+def join(table, *tables, steps=(), places=None):
+    """A joined table that reads `tables` (`from:`, the first is the base, D-1454), with named T2s `places` ({id: steps})."""
+    body = {"ui_label": table, "from": list(tables), "tier1": {"steps": list(steps)}}
+    if places:
+        body["tier2"] = {pid: place(table, st) for pid, st in places.items()}
+    return body
 
 
 def recipe() -> dict:
-    """Tables A and B, a join J of them (with a tier 2), a table X that reads nothing of A and B and is plotted directly (with a
-    tier 2), and a plot on each."""
+    """Tables A and B, a join J of them (with a named T2 `j2`), a table X that reads nothing of A and B and is plotted directly (with a
+    named T2 `x2`), and a plot on each named T2."""
     return {
         "id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine", "info": {"ui_label": "R"},
-        "data_schemas": {"A": schema(), "B": schema(), "X": schema(tier2=[FILTER_A])},
-        "joins": {"J": join("A", "B", tier2=[FILTER_A])},
+        "data_schemas": {"A": schema("A"), "B": schema("B"), "X": schema("X", places={"x2": [FILTER_A]})},
+        "joins": {"J": join("J", "A", "B", places={"j2": [FILTER_A]})},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {
-            "pj": {"target_dataset": "J", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]},
-            "px": {"target_dataset": "X", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}},
+            "pj": {"ui_label": "pj", "from": "j2", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]},
+            "px": {"ui_label": "px", "from": "x2", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}},
     }
 
 
@@ -104,6 +118,19 @@ def t1_keys(raw: dict, files=None) -> dict:
     parts, _ = table_key_parts(raw)
     files = FILES if files is None else files
     return {table: tier1_key(p, files) for table, p in parts.items()}
+
+
+def all_keys(raw: dict, files=None) -> DataAnalysisRecipeKeys:
+    """The keys object a session computes: the key of every table, of every named place, and the key each plot reads (the real function, over the parts of the recipe)."""
+    parts, coarse = table_key_parts(raw)
+    loaded = SimpleNamespace(raw=raw, table_parts=parts, coarse_parts=coarse, data_analysis_recipe_sha256="r")
+    return data_analysis_recipe_keys(loaded, FILES if files is None else files)
+
+
+def all_place_keys(raw: dict, files=None) -> dict:
+    """{named place id: its key} and {"plot:<id>": the key the plot reads}, for a recipe."""
+    keys = all_keys(raw, files)
+    return {**keys.place_keys, **{f"plot:{plot_id}": key for plot_id, key in keys.plot_keys.items()}}
 
 
 def moved(before: dict, after: dict) -> set:
@@ -120,21 +147,27 @@ def test_a_tier1_key_is_three_labelled_parts_of_128_bits_joined_with_dots():
         assert T1_FORM.match(key), key
 
 
-def test_a_tier2_key_is_the_tier1_key_it_is_computed_from_and_one_more_part():
+def test_a_named_t2_key_is_the_tier1_key_it_is_computed_from_and_one_more_part():
     raw = recipe()
     t1 = t1_keys(raw)["J"]
-    t2 = collection_tier2_key(raw, "J", t1)
+    t2 = place_key(raw, "j2", t1)
     assert T2_FORM.match(t2) and t2.startswith(t1 + ".s2-")
+    assert all_keys(raw).place_key_of("j2") == t2
 
 
-def test_an_empty_tier2_list_adds_no_part_so_the_key_is_the_tier1_key():
-    """The empty part is left out (ADR-101 point 2): T2 equals T1, nothing is stored, and the key of T2 IS the key of T1."""
+def test_a_named_t2_with_no_steps_adds_no_part_so_its_key_is_the_key_of_its_table():
+    """The empty part is left out (ADR-101 point 2): the place equals the table, nothing is stored, and its key IS the key of the table. A table with no named T2 at all has none,
+    and the plot that reads the table takes the key of the table."""
     raw = recipe()
-    raw["joins"]["J"]["tier2"] = {"steps": []}
+    raw["joins"]["J"]["tier2"]["j2"]["steps"] = []
     t1 = t1_keys(raw)["J"]
-    assert collection_tier2_key(raw, "J", t1) == t1
+    assert place_key(raw, "j2", t1) == t1
     del raw["joins"]["J"]["tier2"]
-    assert collection_tier2_key(raw, "J", t1) == t1
+    raw["analysis_groups"]["g"]["plots"]["pj"]["from"] = "J"
+    with pytest.raises(KeyError):
+        place_key(raw, "j2", t1)
+    keys = all_keys(raw)
+    assert keys.plot_key_of("pj") == keys.tier1_key_of("J") == t1 and "j2" not in keys.place_keys
 
 
 def test_the_same_inputs_give_the_same_keys_twice():
@@ -152,12 +185,12 @@ def test_the_order_of_the_keys_written_in_the_recipe_does_not_matter_but_the_ord
     assert t1_keys(one)["J"] != t1_keys(other)["J"]
 
 
-def test_a_tier2_step_order_moves_the_tier2_key_and_no_tier1_key():
+def test_a_named_t2_step_order_moves_its_key_and_no_tier1_key():
     one, other = recipe(), recipe()
-    one["joins"]["J"]["tier2"]["steps"] = [FILTER_A, FILTER_B]
-    other["joins"]["J"]["tier2"]["steps"] = [FILTER_B, FILTER_A]
+    one["joins"]["J"]["tier2"]["j2"]["steps"] = [FILTER_A, FILTER_B]
+    other["joins"]["J"]["tier2"]["j2"]["steps"] = [FILTER_B, FILTER_A]
     assert t1_keys(one) == t1_keys(other)
-    assert collection_tier2_key(one, "J", t1_keys(one)["J"]) != collection_tier2_key(other, "J", t1_keys(other)["J"])
+    assert all_keys(one).place_key_of("j2") != all_keys(other).place_key_of("j2")
 
 
 # =====================================================================================================================
@@ -183,14 +216,14 @@ def test_a_change_in_a_join_moves_the_join_and_no_table_it_reads():
 def test_a_change_in_the_ingredients_of_a_join_moves_the_join_only():
     before = recipe()
     after = copy.deepcopy(before)
-    after["joins"]["J"]["ingredients"] = [{"dataset_id": "B"}, {"dataset_id": "A"}]       # the base table is the first one
+    after["joins"]["J"]["from"] = ["B", "A"]       # the base table is the first one
     assert moved(t1_keys(before), t1_keys(after)) == {"J"}
 
 
 def test_a_join_of_a_join_depends_on_everything_upstream_of_it():
     """The graph draws a join that reads a join; the key of the outer join holds the definition of both and the files of all."""
     raw = recipe()
-    raw["joins"]["K"] = join("J", "X")
+    raw["joins"]["K"] = join("K", "J", "X")
     before = t1_keys(raw)
     deeper = copy.deepcopy(raw)
     deeper["data_schemas"]["A"]["tier1"]["steps"] = [FILTER_A]
@@ -198,31 +231,36 @@ def test_a_join_of_a_join_depends_on_everything_upstream_of_it():
     assert moved(before, t1_keys(raw, {**FILES, "B": "b2"})) == {"B", "J", "K"}
 
 
-def test_a_tier2_change_moves_no_tier1_key_and_a_plot_change_moves_no_key():
-    """A tier-2 list and the plots are downstream of every tier-1 table (ADR-089 point 3, ADR-101)."""
+def test_a_named_place_change_moves_no_tier1_key_and_a_plot_change_moves_no_key():
+    """The named places and the plots are downstream of every tier-1 table (ADR-089 point 3, ADR-101, D-1473)."""
     before = recipe()
-    tier2_changed = copy.deepcopy(before)
-    tier2_changed["data_schemas"]["X"]["tier2"]["steps"] = [FILTER_B]
-    tier2_changed["joins"]["J"]["tier2"]["steps"] = [FILTER_B]
-    assert t1_keys(before) == t1_keys(tier2_changed)
+    place_changed = copy.deepcopy(before)
+    place_changed["data_schemas"]["X"]["tier2"]["x2"]["steps"] = [FILTER_B]
+    place_changed["joins"]["J"]["tier2"]["j2"]["steps"] = [FILTER_B]
+    assert t1_keys(before) == t1_keys(place_changed)
+    assert moved(all_place_keys(before), all_place_keys(place_changed)) == {"x2", "j2", "plot:pj", "plot:px"}, "the places and the plots that read them move"
     plot_changed = copy.deepcopy(before)
     plot_changed["analysis_groups"]["g"]["plots"]["pj"]["mapping"] = {"x": "sample_id"}
     plot_changed["plot_defaults"] = {"theme": "theme_bw"}
     plot_changed["info"] = {"ui_label": "another"}
     plot_changed["plot_engine"] = "engine-x"
     assert t1_keys(before) == t1_keys(plot_changed)
+    assert all_place_keys(before) == all_place_keys(plot_changed), "a plot holds no steps and has no key of its own: nothing it writes moves a table or a place"
 
 
-def test_the_tier2_key_moves_with_its_steps_with_its_engine_and_with_the_tier1_it_reads():
+def test_the_named_t2_key_moves_with_its_steps_with_its_engine_and_with_the_tier1_it_reads_and_with_nothing_it_only_says():
     raw = recipe()
-    base = collection_tier2_key(raw, "J", t1_keys(raw)["J"])
+    base = all_keys(raw).place_key_of("j2")
     steps = copy.deepcopy(raw)
-    steps["joins"]["J"]["tier2"]["steps"] = [FILTER_B]
+    steps["joins"]["J"]["tier2"]["j2"]["steps"] = [FILTER_B]
     engine = copy.deepcopy(raw)
-    engine["joins"]["J"]["tier2"]["data_engine"] = "engine-x"
-    assert collection_tier2_key(steps, "J", t1_keys(steps)["J"]) != base
-    assert collection_tier2_key(engine, "J", t1_keys(engine)["J"]) != base
-    assert collection_tier2_key(raw, "J", t1_keys(raw, {**FILES, "A": "a2"})["J"]) != base
+    engine["joins"]["J"]["tier2"]["j2"]["data_engine"] = "engine-x"
+    words = copy.deepcopy(raw)
+    words["joins"]["J"]["tier2"]["j2"].update({"ui_label": "another words", "why": "because", "description": "a description"})
+    assert all_keys(steps).place_key_of("j2") != base
+    assert all_keys(engine).place_key_of("j2") != base
+    assert all_keys(raw, {**FILES, "A": "a2"}).place_key_of("j2") != base
+    assert all_keys(words).place_key_of("j2") == base, "the id, ui_label, why and description of a place are not part of its key"
 
 
 def test_a_data_file_moves_the_key_of_the_tables_that_read_it_and_no_other():
@@ -246,9 +284,12 @@ def test_a_table_whose_source_has_no_file_has_no_key_and_no_key_holds_nofile():
     with pytest.raises(table_keys.TableWithoutFile, match="B has no data file"):
         keys.tier1_key_of("J")
     with pytest.raises(table_keys.TableWithoutFile):
-        keys.tier2_key_of("B")
+        keys.place_key_of("j2")             # the named T2 of a join that has no key has none
+    with pytest.raises(table_keys.TableWithoutFile):
+        keys.plot_key_of("pj")              # nor has the plot that reads it
     assert keys.tier1_key_of("A") == t1_keys(raw)["A"]      # a table that does not read B keeps its key
-    every = list(keys.tier1_keys.values()) + list(keys.tier2_keys.values()) + list(keys.plot_keys.values()) + [keys.coarse_tier1_key]
+    every = list(keys.tier1_keys.values()) + list(keys.place_keys.values()) + list(keys.plot_keys.values()) + [keys.coarse_tier1_key]
+    assert set(keys.place_keys) == {"x2"} and set(keys.plot_keys) == {"px"}, "only what does not read B keeps a key"
     assert not any("NOFILE" in k for k in every)
 
 
@@ -273,7 +314,7 @@ def test_a_table_key_moves_with_the_version_of_an_engine_library(monkeypatch):
 
 def broken_graph() -> dict:
     raw = recipe()
-    raw["joins"]["J"]["ingredients"].append({"dataset_id": "NOT_A_TABLE"})
+    raw["joins"]["J"]["from"].append("NOT_A_TABLE")
     return raw
 
 
@@ -307,13 +348,14 @@ def test_a_coarse_key_also_holds_a_part_of_the_recipe_that_belongs_to_no_table()
 # =====================================================================================================================
 
 
-def test_the_definition_of_a_table_leaves_out_its_tier2_and_the_engine_written_on_its_tier1_and_nothing_else():
-    body = schema(steps=[FILTER_A], tier2=[FILTER_B])
+def test_the_definition_of_a_table_leaves_out_its_named_places_and_the_engine_written_on_its_tier1_and_nothing_else():
+    body = schema("A", steps=[FILTER_A], places={"a2": [FILTER_B]})
+    body["tier3"] = {"a3": {"ui_label": "A named T3", "from": "a2", "steps": [FILTER_A]}}
     body["tier1"]["data_engine"] = "python-polars"
     body["ui_label"] = "A label"
     kept = table_definition_for_key(body)
-    assert "tier2" not in kept and "data_engine" not in kept["tier1"] and kept["tier1"]["steps"] == [FILTER_A]
-    assert body["tier2"]["steps"] == [FILTER_B] and body["tier1"]["data_engine"] == "python-polars", "the recipe itself is not changed"
+    assert "tier2" not in kept and "tier3" not in kept and "data_engine" not in kept["tier1"] and kept["tier1"]["steps"] == [FILTER_A]
+    assert body["tier2"]["a2"]["steps"] == [FILTER_B] and body["tier1"]["data_engine"] == "python-polars", "the recipe itself is not changed"
 
 
 def test_labels_of_a_table_are_in_the_key_today_the_owners_open_point():
@@ -400,6 +442,43 @@ def load_raw(path):
     return ConfigManager(path).raw_config
 
 
+def graph_draws(raw: dict) -> bool:
+    try:
+        build_graph(raw)
+        return True
+    except Exception:
+        return False
+
+
+def readers_of_place(raw: dict, place_id: str) -> set:
+    """{the named places and the plots that read the place `place_id`, directly or through other places}, read from the `from:` written in the recipe (not from the code under test)."""
+    index = named_place_index(raw)
+    found = {place_id}
+    grew = True
+    while grew:
+        grew = False
+        for pid, (tier, _table, body) in index.items():
+            if pid not in found and tier == "tier3" and body.get("from") in found:
+                found.add(pid)
+                grew = True
+    plots = {f"plot:{plot_id}" for plot_id, entry in plot_entries(raw).items() if plot_from(entry) in found}
+    return found | plots
+
+
+def check_place_keys_move_with(raw: dict, mutated: dict, files: dict, leaf: tuple) -> None:
+    """`leaf` is ("tier2" or "tier3", <place id>, <key of the place>, ...): a value inside one named place. It moves the key of that place and of what reads it (the named T3s and the plots that
+    read it), never another place or table (D-1473). The words of a place (`ui_label`, `why`, `description`, `comment`) and the `from:` of a named T2 (always its table, D-1515) move nothing."""
+    owner, own_key = leaf[1], leaf[2]
+    changed = moved(all_place_keys(raw, files), all_place_keys(mutated, files))
+    readers = readers_of_place(raw, owner)
+    if own_key in ("ui_label", "why", "description", "comment"):
+        assert changed == set(), f"{owner}: the words {leaf} of a place moved {sorted(changed)}"
+    elif own_key in ("steps", "data_engine"):
+        assert changed == readers, f"{owner}: changing {leaf} moved {sorted(changed)}, expected {sorted(readers)}"
+    else:
+        assert changed <= readers, f"{owner}: changing {leaf} moved {sorted(changed)}, more than the place and what reads it {sorted(readers)}"
+
+
 def upstream_names(raw: dict) -> dict:
     """{table: the table and everything upstream of it}, read from the graph (not from the code under test)."""
     graph = build_graph(raw)
@@ -451,8 +530,13 @@ def test_a_changed_input_changes_the_key_of_every_table_that_depends_on_it_and_n
             full = (section, table) + leaf if section else ("metadata_schema",) + leaf
             mutated = with_leaf_changed(raw, full)
             after = t1_keys(mutated, files)
-            if leaf and leaf[0] == "tier2":
-                assert moved(base, after) == set(), f"{table}: a tier-2 value {leaf} moved a tier-1 key"
+            if leaf and leaf[0] in NAMED_TIERS and graph_draws(mutated):
+                assert moved(base, after) == set(), f"{table}: a value {leaf} of a named place moved a tier-1 key"
+                if len(leaf) > 2:
+                    check_place_keys_move_with(raw, mutated, files, leaf)
+            elif leaf and leaf[0] in NAMED_TIERS:
+                # a `from:` that names nothing the graph can draw: the keys are coarse (fail-safe), so every table key moves, never fewer
+                assert set(base) == moved(base, after), f"{table}: a place value {leaf} the graph cannot draw must give coarse keys that all move"
             elif leaf == ("tier1", "data_engine") or (leaf and leaf[0] == "tier1" and leaf[-1] == "data_engine"):
                 assert readers <= moved(base, after), f"{table}: its tier-1 engine must move the tables built from it"
             else:
@@ -512,7 +596,7 @@ def test_the_keys_of_every_shipped_recipe_are_narrow_and_well_formed(path):
 
 
 class Staged:
-    """A staged recipe on disk: files A, B, X (one table each), the join J = A + B with a tier 2, X plotted directly."""
+    """A staged recipe on disk: files A, B, X (one table each), the join J = A + B with a named T2 `j2`, X with a named T2 `x2`, a plot on each."""
 
     def __init__(self, root: Path):
         self.root = root
@@ -562,8 +646,8 @@ class Staged:
         keys = self.keys()
         for table in ("A", "B", "X", "J"):
             self.orch.materialize_tier1("staged", table, self.anchor(table), keys=keys)
-        self.orch.materialize_tier2("staged", "J", self.anchor("J"), keys=keys)
-        self.orch.materialize_tier2("staged", "X", self.anchor("X"), keys=keys)
+        self.orch.materialize_tier2("staged", "j2", self.anchor("J"), keys=keys)
+        self.orch.materialize_tier2("staged", "x2", self.anchor("X"), keys=keys)
 
 
 def stores_during(staged: Staged, action):
@@ -588,7 +672,7 @@ def test_the_staged_recipe_builds_and_stores_every_table_under_its_own_key(tmp_p
     for table in ("A", "B", "X", "J"):
         assert pl.read_parquet_metadata(str(s.anchor(table)))[TIER1_KEY_META] == keys.tier1_key_of(table)
     raw = load_data_analysis_recipe(s.recipes / "staged.yaml").raw
-    assert pl.read_parquet_metadata(str(tier2_path_for(s.anchor("J"))))[TIER2_KEY_META] == collection_tier2_key(raw, "J", keys.tier1_key_of("J"))
+    assert pl.read_parquet_metadata(str(tier2_path_for(s.anchor("J"), "j2")))[TIER2_KEY_META] == keys.place_key_of("j2") == place_key(raw, "j2", keys.tier1_key_of("J"))
     assert len({keys.tier1_key_of(t) for t in ("A", "B", "X", "J")}) == 4
 
 
@@ -597,9 +681,9 @@ def test_one_changed_source_file_rebuilds_only_the_tables_that_read_it(tmp_path)
     s = Staged(tmp_path)
     s.build_all()
     s.write_data("B", "sample_id\tgroup\ns1\tB\ns2\tB\n")
-    assert stores_during(s, s.build_all) == ["staged@B.parquet", "staged@J.parquet", "staged@J__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@B.parquet", "staged@J.parquet", "staged@J__T2_j2.parquet"]
     s.write_data("X", "sample_id\tgroup\ns1\tB\ns2\tB\ns3\tA\n")
-    assert stores_during(s, s.build_all) == ["staged@X.parquet", "staged@X__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@X.parquet", "staged@X__T2_x2.parquet"]
     assert stores_during(s, s.build_all) == [], "nothing changed: every table is served"
 
 
@@ -607,14 +691,14 @@ def test_a_changed_step_of_one_table_rebuilds_that_table_and_what_is_built_from_
     s = Staged(tmp_path)
     s.build_all()
     s.write_recipe(**{"data_schemas/A/tier1/steps": [FILTER_A]})
-    assert stores_during(s, s.build_all) == ["staged@A.parquet", "staged@J.parquet", "staged@J__T2.parquet"]
+    assert stores_during(s, s.build_all) == ["staged@A.parquet", "staged@J.parquet", "staged@J__T2_j2.parquet"]
 
 
-def test_a_changed_tier2_step_rebuilds_the_tier2_only(tmp_path):
+def test_a_changed_named_t2_step_rebuilds_that_named_t2_only(tmp_path):
     s = Staged(tmp_path)
     s.build_all()
-    s.write_recipe(**{"joins/J/tier2/steps": [FILTER_B]})
-    assert stores_during(s, s.build_all) == ["staged@J__T2.parquet"]
+    s.write_recipe(**{"joins/J/tier2/j2/steps": [FILTER_B]})
+    assert stores_during(s, s.build_all) == ["staged@J__T2_j2.parquet"]
 
 
 def test_a_change_in_a_plot_or_a_comment_rebuilds_nothing(tmp_path):
@@ -635,7 +719,7 @@ def test_a_stale_table_is_removed_when_the_mismatch_is_found_even_if_the_rebuild
     keys = s.keys()
     with pytest.raises(IngestionError):
         s.orch.materialize_tier1("staged", "J", s.anchor("J"), keys=keys)
-    assert not s.anchor("J").exists() and not tier2_path_for(s.anchor("J")).exists()
+    assert not s.anchor("J").exists() and not tier2_path_for(s.anchor("J"), "j2").exists()
     assert s.anchor("A").exists() and s.anchor("X").exists()
     assert pl.read_parquet_metadata(str(s.anchor("A")))[TIER1_KEY_META] == keys.tier1_key_of("A")
 

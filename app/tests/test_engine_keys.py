@@ -3,7 +3,7 @@
 The rule (one sentence): a key holds the engine of what it stores, and nothing else.
   - the tier-1 key of a table holds the effective tier-1 engine of that table and of everything upstream of it (the tier's own
     `data_engine`, else the recipe's); the engine of another table, one it does not read, is not in it (ADR-101);
-  - the tier-2 key holds the effective tier-2 engine of its collection, and chains on the tier-1 key;
+  - the key of a named T2 holds the effective data engine of that place (its own `data_engine`, else the recipe's), and chains on the tier-1 key of its table (D-1473);
   - the plot engine (the recipe's or a plot entry's) is in no table key;
   - a later stage's engine never moves the key of an earlier stage.
 
@@ -18,7 +18,7 @@ import pytest
 
 from utils import table_keys
 from utils.table_keys import (
-    TableKeyParts, canonical_hash, collection_tier2_key, table_key_parts, tier1_engines, tier1_key, tier1_material, tier2_engine, tier2_key,
+    TableKeyParts, canonical_hash, place_data_engine, place_key, table_key_parts, tier1_engines, tier1_key, tier1_material, tier2_key,
 )
 
 POLARS = "python-polars"
@@ -28,7 +28,7 @@ DATA = "batch-1"
 
 
 def recipe() -> dict:
-    """Two tables (A, B), a join J of them with a tier 2, a table C plotted directly with its own tier 2, a plot on each."""
+    """Two tables (A, B), a join J of them with a named T2 `j2`, a table C with a named T2 `c2`, a plot on each named T2."""
     return {
         "id": "r",
         "data_engine": POLARS,
@@ -36,23 +36,22 @@ def recipe() -> dict:
         "data_schemas": {
             "A": {"input_fields": {"x": {"type": "utf8"}}, "tier1": {"steps": [FILTER]}},
             "B": {"input_fields": {"x": {"type": "utf8"}}, "tier1": {"steps": []}},
-            "C": {"input_fields": {"x": {"type": "utf8"}}, "tier1": {"steps": []}, "tier2": {"steps": [FILTER]}},
+            "C": {"input_fields": {"x": {"type": "utf8"}}, "tier1": {"steps": []}, "tier2": {"c2": {"ui_label": "C2", "from": "C", "steps": [FILTER]}}},
         },
-        "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}], "tier1": {"steps": []},
-                        "tier2": {"steps": [FILTER]}}},
+        "joins": {"J": {"from": ["A", "B"], "tier1": {"steps": []}, "tier2": {"j2": {"ui_label": "J2", "from": "J", "steps": [FILTER]}}}},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {
-            "pj": {"target_dataset": "J", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]},
-            "pc": {"target_dataset": "C", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}},
+            "pj": {"ui_label": "pj", "from": "j2", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]},
+            "pc": {"ui_label": "pc", "from": "c2", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}},
     }
 
 
 def keys(raw: dict, data=DATA) -> dict:
-    """What a session computes: the tier-1 key of each table (`A`, `B`, `C`, `J`) and the tier-2 key of each collection that has
-    tier-2 steps (`J2` for the join, `C2` for the table C plotted directly). Every source table has its own file content."""
+    """What a session computes: the tier-1 key of each table (`A`, `B`, `C`, `J`) and the key of each named T2 (`J2` for `j2` of the join, `C2` for `c2` of the table C).
+    Every source table has its own file content."""
     parts, _ = table_key_parts(raw)
     files = {ds: f"{data}:{ds}" for ds in ("A", "B", "C")}
     t1 = {table: tier1_key(parts[table], files) for table in ("A", "B", "C", "J")}
-    return {**t1, "J2": collection_tier2_key(raw, "J", t1["J"]), "C2": collection_tier2_key(raw, "C", t1["C"])}
+    return {**t1, "J2": place_key(raw, "j2", t1["J"]), "C2": place_key(raw, "c2", t1["C"])}
 
 
 def moved(before: dict, after: dict) -> set:
@@ -88,33 +87,68 @@ def test_the_tier1_engine_of_a_table_moves_the_keys_of_the_tables_that_read_it_a
 def test_a_changed_tier2_engine_moves_only_the_tier2_key_of_that_collection():
     before = recipe()
     after = copy.deepcopy(before)
-    after["joins"]["J"]["tier2"]["data_engine"] = STAND_IN
+    after["joins"]["J"]["tier2"]["j2"]["data_engine"] = STAND_IN
     assert moved(keys(before), keys(after)) == {"J2"}
 
 
 def test_a_changed_tier2_engine_of_a_table_plotted_directly_moves_only_its_tier2_key():
     before = recipe()
     after = copy.deepcopy(before)
-    after["data_schemas"]["C"]["tier2"]["data_engine"] = STAND_IN
+    after["data_schemas"]["C"]["tier2"]["c2"]["data_engine"] = STAND_IN
     assert moved(keys(before), keys(after)) == {"C2"}
 
 
 def test_a_tier2_engine_is_not_in_the_tier1_material_so_tier1_is_not_rebuilt_for_it():
     before = recipe()
     after = copy.deepcopy(before)
-    after["joins"]["J"]["tier2"]["data_engine"] = STAND_IN
+    after["joins"]["J"]["tier2"]["j2"]["data_engine"] = STAND_IN
     assert tier1_material(before) == tier1_material(after)
     assert tier1_engines(before) == tier1_engines(after)
 
 
-def test_a_tier2_with_no_steps_has_the_key_of_tier1_whatever_its_engine():
-    """T2 equals T1 and nothing is stored (ADR-089 point 6): an engine written on an empty tier 2 adds no part, the key of T2 IS
-    the key of T1 (ADR-101 point 2: an empty part is left out)."""
+def test_a_named_t2_with_no_steps_has_the_key_of_its_table_whatever_its_engine():
+    """The place equals its table and nothing is stored (ADR-089 point 6): an engine written on a place with no step adds no part, the key of the place IS
+    the key of its table (ADR-101 point 2: an empty part is left out). A place the recipe does not have has no key at all, never the key of the table."""
     raw = recipe()
-    raw["joins"]["J"]["tier2"] = {"data_engine": STAND_IN, "steps": []}
-    assert collection_tier2_key(raw, "J", "T1") == "T1"
+    raw["joins"]["J"]["tier2"]["j2"].update({"data_engine": STAND_IN, "steps": []})
+    assert place_key(raw, "j2", "T1") == "T1"
     raw["joins"]["J"].pop("tier2")
-    assert collection_tier2_key(raw, "J", "T1") == "T1"
+    with pytest.raises(KeyError):
+        place_key(raw, "j2", "T1")
+
+
+def recipe_with_t3() -> dict:
+    """`recipe()` with a named T3 `c3` of the table C (it reads `c2`, has a step) and a plot `p3` that reads it."""
+    raw = recipe()
+    raw["data_schemas"]["C"]["tier3"] = {"c3": {"ui_label": "C3", "from": "c2", "steps": [FILTER]}}
+    raw["analysis_groups"]["g"]["plots"]["p3"] = {"ui_label": "p3", "from": "c3", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}
+    return raw
+
+
+def keys_with_t3(raw: dict) -> dict:
+    """`keys(raw)` and the key of the named T3 and of the plot that reads it, from the one function a session uses (`data_analysis_recipe_keys`)."""
+    from types import SimpleNamespace
+    from utils.table_keys import data_analysis_recipe_keys
+    parts, coarse = table_key_parts(raw)
+    loaded = SimpleNamespace(raw=raw, table_parts=parts, coarse_parts=coarse, data_analysis_recipe_sha256="r")
+    held = data_analysis_recipe_keys(loaded, {ds: f"{DATA}:{ds}" for ds in ("A", "B", "C")})
+    return {**keys(raw), "C3": held.place_key_of("c3"), "p3": held.plot_key_of("p3")}
+
+
+def test_the_engine_of_a_named_t3_is_an_argument_of_its_own_key_and_of_the_keys_that_read_it_and_of_no_other():
+    """The old promise 'the tier-3 engine of a plot entry is an argument of its `s3` part and of no other key', on the form with named places (D-1473): the engine written on the named T3
+    `c3` moves `c3` and the plot that reads it, never the table C, the named T2 `c2` it reads, or any other key."""
+    before = recipe_with_t3()
+    after = copy.deepcopy(before)
+    after["data_schemas"]["C"]["tier3"]["c3"]["data_engine"] = STAND_IN
+    assert moved(keys_with_t3(before), keys_with_t3(after)) == {"C3", "p3"}
+
+
+def test_a_named_t3_with_no_steps_has_the_key_of_the_named_t2_it_reads_whatever_its_engine():
+    raw = recipe_with_t3()
+    raw["data_schemas"]["C"]["tier3"]["c3"].update({"data_engine": STAND_IN, "steps": []})
+    held = keys_with_t3(raw)
+    assert held["C3"] == held["C2"] and held["p3"] == held["C2"], "no step, no part: the place and the plot that reads it have the key of the place it reads"
 
 
 # --- the plot engine is in no table key ------------------------------------------------------------------------------------
@@ -153,8 +187,8 @@ def test_a_tier_with_no_engine_of_its_own_takes_the_recipes_and_the_key_is_the_s
     for table in written["data_schemas"].values():
         table["tier1"]["data_engine"] = POLARS
     written["joins"]["J"]["tier1"]["data_engine"] = POLARS
-    written["joins"]["J"]["tier2"]["data_engine"] = POLARS
-    written["data_schemas"]["C"]["tier2"]["data_engine"] = POLARS
+    written["joins"]["J"]["tier2"]["j2"]["data_engine"] = POLARS
+    written["data_schemas"]["C"]["tier2"]["c2"]["data_engine"] = POLARS
     assert keys(inherited) == keys(written)
 
 
@@ -183,22 +217,23 @@ def test_a_recipe_whose_every_tier_names_its_own_engine_is_not_moved_by_the_reci
     for table in before["data_schemas"].values():
         table["tier1"]["data_engine"] = POLARS
     before["joins"]["J"]["tier1"]["data_engine"] = POLARS
-    before["joins"]["J"]["tier2"]["data_engine"] = POLARS
-    before["data_schemas"]["C"]["tier2"]["data_engine"] = POLARS
+    before["joins"]["J"]["tier2"]["j2"]["data_engine"] = POLARS
+    before["data_schemas"]["C"]["tier2"]["c2"]["data_engine"] = POLARS
     after = copy.deepcopy(before)
     after["data_engine"] = STAND_IN
     assert keys(before) == keys(after)
 
 
-def test_a_tier2_that_names_its_own_engine_follows_its_tier1_key_but_not_the_recipe_engine():
-    """The tier-2 key chains on the tier-1 key, so a tier 1 that takes the recipe's engine moves it; the tier-2 engine itself is
+def test_a_named_t2_that_names_its_own_engine_follows_its_tier1_key_but_not_the_recipe_engine():
+    """The key of a named T2 chains on the tier-1 key, so a tier 1 that takes the recipe's engine moves it; the engine of the place itself is
     its own value, not the recipe's."""
     before = recipe()
-    before["joins"]["J"]["tier2"]["data_engine"] = POLARS
+    before["joins"]["J"]["tier2"]["j2"]["data_engine"] = POLARS
     after = copy.deepcopy(before)
     after["data_engine"] = STAND_IN
-    assert tier2_engine(before, "J") == tier2_engine(after, "J") == POLARS
-    assert tier2_engine(after, "C") == STAND_IN
+    assert place_data_engine(before, "j2") == place_data_engine(after, "j2") == POLARS
+    assert place_data_engine(after, "c2") == STAND_IN
+    assert keys(before)["J2"] != keys(after)["J2"], "it still follows the tier-1 key of its join"
 
 
 # --- the effective engines, read by the function the orchestrator runs ------------------------------------------------------
@@ -210,11 +245,12 @@ def test_the_effective_tier1_engines_are_listed_for_every_table_and_join():
     assert tier1_engines(raw) == {"A": POLARS, "B": STAND_IN, "C": POLARS, "J": POLARS}
 
 
-def test_the_effective_tier2_engine_of_a_collection_is_its_own_else_the_recipes():
+def test_the_effective_engine_of_a_named_place_is_its_own_else_the_recipes():
     raw = recipe()
-    raw["joins"]["J"]["tier2"]["data_engine"] = STAND_IN
-    assert tier2_engine(raw, "J") == STAND_IN
-    assert tier2_engine(raw, "C") == POLARS
+    raw["joins"]["J"]["tier2"]["j2"]["data_engine"] = STAND_IN
+    assert place_data_engine(raw, "j2") == STAND_IN
+    assert place_data_engine(raw, "c2") == POLARS
+    assert place_data_engine(raw, "not_a_place") is None, "a name the recipe does not hold has no engine, never the recipe's"
 
 
 def test_a_recipe_that_names_no_engine_gives_a_key_that_says_so_and_never_a_default():
@@ -280,9 +316,9 @@ def test_other_data_gives_other_keys():
 # --- the cache version ------------------------------------------------------------------------------------------------------
 
 
-def test_the_cache_version_is_6_and_a_version_5_key_is_another_key(monkeypatch):
-    assert table_keys.ENGINE_CACHE_VERSION == "6"
+def test_the_cache_version_is_7_and_a_version_6_key_is_another_key(monkeypatch):
+    assert table_keys.ENGINE_CACHE_VERSION == "7"
     raw = recipe()
     now = keys(raw)
-    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "6")
     assert moved(now, keys(raw)) == {"A", "B", "C", "J", "J2", "C2"}
