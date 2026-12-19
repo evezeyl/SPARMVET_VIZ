@@ -50,6 +50,7 @@ from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
 from app.modules.import_switch import import_allowed
 from app.modules.recipe_copy import recipe_run_words
+from app.modules.trial_guard import trial_steps_refusal
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
@@ -1132,6 +1133,12 @@ def define_export_server(input, output, session, *,
         # C4 (D-1324): the session part of the bundle is the session as it was SAVED. A view whose steps (and Reshuffle pins) differ from the newest save of its session is not exported:
         # the bundle would not give the figures on the screen again at an import. No session, or a session with no save while the view has steps: the session part is built at export (D-1321).
         _view_steps = normalise_audit_steps(_all_steps_of_view)
+        _trial_refusal = trial_steps_refusal(_view_steps)      # trial slice T0: a tried step is never exported
+        if _trial_refusal:
+            with reactive.isolate():
+                _notify(_trial_refusal, type="error", duration=None)
+            yield blocked_export_zip(_trial_refusal)
+            return
         _view_overrides = dict((_home_state_now or {}).get("t3_plot_overrides") or {})
         with reactive.isolate():
             _session_id_now = _session_key()
