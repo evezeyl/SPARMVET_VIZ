@@ -12,7 +12,7 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode):
   panel exists; the next drop, of a column at another place, is tried (the refusal does not block the rest of the audit).
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_audit_drop_at_tables_browser.py -q
-MUTATION (seen failing, then restored): `step_bar.DROP_PLACE_PREFIXES` is `("T3:",)` (the button Try stays off with "Show a table or a plot ..." at a T1 place).
+MUTATION (seen failing, then restored): `step_bar.DROP_PLACE_PREFIXES` is `("T3:",)` (the button Try stays off with "Show a table (T1 or T2) or a plot ..." at a T1 place).
 """
 import os
 
