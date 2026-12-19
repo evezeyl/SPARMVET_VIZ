@@ -778,7 +778,7 @@ Your answer (Eve, 2026-12-19): a. Keep the result of the four import checks (dat
 Your answer (Eve, 2026-12-19): a. Remove it. A recipe writes `plotnine_coord_cartesian`; the old name is refused and names the new one.
 
 **277.2 Exact components beside the modified ones (`modif_geom_jitter`, `modif_geom_sina`, `modif_stat_sina`).** Open.
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. Add the exact plotnine components beside them, and refuse them when the recipe writes no seed (`random_state`). `stat_function` stays as decided.
 
 ### 278. Example-data paths for a pipeline's work folder (follows 272.3; asked 2026-12-19)
 
