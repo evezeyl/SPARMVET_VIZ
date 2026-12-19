@@ -48,7 +48,7 @@ from blueprint_arch.draft_session import PREVIEW_DIR, DraftStore
 from transformer.anchor import read_anchor_if_key
 from utils.example_data import example_data_text
 from utils.recipe_edit import SetValue
-from utils.recipe_tiers import plot_entry
+from utils.recipe_tiers import named_place_index
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -108,14 +108,23 @@ def _steps(steps) -> str:
     return json.dumps([{("'on'" if k == "on" else k): v for k, v in s.items()} for s in steps]).replace("\"'on'\"", "'on'")
 
 
+def _place_text(label: str, source: str, steps) -> str:
+    return f"{{ui_label: {label}, from: {source}, steps: {_steps(steps)}}}"
+
+
 def recipe_text(t1=(), t2=(), c1=(), c2=(), p3=()) -> str:
-    tier3 = f"        tier3: {{steps: {_steps(p3)}}}\n" if p3 else ""
+    """The messy recipe in the form with `from:`: the named T2 t_clean on the table T, the named T2 c_clean and the named T3 c_final on the join C; the plot P reads c_final."""
+    t_tier2 = f"    tier2:\n      t_clean: {_place_text('T clean', 'T', t2)}\n" if t2 else ""
+    c_tier2 = f"    tier2:\n      c_clean: {_place_text('C clean', 'C', c2)}\n" if c2 else ""
+    c_tier3 = f"    tier3:\n      c_final: {_place_text('C final', 'c_clean', p3)}\n" if p3 else ""
+    source = "c_final" if p3 else ("c_clean" if c2 else "C")
     return f"""id: messy
 info: {{ui_label: Messy}}
 data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
+    ui_label: T
     source: {{type: local_tsv}}
     null_values: ["NA", ""]
     strip: false
@@ -125,8 +134,8 @@ data_schemas:
       group: {{original_name: group, type: String, ui_label: Group}}
       score: {{original_name: score, type: Float64, ui_label: Score}}
     tier1: {{steps: {_steps(t1)}}}
-    tier2: {{steps: {_steps(t2)}}}
-metadata_schema:
+{t_tier2}metadata_schema:
+  ui_label: Metadata
   source: {{type: local_tsv}}
   null_values: []
   strip: false
@@ -137,23 +146,21 @@ metadata_schema:
   tier1: {{steps: []}}
 joins:
   C:
-    ingredients:
-      - dataset_id: T
-      - dataset_id: metadata_schema
+    ui_label: C
+    from: [T, metadata_schema]
     tier1: {{steps: {_steps(c1)}}}
-    tier2: {{steps: {_steps(c2)}}}
-analysis_groups:
+{c_tier2}{c_tier3}analysis_groups:
   g:
     ui_label: G
     plots:
       P:
         ui_label: P
-        target_dataset: C
+        from: {source}
         mapping: {{x: group}}
         layers:
           - name: plotnine_geom_bar
             params: {{}}
-{tier3}"""
+"""
 
 
 def write_source(folder: Path, steps: dict, t_data: str = T_DATA, m_data: str = M_DATA, recipe_id: str = "messy") -> Path:
@@ -185,8 +192,9 @@ def home_table(orch: DataOrchestrator, rid: str, anchors: Path, place: Place) ->
     keys = orch.compute_data_analysis_recipe_keys(rid)
     if place.tier == 1:
         return orch.materialize_tier1(rid, place.name, tier1_path_for(anchors, rid, place.name), keys=keys).collect()
+    table = named_place_index(load_data_analysis_recipe(orch.recipe_file(rid)).raw)[place.name][1]
     if place.tier == 2:
-        return orch.materialize_tier2(rid, place.name, tier1_path_for(anchors, rid, place.name), keys=keys).collect()
+        return orch.materialize_tier2(rid, place.name, tier1_path_for(anchors, rid, table), keys=keys).collect()
     return orch.materialize_tier3(rid, place.name, anchors, keys=keys).collect()
 
 
@@ -196,16 +204,18 @@ def preview_table(service: PreviewService, result: Preview) -> pl.DataFrame:
     target = None
     if place.tier == 1:
         path, meta = tier1_path_for(service.folder, rid, place.name), TIER1_KEY_META
-    elif place.tier == 2:
-        path, meta = tier2_path_for(tier1_path_for(service.folder, rid, place.name)), TIER2_KEY_META
     else:
-        target = plot_entry(load_data_analysis_recipe(service.session.recipe_file).raw, place.name)["target_dataset"]
-        path, meta = tier3_path_for(service.folder, rid, target, place.name), TIER3_KEY_META
+        index = named_place_index(load_data_analysis_recipe(service.session.recipe_file).raw)
+        target = index[place.name][1]
+        if place.tier == 2:
+            path, meta = tier2_path_for(tier1_path_for(service.folder, rid, target), place.name), TIER2_KEY_META
+        else:
+            path, meta = tier3_path_for(service.folder, rid, target, place.name), TIER3_KEY_META
     stored = read_anchor_if_key(path, meta, result.key) if result.key else None
     if stored is None and place.tier >= 2:
-        # no steps in this tier: the table is the tier below it (nothing more stored, as HOME)
-        lower = Place(place.name if place.tier == 2 else target, place.tier - 1)
-        below = quiet(service.preview, lower)
+        # no steps in this place: the table is the one it reads (nothing more stored, as HOME): a named T2 reads the tier 1 of its table, a named T3 its named T2
+        reads = target if place.tier == 2 else index[place.name][2]["from"]
+        below = quiet(service.preview, Place(reads, 1 if place.tier == 2 else 2))
         return preview_table(service, below)
     assert stored is not None or result.rows <= HEAD_ROWS, f"the full table of {place} is stored under its key"
     return stored.collect() if stored is not None else result.head
@@ -237,7 +247,7 @@ def differences(service: PreviewService, orch: DataOrchestrator, anchors: Path, 
     return found
 
 
-MESSY_PLACES = (Place("T", 1), Place("metadata_schema", 1), Place("C", 1), Place("T", 2), Place("C", 2), Place("P", 3))
+MESSY_PLACES = (Place("T", 1), Place("metadata_schema", 1), Place("C", 1), Place("t_clean", 2), Place("c_clean", 2), Place("c_final", 3))
 
 
 # -- 1. the differential test --------------------------------------------------------------------------------------------------------------------------
@@ -263,12 +273,14 @@ def test_a_broken_draft_gives_homes_error_at_the_same_step(tmp_path, case):
     assert any(isinstance(f, PreviewFailed) and f.kind == "recipe" for f in failed), "the broken draft fails somewhere, as the recipe's fault"
 
 
-def test_every_join_tier_2_and_plot_of_the_demo_recipe_is_homes_table(tmp_path):
+@pytest.mark.xfail(strict=True, reason="S4: the shipped demo recipe is still written in the old form until slice S4 rewrites it")
+def test_every_join_and_named_place_of_the_demo_recipe_is_homes_table(tmp_path):
     store = DraftStore(tmp_path / "blueprint")
     session = quiet(store.import_recipe, DEMO).session
     raw = session.recipe()[0]
-    places = ([Place(j, 1) for j in raw["joins"]] + [Place(j, 2) for j in raw["joins"]]
-              + [Place(p, 3) for g in raw["analysis_groups"].values() for p in g["plots"]])
+    index = named_place_index(raw)
+    places = [Place(j, 1) for j in raw["joins"]] + [Place(name, int(tier[-1])) for name, (tier, _table, _place) in index.items()]
+    assert index, "the demo recipe holds named places (it does only once S4 has rewritten it)"
     anchors = tmp_path / "home_anchors"
     assert differences(PreviewService(session), home_of(session, anchors), anchors, places) == []
 
@@ -322,7 +334,7 @@ def test_homes_folders_are_untouched_and_the_preview_writes_only_in_its_own_fold
     assert any(name.endswith(".parquet") for name in home_before), "HOME's folder holds tables of the same names"
 
     service = PreviewService(session)
-    for place in MESSY_PLACES + (Place("C", 1, 1), Place("C", 2, 1), Place("P", 3, 0)):
+    for place in MESSY_PLACES + (Place("C", 1, 1), Place("c_clean", 2, 1), Place("c_final", 3, 0)):
         assert isinstance(quiet(service.preview, place), Preview)
         quiet(service.step_rows, place)
     join_rows = quiet(service.step_rows, Place("C", 1))
@@ -374,7 +386,7 @@ def test_the_folder_is_emptied_when_the_recipe_text_or_the_data_change(tmp_path)
     session = session_of(tmp_path, CLEAN)
     service = PreviewService(session)
     folder = session.folder / PREVIEW_DIR
-    quiet(service.preview, Place("C", 2))
+    quiet(service.preview, Place("c_clean", 2))
     c_file = tier1_path_for(folder, "messy", "C")
     assert c_file.is_file()
     # the data change: at the next look (another place) every stored table is gone, also the one of C
@@ -384,10 +396,10 @@ def test_the_folder_is_emptied_when_the_recipe_text_or_the_data_change(tmp_path)
     assert not c_file.exists() and sorted(p.name for p in folder.iterdir()) == ["messy@T.parquet"]
     # the recipe text changes (a step value, written through the session as BLUEPRINT writes it): emptied again
     quiet(service.preview, Place("C", 1))
-    quiet(session.apply, SetValue(("joins", "C", "tier2", "steps", 0, "value"), 3.0))
+    quiet(session.apply, SetValue(("joins", "C", "tier2", "c_clean", "steps", 0, "value"), 3.0))
     quiet(service.preview, Place("T", 1))
     assert sorted(p.name for p in folder.iterdir()) == ["messy@T.parquet"]
-    after = quiet(service.preview, Place("C", 2))
+    after = quiet(service.preview, Place("c_clean", 2))
     assert isinstance(after, Preview) and all(v is None or v >= 3.0 or v != v for v in after.head["score"].to_list())
 
 
@@ -408,7 +420,7 @@ def test_one_look_reads_the_example_data_file_once_and_a_changed_file_is_read_ag
     session = session_of(tmp_path, CLEAN)
     service = PreviewService(session)
     calls = _count_listing_reads(monkeypatch)
-    assert isinstance(quiet(service.preview, Place("C", 2)), Preview)
+    assert isinstance(quiet(service.preview, Place("c_clean", 2)), Preview)
     assert len(calls) == 1
     quiet(service.draw, "P")
     assert len(calls) == 2                      # the next look reads again: nothing is served from an earlier look
@@ -433,7 +445,7 @@ def test_a_table_with_no_data_file_says_so_in_plain_words(tmp_path):
     session = session_of(tmp_path, CLEAN)
     session.example_data_file.write_text(example_data_text("messy", {"T": "data/T.tsv"}))      # the metadata has no file in this session
     service = PreviewService(session)
-    for place in (Place("metadata_schema", 1), Place("C", 1), Place("P", 3)):
+    for place in (Place("metadata_schema", 1), Place("C", 1), Place("c_final", 3)):
         failed = quiet(service.preview, place)
         assert isinstance(failed, PreviewFailed) and failed.kind == "recipe", failed
         assert "The table 'metadata_schema' has no data file in this session" in failed.text and "Upload a file for it" in failed.tip, failed.text
@@ -455,26 +467,26 @@ def test_an_empty_file_and_a_file_with_only_a_header_raise_nothing(tmp_path):
 def test_a_failing_step_is_marked_with_the_table_after_the_step_before_it(tmp_path):
     session = session_of(tmp_path, dict(CLEAN, c2=[SCORE_AT_LEAST, DROP_NOPE]))
     service = PreviewService(session)
-    failed = quiet(service.preview, Place("C", 2))
+    failed = quiet(service.preview, Place("c_clean", 2))
     assert isinstance(failed, PreviewFailed) and not failed.not_built
-    assert failed.failed_at == build.FailedAt("C", 2, 2) and "step 2 ('polars_drop')" in failed.text and "no_such_column" in failed.text
-    assert failed.before is not None and failed.before.place == Place("C", 2, 1) and failed.before.rows == quiet(service.preview, Place("C", 2, 1)).rows
-    rows = quiet(service.step_rows, Place("C", 2))
+    assert failed.failed_at == build.FailedAt("c_clean", 2, 2) and "step 2 ('polars_drop')" in failed.text and "no_such_column" in failed.text
+    assert failed.before is not None and failed.before.place == Place("c_clean", 2, 1) and failed.before.rows == quiet(service.preview, Place("c_clean", 2, 1)).rows
+    rows = quiet(service.step_rows, Place("c_clean", 2))
     assert [n for n, _, _ in rows.rows] == [0, 1] and rows.failed is not None and rows.failed.failed_at.step == 2
-    assert isinstance(quiet(service.preview, Place("C", 2, 1)), Preview), "the steps before the failing one still show"
+    assert isinstance(quiet(service.preview, Place("c_clean", 2, 1)), Preview), "the steps before the failing one still show"
 
 
 def test_a_failure_upstream_says_the_place_is_not_built(tmp_path):
     session = session_of(tmp_path, dict(CLEAN, t1=[KEEP_ALL, CAST_GROUP]))
-    failed = quiet(PreviewService(session).preview, Place("P", 3))
+    failed = quiet(PreviewService(session).preview, Place("c_final", 3))
     assert isinstance(failed, PreviewFailed) and failed.not_built and failed.failed_at == build.FailedAt("T", 1, 2) and failed.before is None
     assert "tier 1 of the table 'T'" in failed.text and "step 2 ('polars_cast')" in failed.text
 
 
 def test_a_tier_3_step_that_fails_is_marked(tmp_path):
     session = session_of(tmp_path, dict(CLEAN, p3=[NOT_GROUP_B, DROP_NOPE]))
-    failed = quiet(PreviewService(session).preview, Place("P", 3))
-    assert isinstance(failed, PreviewFailed) and failed.failed_at == build.FailedAt("P", 3, 2) and failed.before.place == Place("P", 3, 1)
+    failed = quiet(PreviewService(session).preview, Place("c_final", 3))
+    assert isinstance(failed, PreviewFailed) and failed.failed_at == build.FailedAt("c_final", 3, 2) and failed.before.place == Place("c_final", 3, 1)
 
 
 def test_a_fault_of_the_app_is_not_shown_as_the_recipes(tmp_path, monkeypatch):
@@ -484,25 +496,25 @@ def test_a_fault_of_the_app_is_not_shown_as_the_recipes(tmp_path, monkeypatch):
         raise RuntimeError("a programming error")
 
     monkeypatch.setattr(preview_module, "tier2_parts", broken)
-    failed = quiet(PreviewService(session).preview, Place("C", 2))
+    failed = quiet(PreviewService(session).preview, Place("c_clean", 2))
     assert isinstance(failed, PreviewFailed) and failed.kind == "app" and failed.tip == APP_FAULT and "a programming error" in failed.text
 
 
 def test_places_that_do_not_exist_are_told(tmp_path):
     service = PreviewService(session_of(tmp_path, CLEAN))
-    for place, words in ((Place("nope", 1), "no table or join 'nope'"), (Place("C", 4), "tier 1, 2 or 3"), (Place("C", 2, 9), "there is no step 9"),
-                         (Place("nope", 3), "has no plot 'nope'"), (Place("C", 1, 0), "no table before its first step")):
+    for place, words in ((Place("nope", 1), "no table or join 'nope'"), (Place("C", 4), "tier 1, 2 or 3"), (Place("c_clean", 2, 9), "there is no step 9"),
+                         (Place("nope", 3), "no named T3 'nope'"), (Place("C", 1, 0), "no table before its first step")):
         failed = quiet(service.preview, place)
         assert isinstance(failed, PreviewFailed) and words in failed.text, (place, failed)
 
 
 def test_steps_rows_and_prefixes_agree_and_the_draw_is_homes(tmp_path):
     service = PreviewService(session_of(tmp_path, CLEAN))
-    rows = quiet(service.step_rows, Place("C", 2))
+    rows = quiet(service.step_rows, Place("c_clean", 2))
     assert rows.failed is None and [(n, a) for n, a, _ in rows.rows] == [(0, None), (1, "modif_filter"), (2, "polars_sort")]
     for number, _, count in rows.rows:
-        assert quiet(service.preview, Place("C", 2, number)).rows == count
-    assert table_record(quiet(service.preview, Place("C", 2, 0)).head) == table_record(quiet(service.preview, Place("C", 1)).head), "step 0 of tier 2 is tier 1"
+        assert quiet(service.preview, Place("c_clean", 2, number)).rows == count
+    assert table_record(quiet(service.preview, Place("c_clean", 2, 0)).head) == table_record(quiet(service.preview, Place("C", 1)).head), "step 0 of tier 2 is tier 1"
     join_rows = quiet(service.step_rows, Place("C", 1))
     assert join_rows.failed is None and [n for n, _, _ in join_rows.rows] == [1, 2], "a join has a table from its first step on"
     for number, _, count in join_rows.rows:
