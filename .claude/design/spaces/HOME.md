@@ -142,6 +142,8 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 
 **Switching mode clears the exploration filters** with a notice; the audit steps are kept (D-0361). Leaving Audit mode forgets the item shown and ends a trial (sections 10, 11).
 
+**The page keeps its place on a switch (D-1488, D-1584; built, PROVISIONAL).** The centre column (`#main_layout_inner`) is what scrolls; the switch draws it again, so its old offset showed another part (measured: 500 px became 0). At the user's own change of the mode control the page (`app/src/www/scroll_keep.js`) records the block at the top of the view (mode row, lineage panel, plots, "Table to view" strip, step bar, data preview) and its distance from the top, and the offset of the left panel if it scrolls; until the server is idle and the page has stopped changing it puts that block at the same distance (within about 6 px); a block that the other mode does not have is replaced by the nearest one above it; the end of the page is never passed. A wheel, key or click of the user, or a change of user space, recipe or session, ends it at once; nothing is kept for later. The focus stays on the mode control. PROVISIONAL choices: the list of blocks, the 1 px slack for "the block at the top", and that the left panel keeps its pixel offset (no block).
+
 **"Table to view"** is shown in Exploration only, below the plots area and just above the data preview (D-0310, D-0851, D-0860; built). It is hidden in Audit mode, where the item shown decides the table (section 10).
 
 **Compare** is one switch above the plots, in Audit mode only (section 14).
