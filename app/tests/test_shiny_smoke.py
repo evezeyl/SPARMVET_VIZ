@@ -76,9 +76,10 @@ def _open_app(page: Page, base_url: str) -> None:
 
 
 # The page is at rest: the server is not working, no opening cover stands in the place of the theater, and no button that the harness clicked for the test is still there (`example_data_page`
-# marks the button it clicks, "Continue" or "Continue this session"; the app takes the question away with the answer that follows the opening). A question nobody answered is at rest: it waits for the test.
+# marks the button it clicks, "Continue" or "Continue this session"; the app takes the question away with the answer that follows the opening). Two pages with a button are at rest too: a question nobody answered (it waits for the test), and a Continue the app REFUSED (the list stays,
+# and the app says why in an error notice).
 _AT_REST = """() => !document.documentElement.classList.contains('shiny-busy') && !document.querySelector('#home_opening_cover')
-  && !document.querySelector('[data-spv-auto-answered]')"""
+  && (!document.querySelector('[data-spv-auto-answered]') || !!document.querySelector('.shiny-notification-error'))"""
 
 
 def _choose_recipe(page: Page, recipe_id: str) -> None:
