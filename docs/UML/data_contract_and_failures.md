@@ -2,10 +2,8 @@
 
 Written for the person running an analysis, not for a developer. It answers the question a
 scientist actually asks: "how do I know the plot in front of me is built from the data I think it
-is, in the shape the recipe expects?" Backed by `REQ-VIZ-DATA-02` in `REQ-CORE`
-(`.claude/design/uml_model_plan.md` section 3); see `quality_goals.md` section 3 for the sibling
-goal about stale results. ADR-107 (2026-11-29, which supersedes ADR-094 on HOME's check) is the
-decision behind this page.
+is, in the shape the recipe expects?" See `quality_goals.md` section 3 for the sibling
+goal about stale results.
 
 ## The two different things "my data is wrong" can mean
 
@@ -17,7 +15,7 @@ decision behind this page.
    has text in that column. This is specific to the file you loaded today.
 
 Both are checked by the same two functions everywhere in the app — but **HOME and BLUEPRINT use
-them differently, on purpose**, because the two spaces have opposite jobs (ADR-107).
+them differently, on purpose**, because the two spaces have opposite jobs.
 
 ## HOME: the recipe is checked at start, your data when you choose the recipe
 
@@ -43,7 +41,7 @@ run by themselves, at two moments:
   - A table with no rows is accepted, with a warning: either it is empty on purpose, or its format
     is wrong in a way the checks did not catch, so look at the file.
 - **The empty choice is always there.** The first entry of the selector is "Choose a data
-  analysis recipe"; you can go back to it from any recipe and choose another one.
+  analysis template"; you can go back to it from any recipe and choose another one.
 - **Nothing opens by itself and nothing is checked in the background.** If you add or fix a data
   file while a recipe is chosen, choose the recipe again (or reload the page) to have it read.
 - **The app never crashes because of a bad recipe or a bad file.** Everything that passes works
@@ -53,17 +51,18 @@ This is deliberately stricter than BLUEPRINT. You cannot "run anyway and see wha
 HOME — a recipe with a bug is not offered, and a recipe whose data does not fit draws nothing
 until the file is right.
 
-## BLUEPRINT: manual, because errors are the normal state while building
+## BLUEPRINT: checks while you build, information only
 
 BLUEPRINT is the IDE for building and editing recipes. While you are building one, it being
 broken is expected, not exceptional — the whole point is to see what is wrong and fix it. So
-BLUEPRINT's left sidebar has a **Validate** panel with a button, "Run validation", that you press
-when you want to check. It runs the same two checks as HOME (the recipe and the data) and shows one
-combined result:
+BLUEPRINT does not block you:
 
-- **Recipe structure** (four rows: parse errors, invalid action names, invalid component names,
-  join key violations).
-- **Data vs contract** (one row, plus a detail card per problem).
+- **After each change** it checks the recipe you are building and shows "N errors, M warnings"
+  with a list. Each problem points to the form field that fixes it. A recipe being built may
+  hold placeholders; these are accepted.
+- **On request** it shows what HOME would say about the recipe: the same check HOME runs, including
+  the check of the data against the example data of the draft, in HOME's words.
+- **On request** it also checks the recipe against the rules of a Gallery example.
 
 A data-vs-contract problem shows you exactly where it is and, when the app can guess, what you
 probably meant:
@@ -77,10 +76,6 @@ original_name is given. Correct original_name, or remove the declaration.
 
 (This is the message the check gives on the demo recipe when one `original_name` is misspelled; checked
 2026-11-18. The unchanged demo recipe gives no problem.)
-
-**This check is still manual inside BLUEPRINT.** It runs only when you press the button — not
-automatically on load or on data swap. That is correct for BLUEPRINT: you are iterating, and a
-recipe is not finished yet.
 
 ## If a recipe fails and there is nobody to fix it
 
@@ -131,16 +126,12 @@ mismatched column name, with nothing checking at all?
   list of the table or join with a `polars_select` step; a step that names a column that is not there is reported by the
   same check, which runs the steps of each table on one row (code: `validate_data_analysis_recipe_data`).
 
-An earlier version of this page said that a wrong `input_fields` or `output_fields` name was dropped
-without any message. That is no longer true: a wrong `input_fields` name is reported (and `output_fields`
-no longer exists), so a plot cannot quietly be built without the field you thought it used. HOME's checks still run by themselves (the recipe
-at start, your data when you choose the recipe), so nobody has to remember to press a button.
+A wrong `input_fields` name is reported, so a plot cannot quietly be built without the field you thought it used. HOME's checks run by themselves (the recipe at start, your data when you choose the recipe), so nobody has to remember to press a button.
 
 ## How this relates to reproducibility
 
 Reproducibility (`quality_goals.md` section 2) guarantees that the *same* data and the *same*
-recipe always give the *same* result — a cache-key match (ADR-089), a seeded random component
-(ADR-090). It says nothing about whether that repeatable result is the one you meant to build.
+recipe always give the *same* result — a cache-key match, a seeded random component. It says nothing about whether that repeatable result is the one you meant to build.
 The data-contract check is the other half: it is what tells you, before you trust the number,
 whether the recipe actually read the column you think it read. Reproducible-but-wrong is still
 wrong — the two checks exist for different failure modes and neither one covers the other.
@@ -153,4 +144,4 @@ wrong — the two checks exist for different failure modes and neither one cover
 - Runtime capture ("What happens if a recipe gets past both checks" above) is wired for the most
   common path (a plot's underlying data failing to materialize) but not yet for every kind of
   mid-session failure (a plot component itself failing to render, a T3 audit-apply failing, an
-  upload being rejected). Tracked as `PIPELINE-ERROR-WIRE-2`.
+  upload being rejected).
