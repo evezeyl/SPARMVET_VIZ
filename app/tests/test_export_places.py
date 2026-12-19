@@ -274,6 +274,23 @@ def test_a_step_for_one_plot_of_a_shared_named_t3_makes_the_node_and_the_export_
     assert sha(members["T/T3_t3a.tsv"]) == ep.sha256_of_text(other), "the plot beside it is unchanged"
 
 
+# -- the report lines: every name and label goes through the text functions ---------------------------------------------------------------------------------------------
+def test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions(world):
+    """`report_plot_data_lines`, `report_table_result_lines` and `report_technical_pointer_lines` take the escaping function and the code-span function of the report. Here they
+    are replaced by markers: with every marked piece taken out, no label, table id or file name of the export may be left in the text (a raw one would be read by Quarto)."""
+    import re
+    members, written = write(world, world.plain_reader())
+    index = ep.ExportIndex(world.graph, written, folder_of, None)
+    esc, code = (lambda t: f"E<{t}>"), (lambda t: f"C<{t}>")
+    lines = ep.report_technical_pointer_lines(index, esc, code) + ep.report_table_result_lines(index, esc, code)
+    for plot in world.graph.plots():
+        lines += ep.report_plot_data_lines(index, plot, esc, code)
+    assert any("E<" in l for l in lines) and any("C<" in l for l in lines)
+    raw = "\n".join(re.sub(r"[EC]<[^>]*>", "", l) for l in lines)
+    names = {w.place.ui_label for w in written} | {w.place.table for w in written} | {Path(w.member).name for w in written} | set(world.graph.plots())
+    assert [n for n in names if n and len(n) > 2 and n in raw] == []      # a name of one or two letters is in every word
+
+
 # -- a table that fails -----------------------------------------------------------------------------------------------------------------------------------------------
 def test_a_table_that_cannot_be_built_gets_an_error_file_and_the_others_are_written(tmp_path):
     bad = World(tmp_path, extra_t3_steps=[{"action": "polars_sort", "by": ["nope"]}])

@@ -517,11 +517,11 @@ def plot_report_name(entry, p_id: str) -> str:
     return entry.get("ui_label") or p_id
 
 
-def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext: str, failure: str | None, data_lines: list | None = None, picture: str | None = None) -> list:
+def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext: str, failure: str | None, data_lines: list | None = None, folder: str | None = None, picture: str | None = None) -> list:
     """The lines of one plot in `report.qmd`: the figure, or, when the plot was not drawn, a note that says so and why.
 
     A failed plot has no picture in the bundle, so a figure link would be a broken one (VIZ-STANDARD-1)."""
-    named = [f"*Plot file: {_qc(picture)}*  "] if picture else []      # the label with its file name (D-1506)
+    named = [f"*Plot file: {_qc(f'{folder}/plots/{picture}')}*  "] if picture and folder else []      # the label with its file name (D-1506)
     below = list(data_lines or [])
     if failure is None:
         return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(render_name(p_id))}.{plot_ext}){{#{fig_id} width=95%}}", "", *named, *below, ""]
@@ -1833,7 +1833,7 @@ def define_export_server(input, output, session, *,
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
                                                    _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
-                                                   f"{_safe_ds_name(ds_note)}/plots/{plot_picture_member(p_id, plot_fmt)}")
+                                                   _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
 
             _i_data_start = len(qmd_lines)
             qmd_lines += [
