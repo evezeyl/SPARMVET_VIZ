@@ -723,18 +723,28 @@ Your answer (Eve, 2026-12-19): (1) yes, the proposed ids and labels are accepted
 
 The review is done. Main result: a formula of a recipe cannot run code, write a file, reach the network or read the environment (343 tests hold this). The review page stays out of git for now.
 - (1) Text from a recipe, a data file or a gallery note that the app shows on its pages: (a) always shown as plain formatted text, HTML switched off everywhere (recommended: none of the 975 shipped gallery notes uses HTML); (b) the same, except the gallery notes; (c) as today.
+  Your answer (Eve, 2026-12-19) to (1): a. Text from a recipe, a data file or a gallery note that the app shows is always plain formatted text; HTML is switched off everywhere (no shipped gallery note uses it).
 - (2) A recipe that would keep the app busy for a very long time (very large powers, or a recipe file that repeats itself by YAML shortcuts, the `&` and `*` signs): (a) close the gaps in the limits that exist and refuse the YAML shortcuts in a recipe (recommended; agrees with D-0064, no limit on normal large numbers); (b) also add limits of size and time; (c) only say it in the documentation.
+  Your answer (Eve, 2026-12-19) to (2): a. Close the gaps in the limits that exist and refuse the YAML shortcuts (`&`, `*`) in a recipe; no new limit of size or time (D-0064). READING, flagged: the builder first checks that no shipped recipe uses a shortcut.
 - (3) An example-data list from somebody else may name any file on your computer (D-1225 allows every path); the app copies that file into the session and into every export you send. (a) one plain line for each file outside the folder of the recipe, before Continue (recommended: it informs and does not refuse); (b) a question per file; (c) as today, the path is shown only.
 
-Your answer: ______
+  Your answer (Eve, 2026-12-19) to (3): NOT the warning proposed; she wants a LIMIT. A path relative to the repo stays allowed (demo data and tests we ship). The allowed folders are the project folder and the folders the deployment names (the user data folder); a path outside them is REFUSED with one plain line that names it. The recipe cannot widen the list; only the deployment file can (the administrator controls it); `~` (the home folder) only if the deployment lists it. REOPENS D-1225 (every form of path allowed, no check inside a folder). READING, flagged: her "a" was given to my restated option (refuse outside the allowed folders), not to the coordinator's (a) warn per file.
+Your answer (Eve, 2026-12-19): (1) a, (2) a, (3) refuse outside the allowed folders (above).
 
 ### 273. The corrected rule texts (D-1572; task RULES-TEXTS-UP-TO-DATE; asked 2026-12-19)
 
 The page is `tmpAI/reports/rules_texts_for_eve.md`; branch `task/rules-texts-pass1` (de6c8ab4c), checked by a reviewer. Nothing is merged before your yes.
 - (1) May the corrected texts be merged as they stand, or which rows not?
 - (2) The five small questions at the end of the page, each with options and a recommendation: the size rule of `server.py` (a); the folder name `join/` or `assembly/` (wait for the `from:` change); which editor the rules should name; dead lines in `theme.css` (remove); a small test for the unquoted `on` (add).
+  Your answer (Eve, 2026-12-19) to (1): a. Merge the corrected texts as they stand (branch `task/rules-texts-pass1`, de6c8ab4c; 19 files; the three rules that go because their fault is gone are accepted: the Bootstrapper bug rule, the serializer-must-quote-`on` rule, the "Path C should never be reached" warning). The coordinator merges after the last check.
+  Your answer (Eve, 2026-12-19) to (2), size rule of `server.py`: a. Change the text to what is true (282 lines, 11 handler calls) and drop the number; keep the principle "wiring only, no logic".
+  NOTE FOR THE REFACTORING REVIEW (Eve, 2026-12-19, with this answer): in the review of the app for the refactoring, find ways to make the code more STRUCTURED, more FUNCTIONAL and more EFFICIENT (for example `server.py` at 282 lines and 11 handler calls). Not a task yet; the coordinator puts it in the refactoring plan.
+  Your answer (Eve, 2026-12-19) to the folder name of the join files (`join/` or `assembly/`): b. Wait for the `from:` change and decide once on the final layout.
+  Your answer (Eve, 2026-12-19) to the IDE line: a. Antigravity is very old and no longer used. Remove the version line ("Antigravity v1.19.6, pinned") from `rules_runtime_environment.md` and rename the title of `workspace_standard.md`; the rules name no editor. Search for other mentions of Antigravity in rules, design and docs.
+  Your answer (Eve, 2026-12-19) to the dead rules in `config/ui/theme.css`: a. Remove them in a code task (the eight names: `btn_revert_sync`, `btn_save_internal`, `btn_generate_data`, `btn_export`, `btn_upload_replace`, `btn_upload_append`, `btn_import_data_analysis_recipe`, `central_theater_tabs`), checked with the browser smoke tests.
+  Your answer (Eve, 2026-12-19) to the test for the unquoted `on`: a. Add a small test task for `_normalise_yaml_boolean_keys` in `config_loader.py` (the rule relies on it and no test covers it; the test must be able to fail).
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): (1) a, merge as they stand. (2) size rule of `server.py`: a (true text, no number); folder name `join/` or `assembly/`: b, wait for the `from:` change; editor: a, no editor named (Antigravity is old); dead CSS rules: a, remove; test for the unquoted `on`: a, add.
 
 ### 274. The difficulty tag: the definition and the table of the 34 examples (task GALLERY-TAXONOMY-2; D-1587; asked 2026-12-19)
 
@@ -743,7 +753,7 @@ The user viewpoint reviewed all 34 examples. The page is `tmpAI/panel/gallery_di
 - b. With changes you name.
 - c. Another definition.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. The definition and the table of 34 as they stand (difficulty = how much a non-specialist must understand of the statistics under the plot). No tag changes before the one Gallery correction pass after the migration.
 
 ### 275. What is "leaving" for a trial in Exploration? (task HOME-TRIAL-IN-EXPLORATION-DESIGN; D-1581, D-1583, D-0311, D-1493; asked 2026-12-19)
 
@@ -752,7 +762,7 @@ A trial in Exploration is lost when you leave (D-1581) and follows you into Audi
 - b. It also ends when you go to another user space (Gallery, BLUEPRINT).
 - c. As D-0311 today: it ends as soon as you look at another table.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. A trial stays while she looks at other plots and tables of the same recipe and session, always marked TRIAL on every plot and table it reaches. It ends with Discard, Add, a change of recipe or session, or closing the app. This changes D-0311 for trials.
 
 ### 276. Keep the result of the four import checks in the session record? (task IMPORT-LEGS-IN-SESSION-EVENT; a consequence of dropping D-0435, D-1579; asked 2026-12-19)
 
@@ -760,7 +770,7 @@ Point 1 of D-0435 also said that the result of the four checks of an import (dat
 - a. Keep it: the session record says what did not match when the bundle was imported (recommended: without it nobody can see later that an imported result did not match its data).
 - b. Remove it: the user sees the result once on the screen and it is not kept.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. Keep the result of the four import checks (data, engine, recipe, audit steps) in the session record. The code as built (dev e58ae075) stays.
 
 ## Counts
 

@@ -21,8 +21,11 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+
 from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _open_app, _choose_recipe, _navigate_to_mlst_plot,
                                         _open_filters_panel, _wait_for_fb_col_option, _choose_fb_op, _wait_shiny)
+
+pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # each test seeds its own session inside its body; an app-written register of the open recipe would be a second one (D-0999)
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 SAVED_REASON = "seeded step of the saved session"

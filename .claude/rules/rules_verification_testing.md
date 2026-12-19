@@ -136,7 +136,7 @@ There are no known broken tests or libs. Removed on 2026-11-06 because they were
 benchmark scripts, and the `libs/test_lab/tests` demos that imported the old `test_lab.reconciler` and the
 old `AquaSynthesizer` API (the current tests are `libs/test_lab/tests/test_synthesizer.py`,
 `test_bootstrapper.py` and `test_extractor.py`). The UI-level Apply gate test, AUDIT-GATE-UI-1, exists
-(`app/tests/test_shiny_smoke.py:326-333`, class `TestAuditGate`).
+(`app/tests/test_shiny_smoke.py`, class `TestAuditGate`).
 
 **The list of browser test files is decided by one script, never by hand** (2026-11-26: three builders guessed it differently and their headless totals differed by dozens of tests). `assets/scripts/list_browser_tests.py` reads every `test_*.py` with `ast` and calls a file a browser file when a test or fixture of it takes `page`, `shiny_app`, `browser` or `context`, when it imports `playwright` or calls `create_app_fixture`, or when it uses a helper (one level: `browser_view`, `gate_stage`, `conftest`, another test file) that does. `--browser` prints the browser files, `--headless-ignores` prints the `--ignore=` arguments; the counts go to standard error. `app/tests/test_list_browser_tests.py` tests the rules.
 
