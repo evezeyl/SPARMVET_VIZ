@@ -92,7 +92,7 @@ def test_showing_a_plot_after_a_source_file_brings_the_normal_screen_back(ready:
     _open_panel(page)
     _show_source(page, "ResFinder")
     expect(page.locator("#shown_band_ui")).to_contain_text("source", ignore_case=True, timeout=30_000)
-    show_place(page, "T3:amr_heatmap")
+    show_place(page, "T3:hits_no_hit_labelled")      # a named T3: the place the plot amr_heatmap reads
     expect(page.locator("#shown_band_ui")).not_to_contain_text("No audit step can be written here", timeout=30_000)
     expect(page.locator("#home_data_preview_title")).not_to_contain_text("As received")
 

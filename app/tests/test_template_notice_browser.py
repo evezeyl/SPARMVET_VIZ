@@ -29,7 +29,7 @@ def _seed_older(sm, tmp_path, label: str, steps: bool = False) -> str:
     nodes = None
     if steps:
         nodes = [{"id": f"w7_{i}", "node_type": "filter_row", "place": place, "params": {"column": "x", "op": "eq", "value": 1}, "reason": "test", "active": True}
-                 for i, place in enumerate(["T1:Quality_metrics", "T1:Quality_metrics", "T3:amr_heatmap"])]
+                 for i, place in enumerate(["T1:Quality_metrics", "T1:Quality_metrics", "T3:hits_no_hit_labelled"])]
     return seed_register(sm, DEMO, real_files(DEMO), label=label, steps=nodes, template=_an_older_version(tmp_path / f"older_{label}"), kept=real_files(DEMO))
 
 
@@ -136,7 +136,7 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         expect(question).to_be_visible(timeout=15_000)
         expect(question).to_contain_text("It holds 3 audit steps")
         expect(question).to_contain_text("2 at Table Quality_metrics (tier 1)")
-        expect(question).to_contain_text("1 at Plot amr_heatmap (tier 3)")
+        expect(question).to_contain_text("1 at Place hits_no_hit_labelled (tier 3)")      # `place_words`: a named T3 is told by its id
         expect(page.locator("#template_new_session_data")).to_contain_text("starts with no data")
         page.get_by_role("button", name="Cancel").click()
         _wait_shiny(page)
