@@ -188,18 +188,35 @@ SHIPPED = ["testing/recipes/1_test_data_ST22_dummy", "testing/recipes/cgmlst_ham
            "testing/recipes/retest/retest_tier2", "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty"]
 
 
+# The mapping file describes the recipes in the form BEFORE `from:`. The shipped recipes were rewritten once with it (commit 012a01b2a); their text today is
+# already in the new form, and migrating that text changes nothing, so the test would not read the mapping at all. The old text is taken from the commit before.
+OLD_FORM_COMMIT = "012a01b2a^"
+
+
+def _old_form_copy(name, folder):
+    """Put the recipe `name` and the folder it includes from, as they were before the rewrite, into `folder` (from git, not from the working copy)."""
+    probe = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", OLD_FORM_COMMIT + ":" + name + ".yaml"], capture_output=True, text=True)
+    assert probe.returncode == 0, f"the old text of {name} is not in git ({OLD_FORM_COMMIT}); a clone without that history cannot run this test: " + probe.stderr.strip()
+    paths = [name + ".yaml"]
+    if subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", OLD_FORM_COMMIT + ":" + name], capture_output=True).returncode == 0:
+        paths.append(name)
+    archive = subprocess.run(["git", "-C", str(ROOT), "archive", OLD_FORM_COMMIT, *paths], capture_output=True, check=True).stdout
+    unpacked = folder.parent / (folder.name + "_unpacked")
+    unpacked.mkdir()
+    subprocess.run(["tar", "-x", "-C", str(unpacked)], input=archive, check=True)
+    shutil.copytree(unpacked / Path(name).parent, folder, dirs_exist_ok=True)
+
+
 @pytest.mark.parametrize("name", SHIPPED)
 def test_a_shipped_recipe_migrated_on_a_copy_is_read_and_checked_by_the_app(tmp_path, name):
-    """The recipe is copied with the folder it includes from, migrated by the real mapping, loaded by the app's loader and judged by the checker: no error."""
+    """The recipe in its old form (from git) is copied with the folder it includes from, migrated by the real mapping, loaded by the app's loader and judged by the checker: no error."""
+    folder = tmp_path / Path(name).parent.name
+    _old_form_copy(name, folder)
     source = ROOT / name
-    folder = tmp_path / source.parent.name
-    folder.mkdir()
-    shutil.copy(str(source) + ".yaml", folder)
-    if source.is_dir() or (source.parent / source.name).is_dir():
-        shutil.copytree(source.parent / source.name, folder / source.name)
     mapping = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]
     key = cli.mapping_key(ROOT / (name + ".yaml"), ROOT)
     copy = folder / (source.name + ".yaml")
+    assert "target_dataset" in copy.read_text(encoding="utf-8") or "tier2:" in copy.read_text(encoding="utf-8")   # it is the old form, not today's text
     out = migrate_recipe(copy, mapping.get(key), old_component_names())
     assert out.refused is None
     for path, text in out.files.items():
@@ -228,7 +245,7 @@ class TestPrivateRecipe:
         monkeypatch.setattr("builtins.open", lambda f, *a, **k: (opened.append(str(f)), real_open(f, *a, **k))[1])
         for name in ("read_text", "read_bytes", "open"):
             real = getattr(Path, name)
-            monkeypatch.setattr(Path, name, (lambda real: lambda self, *a, **k: (opened.append(str(self)), real(self, *a, **k))[1])(real))
+            monkeypatch.setattr(Path, name, lambda self, *a, _real=real, **k: (opened.append(str(self)), _real(self, *a, **k))[1])
         monkeypatch.chdir(tmp_path)
         cli.main(["--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), "recipes", "--apply"])
         cli.main(["--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), "--only", str(private)])
