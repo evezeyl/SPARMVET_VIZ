@@ -155,3 +155,15 @@ def test_the_plan_sees_the_places_the_audit_already_made(recipe):
 def test_a_plot_is_named_by_its_label_else_its_id(recipe):
     assert sr.plot_label_of(recipe, "no_such_plot") == "no_such_plot"
     assert sr.plot_label_of(recipe, "p_3")
+
+
+@pytest.mark.parametrize("plot", ["p_t", "p_a", "p_3", "p_3b", "p_b", "p_j"])
+def test_the_audit_copy_and_home_ask_the_same_rule_for_the_place_of_a_step_for_one_plot(plot, recipe):
+    """One rule, one place (D-1469): the place the audit copy writes the step at is the node `with_place_for_one_plot` names, and the one HOME says in its line."""
+    from utils.audit_copy import add_step_for_plot, start_audit
+    audit = start_audit(recipe, "00000001")
+    place, _step_id = add_step_for_plot(audit, plot, {"action": "modif_filter", "column": "group", "op": "eq", "value": "A", "na": "remove"}, "a reason")
+    shape, plan = with_place_for_one_plot(recipe, plot)
+    assert place == plan.node
+    home = sr.plan_for(recipe, build_graph(recipe), build_graph(recipe).plot_from(plot), f"plot:{plot}", label, name)
+    assert home.problem == "" and home.node == plan.node

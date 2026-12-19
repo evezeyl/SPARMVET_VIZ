@@ -310,8 +310,12 @@ def _size(written: WrittenFile) -> str:
     return "NOT WRITTEN" if written.error is not None else f"{written.rows} rows x {written.columns} columns"
 
 
+# The words of each kind of place in the report; its keys are the kinds of the graph (`recipe_tiers.PLACE_KINDS`), a test holds the two equal (`test_place_kinds_are_known_everywhere.py`).
+PLACE_WORDS = {"T1": "the table", "T2": "named T2", "T3": "named T3", "PS": "place for one plot"}
+
+
 def _place_words(place: PlaceFile) -> str:
-    base = {"T1": "the table", "T2": "named T2", "T3": "named T3", "PS": "place for one plot"}[place.kind]
+    base = PLACE_WORDS[place.kind]
     return base if place.kind == "T1" else f"{base} '{place.place_id}' ({place.ui_label})"
 
 

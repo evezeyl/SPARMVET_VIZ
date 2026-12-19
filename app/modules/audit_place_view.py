@@ -87,8 +87,6 @@ NO_PLOT_NOTE = "The recipe has no plot, so there is no table to show here. In Au
 EXPLORATION = "exploration"
 AUDIT = "audit"
 
-# The word of a tier shown (the kind of the node of the place); the data choice values come from `place_path`.
-_TIER_WORD = {"T1": "T1", "T2": "T2", "T3": "T3"}
 
 
 class NothingToShow(LookupError):
