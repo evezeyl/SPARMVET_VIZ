@@ -204,3 +204,134 @@ A filter that is not a trial then remains in two cases only, and for both D-0311
 
 When the form is removed because she opened another table, and it holds exactly the trial's condition, there is no notice: nothing is lost, the card still shows it.
 
+**A trial that leaves a plot with nothing to draw.** The plot's place shows the plain error, with TRIAL; the band says the same; Discard brings the plot back.
+The trial is not refused: trying is how the user finds out. The refusal of an undrawable plot when a recipe is **opened** stays as it is (D-1581).
+
+## 4. Correctness: how a trial cannot become a result
+
+### 4.1 What protects today, and what is missing
+
+| Where a trial could leak | What stops it today (read in the code) | Missing |
+|---|---|---|
+| The export | The export reads the added steps only (`_audited_t3_lf`, `_audit_run_for_export`); no trial reader is handed to it (`export_handlers.py` signature) | No test exports **while a trial is on**. The existing test compares three texts for the view (`test_export_unchanged_by_the_view.py:27`), with no trial and no real change of mode |
+| The export check C4 | `steps_check` (`session_part.py:67`) compares the steps in the view with the last save. A trial is in neither | A test that C4 gives the same answer with a trial on |
+| A saved session, a session zip | A save is written from `audit_pipeline` (`audit_session_save.py`); a trial is never in it | A test with a trial started in Exploration |
+| The audit log | Written only at Add, removal, restore and export | The same |
+| The stored tables | The trial is built in its own folder `audit_trial/<token>`, one per page (`audit_trial.py`, module text) | A test that hashes `tables/` and `audit_tables/` before and after a Try in Exploration |
+| The keys | `apply_trial` moves a stored table only when the key inside the file is the key wanted (`_move_if_key`) | - (tested) |
+| The placeholder reason | Every tried step carries the text `TRIAL_REASON`, only inside the trial's own copy (`audit_trial.py:78`) | **New guard:** the writer of a save and the export refuse a step whose reason is that text. If any later bug passes a tried step on, the app stops instead of exporting it |
+| The export code using a trial later | - | **New guard:** a test that reads the imports of the export, session and log modules and fails when one imports `audit_trial` or `audit_try`, or takes an argument named after a trial |
+| An old trial after a crash | `clean_trials` empties the folders at start | Known gap, not new: two app processes on one user folder empty each other's trials (`current_limits.md:128`) |
+
+A remark found on the way: the plot render names `test_filters_change_the_table_not_the_plot.py` as its guard (`home_theater.py:999`). That file is not on any branch.
+So the rule "an exploration filter never changes a plot" has less protection than the code says. The new tests must not rely on it.
+
+### 4.2 The cache keys
+
+Nothing changes in the keys. A trial's tables carry the key of the steps tried, inside the trial's own folder. D-1581 "never in a key" is read as: no key of a stored or exported
+table changes because a trial exists. The test of 4.1 (folders hashed before and after) proves it.
+
+### 4.3 What the TRIAL mark covers
+
+| Shown | Mark | Today |
+|---|---|---|
+| The figure | The word TRIAL and "not applied, not saved, not exported" written **inside the picture** | **Missing.** Today the mark stands beside the figure (`_badge_ui`, `trial_plot_label_ui`), so a saved picture does not carry it |
+| The plot tab, the line in the Tables list | TRIAL after the name of every plot and table it reaches | Missing |
+| The band, the trial card | Always, while a trial exists | Band: Audit only. Card: new |
+| The data preview | In its title and its badge | Audit only |
+| Compare | Left: "Audited: steps applied" (the state before the trial). Right: "TRIAL". The switch that puts the original on the left stays (D-0671). With no trial: original on the left, audited on the right | Audit only |
+| A picture saved from the browser (right click) | Carries the mark, because it is inside the picture | Missing |
+| A table | HOME has no download of a table or a picture (no `render.download` outside the export, the session and TEST_LAB). Rows copied by hand from the preview carry no mark: this cannot be prevented, and the help says it | - |
+
+The mark is put on by HOME after the plot is drawn (PROPOSAL). The plot library and the recipe know nothing about it, so the export, which draws its own figure, cannot get it. It is written over
+the edge of the picture and must not move or resize the plot: a test compares the picture with and without the mark outside the marked area.
+
+### 4.4 Exploration and Audit must show what the export holds
+
+Two things follow from D-1582 and are needed for "what the figure shows is what the export contains":
+
+1. **The seeds of Reshuffle.** A seed kept with Reshuffle is part of the export. Today the Exploration figure does not use it (`home_theater.py:1025-1031`). It must, or the same plot looks different in
+   the two views. The Reshuffle **button** stays in Audit only (D-0341).
+2. **The audited table files.** Today the export writes `T1_data_audited.tsv` beside `T1_data.tsv` only when it is made in Audit mode (`export_handlers.py:1150`). The reason was that Exploration
+   showed the originals. That reason is gone. See open choice 5.
+
+## 5. The reactive design (for the builder)
+
+### 5.1 The values
+
+| Value | Holds | Written by | Read by |
+|---|---|---|---|
+| `trial_state` (exists) | None, or the one trial: its place(s), its nodes, the engine's answer, its **own copy** of the condition rows (new), the kind | `trial_handlers.py` only, in effects | plot, Compare, preview, badges, title, band, card, tab marks, the line of the Export panel |
+| `_pending_filters` (exists) | The form | `filter_and_audit_handlers.py`; the effect that carries the trial into Audit | the form, Try |
+| `applied_filters` | Only the view filter of a source file or the metadata (choice 1). Renamed, so that no old reader survives by accident | `filter_and_audit_handlers.py` | the preview, for those two views only |
+| `shown_item`, `data_view`, `source_table`, `home_mode` | As today | As today; plus "carry into Audit" sets `shown_item` | As today |
+| `trial_left_original`, `_audit_compare` | As today | As today | Both views |
+
+### 5.2 The effects that change (R2, R3)
+
+- **Try** (`_try_step`): today it returns at once outside Audit (`trial_handlers.py`). It takes the place from one new pure function, `place_of_view(view, plot, table, graph)`: the place of the table
+  on screen in either view, or the sentence why it is not a place. In Exploration there is exactly one place; "Path of the data" is not read.
+- **What ends a trial** (`end_cause`): the causes "you left Audit mode", "the places chosen changed" and (choice 3) "the condition changed" go. "An audit step was applied or removed" becomes
+  "computed again". Recipe, data and session stay.
+- **Carry into Audit**: runs on the change of `home_mode` from exploration to audit with a trial alive. It sets the shown item to the trial's place, the rows of the form to the trial's rows, the kind switch, and for a
+  drop the chooser's selection. It sends one message to the page so that "Path of the data" has that place chosen (the choice lives in the page: `lineage_view.js`, `lineage_chosen`; a message like `lineage_forget`
+  exists, one to choose does not).
+- **The stamp on a row of the form**: `view_key` contains the mode today (`t3_audit_engine.py:83`), so a row built in Exploration counts as "built on another table" in Audit. The stamp becomes the
+  place (or the source table), without the mode.
+- **A new Add guard**: Add writes what was **tried**. When the form or the chosen places differ from the trial, Add is off, with "Press Try again: the condition or the place changed." So nothing is added that was not seen.
+
+### 5.3 The outputs
+
+- `table_for` (`audit_place_view.py:261`) has a branch that always gives the originals in Exploration. It goes: both views use trial, then audited, then original. `_resolve_active_lf`,
+  the plot render, the badges, the title and the chooser lose their `_in_audit()` gate on **data**; they keep it on **controls**. This is the heart of the change, and it removes code.
+- The band, the card, the tab marks and the line of the Export panel are outputs of their own. They mount no input that another state redraws (R4). The tabs are **not** drawn again for a mark: redrawing them would lose the open
+  tab. The marks come from a small output of styles, or a message to the page; the builder chooses, and a browser test checks that the open tab stays.
+- Every new output that mounts a control from an isolated choice goes on the list of `home_return.py`.
+- No render writes a value (R1). The notices use the one result line of the `audit` panel (`notices.py`); the card and the band are state, not notices.
+
+### 5.4 What is computed again, and what must be measured
+
+| Change | Computed again |
+|---|---|
+| Try | The steps from the place down, for the whole recipe; then both versions of every reached table are compared (`_compare`, `same_table`); then the open plot, the preview, its row count |
+| Another plot tab | Its table and its figure. **The T3 of an audited or tried recipe is never stored**, so it is computed at every look |
+| Discard | The open plot, the preview, its row count |
+| To Audit and back | The open plot; no new trial |
+
+Not measured here. To measure on cgMLST before slice T3 is accepted, and again on the web demo's machine: (1) the time from Try to the figure; (2) the part of `_compare` in it, since it reads every reached table in full; (3) a change
+of plot tab with a trial on, against without; (4) the memory at the highest point; (5) how long the page does not answer, because a Try holds the app's one loop; (6) two users who press Try at the same time.
+If (1) or (5) is long, the first remedy is to compare only the tables on screen at once and the others when "What it reaches" is opened. That is a change of order, not of result.
+
+### 5.5 The flags
+
+Try in Exploration needs `interactivity_enabled` only (D-1531). No new flag (PROPOSAL). `t3_sandbox_enabled` keeps the switch, Add and the right panel. Comparison still requires the audit (D-0018),
+so a setup without audit has no Compare (open choice 6). D-1535 is not touched.
+
+### 5.6 Files
+
+| File | Change |
+|---|---|
+| `app/modules/audit_place_view.py` | `table_for` with one rule for both views; `place_of_view` |
+| `app/modules/audit_try.py` | `end_cause`, `world_of` without mode and places; the sentences for Exploration |
+| `app/modules/t3_audit_engine.py`, `view_badge.py`, `tables_list.py` | The stamp without the mode; badges and marks in both views |
+| `app/modules/trial_mark.py` (new) | The mark inside the figure. It is listed in the engine boundary list |
+| `app/handlers/trial_handlers.py` | Try in both views; carry; compute again; the Add guard |
+| `app/handlers/filter_and_audit_handlers.py` | Try in the Filters panel; the card; "Filter this view" |
+| `app/handlers/home_theater.py` | The data gates; band, Compare and marks in Exploration; seeds |
+| `app/handlers/export_handlers.py` | The line above the button; choice 5 |
+| `app/src/www/lineage_view.js`, `config/ui/theme.css` | Choose a place from the app; card and tab marks, with the colours of a trial that exist |
+
+**Removed:** Apply in Exploration and its badge "N preview filter(s) on"; the branch "Exploration shows the originals"; the end causes of 5.2; the sentences "never a plot"; the "Exploration mode" sentences of the export README (choice 5).
+
+### 5.7 HOME-AUDIT-ENTRY-MOVE: what comes first, what is not needed any more
+
+| Its part | Before this design? | Why |
+|---|---|---|
+| 1 scroll position | Yes | Built on `task/home-scroll-keep` |
+| 3 Try in the left Filters panel, right of "+ Add" | **Yes** | The same button then serves both views. Without it, Try would have to be built twice |
+| 4 reason and Add in the right panel | **Yes** | It leaves the centre with the result of the trial only, and that is what Exploration shows too |
+| 2 right panel lists the steps of the shown table; 5 audit steps only | Any time | Audit only; not touched here |
+
+Not needed any more: its wording that Apply and the exploration filters stay in the left panel (if choice 1 is one button). **Try beside the table** for a column drop must be built so that it can stand in Exploration too: build it
+without an Audit gate inside, and let the caller decide.
+
