@@ -1,20 +1,22 @@
 # Bioinformatics Dashboard Documentation {.unnumbered}
 
-Welcome to the technical documentation of the SPARMVET_VIZ walking skeleton.
+Welcome to the documentation of SPARMVET_VIZ, an app that draws plots of bioinformatics results
+from a data analysis recipe.
 
-This book provides:
+This book has two main parts:
 
-- Architectural principles and design decisions
-- Module-level responsibilities and contracts
-- Development guidelines and implementation notes
-- Appendix notes and development process context
+- **Chapter 1: Developer Architecture Guide.** How the app is built, the rules for contributors,
+  and how to install, deploy and release it.
+- **Chapter 2: Non-Coder User Guide.** How to write and check a data analysis recipe, how to
+  use the app, and how to read and reproduce what it gives you.
 
-Use the sidebar to navigate by section.
+A reference part and appendices follow. Use the sidebar to navigate by section.
 
 ---
 
 ## Quick Start {.unnumbered}
 
-- Read the preface for project scope and vision
-- Review architecture and code structure chapters first
-- Use module reference chapters as implementation requirements
+- Read the preface for project scope and vision.
+- To use the app or write a recipe, start with Chapter 2.
+- To install the app, see the portable release and container pages of Chapter 1.
+- To change the code, read the architecture and development rules pages of Chapter 1 first.
