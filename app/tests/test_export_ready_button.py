@@ -99,6 +99,13 @@ def loaded(page: Page, shiny_app: ShinyAppProc):
 
 @pytest.fixture()
 def clean(loaded):
+    # before the test: the panel is open and the button is ready (the page's own mark, not only aria-disabled), so the first test
+    # (run 0) does not start while the page still waits for the server's echo of an earlier change
+    _open_export_panel(loaded)
+    expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)
+    expect(loaded.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=30_000)
+    expect(loaded.locator(BTN)).not_to_have_attribute("aria-disabled", "true", timeout=30_000)
+    _wait_shiny(loaded)
     yield loaded
     _open_export_panel(loaded)          # a test may leave the panel folded (after a visit to another user space the left panels come back as they were)
     expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)

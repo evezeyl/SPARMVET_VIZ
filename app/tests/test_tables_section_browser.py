@@ -132,12 +132,13 @@ def test_a_table_a_plot_reads_lists_its_plots_as_buttons_and_a_click_opens_the_p
     holder = page.locator(".spv-pick-plots:visible")
     expect(holder).to_be_visible(timeout=30_000)
     buttons = holder.get_by_role("button")
+    expect(buttons.nth(1)).to_be_visible(timeout=30_000)      # wait for the second button: the list is filled after the holder shows
     assert buttons.count() >= 2, "ResFinder is read by several plots, also through joins"
     names = [t.strip() for t in buttons.all_inner_texts()]
     assert all(names), "every button has a name"
     expect(page.locator(".spv-no-plot-holder:visible", has_text="No plot for this table")).to_have_count(0)
     # no plot opened without a click: the open tab is still the one that was open, and no figure is drawn in the area
-    assert page.locator("a.nav-link.active[data-value='subtab_qc_reads_horizontal_barplot']").count() == 1
+    expect(page.locator("a.nav-link.active[data-value='subtab_qc_reads_horizontal_barplot']")).to_have_count(1, timeout=30_000)
     holder.get_by_role("button", name=names[0], exact=True).click()
     wait_shiny(page)
     expect(page.locator(".spv-pick-plots:visible")).to_have_count(0, timeout=30_000)
