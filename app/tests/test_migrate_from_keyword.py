@@ -226,9 +226,13 @@ class TestPrivateRecipe:
         opened = []
         real_open = open
         monkeypatch.setattr("builtins.open", lambda f, *a, **k: (opened.append(str(f)), real_open(f, *a, **k))[1])
+        def spy(real):
+            def spied(self, *a, **k):
+                opened.append(str(self))
+                return real(self, *a, **k)
+            return spied
         for name in ("read_text", "read_bytes", "open"):
-            real = getattr(Path, name)
-            monkeypatch.setattr(Path, name, (lambda real: lambda self, *a, **k: (opened.append(str(self)), real(self, *a, **k))[1])(real))
+            monkeypatch.setattr(Path, name, spy(getattr(Path, name)))
         monkeypatch.chdir(tmp_path)
         cli.main(["--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), "recipes", "--apply"])
         cli.main(["--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), "--only", str(private)])
@@ -654,3 +658,226 @@ class TestThirdReviewCli:
         assert "from: A" in recipe_path.read_text(encoding="utf-8") and (tmp_path / "recipes" / "r.yaml.before-from").read_text(encoding="utf-8") == OLD_RECIPE
         assert "nothing to write" in run_cli(tmp_path, "recipes", "--apply").stdout
 
+
+
+class Crash(BaseException):
+    """The machine stops here: nothing after it runs."""
+
+
+def run_stopped(tmp_path: Path, monkeypatch, n: int, *args: str) -> None:
+    """The script run in this process and stopped at its n-th rename (`os.replace`): a copy, the manifest or a file is in place, and the run goes no further."""
+    real, calls = os.replace, {"n": 0}
+
+    def stopping(src, dst):
+        calls["n"] += 1
+        if calls["n"] == n:
+            raise Crash(f"stopped at rename {n}")
+        return real(src, dst)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "replace", stopping)
+    with pytest.raises(Crash):
+        cli.main(["--project-root", str(tmp_path), *args])
+    monkeypatch.setattr(os, "replace", real)
+
+
+class TestFinishTheRun:
+    """M-1 and M-2: an interrupted run is finished only by the same command with the same mapping, and a run over several recipes is ONE unit."""
+
+    ARGS = ("--only", "recipes/r1.yaml", "--only", "recipes/r2.yaml")
+
+    def shared(self, tmp_path, label2="same"):
+        TestRecipesTogether().shared(tmp_path)
+        return TestRecipesTogether().mapping(tmp_path, label2)
+
+    def both_right(self, tmp_path):
+        from utils.recipe_loader import load_recipe
+        for name in ("r1", "r2"):
+            data, problems = load_recipe(tmp_path / "recipes" / f"{name}.yaml")
+            assert problems == [] and data["data_schemas"]["A"]["tier2"]["first_rows"]["from"] == "A", name
+            assert data["analysis_groups"]["g"]["plots"]["p"]["from"] == "first_rows", name
+
+    # the files of the run: t2.yaml, r1.yaml, r2.yaml = 3 copies, 1 manifest, 3 files: 7 renames
+    @pytest.mark.parametrize("n", range(1, 8))
+    def test_m2_interrupted_at_every_rename_the_same_command_finishes_all_recipes(self, tmp_path, monkeypatch, n):
+        mapping = self.shared(tmp_path)
+        args = (*self.ARGS, "--mapping", str(mapping), "--apply")
+        run_stopped(tmp_path, monkeypatch, n, *args)
+        recipes = {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / "recipes").glob("r?.yaml")}
+        if "from: A" not in recipes["r1.yaml"] + recipes["r2.yaml"]:           # no recipe is new yet
+            pass
+        elif "target_dataset" in recipes["r1.yaml"] or "target_dataset" in recipes["r2.yaml"]:
+            assert list((tmp_path / "recipes").glob("*.pending")), "one recipe is new and the other old, and no manifest can finish it"
+        done = run_cli(tmp_path, *args)
+        assert done.returncode == 0, done.stdout + done.stderr
+        self.both_right(tmp_path)
+        assert not list((tmp_path / "recipes").glob("*.pending")) and not list((tmp_path / "recipes").glob("*.tmp"))
+        assert "nothing to write" in run_cli(tmp_path, *args).stdout
+
+    def test_m2_a_run_over_two_recipes_has_one_manifest(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        run_stopped(tmp_path, monkeypatch, 5, *self.ARGS, "--mapping", str(mapping), "--apply")
+        assert len(list((tmp_path / "recipes").glob("*.pending"))) == 1
+
+    def test_m2_the_next_command_naming_only_one_recipe_is_refused_with_the_command_that_finishes_the_run(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        run_stopped(tmp_path, monkeypatch, 5, *self.ARGS, "--mapping", str(mapping), "--apply")
+        before = snapshot(tmp_path / "recipes")
+        for extra in ((), ("--apply",)):
+            done = run_cli(tmp_path, "--only", "recipes/r2.yaml", "--mapping", str(mapping), *extra)
+            assert "REFUSED" in done.stdout and "this command names r2.yaml" in done.stdout and "Nothing was written" in done.stdout
+            assert "--only recipes/r1.yaml --only recipes/r2.yaml" in done.stdout and "--finish-interrupted --apply" in done.stdout
+            assert snapshot(tmp_path / "recipes") == before
+
+    def test_m1_a_changed_mapping_is_not_used_silently_after_an_interruption(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        args = (*self.ARGS, "--mapping", str(mapping))
+        run_stopped(tmp_path, monkeypatch, 6, *args, "--apply")                 # the 6th rename is the first file: t2.yaml is new, the recipes are old
+        mapping.write_text(mapping.read_text(encoding="utf-8").replace("same", "a new label"), encoding="utf-8")
+        before = snapshot(tmp_path / "recipes")
+        for extra in ((), ("--apply",)):
+            done = run_cli(tmp_path, *args, *extra)
+            assert "REFUSED" in done.stdout and "your mapping has changed since" in done.stdout and "Nothing was written" in done.stdout
+            assert "--finish-interrupted --apply" in done.stdout and "cp -p" in done.stdout and "rm " in done.stdout          # both ways out
+            assert snapshot(tmp_path / "recipes") == before
+
+    def test_m1_the_two_ways_out_work_as_printed(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        args = (*self.ARGS, "--mapping", str(mapping))
+        run_stopped(tmp_path, monkeypatch, 6, *args, "--apply")
+        old_text = mapping.read_text(encoding="utf-8")
+        mapping.write_text(old_text.replace("same", "a new label"), encoding="utf-8")
+        refusal = run_cli(tmp_path, *args, "--apply").stdout.splitlines()
+        finish = next(line for line in refusal if "--finish-interrupted --apply" in line).strip()
+        back = [line.strip() for line in refusal if line.strip().startswith(("cp -p", "rm "))]
+        # 1. finish the old run with the old mapping: the new mapping file is not read
+        copy_tree = tmp_path.parent / (tmp_path.name + "_copy")
+        shutil.copytree(tmp_path, copy_tree, symlinks=True)
+        done = subprocess.run(finish.replace("PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py", f"{sys.executable} {SCRIPT} --project-root {tmp_path}"),
+                              shell=True, capture_output=True, text=True, cwd=tmp_path, env=ENV)
+        assert done.returncode == 0 and "finished the interrupted write" in done.stdout, done.stdout + done.stderr
+        assert "ui_label: \"same\"" in (tmp_path / "recipes" / "t2.yaml").read_text(encoding="utf-8")           # the OLD label: the new mapping was not read
+        # 2. go back and start again with the new mapping
+        for line in back:
+            subprocess.run(line, shell=True, check=True, cwd=copy_tree)
+        assert not list((copy_tree / "recipes").glob("*.pending"))
+        again = subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(copy_tree), *args, "--apply"], capture_output=True, text=True, cwd=copy_tree, env=ENV)
+        assert again.returncode == 0, again.stdout + again.stderr
+        assert "ui_label: \"a new label\"" in (copy_tree / "recipes" / "t2.yaml").read_text(encoding="utf-8")
+
+    def test_m1_the_same_command_with_the_same_mapping_still_finishes(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        args = (*self.ARGS, "--mapping", str(mapping))
+        run_stopped(tmp_path, monkeypatch, 6, *args, "--apply")
+        dry = run_cli(tmp_path, *args)
+        assert "PENDING" in dry.stdout and "REFUSED" not in dry.stdout
+        done = run_cli(tmp_path, *args, "--apply")
+        assert done.returncode == 0 and "finished the interrupted write" in done.stdout, done.stdout + done.stderr
+        self.both_right(tmp_path)
+
+    def test_m1_finish_interrupted_does_not_read_the_mapping(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        run_stopped(tmp_path, monkeypatch, 5, *self.ARGS, "--mapping", str(mapping), "--apply")
+        done = run_cli(tmp_path, *self.ARGS, "--mapping", str(tmp_path / "gone.yaml"), "--finish-interrupted", "--apply")        # a mapping that is not there
+        assert done.returncode == 0 and "finished the interrupted write" in done.stdout, done.stdout + done.stderr
+        self.both_right(tmp_path)
+
+
+class TestSearchWholeProject:
+    """M-3, L-1 and L-2: the other recipes are searched in the whole project, by bytes; what was not searched is said."""
+
+    def above(self, tmp_path, other_bytes=None, other_dir="other"):
+        """A recipe in `recipes/` and another in `other/` (or `other_dir`) that include the same tier 2 file in `common/`."""
+        project(tmp_path)
+        (tmp_path / "common").mkdir()
+        (tmp_path / "common" / "t2.yaml").write_text("steps:\n  - action: polars_head\n    n: 2\n", encoding="utf-8")
+        tier = "    tier1:\n      steps: []\n    tier2: !include '{}/common/t2.yaml'\n"
+        (tmp_path / "recipes" / "r.yaml").write_text(OLD_RECIPE.replace("    tier1:\n      steps: []\n", tier.format("..")), encoding="utf-8")
+        folder = tmp_path / other_dir
+        folder.mkdir(parents=True)
+        up = "/".join([".."] * len(Path(other_dir).parts))
+        text = OLD_RECIPE.replace("id: r", "id: other").replace("    tier1:\n      steps: []\n", tier.format(up))
+        (folder / "other.yaml").write_bytes(other_bytes(text) if other_bytes else text.encode("utf-8"))
+        mapping = tmp_path / "m.yaml"
+        mapping.write_text(yaml.safe_dump({"recipes": {"recipes::r": {"places": {"first_rows": {"kind": "named_t2", "table": "A", "ui_label": "x", "from": "A",
+                                                                                              "take": {"tier2_of": "A"}}}}}}), encoding="utf-8")
+        return mapping
+
+    @pytest.mark.parametrize("how", ["plain", "bom", "latin1"])
+    def test_m3_another_recipe_elsewhere_in_the_project_is_found_and_the_run_refused(self, tmp_path, how):
+        encode = {"plain": None, "bom": lambda t: b"\xef\xbb\xbf" + t.encode("utf-8"), "latin1": lambda t: (t + "# caf\u00e9\n").encode("latin-1")}[how]
+        mapping = self.above(tmp_path, encode)
+        before = snapshot(tmp_path)
+        args = ("--only", "recipes/r.yaml", "--mapping", str(mapping))
+        for extra in ((), ("--apply",)):
+            done = run_cli(tmp_path, *args, *extra)
+            assert "REFUSED" in done.stdout and "t2.yaml" in done.stdout and "other.yaml" in done.stdout and "in one command" in done.stdout, done.stdout + done.stderr
+            assert snapshot(tmp_path) == before and "Traceback" not in done.stderr
+
+    def test_m3_the_output_says_which_folder_was_searched(self, tmp_path):
+        mapping = self.above(tmp_path)
+        out = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping)).stdout
+        line = next(line for line in out.splitlines() if line.startswith("SEARCHED"))
+        assert str(tmp_path.resolve()) in line and "A recipe outside it was NOT checked" in line
+
+    @pytest.mark.parametrize("skipped", [".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules"])
+    def test_m3_the_folders_that_are_left_out_are_not_searched(self, tmp_path, skipped):
+        mapping = self.above(tmp_path, other_dir=skipped + "/deep")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping))
+        assert "other.yaml" not in done.stdout and "CHANGES" in done.stdout
+        (tmp_path / "visible").mkdir()
+        shutil.move(str(tmp_path / skipped / "deep"), str(tmp_path / "visible" / "deep"))
+        assert "other.yaml" in run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping)).stdout           # proves the recipe does include the file
+
+    def test_m3_a_recipe_that_cannot_be_read_is_named_not_checked(self, tmp_path):
+        mapping = self.above(tmp_path)
+        other = tmp_path / "other" / "other.yaml"
+        other.chmod(0)
+        try:
+            if os.access(other, os.R_OK):
+                pytest.skip("this user can read a file with no rights")
+            done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping))
+        finally:
+            other.chmod(0o644)
+        assert "NOT CHECKED: the recipe(s) other.yaml cannot be read" in done.stdout
+
+    def test_m3_a_folder_run_takes_a_recipe_with_a_byte_order_mark_like_any_other(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "r.yaml").write_bytes(b"\xef\xbb\xbf" + OLD_RECIPE.encode("utf-8"))
+        done = run_cli(tmp_path, "recipes")
+        assert "1 recipe file(s)" in done.stdout and "0 recipe file(s)" not in done.stdout
+
+    def test_l1_the_not_checked_line_names_recipes_and_never_fragments_of_a_private_folder(self, tmp_path):
+        mapping = TestThirdReviewCli().shared(tmp_path)
+        (tmp_path / "recipes" / "r2.yaml").rename(tmp_path / "recipes" / "app_surveillance_n.yaml")
+        folder = tmp_path / "recipes" / "app_surveillance_n" / "input_fields"
+        folder.mkdir(parents=True)
+        for name in ("Bracken_input_fields", "Summary_input_fields"):
+            (folder / f"{name}.yaml").write_text("fields: []\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--mapping", str(mapping))
+        line = next(line for line in done.stdout.splitlines() if line.startswith("NOT CHECKED"))
+        assert "app_surveillance_n.yaml" in line and "Bracken" not in done.stdout and "Summary_input_fields" not in done.stdout
+
+    def test_l1_a_private_folder_with_only_fragments_gives_no_not_checked_line(self, tmp_path):
+        mapping = TestThirdReviewCli().shared(tmp_path)
+        (tmp_path / "recipes" / "r2.yaml").unlink()
+        folder = tmp_path / "recipes" / "app_surveillance_n"
+        folder.mkdir()
+        (folder / "Bracken_input_fields.yaml").write_text("fields: []\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--mapping", str(mapping))
+        assert "Bracken" not in done.stdout and not any(line.startswith("NOT CHECKED: the private recipe") for line in done.stdout.splitlines())
+
+    @pytest.mark.parametrize("where", ["recipe", "fragment"])
+    def test_l2_a_file_that_is_not_utf8_gives_one_plain_line_never_a_traceback(self, tmp_path, where):
+        project(tmp_path)
+        recipe_path = tmp_path / "recipes" / "r.yaml"
+        if where == "recipe":
+            recipe_path.write_bytes((OLD_RECIPE + "# caf\u00e9\n").encode("latin-1"))
+        else:
+            (tmp_path / "recipes" / "t2.yaml").write_bytes("steps:\n  - action: polars_head\n    n: 2  # caf\u00e9\n".encode("latin-1"))
+            recipe_path.write_text(OLD_RECIPE.replace("    tier1:\n      steps: []\n", "    tier1:\n      steps: []\n    tier2: !include 't2.yaml'\n"), encoding="utf-8")
+        before = snapshot(tmp_path / "recipes")
+        for extra in ((), ("--apply",)):
+            done = run_cli(tmp_path, "--only", "recipes/r.yaml", *extra)
+            assert "Traceback" not in done.stderr + done.stdout and "UnicodeDecodeError" not in done.stderr + done.stdout
+            assert "is not saved as UTF-8 text" in done.stdout and ("r.yaml" if where == "recipe" else "t2.yaml") in done.stdout
+            assert snapshot(tmp_path / "recipes") == before

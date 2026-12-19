@@ -18,13 +18,14 @@ form this module does not place, is refused whole with the reason, and nothing i
 the mapping names. A second run finds nothing to do.
 
 # @deps
-# provides: function:migrate_recipe, function:write_outcome, function:finish_pending, class:Outcome
+# provides: function:migrate_recipe, function:write_outcome, function:write_run, function:finish_pending, function:text_by_bytes, class:Outcome
 # consumes: libs/utils/src/utils/recipe_migration.py (_content_end)
 # consumed_by: assets/scripts/migrate_from_keyword.py, libs/utils/tests/test_from_migration.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (11.4, 11.5)
 # @end_deps
 """
 import bisect
+import codecs
 import copy
 import errno
 import hashlib
@@ -48,6 +49,11 @@ STEP_COMMENT_KEYS = {"comment"}
 
 class NotPlaced(Exception):
     """A recipe this module cannot place: it is refused whole, with the reason."""
+
+
+def not_utf8_text(path) -> str:
+    """The one plain line for a file that is not UTF-8 text (L-2): which file, and what to do."""
+    return f"{path} is not saved as UTF-8 text: open it in an editor, save it as UTF-8, and run again; nothing was written"
 
 
 @dataclass
@@ -223,7 +229,10 @@ class Recipe:
         if path not in self.docs:
             raw = path.read_bytes()
             self.sha[path] = hashlib.sha256(raw).hexdigest()
-            text = raw.decode("utf-8")
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                raise NotPlaced(not_utf8_text(path)) from None
             if "\r\n" in text:
                 if re.search(r"(?<!\r)\n", text):
                     raise NotPlaced(f"{path.name} mixes Windows and Unix line ends: make them the same first")
@@ -938,7 +947,10 @@ def loaded_with_includes(main: Path, texts: Dict[Path, str]) -> Any:
         target = main.parent / loader.construct_scalar(node)
         text = texts.get(target)
         if text is None:
-            text = target.read_bytes().decode("utf-8").replace("\r\n", "\n")
+            try:
+                text = target.read_bytes().decode("utf-8").replace("\r\n", "\n")
+            except UnicodeDecodeError:
+                raise NotPlaced(not_utf8_text(target)) from None
         return yaml.load(text, Loader=Loader)
 
     Loader.add_constructor("!include", include)
@@ -1243,7 +1255,7 @@ def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optiona
 TEMP_SUFFIX = ".from-migration.tmp"
 PENDING_SUFFIX = ".from-migration.pending"
 BACKUP_SUFFIX = ".before-from"
-MANIFEST_VERSION = 2
+MANIFEST_VERSION = 3
 
 
 def pending_file(recipe: Path) -> Path:
@@ -1358,21 +1370,54 @@ def _make_backup(path: Path, original_sha: str) -> bool:
 
 
 def write_outcome(recipe: Path, files: Dict[Path, str], order: List[Path], backup: bool = True, originals: Optional[Dict[Path, str]] = None) -> List[Path]:
-    """Write the files of one migrated recipe as described above; returns the files written. `originals` holds the sha256 of each file as the plan read it
+    """Write the files of ONE migrated recipe: a run of one recipe (`write_run`)."""
+    return write_run([(recipe, files, order, originals)], backup)
+
+
+def _real(path) -> str:
+    return os.path.realpath(str(path))
+
+
+def write_run(items, backup: bool = True, meta: Optional[dict] = None, named: Optional[list] = None) -> List[Path]:
+    """Write the files of a whole run as ONE unit: `items` is a list of `(recipe, files, order, originals)`, one per recipe that changes; ONE manifest (beside the
+    first recipe) holds the plan of every file of every recipe, so an interruption anywhere is finished for ALL recipes by the next run. A file that two recipes
+    include is written once (both must plan the same text for it). The included files come first and the recipe files last. `named` is the list of every recipe the run was started
+    for (also those that need no change), kept in the manifest so that a later command that names other recipes is refused; `meta` is kept as it is (the
+    script puts there what it needs to tell the person what changed). `originals` holds the sha256 of each file as the plan read it
     (`Outcome.originals`); when it is not given, the files as they are now are taken as the originals. The originals are copied beside the files first when
-    `backup`. A refusal before the manifest (NotPlaced) leaves the folder as it was."""
-    recipe = Path(recipe)
-    if pending_file(recipe).exists():
-        raise NotPlaced(f"{pending_file(recipe).name} exists: an earlier run was interrupted; finish it first")
-    order = [Path(p) for p in order if not (Path(p).is_file() and not Path(p).is_symlink() and Path(p).read_bytes() == files[p].encode("utf-8"))]
-    # a file that already holds the new text (a shared include written by an earlier recipe of the same run) is left alone
+    `backup`. A refusal before the manifest (NotPlaced) leaves the folder as it was. Returns the files written."""
+    items = [(Path(r), f, o, org) for r, f, o, org in items]
+    if not items:
+        return []
+    holder = items[0][0]
+    for recipe, _, _, _ in items:
+        if pending_file(recipe).exists():
+            raise NotPlaced(f"{pending_file(recipe).name} exists: an earlier run was interrupted; finish it first")
+    files: Dict[Path, str] = {}
+    first: Dict[str, Path] = {}
+    given: Dict[Path, Optional[str]] = {}
+    for recipe, f, order, org in items:
+        for p in order:
+            p = Path(p)
+            key = _real(p)
+            if key in first:
+                if files[first[key]] != f[p]:
+                    raise NotPlaced(f"{p.name} would get two different new texts in this run; nothing was written")
+                continue
+            first[key] = p
+            files[p] = f[p]
+            given[p] = (org or {}).get(p)
+    recipe_keys = {_real(r) for r, _, _, _ in items}
+    order = [p for p in files if _real(p) not in recipe_keys] + [p for p in files if _real(p) in recipe_keys]
+    # a file that already holds the new text (written by an earlier run) is left alone
+    order = [p for p in order if not (p.is_file() and not p.is_symlink() and p.read_bytes() == files[p].encode("utf-8"))]
     if not order:
         return []
-    originals = {p: (originals or {}).get(p) or sha_of(p) for p in order}
+    originals = {p: given.get(p) or sha_of(p) for p in order}
     problem = write_problem({p: files[p] for p in order}, backup, originals)
     if problem:
         raise NotPlaced(problem)
-    leftovers = [temp_path(p) for p in order] + [temp_path(backup_path(p)) for p in order] + [temp_path(pending_file(recipe))]
+    leftovers = [temp_path(p) for p in order] + [temp_path(backup_path(p)) for p in order] + [temp_path(pending_file(holder))]
     for name in leftovers:                                            # no manifest: a temporary file of this tool here was never used, it is ours to remove
         name.unlink(missing_ok=True)
     made: List[Path] = []
@@ -1381,17 +1426,17 @@ def write_outcome(recipe: Path, files: Dict[Path, str], order: List[Path], backu
             for path in order:
                 if path.exists() and _make_backup(path, originals[path]):
                     made.append(backup_path(path))
-        manifest = {"version": MANIFEST_VERSION, "recipe": str(recipe), "targets": [
+        manifest = {"version": MANIFEST_VERSION, "recipe": str(holder), "recipes": [str(r) for r in (named if named is not None else [r for r, _, _, _ in items])], "meta": meta or {}, "targets": [
             {"path": str(p), "original_sha256": originals[p], "new_sha256": hashlib.sha256(files[p].encode("utf-8")).hexdigest(), "new_text": files[p],
              "backup": str(backup_path(p)) if backup and p.exists() else None} for p in order]}
-        _put(pending_file(recipe), json.dumps(manifest, indent=1, ensure_ascii=False).encode("utf-8"))
+        _put(pending_file(holder), json.dumps(manifest, indent=1, ensure_ascii=False).encode("utf-8"))
     except (OSError, NotPlaced) as exc:
         for name in leftovers + made:                                 # undo what this run made before the manifest: the folder is as it was
             name.unlink(missing_ok=True)
         if isinstance(exc, NotPlaced):
             raise
         raise NotPlaced(f"writing stopped before any file was changed ({exc.strerror or exc}): the folder is as it was; fix the cause and run again") from None
-    return finish_pending(recipe)
+    return finish_pending(holder)
 
 
 def read_manifest(recipe: Path) -> Tuple[Optional[dict], Optional[str]]:
@@ -1402,7 +1447,8 @@ def read_manifest(recipe: Path) -> Tuple[Optional[dict], Optional[str]]:
     except (OSError, UnicodeDecodeError, ValueError):
         plan = None
     keys = {"path", "original_sha256", "new_sha256", "new_text", "backup"}
-    if not isinstance(plan, dict) or plan.get("version") != MANIFEST_VERSION or not isinstance(plan.get("targets"), list) or not all(
+    if not isinstance(plan, dict) or plan.get("version") != MANIFEST_VERSION or not isinstance(plan.get("targets"), list) or not isinstance(
+            plan.get("recipes"), list) or not all(
             isinstance(t, dict) and keys <= set(t) for t in plan["targets"]):
         return None, (f"{manifest.name} cannot be read (damaged, or written by an older version of this script): nothing was written. Check by hand every "
                       f"file of the recipe that has a {BACKUP_SUFFIX} or a {TEMP_SUFFIX} beside it, then delete {manifest.name} and every file ending in "
@@ -1476,9 +1522,25 @@ def finish_pending(recipe: Path) -> List[Path]:
 INCLUDE_RE = re.compile(r"""!include\s+(?:'([^']*)'|"([^"]*)"|([^\s#,\]}]+))""")
 
 
+def text_by_bytes(raw: bytes) -> str:
+    """The text of a file read BY BYTES, for a search: a byte order mark (UTF-8 or UTF-16) is taken off, and bytes that are not UTF-8 are read as Latin-1 (that
+    never fails), so that a file saved in another encoding is still searched and never hidden. Not for editing: a file that is edited must be UTF-8."""
+    if raw.startswith(codecs.BOM_UTF8):
+        raw = raw[len(codecs.BOM_UTF8):]
+    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        try:
+            return raw.decode("utf-16")
+        except UnicodeDecodeError:
+            pass
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
 def included_files(recipe: Path) -> set:
     """The real paths of every file a recipe includes, also through an included file (an include is relative to the recipe's folder, as the loader reads it).
-    The text is searched, not loaded, so a recipe that does not parse is still searched; a file that cannot be read is skipped. An include in a comment does
+    The text is searched BY BYTES (`text_by_bytes`), not loaded, so a recipe that does not parse, has a byte order mark or is not UTF-8 is still searched; a file that cannot be read is skipped. An include in a comment does
     not count."""
     recipe = Path(recipe)
     base = recipe.parent
@@ -1487,8 +1549,8 @@ def included_files(recipe: Path) -> set:
     while todo:
         current = todo.pop()
         try:
-            text = current.read_bytes().decode("utf-8")
-        except (OSError, UnicodeDecodeError):
+            text = text_by_bytes(current.read_bytes())
+        except OSError:
             continue
         for line in text.splitlines():
             for match in INCLUDE_RE.finditer(line):
