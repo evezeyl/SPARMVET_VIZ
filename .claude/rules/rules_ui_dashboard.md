@@ -91,10 +91,10 @@ passed as kwargs to the sub-handlers. They are NEVER module-level globals.
 
 ```bash
 # Core unit tests (fast, ~2 s) — run first
-PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q
+PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q
 
 # Playwright smoke tests (qa app features — deterministic, ~35 s)
-PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
+PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
 
 # App import must stay clean
 python -c "from app.src.main import app; print('OK')"

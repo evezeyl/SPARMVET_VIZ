@@ -1,56 +1,72 @@
-# eve-test-env: the limits of the test machine
+# eve-test-env: how to watch the machine, and what it can carry
 
-Name chosen by Eve, 2026-11-29. This file says what the machine on which SPARMVET_VIZ is developed and tested can carry, and how the coordinator decides how many tasks run at once.
+Name chosen by Eve, 2026-11-29. One page, the source for the limits of the test machine and for how the coordinator watches it. Other files only point here.
 
-Her remark (2026-11-29, her own words, spelling kept): "we have limited read/write and ram - launching too much heavy checks simultaneously might produce those flakes".
+## 1. Coordinator: how to watch the machine (steps)
 
-## 1. The machine (measured 2026-11-29, 07:37, by a reviewer with read-only commands)
+The tool is `assets/scripts/machine_monitor.py` (read-only: it never stops anything). In a worktree call the `.venv` of the main checkout (`../../../.venv/bin/python`, with `PYTHONPATH=.`); a worktree has none of its own.
+
+1. **At the start of a session and after a compaction:** read this page. Run `./.venv/bin/python assets/scripts/machine_monitor.py` once from Bash (the guard hook lets exactly this script pass, as the first argument of python, Eve 2026-12-19; `PYTHONPATH=.` in front is fine; one status line; exit code 0 OK, 1 WARN, 2 STOP). Run it with `--leftovers` (old test apps, quarto and headless browsers of this repository, listed only). Start `--watch` with the Monitor tool: it prints a line only when the level changes, and it ends after 30 minutes (`--max-minutes`), so start it again at each check-in. Start the 30-minute timer (`rules_verification_testing.md` section 8).
+2. **Before you dispatch:** is the task heavy (section 3)? ONE heavy task on the whole machine, over all sessions, started with `run_capped.py --heavy`. Count heavy tasks, not agents: three builders that each run a suite are three heavy tasks. Write in each brief which worker may run heavy; the others run light or medium tasks only. Every test command goes through `run_capped.py` (`brief_templates.md`).
+3. **At WARN: start nothing new** and wait. **At STOP:** stop the newest heavy run of THIS session first (its own scope, by its full name: `systemctl --user stop <name the runner printed>.scope`; never a pattern such as `run-capped-*`), then tell Eve. A running test scope of another session is never stopped. For any other leftover process, worktree or scratch folder of this repository, whoever started it, follow the rule of step 4.
+4. **At each 30-minute check-in:** the status line, the watchdog value in it (section 5), `--leftovers`, `df -h /tmp`, worktrees and scratch folders no longer needed. **The rule for leftovers** (refined by Eve 2026-12-19; its aim is to lose nothing that is still needed after a crash or in a new coordinator session): when the work it belongs to is finished AND merged (the branch is in `dev`; the folder is gone or has no uncommitted file), stop or remove it without asking and say so in one line. When it is not merged, has uncommitted files, belongs to a live session or to another project, or is unclear: keep it and ask Eve. `--leftovers` does not show whether the branch is merged (a deleted folder gives no branch name; matching names would be a guess), so check with `git branch --merged dev`.
+5. **At the end:** leftovers of finished and merged work ended, those worktrees removed (the rule of step 4), the timer off.
+
+The status line reads: level, available memory, swap free, /tmp, load, pytest, shiny and headless-browser counts, who holds the heavy lock, and the highest MEM of the watchdog of Eve in the last 30 minutes. A value that cannot be read says `unknown`; it is not counted.
+
+## 2. The limits
+
+| Limit | Value | Status |
+|---|---|---|
+| Heavy tasks at once, whole machine | 1; beside it at most one medium task and any light ones; never a browser run beside the headless suite | confirmed, D-0935 |
+| Before a heavy task starts | 1-minute load below 6 | confirmed, D-0935 |
+| Memory before a heavy task starts | available memory at least the memory limit of the run plus 3 GB (default 8 GB + 3 GB = 11 GB); `run_capped.py` refuses otherwise | confirmed, Eve 2026-12-19: replaces "2 GiB of swap OR 8 GiB of RAM free" |
+| Swap | does not count as free memory, and swap in use alone raises no alarm: it is compressed RAM (zram; on 2026-12-18 5.4 GB of swap data took 2.2 GB of RAM) | confirmed, Eve 2026-12-19 |
+| Level WARN (`machine_monitor.py`) | available memory below 8 GB; /tmp above 50 %; load 14 or more in both the 1-minute and the 5-minute value (a processor peak alone is no alarm; swap alone is no alarm, it is zram) | confirmed, Eve 2026-12-19 (the /tmp 50 % is D-1249) |
+| Level STOP | available memory below 6 GB (D-0287); /tmp above 75 % | confirmed, Eve 2026-12-19 (6 GB is D-0287) |
+| Headless suite | `-n 3` at most (before 2026-12-19: `-n 4`; PROVISIONAL, Eve has not been asked), load below 10; browser tests one process at a time | `rules_verification_testing.md` section 8 |
+| Agents at once | 3, 5 for read-only work; one Fable agent | `CLAUDE.md` section 2.1 |
+| Cleaning | a leftover process, worktree or scratch folder of this repository is stopped or removed without asking when its work is finished AND merged into `dev` (no uncommitted file), with one line to say so; otherwise kept and Eve is asked; a running test scope of another session is never stopped; pausing Insync is Eve's choice | confirmed D-0935, refined by Eve 2026-12-19 |
+| A browser flake | noted with the load at the time before it is called a flake | confirmed, D-0935 |
+
+All numbers of the monitor are PROVISIONAL in the sense that Eve may change them; they live in ONE place, `THRESHOLDS` of the script. Also: ledger D-0285 (xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change; for browser tests D-0798, section 6).
+
+**Nobody provokes a real memory kill on this machine without telling Eve first.** Each kill is logged by the kernel and her desktop shows a kernel alert; she must be able to trust that an alert is real. A test of the limit therefore never allocates past it by default (`SPARMVET_REAL_OOM_TEST=1` runs the real one, on purpose).
+
+## 3. Weights of a task
+
+- Light: `scout`, `scribe`, a `panel-*` agent, a reviewer that only reads a diff.
+- Medium: a builder that runs its own tests and the linter.
+- Heavy: the full headless suite; the browser list or a big part of it (also the selected browser files of a merge and the map run); a running app (`shiny run`); a Quarto render; a picture recording.
+
+## 4. The facts of the machine
 
 | Item | Measured | What it means |
 |---|---|---|
-| CPU | Intel i7-1355U laptop, 12 threads (10 cores) | About 3 threads were already busy with other work at rest. |
-| Load at rest | 1-minute load 3.25 (vmstat 84-87 % idle) | Other work already takes about a quarter of the CPU. |
-| RAM | 30 GiB; 16 GiB available at rest | Enough for one heavy run, not for many. |
-| Swap | 8 GiB on zram (compressed RAM, not disk); 7.6 GiB used, 422 MiB free | Swap is nearly full while RAM is not. The real memory pressure is higher than `free` suggests. |
-| Big resident programs at rest | VS Code about 3.5 GB in total; Brave about 10 processes of 0.3-0.6 GB each; each Claude session about 0.4 GB | About 6 GB is used before any test starts. |
-| Disk | NVMe SSD, btrfs on LUKS with zstd compression; 582 GB free | Disk space is not the limit. Read and write load during a run is not yet measured. |
-| Insync | Not running at the time of the survey. When it runs it watches the repository, `.venv` (1.1 GB), `tmpAI` (594 MB) and the worktrees (260 MB) | A sync during a heavy run can slow it down. |
-| Worktrees | 7 exist: the main checkout, 3 under `.claude/worktrees`, 2 sibling folders, 1 retest folder of Eve's | Each worktree can hold its own `tmpAI` and test output. |
+| CPU | Intel i7-1355U laptop, 12 threads (2026-11-29) | About a quarter of it is used at rest (load about 3). |
+| RAM | 31 GB total (2026-12-19); 16 GB available at rest | Room for one heavy run, not for many. |
+| Swap | 8 GiB on zram, compressed RAM (2026-12-19: 6 GB used) | Swap in use means RAM is already tight. |
+| Big programs at rest | VS Code about 3.5 GB, up to 10 GB with swap in a long session; Brave 10 processes of 0.3 to 0.6 GB; each Claude session about 0.4 GB (2026-11-29, 2026-12-18) | About 6 GB is used before a test starts. |
+| /tmp | memory (tmpfs), D-1249 | A file or a worktree there takes RAM: 2.3 GB of files were in it at the crash. |
+| Disk | NVMe, btrfs on LUKS, 582 GB free (2026-11-29) | Space is not the limit; write load is not measured. |
+| Insync | Not running when measured; it watches the repository, `.venv`, `tmpAI` and the worktrees | A sync during a heavy run can slow it. |
+| Measured runs | Headless `-n 4`: 15484 tests in 12 min (2026-11-28); browser list one process, 2 h; the biggest browser file peaks at 0.9 GB (2026-12-19) | `tmpAI/reports/dev-full-check_2026-11-28.md` |
 
-Not measured yet: write throughput, RAM used by one browser test, the load during a browser run. The link between load and the flakes is plausible but not proven.
+## 5. The watchdog of Eve
 
-## 2. Measured runs (`tmpAI/reports/dev-full-check_2026-11-28.md`)
+A systemd user service, `velocifero-watchdog`, runs `~/scripts/monitor_freeze.sh`. Every 2 seconds, while CPU is above 80 % or memory above 85 %, it appends the time, CPU, I/O wait, MEM and the top processes to `~/freeze_debug.log` (long: read its end only). It writes a log and tells nobody: Claude is not alerted. The monitor reads the highest MEM of the last 30 minutes from it and puts it in the status line, so that a value above 85 % is seen at the check-in.
 
-- Headless suite with `-n 4`: 15484 passed in 12 min 13 s; load 3.4 before the run.
-- Browser list, one process, qa: 2 h 01 min. 7 failures: 3 were flakes that passed when run alone, 4 were real defects (now fixed).
-- The slowest single browser tests take 100-128 s.
+## 6. What happened on 2026-12-18, and what prevents it
 
-## 3. Limits already written (not changed by this file)
+From 21:00 to 21:54 the watchdog logged MEM 86 to 97 %. Two full headless suites and a picture recording ran at once (against the rule of one heavy task), the coordinator had not read this page, and no check-in looked at memory. At 21:54 the kernel killed a VS Code process; the tests ran inside VS Code's systemd unit, so the whole editor and every Claude session stopped (tests about 8 GB, VS Code about 10 GB with swap, 2.3 GB in /tmp, swap full).
 
-- `.claude/rules/rules_verification_testing.md` section 8: headless `-n 4` at most, and only while the 1-minute load is below 10; browser tests one process at a time.
-- `CLAUDE.md` section 2.1: at most 3 agents at once, 5 for read-only work; one Fable agent at a time (quota).
-- Ledger D-0285: pytest-xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change. The full run before a merge or a push is changed for the browser tests by D-0798 (section 6).
+- Tests run in their own memory-limited scope outside VS Code: `run_capped.py`; the limit kills the test, not the editor.
+- One heavy run on the machine, enforced by a lock, not by memory of the rule: `--heavy`.
+- A run that is refused to start when memory is short (limit plus 3 GB), and does not count swap.
+- A line that informs (`--watch` through the Monitor tool), instead of a recorder that only wrote a file (D-0287).
+- The steps of section 1, read at the start and at each check-in.
 
-## 4. PROVISIONAL, proposed by the coordinator on 2026-11-29, waiting for Eve's confirmation
+## 7. Browser tests before a merge and the full browser run (D-0798)
 
-These are the rules the coordinator follows to decide how many tasks run at once. They are not yet decided. Until Eve confirms them, the coordinator follows the limits of section 3 and asks before it adds more.
-
-1. **Three weights of task.**
-   - Light: `scout`, `scribe`, a `panel-*` agent, a reviewer that only reads a diff.
-   - Medium: a builder that runs its own tests and the linter.
-   - Heavy: the full headless suite; the browser list or a big part of it; a running app (`shiny run`); a Quarto render.
-2. **At most ONE heavy task at a time, on the whole machine (all sessions).** While a heavy task runs, at most one medium task runs beside it, and light tasks run as usual. Never a browser run beside the headless suite.
-3. **Check before a heavy task starts.** The worker runs `cat /proc/loadavg` and `free -h`. It starts only when the 1-minute load is below 6 and at least 2 GiB of swap or 8 GiB of RAM is free. Otherwise it waits a few minutes and checks again, and it says so in its report. The `-n 4` of the headless suite stays.
-4. **Note the load at a flake.** A browser failure that passes when run alone is noted with the load at the time it failed. Flakes from load can then be told apart from real defects.
-5. **Clean up old processes.** Old app processes (`shiny run`) and old browser processes left by earlier runs are stopped after the run that started them. The coordinator asks Eve before it stops a process it did not start.
-6. **Insync.** If Insync is syncing during a heavy run, the run may be slower. Pausing Insync is Eve's choice; no agent does it.
-
-## 5. Open points for Eve
-
-- Confirmed by Eve (D-0935): rules 1 to 6 of section 4, with load below 6 and 2 GiB of swap or 8 GiB of RAM free. The headless threshold "load below 10" of `rules_verification_testing.md` section 8 stays (tightening it to 6 was not chosen).
-
-## 6. Browser tests before a merge and the full browser run (Eve, 2026-11-29, ledger `D-0798`)
-
-- Before each merge: the full headless suite (about 12 min) and the browser files that `select_browser_tests.py` selects for the change plus the fixed smoke set. The full browser list (about 2 h) may run on `dev` at any time of day, with no day or night difference (D-1011); at the end of a build the full suite runs once on `dev`: all headless tests and the whole browser list (D-1011). A failure found in that run stops new merges until it is fixed. The aim is to find errors sooner without lowering the final quality.
-- **[ADDED by an agent, not Eve's words]** Weights (section 4, rule 1): the full browser run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; a selected browser run before a merge is heavy too (one process, never beside another browser run). The check of section 4, rule 3 (load below 6) applies to each. The coverage recording adds CPU time to a browser run (measured on one file: `tmpAI/reports/test-selection_builder.md`); the full browser run is the only run that pays it, a pre-merge selected run does not record.
-- **[ADDED by an agent, not Eve's words]** A browser file that fails in the full run and passes alone is noted with the load at the time (section 4, rule 4) before it is called a flake; the first full run is also the first map, and its failures are real findings until shown otherwise.
+- Before each merge: the full headless suite (about 12 min) and the browser files that `select_browser_tests.py` selects for the change plus the fixed smoke set. The full browser list (about 2 h) may run on `dev` at any time of day (D-1011); at the end of a build the full suite runs once on `dev`. A failure found there stops new merges until it is fixed.
+- **[ADDED by an agent, not Eve's words]** The full browser run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; a selected browser run before a merge is heavy too (one process, never beside another browser run). The coverage recording adds CPU time to the full run only. A browser file that fails in the full run and passes alone is noted with the load at the time before it is called a flake; the first full run is also the first map, and its failures are real findings until shown otherwise.

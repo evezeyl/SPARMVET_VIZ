@@ -25,12 +25,12 @@ Execution of any UI integration tests (e.g. via `app/src/main.py` or Shiny live 
 
    ```bash
    # Fast unit regression (always run first)
-   PYTHONPATH=. ./.venv/bin/python -m pytest \
+   PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest \
      app/tests/test_filter_operators.py libs/connector/tests/ \
      libs/viz_factory/tests/test_deco2_components.py -q
 
    # Playwright smoke — headless Chromium, one app features at a time
-   PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest \
+   PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest \
      app/tests/test_shiny_smoke.py -v
 
    # App import sanity
