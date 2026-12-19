@@ -127,7 +127,7 @@ def test_a_pass_through_under_a_name_of_another_plotnine_object_is_modified():
 # -- the registry ------------------------------------------------------------------------------------
 
 def test_every_registered_component_has_a_schema():
-    assert len(PLOT_COMPONENTS) >= 261
+    assert len(PLOT_COMPONENTS) >= 260
     assert sorted(set(PLOT_COMPONENTS) - set(COMPONENT_SCHEMAS)) == []
 
 

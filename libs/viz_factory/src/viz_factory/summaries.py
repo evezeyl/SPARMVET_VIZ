@@ -199,7 +199,6 @@ SUMMARIES: Dict[str, str] = {
     "plotnine_coord_fixed": "Fixes the ratio between the length of one unit of x and one unit of y.",
     "plotnine_coord_equal": "Makes one unit of x as long as one unit of y.",
     "plotnine_coord_trans": "Changes the scale of the axes after the values are computed.",
-    "step_coord_lims": "Zooms the view to the axis limits; the data outside them is kept and still counts in statistics.",
     # positions
     "modif_position_identity": "Draws each element exactly at its position, with no shifting.",
     "modif_position_stack": "Stacks the elements of a group on top of each other.",

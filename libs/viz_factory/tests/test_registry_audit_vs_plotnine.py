@@ -120,7 +120,6 @@ def test_a_missing_spelling_is_an_alias_or_the_same_signature_as_the_registered_
 OWN = {
     "step_facet_rows": ("one-call convenience", "facet_grid(rows=...)"),
     "step_facet_cols": ("one-call convenience", "facet_grid(cols=...)"),
-    "step_coord_lims": ("one-call convenience", "coord_cartesian(xlim, ylim)"),
     "step_guide_title": ("one-call convenience", "guides(<aes>=guide_legend(title=...))"),
     "step_guide_ncol": ("one-call convenience", "guides(<aes>=guide_legend(ncol=...))"),
     "step_guide_nrow": ("one-call convenience", "guides(<aes>=guide_legend(nrow=...))"),
@@ -176,7 +175,6 @@ def test_every_own_component_says_so_and_says_what_it_calls():
 
 
 @pytest.mark.parametrize("name, sentence", [
-    ("step_coord_lims", "the same call as coord_cartesian"),
     ("step_scale_color_viridis_c", "calls scale_color_cmap"),
     ("step_theme_dashboard", "theme_bw with `base_size` 14"),
     ("step_theme_publication", "theme_classic with `base_size` 11"),
