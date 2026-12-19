@@ -154,8 +154,16 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
             shown = text if os.path.normpath(os.path.join(os.fspath(base), os.path.expanduser(text))) == real else f"{text} (which ends at {real})"
             entries[table] = ExampleEntry(table, text, None, comment, refusal_line(shown, import_offered=import_offered))
             continue
-        # the judged path is the opened path (a link changed between the check and the read has no effect): the entry keeps `real`; the user still sees `text` as written
-        path = Path(real)
+        if ".." in Path(text).parts or path.is_absolute():
+            # a message names the file the short way the app has always named it: from the folder the app runs from when the file is inside it, else without the `..` steps
+            if real == here or real.startswith(here + os.sep):
+                path = Path(os.path.relpath(real, here))
+            elif ".." in Path(text).parts:
+                path = Path(os.path.normpath(path))
+        # the judged path is the opened path: the short form is kept only when no link lies on it (a link changed between the check and the read could not have an effect);
+        # otherwise the entry holds `real`. The user still sees `text` as written.
+        if os.path.realpath(path) != os.path.abspath(path):
+            path = Path(real)
         # the record of the origin of a copy: from the folder the app runs from (the project root) when the file lies inside it, else the full path
         from_project = os.path.relpath(real, here) if real == here or real.startswith(here + os.sep) else real
         if not path.is_file():
