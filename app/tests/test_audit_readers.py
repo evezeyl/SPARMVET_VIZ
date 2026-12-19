@@ -86,3 +86,31 @@ def test_the_trial_panel_carries_the_readers_only_when_the_graph_is_given():
     with_graph = panel_model(_R(["T3:t3a"]), [], name_of, graph=g)
     assert any("P:p_3b" in line for line in with_graph.readers)
     assert panel_model(_R(["T3:t3a"]), [], name_of).readers == ()
+
+
+JOIN_STEP = {"action": "polars_join", "right_ingredient": "U", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}
+UNIQUE_STEP = {"action": "polars_unique", "subset": ["sample_id"], "keep": "first", "maintain_order": True}
+GROUP_STEP = {"action": "polars_group_by", "by": ["group"], "aggs": {}}
+
+
+def _joined(ingredient_step, after_join=()):
+    def mutate(r):
+        r["data_schemas"]["U"]["tier1"]["steps"] = [ingredient_step]
+        r["joins"]["J"]["tier1"]["steps"] = [dict(JOIN_STEP), *after_join]
+    return graph_of(mutate)
+
+
+def test_a_joined_place_is_not_said_deduplicated_because_an_ingredient_is():
+    g = _joined(dict(UNIQUE_STEP))
+    assert not any("removes duplicate rows" in l for l in readers_notice(g, ["T1:J"], name_of))
+    assert any("removes duplicate rows" in l for l in readers_notice(g, ["T1:U"], name_of)), "the ingredient itself is still said"
+
+
+def test_a_unique_step_after_the_join_is_said_at_the_join_and_below():
+    g = _joined(dict(UNIQUE_STEP), after_join=[dict(UNIQUE_STEP)])
+    assert any("removes duplicate rows" in l for l in readers_notice(g, ["T1:J"], name_of))
+
+
+def test_the_aggregation_line_survives_a_join_of_an_aggregated_table():
+    g = _joined(dict(GROUP_STEP))
+    assert any("after an aggregation" in l for l in readers_notice(g, ["T1:J"], name_of, True))
