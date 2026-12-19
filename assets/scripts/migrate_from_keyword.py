@@ -73,15 +73,15 @@ def mapping_key(path: Path, project: Path) -> str:
 
 
 def current_branch(project: Path) -> str:
-    out = subprocess.run(["git", "-C", str(project), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True)
+    out = subprocess.run(["git", "-C", str(project), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
     return out.stdout.strip()
 
 
 def apply_refusal(targets, project: Path):
     """Why --apply must not write, or None. Nothing is written when any target fails (D-1485 safety checks as move_data_paths.py)."""
     branch = current_branch(project)
-    if branch in ("dev", "main", "HEAD", ""):
-        return f"REFUSED: --apply on the branch '{branch}'. Use a build branch or a copy."
+    if branch in ("dev", "main", ""):
+        return f"REFUSED: --apply on the branch '{branch or '(none: a detached head or not a git working tree)'}'. Use a build branch or a copy."
     root = project.resolve()
     for target in targets:
         resolved = target.resolve()
