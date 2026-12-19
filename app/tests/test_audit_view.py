@@ -75,7 +75,6 @@ def world(tmp_path_factory):
     clear_data_analysis_recipe_cache()
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_filter_at_tier1_of_resfinder_reaches_the_plots_below_it_and_no_plot_beside_it(world):
     audit = world.audit()
     nodes = [world.node()]
@@ -98,7 +97,6 @@ def test_a_filter_at_tier1_of_resfinder_reaches_the_plots_below_it_and_no_plot_b
     assert all(run.plots[p].reused is False for p in affected)
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_filter_at_tier2_of_resfinder_rebuilds_only_that_tier2(world):
     audit = world.audit()
     nodes = [world.node(place="T2:ResFinder")]
@@ -109,7 +107,6 @@ def test_a_filter_at_tier2_of_resfinder_rebuilds_only_that_tier2(world):
     assert world.victim not in audit.plot_lazy(RECIPE_ID, "amr_heatmap", nodes, world.plans).collect()["sample_id"].to_list()
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_removing_the_step_gives_the_original_back_and_leaves_no_file(world):
     audit = world.audit()
     nodes = [world.node()]
@@ -124,7 +121,6 @@ def other_id(audit):
     return audit._memo[0][3][0][0]
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_the_same_steps_run_once_a_new_reason_does_not_run_again_other_parameters_do(world):
     audit = world.audit()
     node = world.node()
@@ -139,7 +135,6 @@ def test_the_same_steps_run_once_a_new_reason_does_not_run_again_other_parameter
         assert edited is not other and run.call_count == 3, "the same id with another value is another audit"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_two_steps_at_two_places_apply_in_order_each_after_the_author_steps(world):
     audit = world.audit()
     nodes = [world.node(place="T1:ResFinder", value=world.ids[0]), world.node(place="T2:ResFinder", value=world.ids[1])]
@@ -149,7 +144,6 @@ def test_two_steps_at_two_places_apply_in_order_each_after_the_author_steps(worl
     assert got.equals(world.original_table("amr_heatmap").filter(~pl.col("sample_id").is_in(list(gone))))
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_step_the_engine_cannot_apply_is_refused_with_its_id_and_its_place_never_skipped(world):
     audit = world.audit()
     audit.run_of(RECIPE_ID, [], world.plans)         # an empty audit folder to begin with: what an earlier run left is kept by a refused one, it is not what this run built
@@ -160,7 +154,6 @@ def test_a_step_the_engine_cannot_apply_is_refused_with_its_id_and_its_place_nev
     assert not world.audit_dir.exists() or not any(world.audit_dir.rglob("*.parquet")), "a run that failed leaves nothing it built"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_key_dropped_where_a_later_join_reads_it_a_missing_place_and_a_missing_reason_are_refused_before_anything_is_built(world):
     audit = world.audit()
     audit.run_of(RECIPE_ID, [], world.plans)
@@ -174,7 +167,6 @@ def test_a_key_dropped_where_a_later_join_reads_it_a_missing_place_and_a_missing
     assert not world.audit_dir.exists() or not any(world.audit_dir.rglob("*.parquet"))
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_node_with_no_registered_action_is_refused_in_plain_words(world):
     with pytest.raises((UntranslatableNode, AuditCopyError)):
         audit_copy_for(world.loaded.raw, [world.node(node_type="mystery_step", params={"fill": "red"})], world.plans)
@@ -187,7 +179,6 @@ def test_place_nodes_are_the_active_nodes_of_the_list_in_commit_order():
     assert place_nodes([]) == [] and place_nodes(None) == []
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_step_that_removes_nothing_moves_the_keys_and_no_row_so_no_plot_is_affected_and_the_badge_says_so(world):
     """ADR-101 point 6: equal content under different keys. The plots below the place read the table of the copy (not None), none is AFFECTED."""
     from app.modules.view_badge import plot_badge
@@ -202,7 +193,6 @@ def test_a_step_that_removes_nothing_moves_the_keys_and_no_row_so_no_plot_is_aff
     assert "table" not in " ".join(plot_badge("audit", False, True, audited_steps=1, upstream_steps=0, table_changed=None).notes).replace("audited step(s) on this plot", "")
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_build_whose_inputs_changed_is_told_to_the_caller_so_that_the_export_can_refuse(world):
     from app.modules.orchestrator import InputsChanged
     audit = world.audit()
@@ -219,7 +209,6 @@ def mlst_victim(world):
     return world.original_table("mlst_bar")["sample_id"].to_list()[0]
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_step_at_the_tier3_of_one_plot_changes_that_plot_and_not_another_plot_that_reads_the_same_table(world):
     audit = world.audit()
     victim = mlst_victim(world)
@@ -236,7 +225,6 @@ def test_a_step_at_the_tier3_of_one_plot_changes_that_plot_and_not_another_plot_
     assert audit.plot_lazy(RECIPE_ID, "mlst_bar", nodes, world.plans).collect().equals(world.original_table("mlst_bar").filter(pl.col("sample_id") != victim))
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_all_plots_is_one_node_per_plot_with_one_id_and_removing_by_that_id_removes_every_copy(world):
     audit = world.audit()
     victim = mlst_victim(world)
@@ -251,7 +239,6 @@ def test_all_plots_is_one_node_per_plot_with_one_id_and_removing_by_that_id_remo
     assert audit.plot_lazy(RECIPE_ID, "mlst_bar", removed, world.plans) is None and not world.audit_dir.exists()
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_the_steps_of_the_three_tiers_run_tier_by_tier_whatever_order_they_were_written_in(world):
     audit = world.audit()
     ids = world.ids
@@ -270,7 +257,6 @@ def test_the_steps_of_the_three_tiers_run_tier_by_tier_whatever_order_they_were_
         assert "identity" not in got.columns and got.height > 0
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_inside_a_tier_the_steps_run_in_the_order_written_and_a_step_on_a_column_an_earlier_step_dropped_is_refused_naming_it_and_its_place(world):
     audit = world.audit()
     drop = world.node(place="T3:amr_heatmap", node_type="drop_column", params={"column": "identity"})
@@ -284,7 +270,6 @@ def test_inside_a_tier_the_steps_run_in_the_order_written_and_a_step_on_a_column
     assert not world.audit_dir.exists() or not any(world.audit_dir.rglob("*.parquet")), "a refused run leaves nothing it built"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_an_audit_filter_at_tier3_of_amr_heatmap_offers_and_uses_not_detected_and_runs_after_the_recipes_own_tier3_step(world):
     """D-0623: the recipe's own tier-3 step of amr_heatmap fills the empty gene with no hit. The value is offered by the dialog's list at that place (the table the plot reads)
     and an audit filter on it keeps exactly those rows: the audit step runs AFTER the recipe's own step (before it, the gene is empty and the filter would keep nothing)."""
@@ -298,7 +283,6 @@ def test_an_audit_filter_at_tier3_of_amr_heatmap_offers_and_uses_not_detected_an
     assert set(got["gene"].to_list()) == {"no hit"}
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_tier3_step_a_key_drop_and_a_missing_plot_are_judged_like_any_other_place(world):
     audit = world.audit()
     with pytest.raises(AuditCopyError, match="no plot 'no_such_plot'"):
@@ -309,7 +293,6 @@ def test_a_tier3_step_a_key_drop_and_a_missing_plot_are_judged_like_any_other_pl
         audit_copy_for(world.loaded.raw, [world.node(place="T3:amr_heatmap", node_type="mystery_step", params={"fill": "red"})], world.plans)
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_tier3_step_that_removes_nothing_is_told_as_the_same_as_the_original(world):
     audit = world.audit()
     nodes = [world.node(place="T3:amr_heatmap", params={"column": "sample_id", "op": "ne", "value": "no_such_sample_id", "na": "keep"})]
@@ -317,7 +300,6 @@ def test_a_tier3_step_that_removes_nothing_is_told_as_the_same_as_the_original(w
     assert audit.plot_lazy(RECIPE_ID, "amr_heatmap", nodes, world.plans).collect().equals(world.original_table("amr_heatmap"))
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_step_that_cannot_run_shows_its_error_only_at_the_plots_it_reaches_and_the_other_plots_read_their_original(world):
     """One step on a column that does not exist, written at the tier 1 of ResFinder: the plots built from ResFinder show the one plain error naming the step and its place;
     a plot no step reaches reads its original table and shows no error (it used to show the error of the whole recipe)."""
