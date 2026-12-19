@@ -1,0 +1,771 @@
+"""The migration of a recipe to the `from:` form and the prefixed plot-component names (slice S3 of FROM-KEYWORD-FORMAT; D-1424 to D-1429,
+D-1450 to D-1470, D-1515, D-1517, D-1522 to D-1524).
+
+Study: `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 11.1 to 11.5.
+
+What it does to a recipe written in the form before `from:` (a text edit: every comment, the order of the keys and the quoting stay):
+- a joined table: `ingredients: [{dataset_id: A}, ...]` becomes `from: [A, ...]`, the same order (the first is the base, D-1454);
+- a plot: `target_dataset: X` becomes `from: <the place it reads>`; the steps of its own `tier3` move into a named place of its table, by the
+  rule of D-1450 (the table has a tier 2: a named T3; only a T1: a named T2), and the plot holds none (D-1426);
+- a table's tier 2 becomes ONE named T2 written inside the table with `ui_label`, `from: <its table>` (answer 264) and its steps;
+- a tier with no steps is not written (D-1419);
+- every plot component of a layer, and the `theme:` of a plot and of `plot_defaults`, gets its prefixed name (the table of the old names is handed in:
+  it is the registry's, this module reads no second list). Typed values (`{name, params}`) are left as they are (D-0214).
+- two joins that the mapping names are merged into one, only when their `from:` and their tier 1 are the same (D-1462, D-1464, D-1522).
+
+It never guesses: the NAMES of the new places come from a reviewed mapping file; a recipe that needs a name the mapping does not give, or that has a
+form this module does not place, is refused whole with the reason, and nothing is written. It lists every repeat it finds (D-1428) and merges only what
+the mapping names. A second run finds nothing to do.
+
+# @deps
+# provides: function:migrate_recipe, function:migrate_text_of_plots, class:Outcome
+# consumes: libs/utils/src/utils/recipe_migration.py (_content_end)
+# consumed_by: assets/scripts/migrate_from_keyword.py, libs/utils/tests/test_from_migration.py
+# doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (11.4, 11.5)
+# @end_deps
+"""
+import bisect
+import copy
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import yaml
+
+from utils.recipe_migration import _content_end
+
+SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")
+TIER_KEYS = {"steps", "data_engine"}
+STEP_COMMENT_KEYS = {"comment"}
+
+
+class NotPlaced(Exception):
+    """A recipe this module cannot place: it is refused whole, with the reason."""
+
+
+@dataclass
+class Outcome:
+    files: Dict[Path, str] = field(default_factory=dict)     # the new text of every file that changes
+    notes: List[str] = field(default_factory=list)            # what was done, one line each
+    repeats: List[str] = field(default_factory=list)          # every repeat found (D-1428, D-1462)
+    refused: Optional[str] = None                             # why the recipe was not migrated
+    unnamed: List[str] = field(default_factory=list)          # places that need a name the mapping does not give
+
+
+# -- the text of one file ------------------------------------------------------------------------------------------------
+
+class Doc:
+    """One YAML file: its text, the parsed nodes, and the edits that are waiting (by line or by character)."""
+
+    def __init__(self, path: Path, text: str):
+        self.path = path
+        self.text = text
+        self.root = yaml.compose(text, Loader=yaml.SafeLoader)
+        self.starts = [0] + [m.end() for m in re.finditer("\n", text)]
+        self.edits: List[Tuple[int, int, str]] = []
+
+    def line_of(self, index: int) -> int:
+        return bisect.bisect_right(self.starts, index) - 1
+
+    def line_text(self, line: int) -> str:
+        end = self.starts[line + 1] - 1 if line + 1 < len(self.starts) else len(self.text)
+        return self.text[self.starts[line]:end]
+
+    def lines(self, first: int, last: int) -> List[str]:
+        return [self.line_text(n) for n in range(first, last + 1)]
+
+    def last_line(self, node: yaml.Node) -> int:
+        """The line of the last character of a node's content (comments after it are not content)."""
+        line = self.line_of(max(_content_end(node) - 1, node.start_mark.index))
+        while line > node.start_mark.line and not self.line_text(line).strip():
+            line -= 1
+        return line
+
+    def pair_lines(self, key: yaml.Node, value: yaml.Node) -> Tuple[int, int]:
+        return key.start_mark.line, self.last_line(value)
+
+    def replace_lines(self, first: int, last: int, new_lines: List[str]) -> None:
+        start = self.starts[first]
+        end = self.starts[last + 1] if last + 1 < len(self.starts) else len(self.text)
+        text = "\n".join(new_lines) + ("\n" if new_lines else "")
+        if end == len(self.text) and not self.text.endswith("\n") and new_lines:
+            text = text.rstrip("\n")
+        self.edits.append((start, end, text))
+
+    def insert_before_line(self, line: int, new_lines: List[str]) -> None:
+        index = self.starts[line]
+        self.edits.append((index, index, "\n".join(new_lines) + "\n"))
+
+    def insert_after_line(self, line: int, new_lines: List[str]) -> None:
+        index = self.starts[line + 1] if line + 1 < len(self.starts) else len(self.text)
+        prefix = "" if index != len(self.text) or self.text.endswith("\n") or not self.text else "\n"
+        self.edits.append((index, index, prefix + "\n".join(new_lines) + "\n"))
+
+    def replace_span(self, start: int, end: int, new: str) -> None:
+        self.edits.append((start, end, new))
+
+    def result(self) -> str:
+        edits = sorted(self.edits, key=lambda e: (e[0], e[1]))
+        for before, after in zip(edits, edits[1:]):
+            if after[0] < before[1] or (after[0] == before[0] and before[0] != before[1] and after[0] != after[1]):
+                raise NotPlaced(f"{self.path.name}: two edits overlap (characters {before[0]}-{before[1]} and {after[0]}-{after[1]}); a person must migrate it")
+        text = self.text
+        for start, end, new in sorted(self.edits, key=lambda e: (e[0], e[1]), reverse=True):
+            text = text[:start] + new + text[end:]
+        return text
+
+
+def pairs(node) -> List[Tuple[yaml.Node, yaml.Node]]:
+    return list(node.value) if isinstance(node, yaml.MappingNode) else []
+
+
+def find(node, key: str) -> Optional[Tuple[yaml.Node, yaml.Node]]:
+    for k, v in pairs(node):
+        if isinstance(k, yaml.ScalarNode) and k.value == key:
+            return k, v
+    return None
+
+
+def is_include(node) -> bool:
+    return isinstance(node, yaml.ScalarNode) and node.tag == "!include"
+
+
+def scalar(node) -> Optional[str]:
+    return node.value if isinstance(node, yaml.ScalarNode) and node.tag != "!include" else None
+
+
+def quote(text: str) -> str:
+    """A text as a YAML double-quoted scalar (JSON strings are valid YAML)."""
+    return json.dumps(text, ensure_ascii=False)
+
+
+def plain(node) -> Any:
+    """A node as plain Python data (an !include is its path text)."""
+    if isinstance(node, yaml.ScalarNode):
+        return node.value if node.tag == "!include" else yaml.safe_load(node.value) if node.style is None else node.value
+    if isinstance(node, yaml.SequenceNode):
+        return [plain(n) for n in node.value]
+    if isinstance(node, yaml.MappingNode):
+        return {plain(k): plain(v) for k, v in node.value}
+    return None
+
+
+def without_comment_keys(step: Any) -> Any:
+    if isinstance(step, dict):
+        return {k: without_comment_keys(v) for k, v in step.items() if k not in STEP_COMMENT_KEYS}
+    return step
+
+
+# -- a tier of the old form ----------------------------------------------------------------------------------------------
+
+@dataclass
+class OldTier:
+    """`tier2` or `tier3` as the form before `from:` wrote it: a mapping of `steps` (and `data_engine`), written in the file or included."""
+    doc: Doc                         # the file that holds the mapping
+    key: yaml.Node                   # the key node (in the file that writes `tier2:`)
+    value: yaml.Node                 # the value node there (the mapping, or the include scalar)
+    owner: Doc                       # the file that holds the key
+    body: yaml.Node                  # the mapping of steps / data_engine
+    include: Optional[str] = None    # the include path text when the tier is a file
+    steps: Optional[yaml.Node] = None
+
+    @property
+    def count(self) -> int:
+        return len(self.steps.value) if isinstance(self.steps, yaml.SequenceNode) else 0
+
+
+class Recipe:
+    """A recipe file and the fragments the migration touches (tier files, plot files)."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.docs: Dict[Path, Doc] = {}
+        self.main = self.load(self.path)
+        if self.main.root is None or not isinstance(self.main.root, yaml.MappingNode):
+            raise NotPlaced("the file is not a recipe (no mapping at the top)")
+
+    def load(self, path: Path) -> Doc:
+        path = Path(path)
+        if path not in self.docs:
+            self.docs[path] = Doc(path, path.read_text(encoding="utf-8"))
+        return self.docs[path]
+
+    def follow(self, doc: Doc, node) -> Tuple[Doc, yaml.Node, Optional[str]]:
+        """The document and node an `!include` points to (relative to the recipe's folder, as the loader reads it); the node itself when it is not one."""
+        if not is_include(node):
+            return doc, node, None
+        target = self.path.parent / node.value
+        if not target.is_file():
+            raise NotPlaced(f"the include {node.value} was not found")
+        other = self.load(target)
+        if other.root is None:
+            raise NotPlaced(f"the include {node.value} is empty")
+        return other, other.root, node.value
+
+    def old_tier(self, doc: Doc, key: yaml.Node, value: yaml.Node) -> Optional[OldTier]:
+        """The tier written in the old form, or None when it is already the new form (a mapping of named places) or empty of both."""
+        target_doc, body, include = self.follow(doc, value)
+        if not isinstance(body, yaml.MappingNode):
+            raise NotPlaced(f"{scalar(key)} is neither a mapping nor an include of one")
+        names = {k.value for k, _ in body.value if isinstance(k, yaml.ScalarNode)}
+        if names and not (names <= TIER_KEYS):
+            return None                                          # the new form: named places
+        steps_pair = find(body, "steps")
+        return OldTier(doc=target_doc, key=key, value=value, owner=doc, body=body, include=include, steps=steps_pair[1] if steps_pair else None)
+
+
+# -- the mapping ---------------------------------------------------------------------------------------------------------
+
+def indent_of(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def shift(lines: List[str], by: int) -> List[str]:
+    return [(" " * by + line) if (line.strip() and by > 0) else (line[-by:] if line.strip() and by < 0 else line) for line in lines]
+
+
+def step_ranges(doc: Doc, key_line: int, steps: yaml.SequenceNode) -> List[Tuple[int, int]]:
+    """For each step of a block list: the lines it owns, comments above it included (a comment line belongs to the step below it)."""
+    if steps.flow_style:
+        raise NotPlaced("a step list written in flow style cannot be split")
+    ranges = []
+    previous_end = key_line
+    for item in steps.value:
+        end = doc.last_line(item)
+        start = previous_end + 1
+        ranges.append((start, end))
+        previous_end = end
+    return ranges
+
+
+# -- the migration ---------------------------------------------------------------------------------------------------------
+
+@dataclass
+class Place:
+    """A named place to write: what the mapping says about it, and where its steps come from."""
+    id: str
+    kind: str                          # named_t2 | named_t3
+    table: str                         # the table it sits in (the new id after a merge)
+    source_from: str                   # its `from:`
+    ui_label: str
+    why: Optional[str]
+    take: dict                         # {tier2_of: <table>} or {plot: <plot id>, steps: [1-based indexes]}
+    same_as: Optional[dict] = None
+
+
+@dataclass
+class TableInfo:
+    id: str
+    section: str
+    key: yaml.Node
+    node: yaml.MappingNode
+    tier2: Optional[OldTier] = None
+    tier2_pair: Optional[Tuple[yaml.Node, yaml.Node]] = None      # the pair as written, old or new form
+    tier3_pair: Optional[Tuple[yaml.Node, yaml.Node]] = None
+
+
+@dataclass
+class PlotInfo:
+    id: str
+    doc: Doc                           # the file that holds the plot's keys
+    node: yaml.MappingNode
+    tier3: Optional[OldTier] = None
+    tier3_pair: Optional[Tuple[yaml.Node, yaml.Node]] = None
+    target: Optional[Tuple[yaml.Node, yaml.Node]] = None          # the `target_dataset` pair
+    has_from: bool = False
+
+
+def has_comment(lines: List[str]) -> bool:
+    return any(line.strip().startswith("#") or re.search(r"\s#", line) for line in lines)
+
+
+def comment_lines(lines: List[str]) -> List[str]:
+    found = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            found.append(stripped)
+        else:
+            match = re.search(r"\s(#.*)$", line)
+            if match:
+                found.append(match.group(1))
+    return found
+
+
+class Migration:
+    def __init__(self, recipe: Recipe, mapping: Optional[dict], old_components: Dict[str, str], replacements: Dict[str, dict], out: Outcome):
+        self.rec = recipe
+        self.main = recipe.main
+        self.mapping = mapping or {}
+        self.old_components = old_components
+        self.replacements = replacements
+        self.out = out
+        self.tables: Dict[str, TableInfo] = {}
+        self.plots: Dict[str, PlotInfo] = {}
+        self.places: Dict[str, Place] = {}
+        self.merge_into: Dict[str, str] = {}                      # old join id -> merged id
+        self.plot_from: Dict[str, str] = {}
+        self.old_form_found = False
+
+    # -- reading the recipe
+    def run(self) -> None:
+        self.read_tables()
+        self.read_plots()
+        self.read_mapping()
+        self.plan()
+        self.write_joins()
+        self.write_places()
+        self.write_plots()
+        self.rename_components()
+        self.find_repeats()
+
+    def read_tables(self) -> None:
+        root = self.main.root
+        for section in SCHEMA_SECTIONS + ("joins",):
+            pair = find(root, section)
+            if pair is None or not isinstance(pair[1], yaml.MappingNode):
+                continue
+            for key, node in pairs(pair[1]):
+                self.add_table(section, key, node)
+        meta = find(root, "metadata_schema")
+        if meta is not None and isinstance(meta[1], yaml.MappingNode):
+            self.add_table("metadata_schema", meta[0], meta[1], table_id="metadata_schema")
+
+    def add_table(self, section: str, key: yaml.Node, node: yaml.Node, table_id: Optional[str] = None) -> None:
+        if not isinstance(node, yaml.MappingNode):
+            raise NotPlaced(f"the table {key.value} is not a mapping written in the recipe file")
+        info = TableInfo(id=table_id or key.value, section=section, key=key, node=node)
+        pair2, pair3 = find(node, "tier2"), find(node, "tier3")
+        if pair2 is not None:
+            info.tier2_pair = pair2
+            info.tier2 = self.rec.old_tier(self.main, pair2[0], pair2[1])
+        if pair3 is not None:
+            info.tier3_pair = pair3
+            if self.rec.old_tier(self.main, pair3[0], pair3[1]) is not None:
+                raise NotPlaced(f"the table {info.id} holds a tier3 in the old form; the form before `from:` had no tier 3 of a table")
+        self.tables[info.id] = info
+
+    def read_plots(self) -> None:
+        groups = find(self.main.root, "analysis_groups")
+        if groups is None or not isinstance(groups[1], yaml.MappingNode):
+            return
+        for _, group in pairs(groups[1]):
+            plots = find(group, "plots") if isinstance(group, yaml.MappingNode) else None
+            if plots is None or not isinstance(plots[1], yaml.MappingNode):
+                continue
+            for key, value in pairs(plots[1]):
+                doc, node, _ = self.rec.follow(self.main, value)
+                if not isinstance(node, yaml.MappingNode):
+                    raise NotPlaced(f"the plot {key.value} is not a mapping")
+                info = PlotInfo(id=key.value, doc=doc, node=node)
+                for banned in ("steps", "reads"):
+                    if find(node, banned) is not None:
+                        raise NotPlaced(f"the plot {key.value} writes `{banned}`, which this tool does not place")
+                info.target = find(node, "target_dataset")
+                info.has_from = find(node, "from") is not None
+                if info.target is not None and info.has_from:
+                    raise NotPlaced(f"the plot {key.value} writes both target_dataset and from")
+                pair3 = find(node, "tier3")
+                if pair3 is not None:
+                    info.tier3_pair = pair3
+                    info.tier3 = self.rec.old_tier(doc, pair3[0], pair3[1])
+                self.plots[key.value] = info
+
+    def read_mapping(self) -> None:
+        self.merged_away = set()
+        for merge in self.mapping.get("join_merges") or []:
+            if len(merge["tables"]) != 2:
+                raise NotPlaced("the mapping merges more or fewer than two joins in one entry; this tool merges two")
+            for old in merge["tables"]:
+                self.merge_into[old] = merge["into"]
+            self.merged_away.add(merge["tables"][1])
+        for pid, entry in (self.mapping.get("places") or {}).items():
+            self.places[pid] = Place(id=pid, kind=entry["kind"], table=entry["table"], source_from=entry["from"], ui_label=entry["ui_label"],
+                                     why=entry.get("why"), take=entry.get("take") or {}, same_as=entry.get("same_as"))
+
+    # -- the plan: which place takes which steps, and what each plot reads
+    def new_table(self, table_id: str) -> str:
+        return self.merge_into.get(table_id, table_id)
+
+    def old_steps(self, plot_id: str) -> List[Any]:
+        tier = self.plots[plot_id].tier3
+        return [without_comment_keys(plain(n)) for n in tier.steps.value] if tier and isinstance(tier.steps, yaml.SequenceNode) else []
+
+    def plan(self) -> None:
+        missing: List[str] = []
+        tier2_place: Dict[str, str] = {}                           # old table id -> the place that takes its tier 2
+        for place in self.places.values():
+            if "tier2_of" in place.take:
+                tier2_place[place.take["tier2_of"]] = place.id
+        for tid, table in self.tables.items():
+            if table.tier2 is not None and table.tier2.count and tid not in tier2_place:
+                missing.append(f"the tier 2 of table {tid} ({table.tier2.count} steps) needs a name: write a named T2 for it in the mapping (take: {{tier2_of: {tid}}})")
+        covered: Dict[str, List[int]] = {}
+        for place in self.places.values():
+            if "plot" in place.take:
+                plot = place.take["plot"]
+                if plot not in self.plots or self.plots[plot].tier3 is None:
+                    raise NotPlaced(f"the mapping takes steps of plot {plot} for {place.id}, and the recipe has no such tier 3")
+                count = self.plots[plot].tier3.count
+                chosen = place.take.get("steps") or list(range(1, count + 1))
+                if any(not 1 <= i <= count for i in chosen):
+                    raise NotPlaced(f"{place.id} takes steps {chosen} of plot {plot}, which has {count}")
+                covered.setdefault(plot, []).extend(chosen)
+                if place.same_as:
+                    other = place.same_as["plot"]
+                    other_chosen = place.same_as.get("steps") or []
+                    mine = [self.old_steps(plot)[i - 1] for i in chosen]
+                    theirs = [self.old_steps(other)[i - 1] for i in other_chosen]
+                    if mine != theirs:
+                        raise NotPlaced(f"{place.id} writes once steps that plots {plot} and {other} hold, and they are not the same (the move of D-1469 is not allowed)")
+                    covered.setdefault(other, []).extend(other_chosen)
+        for plot_id, plot in self.plots.items():
+            if plot.tier3 is not None and plot.tier3.count:
+                got = sorted(covered.get(plot_id, []))
+                if got != list(range(1, plot.tier3.count + 1)):
+                    table = plot.target[1].value if plot.target else "?"
+                    kind = "named T3" if self.tables.get(table) and self.tables[table].tier2 is not None and self.tables[table].tier2.count else "named T2"
+                    missing.append(f"plot {plot_id}: its own steps ({plot.tier3.count}) need a name: write a {kind} of table {table} for them in the mapping (take: {{plot: {plot_id}}})")
+        if missing:
+            self.out.unnamed = missing
+            raise NotPlaced("; ".join(missing))
+        # what each plot reads
+        for plot_id, plot in self.plots.items():
+            if plot.target is None:
+                continue
+            table = plot.target[1].value
+            if table not in self.tables:
+                raise NotPlaced(f"plot {plot_id} reads {table!r}, which is not a table of the recipe")
+            mapped = ((self.mapping.get("plots") or {}).get(plot_id) or {}).get("from")
+            if plot.tier3 is not None and plot.tier3.count:
+                if mapped is None:
+                    raise NotPlaced(f"plot {plot_id} holds steps: the mapping must say which place it reads (plots: {plot_id}: {{from: ...}})")
+                derived = mapped
+            elif self.tables[table].tier2 is not None and self.tables[table].tier2.count:
+                derived = tier2_place[table]
+            else:
+                derived = self.new_table(table)
+            if mapped is not None and mapped != derived:
+                raise NotPlaced(f"plot {plot_id}: the mapping says it reads {mapped}, the rule (D-1450) says {derived}")
+            self.plot_from[plot_id] = derived
+        self.tier2_place = tier2_place
+
+    # -- writing the joined tables
+    def write_joins(self) -> None:
+        doc = self.main
+        merges = {m["into"]: m for m in (self.mapping.get("join_merges") or [])}
+        for tid, table in self.tables.items():
+            if table.section != "joins" or tid in self.merged_away:
+                continue
+            pair = find(table.node, "ingredients")
+            if pair is not None:
+                names = []
+                for item in pair[1].value if isinstance(pair[1], yaml.SequenceNode) else []:
+                    got = plain(item)
+                    if isinstance(got, dict) and set(got) == {"dataset_id"}:
+                        names.append(str(got["dataset_id"]))
+                    else:
+                        raise NotPlaced(f"the joined table {tid} writes an ingredient this tool does not place: {got!r}")
+                first, last = doc.pair_lines(pair[0], pair[1])
+                indent = " " * pair[0].start_mark.column
+                comments = comment_lines(doc.lines(first, last))
+                doc.replace_lines(first, last, [indent + c for c in comments] + [f"{indent}from: [{', '.join(names)}]"])
+                self.out.notes.append(f"{tid}: ingredients -> from: [{', '.join(names)}]")
+        for into, merge in merges.items():
+            self.merge_joins(into, merge)
+
+    def merge_joins(self, into: str, merge: dict) -> None:
+        a_id, b_id = merge["tables"]
+        a, b = self.tables.get(a_id), self.tables.get(b_id)
+        if a is None or b is None or a.section != "joins" or b.section != "joins":
+            raise NotPlaced(f"the mapping merges {a_id} and {b_id}, and they are not both joined tables of the recipe")
+        doc = self.main
+        for what in ("ingredients", "tier1"):
+            pa, pb = find(a.node, what), find(b.node, what)
+            if pa is None or pb is None:
+                raise NotPlaced(f"{a_id} and {b_id} are not merged: `{what}` is missing in one of them")
+            ca = plain(self.rec.follow(doc, pa[1])[1])
+            cb = plain(self.rec.follow(doc, pb[1])[1])
+            if ca != cb:
+                raise NotPlaced(f"{a_id} and {b_id} are not merged: their `{what}` differ (D-1462: merge only when nothing says the repeat is wanted)")
+        own = {"ui_label", "description", "labels", "tier2", "tier1", "ingredients", "from"}
+        for key, value in pairs(a.node):
+            if key.value not in own and find(b.node, key.value) is None:
+                raise NotPlaced(f"{a_id} and {b_id} are not merged: `{key.value}` is written in one only")
+        for key, value in pairs(b.node):
+            if key.value not in own:
+                other = find(a.node, key.value)
+                if other is None or plain(other[1]) != plain(value):
+                    raise NotPlaced(f"{a_id} and {b_id} are not merged: `{key.value}` differs")
+        # the key, ui_label, description, why of the merged table
+        indent = " " * a.node.start_mark.column
+        doc.replace_span(a.key.start_mark.index, a.key.end_mark.index, into)
+        for key_name, text in (("ui_label", merge["ui_label"]), ("description", merge.get("description"))):
+            pair = find(a.node, key_name)
+            if text is None:
+                continue
+            if pair is not None:
+                first, last = doc.pair_lines(*pair)
+                doc.replace_lines(first, last, [f"{indent}{key_name}: {quote(text)}"])
+            else:
+                raise NotPlaced(f"{a_id} writes no {key_name}; the merged table needs one")
+        if merge.get("why"):
+            pair = find(a.node, "ui_label")
+            doc.insert_after_line(doc.pair_lines(*pair)[1], [f"{indent}why: {quote(merge['why'])}"])
+        # labels: the union
+        la, lb = find(a.node, "labels"), find(b.node, "labels")
+        if la is not None or lb is not None:
+            merged: Dict[str, Any] = {}
+            for pair in (la, lb):
+                if pair is None:
+                    continue
+                if has_comment(doc.lines(*doc.pair_lines(*pair))):
+                    raise NotPlaced(f"{a_id} and {b_id} are not merged: a comment sits in `labels`, which cannot be merged without losing it")
+                for k, v in plain(pair[1]).items():
+                    if k in merged and merged[k] != v:
+                        raise NotPlaced(f"{a_id} and {b_id} are not merged: the label of {k} differs")
+                    merged[k] = v
+            if la is not None:
+                first, last = doc.pair_lines(*la)
+                body = yaml.safe_dump(merged, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip("\n").split("\n")
+                doc.replace_lines(first, last, [f"{indent}labels:"] + [f"{indent}  {line}" for line in body])
+            else:
+                raise NotPlaced(f"{b_id} writes labels and {a_id} none: merge them by hand")
+        # the second table is removed, with its pair
+        first, last = doc.pair_lines(b.key, b.node)
+        last_blank = last + 1 if last + 1 < len(doc.starts) - 1 and not doc.line_text(last + 1).strip() else last
+        doc.replace_lines(first, last_blank, [])
+        self.out.notes.append(f"{a_id} and {b_id} merged into {into} (same from, same tier 1; D-1462, D-1464)")
+
+    # -- writing the named places
+    def places_of(self, table_id: str, kind: str) -> List[Place]:
+        return [p for p in self.places.values() if p.table == self.new_table(table_id) and p.kind == kind]
+
+    def source_lines(self, place: Place, entry_col: int) -> Tuple[List[str], Optional[str]]:
+        """The lines of a place's steps (and data_engine), at `entry_col`; or the include path when the whole tier is a file."""
+        if "tier2_of" in place.take:
+            tier = self.tables[place.take["tier2_of"]].tier2
+            if tier.include is not None:
+                return [], tier.include
+            doc, body = tier.doc, tier.body
+            if body.flow_style:
+                lines = []
+                for k, v in pairs(body):
+                    lines.append(f"{' ' * entry_col}{k.value}: {doc.text[v.start_mark.index:v.end_mark.index]}")
+                return lines, None
+            first = tier.key.start_mark.line + 1
+            last = doc.last_line(body)
+            return shift(doc.lines(first, last), entry_col - body.start_mark.column), None
+        plot = self.plots[place.take["plot"]]
+        tier = plot.tier3
+        doc = tier.doc
+        chosen = place.take.get("steps")
+        body_pairs = dict((k.value, (k, v)) for k, v in pairs(tier.body))
+        steps_key, steps_node = body_pairs["steps"]
+        everything = chosen is None or sorted(chosen) == list(range(1, tier.count + 1))
+        lines: List[str] = []
+        for name, (k, v) in body_pairs.items():
+            if name != "steps":
+                if not everything:
+                    raise NotPlaced(f"plot {plot.id}: the tier 3 has `{name}` besides the steps; it cannot be split by this tool")
+                first, last = doc.pair_lines(k, v)
+                lines += shift(doc.lines(first, last), entry_col - k.start_mark.column)
+        if everything and steps_node.flow_style:
+            lines.insert(0, f"{' ' * entry_col}steps: {doc.text[steps_node.start_mark.index:steps_node.end_mark.index]}")
+            return lines, None
+        key_line = steps_key.start_mark.line
+        ranges = step_ranges(doc, key_line, steps_node)
+        lines.append(f"{' ' * entry_col}steps:")
+        for index in (chosen if chosen else range(1, tier.count + 1)):
+            first, last = ranges[index - 1]
+            lines += shift(doc.lines(first, last), entry_col - steps_key.start_mark.column)
+        return lines, None
+
+    def place_text(self, place: Place, place_col: int) -> List[str]:
+        pad = " " * place_col
+        entry = place_col + 2
+        epad = " " * entry
+        lines, include = self.source_lines(place, entry)
+        head = [f"{epad}ui_label: {quote(place.ui_label)}"]
+        if place.why:
+            head.append(f"{epad}why: {quote(place.why)}")
+        head.append(f"{epad}from: {place.source_from}")
+        if include is not None:
+            return [f"{pad}{place.id}: !include {include_text(self.main, self.tables[place.take['tier2_of']].tier2)}"]
+        return [f"{pad}{place.id}:"] + head + lines
+
+    def write_places(self) -> None:
+        doc = self.main
+        included_once: Dict[str, str] = {}
+        for tid, table in self.tables.items():
+            if tid in self.merged_away:
+                continue                                           # its block is removed; its tier 2 is written under the merged table
+            new_id = self.new_table(tid)
+            t2 = self.places_of(tid, "named_t2")
+            t3 = self.places_of(tid, "named_t3")
+            old_pair = table.tier2_pair
+            old_tier = table.tier2
+            if old_tier is None and old_pair is not None and (t2 or t3):
+                raise NotPlaced(f"the table {tid} already writes named places, and the mapping adds more")
+            col = table.node.start_mark.column
+            lines: List[str] = []
+            if t2:
+                lines.append(" " * col + "tier2:")
+                for place in t2:
+                    lines += self.place_text(place, col + 2)
+                    self.out.notes.append(f"{new_id}: named T2 {place.id} ({place.take})")
+            if t3:
+                lines.append(" " * col + "tier3:")
+                for place in t3:
+                    lines += self.place_text(place, col + 2)
+                    self.out.notes.append(f"{new_id}: named T3 {place.id} ({place.take})")
+            for place in t2:
+                if "tier2_of" in place.take:
+                    tier = self.tables[place.take["tier2_of"]].tier2
+                    if tier.include is not None:
+                        if tier.include in included_once:
+                            raise NotPlaced(f"the tier file {tier.include} is included by {included_once[tier.include]} and {tid}: it would need two different from: lines")
+                        included_once[tier.include] = tid
+                        self.header_of_include(place, tier)
+            if old_tier is not None:
+                first, last = doc.pair_lines(*old_pair)
+                doc.replace_lines(first, last, lines)
+            elif lines:
+                last = doc.last_line(table.node)
+                doc.insert_after_line(last, lines)
+
+    def header_of_include(self, place: Place, tier: OldTier) -> None:
+        """A tier file holds the WHOLE named entry now: ui_label, why and from go above its first key."""
+        doc = tier.doc
+        first_pair = pairs(tier.body)[0][0]
+        header = [f"ui_label: {quote(place.ui_label)}"]
+        if place.why:
+            header.append(f"why: {quote(place.why)}")
+        header.append(f"from: {place.source_from}")
+        doc.insert_before_line(first_pair.start_mark.line, header)
+
+    # -- writing the plots
+    def write_plots(self) -> None:
+        done: Dict[Path, str] = {}
+        for plot_id, plot in self.plots.items():
+            if plot.target is None and plot.tier3 is None:
+                continue
+            new_from = self.plot_from.get(plot_id)
+            if plot.doc.path in done and plot.doc is not self.main:
+                if done[plot.doc.path] != new_from:
+                    raise NotPlaced(f"the plot file {plot.doc.path.name} is shared by two plots that read {done[plot.doc.path]} and {new_from}")
+                continue
+            if plot.doc is not self.main:
+                done[plot.doc.path] = new_from
+            doc = plot.doc
+            if plot.target is not None:
+                key, value = plot.target
+                doc.replace_span(key.start_mark.index, key.end_mark.index, "from")
+                doc.replace_span(value.start_mark.index, value.end_mark.index, new_from)
+            if plot.tier3_pair is not None:
+                first, last = doc.pair_lines(*plot.tier3_pair)
+                doc.replace_lines(first, last, [])
+            self.out.notes.append(f"plot {plot_id}: target_dataset -> from: {new_from}")
+
+    # -- the names of the components
+    def rename_components(self) -> None:
+        for plot in self.plots.values():
+            self.rename_in(plot.doc, plot.node)
+        defaults = find(self.main.root, "plot_defaults")
+        if defaults is not None and isinstance(defaults[1], yaml.MappingNode):
+            self.rename_in(self.main, defaults[1])
+
+    def rename_in(self, doc: Doc, node: yaml.MappingNode) -> None:
+        if getattr(doc, "_renamed", None) is node:
+            return
+        doc._renamed = node
+        theme = find(node, "theme")
+        if theme is not None and scalar(theme[1]) in self.old_components:
+            self.rename_scalar(doc, theme[1])
+        layers = find(node, "layers")
+        if layers is not None and isinstance(layers[1], yaml.SequenceNode):
+            for item in layers[1].value:
+                name = find(item, "name") if isinstance(item, yaml.MappingNode) else None
+                if name is not None and scalar(name[1]) in self.old_components:
+                    old = scalar(name[1])
+                    self.rename_scalar(doc, name[1])
+                    extra = self.replacements.get(old)
+                    if extra:
+                        self.write_arguments(doc, item, extra)
+
+    def rename_scalar(self, doc: Doc, node: yaml.ScalarNode) -> None:
+        old = node.value
+        new = self.old_components[old]
+        written = doc.text[node.start_mark.index:node.end_mark.index]
+        doc.replace_span(node.start_mark.index, node.end_mark.index, written.replace(old, new, 1))
+        self.out.notes.append(f"{doc.path.name}: component {old} -> {new}")
+
+    def write_arguments(self, doc: Doc, item: yaml.MappingNode, extra: dict) -> None:
+        """The arguments that keep the picture where a component is replaced by another with other defaults (D-0211, D-0254): written, never left to a default."""
+        params = find(item, "params")
+        pad = " " * item.start_mark.column
+        if params is None:
+            doc.insert_after_line(doc.last_line(item), [f"{pad}params: {json.dumps(extra, ensure_ascii=False)}"])
+        elif isinstance(params[1], yaml.MappingNode) and not params[1].value:
+            first, last = doc.pair_lines(*params)
+            doc.replace_lines(first, last, [f"{pad}params: {json.dumps(extra, ensure_ascii=False)}"])
+        elif isinstance(params[1], yaml.MappingNode) and not params[1].flow_style:
+            have = {k.value for k, _ in params[1].value}
+            ppad = " " * params[1].start_mark.column
+            new = [f"{ppad}{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in extra.items() if k not in have]
+            if new:
+                doc.insert_after_line(doc.last_line(params[1]), new)
+        else:
+            raise NotPlaced("a layer writes its params in a form this tool does not extend")
+
+    # -- repeats
+    def find_repeats(self) -> None:
+        names = list(self.tables)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                ta, tb = self.tables[a], self.tables[b]
+                if ta.section == "joins" and tb.section == "joins":
+                    ia, ib = find(ta.node, "ingredients"), find(tb.node, "ingredients")
+                    if ia and ib and plain(ia[1]) == plain(ib[1]) and self.new_table(a) != self.new_table(b) or (ia and ib and plain(ia[1]) == plain(ib[1]) and a not in self.merge_into):
+                        self.out.repeats.append(f"joins {a} and {b} read the same tables ({[x['dataset_id'] for x in plain(ia[1])]})"
+                                                + (" and are merged by the mapping" if self.new_table(a) == self.new_table(b) and a != self.new_table(a) else " and stay two tables"))
+        steps_of: List[Tuple[str, int, Any]] = []
+        for place in self.places.values():
+            if "plot" in place.take and not place.same_as:
+                plot = place.take["plot"]
+                chosen = place.take.get("steps") or range(1, self.plots[plot].tier3.count + 1)
+                for i in chosen:
+                    steps_of.append((place.id, i, self.old_steps(plot)[i - 1]))
+        for i, (pa, ia, sa) in enumerate(steps_of):
+            for pb, ib, sb in steps_of[i + 1:]:
+                if pa != pb and sa == sb and self.places[pa].table == self.places[pb].table:
+                    self.out.repeats.append(f"step {ia} of {pa} and step {ib} of {pb} are the same step, written twice (D-1428)")
+
+
+def include_text(doc: Doc, tier: OldTier) -> str:
+    """The include path as the file wrote it (with its quotes)."""
+    return doc.text[tier.value.start_mark.index:tier.value.end_mark.index]
+
+
+def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optional[Dict[str, str]] = None,
+                   replacements: Optional[Dict[str, dict]] = None) -> Outcome:
+    """Migrate one recipe file and the fragments it includes; nothing is written here: `Outcome.files` holds the new text of every file that changes.
+
+    `mapping` is the entry of this recipe in the reviewed mapping file (or None); `old_components` is the table old name -> new name of the plot components
+    (the registry's); `replacements` maps an old component name to the arguments to write where it is replaced by a component with other defaults.
+    """
+    out = Outcome()
+    try:
+        recipe = Recipe(Path(path))
+        Migration(recipe, mapping, old_components or {}, replacements or {}, out).run()
+        out.files = {p: doc.result() for p, doc in recipe.docs.items() if doc.edits}
+        out.files = {p: t for p, t in out.files.items() if t != recipe.docs[p].text}
+    except NotPlaced as refusal:
+        out.files = {}
+        out.refused = str(refusal)
+    except yaml.YAMLError as exc:
+        out.files = {}
+        out.refused = f"the file cannot be parsed ({str(exc).splitlines()[0][:80]})"
+    return out
