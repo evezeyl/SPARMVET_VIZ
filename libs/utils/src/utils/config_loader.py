@@ -1,7 +1,7 @@
 # @deps
-# provides: class:ConfigManager, func:_normalise_yaml_boolean_keys
+# provides: class:ConfigManager, func:_normalise_yaml_boolean_keys, func:project_root_of, func:inside_root, func:include_refusal
 # consumes: utils.deployment_error
-# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py
+# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, libs/utils/src/utils/recipe_loader.py, app/src/bootloader.py (_recipe_files)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-041, ADR-078, .claude/rules/rules_data_analysis_recipe_structure.md#7
 # @end_deps
 
@@ -54,6 +54,27 @@ def project_root_of(yaml_path) -> str:
         probe = parent
 
 
+def inside_root(resolved: str, root: str) -> bool:
+    """True when the real path `resolved` is the root or lies under it (both already passed through realpath)."""
+    return resolved == root or resolved.startswith(root + os.sep)
+
+
+def include_refusal(base_dir, name: str, root: str):
+    """The one border rule of an `!include` (check T11), shared by both loaders and the start-up scan of recipe files.
+
+    Returns (the real path of the target, the reason it is refused or None). A link is resolved before the border is judged.
+    Refused: an absolute path, a target outside `root`, and a target inside that exists but is neither a regular file nor a
+    folder (a pipe or a device: reading it could wait forever). A target that does not exist is not refused here."""
+    resolved = os.path.realpath(os.path.join(str(base_dir), name))
+    if os.path.isabs(name):
+        return resolved, "an absolute path"
+    if not inside_root(resolved, root):
+        return resolved, "outside the project"
+    if os.path.exists(resolved) and not os.path.isfile(resolved) and not os.path.isdir(resolved):
+        return resolved, "not a regular file"
+    return resolved, None
+
+
 class ConfigManager:
     def __init__(self, yaml_path, include_root=None, *, require_plot=True):
         """`require_plot=False` is only for BLUEPRINT's preview of a half-built draft (design BLUEPRINT.md section 4): a recipe with no plot yet is read so that its tables can be
@@ -72,12 +93,11 @@ class ConfigManager:
             included_file = loader.construct_scalar(node)
             filename = os.path.join(os.path.dirname(yaml_path), included_file)
 
-            resolved = os.path.realpath(filename)
-            if os.path.isabs(included_file) or not (resolved == include_root or resolved.startswith(include_root + os.sep)):
+            resolved, refusal = include_refusal(os.path.dirname(yaml_path), included_file, include_root)
+            if refusal:
                 _include_errors.append(DeploymentError(
                     component="ConfigManager",
-                    problem=(f"!include target is {'an absolute path' if os.path.isabs(included_file) else 'outside the project'}: "
-                             f"'{included_file}'"),
+                    problem=f"!include target is {refusal}: '{included_file}'",
                     location=f"{yaml_path} — !include {included_file}",
                     fix=(f"Put the fragment inside the project ('{include_root}') and write its path relative to the recipe "
                          f"(check T11)."),

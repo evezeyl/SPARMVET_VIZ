@@ -18,7 +18,7 @@ compares them on every shipped recipe).
 
 # @deps
 # provides: function:load_recipe, function:check_recipe_file, class:RecipeReadCache
-# consumes: libs/utils/src/utils/strict_yaml.py, libs/utils/src/utils/config_loader.py (project_root_of), libs/utils/src/utils/recipe_check.py
+# consumes: libs/utils/src/utils/strict_yaml.py, libs/utils/src/utils/config_loader.py (project_root_of, include_refusal), libs/utils/src/utils/recipe_check.py
 # consumed_by: libs/utils/tests/test_recipe_loader.py, libs/utils/tests/test_recipe_loader_cache.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # doc: .claude/design/recipe_format_spec.md (sections 5.2, 6.1; checks T01, T02, T07, T10, T11, F01)
 # @end_deps
@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import yaml
 
-from utils.config_loader import project_root_of
+from utils.config_loader import include_refusal, project_root_of
 from utils.recipe_check import Problem, Result, check_recipe
 from utils.strict_yaml import DuplicateKeyError, _StrictLoader
 
@@ -120,11 +120,11 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
     def include(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
         name = loader.construct_scalar(node)
         target = os.path.join(base, name)
-        resolved = os.path.realpath(target)
-        if os.path.isabs(name) or not (resolved == root or resolved.startswith(root + os.sep)):
-            what = "an absolute path" if os.path.isabs(name) else "outside the project"
-            problems.append(_problem("T11", f"!include {name}", f"the include target is {what}",
-                                     f"put the fragment inside the project ({root}) and write its path relative to the recipe"))
+        resolved, refusal = include_refusal(base, name, root)
+        if refusal:
+            fix = ("use a regular file" if refusal == "not a regular file"
+                   else f"put the fragment inside the project ({root}) and write its path relative to the recipe")
+            problems.append(_problem("T11", f"!include {name}", f"the include target is {refusal}", fix))
             return {}
         if cache is None:
             return read(name, target, resolved)
