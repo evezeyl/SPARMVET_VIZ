@@ -782,7 +782,7 @@ Your answer (Eve, 2026-12-19): a. Add the exact plotnine components beside them,
 
 ### 278. Example-data paths for a pipeline's work folder (follows 272.3; asked 2026-12-19)
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): no new key. The allowed folders that the deployment config already has (`locations.*`) are used. READING, flagged: a pipeline work folder must then be named by the operator in those existing `locations`; whether the folder of the pipeline data file also counts as allowed is asked as a follow-up.
 
 ## Counts
 
