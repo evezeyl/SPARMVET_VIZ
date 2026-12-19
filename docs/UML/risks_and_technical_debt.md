@@ -42,7 +42,6 @@ Still open:
 | Risk | Where | Task |
 |---|---|---|
 | IRIDA and Galaxy are not working integrations: `fetch_data` raises `NotImplementedError` / never run there | `libs/connector/src/connector/irida.py`, `galaxy.py` | tracked, not scheduled |
-| `GalleryViewer.submission_modal_ui()` was removed on 2026-11-18 (merge `4896670e`); `SubmissionExporter` (`app/modules/exporter.py`) was removed on 2026-11-14; still present and untouched: `GalleryManager.submit_example` | `libs/viz_gallery/src/viz_gallery/gallery_manager.py` | F-18, form removed |
 
 **Resolved 2026-11-07:** F-18's premise (the app never imports `viz_gallery`, so gallery logic
 might be duplicated) checked and found not to be a duplication — `viz_gallery.GalleryManager`
