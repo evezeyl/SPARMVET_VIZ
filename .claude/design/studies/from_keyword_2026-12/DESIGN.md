@@ -541,12 +541,12 @@ joins:
         - {action: polars_join, right_ingredient: additional_information, 'on': [...], how: left, validate: m:1, maintain_order: left_right}
         - {action: polars_select, exprs: [...13 columns...]}
     tier2:
-      isolate_typing:
+      isolates:
         ui_label: Typing per isolate
         why: One row per isolate, for the quality plots.
         from: pairs_with_information                # answer 264: a named T2 names its table (its T1)
         steps: [... the five steps of today's typing_qc tier 2 ...]
-      pair_distances:
+      pairs:
         ui_label: Distances per pair
         from: pairs_with_information
         why: One row per pair, for the distance plot.
@@ -554,15 +554,15 @@ joins:
     tier3:
       isolates_per_missing_category:
         ui_label: Isolates per category of missing alleles
-        from: isolate_typing
+        from: isolates
         steps: [polars_with_columns, polars_group_by, polars_with_columns]
       isolate_percent_typed:
         ui_label: Percent of the scheme typed per isolate
-        from: isolate_typing
+        from: isolates
         steps: [polars_with_columns, polars_with_columns]
       pairs_per_distance_and_missing:
         ui_label: Pairs per distance and missing alleles
-        from: pair_distances
+        from: pairs
         steps: [polars_group_by, polars_with_columns]
 
 analysis_groups:
@@ -1178,7 +1178,7 @@ What the check must learn once the names come from the places and not from the p
    with no `_data` is 5 characters shorter than today's `T3_data_<plot>.tsv` for the same id; this is good for
    Windows (Eve noted it with 257.9).
 3. **A test at the exact limit** (D-1348): a named id at the length that makes the longest path 120 passes, one
-   character more fails, in `app/tests/test_name_budget.py` and `app/tests/test_runtime_paths.py`.
+   character more fails, in `app/tests/test_name_budget.py` and `app/tests/test_runtime_paths.py`. The test must count a named T2 in all three folders (`tables/`, `audit_tables/`, `audit_trial/<12>/`; point 4).
 4. **The risk for the ST22 demo (reasoned, not run):** the demo has 4 characters of room. If a named place id is
    5 or more characters longer than the plot id it replaces, the longest path becomes 121 or more and the
    recipe is refused at the first write (and by the gate on every system). The names proposed for the demo
@@ -1188,11 +1188,11 @@ What the check must learn once the names come from the places and not from the p
    multi-resistance named T3s are 1 character shorter than their plot ids, and the shared named T2
    `samples_one_row` is 12 characters shorter than the longer of the two (`__T2_` and `__T3_` have the same
    length, and the table part of the stored name is the same). The report does not say which pair of the demo
-   gives the 116, so which of them matters is not verified: each must be measured, not assumed.
+   gives the 116, so which of them matters is not verified: each must be measured, not assumed. **Correction (2026-12-19):** the statement that an id as long as the plot id it replaces is safe holds for a named T3 only. A named T2 is stored in three folders: `tables/`, `audit_tables/` and `audit_trial/<12>/` (the last is the longest, 21 characters deeper); a named T3 only in `tables/`. Measured by the data scientist agent (script `tmpAI/panel/scientist/measure_names.py`, page `PLACE_NAMES.md`): room for a T2 id in `1_test_data_ST22_dummy`: 15 characters in PlasmidFinder_with_metadata, 19 in ResFinder_with_metadata, 22 in QA_aggregated_no_key, 25 in QA_fanout_exhibit. If the D-1522 merge of `cgmlst_hamming` is reverted, the table id `pairs` and the T2 id `pairs` clash in the one name space (D-1463), so S4 then needs another T2 id.
 5. **The one name space (D-1463)** means the id of a named place can also collide, after capitals and Unicode
    form, with a table or join id; N02 covers it, and the stored name `<recipe>@<table>__T2_<id>` is built from
    both, so the budget is measured per (table, place) pair, not per id.
-6. The Gallery and the other shipped recipes stay under the limits if a named id is at most as long as the
+6. The Gallery and the other shipped recipes stay under the limits if a named T3 id is at most as long as the
    plot id it replaces (reasoned by the report; Gallery longest stored name 59 characters, path 83; longest
    export member 37 characters).
 
@@ -1470,7 +1470,7 @@ node is an audit place `PS:<id>` (PROVISIONAL), listed like a named place.
 ### 11.1 Plots that hold a tier 3 today (8 shipped; the scout's "8" is right, the old study's "7" was a miscount)
 
 Read on `dev` (`git grep "tier3:"`): ST22 (`testing/recipes/1_test_data_ST22_dummy/plots/`) 5 files,
-cgmlst_hamming 3.
+cgmlst_hamming 3. The proposed ids and labels of all 20 places are in `PLACE_NAMES.md` in this folder; slice S4 uses them as PROVISIONAL until Eve has fixed them. (The cgmlst T2 ids `isolates` and `pairs` below are the ones D-1522 names; `pairs` is also the id of a group of that recipe, which is a different name space.)
 
 | Recipe | Plot id (file) | Reads today | Steps | Placeholder name of the new place (PROVISIONAL; named T2 or named T3; the data scientist agent proposes the real names and `ui_label`s later, D-1465, Eve fixes them) | the place's own `from:` (a named T2 writes `from: <its table>`, answer 264); the plot then writes `from: <the place id>` |
 |---|---|---|---|---|---|
@@ -1479,9 +1479,9 @@ cgmlst_hamming 3.
 | 1_test_data_ST22_dummy | plasmid_by_country (`plasmid_counts_by_country.yaml`) | PlasmidFinder_with_metadata (T1 only) | 6 | named T2 `plasmids_per_country` | `PlasmidFinder_with_metadata` (its own table, answer 264) |
 | 1_test_data_ST22_dummy | amr_heatmap (`ResFinder_genes_heatmap.yaml`) | ResFinder (has a T2) | 1 (`polars_fill_null`) | named T3 `resfinder_hits_status_filled` | the named T2 of ResFinder |
 | 1_test_data_ST22_dummy | virulence_bar (`VirulenceFinder_counts_bar.yaml`) | ST22_Anchor (has a T2) | 2 (`polars_group_by`, `polars_sort`) | named T3 `virulence_gene_counts` | the named T2 of ST22_Anchor |
-| cgmlst_hamming | missing_alleles_categories | typing_qc (T2) | 3 | named T3 `isolates_per_missing_category` | `isolate_typing` |
-| cgmlst_hamming | pct_typed | typing_qc (T2) | 2 | named T3 `isolate_percent_typed` | `isolate_typing` |
-| cgmlst_hamming | hamming_scatter | pairs (T2) | 2 | named T3 `pairs_per_distance_and_missing` | `pair_distances` |
+| cgmlst_hamming | missing_alleles_categories | typing_qc (T2) | 3 | named T3 `isolates_per_missing_category` | `isolates` |
+| cgmlst_hamming | pct_typed | typing_qc (T2) | 2 | named T3 `isolate_percent_typed` | `isolates` |
+| cgmlst_hamming | hamming_scatter | pairs (T2) | 2 | named T3 `pairs_per_distance_and_missing` | `pairs` |
 
 257.1 (D-1450) and 257.17 (D-1469), counts verified on `dev` a57f927d by a scratch count of the resolved recipes
 (`tier2` present or absent on the read table, the tier-3 steps of each plot; `tmpAI/from_graph/count_places.py`
@@ -1501,7 +1501,7 @@ named T3s.
 The retest, fixtures and Gallery plots hold no tier 3 today and write `from:` only. A plot that shares one named T3 with another plot (D-1466, D-1467) is not in the shipped recipes. Each table that has a T2 today gets
 ONE named T2 with the same steps (ST22: ResFinder, QA_aggregated_no_key, MLST_with_metadata, ST22_Anchor,
 QA_AMR_per_sample, QA_fanout_exhibit, QA_population_zscore; cgmlst: typing_qc, pairs; figshare:
-figshare_triple_join; retest_tier2: Result). Proposed id: the table id with `_prepared` (PROVISIONAL
+figshare_triple_join; retest_tier2: Result). The ids of the places are in `PLACE_NAMES.md` (same folder) and supersede the placeholders here. The shared T2 that keeps one row per sample (`samples_one_row`) takes the first gene hit of each sample, so its gene columns are those of one hit; whether its label says so waits for Eve (OPEN). Earlier proposed id: the table id with `_prepared` (PROVISIONAL
 placeholder; the names of the demo places come from the data scientist agent later, D-1465, and Eve fixes
 them; a name says what the table contains and why it exists, and is measured against the stored-name budget,
 7.6, before it is fixed).
