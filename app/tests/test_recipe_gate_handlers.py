@@ -171,6 +171,29 @@ def test_a_second_replacement_replaces_the_notice_and_is_announced_again():
     assert seen == [("x", "b"), ("b", "c")]
     assert announced == 2
 
+def test_the_same_replacement_found_again_while_the_selector_has_not_moved_is_announced_once():
+    """GATE-NOTICE-TESTS-1: the selector still holds x on two checks in a row; the second check finds the same replacement
+    (equal to the notice) and must not write a second line to the Alerts log."""
+    seen, announced = _ticks([(["b"], "x", "x"), (["b"], "x", "x")])
+    assert seen == [("x", "b"), ("x", "b")]
+    assert announced == 1
+
+
+def test_the_same_replacement_found_again_after_the_selector_showed_the_replacement_is_announced_once():
+    """GATE-NOTICE-TESTS-1: x is dropped, a check sees the selector on b, a later check finds x in the selector again and
+    the same replacement: the notice is unchanged and the Alerts log has one line in total."""
+    seen, announced = _ticks([(["b"], "x", "x"), (["b"], "b", "x"), (["b"], "x", "x")])
+    assert seen == [("x", "b")] * 3
+    assert announced == 1
+
+
+def test_one_check_that_finds_a_new_replacement_announces_and_the_same_one_again_does_not():
+    """The announce flag itself, one call at a time: new notice True, the same notice False."""
+    assert follow_step(["b"], "x", "x", None) == (["b"], "b", ("x", "b"), True)
+    assert follow_step(["b"], "x", "x", ("x", "b")) == (["b"], "b", ("x", "b"), False)
+
+
+
 
 def test_no_notice_without_a_replacement():
     assert _ticks([(["a", "b"], "a", "a"), (["a", "b"], "a", "a")]) == ([None, None], 0)
