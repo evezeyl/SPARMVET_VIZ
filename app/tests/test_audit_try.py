@@ -43,7 +43,7 @@ def row(column="identity", op="lt", value=99.0, dtype="Float64", na="keep"):
 
 # -- where the tried step is written ------------------------------------------------------------------------------
 def test_with_nothing_chosen_the_place_is_the_one_shown(world):
-    assert trial_places("T3:amr_heatmap", [], world.graph, world.lineage) == (("T3:amr_heatmap",), "")
+    assert trial_places("T3:hits_no_hit_labelled", [], world.graph, world.lineage) == (("T3:hits_no_hit_labelled",), "")
     assert trial_places("T1:ResFinder", [], world.graph, world.lineage) == (("T1:ResFinder",), ""), "a TABLE shown is a place a step can be tried at (new in this slice)"
 
 
@@ -57,7 +57,7 @@ def test_a_selection_that_does_not_hold_the_place_shown_is_refused_in_the_words_
 
 
 def test_two_places_on_one_path_the_metadata_and_nothing_shown_are_refused_in_plain_words(world):
-    places, problem = trial_places("T1:ResFinder", ["T1:ResFinder", "T3:amr_heatmap"], world.graph, world.lineage)
+    places, problem = trial_places("T1:ResFinder", ["T1:ResFinder", "T3:hits_no_hit_labelled"], world.graph, world.lineage)
     assert places == () and "lies below" in problem and problem.endswith("Nothing was tried."), "at most one place on a path (D-0553)"
     metadata = world.lineage.metadata_table
     assert metadata
@@ -204,19 +204,19 @@ def test_the_columns_to_drop_are_the_ones_the_chooser_does_not_select_in_the_ord
 
 
 def test_one_decision_for_each_column_written_at_each_place_with_no_reason():
-    nodes = tried_drop_nodes(["identity", "sample_id", "identity"], ["T3:amr_heatmap", "T1:ResFinder"])
-    assert [(n["place"], n["params"]["column"]) for n in nodes] == [("T3:amr_heatmap", "identity"), ("T1:ResFinder", "identity"), ("T3:amr_heatmap", "sample_id"), ("T1:ResFinder", "sample_id")], "a column named twice is one decision"
+    nodes = tried_drop_nodes(["identity", "sample_id", "identity"], ["T3:hits_no_hit_labelled", "T1:ResFinder"])
+    assert [(n["place"], n["params"]["column"]) for n in nodes] == [("T3:hits_no_hit_labelled", "identity"), ("T1:ResFinder", "identity"), ("T3:hits_no_hit_labelled", "sample_id"), ("T1:ResFinder", "sample_id")], "a column named twice is one decision"
     assert nodes[0]["id"] == nodes[1]["id"] and nodes[2]["id"] == nodes[3]["id"] and nodes[0]["id"] != nodes[2]["id"]
     assert all(n["node_type"] == "drop_column" and n["reason"] == "" and "plot_scope" not in n for n in nodes)
 
 
 def test_a_drop_that_does_not_fit_a_place_names_the_place_and_the_columns_and_a_type_difference_is_no_problem(world):
     present = lambda place: [("identity", "Float64"), ("sample_id", "String")]
-    assert drop_fit_problem(["identity"], ["T3:amr_heatmap"], world.lineage, present, name_of(world)) == ""
+    assert drop_fit_problem(["identity"], ["T3:hits_no_hit_labelled"], world.lineage, present, name_of(world)) == ""
     assert drop_fit_problem(["identity"], ["T1:ResFinder"], world.lineage, lambda place: [("identity", "String")], name_of(world)) == "", "a column is dropped whatever it holds"
-    text = drop_fit_problem(["identity", "gone"], ["T1:ResFinder", "T3:amr_heatmap"], world.lineage, present, name_of(world))
+    text = drop_fit_problem(["identity", "gone"], ["T1:ResFinder", "T3:hits_no_hit_labelled"], world.lineage, present, name_of(world))
     assert "does not fit every place" in text and "gone is not in the table there" in text and "Nothing was tried" in text and "identity is not" not in text
-    unknown = drop_fit_problem(["identity"], ["T3:amr_heatmap"], world.lineage, lambda place: None, name_of(world))
+    unknown = drop_fit_problem(["identity"], ["T3:hits_no_hit_labelled"], world.lineage, lambda place: None, name_of(world))
     assert unknown == "" or "not known" in unknown, "without the audited columns the lineage's plan decides"
 
 
@@ -238,7 +238,7 @@ def test_the_columns_a_drop_removes_are_the_engines_count_rows_are_unchanged_and
     model = panel_model(result, drop_condition_lines(["proportion_1"]), name_of(world), KIND_DROP)
     assert model.effects[0] == f"Bracken: Table, T1: the step drops 1 column of {original.width} here (table changed)."
     assert "removes" not in model.effects[0] and "row" not in model.effects[0], "MUTATION Y6: the words of a drop never speak of rows"
-    assert trial.trial_table("Bracken", "T1").collect_schema().names() == [c for c in original.columns if c != "proportion_1"], "the table shown with the trial lacks the column"
+    assert trial.trial_place("T1:Bracken").collect_schema().names() == [c for c in original.columns if c != "proportion_1"], "the table shown with the trial lacks the column"
     trial.discard()
 
 
