@@ -719,6 +719,49 @@ It blocks nothing: the migration uses the proposed names as PROVISIONAL and you 
 
 Your answer (Eve, 2026-12-19): (1) yes, the proposed ids and labels are accepted as PROVISIONAL (she fixes them when she reviews the demo recipes). (2) a: accept short ids now (at most 15 characters in the PlasmidFinder table, 19 in the ResFinder one); the label says the rest. Her remarks: ids could be generated with the label the user-facing name; the real problem is WINDOWS path length, so a GOOD SOLUTION is needed at the refactor. READING, flagged: study then an id that is independent of the stored name (the author writes a readable id, the stored file name is made from a short code of it, the readable id kept inside the file; touches stored names), not decided. (3) a: the label says it: "One row per sample, with the multi-resistance flag (gene columns show the first hit only)".
 
+### 272. Three safety choices after the review of recipes (task RECIPE-SECURITY-REVIEW; asked 2026-12-19; D-1225, D-0064)
+
+The review is done. Main result: a formula of a recipe cannot run code, write a file, reach the network or read the environment (343 tests hold this). The review page stays out of git for now.
+- (1) Text from a recipe, a data file or a gallery note that the app shows on its pages: (a) always shown as plain formatted text, HTML switched off everywhere (recommended: none of the 975 shipped gallery notes uses HTML); (b) the same, except the gallery notes; (c) as today.
+- (2) A recipe that would keep the app busy for a very long time (very large powers, or a recipe file that repeats itself by YAML shortcuts, the `&` and `*` signs): (a) close the gaps in the limits that exist and refuse the YAML shortcuts in a recipe (recommended; agrees with D-0064, no limit on normal large numbers); (b) also add limits of size and time; (c) only say it in the documentation.
+- (3) An example-data list from somebody else may name any file on your computer (D-1225 allows every path); the app copies that file into the session and into every export you send. (a) one plain line for each file outside the folder of the recipe, before Continue (recommended: it informs and does not refuse); (b) a question per file; (c) as today, the path is shown only.
+
+Your answer: ______
+
+### 273. The corrected rule texts (D-1572; task RULES-TEXTS-UP-TO-DATE; asked 2026-12-19)
+
+The page is `tmpAI/reports/rules_texts_for_eve.md`; branch `task/rules-texts-pass1` (de6c8ab4c), checked by a reviewer. Nothing is merged before your yes.
+- (1) May the corrected texts be merged as they stand, or which rows not?
+- (2) The five small questions at the end of the page, each with options and a recommendation: the size rule of `server.py` (a); the folder name `join/` or `assembly/` (wait for the `from:` change); which editor the rules should name; dead lines in `theme.css` (remove); a small test for the unquoted `on` (add).
+
+Your answer: ______
+
+### 274. The difficulty tag: the definition and the table of the 34 examples (task GALLERY-TAXONOMY-2; D-1587; asked 2026-12-19)
+
+The user viewpoint reviewed all 34 examples. The page is `tmpAI/panel/gallery_difficulty/TABLE_FOR_EVE.md` (the definition, one table, four examples where you may think differently). No tag changes before your answer; the change is made in the one Gallery correction pass after the recipe migration.
+- a. The definition and the table as they stand (recommended).
+- b. With changes you name.
+- c. Another definition.
+
+Your answer: ______
+
+### 275. What is "leaving" for a trial in Exploration? (task HOME-TRIAL-IN-EXPLORATION-DESIGN; D-1581, D-1583, D-0311, D-1493; asked 2026-12-19)
+
+A trial in Exploration is lost when you leave (D-1581) and follows you into Audit (D-1583). D-0311 says an exploration filter is cleared when the viewed table changes.
+- a. The trial stays while you look at other plots and tables of the same recipe and session, always marked TRIAL, and ends with Discard, with Add, when you change recipe or session, or close the app (recommended: a trial that acts on the plots is only useful when you can look at several plots with it; the mark keeps it visible). Counter-argument: a forgotten trial can mislead, so the mark must be on every plot and table it reaches. This changes D-0311 for trials.
+- b. It also ends when you go to another user space (Gallery, BLUEPRINT).
+- c. As D-0311 today: it ends as soon as you look at another table.
+
+Your answer: ______
+
+### 276. Keep the result of the four import checks in the session record? (task IMPORT-LEGS-IN-SESSION-EVENT; a consequence of dropping D-0435, D-1579; asked 2026-12-19)
+
+Point 1 of D-0435 also said that the result of the four checks of an import (data, engine, recipe, audit steps) is written in the record of the session. That is built (dev e58ae075). The code stays as it is until you answer.
+- a. Keep it: the session record says what did not match when the bundle was imported (recommended: without it nobody can see later that an imported result did not match its data).
+- b. Remove it: the user sees the result once on the screen and it is not kept.
+
+Your answer: ______
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
