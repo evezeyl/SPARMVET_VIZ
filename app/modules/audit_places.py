@@ -16,7 +16,7 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
 # consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
@@ -182,24 +182,6 @@ def place_line(place: str, raw: Any) -> str:
     held = named_place_index(raw).get(name)
     label = display_names.readable_name(held[2].get("ui_label"), name) if held else display_names.readable_name(None, name)
     return f"{label}: Place, T{tier[1]}"
-
-
-def t3_file_sentence(folder: str, plot_id: str, audited: bool, recipe_steps: bool, reads: str = "T2") -> str:
-    """One plain sentence for a `T3_data_<plot>.tsv` file of the export: which table it is (D-1269: a file is written for EVERY plot). A plot is drawn from this table, so it is part of the Result; a recipe's own
-    tier-3 steps are never called audit steps (PROVISIONAL words). `audited`: an audit step reaches the plot; `recipe_steps`: the recipe writes tier-3 steps of its own for the plot; `reads`: for a plot with no step of
-    its own, the tier of the table it reads ("T1" or "T2")."""
-    path = f"{folder}/T3_data_{plot_id}.tsv"
-    if audited and recipe_steps:
-        what = "the table of this plot after its own steps of the recipe and after the audit steps"
-    elif audited:
-        what = "the table of this plot after the audit steps (the recipe writes no tier-3 step of its own for this plot)"
-    elif recipe_steps:
-        what = "the table of this plot after its own steps of the recipe (no audit step reaches this plot; this is the Result, not audited content)"
-    elif reads == "T1":
-        what = f"the table this plot reads, unchanged: the raw table (T1, {folder}/T1_data.tsv), because the recipe has no tier-2 step for it; no tier-3 step and no audit step reaches this plot"
-    else:
-        what = f"the table this plot reads, unchanged: the Result (T2, {folder}/T2_data.tsv); no tier-3 step and no audit step reaches this plot"
-    return f"{path}: {what}."
 
 
 def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[str, Any]]:
