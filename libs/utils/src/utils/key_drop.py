@@ -117,7 +117,7 @@ class DropGate:
         if found:
             return key_drop_sentence(found)
         unsure = [(f, self._index.drop_consequences(place, f.column) if self._index is not None else [], self.ways_out(place, f.column)) for f in every if f.uncertain]
-        return key_drop_unfollowed_sentence(unsure) if unsure else None
+        return key_drop_unfollowed_sentence(unsure, self._scope_clause([n for _, _, w in unsure for n, _ in w])) if unsure else None
 
     def later_use_problem(self, place: str, columns: Any) -> Optional[str]:
         """D-0782 point b (built for NEW audit steps, at Try): None, or the plain sentence that says why the drop is refused because a LATER step or a plot reads the column: a step the walk reads
@@ -184,7 +184,22 @@ class DropGate:
             shown = ", ".join(f"the place {self._node_name(p)}" + (f" (the column is called {n!r} there)" if n != facts.column else "") for p, n in ways[:3])
             more = f" and {len(ways) - 3} more" if len(ways) > 3 else ""
             advice.append(f"for {facts.column!r} write the drop at the last place before a plot instead, for example {shown}{more}")
-        return f" Suggestion: {'; '.join(advice)}. {SCOPE_CLAUSE}" if advice else ""
+        return f" Suggestion: {'; '.join(advice)}. {self._scope_clause([n for f in unsure for n, _ in self.ways_out(place, f.column)])}" if advice else ""
+
+    def _scope_clause(self, nodes: Sequence[str]) -> str:
+        """What a drop written at `nodes` really removes the column from. A place read by ONE plot: that plot only (`SCOPE_CLAUSE`). A named place read by several plots: every plot that reads it, named
+        (the drop is written once there and all of them see it); the column stays in the tables and plots that do not read it. The plots are asked of the graph, never assumed."""
+        readers: List[str] = []
+        for node in dict.fromkeys(nodes):
+            if self.graph is None or not self.graph.has_node(str(node)):
+                continue
+            of_node = list(self.graph.plots_reading(str(node)))
+            if len(of_node) >= 2:                                   # a place read by several plots: the "for that plot only" sentence would be false for it
+                readers += [p for p in of_node if p not in readers]
+        if not readers:
+            return SCOPE_CLAUSE
+        names = _listed([self._node_name(p if str(p).startswith("P:") else f"P:{p}") for p in readers], limit=4)
+        return f"A drop written there removes the column for every plot that reads that place ({names}), not for one plot only; the column stays in the tables and plots that do not read it."
 
     def _node_name(self, node: str) -> str:
         """The name the user sees for a node id (`T1:ResFinder`, `T3:amr_heatmap`): the recipe's own label, without the tier tag."""
@@ -317,7 +332,7 @@ def _way_out_sentence(column: str, ways: Sequence[Tuple[str, str]]) -> str:
 SCOPE_CLAUSE = "A drop written there removes the column for that plot only; the column stays in the other tables and plots."
 
 
-def key_drop_unfollowed_sentence(found: Sequence[Tuple[DropFacts, Sequence[Consequence], Sequence[Tuple[str, str]]]]) -> str:
+def key_drop_unfollowed_sentence(found: Sequence[Tuple[DropFacts, Sequence[Consequence], Sequence[Tuple[str, str]]]], scope_clause: str = SCOPE_CLAUSE) -> str:
     """Two short sentences for a drop the app cannot follow to the end (D-0460: the drop is not written; the line is red and cannot be ticked): the column and the place, the step where
     the app loses it and why, what the walk reads downstream, that the app cannot YET follow it (the capital word, D-0454); then "Suggestion:" with only what the app can prove
     (`DropGate.ways_out`: a plot's own table) and, when one is offered, that the drop there removes the column for that plot only (D-0450). No promise about the build. PROVISIONAL: the
@@ -329,7 +344,7 @@ def key_drop_unfollowed_sentence(found: Sequence[Tuple[DropFacts, Sequence[Conse
         details.append(text + ("; " + "; ".join(read) if read else ""))
     named = " and ".join(f"the column {f.column!r} at {f.place}" for f, _, _ in found)
     advice = "; ".join(_way_out_sentence(f.column, ways) for f, _, ways in found)
-    scope = " " + SCOPE_CLAUSE if any(ways for _, _, ways in found) else ""
+    scope = " " + scope_clause if any(ways for _, _, ways in found) else ""
     return f"The app cannot YET follow {named} to the end ({'; '.join(details)}), so the drop is not written. Suggestion: {advice}.{scope}"
 
 

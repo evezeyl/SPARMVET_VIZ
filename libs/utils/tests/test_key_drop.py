@@ -291,3 +291,16 @@ def test_a_column_nothing_later_reads_is_not_refused_here_and_a_key_or_an_unfoll
     assert gate.later_use_problem("T1:A", ["sample_id"]) is None and gate.problem("T1:A", ["sample_id"]), "a key that a join reads has its own sentence (`problem`, asked first); this rule does not repeat it"
     assert "step 1 of T2:A_t2" not in (gate.problem("T1:A", ["year"]) or ""), "`problem` itself does not refuse a later use: a step already written is never judged again (D-0371)"
     assert key_drop.DropGate(recipe).later_use_problem("T1:A", ["country"]) is None
+
+
+def test_the_scope_sentence_names_the_plots_when_a_place_is_read_by_several_plots():
+    """The old sentence "for that plot only" is false for a named place that several plots read: the drop there removes the column for all of them. The plots come from the graph (never assumed).
+    MUTATION: `_scope_clause` returns SCOPE_CLAUSE always -> the second assert fails."""
+    from app.tests.from_s5_recipes import raw
+    gate = key_drop.DropGate(raw())
+    one = gate._scope_clause(["T3:t3b"])                  # read by p_b only
+    assert one == key_drop.SCOPE_CLAUSE
+    several = gate._scope_clause(["T3:t3a"])              # read by p_3 and p_3b
+    assert several != key_drop.SCOPE_CLAUSE and "Plot three and Plot three, second" in several and "that plot only" not in several
+    assert gate._scope_clause([]) == key_drop.SCOPE_CLAUSE and gate._scope_clause(["T3:gone"]) == key_drop.SCOPE_CLAUSE
+    assert key_drop.DropGate({})._scope_clause(["T3:t3a"]) == key_drop.SCOPE_CLAUSE
