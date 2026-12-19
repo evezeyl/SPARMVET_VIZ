@@ -163,7 +163,7 @@ def test_a_quarto_render_that_fails_is_told_and_the_source_stays_in_the_bundle(t
 
 
 def test_a_quarto_that_is_not_installed_is_told_with_its_own_words(tmp_path, monkeypatch):
-    import subprocess
+    from app.handlers import export_handlers
 
     def missing(args, *a, **k):
         raise FileNotFoundError(2, "No such file or directory: 'quarto'")
@@ -171,7 +171,7 @@ def test_a_quarto_that_is_not_installed_is_told_with_its_own_words(tmp_path, mon
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     notes = []
     function = _download_function(world, view, notes, monkeypatch)
-    monkeypatch.setattr(subprocess, "run", missing)
+    monkeypatch.setattr(export_handlers, "run_group", missing)
     _run(function)
     warnings = [m for m in _texts(notes, "warning") if "Quarto" in m]
     assert len(warnings) == 1 and "quarto" in warnings[0].lower() and "install" in warnings[0].lower(), notes

@@ -89,9 +89,8 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
     monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
     monkeypatch.setattr(reactive, "effect", lambda fn=None, **k: fn if fn is not None else (lambda f: f))   # the priority effects
     monkeypatch.setattr(ui, "notification_show", lambda message, **kw: notes.append((kw.get("type"), str(message))))
-    real_run = subprocess.run
-    monkeypatch.setattr(subprocess, "run", lambda args, *a, **k: subprocess.CompletedProcess(args, 1, "", "no render in this test")
-                        if args and args[0] == "quarto" else real_run(args, *a, **k))
+    from app.handlers import export_handlers
+    monkeypatch.setattr(export_handlers, "run_group", lambda args, *a, **k: subprocess.CompletedProcess(args, 1, "", "no render in this test"))
     cfg = load_data_analysis_recipe(world.data_analysis_recipes_dir / f"{recipe_id}.yaml").config
     if info is not None:
         cfg.raw_config["info"] = info
