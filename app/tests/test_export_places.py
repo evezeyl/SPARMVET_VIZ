@@ -274,6 +274,22 @@ def test_a_step_for_one_plot_of_a_shared_named_t3_makes_the_node_and_the_export_
     assert sha(members["T/T3_t3a.tsv"]) == ep.sha256_of_text(other), "the plot beside it is unchanged"
 
 
+def test_the_results_of_the_report_list_the_place_the_audit_made_for_one_plot(world):
+    """The place "steps for this plot" has one file, the audited one; the Results list of the report names it, its plot, and where it comes from (it was missing)."""
+    from utils.audit_copy import add_step_for_plot
+    audit = start_audit(world.loaded.raw, "abcd1234")
+    add_step_for_plot(audit, "p_3", DROP_ID1, "why")
+    audit_loaded = loaded_from_resolved(world.loaded, audit.recipe, None)
+    reader = ep.PlaceReader(world.orch, "w", world.anchors, world.keys, None, audit_loaded=audit_loaded, audit_dir=world.root / "audit",
+                            audit_keys=world.orch.compute_data_analysis_recipe_keys("w", loaded=audit_loaded))
+    audit_graph = build_graph(audit.recipe)
+    _members, written = write(world, reader, audit_graph)
+    index = ep.ExportIndex(world.graph, written, folder_of, audit_graph)
+    text = "\n".join(ep.report_table_result_lines(index))
+    assert "PS_audit_for_p_3_audited.tsv" in text and "Read by: p_3*" in text and "was made by the audit for the plot 'p_3'" in text
+    assert "p_3b" not in text.split("PS_audit_for_p_3_audited.tsv")[1], "the plot beside it does not read the place"
+
+
 # -- the report lines: every name and label goes through the text functions ---------------------------------------------------------------------------------------------
 def test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions(world):
     """`report_plot_data_lines`, `report_table_result_lines` and `report_technical_pointer_lines` take the escaping function and the code-span function of the report. Here they

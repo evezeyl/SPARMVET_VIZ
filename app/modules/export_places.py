@@ -387,12 +387,23 @@ def report_plot_data_lines(index: ExportIndex, plot_id: str, esc: Callable[[str]
 
 
 def report_table_result_lines(index: ExportIndex, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`") -> List[str]:
-    """The table results of `# Results` (D-1503): every named T3 that has a file, and every table no plot reads, each with its label, file name, size, why and the plots that read it.
+    """The table results of `# Results` (D-1503): every named T3 that has a file, every place the audit made for one plot (its one file is the audited one), and every table no plot reads, each with its label, file name, size, why and the plots that read it.
     Empty when there is none."""
     lines: List[str] = []
     read_tables = {plot_table_of(index.graph, p) for p in index.graph.plots()}
     for w in index.written:
         place = w.place
+        if place.kind == "PS" and w.audited:
+            # the place the audit made for one plot: it has no original table, only the one with the audit steps, so its one file is the audited one (D-1612)
+            graph = index.audit_graph if index.audit_graph is not None else index.graph
+            readers = graph.plots_reading(place.node) if graph.has_node(place.node) else []
+            lines += [f"### {esc(place.ui_label)}", "", f"*Table file (with the audit steps): {code(w.member)}, {_size(w)}*  "]
+            made = made_from_sentence(index, place, esc)
+            if made:
+                lines.append(f"*{made}*  ")
+            lines.append(f"*Read by: {', '.join(esc(p) for p in readers) if readers else 'no plot'}*  ")
+            lines.append("")
+            continue
         if w.audited or not (place.kind == "T3" or (place.kind == "T1" and place.table not in read_tables)):
             continue
         readers = index.plots_reading_file(place.node)
