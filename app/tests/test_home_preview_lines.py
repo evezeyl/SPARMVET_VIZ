@@ -42,6 +42,9 @@ def world(tmp_path):
     return w
 
 
+STEPS_AT = "T1:T"      # the audit steps are written at the tier 1 of the table T, the table the plot p_table reads
+
+
 def chooser_key(home: Home) -> str:
     """The key the column chooser emits with itself (the table it was built for), read from the rendered chooser."""
     with reactive.isolate():
@@ -132,7 +135,7 @@ def test_audit_t3_says_the_columns_are_not_dropped(world, monkeypatch):
 def test_a_column_dropped_by_an_audit_step_is_not_counted_as_hidden(world, monkeypatch):
     nodes = filter_nodes([], drops=["group"])
     home = choose(Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab="subtab_p_table",
-                       home_state=audit_state("p_table", nodes)), ["sample_id", "score", MARKER])
+                       home_state=audit_state("p_table", nodes, place=STEPS_AT)), ["sample_id", "score", MARKER])
     text = badge_text(home)
     assert "hidden" not in text and "not dropped" not in text
 
@@ -140,7 +143,7 @@ def test_a_column_dropped_by_an_audit_step_is_not_counted_as_hidden(world, monke
 def test_an_audit_step_that_cannot_run_gives_no_count_and_no_second_error(world, monkeypatch):
     nodes = filter_nodes([{"column": "no_such_column", "op": "ge", "value": 1, "dtype": "Int64", "na": "remove"}])
     home = Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab="subtab_p_table",
-                home_state=audit_state("p_table", nodes))
+                home_state=audit_state("p_table", nodes, place=STEPS_AT))
     text = badge_text(home)
     assert "rows" not in text and "Error" not in text      # the table's place says why; the badge stays quiet
     assert not home.notes                                  # and the badge raised no notification of its own
@@ -187,7 +190,7 @@ def test_no_key_at_all_gives_no_hidden_sentence(world, monkeypatch):
 
 
 def test_the_key_names_the_view_so_that_a_switch_of_table_changes_it(world, monkeypatch):
-    keys = {v: chooser_key(Home(world, monkeypatch, view=v, subtab="subtab_p_table")) for v in ("T1", "T2", "T3")}
+    keys = {v: chooser_key(Home(world, monkeypatch, view=v, subtab="subtab_p_join")) for v in ("T1", "T2:j_t2", "T3")}
     assert len(set(keys.values())) == 3
 
 
@@ -202,7 +205,7 @@ def test_audit_t3_counts_the_audited_table(world, monkeypatch):
     expected = sum(1 for i in range(ROWS) if 1 + i % 4 >= 4)
     assert 0 < expected < ROWS
     home = Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab="subtab_p_table",
-                home_state=audit_state("p_table", applied))
+                home_state=audit_state("p_table", applied, place=STEPS_AT))
     text = badge_text(home)
     assert f"{expected} rows" in text and f"of {ROWS} rows" not in text
 
@@ -247,7 +250,7 @@ def test_the_grid_and_the_badge_read_the_same_table_with_an_exploration_filter(w
 def test_the_grid_and_the_badge_read_the_same_table_with_an_applied_audit_step(world, monkeypatch):
     applied = filter_nodes([{"column": "score", "op": "ge", "value": 4, "dtype": "Int64", "na": "remove"}])
     home = Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab="subtab_p_table", inputs={"preview_all_rows": True},
-                home_state=audit_state("p_table", applied))
+                home_state=audit_state("p_table", applied, place=STEPS_AT))
     grid = _grid_height(home)
     assert 0 < grid < ROWS
     assert _badge_count(home) == grid
