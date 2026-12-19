@@ -25,7 +25,7 @@ data_schemas:
       ci_high: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -38,11 +38,11 @@ analysis_groups:
           Drawn with geom_pointrange; x is species, y is mean_mic, ymin is ci_low, ymax is ci_high, color is species.
         taxonomy: {family: Comparison, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: uncertainty,
           sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: species, y: mean_mic, ymin: ci_low, ymax: ci_high, color: species}
         layers:
-          - {name: geom_pointrange, params: {size: 1.0}}
-          - name: labs
+          - {name: plotnine_geom_pointrange, params: {size: 1.0}}
+          - name: plotnine_labs
             params:
               title: Mean log2 MIC with 95% confidence interval by species
               x: Species

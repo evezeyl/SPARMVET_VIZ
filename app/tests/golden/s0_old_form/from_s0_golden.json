@@ -1,0 +1,1539 @@
+{
+ "gallery": {
+  "area_simple": {
+   "columns": [
+    "year:Int64",
+    "cumulative_resistant:Int64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "e36e6c7f298e5b91005c9b387417bd654e5bc3f294dade17cf765d9dcd1e4bfd",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "e36e6c7f298e5b91005c9b387417bd654e5bc3f294dade17cf765d9dcd1e4bfd",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "area_simple",
+   "rows": 7,
+   "same_as_committed": true,
+   "sha256": "3ca606e5e85f76b1189bb8c0bf5159510076ba9c91de54b4ff9cbcaee937cf16",
+   "table": "example"
+  },
+  "bar_grouped": {
+   "columns": [
+    "species:String",
+    "drug_class:String",
+    "resistance_rate:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "3005965cd90f1f0318c0b58ec4d23f4234e2db56f60002b513a80b9ffec5f4fe",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "3005965cd90f1f0318c0b58ec4d23f4234e2db56f60002b513a80b9ffec5f4fe",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "bar_grouped",
+   "rows": 15,
+   "same_as_committed": true,
+   "sha256": "dcfd1aa0c4f1826db0d57a82f7e466ad557420fa5a928472fd5d1795d4bf92cd",
+   "table": "example"
+  },
+  "bar_horizontal": {
+   "columns": [
+    "amr_class:Categorical",
+    "mean_resistance:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "8cd83a8634f40195b033aca9d0c6de3fa6fa1ac570b527004496dd0a0fe97f72",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "8cd83a8634f40195b033aca9d0c6de3fa6fa1ac570b527004496dd0a0fe97f72",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "bar_horizontal",
+   "rows": 5,
+   "same_as_committed": true,
+   "sha256": "f9f187ec0ac71a37179ac39ceb898a68d624b66fcdcd0214df350460f0808e8c",
+   "table": "example"
+  },
+  "bar_simple": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "amr_class:String",
+    "value:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "380a82d2dd9b1d9e0eae97f30bfe579dae6d768075676450d4e5ef92fd499b54",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "380a82d2dd9b1d9e0eae97f30bfe579dae6d768075676450d4e5ef92fd499b54",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "bar_simple",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "8dbdd05279919ec3348fd748714815a66d5eb7864c85a2b87206db76dbf670ff",
+   "table": "example"
+  },
+  "beeswarm_sina": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "fd075eb3d810a848d8ed146710817341a3c65d276d80a215a687d01f72c18184",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "fd075eb3d810a848d8ed146710817341a3c65d276d80a215a687d01f72c18184",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "beeswarm_sina",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "8bf55d0f60dd45e4369c420bafe1d950ddbeb95ff4345280daf44412ea1d1fd9",
+   "table": "example"
+  },
+  "boxplot_faceted": {
+   "columns": [
+    "id:String",
+    "amr_class:String",
+    "mic_value:Float64",
+    "species:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "1c24aa537bbc65b303489fdd1a30aca9166fdac96bb35ebf6518d7d449f2d929",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "1c24aa537bbc65b303489fdd1a30aca9166fdac96bb35ebf6518d7d449f2d929",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "boxplot_faceted",
+   "rows": 320,
+   "same_as_committed": true,
+   "sha256": "f4b9dcc96752a46e1aaca58768ff430764b86cc917fc6249d131203deca13e6d",
+   "table": "example"
+  },
+  "boxplot_simple": {
+   "columns": [
+    "id:String",
+    "amr_class:String",
+    "mic_value:Float64",
+    "species:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "9623b51ddf57e69958466e56f0368b762e7a77a2b48e3b512382f3aab1204a1e",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "9623b51ddf57e69958466e56f0368b762e7a77a2b48e3b512382f3aab1204a1e",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "boxplot_simple",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "8966a7600b749d9e0852181450006d9dbc6d3631f2327bfa84f0b63840ca66af",
+   "table": "example"
+  },
+  "bubble": {
+   "columns": [
+    "species:String",
+    "sample_size:Int64",
+    "mean_resistance:Float64",
+    "pct_resistant:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "ce832ec3d1c106c52ac143b0513f16b3a8f737afc7d1ba8be07873a7cff26540",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "ce832ec3d1c106c52ac143b0513f16b3a8f737afc7d1ba8be07873a7cff26540",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "bubble",
+   "rows": 5,
+   "same_as_committed": true,
+   "sha256": "b4fda747fd04fb78ca2ef91c457f84ea656aa5d33adfcf166989e415df59eb29",
+   "table": "example"
+  },
+  "connected_scatter": {
+   "columns": [
+    "drug_class:String",
+    "year:Int64",
+    "resistance_rate:Float64",
+    "consumption_ddd:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "0a9ddf3878ea382e9515142b082414397c92988731dee3ab61ffbadc396d6227",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "0a9ddf3878ea382e9515142b082414397c92988731dee3ab61ffbadc396d6227",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "connected_scatter",
+   "rows": 16,
+   "same_as_committed": true,
+   "sha256": "fa1bbda7127859852c31a087aee873a2beda293cbd947087fe7ebcd6f2bb3c2b",
+   "table": "example"
+  },
+  "density_2d_bin": {
+   "columns": [
+    "log_mic_drug_a:Float64",
+    "log_mic_drug_b:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "f5846b80cf709d1a2e0bfdd19fb8cf8cb4f88dec6ea0f391aa09f1cb77b94bdd",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "f5846b80cf709d1a2e0bfdd19fb8cf8cb4f88dec6ea0f391aa09f1cb77b94bdd",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "density_2d_bin",
+   "rows": 60,
+   "same_as_committed": true,
+   "sha256": "c3d4a4dd17b42ddda423a20e13bda7fa9879a088d97cf9a786953a6e8f28ee99",
+   "table": "example"
+  },
+  "density_simple": {
+   "columns": [
+    "id:String",
+    "growth_index:Float64",
+    "species:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "9e52c8d3ef26af110b069af74660437ed8deb5f17cc139d52fa20cc626c261d3",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "9e52c8d3ef26af110b069af74660437ed8deb5f17cc139d52fa20cc626c261d3",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "density_simple",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "a99a5a84713c148cb2e218feacaecafd5d2405211bafd33c47ee7a179c70946f",
+   "table": "example"
+  },
+  "dumbbell": {
+   "columns": [
+    "species:String",
+    "year_label:String",
+    "resistance_rate:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "a777ce11fb6573930c224c0e4b48271721f5d44c64fa98e8c7b634d807768d6d",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "a777ce11fb6573930c224c0e4b48271721f5d44c64fa98e8c7b634d807768d6d",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "dumbbell",
+   "rows": 12,
+   "same_as_committed": true,
+   "sha256": "e6a100bdfca9b53e029050ef78199a9c49c056e10d7b1e3e5430de66f363532a",
+   "table": "example"
+  },
+  "ecdf": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64",
+    "log2_mic:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "485a87d827e153f268dfed5943a0b3508a625a105cc12cf46b4983016a0bf060",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "485a87d827e153f268dfed5943a0b3508a625a105cc12cf46b4983016a0bf060",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "ecdf",
+   "rows": 30,
+   "same_as_committed": true,
+   "sha256": "54937c6dbe64a516af007c917b10cbe454fe824ce155660a62dc1b2bfeefcf69",
+   "table": "example"
+  },
+  "error_bar": {
+   "columns": [
+    "species:String",
+    "mean_mic:Float64",
+    "ci_low:Float64",
+    "ci_high:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "6b129300054eb2ebbc47a2a220196a77f0221ec50546a6753632677faa7f51f3",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "6b129300054eb2ebbc47a2a220196a77f0221ec50546a6753632677faa7f51f3",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "error_bar",
+   "rows": 8,
+   "same_as_committed": true,
+   "sha256": "1bfaa58778fe5944db31f33505421c080b294817231f972f0c4f864ca5031664",
+   "table": "example"
+  },
+  "freqpoly": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64",
+    "log2_mic:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "81b5ee74a4925900db7a2a38e0fba1d707fbd4106c2235dc1d319ce2988878ae",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "81b5ee74a4925900db7a2a38e0fba1d707fbd4106c2235dc1d319ce2988878ae",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "freqpoly",
+   "rows": 45,
+   "same_as_committed": true,
+   "sha256": "e0d3a13d4c3faef285520b7e6e77afe9caacaa548324d9c47fd3e5151e562556",
+   "table": "example"
+  },
+  "heatmap_correlation": {
+   "columns": [
+    "id:String",
+    "var1:String",
+    "var2:String",
+    "correlation:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "198179cb20a50683e4e528961ae1330c0d041017f59b7ae4e07f9f282453f7b3",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "198179cb20a50683e4e528961ae1330c0d041017f59b7ae4e07f9f282453f7b3",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "heatmap_correlation",
+   "rows": 16,
+   "same_as_committed": true,
+   "sha256": "25b6f6b20a30968d982f1364701277c6c948a985ad815cf20222defe29034015",
+   "table": "example"
+  },
+  "histogram_simple": {
+   "columns": [
+    "id:String",
+    "mic_value:Float64",
+    "amr_class:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "b5d9c35e5cfdfa4b6a3353768b0b7f538111c8ca586450657699db4d43acd61c",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "b5d9c35e5cfdfa4b6a3353768b0b7f538111c8ca586450657699db4d43acd61c",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "histogram_simple",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "59414c6ec333f0ffbdff291a243443d2f252c388280524a29a8bdfbb697b3298",
+   "table": "example"
+  },
+  "jitter_strip": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "resistance_pct:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "9578edfafe450b64af55fa9e991eb8125144007703cae407c415677d7d3c7519",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "9578edfafe450b64af55fa9e991eb8125144007703cae407c415677d7d3c7519",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "jitter_strip",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "73bec683dd01c3eb32decafb85c642476ac59eb10aff0b6565db5eadaefc8f19",
+   "table": "example"
+  },
+  "line_grouped": {
+   "columns": [
+    "year:Int64",
+    "species:String",
+    "mean_resistance:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "f82ef0a614d47c34c7c094aa6526a5cabce5eb3767cc7a7d94fff3b3b6ba6b45",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "f82ef0a614d47c34c7c094aa6526a5cabce5eb3767cc7a7d94fff3b3b6ba6b45",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "line_grouped",
+   "rows": 35,
+   "same_as_committed": true,
+   "sha256": "f413336f8a9bf26e790096fb06621343831f3a124bf4d3c2037ef393729b3005",
+   "table": "example"
+  },
+  "line_simple": {
+   "columns": [
+    "year:Int64",
+    "mean_resistance:Float64",
+    "n_isolates:Int64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "48e414537f3e122dc4bbd19515c6fcf0064d64bd49334fe63e51233a5821dad7",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "48e414537f3e122dc4bbd19515c6fcf0064d64bd49334fe63e51233a5821dad7",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "line_simple",
+   "rows": 7,
+   "same_as_committed": true,
+   "sha256": "95286bbab01854f5e6c77e42400940ea626614c703b3e4674aad29f38d771703",
+   "table": "example"
+  },
+  "lollipop_advanced": {
+   "columns": [
+    "id:String",
+    "species:Categorical",
+    "avg_growth:Float64",
+    "y_zero:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "b67307b243dc66fae27b29d86480cea8d4fab1f6255f3a9e18bd0581e0f6ed38",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "b67307b243dc66fae27b29d86480cea8d4fab1f6255f3a9e18bd0581e0f6ed38",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "lollipop_advanced",
+   "rows": 4,
+   "same_as_committed": true,
+   "sha256": "c17baed7d5fb013a467db6382129128e877c94c7bd7d09828e12e528b337a522",
+   "table": "example"
+  },
+  "point_faceted": {
+   "columns": [
+    "id:String",
+    "date:Date",
+    "growth_index:Float64",
+    "species:String",
+    "amr_class:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "90e7e036c0818fb9f645c83c7a3c409bb5b7da00c78029b73d856f594848712d",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "90e7e036c0818fb9f645c83c7a3c409bb5b7da00c78029b73d856f594848712d",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "point_faceted",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "b4a0ff69fe2dac8a4ad5a8575b24bce820cf4e443472f236d1cf699c641e21e4",
+   "table": "example"
+  },
+  "point_simple": {
+   "columns": [
+    "id:String",
+    "date:Date",
+    "growth_index:Float64",
+    "species:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "b1733265f9b29d71d9dc6e31f26e0e7f692ff897a7be5fb1df8f434d6948f5bf",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "b1733265f9b29d71d9dc6e31f26e0e7f692ff897a7be5fb1df8f434d6948f5bf",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "point_simple",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "4bef40e635fab3a534035891d3f6659705811210822f51518d5e1f02bd6b4905",
+   "table": "example"
+  },
+  "proportion_bar": {
+   "columns": [
+    "species:String",
+    "amr_class:String",
+    "count:Int64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "4b356cc717fe7813097bd25f7aea65d7d72af055095a7920df087a0cedfb5b25",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "4b356cc717fe7813097bd25f7aea65d7d72af055095a7920df087a0cedfb5b25",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "proportion_bar",
+   "rows": 25,
+   "same_as_committed": true,
+   "sha256": "de79eda851270e8fb42633f181e612dc0fccbed8a75830d65992fd6bfafa0628",
+   "table": "example"
+  },
+  "qq_plot": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64",
+    "log_mic:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "35947f21cc1ce3ad732bf9a0c02717ae0d695ec81b4d91b02c129d8e0c8f42ee",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "35947f21cc1ce3ad732bf9a0c02717ae0d695ec81b4d91b02c129d8e0c8f42ee",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "qq_plot",
+   "rows": 30,
+   "same_as_committed": true,
+   "sha256": "8ee38fcb861542f7a9465667470d0cfa8bdeb18055ae4961df7096c7c35de143",
+   "table": "example"
+  },
+  "ridgeline_advanced": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "growth_index:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "7b8ba64c0136cecf8ab3fbd523e71af20f3c695d26563fd61b61be0c9cdd4bf4",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "7b8ba64c0136cecf8ab3fbd523e71af20f3c695d26563fd61b61be0c9cdd4bf4",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "ridgeline_advanced",
+   "rows": 200,
+   "same_as_committed": true,
+   "sha256": "0ed5611702f5768f330e5ba446a60d3cb942345ee907db472ae084c0de5d7b10",
+   "table": "example"
+  },
+  "scatter_smooth": {
+   "columns": [
+    "species:String",
+    "year:Int64",
+    "resistance_rate:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "f7e0e0dfcc1060e0c62d7dffa734c765ed22b5b285852234c9fff203eb4b86f1",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "f7e0e0dfcc1060e0c62d7dffa734c765ed22b5b285852234c9fff203eb4b86f1",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "scatter_smooth",
+   "rows": 27,
+   "same_as_committed": true,
+   "sha256": "e46b68f35265163e67dea372144b19ec752c4477314a38cefddbde9acc08f447",
+   "table": "example"
+  },
+  "stacked_area": {
+   "columns": [
+    "species:String",
+    "year:Int64",
+    "count:Int64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "9a9211d19ffe5443f9a623876d45fb41b6e720a8ce714bac8c68eac6fa4f1f5f",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "9a9211d19ffe5443f9a623876d45fb41b6e720a8ce714bac8c68eac6fa4f1f5f",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "stacked_area",
+   "rows": 27,
+   "same_as_committed": true,
+   "sha256": "9a9010b89628ab3e2581f621f13a582a1224e06f1ffbd88561e40ffdf465d935",
+   "table": "example"
+  },
+  "stacked_bar": {
+   "columns": [
+    "species:String",
+    "amr_class:String",
+    "count:Int64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "51531f41e362b22ac753216c183745c2f82409d9ff44ed2e42e93141033592b2",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "51531f41e362b22ac753216c183745c2f82409d9ff44ed2e42e93141033592b2",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "stacked_bar",
+   "rows": 25,
+   "same_as_committed": true,
+   "sha256": "84f94356385950562835de8c77fa46e170403222a25f72a41192a5b8fbc2d84c",
+   "table": "example"
+  },
+  "step_chart": {
+   "columns": [
+    "drug_class:String",
+    "year:Int64",
+    "breakpoint_change:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "bd6004698293e805d3ccb51673a7c70974575cf3a00e5310e89672cf5af22afc",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "bd6004698293e805d3ccb51673a7c70974575cf3a00e5310e89672cf5af22afc",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "step_chart",
+   "rows": 15,
+   "same_as_committed": true,
+   "sha256": "53b8b505f8b165e9e9c7bdc56d0e0dcac3e928e5bada8cc35480552a24ede1c5",
+   "table": "example"
+  },
+  "tile_simple": {
+   "columns": [
+    "species:String",
+    "amr_class:String",
+    "mean_growth_index:Float64",
+    "isolates:UInt32"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "fb6a7edd18deffa985e4ef6fc556d38a75f3ace5d0ce4c8cb1c125d15f6f34e6",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "fb6a7edd18deffa985e4ef6fc556d38a75f3ace5d0ce4c8cb1c125d15f6f34e6",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "tile_simple",
+   "rows": 16,
+   "same_as_committed": true,
+   "sha256": "7f681499c398c8c33bd2264ce6600e3567522878e0908822b072eb7955aa931d",
+   "table": "example"
+  },
+  "violin_boxplot": {
+   "columns": [
+    "species:String",
+    "mic_value:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "cb907e0137edd9eed8828f0de10053b00d1631ed32c2fc7aed6483cf7730c75c",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "cb907e0137edd9eed8828f0de10053b00d1631ed32c2fc7aed6483cf7730c75c",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "violin_boxplot",
+   "rows": 40,
+   "same_as_committed": true,
+   "sha256": "0272e1c7e1e89512771a9e6ab5ddada88a08c35e5b38fc371ea3b4bca8a5ba0d",
+   "table": "example"
+  },
+  "violin_faceted": {
+   "columns": [
+    "id:String",
+    "species:String",
+    "mic_value:Float64",
+    "amr_class:String"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "6d17038e2f776d92bcdeee375d280c2fddd10674824b28aec88d113a68198e4f",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "6d17038e2f776d92bcdeee375d280c2fddd10674824b28aec88d113a68198e4f",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "violin_faceted",
+   "rows": 320,
+   "same_as_committed": true,
+   "sha256": "f1cba09aadf886fabfdf1f72ac7789cd604362f5495215bbf4ecf122251c992a",
+   "table": "example"
+  },
+  "violin_simple": {
+   "columns": [
+    "id:String",
+    "amr_class:String",
+    "mic_value:Float64"
+   ],
+   "committed": {
+    "height": 600,
+    "pixels_sha256": "5561b1f08fed5f03e7eb30e2972e063a894b701e0fd28074ca5b5b7e72bab3da",
+    "width": 960
+   },
+   "picture": {
+    "height": 600,
+    "pixels_sha256": "5561b1f08fed5f03e7eb30e2972e063a894b701e0fd28074ca5b5b7e72bab3da",
+    "width": 960
+   },
+   "place": "T1",
+   "plot": "violin_simple",
+   "rows": 100,
+   "same_as_committed": true,
+   "sha256": "a012177196bc6de5e3f42d90ff0cd8f20e25d55ce33a5ca937fde7417b07e1f3",
+   "table": "example"
+  }
+ },
+ "polars": "1.40.1",
+ "sets": {
+  "app/tests/equality/recipes": {
+   "recipes": {
+    "1_test_data_ST22_dummy_dirty": {
+     "plots": {
+      "multi_resistance_by_country": {
+       "columns": [
+        "country:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 8,
+       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e"
+      },
+      "multi_resistance_by_source": {
+       "columns": [
+        "source:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 6,
+       "sha256": "f2c38cd0706adcaf11012f4d43d033c1376634f90f37022d1326750ad4a8e57c"
+      },
+      "plasmid_by_country": {
+       "columns": [
+        "country:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String"
+       ],
+       "rows": 40,
+       "sha256": "230a41b081d1127e11acb26adb864f8c6b11ef9662737cd81726108b1a4fd13b"
+      }
+     },
+     "reads": {
+      "multi_resistance_by_country": {
+       "columns": [
+        "country:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 8,
+       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e",
+       "table": "ResFinder_with_metadata"
+      },
+      "multi_resistance_by_source": {
+       "columns": [
+        "source:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 6,
+       "sha256": "f2c38cd0706adcaf11012f4d43d033c1376634f90f37022d1326750ad4a8e57c",
+       "table": "ResFinder_with_metadata"
+      },
+      "plasmid_by_country": {
+       "columns": [
+        "country:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 40,
+       "sha256": "230a41b081d1127e11acb26adb864f8c6b11ef9662737cd81726108b1a4fd13b",
+       "table": "PlasmidFinder_with_metadata"
+      }
+     },
+     "t1": {
+      "PlasmidFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "plasmid_name:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "PlasmidFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean"
+       ],
+       "rows": 89,
+       "sha256": "ccd2e6e9ad2d95f4fc446914d6466e6af71de5b911513e0e4c0b15be5cdca9e1"
+      },
+      "ResFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "amr_category:String",
+        "category_note:String",
+        "categories_per_sample:UInt32",
+        "hits_without_category:UInt32",
+        "multiresistant:String"
+       ],
+       "rows": 67,
+       "sha256": "ccc6f03e0de67e7a826b04d46eaf062cb2c36bb939d58ab0328e4504856ac204"
+      }
+     },
+     "t2": {
+      "PlasmidFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "plasmid_name:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "PlasmidFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean"
+       ],
+       "rows": 89,
+       "sha256": "ccd2e6e9ad2d95f4fc446914d6466e6af71de5b911513e0e4c0b15be5cdca9e1"
+      },
+      "ResFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "amr_category:String",
+        "category_note:String",
+        "categories_per_sample:UInt32",
+        "hits_without_category:UInt32",
+        "multiresistant:String"
+       ],
+       "rows": 67,
+       "sha256": "ccc6f03e0de67e7a826b04d46eaf062cb2c36bb939d58ab0328e4504856ac204"
+      }
+     }
+    },
+    "1_test_data_ST22_dummy_dirty_no_null_text": {
+     "plots": {
+      "multi_resistance_by_country": {
+       "columns": [
+        "country:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 8,
+       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e"
+      },
+      "multi_resistance_by_source": {
+       "columns": [
+        "source:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 7,
+       "sha256": "de1d875dae7b0770e8f56bafd1257157f843a384e7c5c22c57d26de35994aef3"
+      },
+      "plasmid_by_country": {
+       "columns": [
+        "country:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String"
+       ],
+       "rows": 40,
+       "sha256": "230a41b081d1127e11acb26adb864f8c6b11ef9662737cd81726108b1a4fd13b"
+      }
+     },
+     "reads": {
+      "multi_resistance_by_country": {
+       "columns": [
+        "country:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 8,
+       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e",
+       "table": "ResFinder_with_metadata"
+      },
+      "multi_resistance_by_source": {
+       "columns": [
+        "source:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 7,
+       "sha256": "de1d875dae7b0770e8f56bafd1257157f843a384e7c5c22c57d26de35994aef3",
+       "table": "ResFinder_with_metadata"
+      },
+      "plasmid_by_country": {
+       "columns": [
+        "country:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 40,
+       "sha256": "230a41b081d1127e11acb26adb864f8c6b11ef9662737cd81726108b1a4fd13b",
+       "table": "PlasmidFinder_with_metadata"
+      }
+     },
+     "t1": {
+      "PlasmidFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "plasmid_name:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "PlasmidFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean"
+       ],
+       "rows": 89,
+       "sha256": "53cfe16ea83f98a64459657bb3996d932e9591a63c96102a75b5ffa1ef86b881"
+      },
+      "ResFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "amr_category:String",
+        "category_note:String",
+        "categories_per_sample:UInt32",
+        "hits_without_category:UInt32",
+        "multiresistant:String"
+       ],
+       "rows": 67,
+       "sha256": "36043766511a88a855bbcffd2d10fa161bf6ae29a9e3fcb74c0e9cbc1d206df5"
+      }
+     },
+     "t2": {
+      "PlasmidFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "plasmid_name:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "PlasmidFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean"
+       ],
+       "rows": 89,
+       "sha256": "53cfe16ea83f98a64459657bb3996d932e9591a63c96102a75b5ffa1ef86b881"
+      },
+      "ResFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "amr_category:String",
+        "category_note:String",
+        "categories_per_sample:UInt32",
+        "hits_without_category:UInt32",
+        "multiresistant:String"
+       ],
+       "rows": 67,
+       "sha256": "36043766511a88a855bbcffd2d10fa161bf6ae29a9e3fcb74c0e9cbc1d206df5"
+      }
+     }
+    },
+    "1_test_data_ST22_dummy_emptied": {
+     "plots": {
+      "multi_resistance_by_country": {
+       "columns": [
+        "country:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 4,
+       "sha256": "1685001f25b928398f7d63b109afca33f693ff6a50bee33996f4b9dc9d55b65d"
+      },
+      "multi_resistance_by_source": {
+       "columns": [
+        "source:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 4,
+       "sha256": "c5152ebea15f21e277ad8be80edcf679e75207500c75303295061f3b5b684acc"
+      },
+      "plasmid_by_country": {
+       "columns": [
+        "country:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String"
+       ],
+       "rows": 3,
+       "sha256": "0fb61679378d00e8d5a1e5f6540341399e9437b957a96dd480b9d2fa02ef1530"
+      }
+     },
+     "reads": {
+      "multi_resistance_by_country": {
+       "columns": [
+        "country:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 4,
+       "sha256": "1685001f25b928398f7d63b109afca33f693ff6a50bee33996f4b9dc9d55b65d",
+       "table": "ResFinder_with_metadata"
+      },
+      "multi_resistance_by_source": {
+       "columns": [
+        "source:String",
+        "multiresistant:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 4,
+       "sha256": "c5152ebea15f21e277ad8be80edcf679e75207500c75303295061f3b5b684acc",
+       "table": "ResFinder_with_metadata"
+      },
+      "plasmid_by_country": {
+       "columns": [
+        "country:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 3,
+       "sha256": "0fb61679378d00e8d5a1e5f6540341399e9437b957a96dd480b9d2fa02ef1530",
+       "table": "PlasmidFinder_with_metadata"
+      }
+     },
+     "t1": {
+      "PlasmidFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "plasmid_name:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "PlasmidFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean"
+       ],
+       "rows": 42,
+       "sha256": "46c3d072f02d4662906db0e3db1315c7593ef29f51bd3e66f075c4daf62f7a59"
+      },
+      "ResFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "amr_category:String",
+        "category_note:String",
+        "categories_per_sample:UInt32",
+        "hits_without_category:UInt32",
+        "multiresistant:String"
+       ],
+       "rows": 57,
+       "sha256": "6b676ea960761095b75eb2616e1d01472ba996751ac049af7878ff95d1a700ec"
+      }
+     },
+     "t2": {
+      "PlasmidFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "plasmid_name:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "PlasmidFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean"
+       ],
+       "rows": 42,
+       "sha256": "46c3d072f02d4662906db0e3db1315c7593ef29f51bd3e66f075c4daf62f7a59"
+      },
+      "ResFinder_with_metadata": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "amr_category:String",
+        "category_note:String",
+        "categories_per_sample:UInt32",
+        "hits_without_category:UInt32",
+        "multiresistant:String"
+       ],
+       "rows": 57,
+       "sha256": "6b676ea960761095b75eb2616e1d01472ba996751ac049af7878ff95d1a700ec"
+      }
+     }
+    }
+   }
+  },
+  "app/tests/fixtures": {
+   "recipes": {
+    "simple_recipe": {
+     "plots": {
+      "simple_value_by_group": {
+       "error": "no table for collection 'main_collection'"
+      }
+     },
+     "reads": {
+      "simple_value_by_group": {
+       "error": "no table for collection 'main_collection'"
+      }
+     },
+     "t1": {
+      "main_collection": {
+       "error": "IngestionError: Dataset 'primary_data' could not be loaded for 'main_collection' (and 1 more: metadata_schema): Column(s) ['group', 'sample_id', 'value'] declared in input_fiel"
+      }
+     },
+     "t2": {}
+    }
+   }
+  },
+  "testing/recipes/retest": {
+   "recipes": {
+    "retest_bad_select_column": {
+     "plots": {
+      "bad_select_genes_bar": {
+       "error": "no table for collection 'Genes_joined'"
+      }
+     },
+     "reads": {
+      "bad_select_genes_bar": {
+       "error": "no table for collection 'Genes_joined'"
+      }
+     },
+     "t1": {
+      "Genes_joined": {
+       "error": "TransformationError: The tier 1 of the table 'Genes' cannot be built: step 1 ('polars_select') failed: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predi"
+      }
+     },
+     "t2": {}
+    },
+    "retest_broken_header": {
+     "plots": {
+      "broken_header_genes_bar": {
+       "error": "no table for collection 'Genes_joined'"
+      }
+     },
+     "reads": {
+      "broken_header_genes_bar": {
+       "error": "no table for collection 'Genes_joined'"
+      }
+     },
+     "t1": {
+      "Genes_joined": {
+       "error": "IngestionError: Dataset 'Genes' could not be loaded for 'Genes_joined': Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (exp"
+      }
+     },
+     "t2": {}
+    },
+    "retest_tier2": {
+     "plots": {
+      "samples_per_year": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "rows": 12,
+       "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+      },
+      "value_by_group": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "rows": 8,
+       "sha256": "ec1a0d8155a6a8ca4fa734cb93cc7dfa39f61f917759388923b2d095934061b0"
+      }
+     },
+     "reads": {
+      "samples_per_year": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "place": "T1",
+       "rows": 12,
+       "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a",
+       "table": "All_samples"
+      },
+      "value_by_group": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "place": "T2",
+       "rows": 8,
+       "sha256": "ec1a0d8155a6a8ca4fa734cb93cc7dfa39f61f917759388923b2d095934061b0",
+       "table": "Result"
+      }
+     },
+     "t1": {
+      "All_samples": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "rows": 12,
+       "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+      },
+      "Result": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "rows": 12,
+       "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+      }
+     },
+     "t2": {
+      "All_samples": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "rows": 12,
+       "sha256": "b64b7446fb71be0d814121f5ef73662c8b4621cfa324824a5e2ab7f0c94e552a"
+      },
+      "Result": {
+       "columns": [
+        "sample_id:String",
+        "group:String",
+        "value:Float64",
+        "year:String",
+        "Samples_not_in_original_data:Boolean"
+       ],
+       "rows": 8,
+       "sha256": "ec1a0d8155a6a8ca4fa734cb93cc7dfa39f61f917759388923b2d095934061b0"
+      }
+     }
+    },
+    "retest_top_n_other": {
+     "plots": {
+      "variants_bar": {
+       "columns": [
+        "sample_id:String",
+        "variant:String",
+        "Variants_not_in_original_data:Boolean",
+        "variant_top3:String"
+       ],
+       "rows": 21,
+       "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716"
+      }
+     },
+     "reads": {
+      "variants_bar": {
+       "columns": [
+        "sample_id:String",
+        "variant:String",
+        "Variants_not_in_original_data:Boolean",
+        "variant_top3:String"
+       ],
+       "place": "T1",
+       "rows": 21,
+       "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716",
+       "table": "Variants_joined"
+      }
+     },
+     "t1": {
+      "Variants_joined": {
+       "columns": [
+        "sample_id:String",
+        "variant:String",
+        "Variants_not_in_original_data:Boolean",
+        "variant_top3:String"
+       ],
+       "rows": 21,
+       "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716"
+      }
+     },
+     "t2": {
+      "Variants_joined": {
+       "columns": [
+        "sample_id:String",
+        "variant:String",
+        "Variants_not_in_original_data:Boolean",
+        "variant_top3:String"
+       ],
+       "rows": 21,
+       "sha256": "524f34987f9ec37f4794876143bd0f3a3a44599e5a73c8f2ec726d426991f716"
+      }
+     }
+    }
+   }
+  }
+ },
+ "versions": {
+  "matplotlib": "3.10.9",
+  "pillow": "12.2.0",
+  "plotnine": "0.15.4",
+  "polars": "1.40.1"
+ }
+}

@@ -43,7 +43,7 @@ import yaml
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, plotnine_name_of
-from utils.random_layers import is_random_layer, is_seed_value, unseeded_exact
+from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
@@ -1601,8 +1601,8 @@ class _Check:
                         # PROVISIONAL (S1): a seed is a number; null, the word random and other text are refused
                         value = params[key]
                         if not is_seed_value(value) and not unseeded:
-                            self.add("PS04", f"{where}.params.{key}", f"random_state is {value!r}, but a seed is a number",
-                                     "write random_state: 0 (any whole number)")
+                            self.add("PS04", f"{where}.params.{key}", f"random_state is {value!r}, but a seed is {SEED_WORDS}",
+                                     "write random_state: 0 (any whole number from 0 to 4294967295)")
                         continue
                     if key not in allowed:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)
@@ -1631,8 +1631,8 @@ class _Check:
         if "random_state" in defaults:
             value = defaults["random_state"]
             if not is_seed_value(value):
-                self.add("PD01", "plot_defaults.random_state", f"random_state is {value!r}, but a seed is a whole number",
-                         "write random_state: 0 (any whole number)")
+                self.add("PD01", "plot_defaults.random_state", f"random_state is {value!r}, but a seed is {SEED_WORDS}",
+                         "write random_state: 0 (any whole number from 0 to 4294967295)")
         # D-0050: the layers of plot_defaults are judged by the same function as a plot's layers (same codes);
         # only the "needs a geom" rule does not apply, the defaults are added to every plot
         if "layers" in defaults:

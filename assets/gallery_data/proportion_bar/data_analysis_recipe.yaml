@@ -34,10 +34,10 @@ analysis_groups:
           Drawn with geom_col; x is species, y is count, fill is amr_class.
         taxonomy: {family: Part-to-Whole, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: proportion,
           sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: species, y: count, fill: amr_class}
         layers:
-          - {name: geom_col, params: {}}
-          - {name: position_fill, params: {}}
-          - {name: labs, params: {x: Species, y: Share of recorded resistances, fill: Antibiotic class}}
-          - {name: theme_minimal, params: {}}
+          - {name: plotnine_geom_col, params: {}}
+          - {name: modif_position_fill, params: {}}
+          - {name: plotnine_labs, params: {x: Species, y: Share of recorded resistances, fill: Antibiotic class}}
+          - {name: modif_theme_minimal, params: {}}

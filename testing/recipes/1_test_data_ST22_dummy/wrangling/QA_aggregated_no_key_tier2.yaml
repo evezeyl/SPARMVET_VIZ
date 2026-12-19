@@ -1,4 +1,6 @@
 
+ui_label: "Samples per country and year (no sample id kept)"
+from: QA_aggregated_no_key
 steps:
   # count() counts the non-empty sample_id values of each group.
   - action: polars_group_by

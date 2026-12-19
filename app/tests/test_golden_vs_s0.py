@@ -1,0 +1,161 @@
+"""The gate of the `from:` rewrite: the tables of every recipe equal S0, the Gallery equals S0, the pictures equal S0b (slice S4).
+
+The records of the form before `from:` are frozen in `app/tests/golden/s0_old_form/`; `assets/scripts/golden_vs_s0.py` builds the same records from the
+recipes as they are now and compares them by the reviewed mapping. This test runs that comparison on the tables and the Gallery (the plot and component
+pictures are drawn by `test_golden_s0b_pictures.py`, compared with its own file, and its file is compared here with the frozen S0b one by name), and proves
+that the comparison can fail: a dropped plot, a dropped table, a changed step and a changed picture are each a difference.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_golden_vs_s0.py -q
+"""
+import copy
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+OLD = ROOT / "app" / "tests" / "golden" / "s0_old_form"
+GOLDEN = ROOT / "app" / "tests" / "golden"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "assets" / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+gate = _load("golden_vs_s0")
+
+
+def _json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def old():
+    return {n: _json(OLD / f"{n}.json") for n in ("baseline", "from_s0_golden", "from_s0b_pictures")}
+
+
+@pytest.fixture(scope="module")
+def mapping():
+    return yaml.safe_load((ROOT / gate.MAPPING).read_text(encoding="utf-8"))["recipes"]
+
+
+@pytest.fixture(scope="module")
+def found():
+    return gate.build_now(gate._gb(), False)
+
+
+def test_every_table_and_the_gallery_equal_s0(old, mapping, found):
+    lines, placed = gate.compare_sets(old["baseline"], old["from_s0_golden"], found["baseline"], found["s0"], mapping)
+    assert lines == []
+    assert len(placed) == 4, placed        # plasmid_by_country: the shipped recipe and the three equality copies (257.1, D-1469)
+
+
+def test_the_two_multi_resistance_plots_keep_their_values_after_the_move_of_d1469(old, found):
+    now = found["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]
+    was = old["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]
+    for plot in ("multi_resistance_by_country", "multi_resistance_by_source"):
+        assert now[plot]["sha256"] == was[plot]["sha256"] and now[plot]["place"] == "T3 own"
+
+
+def test_the_counts_of_the_named_places(found):
+    from utils.recipe_tiers import named_place_index
+    import yaml as _y
+
+    def count(folder, names):
+        t2 = t3 = 0
+        for name in names:
+            raw = _y.safe_load((ROOT / folder / f"{name}.yaml").read_text(encoding="utf-8"))
+            for tier, _, _ in named_place_index(raw).values():
+                t2 += tier == "tier2"
+                t3 += tier == "tier3"
+        return t2, t3
+    # all named places (D-1450, D-1469; design 11.1): shipped recipes 13 and 7 (the includes are read by the loader, so the files are loaded below)
+    from utils.config_loader import ConfigManager
+    total = [0, 0]
+    for rid in ("1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration", "3_test_no_joins", "stress_test_master"):
+        raw = ConfigManager(str(ROOT / "testing" / "recipes" / f"{rid}.yaml")).raw_config
+        for tier, _, _ in named_place_index(raw).values():
+            total[0] += tier == "tier2"
+            total[1] += tier == "tier3"
+    raw = ConfigManager(str(ROOT / "testing" / "recipes" / "retest" / "retest_tier2.yaml")).raw_config
+    total[0] += sum(1 for t, _, _ in named_place_index(raw).values() if t == "tier2")
+    assert total == [13, 7]
+    eq = [0, 0]
+    for rid in ("1_test_data_ST22_dummy_dirty", "1_test_data_ST22_dummy_dirty_no_null_text", "1_test_data_ST22_dummy_emptied"):
+        raw = ConfigManager(str(ROOT / "app" / "tests" / "equality" / "recipes" / f"{rid}.yaml")).raw_config
+        for tier, _, _ in named_place_index(raw).values():
+            eq[0] += tier == "tier2"
+            eq[1] += tier == "tier3"
+    assert eq == [9, 6]
+
+
+def test_the_s0b_file_now_is_the_frozen_one_with_the_new_names(old):
+    from viz_factory.old_names import old_component_names
+    assert gate.compare_pictures(old["from_s0b_pictures"], _json(GOLDEN / "from_s0b_pictures.json"), old_component_names()) == []
+
+
+# -- the gate can fail --------------------------------------------------------------------------
+
+def test_a_dropped_plot_a_dropped_table_and_a_dropped_recipe_are_differences(old, mapping, found):
+    broken = copy.deepcopy(found)
+    rec = broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]
+    del rec["plots"]["mlst_bar"]
+    del rec["reads"]["year_distribution"]
+    del rec["t1"]["ResFinder"]
+    del broken["baseline"]["recipes"]["cgmlst_hamming"]
+    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+    text = "\n".join(lines)
+    assert "plot mlst_bar" in text and "year_distribution" in text and "T1 of ResFinder" in text and "cgmlst_hamming: recipe of S0 not built" in text
+
+
+def test_a_changed_table_and_a_changed_place_are_differences(old, mapping, found):
+    broken = copy.deepcopy(found)
+    broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]["multi_resistance_by_country"]["sha256"] = "0" * 64
+    broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]["mlst_bar"]["place"] = "T1"
+    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+    assert any("multi_resistance_by_country" in line for line in lines) and any("place of mlst_bar" in line for line in lines)
+
+
+def test_a_changed_gallery_picture_and_a_dropped_example_are_differences(old, mapping, found):
+    broken = copy.deepcopy(found)
+    names = sorted(broken["s0"]["gallery"])
+    broken["s0"]["gallery"][names[0]]["picture"]["pixels_sha256"] = "0" * 64
+    del broken["s0"]["gallery"][names[1]]
+    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+    assert any(names[0] in line and "picture" in line for line in lines) and any(names[1] in line for line in lines)
+
+
+def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping, monkeypatch):
+    """Break one migrated step on purpose (the plasmid named T2 loses its steps): the table the plot reads changes, so the gate sees it."""
+    from app.modules.orchestrator import DataOrchestrator
+    gb = gate._gb()
+    assert "plasmid_counts:" in (ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").read_text(encoding="utf-8")
+    original = DataOrchestrator.materialize_plot_table
+
+    def without_rows(self, *args, **kwargs):
+        return original(self, *args, **kwargs).head(1)
+
+    DataOrchestrator.materialize_plot_table = without_rows
+    try:
+        monkeypatch.chdir(ROOT)
+        record = gb.build_recipe("1_test_data_ST22_dummy", Path("testing/recipes"), True, True)
+    finally:
+        DataOrchestrator.materialize_plot_table = original
+    lines, _ = gate.compare_recipe("testing/recipes", "1_test_data_ST22_dummy", old["baseline"]["recipes"]["1_test_data_ST22_dummy"], record, mapping)
+    assert any("table read by" in line for line in lines)
+
+
+def test_a_changed_plot_picture_and_a_dropped_plot_picture_are_differences(old):
+    now = copy.deepcopy(old["from_s0b_pictures"])
+    first = next(iter(now["sets"]["testing/recipes"]["recipes"].values()))["pictures"]
+    plot = next(p for p, rec in first.items() if "rgba_sha256" in rec)
+    first[plot]["rgba_sha256"] = "0" * 64
+    other = next(iter(now["sets"]["app/tests/equality/recipes"]["recipes"].values()))["pictures"]
+    del other[next(iter(other))]
+    lines = gate.compare_pictures(old["from_s0b_pictures"], now, {})
+    assert any(f"plot {plot}" in line for line in lines) and len(lines) == 2

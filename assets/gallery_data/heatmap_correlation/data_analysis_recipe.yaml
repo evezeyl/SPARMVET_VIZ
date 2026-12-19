@@ -34,13 +34,13 @@ analysis_groups:
         description: >-
           Drawn with geom_tile; fill is correlation, x is var1, y is var2, label is correlation.
         taxonomy: {family: Correlation, pattern: 3 Numeric (Matrix), difficulty: Advanced, show: relationship, sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {fill: correlation, x: var1, y: var2, label: correlation}
         layers:
-          - {name: geom_tile, params: {}}
-          - {name: geom_text, params: {color: black, size: 12}}
-          - name: scale_fill_gradient2
+          - {name: plotnine_geom_tile, params: {}}
+          - {name: plotnine_geom_text, params: {color: black, size: 12}}
+          - name: plotnine_scale_fill_gradient2
             params: {high: red, low: blue, mid: white, midpoint: 0, limits: [-1, 1], name: Correlation (r)}
-          - name: labs
+          - name: plotnine_labs
             params: {x: Drug, y: Drug, title: Correlation of the MIC of four drugs}
-          - {name: theme_minimal, params: {}}
+          - {name: modif_theme_minimal, params: {}}

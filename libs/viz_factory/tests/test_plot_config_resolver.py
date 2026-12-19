@@ -263,8 +263,9 @@ class TestEntryKeysAreIgnoredNotRefused:
 
     def test_the_decided_entry_keys_are_not_unknown(self):
         entry = {"plot_engine": "python-plotnine", "ui_label": "L", "description": "d", "comment": "c",
-                 "taxonomy": {"family": "Ranking"}, "tier3": {"steps": []}, "from": "d", "mapping": {}, "layers": []}
+                 "taxonomy": {"family": "Ranking"}, "why": "w", "from": "d", "mapping": {}, "layers": []}
         assert unknown_spec_keys(entry) == []
+        assert unknown_spec_keys({"from": "d", "tier3": {"steps": []}}) == ["tier3"], "a plot holds no steps any more (D-1426)"
 
     def test_a_key_that_is_on_no_list_is_still_unknown(self):
         assert unknown_spec_keys({"from": "d", "theem": "modif_theme_bw"}) == ["theem"]
@@ -276,7 +277,7 @@ class TestEntryKeysAreIgnoredNotRefused:
         plot = spec()["elements"]["plot"]
         assert set(entry_keys) | set(content_keys) == set(plot["required"]) | set(plot["optional"])
         assert not set(entry_keys) & set(content_keys)
-        assert {"ui_label", "description", "comment", "taxonomy", "plot_engine", "tier3"} == set(entry_keys)
+        assert {"ui_label", "description", "comment", "taxonomy", "plot_engine", "why", "from"} == set(entry_keys)
         assert "title" not in entry_keys and "title" not in content_keys
 
     def test_the_entry_keys_survive_a_round_trip_through_the_normaliser(self):

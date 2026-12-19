@@ -76,7 +76,7 @@ _REMOVED_PLOT_DEFAULTS_KEYS: frozenset = frozenset(plot_defaults_keys()[1])
 
 # The keys of a plot entry come from the recipe specification (`utils.recipe_check.plot_keys`), the list the recipe checker
 # reads: the CONTENT keys are what this library draws from; the ENTRY keys (ui_label, description, comment,
-# taxonomy, plot_engine, tier3) belong to the app and are ignored here, not refused (D-0237, D-0253). A key on neither list
+# taxonomy, plot_engine, why, from) belong to the app and are ignored here, not refused (D-0237, D-0253). A key on neither list
 # is refused by VizFactory.render (`unknown_spec_keys`). `title` is on neither: the figure title is the `title` argument of a
 # labs layer (D-0253). Keys that are not content are moved into `_meta` by normalise_plot_spec.
 _ENTRY_KEYS: frozenset = frozenset(plot_keys()[0])
@@ -388,9 +388,10 @@ def serialise_plot_spec(canonical: dict) -> dict:
     """
     out: dict = {}
 
-    # target_dataset first for readability
-    if "target_dataset" in canonical:
-        out["target_dataset"] = canonical["target_dataset"]
+    # `from:` (the place the plot reads, D-1425) first for readability; it is an entry key, so normalise_plot_spec keeps it in `_meta`
+    place = canonical.get("from", (canonical.get("_meta") or {}).get("from"))
+    if place is not None:
+        out["from"] = place
 
     # mapping (never flat aes)
     mapping = canonical.get("mapping")
@@ -420,7 +421,8 @@ def serialise_plot_spec(canonical: dict) -> dict:
 
     # re-expand _meta keys to top level (taxonomy, author notes, etc.)
     for k, v in (canonical.get("_meta") or {}).items():
-        out[k] = v
+        if k != "from":
+            out[k] = v
 
     return out
 

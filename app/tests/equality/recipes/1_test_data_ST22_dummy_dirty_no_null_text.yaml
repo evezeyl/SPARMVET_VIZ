@@ -13,7 +13,7 @@ info:
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
   version: '1.8'
 plot_defaults:
-  theme: theme_minimal
+  theme: modif_theme_minimal
 data_schemas:
   ResFinder:
     ui_label: ResFinder
@@ -123,18 +123,21 @@ data_schemas:
         columns:
         - _no_hit_above_threshold
     tier2:
-      steps:
-      - action: polars_with_columns
-        named_exprs:
-          total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])
-      - action: polars_sort
-        by:
-        - total_gene_count
-        - sample_id
-        maintain_order: true
-        descending:
-        - true
-        - false
+      hits_by_gene_count:
+        ui_label: "Resistance gene hits with the gene count of their sample, most genes first"
+        from: ResFinder
+        steps:
+        - action: polars_with_columns
+          named_exprs:
+            total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])
+        - action: polars_sort
+          by:
+          - total_gene_count
+          - sample_id
+          maintain_order: true
+          descending:
+          - true
+          - false
   PlasmidFinder:
     ui_label: PlasmidFinder
     description: Plasmid detection (Gene detection)
@@ -303,10 +306,7 @@ joins:
   ResFinder_with_metadata:
     ui_label: ResFinder with metadata
     description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country; a left join from the hits, so a sample with no hit keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct categories (categories_per_sample) and the flag multiresistant: Yes when the sample has at least 3 categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. Genotype predicts resistance, it does not prove it.'
-    ingredients:
-    - dataset_id: ResFinder
-    - dataset_id: metadata_schema
-    - dataset_id: AMR_phenotype_reference
+    from: [ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1:
       steps:
       - action: polars_join
@@ -353,12 +353,110 @@ joins:
         comment: Yes for a sample with at least 3 categories (Magiorakos 2012). A sample with no hit has 0 categories and is No.
         named_exprs:
           multiresistant: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
+    tier2:
+      one_row_per_sample:
+        ui_label: "Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)"
+        from: ResFinder_with_metadata
+        steps:
+        - action: polars_unique
+          comment: One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted.
+          subset:
+          - sample_id
+          keep: first
+          maintain_order: true
+    tier3:
+      multiresistant_per_country:
+        ui_label: "Samples per country and multi-resistance status, with 95% interval"
+        why: "The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_source: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason (D-1428, N5). The plots stay apart so that a change for one never changes the other."
+        from: one_row_per_sample
+        steps:
+        - action: polars_fill_null
+          comment: 'A sample with no country in the metadata is not hidden: it is its own group, told as no country (the metadata file is not changed).'
+          columns:
+          - country
+          value: no country
+        - action: polars_group_by
+          comment: The number of samples of each country that are not multi-resistant (No) and that are (Yes).
+          by:
+          - country
+          - multiresistant
+          maintain_order: true
+          named_aggs:
+            n_samples: pl.len()
+        - action: polars_with_columns
+          comment: 'n: all samples of the country.'
+          named_exprs:
+            group_n: pl.col('n_samples').sum().over('country')
+        - action: polars_with_columns
+          comment: 'k: the samples of the country that are multi-resistant.'
+          named_exprs:
+            group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('country')
+        - action: polars_with_columns
+          comment: Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).
+          named_exprs:
+            share_low: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
+        - action: polars_with_columns
+          comment: Upper end of the 95% Wilson interval.
+          named_exprs:
+            share_high: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
+        - action: polars_with_columns
+          comment: 'The text of the bar: the country, then k of n with the share and its interval (rounded for reading).'
+          named_exprs:
+            group_label: pl.format('{}\n{} of {} multi-resistant\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
+        - action: polars_sort
+          comment: 'The groups are not ranked: alphabetical order of the country, No before Yes.'
+          by:
+          - country
+          - multiresistant
+          maintain_order: true
+      multiresistant_per_source:
+        ui_label: "Samples per source and multi-resistance status, with 95% interval"
+        why: "The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_country: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason (D-1428, N5). The plots stay apart so that a change for one never changes the other."
+        from: one_row_per_sample
+        steps:
+        - action: polars_fill_null
+          comment: 'A sample with no source in the metadata is not hidden: it is its own group, told as no source (the metadata file is not changed).'
+          columns:
+          - source
+          value: no source
+        - action: polars_group_by
+          comment: The number of samples of each source that are not multi-resistant (No) and that are (Yes).
+          by:
+          - source
+          - multiresistant
+          maintain_order: true
+          named_aggs:
+            n_samples: pl.len()
+        - action: polars_with_columns
+          comment: 'n: all samples of the source.'
+          named_exprs:
+            group_n: pl.col('n_samples').sum().over('source')
+        - action: polars_with_columns
+          comment: 'k: the samples of the source that are multi-resistant.'
+          named_exprs:
+            group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('source')
+        - action: polars_with_columns
+          comment: Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).
+          named_exprs:
+            share_low: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
+        - action: polars_with_columns
+          comment: Upper end of the 95% Wilson interval.
+          named_exprs:
+            share_high: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
+        - action: polars_with_columns
+          comment: 'The text of the bar: the source, then k of n with the share and its interval (rounded for reading).'
+          named_exprs:
+            group_label: pl.format('{}\n{} of {} multi-resistant\n({}%, 95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
+        - action: polars_sort
+          comment: 'The groups are not ranked: alphabetical order of the source, No before Yes.'
+          by:
+          - source
+          - multiresistant
+          maintain_order: true
   PlasmidFinder_with_metadata:
     ui_label: PlasmidFinder with metadata
     description: One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country; a left join from the hits, so a sample with no plasmid hit keeps one line with the status no hit.
-    ingredients:
-    - dataset_id: PlasmidFinder
-    - dataset_id: metadata_schema
+    from: [PlasmidFinder, metadata_schema]
     tier1:
       steps:
       - action: polars_join
@@ -368,6 +466,44 @@ joins:
         - sample_id
         how: left
         maintain_order: left_right
+    tier2:
+      plasmid_counts:
+        ui_label: "Samples with each plasmid type, one row per country and plasmid type"
+        from: PlasmidFinder_with_metadata
+        steps:
+        - action: polars_fill_null
+          comment: 'A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible (D-0623).'
+          columns:
+          - plasmid_name
+          value: no plasmid hit
+        - action: polars_fill_null
+          comment: 'A sample with no country in the metadata is not hidden: it is its own panel, told as no country (the metadata file is not changed).'
+          columns:
+          - country
+          value: no country
+        - action: polars_with_columns
+          comment: 'n: the samples of the country (every sample has at least one line, a no-hit line included).'
+          named_exprs:
+            country_n: pl.col('sample_id').n_unique().over('country')
+        - action: polars_group_by
+          comment: The number of samples of each country in which the plasmid type is found.
+          by:
+          - country
+          - country_n
+          - plasmid_name
+          maintain_order: true
+          named_aggs:
+            n_samples: pl.col('sample_id').n_unique()
+        - action: polars_with_columns
+          comment: 'The panel title: the country and its number of samples.'
+          named_exprs:
+            country_label: pl.format('{} ({} samples)', pl.col('country'), pl.col('country_n'))
+        - action: polars_sort
+          comment: Alphabetical order of the country and of the plasmid type (the groups are not ranked).
+          by:
+          - country
+          - plasmid_name
+          maintain_order: true
 analysis_groups:
   AMR_Insight:
     ui_label: AMR Profiling Insight
@@ -376,66 +512,19 @@ analysis_groups:
       multi_resistance_by_country:
         ui_label: Multi-Resistance by Country
         description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
-        target_dataset: ResFinder_with_metadata
-        tier3:
-          steps:
-          - action: polars_fill_null
-            comment: 'A sample with no country in the metadata is not hidden: it is its own group, told as no country (the metadata file is not changed).'
-            columns:
-            - country
-            value: no country
-          - action: polars_unique
-            comment: One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted.
-            subset:
-            - sample_id
-            keep: first
-            maintain_order: true
-          - action: polars_group_by
-            comment: The number of samples of each country that are not multi-resistant (No) and that are (Yes).
-            by:
-            - country
-            - multiresistant
-            maintain_order: true
-            named_aggs:
-              n_samples: pl.len()
-          - action: polars_with_columns
-            comment: 'n: all samples of the country.'
-            named_exprs:
-              group_n: pl.col('n_samples').sum().over('country')
-          - action: polars_with_columns
-            comment: 'k: the samples of the country that are multi-resistant.'
-            named_exprs:
-              group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('country')
-          - action: polars_with_columns
-            comment: Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).
-            named_exprs:
-              share_low: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
-          - action: polars_with_columns
-            comment: Upper end of the 95% Wilson interval.
-            named_exprs:
-              share_high: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
-          - action: polars_with_columns
-            comment: 'The text of the bar: the country, then k of n with the share and its interval (rounded for reading).'
-            named_exprs:
-              group_label: pl.format('{}\n{} of {} multi-resistant\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
-          - action: polars_sort
-            comment: 'The groups are not ranked: alphabetical order of the country, No before Yes.'
-            by:
-            - country
-            - multiresistant
-            maintain_order: true
-        theme: theme_light
+        from: multiresistant_per_country
+        theme: modif_theme_light
         layers:
-        - name: geom_col
+        - name: plotnine_geom_col
           params: {}
-        - name: element_text
+        - name: modif_element_text
           params:
             target: axis_text_x
             angle: 0
             hjust: 0.5
             vjust: 1
             size: 9
-        - name: labs
+        - name: plotnine_labs
           params:
             title: Multi-resistant samples (at least 3 antimicrobial categories) by Country
             caption: 'All samples of the metadata are counted; a sample with no resistance gene hit counts as No.
@@ -451,66 +540,19 @@ analysis_groups:
       multi_resistance_by_source:
         ui_label: Multi-Resistance by Source
         description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
-        target_dataset: ResFinder_with_metadata
-        tier3:
-          steps:
-          - action: polars_fill_null
-            comment: 'A sample with no source in the metadata is not hidden: it is its own group, told as no source (the metadata file is not changed).'
-            columns:
-            - source
-            value: no source
-          - action: polars_unique
-            comment: One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted.
-            subset:
-            - sample_id
-            keep: first
-            maintain_order: true
-          - action: polars_group_by
-            comment: The number of samples of each source that are not multi-resistant (No) and that are (Yes).
-            by:
-            - source
-            - multiresistant
-            maintain_order: true
-            named_aggs:
-              n_samples: pl.len()
-          - action: polars_with_columns
-            comment: 'n: all samples of the source.'
-            named_exprs:
-              group_n: pl.col('n_samples').sum().over('source')
-          - action: polars_with_columns
-            comment: 'k: the samples of the source that are multi-resistant.'
-            named_exprs:
-              group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('source')
-          - action: polars_with_columns
-            comment: Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).
-            named_exprs:
-              share_low: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
-          - action: polars_with_columns
-            comment: Upper end of the 95% Wilson interval.
-            named_exprs:
-              share_high: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
-          - action: polars_with_columns
-            comment: 'The text of the bar: the source, then k of n with the share and its interval (rounded for reading).'
-            named_exprs:
-              group_label: pl.format('{}\n{} of {} multi-resistant\n({}%, 95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
-          - action: polars_sort
-            comment: 'The groups are not ranked: alphabetical order of the source, No before Yes.'
-            by:
-            - source
-            - multiresistant
-            maintain_order: true
-        theme: theme_light
+        from: multiresistant_per_source
+        theme: modif_theme_light
         layers:
-        - name: geom_col
+        - name: plotnine_geom_col
           params: {}
-        - name: element_text
+        - name: modif_element_text
           params:
             target: axis_text_x
             angle: 0
             hjust: 0.5
             vjust: 1
             size: 9
-        - name: labs
+        - name: plotnine_labs
           params:
             title: Multi-resistant samples (at least 3 antimicrobial categories) by Source
             caption: 'All samples of the metadata are counted; a sample with no resistance gene hit counts as No.
@@ -530,54 +572,19 @@ analysis_groups:
       plasmid_by_country:
         ui_label: Plasmid Prevalence by Country
         description: 'Counts SAMPLES, not plasmid hits: each bar is the number of samples in which a plasmid type was found (the best hit per sample and plasmid; a plasmid with identity of 90 or less or overlap of 80 or less is not a hit), one panel per country with the number of samples of the country (all samples of the metadata, 42 in the demo data). A sample with no plasmid hit is not hidden: it counts in the bar ''no plasmid hit'' of its country; a sample with no country in the metadata is the panel ''no country''. A sample can have several plasmid types, so the bars of a panel do not add up to the number of samples. The counts are built in the plot''s own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.'
-        target_dataset: PlasmidFinder_with_metadata
-        tier3:
-          steps:
-          - action: polars_fill_null
-            comment: 'A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible (D-0623).'
-            columns:
-            - plasmid_name
-            value: no plasmid hit
-          - action: polars_fill_null
-            comment: 'A sample with no country in the metadata is not hidden: it is its own panel, told as no country (the metadata file is not changed).'
-            columns:
-            - country
-            value: no country
-          - action: polars_with_columns
-            comment: 'n: the samples of the country (every sample has at least one line, a no-hit line included).'
-            named_exprs:
-              country_n: pl.col('sample_id').n_unique().over('country')
-          - action: polars_group_by
-            comment: The number of samples of each country in which the plasmid type is found.
-            by:
-            - country
-            - country_n
-            - plasmid_name
-            maintain_order: true
-            named_aggs:
-              n_samples: pl.col('sample_id').n_unique()
-          - action: polars_with_columns
-            comment: 'The panel title: the country and its number of samples.'
-            named_exprs:
-              country_label: pl.format('{} ({} samples)', pl.col('country'), pl.col('country_n'))
-          - action: polars_sort
-            comment: Alphabetical order of the country and of the plasmid type (the groups are not ranked).
-            by:
-            - country
-            - plasmid_name
-            maintain_order: true
-        theme: theme_light
+        from: plasmid_counts
+        theme: modif_theme_light
         layers:
-        - name: geom_col
+        - name: plotnine_geom_col
           params: {}
-        - name: element_text
+        - name: modif_element_text
           params:
             target: axis_text_x
             angle: 90
             hjust: 1
             vjust: 0.5
             size: 7
-        - name: labs
+        - name: plotnine_labs
           params:
             title: Samples with each plasmid type, by Country
             caption: 'Each bar counts samples, not hits;

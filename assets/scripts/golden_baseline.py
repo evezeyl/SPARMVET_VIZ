@@ -12,7 +12,7 @@ depends on the Polars version, which is recorded in the file; regenerate the bas
 Polars changes, and say why in the commit.
 
 S0 of the `from:` keyword study (`.claude/design/studies/from_keyword_2026-12/DESIGN.md` 7.4 and 12) adds, per plot, the table it reads today
-(`reads`: its own T3, else its table's T2, else T1; place, table, rows, columns, hash), several recipe folders as sets and the Gallery
+(`reads`: the place its `from:` names, T3 own, T2 or T1, and that place's id as `table`; rows, columns, hash), several recipe folders as sets and the Gallery
 (`--gallery`: table read and decoded picture pixels). A table hash keeps the row order, so a changed row order (D-1441, figshare) is a difference.
 
 S0b (picture baseline, `--pictures`): the decoded RGBA pixels (size and sha256) of the picture of every plot of the shipped recipe sets, drawn by the
@@ -79,32 +79,46 @@ def recipe_ids(recipes_dir: Path) -> list[str]:
     return kept
 
 
+def _places(raw: dict) -> dict:
+    from utils.recipe_tiers import named_place_index
+    return named_place_index(raw)
+
+
+def table_of_place(raw: dict, source: str) -> str:
+    """The table a place belongs to: a named T2 or T3 belongs to the table it is written in, a table or a join is its own table."""
+    held = _places(raw).get(source)
+    return held[1] if held else source
+
+
 def collections_of(raw: dict) -> list[str]:
-    """Every collection a plot reads, plus every declared join, in a fixed order."""
+    """Every table whose Tier 1 is recorded: every declared join, the table of every place a plot reads and the table of every named place, in a fixed order."""
+    from utils.recipe_tiers import plot_from
     found = set((raw.get("joins") or {}).keys())
     for group in (raw.get("analysis_groups") or {}).values():
         for entry in (group.get("plots") or {}).values():
-            target = entry.get("target_dataset")
-            if target:
-                found.add(target)
+            source = plot_from(entry)
+            if isinstance(source, str) and source:
+                found.add(table_of_place(raw, source))
+    found |= {table for _, table, _ in _places(raw).values()}
     return sorted(found)
 
 
 def plots_of(raw: dict) -> list[tuple[str, str]]:
-    """(plot id, target collection) for every plot, in a fixed order."""
+    """(plot id, the place its `from:` names) for every plot, in a fixed order."""
+    from utils.recipe_tiers import plot_from
     found = []
     for group in (raw.get("analysis_groups") or {}).values():
         for plot_id, entry in (group.get("plots") or {}).items():
-            found.append((plot_id, entry.get("target_dataset")))
+            found.append((plot_id, plot_from(entry)))
     return sorted(found)
 
 
-def read_place(raw: dict, plot_id: str, target: str) -> str:
-    """Where a plot reads its table today: its own T3 (it has tier-3 steps), else the T2 of its table (it has tier-2 steps), else the T1 (S0, from: keyword study)."""
-    from utils.recipe_tiers import tier2_steps, tier3_steps
-    if tier3_steps(raw, plot_id):
-        return "T3 own"
-    return "T2" if tier2_steps(raw, target) else "T1"
+def read_place(raw: dict, plot_id: str, source: str) -> str:
+    """Where a plot reads its table: "T3 own" (a named T3, the steps that were the plot's own), "T2" (a named T2) or "T1" (a table), the word S0 gave these places."""
+    held = _places(raw).get(source)
+    if held is None:
+        return "T1"
+    return "T3 own" if held[0] == "tier3" else "T2"
 
 
 def rgba_record(path: Path) -> dict:
@@ -160,26 +174,33 @@ def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads
                 keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
         except BaseException as exc:  # noqa: BLE001
             return {"load": error_record(exc)}
-        frames: dict[str, pl.LazyFrame] = {}
+        built: set[str] = set()
+        places = _places(raw)
         for collection in collections_of(raw):
             anchor = tier1_path_for(work, recipe_id, collection)
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     t1 = orchestrator.materialize_tier1(recipe_id, collection, anchor, keys=keys).collect()
-                    t2_lf = orchestrator.materialize_tier2(recipe_id, collection, anchor, keys=keys)
-                    t2 = t2_lf.collect()
                 record["t1"][collection] = table_record(t1)
-                record["t2"][collection] = table_record(t2)
-                frames[collection] = t2_lf
+                built.add(collection)
             except BaseException as exc:  # noqa: BLE001
                 record["t1"][collection] = error_record(exc)
+        for place_id, (tier, owner, _) in places.items():
+            if tier != "tier2" or owner not in built:
+                continue
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    t2 = orchestrator.materialize_tier2(recipe_id, place_id, tier1_path_for(work, recipe_id, owner), keys=keys).collect()
+                record["t2"][place_id] = table_record(t2)
+            except BaseException as exc:  # noqa: BLE001
+                record["t2"][place_id] = error_record(exc)
         if not with_plots:
             return record
         import matplotlib
         matplotlib.use("Agg")
         for plot_id, target in plots_of(raw):
-            if target not in frames:
-                record["plots"][plot_id] = {"error": f"no table for collection {target!r}"}
+            if not isinstance(target, str) or table_of_place(raw, target) not in built:
+                record["plots"][plot_id] = {"error": f"no table for collection {table_of_place(raw, target) if isinstance(target, str) else target!r}"}
                 if with_pictures:
                     record["pictures"][plot_id] = dict(record["plots"][plot_id])
                 if with_reads:
@@ -187,8 +208,8 @@ def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads
                 continue
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    # the table the plot reads: the Tier 2 of its target plus the plot's own tier-3 steps (the one reader)
-                    plot_table = orchestrator.materialize_tier3(recipe_id, plot_id, work, keys=keys)
+                    # the table the plot reads: the one reader of a plot's data (the place its `from:` names)
+                    plot_table = orchestrator.materialize_plot_table(recipe_id, plot_id, work, keys=keys)
                     if with_reads:
                         record["reads"][plot_id] = {"place": read_place(raw, plot_id, target), "table": target, **table_record(plot_table.collect())}
                     plot = PlotEngines().render(plot_table, raw, plot_id)
@@ -263,7 +284,7 @@ def build_gallery(gallery_dir: Path, only: list[str] | None = None) -> dict:
             with contextlib.redirect_stdout(io.StringIO()):
                 raw, plot_id, table = _build(folder, work / "table")
                 frame = table.collect()
-            target = next(entry["target_dataset"] for group in raw.get("analysis_groups", {}).values()
+            target = next(entry["from"] for group in raw.get("analysis_groups", {}).values()
                           for pid, entry in group.get("plots", {}).items() if pid == plot_id)
             record = {"plot": plot_id, "place": read_place(raw, plot_id, target), "table": target, **table_record(frame)}
             picture = render_example(folder, work / "picture", work / f"{name}.png")

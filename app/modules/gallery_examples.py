@@ -96,7 +96,6 @@ def _build(example_dir: Path, work_dir: Path) -> Tuple[dict, str, pl.LazyFrame]:
     """Load the example as the app loads a recipe and build the table its plot reads."""
     from utils.table_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator
-    from app.shared.build import tier1_path_for
     from utils.config_loader import ConfigManager
 
     example_id = example_dir.name
@@ -112,10 +111,8 @@ def _build(example_dir: Path, work_dir: Path) -> Tuple[dict, str, pl.LazyFrame]:
     plot_id, entry = plot
     orchestrator = DataOrchestrator(work_dir)
     keys = orchestrator.compute_data_analysis_recipe_keys(example_id)
-    target = entry["target_dataset"]
-    orchestrator.materialize_tier1(example_id, target, tier1_path_for(work_dir, example_id, target), keys=keys, on_inputs_changed=tell_inputs_changed)
-    # the table the plot reads: the Tier 2 of its target plus the plot's own tier-3 steps of the recipe (one reader for the app, the export and the previews)
-    return raw, plot_id, orchestrator.materialize_tier3(example_id, plot_id, work_dir, keys=keys, on_inputs_changed=tell_inputs_changed)
+    # the table the plot reads: the one reader of a plot's data (the place its `from:` names), for the app, the export and the previews
+    return raw, plot_id, orchestrator.materialize_plot_table(example_id, plot_id, work_dir, keys=keys, on_inputs_changed=tell_inputs_changed)
 
 
 def example_table(example_dir: Union[str, Path], work_dir: Union[str, Path]) -> pl.DataFrame:
