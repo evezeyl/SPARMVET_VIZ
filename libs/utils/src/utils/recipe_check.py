@@ -816,8 +816,7 @@ class _Check:
 
     def fits_the_plot(self, name: str, plot_id: str) -> bool:
         """True when `name` is the id of the place of this plot (`audit_for_<plot>`), or that id with `_2`, `_3`, ... when something else of the recipe has it (`step_for_one_plot`)."""
-        wanted = audit_place_id.audit_place_id(plot_id)
-        return name == wanted or (wanted in self.place_kind and re.fullmatch(re.escape(wanted) + r"_([2-9]|[1-9][0-9]+)", name) is not None)
+        return audit_place_id.is_place_id_of_plot(name, plot_id, self.place_kind)
 
     def from_names_a_place(self, source: Any, where: str, who: str) -> bool:
         """F03: a `from:` value is the id of a place of the recipe (a table, a joined table, a named T2 or a named T3; one name space, D-1463). True when it is."""

@@ -14,11 +14,13 @@ an argument. Once a plot has a place of its own, every later step for that plot 
 
 Pure functions on the resolved recipe (a dictionary): nothing given is changed, a new recipe is returned. No engine, no disk, no session. Names and words PROVISIONAL.
 
+WHICH PLACES THE AUDIT MADE. `made_by_the_audit_for(recipe, place_id)` is the one answer for a reader (BLUEPRINT shows such a place read-only, HOME names its plot); see there what it rests on.
+
 Consumed by: the audit copy writer (`audit_copy.add_step_for_plot`, `remove_step`) and HOME's audit. If deleted: a step for one plot of a shared named T3 has no place to go to.
 
 # @deps
-# provides: function:place_for_one_plot, function:with_place_for_one_plot, function:without_audit_place, class:PlacePlan, class:NoPlaceError, constant:ITSELF, constant:NEW_T2, constant:NEW_T3, constant:NEW_PLOT_STEPS
-# consumes: libs/utils/src/utils/recipe_tiers.py (named_place_index, place_node, plot_entry, plot_from), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/audit_place_id.py
+# provides: function:place_for_one_plot, function:with_place_for_one_plot, function:without_audit_place, function:made_by_the_audit_for, class:PlacePlan, class:AuditPlace, class:NoPlaceError, constant:ITSELF, constant:NEW_T2, constant:NEW_T3, constant:NEW_PLOT_STEPS
+# consumes: libs/utils/src/utils/recipe_tiers.py (collection_bodies_in_order, is_audit_step, join_from, named_place_index, place_node, plot_entry, plot_entries, plot_from), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/audit_place_id.py
 # consumed_by: libs/utils/tests/test_step_for_one_plot.py, app/tests/test_steps_for_one_plot_build.py, app/tests/test_steps_for_one_plot_audit.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (section 3.7), .claude/knowledge/decision_ledger.md (D-1456, D-1469, D-1514, D-1612)
 # @end_deps
@@ -30,7 +32,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
 
 from utils import recipe_tiers
-from utils.audit_place_id import AUDIT_PLACE_LABEL, audit_place_id, is_audit_place_id
+from utils.audit_place_id import AUDIT_PLACE_LABEL, audit_place_id, is_audit_place_id, is_place_id_of_plot
 from utils.recipe_graph import RecipeGraphError, build_graph
 
 ITSELF = "itself"                        # the place the plot reads takes the step: nothing is made
@@ -67,6 +69,41 @@ class PlacePlan:
     def place_id(self) -> str:
         """The id of the place that takes the step, without its kind."""
         return self.node.partition(":")[2]
+
+
+@dataclass(frozen=True)
+class AuditPlace:
+    """A place the audit made for one plot. plot_id: that plot, the only reader. node: the graph node (`T2:<id>`, `T3:<id>`, or `PS:<id>` for the node "steps for this plot"). reads: the id of the
+    table or the place it reads. table: the table it is written in."""
+    place_id: str
+    plot_id: str
+    node: str
+    reads: str
+    table: str
+
+
+def made_by_the_audit_for(recipe: Dict[str, Any], place_id: str) -> Optional[AuditPlace]:
+    """The place `place_id` when the audit made it for one plot (and which plot), None for every other name: a table, a place of the recipe's maker, an id the recipe does not have.
+
+    Read from what the audit writes, no key of its own: the id is the reserved id of a place of the audit, ONE plot reads the place and nothing else does, the id is the one of THAT plot
+    (`is_place_id_of_plot`), and the place holds audit steps only (or no step yet). It holds for all three places the audit makes (`NEW_T2`, `NEW_T3`, `NEW_PLOT_STEPS`; `node` tells them apart).
+
+    What it rests on: the reserved id. The recipe check refuses it outside an audit recipe (AU05), so in a recipe that passed the check no maker's place has it. In a text that was never checked a
+    person can type the id himself; a place with a step of his own is still not taken for one, an EMPTY place typed exactly as the audit writes it is. `info.audit_of` is not asked: the copy HOME works
+    on does not always carry it."""
+    places = recipe_tiers.named_place_index(recipe)
+    if place_id not in places:
+        return None
+    _tier, table, place = places[place_id]
+    plots = [plot_id for plot_id, entry in recipe_tiers.plot_entries(recipe).items() if recipe_tiers.plot_from(entry) == place_id]
+    if len(plots) != 1 or not is_place_id_of_plot(place_id, plots[0], places):
+        return None
+    joins = [source for body in recipe_tiers.collection_bodies_in_order(recipe).values() for source in recipe_tiers.join_from(body)]
+    if place_id in joins or any(other.get("from") == place_id for _t, _b, other in places.values()):
+        return None
+    if not all(recipe_tiers.is_audit_step(step) for step in place.get("steps") or []):
+        return None
+    return AuditPlace(place_id, plots[0], recipe_tiers.place_node(recipe, place_id), place.get("from"), table)
 
 
 def place_for_one_plot(recipe: Dict[str, Any], plot_id: str) -> PlacePlan:
