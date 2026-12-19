@@ -114,7 +114,7 @@ irida:
 | Feature flags (filter, export, T3…) | App features controls features, not deployment | App features file (`config/app_features/`) |
 | Wrangling logic / data analysis recipes | Data analysis recipe content belongs in `locations.data_analysis_recipes/` | Pipeline data analysis recipe YAML |
 | User preferences | Future: `user_data/user-preferences.yaml` | Deferred |
-| Absolute paths inside `locations` | All sub-paths must be relative to `project_root` | Use relative paths only |
+| Absolute paths inside `locations` | A relative path starts at `project_root`; an absolute one is used as it is. The folders named under `locations` are the ones a listed data file may lie in (with the project folder and the folder of the pipeline data file) | Name the folder that holds your data here |
 
 ---
 

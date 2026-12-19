@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Iterable, Optional, Sequence, Union
 
 OUTSIDE_SUGGESTION = ("Suggestion: put the file in the project folder or in a folder the deployment names, or give it to the app in Data Import; "
-                      "to read from another folder the person who runs the app names that folder in the deployment file.")      # PROVISIONAL words
+                      "to read from another folder the person who runs the app names that folder in the deployment file")      # PROVISIONAL words; no final full stop: the callers add theirs
 
 
 def _pure(text: str, windows: bool):
