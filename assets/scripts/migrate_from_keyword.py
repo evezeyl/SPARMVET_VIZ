@@ -21,6 +21,9 @@ originals are copied beside the files (`<name>.before-from`) unless --no-backup.
 A recipe that is kept out of git (`app_surveillance*`) is skipped by name and never opened in a normal run. To migrate ONE such file the person names it:
   --only FILE --include-private [--mapping HER_MAPPING.yaml]       (first without --apply: the old and the new text are shown side by side)
 
+A recipe that needs names and has no mapping is refused with the command that writes a starter mapping:
+  --only FILE [--include-private] --write-mapping NEW_FILE.yaml    (proposed ids and labels, the steps in words; never overwrites a file)
+
 Usage (from the project root):
   PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py testing/recipes assets/gallery_data           # list only
   PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py testing/recipes --apply
@@ -34,7 +37,7 @@ from pathlib import Path
 
 import yaml
 
-from utils.from_migration import NotPlaced, finish_pending, migrate_recipe, pending_file, write_outcome
+from utils.from_migration import NotPlaced, finish_pending, migrate_recipe, pending_file, starter_mapping, write_outcome
 from viz_factory.old_names import old_component_names
 
 DEFAULT_MAPPING = "app/tests/golden/from_migration_mapping.yaml"
@@ -142,6 +145,7 @@ def main(argv=None) -> int:
     parser.add_argument("--mapping", default=DEFAULT_MAPPING, help=f"the reviewed mapping file (default {DEFAULT_MAPPING})")
     parser.add_argument("--project-root", default=".", help="the project root (default: the current folder)")
     parser.add_argument("--apply", action="store_true", help="write the new text; without it nothing is written")
+    parser.add_argument("--write-mapping", metavar="FILE", help="with --only: write a STARTER mapping for that one recipe to this NEW file (a proposal for every place that needs a name), then stop")
     parser.add_argument("--show", action="store_true", help="show the old and the new text side by side (always on with --only)")
     parser.add_argument("--no-backup", action="store_true", help="with --apply: do not copy the originals beside the files (they are in git)")
     parser.add_argument("--report", help="write the list to this NEW file under tmpAI/")
@@ -157,6 +161,9 @@ def main(argv=None) -> int:
         print("REFUSED: give the paths to search, or --only FILE.", file=sys.stderr)
         return 2
 
+    if args.write_mapping and not args.only:
+        print("REFUSED: --write-mapping needs --only FILE: a starter mapping is written for one recipe.", file=sys.stderr)
+        return 2
     report_path = None
     if args.report:
         report_path = Path(args.report)
@@ -186,6 +193,27 @@ def main(argv=None) -> int:
     for path in skipped:
         print(f"SKIPPED {path.name}: a private recipe is never opened in a normal run. To migrate this one file, run:\n"
               f"  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {path} --include-private --mapping <your mapping file>")
+
+    if args.write_mapping:
+        target = Path(args.write_mapping)
+        if target.exists():
+            print(f"REFUSED: {target} exists; this never overwrites a file. Give a new file name.", file=sys.stderr)
+            return 2
+        try:
+            text, _ = starter_mapping(recipes[0], mapping_key(recipes[0], project))
+        except (NotPlaced, yaml.YAMLError) as exc:
+            print(f"REFUSED: {recipes[0]} cannot be read for a starter mapping: {str(exc).splitlines()[0]}", file=sys.stderr)
+            return 2
+        if text is None:
+            print(f"{recipes[0].name} needs no name: nothing was written. Run the migration without --write-mapping.")
+            return 0
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "x", encoding="utf-8") as handle:
+            handle.write(text)
+        print(f"written: {target}. Open it, check every PROPOSAL, fill every why: '' (or delete the line), then run:\n"
+              f"  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {recipes[0]}"
+              + (" --include-private" if args.include_private else "") + f" --mapping {target}")
+        return 0
 
     mapping_file = Path(args.mapping)
     mapping = (yaml.safe_load(mapping_file.read_text(encoding="utf-8")) or {}).get("recipes", {}) if mapping_file.exists() else {}
@@ -230,6 +258,9 @@ def main(argv=None) -> int:
             lines.append(f"REPEAT  {path}: {repeat}")
         for need in out.unnamed:
             lines.append(f"UNNAMED {path}: {need}")
+        if out.unnamed:
+            lines.append(f"    To get a starter mapping with proposed names, run:\n      PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {path}"
+                         + (" --include-private" if is_private(path) else "") + f" --write-mapping {path.with_suffix('')}.mapping.yaml")
     writes = {t: x for out in outcomes.values() if out.refused is None for t, x in out.files.items()}
     lines.append(f"{len(recipes)} recipe file(s): {changed} change, {unchanged} unchanged, {len(refused)} refused, {len(pending)} pending; {len(writes)} file(s) to write.")
     text = "\n".join(lines)

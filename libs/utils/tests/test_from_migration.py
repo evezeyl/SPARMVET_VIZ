@@ -566,3 +566,47 @@ class TestWriting:
 
 
 import os
+
+
+class TestStarterMapping:
+    RECIPE = """\
+id: r
+data_schemas:
+  S1:
+    ui_label: S1
+    source: {type: local_tsv}
+    input_fields:
+      a: {original_name: a, type: String}
+    tier1:
+      steps: []
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+""" + "".join(f"""      p{i}:
+        ui_label: P{i}
+        target_dataset: S1
+        tier3:
+          steps:
+            - action: polars_sort
+              by: [a]
+        layers:
+          - name: geom_bar
+""" for i in (1, 2, 3))
+
+    def test_three_plots_with_the_same_steps_share_one_place_and_the_starter_migrates(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.RECIPE, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        mapping = yaml.safe_load(text.replace("why: ''", "why: 'x'"))["recipes"]["k::r"]
+        assert len(mapping["places"]) == 1 and len(next(iter(mapping["places"].values()))["same_as"]) == 2
+        out = fm.migrate_recipe(path, mapping)
+        assert out.refused is None, out.refused
+        assert text.count("PROPOSAL") >= 1
+
+    def test_an_empty_why_in_a_mapping_is_refused_naming_the_place(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.RECIPE, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        out = fm.migrate_recipe(path, yaml.safe_load(text)["recipes"]["k::r"])
+        assert out.refused and "why" in out.refused and "shared_" in out.refused

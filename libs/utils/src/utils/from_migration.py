@@ -420,6 +420,8 @@ class Migration:
                 self.merge_into[old] = merge["into"]
             self.merged_away.add(merge["tables"][1])
         for pid, entry in (self.mapping.get("places") or {}).items():
+            if "why" in entry and (entry["why"] is None or not str(entry["why"]).strip()):
+                raise NotPlaced(f"place {pid}: `why:` is empty; write the reason or delete the line")
             self.places[pid] = Place(id=pid, kind=entry["kind"], table=entry["table"], source_from=entry["from"], ui_label=entry["ui_label"],
                                      why=entry.get("why"), take=entry.get("take") or {}, same_as=entry.get("same_as"))
 
@@ -476,9 +478,11 @@ class Migration:
                 if any(not 1 <= i <= count for i in chosen):
                     raise NotPlaced(f"{place.id} takes steps {chosen} of plot {plot}, which has {count}")
                 covered.setdefault(plot, []).extend(chosen)
-                if place.same_as:
-                    other = place.same_as["plot"]
-                    other_chosen = place.same_as.get("steps") or []
+                for same in (place.same_as if isinstance(place.same_as, list) else [place.same_as] if place.same_as else []):
+                    other = same["plot"]
+                    other_chosen = same.get("steps") or []
+                    if other not in self.plots or self.plots[other].tier3 is None or not all(1 <= i <= self.plots[other].tier3.count for i in other_chosen):
+                        raise NotPlaced(f"{place.id}: same_as names plot {other} with steps {other_chosen}, which the recipe does not hold")
                     mine = [self.old_steps(plot)[i - 1] for i in chosen]
                     theirs = [self.old_steps(other)[i - 1] for i in other_chosen]
                     if mine != theirs:
@@ -938,6 +942,98 @@ def verify(rec: Recipe, mig: "Migration", old_texts: Dict[Path, str], new_texts:
                     lost.append(f"{path.name} line {number}: {comment[:60]}")
     if lost:
         raise NotPlaced("a comment would be lost, move it by hand or tell the tool where it belongs: " + "; ".join(lost[:5]))
+
+
+# -- the starter mapping ---------------------------------------------------------------------------------------------------
+# For a recipe that needs names and has no mapping: one proposal per place that needs a name, written as a mapping file with comments (what the steps are, which
+# plots read the place). Every id and label is a PROPOSAL; nothing is decided by it. Plots whose own steps are identical are proposed as ONE shared place (D-1428,
+# D-1467) with an empty `why:` the person must fill (the migration refuses an empty one).
+
+def words_of(step: Any, limit: int = 90) -> str:
+    """One step in a short line: the action and its first parameters."""
+    if not isinstance(step, dict):
+        return str(step)[:limit]
+    rest = ", ".join(f"{k}={v}" for k, v in step.items() if k != "action")
+    text = f"{step.get('action', '?')}" + (f" ({rest})" if rest else "")
+    return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def short_action(step: Any) -> str:
+    name = str(step.get("action", "step")) if isinstance(step, dict) else "step"
+    for prefix in ("polars_", "modif_", "step_"):
+        if name.startswith(prefix):
+            return name[len(prefix):].replace("_", " ")
+    return name.replace("_", " ")
+
+
+def token(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "steps"
+
+
+def starter_mapping(path, key: str) -> Tuple[Optional[str], List[str]]:
+    """(the text of a starter mapping for the recipe at `path` under the mapping key `key`, notes). The text is None when the recipe needs no name."""
+    recipe = Recipe(Path(path))
+    mig = Migration(recipe, None, {}, {}, Outcome())
+    mig.read_tables()
+    mig.read_plots()
+    used = set(mig.tables)
+    def free(base: str) -> str:
+        name, n = base, 2
+        while name in used:
+            name, n = f"{base}_{n}", n + 1
+        used.add(name)
+        return name
+    blocks: List[str] = []
+    plot_lines: List[str] = []
+    t2_name: Dict[str, str] = {}
+    for tid, table in mig.tables.items():
+        if table.tier2 is not None and table.tier2.count:
+            steps = [without_comment_keys(plain(n)) for n in table.tier2.steps.value]
+            pid = free(f"{tid}_prepared")
+            t2_name[tid] = pid
+            blocks.append(starter_block(pid, "named_t2", tid, tid, f"{tid} after: " + ", ".join(short_action(x) for x in steps[:3]) + (", ..." if len(steps) > 3 else ""),
+                                        {"tier2_of": tid}, steps, [], None))
+    groups: Dict[Tuple[str, str], List[str]] = {}
+    for plot_id, plot in mig.plots.items():
+        if plot.tier3 is not None and plot.tier3.count and plot.target is not None:
+            groups.setdefault((plot.target[1].value, repr(mig.old_steps(plot_id))), []).append(plot_id)
+    for (table, _), plot_ids in groups.items():
+        steps = mig.old_steps(plot_ids[0])
+        kind = "named_t3" if table in t2_name else "named_t2"
+        source = t2_name.get(table, table)
+        base = f"{token(plot_ids[0])}_steps" if len(plot_ids) == 1 else f"shared_{token(table)}_steps"
+        pid = free(base)
+        label = f"{table}, then: " + ", ".join(short_action(x) for x in steps[:3]) + (", ..." if len(steps) > 3 else "")
+        count = len(steps)
+        blocks.append(starter_block(pid, kind, table, source, label, {"plot": plot_ids[0], "steps": list(range(1, count + 1))}, steps, plot_ids,
+                                    [{"plot": o, "steps": list(range(1, count + 1))} for o in plot_ids[1:]] or None))
+        for o in plot_ids:
+            plot_lines.append(f"      {o}:\n        from: {pid}")
+    if not blocks:
+        return None, []
+    text = (f"# STARTER MAPPING for {key}, written by migrate_from_keyword.py --write-mapping.\n"
+            "# Every id and every ui_label below is a PROPOSAL made from what the recipe holds: rename them, they are yours to choose.\n"
+            "# Fill every `why: ''` (the reason this place exists) or delete the line: the migration refuses an empty one.\n"
+            "# The tool never merges two tables and never moves a step by itself; add `join_merges` by hand only if you want it.\n"
+            f"recipes:\n  {key}:\n    places:\n" + "\n".join(blocks) + "\n    plots:\n" + "\n".join(plot_lines) + "\n")
+    return text, [f"{len(blocks)} place(s) proposed"]
+
+
+def starter_block(pid: str, kind: str, table: str, source: str, label: str, take: dict, steps: List[Any], plots: List[str], same_as: Optional[list]) -> str:
+    lines = [f"      # PROPOSAL (id and ui_label). Steps in words:" if len(plots) < 2 else
+             f"      # PROPOSAL (id and ui_label). Plots {', '.join(plots)} hold exactly these steps: proposed as one shared place, written once."]
+    lines += [f"      #   {i}. {words_of(x)}" for i, x in enumerate(steps, 1)]
+    lines += [f"      {pid}:", f"        kind: {kind}", f"        table: {table}", f"        ui_label: {quote(label)}", f"        from: {source}"]
+    if len(plots) > 1:
+        lines.append("        why: ''")
+    lines.append("        take:")
+    for k, v in take.items():
+        lines.append(f"          {k}: {v}")
+    if same_as:
+        lines.append("        same_as:")
+        for item in same_as:
+            lines += [f"        - plot: {item['plot']}", f"          steps: {item['steps']}"]
+    return "\n".join(lines)
 
 
 def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optional[Dict[str, str]] = None,

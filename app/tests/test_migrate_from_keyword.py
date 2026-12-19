@@ -317,3 +317,113 @@ class TestRecipesTogether:
         done = run_cli(tmp_path, "recipes", "--apply")
         assert done.returncode == 0 and "finished the interrupted write" in done.stdout
         assert "from: A" in recipe_path.read_text(encoding="utf-8") and not fm.pending_file(recipe_path).exists()
+
+
+STARTER_RECIPE = """\
+id: r
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+data_schemas:
+  S1:
+    ui_label: S1
+    source:
+      type: local_tsv
+    input_fields:
+      a: {original_name: a, type: String}
+    tier1:
+      steps: []
+joins:
+  J:
+    ui_label: J
+    ingredients:
+      - dataset_id: S1
+    tier1:
+      steps: []
+    tier2:
+      steps:
+        - action: polars_unique
+          subset: [a]
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+      p1:
+        ui_label: P1
+        target_dataset: J
+        tier3:
+          steps:
+            - action: polars_sort
+              by: [a]
+        layers:
+          - name: geom_bar
+      p2:
+        ui_label: P2
+        target_dataset: J
+        tier3:
+          steps:
+            - action: polars_sort
+              by: [a]
+        layers:
+          - name: geom_bar
+      p3:
+        ui_label: P3
+        target_dataset: J
+        tier3:
+          steps:
+            - action: polars_head
+              n: 3
+        layers:
+          - name: geom_bar
+"""
+
+
+class TestStarterMapping:
+    """`--write-mapping`: a recipe that needs names is refused with the command, and the command writes proposals Eve can edit."""
+
+    def setup(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "r.yaml").write_text(STARTER_RECIPE, encoding="utf-8")
+        return tmp_path / "recipes" / "r.yaml"
+
+    def test_the_refusal_prints_the_command_that_writes_the_starter(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        done = run_cli(tmp_path, str(recipe))
+        assert "REFUSED" in done.stdout and "--write-mapping" in done.stdout and "--only" in done.stdout
+
+    def test_the_starter_names_every_place_with_its_steps_and_shares_identical_steps(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        done = run_cli(tmp_path, "--only", str(recipe), "--write-mapping", str(tmp_path / "start.yaml"))
+        assert done.returncode == 0, done.stderr
+        text = (tmp_path / "start.yaml").read_text(encoding="utf-8")
+        assert "PROPOSAL" in text and "polars_sort" in text and "polars_head" in text and "why: ''" in text
+        places = yaml.safe_load(text)["recipes"]["recipes::r"]["places"]
+        assert len(places) == 3                                           # the tier 2, the steps shared by p1 and p2, the steps of p3 alone
+        shared = [p for p in places.values() if p.get("same_as")]
+        assert len(shared) == 1 and shared[0]["take"]["plot"] == "p1" and shared[0]["same_as"][0]["plot"] == "p2"
+
+    def test_it_never_overwrites_a_file_and_needs_only(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        (tmp_path / "start.yaml").write_text("mine\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", str(recipe), "--write-mapping", str(tmp_path / "start.yaml"))
+        assert done.returncode == 2 and (tmp_path / "start.yaml").read_text(encoding="utf-8") == "mine\n"
+        assert run_cli(tmp_path, str(recipe), "--write-mapping", str(tmp_path / "x.yaml")).returncode == 2
+
+    def test_a_recipe_that_needs_no_name_writes_nothing(self, tmp_path):
+        project(tmp_path)
+        done = run_cli(tmp_path, "--only", str(tmp_path / "recipes" / "r.yaml"), "--write-mapping", str(tmp_path / "start.yaml"))
+        assert "needs no name" in done.stdout and not (tmp_path / "start.yaml").exists()
+
+    def test_an_empty_why_is_refused_and_a_filled_starter_migrates_the_recipe(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        run_cli(tmp_path, "--only", str(recipe), "--write-mapping", str(tmp_path / "start.yaml"))
+        empty = run_cli(tmp_path, "--only", str(recipe), "--mapping", str(tmp_path / "start.yaml"))
+        assert "REFUSED" in empty.stdout and "why" in empty.stdout and "shared_" in empty.stdout
+        filled = (tmp_path / "start.yaml").read_text(encoding="utf-8").replace("why: ''", "why: 'sorted once for two plots'")
+        (tmp_path / "start2.yaml").write_text(filled, encoding="utf-8")
+        done = run_cli(tmp_path, "--only", str(recipe), "--mapping", str(tmp_path / "start2.yaml"), "--apply")
+        assert done.returncode == 0, done.stdout + done.stderr
+        data = yaml.safe_load(recipe.read_text(encoding="utf-8"))
+        plots = data["analysis_groups"]["g"]["plots"]
+        assert set(plots) == {"p1", "p2", "p3"} and plots["p1"]["from"] == plots["p2"]["from"] != plots["p3"]["from"]
+        assert (tmp_path / "recipes" / "r.yaml.before-from").exists()
