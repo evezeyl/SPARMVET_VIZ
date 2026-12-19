@@ -19,12 +19,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Optional, Union
+from typing import Iterator, Optional, Sequence, Union
 
 import polars as pl
 
 from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, id_report, ingredient_parts
 from utils.errors import IngestionError
+from utils.data_folders import default_data_folders
 from utils.example_data import ExampleEntry, example_data_file_of, read_example_data
 
 
@@ -40,8 +41,10 @@ class NoTableFile(IngestionError):
 class DraftTableReader:
     """The tables of the draft recipe `recipe_file` as the build reads them, from the files its example-data file lists. Implements `app.shared.gate.TableReader`."""
 
-    def __init__(self, recipe_file: Union[str, Path]) -> None:
+    def __init__(self, recipe_file: Union[str, Path], data_folders: Sequence[Path] = ()) -> None:
         self.recipe_file = Path(recipe_file)
+        # D-1596: where a data file of the draft's example data may lie: the project folder, the draft's own folder (its copies) and what the deployment allows (handed in)
+        self.allowed = (*default_data_folders(), self.recipe_file.parent, *data_folders)
         self.recipe_id = self.recipe_file.stem
         self.memo = ReadMemo()
         self._look_depth = 0
@@ -68,7 +71,7 @@ class DraftTableReader:
         once inside it."""
         if self._look_depth and self._look_entries is not None:
             return self._look_entries
-        read = read_example_data(self.listing_file(), self.recipe_id, None).entries
+        read = read_example_data(self.listing_file(), self.recipe_id, None, allowed=self.allowed).entries
         if self._look_depth:
             self._look_entries = read
         return read
@@ -77,7 +80,7 @@ class DraftTableReader:
         listing = self.listing_file()
         if not listing.is_file():
             return f"there is no example-data file {listing.name} next to the recipe, and the recipe names no data file"
-        read = read_example_data(listing, self.recipe_id, None)
+        read = read_example_data(listing, self.recipe_id, None, allowed=self.allowed)
         if read.problems and not read.entries:
             return read.problems[0]
         entry = read.entries.get(table)

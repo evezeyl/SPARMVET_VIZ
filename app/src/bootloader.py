@@ -187,6 +187,11 @@ class Bootloader:
         # Keep raw locations dict for backward compat (key validation only)
         self.locations = self.deployment_config.get("locations", {})
 
+        # D-1596: the folders a data file named by an example-data list or by the pipeline may lie in, built here ONCE from the resolved deployment (the project folder, the
+        # existing `locations` keys, the folder of the pipeline data file); every reader of such a list is handed this.
+        from utils.data_folders import folders_from
+        self.allowed_data_folders: tuple = folders_from(self.project_root, self._resolved_locations, self.pipeline_data)
+
         # Validate required location keys
         self._validate_deployment()
 
@@ -688,7 +693,7 @@ class Bootloader:
             return held[1]
         try:
             check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
-                                                    session_only=bool(session_only))
+                                                    session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders)
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))
@@ -706,7 +711,7 @@ class Bootloader:
             return files[1], files[2], files[3]
         recipe_files = self._recipe_files(path)
         recipe_signature = files_signature(recipe_files)
-        data_files = [str(p) for p in data_paths_of(path)] if data else []
+        data_files = [str(p) for p in data_paths_of(path, self.allowed_data_folders)] if data else []
         key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
         self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
         return recipe_files, recipe_signature, data_files

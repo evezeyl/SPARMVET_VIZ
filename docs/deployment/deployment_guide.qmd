@@ -52,7 +52,7 @@ runtime:
   python_interpreter: "./.venv/bin/python"
 ```
 
-All paths under `locations` are **relative to `project_root`**. The app never uses absolute paths for data — everything resolves through this file.
+A path under `locations` is relative to `project_root`, or absolute (an absolute one is used as it is). The folders named here are the folders a data file of an example-data list or of a pipeline may lie in, together with the project folder and the folder of the pipeline data file (a file that ends elsewhere is refused with a line that names it); there is no other setting for this.
 
 ## 1.2 IRIDA example
 

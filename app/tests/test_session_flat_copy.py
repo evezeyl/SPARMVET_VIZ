@@ -242,6 +242,7 @@ def _boot(path: Path):
     boot = Bootloader.__new__(Bootloader)
     boot._recipe_scan_cache, boot._data_status_cache, boot._copy_gate_cache = {}, {}, {}
     boot.deployment_config = {}
+    boot.allowed_data_folders = None      # D-1596: a stand-in with no deployment: the project folder
     boot._all_data_analysis_recipes = {DEMO: str(path)}
     boot.available_data_analysis_recipes = {DEMO: str(path)}
     boot.get_location = lambda key: path.parent
