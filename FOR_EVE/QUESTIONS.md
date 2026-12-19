@@ -772,6 +772,18 @@ Point 1 of D-0435 also said that the result of the four checks of an import (dat
 
 Your answer (Eve, 2026-12-19): a. Keep the result of the four import checks (data, engine, recipe, audit steps) in the session record. The code as built (dev e58ae075) stays.
 
+### 277. Plot components: `step_coord_lims` and the exact neighbours of four modified ones (from the review of the component rename; asked 2026-12-19)
+
+**277.1 `step_coord_lims`.** Same call as plotnine's `coord_cartesian`; its description wrongly said points outside the range are dropped. D-0211 applies.
+Your answer (Eve, 2026-12-19): a. Remove it. A recipe writes `plotnine_coord_cartesian`; the old name is refused and names the new one.
+
+**277.2 Exact components beside the modified ones (`modif_geom_jitter`, `modif_geom_sina`, `modif_stat_sina`).** Open.
+Your answer: ______
+
+### 278. Example-data paths for a pipeline's work folder (follows 272.3; asked 2026-12-19)
+
+Your answer: ______
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
