@@ -346,12 +346,12 @@ def _scan(batch: Batch, problems: list) -> _Scan:
     links: set[str] = set()
     broken: list[str] = []
     for f in sorted(batch.files, key=lambda p: p.name):
-        if f.is_symlink() and not f.exists():
+        if f.name.startswith(".") and not f.is_dir():
+            hidden.append(f.name)                       # a hidden name is never taken, a broken link included
+        elif f.is_symlink() and not f.exists():
             broken.append(f.name)
         elif f.is_dir():
             folders.append(f.name)
-        elif f.name.startswith("."):
-            hidden.append(f.name)
         elif _is_excel(f):
             problems.append(Problem("excel", f"{_label(batch.name, f.name)}: {EXCEL_WORDS}", file=f.name, batch=batch.name))
         elif f.name in regular:

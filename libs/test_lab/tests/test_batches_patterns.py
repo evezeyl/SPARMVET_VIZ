@@ -491,3 +491,37 @@ def test_names_that_look_alike_are_written_out_so_that_the_user_can_choose(tmp_p
     log = log_text(st)
     assert "cafe<U+0301>_summary.tsv, " in log and "caf\u00e9_summary.tsv, " in log     # taken and left out are told apart
     assert "tr_summary.tsv<U+0020>, " in log
+
+
+def test_a_broken_hidden_link_is_listed_as_hidden_and_does_not_stop_the_run(tmp_path):
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}})
+    (tmp_path / "B1" / ".b_summary.tsv").symlink_to(tmp_path / "nowhere.tsv")
+    bs = [Batch.from_folder("B1", tmp_path / "B1")]
+    st = stack(bs, {"all.tsv": "*summary.tsv"}, "sample_id")
+    assert [(u.file, u.reason) for u in st.unmatched] == [(".b_summary.tsv", "hidden file")]
+
+
+def test_a_link_loop_that_matches_is_a_broken_link_naming_the_file(tmp_path):
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}, "B2": {}})
+    (tmp_path / "B2" / "loop_summary.tsv").symlink_to(tmp_path / "B2" / "loop_summary.tsv")
+    bs = [Batch.from_folder(n, tmp_path / n) for n in ("B1", "B2")]
+    e = refused(bs, {"all.tsv": "*_summary.tsv"})
+    msg = next(p.message for p in e.problems if p.kind == "broken_link")
+    assert "loop_summary.tsv" in msg and str(tmp_path) not in msg
+
+
+def test_a_link_to_a_folder_is_a_folder_not_searched(tmp_path):
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}})
+    (tmp_path / "dir").mkdir()
+    (tmp_path / "B1" / "d_summary.tsv").symlink_to(tmp_path / "dir", target_is_directory=True)
+    bs = [Batch.from_folder("B1", tmp_path / "B1")]
+    st = stack(bs, {"all.tsv": "*_summary.tsv"}, "sample_id")
+    assert [(u.file, u.reason) for u in st.unmatched] == [("d_summary.tsv", "folder, not searched")]
+
+
+def test_an_old_log_without_the_link_field_still_reads_back(tmp_path):
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}})
+    log = log_text(stack(bs, {"all.tsv": "*_summary.tsv"}, "sample_id"))
+    old = log.replace(', "link": false', "")
+    assert old != log and '"link"' not in old
+    assert read_stack_record(old)["taken"][0]["file"] == "a_summary.tsv"
