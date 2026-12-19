@@ -731,3 +731,47 @@ def test_add_help_names_the_command():
     out = subprocess.run([sys.executable, str(ROOT / "assets/scripts/decision_ledger.py"), "add", "--help"],
                          capture_output=True, text=True)
     assert out.returncode == 0 and "--dry-run" in out.stdout and "--taken-by" in out.stdout
+
+
+@pytest.mark.parametrize("value", ["| starts", "ends |", " | ", "a |"])
+def test_add_refuses_a_field_that_begins_or_ends_with_a_bar(tmp_path, value):
+    p = _copy_of_real_ledger(tmp_path)
+    before = p.read_bytes()
+    assert _add(p, "--decision", value) == 2
+    assert p.read_bytes() == before
+
+
+def test_two_adds_at_the_same_moment_give_two_lines_with_two_numbers(tmp_path):
+    p = _copy_of_real_ledger(tmp_path)
+    before = list(dl.read_ledger(p))
+    code = (
+        "import sys, time, importlib.util\n"
+        f"spec = importlib.util.spec_from_file_location('dl', {str(ROOT / 'assets/scripts/decision_ledger.py')!r})\n"
+        "dl = importlib.util.module_from_spec(spec); spec.loader.exec_module(dl)\n"
+        "orig = dl.build_added_text\n"
+        "def slow(*a, **k):\n"
+        "    r = orig(*a, **k); time.sleep(1.0); return r\n"
+        "dl.build_added_text = slow\n"
+        "sys.exit(dl.main(['--ledger', sys.argv[1], 'add', '--area', 'a', '--decision', sys.argv[2], '--source', 's',"
+        " '--taken-by', 'EVE', '--evidence', 'e', '--date', '2026-12-19']))\n"
+    )
+    procs = [subprocess.Popen([sys.executable, "-c", code, str(p), f"decision {i}"]) for i in range(2)]
+    assert [q.wait(timeout=60) for q in procs] == [0, 0]
+    after = dl.read_ledger(p)
+    assert len(after) == len(before) + 2
+    assert sorted(e["decision"] for n, e in after.items() if n not in before) == ["decision 0", "decision 1"]
+    check_numbering(p)
+    check_header_counts(p)
+
+
+@pytest.mark.skipif(dl.fcntl is None, reason="no file lock on this system")
+def test_add_refuses_after_the_wait_when_the_lock_is_held_and_names_the_lock(tmp_path, monkeypatch, capsys):
+    p = _copy_of_real_ledger(tmp_path)
+    before = p.read_bytes()
+    monkeypatch.setattr(dl, "LOCK_WAIT_SECONDS", 0.3)
+    with dl.ledger_lock(p):
+        assert _add(p) == 2
+        assert str(dl.lock_file_of(p)) in capsys.readouterr().err
+        assert _add(p, "--dry-run") == 0      # a dry run takes no lock
+    assert p.read_bytes() == before
+    assert _add(p) == 0                        # free again

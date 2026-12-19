@@ -29,14 +29,29 @@ counts of the first "**Total N: ...**" sentence of the header recomputed from th
 break, an empty field, an unknown "taken by" or status, or a status that does not follow from "taken by" is refused and nothing
 is written. The file is replaced atomically, and only after the new text read back without error. `--dry-run` prints the line and
 the new counts and writes nothing. The prose of the header (the history of what was added) is not written by this command.
+
+Several sessions may write the ledger: a real `add` holds an exclusive file lock (flock, the way `run_capped.py` locks) over
+read, number, write and replace, so two adds at the same moment get two numbers. The lock is a separate file in the temporary
+folder named from the real path of the ledger (not the ledger itself, because the replace changes its inode), so it holds across
+worktrees only as far as they write the same file. It waits at most `LOCK_WAIT_SECONDS` (30), then refuses and names the lock
+file. `--dry-run` takes no lock. Where there is no `fcntl` (Windows) there is NO lock: two adds at the same moment can then take
+the same number and the second write replaces the first, so add one line at a time there.
 """
 import argparse
+import contextlib
 import datetime
+import hashlib
 import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # no fcntl (Windows): there is no lock there, see the module text
+    fcntl = None
 
 DEFAULT_LEDGER = Path(__file__).resolve().parents[2] / ".claude" / "knowledge" / "decision_ledger.md"
 NUMBER = re.compile(r"D-\d{4}")
@@ -45,6 +60,7 @@ FIELDS = ("number", "date", "area", "decision", "source", "taken_by", "status", 
 TAKEN_BY = {"EVE", "AGENT", "NOT STATED", "REVIEW SESSION"}
 STATUS = {"DECIDED", "PROVISIONAL", "NOT-STATED", "RELAYED"}
 STATUS_OF_TAKEN_BY = {"EVE": "DECIDED", "AGENT": "PROVISIONAL", "NOT STATED": "NOT-STATED", "REVIEW SESSION": "RELAYED"}
+LOCK_WAIT_SECONDS = 30.0
 TOTAL = re.compile(r"\*\*Total (\d+): EVE (\d+), AGENT (\d+), NOT STATED (\d+), REVIEW SESSION (\d+)\.\*\*")
 
 
@@ -125,8 +141,8 @@ def build_added_text(text: str, fields: dict, today: str = None) -> tuple:
         value = values.get(key)
         if value is None or not str(value).strip():
             raise ValueError(f"the field '{key}' is empty")
-        if " | " in value or "\n" in value or "\r" in value:
-            raise ValueError(f"the field '{key}' holds the separator ' | ' or a line break")
+        if " | " in value or value.strip().startswith("|") or value.strip().endswith("|") or "\n" in value or "\r" in value:
+            raise ValueError(f"the field '{key}' holds the separator ' | ', a '|' at its start or end, or a line break")
         values[key] = value.strip()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", values["date"]):
         raise ValueError(f"the date '{values['date']}' is not written YYYY-MM-DD")
@@ -141,12 +157,48 @@ def build_added_text(text: str, fields: dict, today: str = None) -> tuple:
     return new_text, new_line, counts
 
 
+def lock_file_of(path: Path) -> Path:
+    """The lock file of one ledger: named from its real path, in the temporary folder."""
+    digest = hashlib.sha256(os.path.realpath(str(path)).encode("utf-8")).hexdigest()[:16]
+    return Path(tempfile.gettempdir()) / f"sparmvet_viz_decision_ledger_{digest}.lock"
+
+
+@contextlib.contextmanager
+def ledger_lock(path: Path, wait_seconds: float = None):
+    """Hold the exclusive lock of the ledger; ValueError (plain words) when it is not free in time. No lock without fcntl."""
+    if fcntl is None:
+        yield
+        return
+    wait = LOCK_WAIT_SECONDS if wait_seconds is None else wait_seconds
+    lock_path = lock_file_of(path)
+    handle = open(lock_path, "a+")
+    try:
+        deadline = time.monotonic() + wait
+        while True:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise ValueError(f"another add holds the lock {lock_path}; waited {wait:g} s, try again")
+                time.sleep(0.05)
+        yield
+    finally:
+        handle.close()  # closing releases the flock
+
+
 def write_added_line(path: Path, fields: dict, dry_run: bool = False, today: str = None) -> tuple:
     """Add one line to the ledger at `path` (see the module text); returns (the new line, the new counts)."""
     path = Path(path)
-    new_text, new_line, counts = build_added_text(path.read_text(encoding="utf-8"), fields, today)
     if dry_run:
+        new_text, new_line, counts = build_added_text(path.read_text(encoding="utf-8"), fields, today)
         return new_line, counts
+    with ledger_lock(path):
+        return _write_locked(path, fields, today)
+
+
+def _write_locked(path: Path, fields: dict, today: str = None) -> tuple:
+    new_text, new_line, counts = build_added_text(path.read_text(encoding="utf-8"), fields, today)
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
     try:
         with os.fdopen(handle, "w", encoding="utf-8", newline="") as out:
