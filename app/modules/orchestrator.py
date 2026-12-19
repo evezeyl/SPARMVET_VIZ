@@ -622,7 +622,7 @@ class DataOrchestrator:
         # then fails must not leave a table that a later change could serve (rules_verification_testing.md section 9).
         for place_id, (_tier, table, _place) in named_place_index(data_analysis_recipe).items():
             if table == collection_id:       # a named place of this table: built on the Tier 1 that is removed, never served again, removed now
-                named_place_path_for(data_analysis_recipe, output_path.parent, data_analysis_recipe_id, place_id).unlink(missing_ok=True)
+                self._stored_place_path(data_analysis_recipe, data_analysis_recipe_id, place_id, output_path).unlink(missing_ok=True)
         output_path.unlink(missing_ok=True)
 
         # The key of what this build reads: the recipe object loaded above and the data files as they are now. `keys` may
@@ -707,6 +707,14 @@ class DataOrchestrator:
         return lf, built_key, built_from, (verdict[0] if verdict else None)
 
     @staticmethod
+    def _stored_place_path(recipe: dict, recipe_id: str, place_id: str, tier1_path: Path) -> Path:
+        """Where the stored table of a named place is when the Tier 1 of its table is at `tier1_path`. A named T2 is named after THAT file (the caller may give it a name of its own), every other
+        named place by the recipe, in the same folder."""
+        if place_kind(recipe, place_id) == "T2":
+            return tier2_path_for(tier1_path, place_id)
+        return named_place_path_for(recipe, Path(tier1_path).parent, recipe_id, place_id)
+
+    @staticmethod
     def _remove_orphan_place_files(recipe: dict, recipe_id: str, table: str, tier1_path: Path) -> None:
         """Removes the stored tables of a named place (a named T2, a named T3, the steps for one plot) of `table` that the recipe no longer has (a place renamed or removed): nothing could serve them, but a leftover that
         cannot be served today can be served by a later bug (rules_verification_testing.md section 9). A file that is the Tier 1 table of another table of the recipe (a table id
@@ -715,7 +723,7 @@ class DataOrchestrator:
         keep = {tier1_path_for(folder, recipe_id, other) for other in list(schema_bodies(recipe)) + list(recipe.get("joins") or {})}
         for place_id, (_tier, owner, _place) in named_place_index(recipe).items():
             if owner == table:
-                keep.add(named_place_path_for(recipe, folder, recipe_id, place_id))
+                keep.add(DataOrchestrator._stored_place_path(recipe, recipe_id, place_id, tier1_path))
         for kinds in ("T[23]", PLOT_STEPS):
             for found in folder.glob(f"{glob.escape(Path(tier1_path).stem)}__{kinds}_*{Path(tier1_path).suffix}"):
                 if found not in keep:
