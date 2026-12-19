@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.modules.audit_places import step_key
+from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
@@ -254,6 +255,7 @@ class PanelModel:
     effect_nodes: Tuple[str, ...] = ()      # the node of each line of `effects` (the panel offers "Show" beside it)
     reach_nodes: Tuple[str, ...] = ()       # the node of each item of `reach_items`
     warnings: Tuple[str, ...] = ()          # plain warnings that block nothing (D-0819: the same step is already applied at a place)
+    readers: Tuple[str, ...] = ()           # who reads each place, said before the step is added (`audit_readers.readers_notice`, D-1456, D-1475; PROVISIONAL words)
 
 
 def _rows_words(removed: int, before: int) -> str:
@@ -289,7 +291,7 @@ DROP_WARNING = ("No later step, join or plot that the app can read uses the drop
                 "if a table or a plot breaks because of this drop, its error shows and you can remove the step.")      # D-0781, D-0782 point b; PROVISIONAL words
 
 
-def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = ()) -> PanelModel:
+def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = (), graph: Any = None) -> PanelModel:
     """The panel of a trial from the engine's `TrialResult` (duck-typed: `effects`, `reaches`, `error`). `condition_lines`: the staged conditions in words (`utils.filter_words`); `name_of(node id)`: the
     name of a place as the lineage panel writes it.
 
@@ -310,7 +312,8 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
         summary = "No table or plot is built from these places."
     items = tuple(f"{name_of(r.node)}: {r.state}" for r in reaches)
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
-                      warnings=repeat_warnings(nodes, applied, name_of) + ((DROP_WARNING,) if kind == KIND_DROP else ()))
+                      warnings=repeat_warnings(nodes, applied, name_of) + ((DROP_WARNING,) if kind == KIND_DROP else ()),
+                      readers=readers_notice(graph, [e.place for e in result.effects], name_of, kind != KIND_DROP) if graph is not None else ())
 
 
 def compare_left_label(has_earlier_steps: bool, show_original: bool) -> str:
