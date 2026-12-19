@@ -431,13 +431,13 @@ def test_a_bundle_with_no_run_record_is_refused(tmp_path, monkeypatch):
 @pytest.mark.parametrize("member", ["README.txt", "report.qmd", "audit_steps.yaml", "audit_log.jsonl"])
 def test_the_fingerprint_of_an_output_file_that_does_not_match_refuses_the_import_and_names_the_file(tmp_path, monkeypatch, member):
     """Question 223 (OPEN), option A built (PROVISIONAL). MUTATION I1 (the fingerprint check skipped) fails here."""
-    bundle, *_ = made(tmp_path, monkeypatch, nodes=[step("T1:T"), step("T3:p", reason="drop s2", value="B")])
+    bundle, *_ = made(tmp_path, monkeypatch, nodes=[step("T1:T"), step("T1:C", reason="drop s2", value="B")])
     changed = edit_member(bundle, member, lambda raw: raw + b"\nchanged by hand\n")
     assert_refused(empty_app(tmp_path), changed, f"the file {member} of this export does not match its fingerprint")
 
 
 def test_the_fingerprint_of_a_table_and_of_a_plot_file_too(tmp_path, monkeypatch):
-    bundle, *_ = made(tmp_path, monkeypatch, nodes=[step("T1:T"), step("T3:p", reason="drop s2", value="B")])
+    bundle, *_ = made(tmp_path, monkeypatch, nodes=[step("T1:T"), step("T1:C", reason="drop s2", value="B")])
     table = next(n.split("/", 1)[1] for n in names_of(bundle) if n.endswith(".tsv") and "/session/" not in n)
     assert_refused(empty_app(tmp_path, "t"), edit_member(bundle, table, lambda raw: raw + b"x\n"), f"the file {table}")
     plot = next(n.split("/", 1)[1] for n in names_of(bundle) if n.endswith((".png", ".svg")))
@@ -478,7 +478,7 @@ def test_row_12b_the_same_recipe_and_data_with_other_audit_steps_can_be_kept_bot
     first = [step("T1:T")]
     manager, sid = make_session(world, first)
     zip_one = manager.export_session_zip(sid)
-    manager.write_t3_ghost(sid, first + [step("T3:p", reason="drop s2", value="B")], {})
+    manager.write_t3_ghost(sid, first + [step("T1:C", reason="drop s2", value="B")], {})
     zip_two = manager.export_session_zip(sid)
     importing = empty_app(tmp_path)
     assert importing.import_session_zip(zip_one, limits=BIG) == sid
@@ -501,7 +501,7 @@ def test_row_12b_other_audit_steps_under_another_id_are_stored_without_a_questio
     first = [step("T1:T")]
     manager, sid = make_session(world, first)
     zip_one = manager.export_session_zip(sid)
-    manager.write_t3_ghost(sid, first + [step("T3:p", reason="drop s2", value="B")], {})
+    manager.write_t3_ghost(sid, first + [step("T1:C", reason="drop s2", value="B")], {})
     zip_two = manager.export_session_zip(sid)
     other_id = sid + "x"
     renamed = _rename_session(zip_two, sid, other_id)
@@ -553,7 +553,7 @@ def test_a_failed_replace_puts_the_stored_session_back(tmp_path, monkeypatch):
     idl.parent.mkdir(parents=True, exist_ok=True)
     idl.write_text("checks: []\n", encoding="utf-8")
     zip_one = manager.export_session_zip(sid)
-    manager.write_t3_ghost(sid, first + [step("T3:p", reason="drop s2", value="B")], {})
+    manager.write_t3_ghost(sid, first + [step("T1:C", reason="drop s2", value="B")], {})
     zip_two = manager.export_session_zip(sid)
     importing = empty_app(tmp_path)
     importing.import_session_zip(zip_one, limits=BIG)
@@ -604,12 +604,12 @@ def test_the_round_trip_export_import_restore_gives_the_same_audited_tables(tmp_
     """The audit steps of an export come back on an empty app folder of another computer and rebuild the very tables of the first zip (it replaces `test_audit_recipe_runs_alone`).
     The other computer's own data file is different on purpose: only the session's own copies can give the result. Two steps, in two saves (the second save is the newest)."""
     world = Wide(tmp_path / "first")
-    t1, t3 = step("T1:T"), step("T3:p", reason="drop s2", value="B")
+    t1, t3 = step("T1:T"), step("T1:C", reason="drop s2", value="B")
     manager, sid = make_session(world, [t1], saves=1)
     manager.write_t3_ghost(sid, [t1, t3], {})
     first_members, yielded = export(world, monkeypatch, [t1, t3], manager, sid)
-    audited = sorted(n for n in first_members if n.endswith("_audited.tsv") or "/T3_data_" in n or n.rsplit("/", 1)[-1].startswith("T3_data_"))
-    assert any(n.endswith("T1_audited.tsv") for n in audited) and any(n.endswith("T3_data_p.tsv") for n in audited), audited
+    audited = sorted(n for n in first_members if n.endswith("_audited.tsv"))
+    assert any(n.endswith("C/T1_audited.tsv") for n in audited) and any(n.endswith("T/T1_audited.tsv") for n in audited), audited
     originals = {n: first_members[n] for n in first_members if n.endswith("T1.tsv")}
     assert first_members[next(n for n in audited if n.endswith("T1_audited.tsv"))] != originals[next(n for n in originals)], "the audit really changed a table"
 
@@ -625,6 +625,48 @@ def test_the_round_trip_export_import_restore_gives_the_same_audited_tables(tmp_
     assert control[0]["audit_steps_sha256"] == control[1]["audit_steps_sha256"] and control[0]["data_batch_hash"] == control[1]["data_batch_hash"]
 
 
+class TwoPlots(Wide):
+    """Wide with a second plot `q` that reads the same join C as `p`: a step written for `p` alone must not reach `q`."""
+
+    def write_data_analysis_recipe(self, **kw) -> None:
+        super().write_data_analysis_recipe(**kw)
+        entry = self.data_analysis_recipes_dir / "tiny.yaml"
+        entry.write_text(entry.read_text().rstrip("\n") + """
+      q:
+        ui_label: Q
+        from: C
+        mapping: {x: group}
+        layers:
+          - name: plotnine_geom_bar
+            params: {}
+""")
+        bump(entry)
+
+
+def test_the_round_trip_of_a_step_for_one_plot_gives_the_same_audited_plot_and_leaves_the_other_plot(tmp_path, monkeypatch):
+    """A step written for the plot `p` alone (at the join C that `q` reads too) is made a place of its own in the audit copy (D-1612, D-1614). Exported, imported on an empty app folder
+    and exported again from the restored session, the same audited table of `p` comes back (same bytes), and no audited file stands for `q` or for the shared C (the step never reached them)."""
+    world = TwoPlots(tmp_path / "first")
+    node = step("T1:C", reason="drop group B for p only", value="B")
+    node["for_plot"] = "p"
+    manager, sid = make_session(world, [node], saves=1)
+    first_members, yielded = export(world, monkeypatch, [node], manager, sid)
+    audited = sorted(n for n in first_members if n.endswith("_audited.tsv"))
+    assert audited and not any(n.endswith("C/T1_audited.tsv") for n in audited), "the shared table C is not changed: the step is for p only"
+    assert any("audit_for_p" in n for n in audited), audited
+    assert not any("audit_for_q" in n for n in first_members), "nothing is made for q"
+    assert "drop group B for p only" in first_members["audit_steps.yaml"].decode()
+
+    second_world = TwoPlots(tmp_path / "second")
+    (second_world.data_dir / "T.tsv").write_text("sample_id\tgroup\nz1\tZ\nz2\tZ\n")      # the other computer's own file: only the session's own copies can give the result
+    importing = SessionManager(second_world.root / "user")
+    assert importing.import_session_zip(yielded[0], limits=BIG) == sid
+    rebuilt = restored_export(second_world, importing, sid, [node], monkeypatch)
+    assert {n for n in rebuilt if n.endswith("_audited.tsv")} == set(audited)
+    for name in audited:
+        assert rebuilt[name] == first_members[name], f"{name} is the file of the first zip"
+
+
 def test_the_round_trip_through_a_session_zip_gives_the_same_tables_too(tmp_path, monkeypatch):
     world = Wide(tmp_path / "first")
     t1 = step("T1:T")
@@ -636,7 +678,7 @@ def test_the_round_trip_through_a_session_zip_gives_the_same_tables_too(tmp_path
     importing = SessionManager(second_world.root / "user")
     importing.import_session_zip(session_zip, limits=BIG)
     rebuilt = restored_export(second_world, importing, sid, [t1], monkeypatch)
-    for name in [n for n in first_members if n.endswith("_audited.tsv") or n.rsplit("/", 1)[-1].startswith("T3_data_")]:
+    for name in [n for n in first_members if n.endswith("_audited.tsv")]:
         assert rebuilt[name] == first_members[name], name
 
 
