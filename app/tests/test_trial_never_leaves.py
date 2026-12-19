@@ -11,7 +11,7 @@ What is proved:
 - the folders of the stored tables (`tables`, `audit_tables`, the anchors) and the sessions and logs are byte for byte the same before and after a Try.
 
 Mutation index (each seen failing, see tmpAI/reports/trial_guards.md): MUTATION G1 `is_trial_reason` always False; MUTATION G2 the call in `write_t3_ghost` removed; MUTATION G3 the call in the export
-removed; MUTATION G4 the call in `step_added_record` removed; MUTATION G5 `audit_session_save` imports `audit_trial`.
+removed; MUTATION G4 the call in `step_added_record` removed; MUTATION G5 `audit_session_save` imports `audit_trial`; MUTATION G7 a module imported by a writer imports `audit_trial`; MUTATION G8 the save handler loses its own `except TrialStepRefused`; MUTATION G9 the data file changes in one scene (the byte-equal test must fail).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_trial_never_leaves.py -q
 """
@@ -101,6 +101,7 @@ def test_a_save_of_the_session_refuses_a_tried_step_and_writes_nothing(tmp_path)
     assert spw.session_files_on_disk(manager, sid) == before, "a refused save leaves the session as it was"
     warning = save_audit_session({"session_id": sid, "audit_pipeline": [node(reason=TRIAL_REASON)], "t3_plot_overrides": {}}, manager)
     assert warning and "only being tried" in warning, "the one function that saves tells the user, it never raises"
+    assert "writable" not in warning and "directory" not in warning, "a refused trial step is not a problem of the folder"
     assert spw.session_files_on_disk(manager, sid) == before
 
 
@@ -116,6 +117,24 @@ def test_the_export_refuses_a_tried_step_with_and_without_a_session(tmp_path, mo
     assert "EXPORT_NOT_CREATED.txt" not in members, "an ordinary reason with the word trial exports"
 
 
+def test_after_a_refused_export_the_same_export_works_again(tmp_path, monkeypatch):
+    """The refusal sets no state (it yields the blocked zip and returns, as the C4 refusal does): the same download function exports the next time."""
+    from types import SimpleNamespace
+    from app.tests.audit_export_harness import FLAGS, audit_kwargs
+    from app.tests.test_export_download_path import _download_function, _run
+    world = Wide(tmp_path)
+    manager, sid = spw.make_session(world, [node()])
+    state = {"audit_pipeline": [node(), node(reason=TRIAL_REASON, step_id="t1")], "session_id": sid, "t3_plot_overrides": {}}
+    kwargs = audit_kwargs(world, [node()])
+    kwargs["home_state"], kwargs["session_manager"] = SimpleNamespace(get=lambda: state), manager
+    download = _download_function(world, world.orch.compute_data_analysis_recipe_keys("tiny"), [], monkeypatch, flags=FLAGS, **kwargs)
+    refused = zipfile.ZipFile(io.BytesIO(_run(download)[0]))
+    assert refused.namelist() == ["EXPORT_NOT_CREATED.txt"]
+    state["audit_pipeline"] = [node()]                      # the user discards the trial
+    again = zipfile.ZipFile(io.BytesIO(_run(download)[0]))
+    assert "EXPORT_NOT_CREATED.txt" not in again.namelist() and any(n.endswith("audit_steps.yaml") for n in again.namelist())
+
+
 def test_the_audit_log_refuses_a_record_of_a_tried_step():
     with pytest.raises(TrialStepRefused):
         audit_log.step_added_record(node(reason=TRIAL_REASON), what_words="w", place_words="p", initials="x")
@@ -128,11 +147,22 @@ def test_the_audit_log_refuses_a_record_of_a_tried_step():
 # The import test
 # ---------------------------------------------------------------------------------------------------------------------
 
-WRITERS = ("app/handlers/export_handlers.py", "app/handlers/session_handlers.py", "app/modules/session_manager.py", "app/modules/session_part.py", "app/modules/session_import.py",
-           "app/modules/session_register.py", "app/modules/audit_session_save.py", "app/modules/audit_log.py", "app/modules/audit_log_use.py", "app/modules/audit_steps_table.py")
+PATTERNS = ("app/modules/export_*.py", "app/modules/session_*.py", "app/modules/audit_log*.py", "app/modules/audit_steps_*.py", "app/modules/audit_places.py", "app/modules/audit_session_save.py",
+            "app/modules/trial_guard.py", "app/handlers/export_*.py", "app/handlers/session_*.py")
+WRITERS = tuple(sorted({p.relative_to(REPO).as_posix() for pattern in PATTERNS for p in REPO.glob(pattern)}))      # a new module that matches a pattern is covered by itself
 FORBIDDEN = {"audit_trial", "audit_try"}
 # The one existing import of this kind: `stage_sentence` is a pure function (the words of a condition), read by the export's step table. Nothing of a trial passes through it.
 ALLOWED = {("app/modules/audit_steps_table.py", "audit_try", "stage_sentence")}
+
+
+def _app_module_files(path: str):
+    """The files of `app/modules` that `path` imports (`from app.modules.x import ...`, `from app.modules import x`)."""
+    found = set()
+    for n in ast.walk(ast.parse((REPO / path).read_text())):
+        if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("app.modules"):
+            names = [n.module.split(".")[2]] if n.module.count(".") >= 2 else [a.name for a in n.names]
+            found |= {f"app/modules/{x}.py" for x in names if (REPO / f"app/modules/{x}.py").is_file()}
+    return found
 
 
 def _imports(path: str):
@@ -167,6 +197,20 @@ def test_the_export_session_and_log_modules_import_no_trial_module(path):
             assert (path, module, name) in ALLOWED, f"{path} imports {module}: a trial must not reach what is saved, exported or logged"
 
 
+def test_the_patterns_find_the_modules():
+    assert len(WRITERS) >= 15 and {"app/modules/session_manager.py", "app/handlers/export_handlers.py", "app/modules/audit_log.py", "app/modules/audit_steps_table.py"} <= set(WRITERS)
+
+
+@pytest.mark.parametrize("path", WRITERS)
+def test_what_those_modules_import_from_app_modules_imports_no_trial_module_either(path):
+    """One level deeper (what `path` imports from `app/modules`). Not further: the whole chain reaches shared helpers that use a trial for HOME, and the question that
+    matters is whether a TRIAL value is handed to a writer, which the parameter and reason tests above and the byte-equal test answer; a deeper walk would only list helpers."""
+    for deeper in sorted(_app_module_files(path)):
+        for module, name in _imports(deeper):
+            if module in FORBIDDEN:
+                assert (deeper, module, name) in ALLOWED, f"{path} imports {deeper}, which imports {module}"
+
+
 @pytest.mark.parametrize("path", WRITERS)
 def test_the_export_session_and_log_modules_take_no_parameter_named_after_a_trial(path):
     named = [(f, p) for f, p in _parameters(path) if re.search(r"trial|tried|tentative", p, re.I)]
@@ -191,8 +235,15 @@ def test_the_import_test_can_fail(tmp_path):
 # ---------------------------------------------------------------------------------------------------------------------
 
 TIME = re.compile(r"\d{4}-\d\d-\d\d[T _][\d:.]+(?:[+-]\d\d:?\d\d|Z)?|\d{8}[T_]\d{6}\d*|s_\d{8}T\d{6}_[0-9a-f]{6}")
+# The hashes that change with a time, by name: the hash chain of the audit log (each record holds its time), the hash of `audit_steps.yaml` (it holds the time of the export) and the hashes
+# of the session-part files that hold a time (the log, the register, a save), as `effective_run.yaml` lists them. Every other sha256 (data, recipe, steps, tables) is compared.
+TIME_HASH_KEYS = r"hash|prev|bundle_log_last_hash|last_record_hash|audit_steps_yaml|Last record hash|last record hash"
+TIME_HASH = re.compile(rf'("?(?:{TIME_HASH_KEYS})"?\s*[:=]?\s*"?)[0-9a-f]{{64}}')
+# `effective_run.yaml` lists the sha256 of every file of the bundle: only the files that hold a time (a picture's metadata, the README, the logs, the lineage graph, the report, the id log, the session
+# part) are masked, the tables and the other files are compared.
+TIME_FILES = r"(?:[^\s:]*\.png|README\.txt|id_log\.yaml|lineage/lineage_graph\.json|report\.qmd|audit_log\.jsonl|audit_log\.md|audit_steps\.yaml|session/[^\s:]*)"
+TIME_FILE_HASH = re.compile(rf'(\n\s+{TIME_FILES}: )[0-9a-f]{{64}}')
 HEX = re.compile(r"\b[0-9a-f]{64}\b")
-HASH_OF_TIMES = ("README.txt", "audit_log.jsonl", "audit_log.md", "effective_run.yaml", "audit_steps.yaml", ".audit_log.jsonl")     # a hash chain or a hash of a file that holds a time
 
 
 def normalised(name: str, data: bytes):
@@ -200,7 +251,8 @@ def normalised(name: str, data: bytes):
     if name.endswith(".png"):
         return Image.open(io.BytesIO(data)).convert("RGB").tobytes()
     text = TIME.sub("<time>", data.decode("utf-8", "replace"))
-    return HEX.sub("<hash>", text) if name.endswith(HASH_OF_TIMES) else text
+    text = TIME_HASH.sub(r"\1<time hash>", text)
+    return TIME_FILE_HASH.sub(r"\1<time hash>", text) if name.endswith("effective_run.yaml") else text
 
 
 def scene(tmp_path, monkeypatch, with_trial):
