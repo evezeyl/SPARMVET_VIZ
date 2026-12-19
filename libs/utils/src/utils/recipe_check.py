@@ -49,7 +49,7 @@ from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
 from utils.formula_check import formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
-from utils import id_completion, join_keys, key_drop, portable_names
+from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
@@ -718,6 +718,9 @@ class _Check:
             where = f"{path}.{name}"
             if name in recipe_tiers.RESERVED_PLACE_NAMES:
                 self.add("F09", where, f"`{name}` is a reserved word and cannot name a place", "choose another id for the place")
+                continue
+            if audit_place_id.is_audit_place_id(name) and not self.is_audit_recipe():
+                self.add("AU05", where, AU05_TEXT.format(what=f"{name} is the id of a place the audit makes for one plot (steps for this plot)"), AU05_FIX)
                 continue
             if not isinstance(place, dict):
                 self.add(code, where, "a named place is a mapping with ui_label and steps", f"write {name}: {{ui_label: ..., steps: [...]}}")

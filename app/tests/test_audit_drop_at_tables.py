@@ -202,7 +202,7 @@ def test_the_trial_of_a_drop_at_a_table_is_not_stopped_by_the_old_gate_that_want
 def test_nothing_shown_or_a_source_is_refused_with_the_plain_sentence(monkeypatch, world):
     columns = names_at(world, AMR_T1)
     harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, [COLUMN]), columns=columns, shown="DS:Bracken", plans=world.plans)
-    assert _nodes_of(harness) == [] and harness.notes[-1].endswith("Nothing was tried.") and "source file, read-only" in harness.notes[-1] and "Show a table (T1 or T2)" in harness.notes[-1], "the sentence of source_view (D-0842)"
+    assert _nodes_of(harness) == [] and harness.notes[-1].endswith("Nothing was tried.") and "the file as received, read-only" in harness.notes[-1] and "Show the tier 1 of a table" in harness.notes[-1], "the sentence of source_view (D-0842)"
 
 
 # ---- the audit copy, the audit recipe and the export -----------------------------------------------------------------------------

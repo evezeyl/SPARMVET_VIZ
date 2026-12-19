@@ -17,9 +17,9 @@ from utils.recipe_graph import RecipeGraph
 SOURCE_PREFIX = "DS:"
 
 BAND_LINE = "This is the file as read, before any step of the recipe. No audit step can be written here."   # PROVISIONAL words
-TRY_REFUSAL = ("The item shown is a source file, read-only: no audit step can be written there. "
-               "Show a table (T1 or T2) or the Result data (T3) of a plot, then try the step. Nothing was tried.")   # PROVISIONAL words
-TITLE_TAG = "source file, read-only"                                                                 # PROVISIONAL words
+TRY_REFUSAL = ("The item shown is the file as received, read-only: no audit step can be written there. "
+               "Show the tier 1 of a table, a named T2 or a named T3, then try the step. Nothing was tried.")   # PROVISIONAL words
+TITLE_TAG = "As received, read-only"                                                                 # PROVISIONAL words
 
 
 def is_source_place(place: Optional[str]) -> bool:

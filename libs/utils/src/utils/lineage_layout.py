@@ -14,7 +14,7 @@ gives the same picture. A dot sits at x = level * DX, y = place in the level * D
 
 THE COLUMN HEADINGS (`column_headings`): the dots sit in columns (the level), but a level is NOT a tier: a joined table is built from original tables, so the tier 1 of a joined table and
 the tier 2 of an original table share a level, and plots sit at the level after the table they read, wherever that is. So a heading never says "Tier 1", "Tier 2" or "Plot"; it says
-"Original tables" for a column that holds only the tier 1 of original tables, else "Level N" (N arrows from the original tables), and its hover text lists what the column holds
+"App start (T1)" for a column that holds only the tier 1 of original tables (D-1281, D-1282; the grey square is "As received"), else "Level N" (N arrows from the original tables), and its hover text lists what the column holds
 (PROVISIONAL words, proposed for the owner: the first form of her item 8 would have printed wrong tier names). THE GRAPH NUMBERS (`graph_labels`): each independent graph is numbered in
 the text (list heading "Independent graph N"); the map shows the same N at the left of the first dot of that graph.
 
@@ -49,9 +49,9 @@ TOP = 26         # pixels above the first row of dots: the headings of the colum
 
 def line_text(node: LineageNode) -> str:
     """The one text of a node for every place that names it: "<shown name>: Table, T1" (a plot: "<shown name>: Result data, T3"), with " [+ meta]" for a table that takes the metadata in.
-    The tier is the node's own (a result table is a tier 1). A source file is "<name>: Source file", a figure "<name>: Figure" (the words of the two kinds that are drawn and never a place). PROVISIONAL words."""
+    The tier is the node's own (a result table is a tier 1). A source file is "<name>: As received" (D-1282), a figure "<name>: Figure" (the words of the two kinds that are drawn and never a place). PROVISIONAL words."""
     if node.kind == "source":
-        return f"{node.shown}: Source file"
+        return f"{node.shown}: As received"
     if node.kind == "figure":
         return f"{node.shown}: Figure"
     return display_names.tagged_name(node.shown, node.kind == "T3", node.tier) + (" [+ meta]" if node.brings_metadata else "")
@@ -114,7 +114,7 @@ def made_of_lines(node: LineageNode) -> List[str]:
     return lines
 
 
-SOURCE_TAG = "source file, read-only"
+SOURCE_TAG = "As received, read-only"      # D-1282 (the grey square); PROVISIONAL hover words below
 FIGURE_TAG = "figure, read-only"
 RED_TAG = "lineage not followed YET"
 NOT_A_PLACE_TAG = "not a place"
@@ -126,10 +126,16 @@ def is_synthetic(node_id: str) -> bool:
     return node_id.startswith(SOURCE_ID) or node_id.startswith(FIGURE_ID)
 
 
+HEAD_HOVER = {      # the hover text of a column heading (D-1282; wording PROVISIONAL)
+    "As received": "The file as the pipeline delivered it. It cannot be changed.",
+    "App start (T1)": "The first tables made from the input files. Your audit steps can start here.",
+}
+
+
 LEGEND = [      # (kind of mark, class, words): the meaning of a mark of the map, said ONCE here and not repeated on each line (Eve, 2026-12-01: the map shows MEANING, not tier). PROVISIONAL words.
-    ("shape", "square", "square: a table (a source file, T1, T2 or the Result data T3)"),
+    ("shape", "square", "square: a table (as received, T1, T2 or the Result data T3)"),
     ("shape", "circle", "circle: a figure (the picture of a plot)"),
-    ("colour", "viewonly", "grey: can be viewed, cannot be edited (source files, figures; also a tier 2 that no plot reads)"),
+    ("colour", "viewonly", "grey: can be viewed, cannot be edited (as received, figures; also a tier 2 that no plot reads)"),
     ("colour", "place", "teal: an editable place, and the lineage can be followed from it"),
     ("colour", "red", "red: the lineage cannot be followed yet (a join the app does not follow). A row condition can still be written here; dropping a column the join may need is refused"),
     ("colour", "chosen", "black: your current selection"),
@@ -164,7 +170,7 @@ def unfollowed_sentence(node: LineageNode) -> str:
 def _source_node(ds: str, t1: str, shown: str) -> LineageNode:
     table = ds[len(SOURCE_ID):]
     return LineageNode(ds, "source", 0, table, "source",
-                       f"Source file of table {shown}: the file as read, before any step of the recipe. It can be viewed (read-only); no audit step can be written at a source file.",
+                       f"As received: the file of table {shown} as the pipeline delivered it. It cannot be changed. It can be viewed (read-only); no audit step can be written at it.",
                        "", "", False, "a source file is read-only: it is viewed here and is never a place for a step", False, 0, None, "", shown)
 
 
@@ -217,7 +223,7 @@ _KIND_WORDS = {      # (one, several)
     ("result", "original"): ("result table (T1)", "result tables (T1)"), ("result", "joined"): ("result table (T1)", "result tables (T1)"),
     ("T2", "original"): ("T2 of an original table", "T2 of original tables"), ("T2", "joined"): ("T2 of a joined table", "T2 of joined tables"),
     ("T3", "plot"): ("Result data of a plot (T3)", "Result data of plots (T3)"),
-    ("source", "source"): ("source file", "source files"), ("figure", "figure"): ("figure of a plot", "figures of plots"),
+    ("source", "source"): ("file as received", "files as received"), ("figure", "figure"): ("figure of a plot", "figures of plots"),
 }
 
 
@@ -236,8 +242,8 @@ def column_headings(nodes: Sequence[LineageNode], pos: Dict[str, Tuple[int, int]
             held[(n.kind, n.table_kind)] = held.get((n.kind, n.table_kind), 0) + 1
         only_original_t1 = all(n.kind in ("T1", "result") and n.table_kind == "original" for n in columns[x])
         only_sources = all(n.kind == "source" for n in columns[x])
-        text, short = (("Source files", "Src.") if only_sources else ("Original tables", "Orig.") if only_original_t1 else (f"Level {level}", f"L{level}"))
-        title = "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier (T1, T2, T3)."
+        text, short = (("As received", "Recv.") if only_sources else ("App start (T1)", "T1") if only_original_t1 else (f"Level {level}", f"L{level}"))      # D-1281, D-1282
+        title = HEAD_HOVER.get(text, "") + (" " if text in HEAD_HOVER else "") + "Holds: " + ", ".join(f"{count} {_KIND_WORDS[kind][0 if count == 1 else 1]}" for kind, count in sorted(held.items())) + ". A level is one arrow further from the original tables; it is not a tier (T1, T2, T3)."
         out.append({"x": x, "text": text, "short": short, "title": title})
     return out
 

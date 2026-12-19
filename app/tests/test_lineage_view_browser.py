@@ -448,7 +448,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     _open_panel(page)
     _clear_choice(page)
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
-    assert heads[0] == "Source files" and heads[1] == "Original tables" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
+    assert heads[0] == "As received" and heads[1] == "App start (T1)" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
     assert any("not a tier" in t and "Result data of plots (T3)" in t for t in titles)
     nums = page.eval_on_selector_all("#lineage_root .spv-lin-gnum-svg", "els => els.filter(e => e.style.display !== 'none').map(e => e.textContent)")
