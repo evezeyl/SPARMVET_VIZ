@@ -1003,7 +1003,7 @@ def define_export_server(input, output, session, *,
         record, and the optional Mode 2 add-on for the recipe/data themselves):
         - plots/          one picture per plot, in the plot format of the panel (SVG by default, D-0294)
         - data/           T1 TSV for each dataset referenced by active plots, and for each table that no plot reads (D-0457)
-        - audit_steps.yaml human-readable audit record backing the Methods prose (when T3 has steps)
+        - audit_steps.yaml human-readable audit record backing the Methods prose (when the session holds an audit step)
         - effective_run.yaml   the four verification hashes, per-plot seeds, environment —
                           written identically whether or not Mode 2 is checked
         - report.qmd      Quarto source report embedding all plots and datasets
@@ -1392,7 +1392,7 @@ def define_export_server(input, output, session, *,
 
                 # ── Export data by place (D-1458, D-1516) ─────────────────
                 # T1.tsv for every table; T2_<id>.tsv and T3_<id>.tsv for every named place with steps (a place with no steps has no file: it equals the place before it); in an
-                # export made in Audit mode, the `_audited` forms for the places an audit step reaches. A plot has no table file of its own: it reads the place its `from:` names,
+                # audit step in the session (D-1622: no mode), the `_audited` forms for the places an audit step reaches. A plot has no table file of its own: it reads the place its `from:` names,
                 # and the README and the report say which file that is. Whatever the mode and the data choice on screen when Export was pressed (they decide nothing here).
                 _written = _ep.write_table_files(_graph0, _reader, _safe_ds_name, lambda name, data: zf.writestr(f"{bundle_dir}/{name}", data),
                                                  audit_graph=_audit_graph_files, on_error=_lost)
@@ -1791,7 +1791,7 @@ def define_export_server(input, output, session, *,
                 "| **T1 — The table** | The table as the recipe builds it from the data files (a source table, or a joined table). Every table has its own `T1.tsv`. |",
                 "| **T2 — A named result** | A named place written in a table: the table with the processing steps of that place applied. The figures show these results. A place has a file `T2_<id>.tsv` only when it has steps; a place with no steps equals the place before it and has no file. |",
                 "| **T3 — A named table result** | A named place that reads a named T2 and has steps of its own, saved as `T3_<id>.tsv`. A plot is drawn from the table of the place its `from:` names: the line under each plot says which place and which file. |",
-                "| **With the audit steps** | In an export made in Audit mode, the table of every place an audit step reaches is also written with the audit steps applied (`..._audited.tsv`), each step with its reason. Only audited steps are exported: filters tried while exploring are never included. The audit steps are listed under *Methods*. |",
+                "| **With the audit steps** | The table of every place an audit step reaches is also written with the audit steps applied (`..._audited.tsv`), each step with its reason. Only audited steps are exported: filters tried while exploring are never included. The audit steps are listed under *Methods*. |",
                 "",
             ]
             if _id_sentences:
@@ -2143,13 +2143,13 @@ def define_export_server(input, output, session, *,
                 "  <dataset>/plots/  — rendered figures, grouped by source dataset",
                 "  <table>/T1.tsv — the table as the recipe builds it (every table has one)",
                 "  <table>/T2_<id>.tsv, T3_<id>.tsv — a named place of the table that has steps (a place with no steps has no file: it equals the place before it)",
-                *(["  <table>/T1_audited.tsv, T2_<id>_audited.tsv, T3_<id>_audited.tsv — the same tables with the audit steps applied (only in an export made in Audit mode, only for a place an audit step reaches;",
+                *(["  <table>/T1_audited.tsv, T2_<id>_audited.tsv, T3_<id>_audited.tsv — the same tables with the audit steps applied (only for a place an audit step reaches, whatever the screen was when Export was pressed;",
                    "                     the original file beside it is unchanged)"] if _audited_written else []),
                 "  <table>/*_ERROR.txt — in place of a table that could not be written, with the reason",
                 "  session/<session id>/ — the session as the app stores it: the register, the copy of the original recipe, the data copies, every save of the audit steps,",
                 "                     and the copies of the id log and the audit log beside them",
                 "  A plot has no table file of its own: it is drawn from the table of the place its `from:` names; 'Tables and plots' above says which place and which file",
-                "  audit_steps.yaml  — human-readable audit record (when T3 has steps)",
+                "  audit_steps.yaml  — human-readable audit record (when the session holds an audit step)",
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
                 audit_log_line,
@@ -2176,7 +2176,7 @@ def define_export_server(input, output, session, *,
                 "  T1 = a table as the recipe builds it from the data files.",
                 "  T2 = a named place of a table: the table with the steps of that place applied.",
                 "  T3 = a named place that reads a named T2 and has steps of its own.",
-                "  A plot is drawn from the place its `from:` names. In an export made in Audit mode the audit steps (rows or columns removed, each with a reason) are applied to every place they reach;",
+                "  A plot is drawn from the place its `from:` names. The audit steps of the session (rows or columns removed, each with a reason) are applied to every place they reach;",
                 "  only audited steps are exported, exploration filters never are.",
                 "",
                 "Open the tables in Excel:",

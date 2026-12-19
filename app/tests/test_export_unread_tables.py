@@ -4,7 +4,7 @@ D-0457 (her words): "Must be and yes must be viewabøenin the data preview"; ear
 tables if there are included in a recipe even if no plot". The real export generator is run headless (as `test_export_download_path.py`
 runs it) on a small recipe with tables that no plot reads: a source nobody links (`U`), a source only a join reads (`T`, `V`) and a join no
 plot reads (`D`). Tier 1 exists for every such table and the export writes `<table>/T1.tsv`; a tier 2 runs on any table (D-1365, the checks
-S07 and J14 are removed), so a table no plot reads that has tier-2 steps also gets `<table>/T2_data.tsv`.
+S07 and J14 are removed), so a table no plot reads that has tier-2 steps also gets `<table>/T2_<id>.tsv`.
 
 PROVISIONAL (not decided, D-0457 reading to be confirmed): "a table of the recipe" is read as every source table and every join, so a
 source that a join reads also gets its file; the export has no scope any more (D-0292), so this holds for every export. The wording of
@@ -173,10 +173,10 @@ def test_the_plotted_table_keeps_its_files_and_every_other_member_is_unchanged(t
     members = _members(_zip(_export(world, monkeypatch)[0]))
     assert members["C/T1.tsv"] == _table_tsv(world, "C", tmp_path)
     assert "C/plots/p.png" in members
-    assert "C/T2_data.tsv" not in members, "C has no tier 2 steps"
+    assert not any(n.startswith("C/T2_") for n in members), "C has no tier 2 steps"
     new = {f"{t}/T1.tsv" for t in "TUVD"}
     assert sorted(set(members) - new) == sorted(
-        ["C/T1.tsv", "C/T3_data_p.tsv", "C/plots/p.png", "README.txt", "report.qmd", "effective_run.yaml", "lineage/lineage_graph.json", "id_log.yaml", "audit_log.jsonl", "audit_log.md"]
+        ["C/T1.tsv", "C/plots/p.png", "README.txt", "report.qmd", "effective_run.yaml", "lineage/lineage_graph.json", "id_log.yaml", "audit_log.jsonl", "audit_log.md"]
         + [n for n in members if n.startswith("report_")]), sorted(members)
 
 
@@ -193,7 +193,7 @@ def test_a_recipe_with_no_such_table_gives_the_same_bundle_as_before(tmp_path, m
     bump(recipe)
     clear_data_analysis_recipe_cache()
     members = _members(_zip(_export(world, monkeypatch)[0]))
-    assert sorted(n for n in members if n.endswith(".tsv")) == sorted([f"{t}/T1.tsv" for t in "TUVCD"] + [f"{t}/T3_data_p_{t}.tsv" for t in "TUVCD"]), "T1 of every table and one T3 file per plot (D-1269)"
+    assert sorted(n for n in members if n.endswith(".tsv")) == sorted([f"{t}/T1.tsv" for t in "TUVCD"]), "T1 of every table; a plot that reads a table with no steps has no file of its own (D-1516)"
     for name in ("README.txt", "report.qmd"):
         assert "no plot reads" not in members[name].decode().lower(), name
 
@@ -208,15 +208,16 @@ def test_readme_and_report_record_the_keys_of_the_new_tables_and_say_that_no_plo
     for table in ("T", "U", "V", "D"):
         key = view.tier1_key_of(table)
         assert f"  {table}: tier1_key={key}" in readme, table
-        assert f"  {table}: tier2_key=none (T2 equals T1)" in readme, table
+        assert f"  {table}: place " not in readme, "a table with no named place has no place key line"
         assert f"Tier 1 key ({table})" in report and key in report, table
     assert "  C: tier1_key=" in readme, "the plotted table is recorded as before"
-    assert "Tables that no plot reads" in readme and "Tables that no plot reads" in report
+    for table in ("T", "U", "V", "D"):
+        section = report.split(f"### {table}\n", 1)[1].split("###", 1)[0]
+        assert f"`{table}/T1.tsv`" in section and "*Read by: no plot*" in section, table
+    assert "### C\n" not in report.split("## Table results", 1)[1].split("\n## ", 1)[0], "C is read by a plot: not a table result of its own"
     import re
     for text in (readme, report):
         assert "PROVISIONAL" not in text and not re.search(r"D-0\d+", text), "no internal marker in the written text"
-    sentence = [ln for ln in readme.splitlines() if "read by no plot" in ln]
-    assert sentence, "one plain line says that these tables are read by no plot"
     for table in ("T", "U", "V", "D"):
         assert f"{table}/T1.tsv" in readme
 
@@ -228,9 +229,9 @@ def test_the_new_tables_are_read_through_the_orchestrator_with_the_keys_of_the_e
     calls = []
     real = world.orch.materialize_tier1
 
-    def spy(*args, **kw):
-        calls.append((kw["collection_id"], kw["keys"]))
-        return real(*args, **kw)
+    def spy(recipe_id, collection_id, output_path, keys=None, *rest, **kw):
+        calls.append((collection_id, keys))
+        return real(recipe_id, collection_id, output_path, keys, *rest, **kw)
 
     monkeypatch.setattr(world.orch, "materialize_tier1", spy)
     _run(_download_function(world, view, [], monkeypatch))
@@ -258,7 +259,7 @@ def test_a_table_no_plot_reads_that_cannot_be_loaded_is_written_as_an_error_and_
     error = members["W/T1_ERROR.txt"].decode()
     assert "T1 data export failed" in error and "abc" in error, error
     assert "C/T1.tsv" in members and "U/T1.tsv" in members, "the other tables are written"
-    assert [m for t, m in notes if t == "error" and "'W'" in m and "T1 data" in m], notes
+    assert [m for t, m in notes if t == "error" and "'W'" in m and "T1 table" in m], notes
 
 
 def test_the_key_check_refuses_everything_when_a_file_changed_after_the_view(tmp_path, monkeypatch):
@@ -292,13 +293,14 @@ def test_a_table_no_plot_reads_that_changes_while_it_is_built_refuses_the_export
 
 
 def test_audit_steps_of_the_plot_never_change_these_files(tmp_path, monkeypatch):
-    """HOME writes an audit step only at a plot's table (T3 of the plot): the files of the tables no plot reads are the same."""
+    """An audit step at the table the plot reads (C) changes C and what is built from it: the files of the tables no plot reads are the same, and they have no audited file."""
     plain = _members(_zip(_export(Wide(tmp_path / "a"), monkeypatch)[0]))
     world = Wide(tmp_path / "b")
-    nodes = [{**n, "place": "T3:p", "created_at": "t"} for n in filter_nodes(
+    nodes = [{**n, "place": "T1:C", "created_at": "t"} for n in filter_nodes(
         [{"column": "group", "op": "eq", "value": "A", "dtype": "Categorical", "na": "remove"}])]
     audited = _members(_zip(_export(world, monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes))[0]))
-    assert "C/T3_data_p.tsv" in audited, "the audit step is applied to the plot's table"
+    assert "C/T1_audited.tsv" in audited, "the audit step is applied to the table"
+    assert sorted(n for n in audited if n.endswith("_audited.tsv")) == ["C/T1_audited.tsv"], "only the table of the step has an audited file"
     for table in ("T", "U", "V", "D"):
         assert audited[f"{table}/T1.tsv"] == plain[f"{table}/T1.tsv"], table
 
@@ -330,7 +332,7 @@ def test_two_tables_whose_folder_names_would_be_equal_are_not_mixed(tmp_path, mo
     assert b"u1\t1.5\tfalse" in members["a_b/T1.tsv"] and b"z1\t7.5\tfalse" not in members["a_b/T1.tsv"], "the first table keeps its folder and its data"
     assert b"z1\t7.5\tfalse" in members["a_b_2/T1.tsv"] and b"u1\t1.5\tfalse" not in members["a_b_2/T1.tsv"], "the second table has its own folder"
     readme = members["README.txt"].decode()
-    assert "a b: a_b_2/T1.tsv" in readme and "a_b: a_b/T1.tsv" in readme
+    assert "  a_b_2/   (the table 'a b';" in readme and "  a_b/\n    T1.tsv" in readme, "the README names the folder of each table"
 
 
 class WithTier2(Wide):
@@ -352,11 +354,11 @@ def test_a_table_no_plot_reads_with_tier2_steps_gets_its_tier2_file(tmp_path, mo
     """D-1365. MUTATION U4 (skip the T2 block of the unread loop) fails here."""
     world = WithTier2(tmp_path)
     members = _members(_zip(_export(world, monkeypatch)[0]))
-    assert "U/T2_data_ERROR.txt" not in members
-    lines = members["U/T2_data.tsv"].decode().splitlines()
+    assert "U/T2_U_t2_ERROR.txt" not in members
+    lines = members["U/T2_U_t2.tsv"].decode().splitlines()
     assert lines[0].startswith("sample_id\tweight") and [l.split("\t")[0] for l in lines[1:]] == ["u2", "u3"], lines
-    assert "U/T1.tsv" in members and "T/T2_data.tsv" not in members and "V/T2_data.tsv" not in members
-    assert "U/T2_data.tsv" in members["README.txt"].decode()
+    assert "U/T1.tsv" in members and not any(n.startswith(("T/T2_", "V/T2_")) for n in members)
+    assert "U/T2_U_t2.tsv" in members["README.txt"].decode()
 
 
 class JoinReadTier2(Wide):
@@ -378,7 +380,7 @@ def test_the_tier2_of_a_table_that_only_a_join_reads_is_a_result_and_is_exported
     """D-1379 (every leaf is a result). The join D reads the tier 1 of V (two rows), the result V at its tier 2 has one."""
     world = JoinReadTier2(tmp_path)
     members = _members(_zip(_export(world, monkeypatch)[0]))
-    lines = members["V/T2_data.tsv"].decode().splitlines()
+    lines = members["V/T2_V_t2.tsv"].decode().splitlines()
     assert [l.split("\t")[:2] for l in lines[1:]] == [["v1", "red"]], lines
     assert "v2\tblue" in members["V/T1.tsv"].decode(), "tier 1 keeps the row the tier 2 removes: the join reads tier 1"
-    assert "D/T2_data.tsv" not in members
+    assert not any(n.startswith("D/T2_") for n in members)
