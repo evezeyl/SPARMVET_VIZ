@@ -54,6 +54,7 @@ def _source(name: str, field: str, ftype: str = "String", file: str | None = Non
     completion = f"    completion: {{marker: {marker}_not_in_original_data, meaning: no result for this entity}}\n" if entity else ""
     entity_mark = ", is_entity_id: true" if entity else ""
     return f"""  {name}:
+    ui_label: {plain}
     source: {{type: local_tsv, path: DATA/{file or plain}.tsv}}
     null_values: []
     strip: false
@@ -75,6 +76,7 @@ class Wide(World):
             (self.data_dir / f"{name}.tsv").write_text(text)
         entry = self.data_analysis_recipes_dir / "tiny.yaml"
         entry.write_text(("""id: tiny
+spec_version: 1
 info: {ui_label: Tiny}
 data_engine: python-polars
 plot_engine: python-plotnine

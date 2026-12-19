@@ -34,7 +34,7 @@ from app.tests.audit_export_harness import audit_kwargs
 from app.tests.test_session_part_writer import export, make_session, step
 from app.tests.listed_data import list_data
 from app.tests.test_cache_chain import bump
-from app.tests.test_export_unread_tables import Wide as OldWide
+from app.tests.test_export_unread_tables import Wide
 from utils.id_log import log_path as id_log_path
 from utils.table_keys import audit_steps_hash, clear_data_analysis_recipe_cache
 
@@ -47,61 +47,6 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
     yield
     clear_data_analysis_recipe_cache()
-
-
-def _table(name: str, field: str, ftype: str = "String") -> str:
-    return f"""  {name}:
-    ui_label: {name}
-    source: {{type: local_tsv, path: DATA/{name}.tsv}}
-    null_values: []
-    strip: false
-    completion: {{marker: {name}_not_in_original_data, meaning: no result for this entity}}
-    input_fields:
-      sample_id: {{original_name: sample_id, type: Categorical, ui_label: Sample, is_entity_id: true}}
-      {field}: {{original_name: {field}, type: {ftype}, ui_label: {field}}}
-    tier1: {{steps: []}}
-"""
-
-
-class Wide(OldWide):
-    """The recipe of `test_export_unread_tables.Wide` in recipe format 1, so that the session copy passes the recipe check of the import (D-1313): sources T, U and V, joins C and D, one plot `p` on C."""
-
-    def write_data_analysis_recipe(self, **_ignored) -> None:
-        for name, text in {"U": "sample_id\tweight\nu1\t1.5\nu2\t2.5\nu3\t3.5\n", "V": "sample_id\tcolor\nv1\tred\nv2\tblue\n"}.items():
-            (self.data_dir / f"{name}.tsv").write_text(text)
-        entry = self.data_analysis_recipes_dir / "tiny.yaml"
-        entry.write_text(("""id: tiny
-spec_version: 1
-info: {ui_label: Tiny}
-data_engine: python-polars
-plot_engine: python-plotnine
-data_schemas:
-""" + _table("T", "group") + _table("U", "weight", "Float64") + _table("V", "color") + """joins:
-  C:
-    ui_label: C
-    ingredients:
-      - dataset_id: T
-    tier1: {steps: []}
-    tier2: {steps: []}
-  D:
-    ui_label: D
-    ingredients:
-      - dataset_id: V
-    tier1: {steps: []}
-analysis_groups:
-  g:
-    ui_label: G
-    plots:
-      p:
-        ui_label: P
-        target_dataset: C
-        mapping: {x: group}
-        layers:
-          - name: plotnine_geom_bar
-            params: {}
-""").replace("DATA/", str(self.data_dir) + "/"))
-        list_data(entry, base=self.data_dir)
-        bump(entry)
 
 
 # ---- the zips of the tests -----------------------------------------------------------------------------------------------------------------------------------------------------------
