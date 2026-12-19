@@ -753,7 +753,7 @@ The user viewpoint reviewed all 34 examples. The page is `tmpAI/panel/gallery_di
 - b. With changes you name.
 - c. Another definition.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. The definition and the table of 34 as they stand (difficulty = how much a non-specialist must understand of the statistics under the plot). No tag changes before the one Gallery correction pass after the migration.
 
 ### 275. What is "leaving" for a trial in Exploration? (task HOME-TRIAL-IN-EXPLORATION-DESIGN; D-1581, D-1583, D-0311, D-1493; asked 2026-12-19)
 
