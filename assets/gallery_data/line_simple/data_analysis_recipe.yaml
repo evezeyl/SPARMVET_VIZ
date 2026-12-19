@@ -33,11 +33,11 @@ analysis_groups:
         description: >-
           Drawn with geom_line; x is year, y is mean_resistance.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric', difficulty: Simple, show: trend, sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: year, y: mean_resistance}
         layers:
-          - {name: geom_line, params: {size: 1.2}}
-          - {name: geom_point, params: {size: 3}}
-          - name: labs
+          - {name: plotnine_geom_line, params: {size: 1.2}}
+          - {name: plotnine_geom_point, params: {size: 3}}
+          - name: plotnine_labs
             params: {x: Year, y: Resistant isolates (%), title: Resistance over time}
-          - {name: theme_minimal, params: {}}
+          - {name: modif_theme_minimal, params: {}}

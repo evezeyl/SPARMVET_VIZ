@@ -1,4 +1,6 @@
 
+ui_label: "Rows per sample after the join (shows the fan-out)"
+from: QA_fanout_exhibit
 steps:
   - action: polars_group_by
     by: [sample_id]

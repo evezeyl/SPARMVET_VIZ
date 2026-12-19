@@ -31,7 +31,7 @@ data_schemas:
             mean_growth_index: pl.col('growth_index').mean()
             isolates: pl.len()
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -44,10 +44,10 @@ analysis_groups:
           Drawn with geom_tile; fill is mean_growth_index (the mean of each species and class, made in tier 1), x is species, y is amr_class; the number in each tile is the number of isolates.
         taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical', difficulty: Intermediate, show: comparison,
           sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {fill: mean_growth_index, x: species, y: amr_class, label: isolates}
         layers:
-          - {name: geom_tile, params: {}}
-          - {name: geom_text, params: {color: black, size: 11}}
-          - name: labs
+          - {name: plotnine_geom_tile, params: {}}
+          - {name: plotnine_geom_text, params: {color: black, size: 11}}
+          - name: plotnine_labs
             params: {x: Species, y: Antibiotic class, fill: Mean growth index (arbitrary units)}

@@ -1,4 +1,6 @@
 
+ui_label: "Resistance genes per sample (a sample with none counts 0)"
+from: QA_AMR_per_sample
 steps:
   # count() counts non-empty values, so a sample without a gene gets 0, not 1.
   - action: polars_group_by

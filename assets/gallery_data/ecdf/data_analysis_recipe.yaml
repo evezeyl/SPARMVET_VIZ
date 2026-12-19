@@ -26,7 +26,7 @@ data_schemas:
         - action: polars_with_columns
           named_exprs: {log2_mic: "pl.col('mic_value').log(2).round(6)"}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -39,11 +39,11 @@ analysis_groups:
           Drawn with stat_ecdf; x is log2_mic (log2 of mic_value, made in tier 1), color is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
           sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {x: log2_mic, color: species}
         layers:
-          - {name: stat_ecdf, params: {size: 1.2}}
-          - name: labs
+          - {name: plotnine_stat_ecdf, params: {size: 1.2}}
+          - name: plotnine_labs
             params:
               title: Cumulative distribution of MIC by species
               x: log2 MIC (one step is one two-fold dilution)

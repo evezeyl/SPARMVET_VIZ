@@ -383,3 +383,230 @@ class TestSafety:
         before = loaded(recipe(JOIN, PLOT))["analysis_groups"]["g"]["plots"]["p1"]["mapping"]
         _, text, _ = run(tmp_path, recipe(JOIN, PLOT))
         assert loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["mapping"] == before
+
+
+# -- a recipe the tool has never seen (the reviewer's cases; Eve runs it on her own private recipe) ---------------------------
+
+from utils import from_migration as fm
+
+
+class TestUnknownRecipes:
+    def test_a_join_written_in_flow_style_is_refused_not_broken(self, tmp_path):
+        flow = "  J: {ui_label: J, ingredients: [{dataset_id: A}, {dataset_id: B}], tier1: {steps: []}}\n"
+        out, _, _ = run(tmp_path, recipe(flow, PLOT))
+        assert out.refused and "flow style" in out.refused and out.files == {}
+
+    def test_a_table_with_a_tier_two_written_in_flow_style_is_refused(self, tmp_path):
+        text = recipe(JOIN, PLOT).replace("  A:\n    ui_label: A\n", "  A:\n    ui_label: A\n    tier2: {steps: [{action: polars_head, n: 1}]}\n", 1)
+        out, _, _ = run(tmp_path, text)
+        assert out.refused is not None and out.files == {}
+
+    def test_a_plot_with_own_steps_written_in_flow_style_is_refused(self, tmp_path):
+        plot = "      p1: {ui_label: P1, target_dataset: J, tier3: {steps: [{action: polars_head, n: 1}]}, layers: []}\n"
+        out, _, _ = run(tmp_path, recipe(JOIN, plot))
+        assert out.refused and "flow style" in out.refused
+
+    def test_a_new_text_that_does_not_parse_is_never_returned(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(fm.Migration, "write_joins", lambda self: self.main.edits.append((0, 0, "  broken: [unclosed\n")))
+        out, _, _ = run(tmp_path, recipe(JOIN, PLOT))
+        assert out.refused and "does not parse" in out.refused and out.files == {}
+
+    def test_a_new_text_that_differs_from_the_plan_is_refused(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(fm.Migration, "write_plots", lambda self: None)                  # the plot would keep target_dataset
+        out, _, _ = run(tmp_path, recipe(JOIN, PLOT))
+        assert out.refused and "plot p1" in out.refused and out.files == {}
+
+    def test_a_dropped_plot_is_noticed(self, tmp_path):
+        path = tmp_path / "t.yaml"
+        path.write_text(recipe(JOIN, PLOT + PLOT.replace("p1:", "p2:")), encoding="utf-8")
+        rec = fm.Recipe(path)
+        mig = fm.Migration(rec, None, OLD_NAMES, {}, fm.Outcome())
+        mig.run()
+        old = {p: d.text for p, d in rec.docs.items()}
+        new = {p: d.result() for p, d in rec.docs.items()}
+        fm.verify(rec, mig, old, new)                                                        # the real result passes
+        dropped = new[path][:new[path].index("      p2:")]
+        with pytest.raises(fm.NotPlaced, match="dropped"):
+            fm.verify(rec, mig, old, {path: dropped})
+
+    def test_a_dropped_step_in_a_place_is_noticed(self, tmp_path, monkeypatch):
+        mapping = TestNamedPlaces.MAPPING_T3
+        original = fm.Migration.source_lines
+
+        def one_step_less(self, place, col):
+            lines, include = original(self, place, col)
+            return [line for line in lines if "polars_sort" not in line and "by: [k]" not in line and "maintain_order" not in line], include
+        monkeypatch.setattr(fm.Migration, "source_lines", one_step_less)
+        out, _, _ = run(tmp_path, recipe(JOIN, PLOT_T3), mapping)
+        assert out.refused and "steps" in out.refused
+
+    def test_a_place_with_the_name_of_a_table_is_refused(self, tmp_path):
+        mapping = {"places": {"J": {"kind": "named_t2", "table": "J", "ui_label": "x", "from": "J", "take": {"tier2_of": "J"}}}}
+        out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), mapping)
+        assert out.refused and "name of a table" in out.refused
+
+    @pytest.mark.parametrize("change,word", [
+        ({"kind": "named_t3", "from": "J"}, "D-1470"),                   # a named T3 that reads a table skips the named T2
+        ({"from": "A"}, "named T2 reads its own table"),                  # a named T2 that reads another table
+    ])
+    def test_a_from_that_breaks_the_rules_of_the_levels_is_refused(self, tmp_path, change, word):
+        entry = {"kind": "named_t2", "table": "J", "ui_label": "x", "from": "J", "take": {"tier2_of": "J"}}
+        out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), {"places": {"unique_per_k": {**entry, **change}}})
+        assert out.refused and word in out.refused
+
+    def test_a_named_t3_that_reads_a_t2_of_another_table_is_refused(self, tmp_path):
+        mapping = {"places": {
+            "t2a": {"kind": "named_t2", "table": "J", "ui_label": "a", "from": "J", "take": {"tier2_of": "J"}},
+            "t2b": {"kind": "named_t2", "table": "K", "ui_label": "b", "from": "K", "take": {"plot": "p1"}},
+            "t3": {"kind": "named_t3", "table": "J", "ui_label": "c", "from": "t2b", "take": {"plot": "p1"}}}}
+        out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2 + JOIN.replace("  J:", "  K:"), PLOT_T3), mapping)
+        assert out.refused and "D-1470" in out.refused
+
+    def test_own_steps_in_a_named_t2_when_the_table_has_a_tier_two_are_refused(self, tmp_path):
+        mapping = {"places": {
+            "t2a": {"kind": "named_t2", "table": "J", "ui_label": "a", "from": "J", "take": {"tier2_of": "J"}},
+            "t2b": {"kind": "named_t2", "table": "J", "ui_label": "b", "from": "J", "take": {"plot": "p1"}}}, "plots": {"p1": {"from": "t2b"}}}
+        out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT_T3), mapping)
+        assert out.refused and "D-1450" in out.refused
+
+    def test_windows_line_ends_stay_in_every_file(self, tmp_path):
+        (tmp_path / "t2.yaml").write_bytes(b"steps:\r\n  - action: polars_unique\r\n    subset: [k]\r\n")
+        text = recipe(JOIN + "    tier2: !include 't2.yaml'\n", PLOT).replace("\n", "\r\n")
+        path = tmp_path / "t.yaml"
+        path.write_bytes(text.encode("utf-8"))
+        out = migrate_recipe(path, TestNamedPlaces.MAPPING_T2, OLD_NAMES)
+        assert out.refused is None and set(out.files) == {path, tmp_path / "t2.yaml"}
+        for new in out.files.values():
+            assert "\r\n" in new and not __import__("re").search(r"(?<!\r)\n", new)
+
+    def test_mixed_line_ends_are_refused(self, tmp_path):
+        path = tmp_path / "t.yaml"
+        path.write_bytes(recipe(JOIN, PLOT).replace("\n", "\r\n", 3).encode("utf-8"))
+        out = migrate_recipe(path, None, OLD_NAMES)
+        assert out.refused and "line ends" in out.refused
+
+    def test_a_comment_on_the_tier_two_line_is_never_lost_silently(self, tmp_path):
+        text = recipe(JOIN_WITH_T2.replace("    tier2:\n", "    tier2:   # KEEP-ME-TIER2\n"), PLOT)
+        out, new, _ = run(tmp_path, text, TestNamedPlaces.MAPPING_T2)
+        assert out.refused and "KEEP-ME-TIER2" in out.refused and "line 51" in out.refused and out.files == {}
+
+    def test_a_comment_between_tier3_and_steps_is_never_lost_silently(self, tmp_path):
+        plot = PLOT_T3.replace("        tier3:\n          steps:", "        tier3:\n          # KEEP-ME-T3\n          steps:")
+        out, new, _ = run(tmp_path, recipe(JOIN, plot), TestNamedPlaces.MAPPING_T3)
+        assert out.refused and "KEEP-ME-T3" in out.refused and "line" in out.refused and out.files == {}
+
+    def test_a_comment_that_the_edit_would_drop_is_named_with_its_line(self, tmp_path, monkeypatch):
+        text = recipe(JOIN_WITH_T2.replace("    tier2:\n", "    tier2:   # KEEP-ME-TIER2\n"), PLOT)
+        original = fm.Migration.place_text
+        monkeypatch.setattr(fm.Migration, "place_text", lambda self, place, col: [l for l in original(self, place, col) if "KEEP" not in l])
+        out, _, _ = run(tmp_path, text, TestNamedPlaces.MAPPING_T2)
+        assert out.refused and "comment would be lost" in out.refused and "KEEP-ME-TIER2" in out.refused and "line" in out.refused
+
+
+class TestWriting:
+    """Every text is checked first; the files are written through temporary files and a manifest; an interrupted run is finished by the next."""
+
+    def setup(self, tmp_path):
+        (tmp_path / "t2.yaml").write_text("steps:\n  - action: polars_unique\n    subset: [k]\n", encoding="utf-8")
+        path = tmp_path / "t.yaml"
+        path.write_text(recipe(JOIN + "    tier2: !include 't2.yaml'\n", PLOT), encoding="utf-8")
+        out = migrate_recipe(path, TestNamedPlaces.MAPPING_T2, OLD_NAMES)
+        assert out.refused is None
+        return path, out
+
+    def test_the_included_files_come_first_and_the_recipe_last(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        assert out.order == [tmp_path / "t2.yaml", path]
+
+    def test_the_files_are_written_and_the_originals_kept_beside_them(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        before = {p: p.read_text(encoding="utf-8") for p in out.order}
+        fm.write_outcome(path, out.files, out.order)
+        for p in out.order:
+            assert p.read_text(encoding="utf-8") == out.files[p]
+            assert p.with_name(p.name + fm.BACKUP_SUFFIX).read_text(encoding="utf-8") == before[p]
+        assert not list(tmp_path.glob("*.tmp")) and not fm.pending_file(path).exists()
+
+    def test_no_backup_when_not_asked(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        fm.write_outcome(path, out.files, out.order, backup=False)
+        assert not list(tmp_path.glob("*" + fm.BACKUP_SUFFIX + "*"))
+
+    @pytest.mark.parametrize("stop_at", [1, 2, 3])
+    def test_an_interrupted_write_is_finished_by_the_next_run(self, tmp_path, monkeypatch, stop_at):
+        path, out = self.setup(tmp_path)
+        originals = {p: p.read_text(encoding="utf-8") for p in out.order}
+        real, calls = os.replace, {"n": 0}
+
+        def stopping(src, dst):
+            calls["n"] += 1
+            if calls["n"] == stop_at:
+                raise OSError("the machine stopped here")
+            return real(src, dst)
+        monkeypatch.setattr(os, "replace", stopping)
+        with pytest.raises(OSError):
+            fm.write_outcome(path, out.files, out.order)
+        monkeypatch.undo()
+        for p in out.order:                                              # whatever happened, no file is half written
+            assert p.read_text(encoding="utf-8") in (out.files[p], originals[p])
+        again = fm.finish_pending(path)
+        if stop_at == 1:                                                  # stopped before the manifest was in place: nothing pending; a plain rerun writes
+            assert again == []
+            fm.write_outcome(path, out.files, out.order)
+        for p in out.order:
+            assert p.read_text(encoding="utf-8") == out.files[p]
+        assert not fm.pending_file(path).exists() and not list(tmp_path.glob("*.tmp"))
+        assert migrate_recipe(path, TestNamedPlaces.MAPPING_T2, OLD_NAMES).files == {}      # and the second run changes nothing
+
+    def test_a_write_over_a_pending_one_is_refused(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        fm.pending_file(path).write_text("{}", encoding="utf-8")
+        with pytest.raises(fm.NotPlaced, match="interrupted"):
+            fm.write_outcome(path, out.files, out.order)
+
+
+import os
+
+
+class TestStarterMapping:
+    RECIPE = """\
+id: r
+data_schemas:
+  S1:
+    ui_label: S1
+    source: {type: local_tsv}
+    input_fields:
+      a: {original_name: a, type: String}
+    tier1:
+      steps: []
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+""" + "".join(f"""      p{i}:
+        ui_label: P{i}
+        target_dataset: S1
+        tier3:
+          steps:
+            - action: polars_sort
+              by: [a]
+        layers:
+          - name: geom_bar
+""" for i in (1, 2, 3))
+
+    def test_three_plots_with_the_same_steps_share_one_place_and_the_starter_migrates(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.RECIPE, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        mapping = yaml.safe_load(text.replace("why: ''", "why: 'x'"))["recipes"]["k::r"]
+        assert len(mapping["places"]) == 1 and len(next(iter(mapping["places"].values()))["same_as"]) == 2
+        out = fm.migrate_recipe(path, mapping)
+        assert out.refused is None, out.refused
+        assert text.count("PROPOSAL") >= 1
+
+    def test_an_empty_why_in_a_mapping_is_refused_naming_the_place(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.RECIPE, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        out = fm.migrate_recipe(path, yaml.safe_load(text)["recipes"]["k::r"])
+        assert out.refused and "why" in out.refused and "shared_" in out.refused

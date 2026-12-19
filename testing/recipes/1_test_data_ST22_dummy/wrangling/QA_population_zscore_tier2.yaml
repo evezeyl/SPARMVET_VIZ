@@ -1,4 +1,6 @@
 
+ui_label: "N50 with its z-score across all samples"
+from: QA_population_zscore
 steps:
   # appends n50_zscore = (n50 - mean over all samples) / standard deviation over all samples
   - action: polars_with_columns

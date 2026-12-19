@@ -74,15 +74,13 @@ joins:
     description: '3-way left join: phenotypes (data table first) -> genotypes -> metadata (a left join, D-0633).
       Phenotypes expand rows per antibiotic (MIC). Genotypes expand rows per detected
       gene. The join is intentionally "long" to enable faceted visualisation.'
-    ingredients:
-    - dataset_id: fg_phenotypes
-    - dataset_id: fg_genotypes
-    - dataset_id: metadata_schema
+    from: [fg_phenotypes, fg_genotypes, metadata_schema]
     tier1: !include 'figshare_integration/wrangling/figshare_triple_join_steps.yaml'
-    tier2: !include 'figshare_integration/wrangling/figshare_triple_join_tier2.yaml'
+    tier2:
+      gene_family_named: !include 'figshare_integration/wrangling/figshare_triple_join_tier2.yaml'
 
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 # ── Analysis Groups ───────────────────────────────────────────────────────────
 # Plot specs: see figshare_integration/plots/

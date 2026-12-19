@@ -24,7 +24,7 @@ data_schemas:
       species: {type: String}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -36,9 +36,9 @@ analysis_groups:
         description: >-
           Drawn with geom_density; fill is species, x is growth_index.
         taxonomy: {family: Distribution, pattern: 1 Numeric, difficulty: Simple, show: distribution, sample_size: medium+}
-        target_dataset: example
+        from: example
         mapping: {fill: species, x: growth_index}
         layers:
-          - {name: geom_density, params: {alpha: 0.4}}
-          - name: labs
+          - {name: plotnine_geom_density, params: {alpha: 0.4}}
+          - name: plotnine_labs
             params: {x: Growth index (arbitrary units), y: Density, fill: Species}

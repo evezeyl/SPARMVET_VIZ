@@ -24,7 +24,7 @@ data_schemas:
       count: {type: Int64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -37,11 +37,11 @@ analysis_groups:
           Drawn with geom_area; x is year, y is count, fill is species.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate, show: trend,
           sample_size: medium+}
-        target_dataset: example
+        from: example
         mapping: {x: year, y: count, fill: species}
         layers:
-          - {name: geom_area, params: {position: stack, alpha: 0.85}}
-          - name: labs
+          - {name: plotnine_geom_area, params: {position: stack, alpha: 0.85}}
+          - name: plotnine_labs
             params:
               title: Isolate counts over time by species (stacked)
               x: Year

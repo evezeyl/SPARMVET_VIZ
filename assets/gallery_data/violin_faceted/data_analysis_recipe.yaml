@@ -24,7 +24,7 @@ data_schemas:
       amr_class: {type: String}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -37,12 +37,12 @@ analysis_groups:
           Drawn with geom_violin; fill is species, x is species, y is mic_value.
         taxonomy: {family: Comparison, pattern: '1 Numeric, 2 Categorical (Faceted)', difficulty: Intermediate,
           show: distribution, sample_size: medium+}
-        target_dataset: example
+        from: example
         mapping: {fill: species, x: species, y: mic_value}
         layers:
-          - {name: geom_violin, params: {trim: true}}
-          - {name: facet_wrap, params: {facets: amr_class}}
-          - {name: guide_none, params: {mapping: fill}}
-          - {name: scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
-          - name: labs
+          - {name: plotnine_geom_violin, params: {trim: true}}
+          - {name: plotnine_facet_wrap, params: {facets: amr_class}}
+          - {name: step_guide_none, params: {mapping: fill}}
+          - {name: modif_scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
+          - name: plotnine_labs
             params: {x: Species, y: MIC value (log2 scale)}

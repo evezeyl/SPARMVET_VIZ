@@ -30,7 +30,7 @@ data_schemas:
     tier1: !include '1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml'
 
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   no_join_group:
@@ -40,13 +40,13 @@ analysis_groups:
       sequence_type_counts:
         ui_label: Sequence Type Counts
         description: "Bars count samples (one row per sample) for each MLST sequence type."
-        target_dataset: MLST
+        from: MLST
         mapping:
           x: sequence_type
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {}
-          - name: labs
+          - name: plotnine_labs
             params:
               title: "Sequence Type Counts (no join)"
               x: "Sequence Type"

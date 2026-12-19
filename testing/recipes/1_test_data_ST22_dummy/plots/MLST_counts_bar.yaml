@@ -1,13 +1,13 @@
 ui_label: "MLST Bar"
 description: "Bar chart showing frequency of sequence types by territory. Bar chart showing the frequency of MLST sequence types, filled by the origin country."
 taxonomy: {"family": "Ranking", "pattern": "2 Categorical", "difficulty": "Simple"}
-target_dataset: MLST_with_metadata
+from: samples_with_era
 layers:
-- name: geom_bar
+- name: plotnine_geom_bar
   params: {}
-- name: scale_x_discrete
+- name: plotnine_scale_x_discrete
   params: {}
-- name: labs
+- name: plotnine_labs
   params:
     title: MLST Sequence Type Distribution by Country
 mapping:

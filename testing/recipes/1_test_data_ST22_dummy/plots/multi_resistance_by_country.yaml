@@ -1,59 +1,18 @@
 ui_label: "Multi-Resistance by Country"
 description: "Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group 'no country'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference."
-target_dataset: ResFinder_with_metadata
-tier3:
-  steps:
-  - action: polars_fill_null
-    comment: "A sample with no country in the metadata is not hidden: it is its own group, told as no country (the metadata file is not changed)."
-    columns: [country]
-    value: no country
-  - action: polars_unique
-    comment: "One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted."
-    subset: [sample_id]
-    keep: first
-    maintain_order: true
-  - action: polars_group_by
-    comment: "The number of samples of each country that are not multi-resistant (No) and that are (Yes)."
-    by: [country, multiresistant]
-    maintain_order: true
-    named_aggs:
-      n_samples: pl.len()
-  - action: polars_with_columns
-    comment: "n: all samples of the country."
-    named_exprs:
-      group_n: pl.col('n_samples').sum().over('country')
-  - action: polars_with_columns
-    comment: "k: the samples of the country that are multi-resistant."
-    named_exprs:
-      group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('country')
-  - action: polars_with_columns
-    comment: "Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927)."
-    named_exprs:
-      share_low: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
-  - action: polars_with_columns
-    comment: "Upper end of the 95% Wilson interval."
-    named_exprs:
-      share_high: ((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100
-  - action: polars_with_columns
-    comment: "The text of the bar: the country, then k of n with the share and its interval (rounded for reading)."
-    named_exprs:
-      group_label: "pl.format('{}\\n{} of {} multi-resistant\\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))"
-  - action: polars_sort
-    comment: "The groups are not ranked: alphabetical order of the country, No before Yes."
-    by: [country, multiresistant]
-    maintain_order: true
-theme: theme_light
+from: multiresistant_per_country
+theme: modif_theme_light
 layers:
-- name: geom_col
+- name: plotnine_geom_col
   params: {}
-- name: element_text
+- name: modif_element_text
   params:
     target: axis_text_x
     angle: 0
     hjust: 0.5
     vjust: 1
     size: 9
-- name: labs
+- name: plotnine_labs
   params:
     title: Multi-resistant samples (at least 3 antimicrobial categories) by Country
     caption: "All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\nA genotype predicts resistance, it does not prove it. The groups are not ranked."

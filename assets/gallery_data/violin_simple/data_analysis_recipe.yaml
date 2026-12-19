@@ -23,7 +23,7 @@ data_schemas:
       mic_value: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -36,11 +36,11 @@ analysis_groups:
           Drawn with geom_violin; fill is amr_class, x is amr_class, y is mic_value.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: distribution,
           sample_size: medium+}
-        target_dataset: example
+        from: example
         mapping: {fill: amr_class, x: amr_class, y: mic_value}
         layers:
-          - {name: geom_violin, params: {trim: true}}
-          - {name: guide_none, params: {mapping: fill}}
-          - {name: scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
-          - name: labs
+          - {name: plotnine_geom_violin, params: {trim: true}}
+          - {name: step_guide_none, params: {mapping: fill}}
+          - {name: modif_scale_y_continuous, params: {trans: log2, breaks: [2, 4, 8, 16, 32, 64, 128], labels: ['2', '4', '8', '16', '32', '64', '128']}}
+          - name: plotnine_labs
             params: {x: Antibiotic class, y: MIC value (log2 scale)}

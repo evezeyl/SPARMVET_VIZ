@@ -24,11 +24,10 @@ joins:
   Master_Collection:
     ui_label: "Master Collection"
     description: "The stress table as it is (no join step), kept as the one collection the plot reads."
-    ingredients:
-    - dataset_id: Stress_Source
+    from: [Stress_Source]
     tier1: !include 'stress_test_master/wrangling/Master_Collection_steps.yaml'
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 analysis_groups:
   Stress_Distribution:
     ui_label: Distribution Analysis
@@ -37,11 +36,11 @@ analysis_groups:
       stress_species_amr:
         ui_label: Species x AMR Distribution
         description: "Bars count records for each species, coloured by antibiotic class."
-        target_dataset: Master_Collection
+        from: Master_Collection
         layers:
-        - name: geom_bar
+        - name: plotnine_geom_bar
           params: {}
-        - name: labs
+        - name: plotnine_labs
           params:
             title: 'STRESS TEST: Species x AMR Distribution'
             x: Species
