@@ -5,7 +5,7 @@ that there cannot be any 'scientific reproducibility' problems (eg. no mixing)".
 
 The engine part (the stored tables `<recipe id>@...`, the clean-up at opening, the audit copies and HOME's audited plot table) is held by
 `app/tests/test_stored_files_per_recipe.py`. This file runs the REAL download generator headless (the harness of `test_export_download_path.py`) on two recipes of ONE
-recipe folder, `tiny` and `other`, that write the same table `T`, the same join `C` and the same plot `p` (with a tier-3 step of its own, so `C/T3_data_p.tsv` is written),
+recipe folder, `tiny` and `other`, that write the same table `T`, the same join `C` and the same plot `p` (with a named tier 3 of its own, `p_t3`, so `C/T3_p_t3.tsv` is written),
 on different data, sharing the one folder of stored tables of the app:
 
 - the export of each holds its own plot table and names its own recipe, in turn and again (a stored file of the other recipe is never served);
@@ -52,23 +52,23 @@ data_schemas:
     tier1: {{steps: []}}
 joins:
   C:
-    ingredients:
-      - dataset_id: T
+    from: [T]
     tier1: {{steps: []}}
+    tier2:
+      c_t2: {{ui_label: C second tier, from: C, steps: []}}
+    tier3:
+      p_t3: {{ui_label: Own steps of p, from: c_t2, steps: [{{action: modif_filter, column: group, op: eq, value: A, na: remove}}]}}
 analysis_groups:
   g:
     ui_label: G
     plots:
       p:
         ui_label: P of {recipe_id}
-        target_dataset: C
+        from: p_t3
         mapping: {{x: group}}
         layers:
           - name: plotnine_geom_bar
             params: {{}}
-        tier3:
-          steps:
-            - {{action: modif_filter, column: group, op: eq, value: A, na: remove}}
 """
 
 
@@ -96,7 +96,7 @@ def _fresh_cache():
 
 def step_at_p(value="s1"):
     return make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": value, "dtype": "Categorical", "na": "keep"},
-                           reason="resequenced", place="T3:p", started_from="subtab_p")
+                           reason="resequenced", place="T3:p_t3", started_from="subtab_p")
 
 
 def export(world: TwoRecipes, monkeypatch, recipe_id: str, nodes=(), in_audit=True):
@@ -110,8 +110,8 @@ def export(world: TwoRecipes, monkeypatch, recipe_id: str, nodes=(), in_audit=Tr
     return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}
 
 
-def plot_rows(members) -> list:
-    return pl.read_csv(io.BytesIO(members["C/T3_data_p.tsv"]), separator="\t", infer_schema_length=0)["sample_id"].to_list()
+def plot_rows(members, audited=False) -> list:
+    return pl.read_csv(io.BytesIO(members["C/T3_p_t3_audited.tsv" if audited else "C/T3_p_t3.tsv"]), separator="\t", infer_schema_length=0)["sample_id"].to_list()
 
 
 def stored_names(world: TwoRecipes) -> list:
@@ -128,15 +128,15 @@ def test_the_export_of_each_recipe_holds_its_own_plot_table_in_turn_and_again(tm
             assert f"Data analysis recipe name    : {rid}\n" in readme and f"data_analysis_recipes/{rid}.yaml" in readme, rid
             assert "C/plots/p.png" in members, "the figure of the plot is in the bundle"
     names = stored_names(world)
-    assert any(n == "tiny@C__T3_p.parquet" for n in names) and any(n == "other@C__T3_p.parquet" for n in names), names
+    assert any(n == "tiny@C__T3_p_t3.parquet" for n in names) and any(n == "other@C__T3_p_t3.parquet" for n in names), names
 
 
 def test_an_audit_step_at_the_shared_plot_id_of_one_recipe_never_reaches_the_other(tmp_path, monkeypatch):
     world = TwoRecipes(tmp_path)
     audited_first = export(world, monkeypatch, "tiny", nodes=[step_at_p("s1")])
-    assert plot_rows(audited_first) == ["s2"], "the step at T3:p of tiny removes s1 from tiny's plot table"
+    assert plot_rows(audited_first, audited=True) == ["s2"] and plot_rows(audited_first) == OWN_ROWS["tiny"], "the step at T3:p_t3 of tiny removes s1 from tiny's plot table"
     other = export(world, monkeypatch, "other")
     assert plot_rows(other) == OWN_ROWS["other"], "the export of the other recipe holds its own original plot table"
     audited_again = export(world, monkeypatch, "tiny", nodes=[step_at_p("s1")])
-    assert audited_again["C/T3_data_p.tsv"] == audited_first["C/T3_data_p.tsv"], "the export of the other recipe in between changed nothing of tiny's"
+    assert audited_again["C/T3_p_t3.tsv"] == audited_first["C/T3_p_t3.tsv"], "the export of the other recipe in between changed nothing of tiny's"
     assert plot_rows(export(world, monkeypatch, "tiny")) == OWN_ROWS["tiny"], "with no audit step tiny's plot table is its original again"

@@ -236,9 +236,9 @@ def test_the_export_writes_the_audited_table_without_the_column_lists_the_step_a
     clear_data_analysis_recipe_cache()
     node = make_audit_step("drop_column", {"column": "weight"}, reason="weight is not needed", place="T1:U", started_from="subtab_p")
     members = _export(tmp_path, monkeypatch, [node])
-    original, audited = tsv(members, "U/T1_data.tsv"), tsv(members, "U/T1_data_audited.tsv")
+    original, audited = tsv(members, "U/T1.tsv"), tsv(members, "U/T1_audited.tsv")
     assert "weight" in original.columns and audited.columns == [c for c in original.columns if c != "weight"] and audited.height == original.height, (original.columns, audited.columns)
-    assert sorted(n for n in members if n.endswith("_audited.tsv")) == ["U/T1_data_audited.tsv"], "only the table of the place has an audited file"
+    assert sorted(n for n in members if n.endswith("_audited.tsv")) == ["U/T1_audited.tsv"], "only the table of the place has an audited file"
     record = yaml.safe_load(members["audit_steps.yaml"])
     step = record["steps_by_place"][0]
     assert (step["written_at"], step["action"], step["column"], step["reason"]) == ("T1:U", "drop_column", "weight", "weight is not needed")

@@ -223,7 +223,7 @@ def test_the_bundle_holds_the_tsv_as_utf_8(world, monkeypatch):
     """MUTATION M1 fails here: the exported TSV has the letters as UTF-8 bytes, no byte order mark, no replacement."""
     z = _bundle(world, monkeypatch)
     assert "EXPORT_NOT_CREATED.txt" not in z.namelist()
-    tsvs = [n for n in z.namelist() if n.endswith("T1_data.tsv")]
+    tsvs = [n for n in z.namelist() if n.endswith("T1.tsv")]
     assert tsvs, z.namelist()
     raw = z.read(tsvs[0])
     assert not raw.startswith(b"\xef\xbb\xbf")

@@ -18,7 +18,7 @@ DF = pl.DataFrame({"x": [1.0, 2.0], "y": [1.0, 2.0]})
 
 
 def real_failure():
-    plot = VizFactory().render(DF, {"plots": {"p": {"target_dataset": "d", "mapping": {"x": "x", "y": "y"},
+    plot = VizFactory().render(DF, {"plots": {"p": {"from": "d", "mapping": {"x": "x", "y": "y"},
                                                     "layers": [{"name": "plotnine_geom_point", "params": {"size": "big"}}]}}}, "p")
     try:
         plot.save("never.png", verbose=False)

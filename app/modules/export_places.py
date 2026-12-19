@@ -5,7 +5,7 @@ A recipe is a graph of places (`T1:<table>`, `T2:<id>`, `T3:<id>`) and plots tha
 - `T1.tsv`: always, for every table of the recipe (also for a table no plot reads);
 - `T2_<id>.tsv`, `T3_<id>.tsv`: one for every named place that HAS STEPS. A named place with no steps equals the place before it: it has no file, and a plot that reads it
   is told the file of the place it equals (`file_node`);
-- the same names with `_audited` for the table with the audit steps applied, in an export made in Audit mode, for every place that an audit step reaches (the place of the step and
+- the same names with `_audited` for the table with the audit steps applied, whatever the mode on screen (D-1622), for every place that an audit step reaches (the place of the step and
   every place below it) and has a file of its own, and for a place the audit made;
 - `_ERROR.txt` in place of `.tsv` when a table could not be written.
 

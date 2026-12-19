@@ -35,20 +35,20 @@ def test_a_title_written_in_the_plot_content_is_not_a_report_name():
     assert plot_report_name({"title": "Old way", "ui_label": "Short"}, "p") == "Short"
 
 
-def test_the_methods_text_and_the_t3_prose_use_the_report_name():
+def test_the_methods_text_names_the_place_a_step_is_written_at_by_its_id_when_the_recipe_gives_no_label():
     methods = _build_methods_section(
         all_plots=[("p", {"ui_label": "Short name"})],
         audit_steps=[{"node_type": "drop_column", "params": {"column": "c"}, "reason": "r", "place": "T3:p"}],
         ds_to_plots={}, tiers_exported=["T1"])
     joined = "\n".join(methods)
-    assert "written at Plot Short name (tier 3)" in joined
+    assert "written at Place p (tier 3)" in joined and "Short name" not in joined, "a place is named by its own label or id, never by a plot (D-1426)"
 
 
-def test_the_methods_text_names_a_plot_the_recipe_no_longer_has_by_its_id():
+def test_the_methods_text_names_a_place_the_recipe_no_longer_has_by_its_id():
     methods = _build_methods_section(
         all_plots=[], audit_steps=[{"node_type": "drop_column", "params": {"column": "c"}, "reason": "r", "place": "T3:gone_plot"}],
         ds_to_plots={}, tiers_exported=["T1"])
-    assert "written at Plot gone_plot (tier 3)" in "\n".join(methods) and "Gone Plot" not in "\n".join(methods)
+    assert "written at Place gone_plot (tier 3)" in "\n".join(methods) and "Gone Plot" not in "\n".join(methods)
 
 
 def _plots_of(recipe_rel: str):
@@ -73,19 +73,19 @@ def test_the_export_draws_the_plot_entries_with_their_content():
     entries = export_plot_entries(raw)
     assert len(entries) == 20 and len({p for p, _ in entries}) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
     for p_id, entry in entries:
-        assert "spec" not in entry and entry["target_dataset"] and entry["layers"] and entry["ui_label"], p_id
+        assert "spec" not in entry and entry["from"] and entry["layers"] and entry["ui_label"], p_id
 
 
 def test_an_empty_plot_entry_is_not_a_plot_and_an_empty_recipe_has_none():
     from app.handlers.export_handlers import export_plot_entries
-    raw = {"analysis_groups": {"g": {"plots": {"a": {"ui_label": "A", "target_dataset": "T"}, "b": {}, "c": None}}}}
+    raw = {"analysis_groups": {"g": {"plots": {"a": {"ui_label": "A", "from": "T"}, "b": {}, "c": None}}}}
     assert [p for p, _ in export_plot_entries(raw)] == ["a"]
     assert export_plot_entries({}) == [] and export_plot_entries({"analysis_groups": {}}) == []
 
 
 def test_a_plot_written_the_old_way_has_no_content_in_the_export():
-    """A `spec` key is not read: the entry has no `target_dataset`, so the check that refuses the recipe is the place that tells it."""
+    """A `spec` key is not read: the entry has no `from`, so the check that refuses the recipe is the place that tells it."""
     from app.handlers.export_handlers import export_plot_entries
     raw = {"analysis_groups": {"g": {"plots": {"a": {"label": "A", "spec": {"target_dataset": "T"}}}}}}
     (p_id, entry), = export_plot_entries(raw)
-    assert p_id == "a" and entry.get("target_dataset") is None
+    assert p_id == "a" and entry.get("from") is None

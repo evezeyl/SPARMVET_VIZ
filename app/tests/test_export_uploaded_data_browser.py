@@ -3,7 +3,7 @@
 Every other export test in a real browser runs on the recipe's own example data ("Continue"). This one uploads a main table of the demo recipe (`ResFinder`, one gene name changed to
 a marker) through Data Import, says yes to the new session that other main data starts (section 9, step 4), and downloads the bundle. The bundle must:
   - not be refused (no EXPORT_NOT_CREATED.txt): the keys the view was built on are the ones computed now;
-  - hold the uploaded rows (the marker is in `ResFinder/T1_data.tsv`), while an export made before the upload does not;
+  - hold the uploaded rows (the marker is in `ResFinder/T1.tsv`), while an export made before the upload does not;
   - record the table as `app_copy_of_upload` in `effective_run.yaml`, with the original file name, the sha256 of the uploaded bytes and a path inside the session's own folder;
   - say so in README.txt (the uploaded file, kept by the app);
   - carry a `tier1_key` of ResFinder that differs from the one of the export on the example data (the key holds the content of the data file).
@@ -60,7 +60,7 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
     before = _download(page)
     before_names = before.namelist()
     assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in before_names)
-    assert MARKER not in _read(before, "/ResFinder/T1_data.tsv"), "the marker is in the export made on the example data: the test would prove nothing"
+    assert MARKER not in _read(before, "/ResFinder/T1.tsv"), "the marker is in the export made on the example data: the test would prove nothing"
     before_key = _tier1_key(_read(before, "README.txt"), "ResFinder")
 
     page.locator("#nav_accordion").get_by_text("Data Import").first.click()
@@ -84,7 +84,7 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
     assert not [n for n in names if n.endswith("_ERROR.txt")], [n for n in names if n.endswith("_ERROR.txt")]
 
     # the data of the figures is the uploaded data
-    assert MARKER in _read(z, "/ResFinder/T1_data.tsv"), "the export did not read the uploaded file"
+    assert MARKER in _read(z, "/ResFinder/T1.tsv"), "the export did not read the uploaded file"
     readme = _read(z, "README.txt")
     assert _tier1_key(readme, "ResFinder") != before_key, "the tier-1 key did not change with the uploaded content"
     assert "the uploaded file 'my_own_resfinder.tsv', kept by the app" in readme

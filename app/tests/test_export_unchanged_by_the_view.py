@@ -37,7 +37,7 @@ def _fresh_cache():
 def _export(tmp_path, monkeypatch, view_text: str) -> zipfile.ZipFile:
     world = Tier3World(tmp_path)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    nodes = [{**n, "place": "T3:p_steps", "created_at": "t"} for n in filter_nodes(
+    nodes = [{**n, "place": "T3:p_steps_t3", "created_at": "t"} for n in filter_nodes(
         [{"column": "score", "op": "le", "value": 4, "dtype": "Int64", "na": "remove"}])]
     yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS,
                                       **audit_kwargs(world, nodes, in_audit=view_text.startswith("Audit"))))
@@ -66,7 +66,7 @@ def _content(bundle: zipfile.ZipFile) -> dict:
 def test_the_content_does_not_depend_on_the_view(tmp_path, monkeypatch):
     bundles = [_export(tmp_path / str(i), monkeypatch, text) for i, text in enumerate(VIEWS)]
     contents = [_content(b) for b in bundles]
-    assert any(n.endswith("T3_data_p_steps.tsv") for n in contents[0]), "the audited steps are always exported"
+    assert any(n.endswith("C/T3_p_steps_t3_audited.tsv") for n in contents[0]) and any(n.endswith("C/T3_p_steps_t3.tsv") for n in contents[0]), "the audited steps are always exported, beside the original"
     assert not any("EXPORT_NOT_CREATED" in n for n in contents[0])
     for other in contents[1:]:
         assert other == contents[0], "the export differs with the view on screen"

@@ -305,7 +305,7 @@ def _unmake_empty_places(audit: AuditCopy) -> None:
     while changed:
         changed = False
         for place_id, (_tier, _table, place) in list(recipe_tiers.named_place_index(audit.recipe).items()):
-            if place_id in in_original or place.get("steps"):
+            if place_id in in_original or recipe_tiers.place_steps(audit.recipe, place_id):
                 continue
             try:
                 taken_out = without_audit_place(audit.recipe, place_id, audit.original)
@@ -360,7 +360,7 @@ def restored(audit_recipe: dict, original_recipe: dict) -> dict:
     while changed:
         changed = False
         for place_id, (_tier, _table, place) in list(recipe_tiers.named_place_index(out).items()):
-            if place_id in in_original or place.get("steps"):
+            if place_id in in_original or recipe_tiers.place_steps(out, place_id):
                 continue
             try:
                 out = without_audit_place(out, place_id, original_recipe)
@@ -438,7 +438,7 @@ def _made_place_errors(audit_recipe: dict, original_recipe: dict) -> List[str]:
     for place_id, (tier, _table, place) in recipe_tiers.named_place_index(audit_recipe).items():
         if place_id in in_original:
             continue
-        steps = place.get("steps") if isinstance(place.get("steps"), list) else []
+        steps = recipe_tiers.place_steps(audit_recipe, place_id)
         if not any(recipe_tiers.is_audit_step(step) for step in steps):
             errors.append(f"The place '{place_id}' is not in the original recipe and holds no audit step: a place the audit makes only holds audit steps.")
         elif not all(recipe_tiers.is_audit_step(step) for step in steps):

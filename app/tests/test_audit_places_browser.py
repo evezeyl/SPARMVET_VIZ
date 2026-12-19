@@ -162,10 +162,10 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         # mlst_bar reads the join MLST_with_metadata, which has tier-2 steps (a filter on the year): its table is NOT MLST's T1, so the original is the table the plot reads built
         # with no audit step (`expected["mlst"]`, `materialize_tier3`, the same read as HOME's plot)
         assert len(beside.strip().splitlines()) - 1 == expected["mlst"], "a plot beside the place holds the original table it reads (not audited)"
-        original = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1_data.tsv"))
+        original = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1.tsv"))
         assert len(original.strip().splitlines()) - 1 == expected["amr_before"], "the T1 file of the table is the table as the recipe builds it"
         # owner, 2026-11-24 (PROVISIONAL form): an export made in Audit mode also writes the audited table beside the original, for the table the step changes
-        audited_t1 = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1_data_audited.tsv"))
+        audited_t1 = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1_audited.tsv"))
         assert 0 < len(audited_t1.strip().splitlines()) - 1 < expected["amr_before"], "the audited T1 file of ResFinder holds fewer rows than the original"
         assert [n.split("/")[-2] for n in names if n.endswith("_audited.tsv")] and all(n.split("/")[-2] not in ("MLST",) for n in names if n.endswith("_audited.tsv")), "a table beside the place has no audited file"
         steps = yaml.safe_load(next(z.read(n).decode() for n in names if n.endswith("/audit_steps.yaml")))

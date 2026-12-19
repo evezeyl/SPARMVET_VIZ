@@ -482,7 +482,7 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
             assert "TRIAL" not in z.read(n).decode(errors="ignore"), f"{n} mentions the trial"
     plot_file = next(n for n in names if n.endswith(f"/T3_data_{PLOT}.tsv"))
     assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the data file of the plot is the original table: the trial is not in it"
-    table_file = next(n for n in names if n.endswith("/ResFinder/T1_data.tsv"))
+    table_file = next(n for n in names if n.endswith("/ResFinder/T1.tsv"))
     assert len(z.read(table_file).decode().strip().splitlines()) - 1 == tables["resfinder"].height, "the table file is the original table"
     assert listing(app_dir("audit_tables")) == audit_files, "the audit folder is byte for byte what it was"
     # An export is a use of the session: the register records it (an "export" event, `revision` and `last_used` move). That is allowed and named here;

@@ -358,7 +358,7 @@ def _unsafe_insertions(function: ast.FunctionDef, lo: int = 0, hi: int = 10 ** 9
     return found
 
 
-LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py)
+LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions)
 
 
 def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:
@@ -378,6 +378,10 @@ def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:
     if isinstance(expr, ast.IfExp):
         return _line_is_safe(expr.body, function, seen) and _line_is_safe(expr.orelse, function, seen)
     if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id in LINE_BUILDERS:
+        return True
+    if isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Name) and expr.value.id == "qmd_lines":       # a slice of lines that went through this same scan (the two parts of the report are put together from them)
+        return True
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr in LINE_BUILDERS:      # `_ep.report_...`: a function of export_places
         return True
     if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr == "join":
         arg = expr.args[0]

@@ -11,21 +11,20 @@
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
+   "P:multi_resistance_by_country",
+   "P:multi_resistance_by_source",
+   "P:plasmid_by_country",
    "T1:AMR_phenotype_reference",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
    "T1:ResFinder_with_metadata",
    "T1:metadata_schema",
-   "T2:AMR_phenotype_reference",
-   "T2:PlasmidFinder",
-   "T2:PlasmidFinder_with_metadata",
-   "T2:ResFinder",
-   "T2:ResFinder_with_metadata",
-   "T2:metadata_schema",
-   "T3:multi_resistance_by_country",
-   "T3:multi_resistance_by_source",
-   "T3:plasmid_by_country"
+   "T2:hits_by_gene_count",
+   "T2:one_row_per_sample",
+   "T2:plasmid_counts",
+   "T3:multiresistant_per_country",
+   "T3:multiresistant_per_source"
   ],
   "plots": {
    "multi_resistance_by_country": [
@@ -37,7 +36,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
      "step": 2,
@@ -79,10 +78,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Country",
      "rel": "",
      "schema_id": "multi_resistance_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -95,7 +108,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
      "step": 2,
@@ -137,10 +150,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Source",
      "rel": "",
      "schema_id": "multi_resistance_by_source",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -181,10 +208,17 @@
      "type": "join"
     },
     {
+     "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_counts",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ]
@@ -202,21 +236,20 @@
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
+   "P:multi_resistance_by_country",
+   "P:multi_resistance_by_source",
+   "P:plasmid_by_country",
    "T1:AMR_phenotype_reference",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
    "T1:ResFinder_with_metadata",
    "T1:metadata_schema",
-   "T2:AMR_phenotype_reference",
-   "T2:PlasmidFinder",
-   "T2:PlasmidFinder_with_metadata",
-   "T2:ResFinder",
-   "T2:ResFinder_with_metadata",
-   "T2:metadata_schema",
-   "T3:multi_resistance_by_country",
-   "T3:multi_resistance_by_source",
-   "T3:plasmid_by_country"
+   "T2:hits_by_gene_count",
+   "T2:one_row_per_sample",
+   "T2:plasmid_counts",
+   "T3:multiresistant_per_country",
+   "T3:multiresistant_per_source"
   ],
   "plots": {
    "multi_resistance_by_country": [
@@ -228,7 +261,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
      "step": 2,
@@ -270,10 +303,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Country",
      "rel": "",
      "schema_id": "multi_resistance_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -286,7 +333,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
      "step": 2,
@@ -328,10 +375,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Source",
      "rel": "",
      "schema_id": "multi_resistance_by_source",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -372,10 +433,17 @@
      "type": "join"
     },
     {
+     "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_counts",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ]
@@ -393,21 +461,20 @@
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
+   "P:multi_resistance_by_country",
+   "P:multi_resistance_by_source",
+   "P:plasmid_by_country",
    "T1:AMR_phenotype_reference",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
    "T1:ResFinder_with_metadata",
    "T1:metadata_schema",
-   "T2:AMR_phenotype_reference",
-   "T2:PlasmidFinder",
-   "T2:PlasmidFinder_with_metadata",
-   "T2:ResFinder",
-   "T2:ResFinder_with_metadata",
-   "T2:metadata_schema",
-   "T3:multi_resistance_by_country",
-   "T3:multi_resistance_by_source",
-   "T3:plasmid_by_country"
+   "T2:hits_by_gene_count",
+   "T2:one_row_per_sample",
+   "T2:plasmid_counts",
+   "T3:multiresistant_per_country",
+   "T3:multiresistant_per_source"
   ],
   "plots": {
    "multi_resistance_by_country": [
@@ -419,7 +486,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
      "step": 2,
@@ -461,10 +528,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Country",
      "rel": "",
      "schema_id": "multi_resistance_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -477,7 +558,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
      "step": 2,
@@ -519,10 +600,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Source",
      "rel": "",
      "schema_id": "multi_resistance_by_source",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -563,10 +658,17 @@
      "type": "join"
     },
     {
+     "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_counts",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ]
@@ -576,9 +678,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:area_simple"
+   "P:area_simple",
+   "T1:example"
   ],
   "plots": {
    "area_simple": [
@@ -610,9 +711,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:bar_grouped"
+   "P:bar_grouped",
+   "T1:example"
   ],
   "plots": {
    "bar_grouped": [
@@ -644,9 +744,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:bar_horizontal"
+   "P:bar_horizontal",
+   "T1:example"
   ],
   "plots": {
    "bar_horizontal": [
@@ -678,9 +777,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:bar_simple"
+   "P:bar_simple",
+   "T1:example"
   ],
   "plots": {
    "bar_simple": [
@@ -712,9 +810,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:beeswarm_sina"
+   "P:beeswarm_sina",
+   "T1:example"
   ],
   "plots": {
    "beeswarm_sina": [
@@ -746,9 +843,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:boxplot_faceted"
+   "P:boxplot_faceted",
+   "T1:example"
   ],
   "plots": {
    "boxplot_faceted": [
@@ -780,9 +876,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:boxplot_simple"
+   "P:boxplot_simple",
+   "T1:example"
   ],
   "plots": {
    "boxplot_simple": [
@@ -814,9 +909,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:bubble"
+   "P:bubble",
+   "T1:example"
   ],
   "plots": {
    "bubble": [
@@ -848,9 +942,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:connected_scatter"
+   "P:connected_scatter",
+   "T1:example"
   ],
   "plots": {
    "connected_scatter": [
@@ -882,9 +975,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:density_2d_bin"
+   "P:density_2d_bin",
+   "T1:example"
   ],
   "plots": {
    "density_2d_bin": [
@@ -916,9 +1008,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:density_simple"
+   "P:density_simple",
+   "T1:example"
   ],
   "plots": {
    "density_simple": [
@@ -950,9 +1041,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:dumbbell"
+   "P:dumbbell",
+   "T1:example"
   ],
   "plots": {
    "dumbbell": [
@@ -984,9 +1074,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:ecdf"
+   "P:ecdf",
+   "T1:example"
   ],
   "plots": {
    "ecdf": [
@@ -1018,9 +1107,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:error_bar"
+   "P:error_bar",
+   "T1:example"
   ],
   "plots": {
    "error_bar": [
@@ -1052,9 +1140,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:freqpoly"
+   "P:freqpoly",
+   "T1:example"
   ],
   "plots": {
    "freqpoly": [
@@ -1086,9 +1173,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:heatmap_correlation"
+   "P:heatmap_correlation",
+   "T1:example"
   ],
   "plots": {
    "heatmap_correlation": [
@@ -1120,9 +1206,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:histogram_simple"
+   "P:histogram_simple",
+   "T1:example"
   ],
   "plots": {
    "histogram_simple": [
@@ -1154,9 +1239,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:jitter_strip"
+   "P:jitter_strip",
+   "T1:example"
   ],
   "plots": {
    "jitter_strip": [
@@ -1188,9 +1272,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:line_grouped"
+   "P:line_grouped",
+   "T1:example"
   ],
   "plots": {
    "line_grouped": [
@@ -1222,9 +1305,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:line_simple"
+   "P:line_simple",
+   "T1:example"
   ],
   "plots": {
    "line_simple": [
@@ -1256,9 +1338,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:lollipop_advanced"
+   "P:lollipop_advanced",
+   "T1:example"
   ],
   "plots": {
    "lollipop_advanced": [
@@ -1290,9 +1371,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:point_faceted"
+   "P:point_faceted",
+   "T1:example"
   ],
   "plots": {
    "point_faceted": [
@@ -1324,9 +1404,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:point_simple"
+   "P:point_simple",
+   "T1:example"
   ],
   "plots": {
    "point_simple": [
@@ -1358,9 +1437,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:proportion_bar"
+   "P:proportion_bar",
+   "T1:example"
   ],
   "plots": {
    "proportion_bar": [
@@ -1392,9 +1470,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:qq_plot"
+   "P:qq_plot",
+   "T1:example"
   ],
   "plots": {
    "qq_plot": [
@@ -1426,9 +1503,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:ridgeline_advanced"
+   "P:ridgeline_advanced",
+   "T1:example"
   ],
   "plots": {
    "ridgeline_advanced": [
@@ -1460,9 +1536,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:scatter_smooth"
+   "P:scatter_smooth",
+   "T1:example"
   ],
   "plots": {
    "scatter_smooth": [
@@ -1494,9 +1569,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:stacked_area"
+   "P:stacked_area",
+   "T1:example"
   ],
   "plots": {
    "stacked_area": [
@@ -1528,9 +1602,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:stacked_bar"
+   "P:stacked_bar",
+   "T1:example"
   ],
   "plots": {
    "stacked_bar": [
@@ -1562,9 +1635,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:step_chart"
+   "P:step_chart",
+   "T1:example"
   ],
   "plots": {
    "step_chart": [
@@ -1596,9 +1668,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:tile_simple"
+   "P:tile_simple",
+   "T1:example"
   ],
   "plots": {
    "tile_simple": [
@@ -1630,9 +1701,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:violin_boxplot"
+   "P:violin_boxplot",
+   "T1:example"
   ],
   "plots": {
    "violin_boxplot": [
@@ -1664,9 +1734,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:violin_faceted"
+   "P:violin_faceted",
+   "T1:example"
   ],
   "plots": {
    "violin_faceted": [
@@ -1698,9 +1767,8 @@
   "left_out": [],
   "nodes": [
    "DS:example",
-   "T1:example",
-   "T2:example",
-   "T3:violin_simple"
+   "P:violin_simple",
+   "T1:example"
   ],
   "plots": {
    "violin_simple": [
@@ -1751,6 +1819,26 @@
    "DS:Summary_quality",
    "DS:VirulenceFinder",
    "DS:metadata_schema",
+   "P:amr_heatmap",
+   "P:assembly_quality_dotplot",
+   "P:miaou",
+   "P:mlst_bar",
+   "P:multi_resistance_by_country",
+   "P:multi_resistance_by_source",
+   "P:phenotype_genome_length_fragmentation",
+   "P:plasmid_by_country",
+   "P:qa_aggregated_no_key",
+   "P:qa_amr_genes_per_sample",
+   "P:qa_facet_by_mapping",
+   "P:qa_fanout_rows_per_sample",
+   "P:qa_l50_integer",
+   "P:qa_population_zscore",
+   "P:qa_sequence_type_missing",
+   "P:qa_year_label",
+   "P:qc_reads_horizontal_barplot",
+   "P:virulence_bar",
+   "P:virulence_variants",
+   "P:year_distribution",
    "T1:AMR_phenotype_reference",
    "T1:APEC_STEC_virulence_genes",
    "T1:AR1_MLST_Serotype_Virulence",
@@ -1781,56 +1869,19 @@
    "T1:Summary_quality",
    "T1:VirulenceFinder",
    "T1:metadata_schema",
-   "T2:AMR_phenotype_reference",
-   "T2:APEC_STEC_virulence_genes",
-   "T2:AR1_MLST_Serotype_Virulence",
-   "T2:Bracken",
-   "T2:Bracken_with_metadata",
-   "T2:FastP",
-   "T2:FastP_with_metadata",
-   "T2:MLST",
-   "T2:MLST_with_metadata",
-   "T2:PlasmidFinder",
-   "T2:PlasmidFinder_with_metadata",
-   "T2:QA_AMR_per_sample",
-   "T2:QA_L50_integer",
-   "T2:QA_ST_with_NA",
-   "T2:QA_aggregated_no_key",
-   "T2:QA_fanout_exhibit",
-   "T2:QA_population_zscore",
-   "T2:QA_year_types",
-   "T2:QC_Reads_Anchor",
-   "T2:Quality_metrics",
-   "T2:Quast",
-   "T2:Quast_with_metadata",
-   "T2:ResFinder",
-   "T2:ResFinder_with_metadata",
-   "T2:ST22_Anchor",
-   "T2:Summary",
-   "T2:Summary_phenotype_length_fragmentation",
-   "T2:Summary_quality",
-   "T2:VirulenceFinder",
-   "T2:metadata_schema",
-   "T3:amr_heatmap",
-   "T3:assembly_quality_dotplot",
-   "T3:miaou",
-   "T3:mlst_bar",
-   "T3:multi_resistance_by_country",
-   "T3:multi_resistance_by_source",
-   "T3:phenotype_genome_length_fragmentation",
-   "T3:plasmid_by_country",
-   "T3:qa_aggregated_no_key",
-   "T3:qa_amr_genes_per_sample",
-   "T3:qa_facet_by_mapping",
-   "T3:qa_fanout_rows_per_sample",
-   "T3:qa_l50_integer",
-   "T3:qa_population_zscore",
-   "T3:qa_sequence_type_missing",
-   "T3:qa_year_label",
-   "T3:qc_reads_horizontal_barplot",
-   "T3:virulence_bar",
-   "T3:virulence_variants",
-   "T3:year_distribution"
+   "T2:amr_genes_per_sample",
+   "T2:country_year_counts",
+   "T2:hits_by_gene_count",
+   "T2:hits_by_virulence_count",
+   "T2:joined_rows_per_sample",
+   "T2:n50_with_zscore",
+   "T2:one_row_per_sample",
+   "T2:plasmid_counts",
+   "T2:samples_with_era",
+   "T3:hits_no_hit_labelled",
+   "T3:multiresistant_per_country",
+   "T3:multiresistant_per_source",
+   "T3:virulence_genes_per_sample"
   ],
   "plots": {
    "amr_heatmap": [
@@ -1842,17 +1893,31 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 2,
      "type": "wrangling"
     },
     {
+     "label": "hits_by_gene_count / T2: Resistance gene hits with the gene count of their sample, most genes first",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml",
+     "schema_id": "hits_by_gene_count",
+     "step": 3,
+     "type": "wrangling"
+    },
+    {
+     "label": "hits_no_hit_labelled / T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap)",
+     "rel": "",
+     "schema_id": "hits_no_hit_labelled",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
      "label": "AMR Heatmap",
      "rel": "",
      "schema_id": "amr_heatmap",
-     "step": 3,
+     "step": 5,
      "type": "plot_spec"
     }
    ],
@@ -1981,10 +2046,17 @@
      "type": "join"
     },
     {
+     "label": "samples_with_era / T2: Samples of 2023 to 2025 with their era (Early / Recent)",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier2.yaml",
+     "schema_id": "samples_with_era",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "MLST Bar",
      "rel": "",
      "schema_id": "mlst_bar",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ],
@@ -1997,7 +2069,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 2,
@@ -2039,10 +2111,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Country",
      "rel": "",
      "schema_id": "multi_resistance_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -2055,7 +2141,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 2,
@@ -2097,10 +2183,24 @@
      "type": "join"
     },
     {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
+     "rel": "",
+     "schema_id": "multiresistant_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Multi-Resistance by Source",
      "rel": "",
      "schema_id": "multi_resistance_by_source",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -2185,10 +2285,17 @@
      "type": "join"
     },
     {
+     "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_counts",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ],
@@ -2201,17 +2308,24 @@
      "type": "data_source"
     },
     {
-     "label": "QA_aggregated_no_key / wrangling (tier 1; tier 2 only where QA_aggregated_no_key is plotted directly)",
+     "label": "QA_aggregated_no_key / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier1.yaml",
      "schema_id": "QA_aggregated_no_key",
      "step": 2,
      "type": "wrangling"
     },
     {
+     "label": "country_year_counts / T2: Samples per country and year (no sample id kept)",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier2.yaml",
+     "schema_id": "country_year_counts",
+     "step": 3,
+     "type": "wrangling"
+    },
+    {
      "label": "QA Aggregated No Key",
      "rel": "",
      "schema_id": "qa_aggregated_no_key",
-     "step": 3,
+     "step": 4,
      "type": "plot_spec"
     }
    ],
@@ -2224,7 +2338,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 2,
@@ -2252,10 +2366,17 @@
      "type": "join"
     },
     {
+     "label": "amr_genes_per_sample / T2: Resistance genes per sample (a sample with none counts 0)",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier2.yaml",
+     "schema_id": "amr_genes_per_sample",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "QA AMR Genes Per Sample",
      "rel": "",
      "schema_id": "qa_amr_genes_per_sample",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ],
@@ -2291,7 +2412,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 2,
@@ -2333,10 +2454,17 @@
      "type": "join"
     },
     {
+     "label": "joined_rows_per_sample / T2: Rows per sample after the join (shows the fan-out)",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier2.yaml",
+     "schema_id": "joined_rows_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
      "label": "QA Fanout Rows Per Sample",
      "rel": "",
      "schema_id": "qa_fanout_rows_per_sample",
-     "step": 8,
+     "step": 9,
      "type": "plot_spec"
     }
    ],
@@ -2407,10 +2535,17 @@
      "type": "join"
     },
     {
+     "label": "n50_with_zscore / T2: N50 with its z-score across all samples",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier2.yaml",
+     "schema_id": "n50_with_zscore",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "QA Population Zscore",
      "rel": "",
      "schema_id": "qa_population_zscore",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ],
@@ -2576,7 +2711,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 6,
@@ -2632,10 +2767,24 @@
      "type": "join"
     },
     {
+     "label": "hits_by_virulence_count / T2: Gene hits per sample, most virulence genes first",
+     "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml",
+     "schema_id": "hits_by_virulence_count",
+     "step": 14,
+     "type": "wrangling"
+    },
+    {
+     "label": "virulence_genes_per_sample / T3: Virulence genes per sample, one row per sample",
+     "rel": "",
+     "schema_id": "virulence_genes_per_sample",
+     "step": 15,
+     "type": "wrangling"
+    },
+    {
      "label": "Virulence Bar",
      "rel": "",
      "schema_id": "virulence_bar",
-     "step": 14,
+     "step": 16,
      "type": "plot_spec"
     }
    ],
@@ -2676,7 +2825,7 @@
      "type": "data_source"
     },
     {
-     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
      "step": 6,
@@ -2732,10 +2881,17 @@
      "type": "join"
     },
     {
+     "label": "hits_by_virulence_count / T2: Gene hits per sample, most virulence genes first",
+     "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml",
+     "schema_id": "hits_by_virulence_count",
+     "step": 14,
+     "type": "wrangling"
+    },
+    {
      "label": "Virulence Variants",
      "rel": "",
      "schema_id": "virulence_variants",
-     "step": 14,
+     "step": 15,
      "type": "plot_spec"
     }
    ],
@@ -2776,10 +2932,17 @@
      "type": "join"
     },
     {
+     "label": "samples_with_era / T2: Samples of 2023 to 2025 with their era (Early / Recent)",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier2.yaml",
+     "schema_id": "samples_with_era",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
      "label": "Year Distribution",
      "rel": "",
      "schema_id": "year_distribution",
-     "step": 6,
+     "step": 7,
      "type": "plot_spec"
     }
    ]
@@ -2794,9 +2957,8 @@
   "left_out": [],
   "nodes": [
    "DS:MLST",
-   "T1:MLST",
-   "T2:MLST",
-   "T3:sequence_type_counts"
+   "P:sequence_type_counts",
+   "T1:MLST"
   ],
   "plots": {
    "sequence_type_counts": [
@@ -2834,17 +2996,17 @@
   "nodes": [
    "DS:additional_information",
    "DS:hamming",
+   "P:hamming_scatter",
+   "P:missing_alleles_categories",
+   "P:pct_typed",
    "T1:additional_information",
    "T1:hamming",
-   "T1:pairs",
-   "T1:typing_qc",
-   "T2:additional_information",
-   "T2:hamming",
+   "T1:pairs_with_information",
+   "T2:isolates",
    "T2:pairs",
-   "T2:typing_qc",
-   "T3:hamming_scatter",
-   "T3:missing_alleles_categories",
-   "T3:pct_typed"
+   "T3:isolates_per_missing_category",
+   "T3:pairs_per_hamming_missing",
+   "T3:percent_typed"
   ],
   "plots": {
    "hamming_scatter": [
@@ -2877,17 +3039,31 @@
      "type": "wrangling"
     },
     {
-     "label": "pairs",
-     "rel": "pairs",
-     "schema_id": "pairs",
+     "label": "pairs_with_information",
+     "rel": "pairs_with_information",
+     "schema_id": "pairs_with_information",
      "step": 5,
      "type": "join"
+    },
+    {
+     "label": "pairs / T2: Isolate pairs, one row per unordered pair",
+     "rel": "",
+     "schema_id": "pairs",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "pairs_per_hamming_missing / T3: Pairs per hamming distance and number of missing alleles",
+     "rel": "",
+     "schema_id": "pairs_per_hamming_missing",
+     "step": 7,
+     "type": "wrangling"
     },
     {
      "label": "Hamming distances",
      "rel": "",
      "schema_id": "hamming_scatter",
-     "step": 6,
+     "step": 8,
      "type": "plot_spec"
     }
    ],
@@ -2921,17 +3097,31 @@
      "type": "wrangling"
     },
     {
-     "label": "typing_qc",
-     "rel": "typing_qc",
-     "schema_id": "typing_qc",
+     "label": "pairs_with_information",
+     "rel": "pairs_with_information",
+     "schema_id": "pairs_with_information",
      "step": 5,
      "type": "join"
+    },
+    {
+     "label": "isolates / T2: Isolates, one row per isolate with typed and missing alleles",
+     "rel": "",
+     "schema_id": "isolates",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "isolates_per_missing_category / T3: Isolates per category of missing alleles",
+     "rel": "",
+     "schema_id": "isolates_per_missing_category",
+     "step": 7,
+     "type": "wrangling"
     },
     {
      "label": "Isolates with missing alleles",
      "rel": "",
      "schema_id": "missing_alleles_categories",
-     "step": 6,
+     "step": 8,
      "type": "plot_spec"
     }
    ],
@@ -2965,17 +3155,31 @@
      "type": "wrangling"
     },
     {
-     "label": "typing_qc",
-     "rel": "typing_qc",
-     "schema_id": "typing_qc",
+     "label": "pairs_with_information",
+     "rel": "pairs_with_information",
+     "schema_id": "pairs_with_information",
      "step": 5,
      "type": "join"
+    },
+    {
+     "label": "isolates / T2: Isolates, one row per isolate with typed and missing alleles",
+     "rel": "",
+     "schema_id": "isolates",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "percent_typed / T3: Percent of the scheme typed, one row per isolate",
+     "rel": "",
+     "schema_id": "percent_typed",
+     "step": 7,
+     "type": "wrangling"
     },
     {
      "label": "Percent of alleles typed per isolate",
      "rel": "",
      "schema_id": "pct_typed",
-     "step": 6,
+     "step": 8,
      "type": "plot_spec"
     }
    ]
@@ -2992,17 +3196,14 @@
    "DS:fg_genotypes",
    "DS:fg_phenotypes",
    "DS:metadata_schema",
+   "P:plot_a_phenotype_bar",
+   "P:plot_b_genotype_bar",
+   "P:plot_c_resistance_class",
    "T1:fg_genotypes",
    "T1:fg_phenotypes",
    "T1:figshare_triple_join",
    "T1:metadata_schema",
-   "T2:fg_genotypes",
-   "T2:fg_phenotypes",
-   "T2:figshare_triple_join",
-   "T2:metadata_schema",
-   "T3:plot_a_phenotype_bar",
-   "T3:plot_b_genotype_bar",
-   "T3:plot_c_resistance_class"
+   "T2:gene_family_named"
   ],
   "plots": {
    "plot_a_phenotype_bar": [
@@ -3056,10 +3257,17 @@
      "type": "join"
     },
     {
+     "label": "gene_family_named / T2: Joined table with the missing gene family named",
+     "rel": "figshare_integration/wrangling/figshare_triple_join_tier2.yaml",
+     "schema_id": "gene_family_named",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
      "label": "Plot A Phenotype Bar",
      "rel": "",
      "schema_id": "plot_a_phenotype_bar",
-     "step": 8,
+     "step": 9,
      "type": "plot_spec"
     }
    ],
@@ -3114,10 +3322,17 @@
      "type": "join"
     },
     {
+     "label": "gene_family_named / T2: Joined table with the missing gene family named",
+     "rel": "figshare_integration/wrangling/figshare_triple_join_tier2.yaml",
+     "schema_id": "gene_family_named",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
      "label": "Plot B Genotype Bar",
      "rel": "",
      "schema_id": "plot_b_genotype_bar",
-     "step": 8,
+     "step": 9,
      "type": "plot_spec"
     }
    ],
@@ -3172,10 +3387,17 @@
      "type": "join"
     },
     {
+     "label": "gene_family_named / T2: Joined table with the missing gene family named",
+     "rel": "figshare_integration/wrangling/figshare_triple_join_tier2.yaml",
+     "schema_id": "gene_family_named",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
      "label": "Plot C Resistance Class",
      "rel": "",
      "schema_id": "plot_c_resistance_class",
-     "step": 8,
+     "step": 9,
      "type": "plot_spec"
     }
    ]
@@ -3190,11 +3412,9 @@
   "left_out": [],
   "nodes": [
    "DS:Genes",
+   "P:bad_select_genes_bar",
    "T1:Genes",
-   "T1:Genes_joined",
-   "T2:Genes",
-   "T2:Genes_joined",
-   "T3:bad_select_genes_bar"
+   "T1:Genes_joined"
   ],
   "plots": {
    "bad_select_genes_bar": [
@@ -3238,11 +3458,9 @@
   "left_out": [],
   "nodes": [
    "DS:Genes",
+   "P:broken_header_genes_bar",
    "T1:Genes",
-   "T1:Genes_joined",
-   "T2:Genes",
-   "T2:Genes_joined",
-   "T3:broken_header_genes_bar"
+   "T1:Genes_joined"
   ],
   "plots": {
    "broken_header_genes_bar": [
@@ -3286,14 +3504,12 @@
   "left_out": [],
   "nodes": [
    "DS:Samples",
+   "P:samples_per_year",
+   "P:value_by_group",
    "T1:All_samples",
    "T1:Result",
    "T1:Samples",
-   "T2:All_samples",
-   "T2:Result",
-   "T2:Samples",
-   "T3:samples_per_year",
-   "T3:value_by_group"
+   "T2:samples_above_value_limit"
   ],
   "plots": {
    "samples_per_year": [
@@ -3349,10 +3565,17 @@
      "type": "join"
     },
     {
+     "label": "samples_above_value_limit / T2: Samples whose value passes the limit",
+     "rel": "",
+     "schema_id": "samples_above_value_limit",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
      "label": "Value by group (join with a tier2 step)",
      "rel": "",
      "schema_id": "value_by_group",
-     "step": 4,
+     "step": 5,
      "type": "plot_spec"
     }
    ]
@@ -3367,11 +3590,9 @@
   "left_out": [],
   "nodes": [
    "DS:Variants",
+   "P:variants_bar",
    "T1:Variants",
-   "T1:Variants_joined",
-   "T2:Variants",
-   "T2:Variants_joined",
-   "T3:variants_bar"
+   "T1:Variants_joined"
   ],
   "plots": {
    "variants_bar": [
@@ -3415,11 +3636,9 @@
   "left_out": [],
   "nodes": [
    "DS:Stress_Source",
+   "P:stress_species_amr",
    "T1:Master_Collection",
-   "T1:Stress_Source",
-   "T2:Master_Collection",
-   "T2:Stress_Source",
-   "T3:stress_species_amr"
+   "T1:Stress_Source"
   ],
   "plots": {
    "stress_species_amr": [
