@@ -2,13 +2,13 @@
 
 This guide serves as a central reference (or "Cookbook") for authoring Data Contracts and Configuration YAMLs in the SPARMVET project (data analysis recipe format version 1).
 
-If you need a transformation or feature that is **not** on this list, it currently does not exist. However, you can request it through the **"Request Implementation"** button in the app! The complete list of actions, with one example each, is in `docs/appendix/transformer_actions.qmd`.
+If you need a transformation or feature that is **not** on this list, it currently does not exist. The complete list of actions, with one example each, is in `docs/appendix/transformer_actions.qmd`.
 
 ---
 
 ## 1. Schema Block Rules (Rich Dictionary Format)
 
-Every column defined in `input_fields` or `metadata_schema` follows the **ADR-041 Rich Dictionary** format:
+Every column defined in `input_fields` or `metadata_schema` follows the **Rich Dictionary** format:
 
 ```yaml
 column_slug:          # snake_case internal name, used for lookup and joins
@@ -44,7 +44,7 @@ Only the columns written in `input_fields` are read. A declared column that is m
 | Property | Description | Example |
 | --- | --- | --- |
 | `original_name` | Exact column header in the source file when it differs from the slug. Drives the rename step in the ingestor. | `original_name: "SampleName"` |
-| `label` | Human-readable label for UI filters and plot axes (also the default axis title of a plot). | `label: "Sample ID"` |
+| `ui_label` | Human-readable label for UI filters and plot axes (also the default axis title of a plot). | `ui_label: "Sample ID"` |
 | `is_entity_id` | Marks the column that identifies the entity (on the demo, the sample). It is the column used to join a table with the metadata and to find the entity's rows, for example to remove an entity from the analysis. If its values are unique in the table, it is also the key of the table: one row per entity. If its values repeat, the table has several rows per entity (a long table, for example one row per sample and gene). The column then refers to the entity, and a row is identified by the entity id together with the other columns that distinguish the rows. Informational: join keys are written in the join step. (Was `is_primary_key`, then `is_entity_key`: both are refused with the new name.) | `is_entity_id: true` |
 | `null_values`, `strip` | Override the schema's setting for this field. | `null_values: ["", "NA"]` |
 | `categories` | The levels of an `Enum` field. | `categories: [low, high]` |
@@ -84,7 +84,7 @@ The app adds the lines when it reads the files, before the steps of tier 1. See 
 
 ## 2. Tier Rules (Tiered Structure)
 
-All wrangling logic uses the **tiered structure** (ADR-041). A tier is a key of its own table, join or plot entry: the key (`tier1`), then the optional `data_engine`, then `steps` with the list. There is no `wrangling` key and no outer `steps` key. Every step is a registered action with the parameters its schema declares.
+All wrangling logic uses the **tiered structure**. A tier is a key of its own table, join or plot entry: the key (`tier1`), then the optional `data_engine`, then `steps` with the list. There is no `wrangling` key and no outer `steps` key. Every step is a registered action with the parameters its schema declares.
 
 ```yaml
 data_schemas:
@@ -107,8 +107,8 @@ data_schemas:
 ```
 
 - `tier1` is required (its `steps` may be `[]`).
-- `tier2` is optional. On a schema that is only an ingredient of a join, `tier2` is an error (the join has its own tiers).
-- A plot entry may have a `tier3` written the same way (the steps of the audit; the app does not read it yet).
+- `tier2` is optional. A join reads the `tier1` of its ingredients, so the `tier2` steps of a table that a join reads change only that table's own result: the recipe check gives an advice (S12), not an error. The join has its own tiers.
+- A plot entry may have a `tier3` written the same way. The app writes the audit steps you add in Audit mode into the steps of the tier you chose, each with its reason.
 - `steps` is an **ordered list** of action dicts. Order is deterministic.
 - `data_engine` names the engine that runs the tier. The only data engine built is `python-polars`; any other value is refused with "no library for this engine in this app".
 
