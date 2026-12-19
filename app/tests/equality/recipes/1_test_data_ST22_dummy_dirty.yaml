@@ -370,6 +370,7 @@ joins:
     tier3:
       multiresistant_per_country:
         ui_label: "Samples per country and multi-resistance status, with 95% interval"
+        why: "The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_source: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason (D-1428, N5). The plots stay apart so that a change for one never changes the other."
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
@@ -413,6 +414,7 @@ joins:
           maintain_order: true
       multiresistant_per_source:
         ui_label: "Samples per source and multi-resistance status, with 95% interval"
+        why: "The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_country: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason (D-1428, N5). The plots stay apart so that a change for one never changes the other."
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
