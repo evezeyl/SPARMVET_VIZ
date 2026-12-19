@@ -49,10 +49,10 @@ def valid():
         "info": {"ui_label": "R", "description": "What it answers", "contact": "me"},
         "data_schemas": {"A": table("a"), "B": table("b")},
         "joins": {"AB": {"ui_label": "AB", "description": "One row per sample, A with B.",
-                         "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+                         "from": ["A", "B"],
                          "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}},
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
-            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}}}},
+            "p": {"ui_label": "P", "description": "Drawn.", "from": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}}}},
     }
 
 
