@@ -268,12 +268,6 @@
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0582`, `D-0585`, `D-0613)`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/rules/rules_css_style_spec.md`
 
-## `app/handlers/ingestion_handlers.py`
-- **Role:** `ref`
-- **provides:** `function:define_server (ingestion_handlers)`
-- **consumed_by:** `app/src/server.py`
-- **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`
-
 ## `app/handlers/lineage_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (lineage_handlers)`, `output:lineage_panel_ui`, `effect:_send_marks`, `effect:_send_shown`, `effect:_show_place`
@@ -776,7 +770,7 @@
 ## `app/modules/session_import.py`
 - **Role:** `ref`
 - **provides:** `function:import_zip`, `function:session_zip_layout`, `function:imported_line`, `class:ZipLayout`
-- **consumes:** `app/modules/audit_log.py (check_chain_bytes`, `AuditLog`, `EVENT_IMPORTED: ES-4)`, `app/modules/session_manager.py (SessionManager`, `the refusals and checks that Restore shares: steps_hash_refusal`, `session_version_refusal`, `save_data_refusal`, `check_zip_limits`, `SessionImportRefused)`, `app/modules/session_part.py (SESSION_PART_DIR)`, `app/modules/session_register.py (REGISTER_FILE`, `EVENT_IMPORTED`, `find_registers`, `add_event)`, `app/modules/session_data.py (copies_of_register`, `path_in)`, `app/modules/recipe_copy.py (FlatCopy`, `copy_check_refusal: D-1313`, `copy_file_name)`, `app/shared/gate.py (checker_problems: check 10`, `engine_load_problems: check 11)`, `app/modules/name_budget.py (name_problem)`, `app/modules/renamed_keys.py (legacy_session_problem`, `refused_audit_step_in_ghost)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash)`
+- **consumes:** `app/modules/audit_log.py (check_chain_bytes`, `AuditLog`, `EVENT_IMPORTED: ES-4)`, `app/modules/session_manager.py (SessionManager`, `the refusals and checks that Restore shares: steps_hash_refusal`, `session_version_refusal`, `save_data_refusal`, `check_zip_limits`, `SessionImportRefused)`, `app/modules/session_part.py (SESSION_PART_DIR)`, `app/modules/session_register.py (REGISTER_FILE`, `EVENT_IMPORTED`, `find_registers`, `add_event)`, `app/modules/session_data.py (copies_of_register`, `path_in)`, `app/modules/recipe_copy.py (FlatCopy`, `copy_check_refusal: D-1313`, `copy_file_name)`, `app/shared/gate.py (checker_problems: check 10`, `engine_load_problems: check 11)`, `app/modules/name_budget.py (name_problem)`, `app/shared/write_failure.py (WriteFailure`, `is_write_cause)`, `app/modules/renamed_keys.py (legacy_session_problem`, `refused_audit_step_in_ghost)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash)`
 - **consumed_by:** `app/modules/session_manager.py (SessionManager.import_session_zip)`, `app/handlers/session_handlers.py`, `app/tests/test_session_import_one_reader.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-108`, `.claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3)`, `.claude/knowledge/decision_ledger.md (D-0950`, `D-0961`, `D-0971 to D-0973`, `D-0983`, `D-1290`, `D-1296`, `D-1298`, `D-1313`, `D-1317`, `D-1324`, `D-1325`, `D-1330)`
 
@@ -852,7 +846,7 @@
 ## `app/modules/temp_folder.py`
 - **Role:** `ref`
 - **provides:** `function:temporary_folder`, `function:remove_folder`
-- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_temp_folder.py`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/modules/session_import.py`, `app/tests/test_temp_folder.py`
 
 ## `app/modules/template_notice.py`
 - **Role:** `ref`
@@ -931,11 +925,18 @@
 - **consumed_by:** `app/src/server.py`, `app/handlers/session_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/data_import_handlers.py`, `app/handlers/example_data_handlers.py`, `app/handlers/lineage_handlers.py`, `app/handlers/metadata_update_handlers.py`, `app/handlers/recipe_gate_handlers.py`, `app/handlers/session_list_handlers.py`, `app/handlers/template_notice_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/result_lines_handlers.py`, `app/tests/test_result_lines.py`, `app/tests/test_alert_lines_sync.py`, `app/tests/blueprint_map_app.py`, `app/blueprint/screen.py (through app/src/server.py)`, `app/handlers/home_theater.py (alert_row)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#result-lines-of-the-panels`
 
+## `app/shared/write_failure.py`
+- **Role:** `info`
+- **provides:** `function:write_failure_text`, `function:reason_words`, `function:is_write_cause`, `class:WriteFailure`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice)`
+- **consumed_by:** `app/modules/temp_folder.py`, `app/modules/session_manager.py`, `app/handlers/export_handlers.py`, `app/src/bootloader.py`, `app/tests/test_write_first_error.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1553: every first write gives a plain error`, `no switch`, `no write test at start; D-0050 no silent error)`
+
 ## `app/src/bootloader.py`
 - **Role:** `ref`
 - **provides:** `Bootloader (class)`, `bootloader (global singleton instance)`, `SidebarConfig (dataclass)`, `method:get_palettes`, `method:get_contact`, `method:get_session_import_limits (D-0283)`, `method:get_session_growth_limits`, `attr:available_data_analysis_recipes`, `attr:rejected_data_analysis_recipes (ADR-094 HOME load gate`, `structure check only since D1)`, `method:data_status (the data check of one chosen recipe`, `D-0760/D-0768)`, `method:named_recipe_failure (D-0767)`, `property:recipe_named`, `method:recipe_selector_choices (D2)`, `attr:data_analysis_recipe_advices (J12/J13`, `never reject)`, `method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1)`, `method:get_default_data_analysis_recipe (None = no recipe chosen`, `D2)`, `attr:has_usable_data_analysis_recipe (issue #38 empty-state gate)`, `attr:rejected_gallery_examples`, `attr:stale_gallery_pictures (D-0400)`, `attr:gallery_index_status (gallery check at start`, `DEC48)`, `method:take_stored_tables_notice (the one notice of the cache version sweep)`
 - **consumes:** `libs/utils/src/utils/portable_names.py (nfc`, `collision_groups: the recipe id is the file name in NFC`, `two names that are one id are refused)`, `app/modules/app_root.py (build_app_root`, `app_root`, `app_folder)`, `yaml`, `os`, `pathlib`, `typing`, `dataclasses`, `connector (get_connector)`, `utils.table_keys (CACHE_VERSION_META`, `ENGINE_CACHE_VERSION`, `STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start`, `D-0240)`, `libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version`, `deferred import)`, `app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start`, `deferred import)`, `app.modules.deployment_error`, `app.shared.gate (validate_data_analysis_recipe`, `checker_advices — HOME's gate`, `with name_check=name_problem of app.modules.name_budget)`, `app.modules.home_data_check (check_data_analysis_recipe_data`, `data_paths_of)`, `app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header`, `resolve_contact`, `DataStatus — ADR-094)`, `app.modules.gallery_examples (check_gallery_at_start`, `deferred import)`, `app.modules.renamed_keys`, `app.modules.session_manager (session_import_limits_from`, `deferred import)`, `utils.path_expansion`, `app/shared/build.py (STORED_SEPARATOR)`, `app/shared/helper_deployment.py (helper_off_reason`, `D-1300)`
-- **consumed_by:** `app.src.server`, `app.src.ui`, `app.handlers.home_theater`, `app.handlers.gallery_handlers`, `app.handlers.ingestion_handlers`, `app.modules.sidebar_registry`
+- **consumed_by:** `app.src.server`, `app.src.ui`, `app.handlers.home_theater`, `app.handlers.gallery_handlers`, `app.modules.sidebar_registry`
 - **doc:** `ADR-031`, `ADR-026`, `ADR-048`, `ADR-073`, `ADR-076`, `ADR-078`, `ADR-087`, `ADR-094 (issue #38 closure note)`, `project_conventions.md §"Deployment Resolution`
 
 ## `app/src/main.py`
@@ -954,7 +955,7 @@
 ## `app/src/server.py`
 - **Role:** `ref`
 - **provides:** `server (Shiny server function)`
-- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.gallery_handlers`, `app.handlers.ingestion_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`
+- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-045`, `ADR-003`, `ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)`
 
@@ -1712,6 +1713,13 @@
 - **consumed_by:** `.claude/rules/rules_verification_testing.md (section 8)`, `.claude/rules/rules_toolchain.md`, `app/tests/test_list_browser_tests.py`
 - **doc:** `.claude/rules/rules_verification_testing.md#8`
 
+## `assets/scripts/machine_monitor.py`
+- **Role:** `info`
+- **provides:** `script:machine_monitor`
+- **consumes:** `/proc (meminfo`, `loadavg`, `process list)`, `the heavy lock file of assets/scripts/run_capped.py`, `the watchdog log of Eve (optional)`
+- **consumed_by:** `.claude/workflows/eve-test-env.md`, `.claude/rules/rules_toolchain.md`, `.claude/rules/rules_verification_testing.md (section 8)`, `.claude/workflows/agent_dispatch_howto.md`
+- **doc:** `.claude/workflows/eve-test-env.md`
+
 ## `assets/scripts/migrate_display_names.py`
 - **Role:** `info`
 - **provides:** `script:migrate_display_names`
@@ -1732,6 +1740,13 @@
 - **consumes:** `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py`, `app/shared/gate.py`, `app/modules/home_data_check.py`, `app/modules/name_budget.py`, `libs/utils/src/utils/config_loader.py`, `app/shared/engines.py`, `app/shared/build.py (tier1_path_for)`
 - **consumed_by:** `app/tests/test_recipe_pictures.py`
 - **doc:** `.claude/rules/rules_asset_scripts.md`
+
+## `assets/scripts/run_capped.py`
+- **Role:** `info`
+- **provides:** `script:run_capped`
+- **consumes:** `systemd-run and systemctl (user session`, `optional)`, `/proc/meminfo`, `fcntl (optional)`
+- **consumed_by:** `.claude/rules/rules_verification_testing.md (section 8)`, `.claude/rules/rules_toolchain.md`, `.claude/workflows/brief_templates.md`, `.claude/workflows/agent_dispatch_howto.md`
+- **doc:** `.claude/rules/rules_verification_testing.md#8`
 
 ## `assets/scripts/select_browser_tests.py`
 - **Role:** `info`
@@ -2309,7 +2324,7 @@
 - **Role:** `ref`
 - **provides:** `class:PipelineError`, `function:make_render_payload`, `function:capture_entry (ADR-094)`
 - **consumes:** `-`
-- **consumed_by:** `app/src/render/pipeline_error_renderers.py`, `app/src/server.py`, `libs/ingestion/src/ingestion/ingestor.py`, `libs/transformer/src/transformer/data_assembler.py`, `libs/transformer/src/transformer/data_wrangler.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py (capture_entry)`, `app/handlers/ingestion_handlers.py (capture_entry)`
+- **consumed_by:** `app/src/render/pipeline_error_renderers.py`, `app/src/server.py`, `libs/ingestion/src/ingestion/ingestor.py`, `libs/transformer/src/transformer/data_assembler.py`, `libs/transformer/src/transformer/data_wrangler.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py (capture_entry)`
 - **doc:** `.claude/knowledge/architecture_decisions.md#adr-079`
 
 ## `libs/utils/src/utils/plan_book.py`

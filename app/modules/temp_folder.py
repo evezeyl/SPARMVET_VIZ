@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:temporary_folder, function:remove_folder
-# consumed_by: app/handlers/export_handlers.py, app/tests/test_temp_folder.py
+# consumed_by: app/handlers/export_handlers.py, app/modules/session_import.py, app/tests/test_temp_folder.py
 # @end_deps
 
 import contextlib
@@ -51,7 +51,12 @@ def remove_folder(folder, *, retries: int = RETRIES, pause: float = PAUSE_SECOND
 def temporary_folder(**retry) -> Iterator[str]:
     """Like `tempfile.TemporaryDirectory()` (yields the path as text), but the deletion at the end never raises for a folder that is still in use: see `remove_folder`. `retry` is
     passed to `remove_folder` (tests)."""
-    path = tempfile.mkdtemp()
+    try:
+        path = tempfile.mkdtemp()
+    except OSError as error:
+        # D-1553: a scratch folder that cannot be made is told with its place and its real cause (never as a missing Quarto or a failed render)
+        from app.shared.write_failure import WriteFailure
+        raise WriteFailure("The scratch folder the app needs for this action", tempfile.gettempdir(), error) from error
     try:
         yield path
     finally:

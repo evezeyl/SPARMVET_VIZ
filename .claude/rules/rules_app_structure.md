@@ -103,7 +103,6 @@ app/
 │   ├── export_handlers.py      # Export panel and bundle; the key check (ADR-089).
 │   ├── data_import_handlers.py # Data Import panel: upload, assign, replace metadata.
 │   ├── gallery_handlers.py     # Gallery: filtering, preview, clone, submission.
-│   ├── ingestion_handlers.py   # Data analysis recipe file ingestion (btn_ingest).
 │   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
 │
 └── assets/                # Static/utility scripts (no Shiny).
@@ -184,7 +183,6 @@ def define_server(input, output, session, *,
 | The Pipeline Audit stack (Violet recipe steps, the cards of the added steps, the bin) | `app/handlers/audit_stack.py` (the session save: `app/modules/audit_session_save.py`) |
 | The BLUEPRINT screen (sessions, tree, forms, map, tabs, Claude helper tab) | `app/blueprint/screen.py` and its neighbours (`screen_model.py`, `map_panel.py`, `helper_tab.py`) |
 | Gallery filtering, preview, clone, submission | `app/handlers/gallery_handlers.py` |
-| Data ingestion (btn_ingest) | `app/handlers/ingestion_handlers.py` |
 | Test Lab tools (scaffolding, ID reconciliation, synthetic data) | `app/handlers/test_lab_handlers.py` |
 | Which panel types exist, their gate flag, their label | `app/modules/sidebar_registry.py` (ADR-073) |
 | The plot lineage of a recipe (the export bundle) | `libs/utils/src/utils/recipe_structure.py` |

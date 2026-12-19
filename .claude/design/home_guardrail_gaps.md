@@ -186,7 +186,7 @@ What A then sees (READ, `audit_trial.py:220-232`): a trial whose files are gone 
 | Option | What the user sees | Pro | Con | Size | Decided lines |
 |---|---|---|---|---|---|
 | A. Keep, and keep the 12 tries as a test that fails when one is allowed (mutation: allow `__import__`) | Nothing | Pins what was RAN today | Does not cover a new Polars method | 1 session | none |
-| B. The sharing study (PROTOTYPE-SAFE-SHARING-STUDY): what a recipe from another person may do, a size/time limit, a review step | A plan | Needed before recipes are shared between users | Study, no code | 1 study | open |
+| B. The sharing study (PROTOTYPE-SAFE-SHARING-STUDY, split by D-1564 on 2026-12-19): the sharing options are done (release, container, smoke scripts); what a recipe from another person may do (RECIPE-SECURITY-REVIEW) is open | A plan | Needed before recipes are shared between users | Review, no code yet | 1 task | open |
 | C. Leave it | Nothing | none | an unpinned guard | 0 | none |
 
 **4. Recommendation.** A now (small, pins the result), B before any deployment in which users load recipes written by others.

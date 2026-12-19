@@ -1,7 +1,7 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
 # consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
-# consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
+# consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
 # app/src/bootloader.py
@@ -264,9 +264,15 @@ class Bootloader:
         # Leftovers older than a short age are removed; a recent file may be a write in progress by another process.
         from transformer.anchor import remove_orphan_temporaries, remove_tables_of_other_version, remove_tables_without_separator
         from app.shared.build import STORED_SEPARATOR
+        from app.shared.write_failure import write_failure_text
         anchors = self.get_app_folder("tables")
-        for removed in remove_orphan_temporaries(anchors):
-            print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
+        # D-1553: the clean-up is not needed to run. A store folder that cannot be read or cleaned gives ONE plain line here and the app goes on; the first action that needs the
+        # store says it again with the real cause (`opening_build.check_store`). A wrong cause is never named: the line carries the system's own reason.
+        try:
+            for removed in remove_orphan_temporaries(anchors):
+                print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
+        except OSError as error:
+            print("[Bootloader] " + write_failure_text("The stored tables, to clean up the leftover files of a killed writer", anchors, error, reading=True) + " The app starts anyway.")
 
         # 5b. Tried audit steps (the review of a step before it is applied): the trial folders are scratch, never read after a restart; a process killed in the middle leaves them here.
         # Scratch only: whatever goes wrong here (an unreadable folder, a link, an import) must never stop the start.
@@ -289,7 +295,11 @@ class Bootloader:
         # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.
         self._stored_tables_notice_lock = threading.Lock()
         self._stored_tables_notice: str | None = None
-        old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
+        try:
+            old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
+        except OSError as error:
+            old_tables = []
+            print("[Bootloader] " + write_failure_text("The stored tables, to clean up those of another cache version", anchors, error, reading=True) + " The app starts anyway.")
         if old_tables:
             print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
                   f"is opened): {', '.join('tables/' + name for name in old_tables)}")
@@ -297,7 +307,11 @@ class Bootloader:
         # 6b. Stored tables of the older naming (no recipe id in the file name, D-0771): they belong to no recipe and cannot be served; removed once, here and in the
         # audit folder, and again when a recipe is opened (`opening_build.run_opening`). A second start finds none.
         for folder_key in ("tables", "audit_tables"):
-            unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
+            try:
+                unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
+            except OSError as error:
+                print("[Bootloader] " + write_failure_text(f"The stored tables ({folder_key}), to clean up those of the older naming", self.get_app_folder(folder_key), error, reading=True) + " The app starts anyway.")
+                continue
             if unnamed:
                 print(f"[Bootloader] Removed {len(unnamed)} stored table(s) of the older naming (the recipe id was not in the file name; they are rebuilt when a recipe "
                       f"is opened): {', '.join(folder_key + '/' + name for name in unnamed)}")
@@ -1048,10 +1062,11 @@ class Bootloader:
         if "data_analysis_recipe_selector_visible" not in features:
             features["data_analysis_recipe_selector_visible"] = bool(ms.get("visible", True))
 
-        # Group B: interactivity_enabled=False suppresses all interactive child flags.
+        # Group B: interactivity_enabled=False suppresses the interactive child flags below with a warning.
+        # comparison_mode_enabled is NOT among them: with interactivity off it is refused at start by
+        # AppFeaturesValidator (Rule 6b, D-1535), never rewritten here.
         if not features.get("interactivity_enabled", False):
-            for child in ("t3_sandbox_enabled", "comparison_mode_enabled",
-                          "session_management_enabled"):
+            for child in ("t3_sandbox_enabled", "session_management_enabled"):
                 if features.get(child, False):
                     print(
                         f"[Bootloader] WARNING: {child}=True ignored — "

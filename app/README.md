@@ -47,7 +47,6 @@ app/
     ├── session_handlers.py          ← Session save/restore/import/delete
     ├── data_import_handlers.py      ← Data Import panel (upload, assign, metadata replace)
     ├── gallery_handlers.py          ← Gallery filtering, preview, clone
-    ├── ingestion_handlers.py        ← Data analysis recipe file ingestion, app features switching
     └── test_lab_handlers.py         ← Test Lab tools (scaffolding, reconciliation, synthetic data)
 ```
 
