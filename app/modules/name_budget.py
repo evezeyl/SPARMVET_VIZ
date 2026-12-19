@@ -11,8 +11,8 @@ itself is judged at the start by `release/launch.py`.
 
 The length of each stored file name is ALSO judged in bytes (`utils.portable_names.name_length_problem`: 255 UTF-8 bytes on Linux, 255 UTF-16 units on Windows and macOS, D-1286); the path budget above counts characters (UTF-16 units: an NFC Latin letter is one), as Windows does.
 
-The files the EXPORT writes from a plot id are judged the same way (`export_problem`, called by `name_problem`): `T3_data_<plot>.tsv`, `T3_data_<plot>_ERROR.txt`, `plots/<plot>.png|svg|pdf` and
-`plots/<plot>_ERROR.txt` (the longest is the plot id plus 18 characters), each in bytes as one path component, so that a recipe that passes the check gives a bundle that extracts on Linux. A table id needs no extra
+The files the EXPORT writes from a plot id are judged the same way (`export_problem`, called by `name_problem`): `plots/<plot>.png|svg|pdf` and
+`plots/<plot>_ERROR.txt` (the longest is the plot id plus 10 characters; a plot has no table file of its own since the `from:` form, D-1426), each in bytes as one path component, so that a recipe that passes the check gives a bundle that extracts on Linux. A table id needs no extra
 check: the stored name `<recipe id>@<table id>.parquet` is longer than its folder name in the bundle, and the session part holds only stored names. The whole path of a member is not counted: the path budget
 below is about the stored files of the app, and the bundle is extracted wherever the user chooses.
 
@@ -36,13 +36,13 @@ from pathlib import Path
 from typing import Optional
 
 from app.modules.app_root import app_folder
-from app.modules.export_names import PLACE_FILE_SUFFIXES, place_member_names, plot_member_names
+from app.modules.export_names import ERROR_FILE_SUFFIX, PLACE_FILE_SUFFIXES, place_member_names, plot_member_names
 from app.shared.build import named_place_path_for, tier1_path_for
 from utils import path_length, portable_names
 from utils.recipe_tiers import named_place_index, place_kind, place_steps, plot_entries, schema_bodies
 
 _USER = Path("/U")                      # a user data folder of no length: the paths are measured after it (as `app/tests/test_runtime_paths.py` does)
-_EXPORT_ADDS = len("T3_data_") + len("_ERROR.txt")    # what the export adds around a plot id in its longest file name
+_EXPORT_ADDS = len(ERROR_FILE_SUFFIX)    # what the export adds around a plot id in its longest file name
 _TRIAL_TOKEN = "0" * 12                 # `audit_trial/<12 hex>/` (audit_trial.new_token)
 
 

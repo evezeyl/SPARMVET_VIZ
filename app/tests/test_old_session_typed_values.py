@@ -75,13 +75,15 @@ def test_the_export_writes_the_values_typed_not_as_the_text_of_the_session():
 
 
 def test_the_exported_recipe_is_written_with_typed_values():
-    """The audit copy of the recipe holds the steps written at the tier 3 of the plot, with the values typed from their dtype (the export writes no such recipe file, D-1311)."""
+    """The audit copy of the recipe holds the steps written at the named tier 3 the plot reads, with the values typed from their dtype (the export writes no such recipe file, D-1311)."""
     table = {"source": {"type": "local_tsv", "path": "t.tsv"}, "input_fields": {"sample_id": {"type": "String"}}, "tier1": {"steps": []}}   # the graph needs the table the join reads
-    raw = {"data_schemas": {"t": table}, "analysis_groups": {"g": {"plots": {"p": {"ui_label": "P", "target_dataset": "j"}}}},
-           "joins": {"j": {"ingredients": [{"dataset_id": "t"}], "tier1": {"steps": []}, "tier2": {"steps": []}}}}
-    nodes = [{**n, "place": "T3:p"} for n in NODES]
+    raw = {"data_schemas": {"t": table}, "analysis_groups": {"g": {"plots": {"p": {"ui_label": "P", "from": "j_t3"}}}},
+           "joins": {"j": {"from": ["t"], "tier1": {"steps": []},
+                           "tier2": {"j_t2": {"ui_label": "J two", "from": "j", "steps": []}},
+                           "tier3": {"j_t3": {"ui_label": "J three", "from": "j_t2", "steps": []}}}}}
+    nodes = [{**n, "place": "T3:j_t3"} for n in NODES]
     baked = audit_copy_for(raw, nodes, declared_plan_book(build_graph(raw))).recipe
-    written = [s["value"] for s in baked["analysis_groups"]["g"]["plots"]["p"]["tier3"]["steps"]]
+    written = [s["value"] for s in baked["joins"]["j"]["tier3"]["j_t3"]["steps"]]
     assert written == [2000, 90.5, [2003, 2004], ["NO", "SE"], [True]]
 
 
