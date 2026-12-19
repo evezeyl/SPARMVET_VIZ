@@ -40,7 +40,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set_compare, set_mode, set_view, show_place, try_staged, wait_preview_rows
+from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, try_staged, wait_preview_rows
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
@@ -51,6 +51,8 @@ ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the walk answers the example-dat
 
 RECIPE = "1_test_data_ST22_dummy"
 PLOT = "amr_heatmap"
+PLOT_PLACE_WORDS = "T3: Gene hits"          # how the lineage panel writes that place (its ui_label)
+PLOT_PLACE = "T3:hits_no_hit_labelled"      # the named place the plot reads (the plot is the figure P:amr_heatmap, never a place)
 PLACE = "T1:ResFinder"
 REASON = "walk: keep only the hits below the median identity"
 REASON_NEW = "walk: and then only the lower half of what remains"
@@ -64,7 +66,7 @@ def expected(tmp_path_factory):
     from app.modules.orchestrator import DataOrchestrator
     orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("walk")
-    table = orch.materialize_tier3(RECIPE, PLOT, where).collect()
+    table = orch.materialize_plot_table(RECIPE, PLOT, where).collect()
     resfinder_rows = orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect().height
     identity = table["identity"].drop_nulls()
     threshold = float(identity.unique().sort()[len(identity.unique()) // 2])      # a value the data holds: some rows are below it, some are not
@@ -106,7 +108,8 @@ def stage_audit_mode(page: Page) -> None:
     expect(page.locator("#home_groups_nav")).to_have_count(0)                  # slice 3b: no group tabs and no plot tabs in Audit mode
     expect(page.locator("[id^='subtabs_']")).to_have_count(0)
     expect(page.locator(".spv-audit-plot-area")).to_contain_text(f"Plot shown: AMR Heatmap", timeout=30_000)
-    set_view(page, "T3")
+    expect(page.locator("#shown_band_ui")).to_contain_text("Figure", timeout=30_000)       # with nothing chosen the figure is shown, and a figure is never a step place (D-1456)
+    show_place(page, PLOT_PLACE, keep_chosen=False)               # the place the plot reads: where its steps are written
 
 
 def stage_try(page: Page, expected: dict) -> None:
@@ -138,7 +141,7 @@ def stage_try(page: Page, expected: dict) -> None:
 def stage_lineage(page: Page, expected: dict) -> None:
     _open_panel(page)
     _clear_choice(page)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: AMR Heatmap: Result data, T3")
+    expect(page.locator("#shown_band_ui")).to_contain_text(f"Shown: {PLOT_PLACE_WORDS}")
     _line(page, PLACE).click()                      # choosing only stages the place: the table on screen is still the plot's Result data
     _wait_shiny(page)
     expect(page.locator("#lineage_root .spv-lin-chosen")).to_contain_text("ResFinder")
@@ -160,7 +163,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
     add_to_pipeline(page, REASON, expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
     expect(_line(page, PLACE).locator(".spv-lin-mark")).to_have_text("*", timeout=15_000)
-    show_place(page, f"T3:{PLOT}", keep_chosen=False)
+    show_place(page, PLOT_PLACE, keep_chosen=False)
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("its table changed", timeout=20_000)
     wait_preview_rows(page, expected["after"], timeout=60_000)           # the rows went down by exactly the rows the filter removes
     assert expected["before"] - expected["after"] == expected["removed"] > 0
@@ -168,7 +171,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
 
 def stage_add_plot(page: Page, expected: dict) -> None:
     """The same way at the Result data (T3) of the plot shown (already audited by the first step): the rows are the independent count of both steps."""
-    show_place(page, f"T3:{PLOT}", keep_chosen=False)
+    show_place(page, PLOT_PLACE, keep_chosen=False)
     wait_preview_rows(page, expected["after"], timeout=60_000)
     _choose_column_firmly(page, "identity")
     _choose_fb_op(page, "lt")
@@ -189,11 +192,11 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     page.locator("button[id^='place_add_']").click()
     # The notice stays 8 s (trial_handlers.py, `duration=8`). Under load the busy wait can take longer than that, so the notice is awaited first: a wait for
     # the quiet page placed before it let the notice go away unseen (full run 2026-12-15, "element(s) not found"). The place is named so that the notice of an earlier step cannot match.
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Step added to the audit pipeline at AMR Heatmap: Result data, T3", timeout=90_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text(f"Step added to the audit pipeline at {PLOT_PLACE_WORDS}", timeout=90_000)
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
     expect(panel).to_have_count(0, timeout=15_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Gene hits, an empty gene shown as \"no hit\" (for the heatmap): Place, T3")
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     assert expected["after"] - expected["after2"] == expected["removed2"] > 0
     expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")
@@ -202,7 +205,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
 def stage_drop(page: Page, expected: dict) -> None:
     """FLOW-3: a column drop at the Result data (T3) of the plot shown goes the one way: deselect it in the column chooser, Try the drop, reason, Add. A drop changes columns and no row."""
     from app.tests.browser_view import drop_columns
-    show_place(page, f"T3:{PLOT}", keep_chosen=False)
+    show_place(page, PLOT_PLACE, keep_chosen=False)
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     assert page.evaluate("() => Object.keys(document.getElementById('preview_col_selector').selectize.options).includes('overlap')")
     drop_columns(page, ["overlap"], REASON_DROP)
@@ -212,6 +215,7 @@ def stage_drop(page: Page, expected: dict) -> None:
 
 
 def stage_compare(page: Page) -> None:
+    show_plot(page, PLOT)                    # the figure: Compare is absent while a table is shown (D-1423)
     set_compare(page, True)
     expect(page.locator("[id$='_cmp_base'].shiny-plot-output").first).to_be_visible(timeout=30_000)
     expect(page.locator(f"#plot_group_{PLOT}")).to_be_visible(timeout=30_000)
@@ -236,7 +240,7 @@ def stage_export(page: Page, expected: dict) -> None:
     audited = next((n for n in names if n.endswith("/ResFinder/T1_audited.tsv")), None)
     assert audited, f"no audited table file of ResFinder in {names}"
     assert 0 < len(z.read(audited).decode().strip().splitlines()) - 1
-    plot_table = next(z.read(n).decode() for n in names if n.endswith(f"/T3_data_{PLOT}.tsv"))
+    plot_table = next(z.read(n).decode() for n in names if n.endswith("/T3_hits_no_hit_labelled_audited.tsv"))
     assert len(plot_table.strip().splitlines()) - 1 == expected["after2"], "the data file of the plot is the audited table HOME shows (the rows of both filters)"
     assert "overlap" not in plot_table.splitlines()[0].split("\t"), "the data file of the plot lacks the dropped column, as the table HOME shows"
     import yaml
@@ -244,7 +248,7 @@ def stage_export(page: Page, expected: dict) -> None:
     by_reason = {r["reason"]: r for r in steps}
     assert set(by_reason) == {REASON, REASON_NEW, REASON_DROP}, "one record for each added step, at its place"
     assert all(r["user_verified"] is True and r["verified_at"] for r in by_reason.values()), "the mark of every added step is in audit_steps.yaml (all three were marked)"
-    assert by_reason[REASON_DROP]["action"] == "drop_column" and by_reason[REASON_DROP]["written_at"] == f"T3:{PLOT}"
+    assert by_reason[REASON_DROP]["action"] == "drop_column" and by_reason[REASON_DROP]["written_at"] == PLOT_PLACE
     readme = z.read(next(n for n in names if n.endswith("/README.txt"))).decode()
     assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme, "README says, for each decision, at how many places it is written (D-0782 point 5)"
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()

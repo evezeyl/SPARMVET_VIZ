@@ -81,9 +81,9 @@ def set_view(page: Page, view: str) -> None:
         assert view == "T3", f"In Audit mode there is no 'Table to view': show the place with show_place(page, 'T1:<table>') instead of set_view({view!r})."
         expect(page.locator("#data_view")).to_have_count(0)
         wait_shiny(page)
-        band = page.locator("#shown_band_ui")
-        assert not band.count() or "Result data, T3" in band.inner_text() or not band.inner_text().strip(), (
-            "A table is shown and there are no plot tabs in Audit mode: name the plot whose Result data (T3) the test needs with show_plot(page, '<plot id>').")
+        area = page.locator(".spv-audit-plot-area")
+        assert not area.count() or "No figure" not in area.inner_text(), (
+            "A table is shown and no figure is: name the plot whose table the test needs with show_plot(page, '<plot id>').")
         return
     page.locator(f"#data_view input[value={view}]").check(force=True)
     wait_shiny(page)
@@ -91,9 +91,9 @@ def set_view(page: Page, view: str) -> None:
 
 
 def show_plot(page: Page, plot_id: str) -> None:
-    """Audit mode: show the plot `plot_id` (its Result data, T3) in the one plot area. There are no plot tabs in Audit mode (slice 3b, D-0657): a plot is chosen in "Path of the data" and shown.
+    """Audit mode: show the plot `plot_id` (the figure node P:<plot>; its table is the place the plot reads) in the one plot area. There are no plot tabs in Audit mode (slice 3b, D-0657): a plot is chosen in "Path of the data" and shown.
     Nothing stays chosen."""
-    show_place(page, f"T3:{plot_id}", keep_chosen=False)
+    show_place(page, f"P:{plot_id}", keep_chosen=False)      # the figure is the node P:<plot> (the plot reads a named place; the figure is never a step place, D-1456)
     expect(page.locator(f"#plot_cell_{plot_id}")).to_be_attached(timeout=30_000)
 
 
@@ -102,10 +102,14 @@ def show_place(page: Page, place: str, keep_chosen: bool = True) -> None:
     lineage marks it as shown (slice 3a, D-0655). The panel must be on the page."""
     line = page.locator(f"#lineage_root .spv-lin-line[data-id='{place}']")
     line.wait_for(state="attached", timeout=30_000)
-    if "chosen" not in (line.get_attribute("class") or ""):
-        line.click()
-        wait_shiny(page)
-    page.locator(f"#lineage_root .spv-lin-staged .spv-lin-show[data-place='{place}']").click()
+    own_show = line.locator(".spv-lin-show")          # a figure or a source file is only seen: its own Show on its line, never chosen (D-1456)
+    if own_show.count():
+        own_show.first.click()
+    else:
+        if "chosen" not in (line.get_attribute("class") or ""):
+            line.click()
+            wait_shiny(page)
+        page.locator(f"#lineage_root .spv-lin-staged .spv-lin-show[data-place='{place}']").click()
     wait_shiny(page)
     expect(page.locator(f"#lineage_root .spv-lin-line[data-id='{place}']")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
     if not keep_chosen:
