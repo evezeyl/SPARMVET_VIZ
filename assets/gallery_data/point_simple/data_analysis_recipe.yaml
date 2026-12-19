@@ -24,7 +24,7 @@ data_schemas:
       species: {type: String}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -37,9 +37,9 @@ analysis_groups:
           Drawn with geom_point; color is species, x is date, y is growth_index.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Simple, show: trend,
           sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {color: species, x: date, y: growth_index}
         layers:
-          - {name: geom_point, params: {}}
-          - name: labs
+          - {name: plotnine_geom_point, params: {}}
+          - name: plotnine_labs
             params: {x: Date, y: Growth index (arbitrary units), color: Species}

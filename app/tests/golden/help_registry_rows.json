@@ -588,6 +588,13 @@
   "YAML Example": "layers:\n  - name: modif_geom_jitter\n    params:\n      width: 0.2\n      height: 0"
  },
  {
+  "Category": "distribution",
+  "Description": "Scatter points with random position noise. Exactly plotnine's geom_jitter, so it brings no seed of its own: write `random_state: <a number>` (required; the same number gives the same picture, another number another one), or use modif_geom_jitter, which brings its own default seed.",
+  "Name": "`plotnine_geom_jitter`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: plotnine_geom_jitter\n    params:\n      random_state: 1"
+ },
+ {
   "Category": "evolution",
   "Description": "Connect points with a staircase line; use for survival curves, ECDF plots, or any variable that changes discretely.",
   "Name": "`plotnine_geom_step`",
@@ -756,6 +763,13 @@
   "YAML Example": "layers:\n  - name: modif_geom_sina\n    params:\n      random_state: 0"
  },
  {
+  "Category": "distribution",
+  "Description": "Jittered points constrained to the density shape (like violin + jitter). Exactly plotnine's geom_sina, so it brings no seed of its own: write `random_state: <a number>` (required; the same number gives the same picture, another number another one), or use modif_geom_sina, which brings its own default seed.",
+  "Name": "`plotnine_geom_sina`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: plotnine_geom_sina\n    params:\n      random_state: 1"
+ },
+ {
   "Category": "annotation",
   "Description": "Line segments from (x, y) in a direction (angle) of a given radius; use for wind roses or directional data.",
   "Name": "`plotnine_geom_spoke`",
@@ -908,6 +922,13 @@
   "Name": "`modif_stat_sina`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_stat_sina\n    params:\n      random_state: 0"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute density-constrained jitter for sina plots. Exactly plotnine's stat_sina, so it brings no seed of its own: write `random_state: <a number>` (required; the same number gives the same picture, another number another one), or use modif_stat_sina, which brings its own default seed.",
+  "Name": "`plotnine_stat_sina`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: plotnine_stat_sina\n    params:\n      random_state: 1"
  },
  {
   "Category": "correlation",
@@ -1671,13 +1692,6 @@
   "Name": "`plotnine_coord_trans`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_coord_trans\n    params:\n      x: log10"
- },
- {
-  "Category": "coord",
-  "Description": "Set the axis limits by zooming the view: data outside the range is NOT removed and still counts in statistics and fitted lines (use a scale limit to remove data). Not in plotnine: the same call as coord_cartesian under another name.",
-  "Name": "`step_coord_lims`",
-  "Type": "component",
-  "YAML Example": "layers:\n  - name: step_coord_lims\n    params:\n      xlim: [0, 100]"
  },
  {
   "Category": "position",

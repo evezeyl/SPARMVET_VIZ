@@ -669,6 +669,24 @@ def test_a_number_as_a_seed_is_not_refused_by_s1(written):
     assert not [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
 
 
+@pytest.mark.parametrize("written", [-1, "-3", 2 ** 32, 2 ** 70, "4294967296"])
+def test_a_seed_outside_the_range_of_the_generator_is_refused_plainly_by_the_check(written):
+    """numpy takes 0 to 2**32 - 1; a seed outside it must be refused here in plain words, not die later with numpy's own message."""
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name="modif_geom_sina", params={"random_state": written})
+    result = check(mutated(put), catalogs=RANDOM_CATALOGS, file_stem="r")
+    found = [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
+    assert len(found) == 1 and "0 to 4294967295" in found[0].message and "random_state: 0" in found[0].fix
+
+
+@pytest.mark.parametrize("written", [0, 2 ** 32 - 1, "4294967295"])
+def test_the_ends_of_the_range_are_seeds(written):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name="modif_geom_sina", params={"random_state": written})
+    result = check(mutated(put), catalogs=RANDOM_CATALOGS, file_stem="r")
+    assert not [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
+
+
 # -- PROVISIONAL (S3): plot_defaults.random_state is the one seed of the whole recipe --------------------------------
 
 def _with_plot_defaults(value):
@@ -984,3 +1002,35 @@ def test_tier2_on_a_table_no_plot_reads_is_allowed_s07_and_j14_are_removed():
     for raw in (schema, join):
         codes = check(raw, "run", file_stem="r").codes()
         assert "S07" not in codes and "J14" not in codes, codes
+
+
+# -- the exact random components write their seed (D-1603) ------------------------------------------------------------
+
+EXACT_CATALOGS = {**CATALOGS, "components": CATALOGS["components"] | {f"plotnine_{n}" for n in ("geom_jitter", "geom_sina", "stat_sina")} | {"modif_geom_jitter"},
+                  "component_arguments": {**CATALOGS["component_arguments"], "plotnine_geom_jitter": {"width", "random_state"},
+                                          "plotnine_geom_sina": {"scale"}, "plotnine_stat_sina": {"scale", "random_state"}, "modif_geom_jitter": {"width"}}}
+
+
+def _exact_problems(name, params):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name=name, params=params)
+    result = check(mutated(put), catalogs=EXACT_CATALOGS, file_stem="r")
+    return [p for p in result.problems if p.code == "PS04" and "random_state" in p.message]
+
+
+@pytest.mark.parametrize("name", ["plotnine_geom_jitter", "plotnine_geom_sina", "plotnine_stat_sina"])
+@pytest.mark.parametrize("params", [{}, {"random_state": None}, {"random_state": "random"}, {"random_state": True}, {"random_state": "abc"}])
+def test_an_exact_random_component_without_a_seed_number_is_refused(name, params):
+    found = _exact_problems(name, params)
+    assert len(found) == 1, found
+    assert "modif_" + name[len("plotnine_"):] in found[0].fix
+
+
+@pytest.mark.parametrize("name", ["plotnine_geom_jitter", "plotnine_geom_sina", "plotnine_stat_sina"])
+@pytest.mark.parametrize("seed", [0, 7, "7"])
+def test_an_exact_random_component_with_a_seed_number_passes(name, seed):
+    assert _exact_problems(name, {"random_state": seed}) == []
+
+
+def test_the_modified_component_needs_no_written_seed():
+    assert _exact_problems("modif_geom_jitter", {}) == []

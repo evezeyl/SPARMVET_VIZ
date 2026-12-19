@@ -21,7 +21,7 @@ Found by drawing: every plotnine statistic and position with a geom, and every g
 position (`libs/viz_factory/tests/test_every_component_randomness.py`).
 
 # @deps
-# provides: constant:ALWAYS_RANDOM, function:is_random_layer, function:is_seed_value, function:position_of, function:stat_of
+# provides: constant:EXACT_NEEDS_SEED, function:unseeded_exact, constant:ALWAYS_RANDOM, function:is_random_layer, function:is_seed_value, constant:SEED_MAX, constant:SEED_WORDS, function:position_of, function:stat_of
 # consumed_by: libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_check.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-104
 # @end_deps
@@ -38,6 +38,11 @@ RANDOM_STATS = ("stat_sina",)
 SUMMARY_STATS = ("stat_summary", "stat_summary_bin")
 BOOTSTRAP_FUNCTIONS = ("mean_cl_boot",)
 DEFAULT_SUMMARY_FUNCTION = "mean_cl_boot"   # plotnine's default fun_data of stat_summary
+
+
+# The exact twins of the components that bring their own seed: the exact component is plotnine's object with no changed
+# default, so the recipe must write the seed itself (D-1603, D-0210, D-0056). The modified one is `modif_<name>`.
+EXACT_NEEDS_SEED = ("geom_jitter", "geom_sina", "stat_sina")
 
 
 def _plotnine_name(value, prefix: str) -> str | None:
@@ -74,17 +79,34 @@ def is_random_layer(name: str | None, params: dict | None) -> bool:
     return (params.get("fun_data") or default) in BOOTSTRAP_FUNCTIONS
 
 
+def unseeded_exact(name: str | None, params: dict | None) -> tuple[str, str] | None:
+    """For an exact component of `EXACT_NEEDS_SEED` whose layer writes no seed (no `random_state`, or one that is not a
+    number: null, the word random, a bool, other text), the plain line (what, fix) that names the modified component
+    which brings its own seed; None for any other layer or when a number is written. Words PROVISIONAL (D-1603)."""
+    if not isinstance(name, str) or not name.startswith("plotnine_") or plotnine_name_of(name) not in EXACT_NEEDS_SEED:
+        return None
+    params = params or {}
+    if "random_state" in params and is_seed_value(params["random_state"]):
+        return None
+    modified = "modif_" + plotnine_name_of(name)
+    written = f"random_state is {params['random_state']!r}, but a seed is {SEED_WORDS}" if "random_state" in params \
+        else "random_state is not written"
+    return (f"{name} draws random numbers and brings no seed of its own: {written}",
+            f"write random_state: <a number>, or use {modified}")
+
+
+SEED_MAX = 2 ** 32 - 1   # numpy's own limit for a seed; a seed outside 0..SEED_MAX is refused here, plainly, before numpy refuses it with its own words
+SEED_WORDS = "a number from 0 to 4294967295"
+
+
 def is_seed_value(value) -> bool:
-    """True for a seed: a whole number (not a bool), or the text of one ("7"). null, the word random, other text, a
-    float and a list are not seeds; the checker and the factory refuse them with the same plain message."""
+    """True for a seed: a whole number from 0 to 2**32 - 1 (not a bool), or the text of one ("7"). null, the word random, other text, a float, a list, a
+    negative number and a number above 2**32 - 1 are not seeds; the checker and the factory refuse them with the same plain message."""
     if isinstance(value, bool):
         return False
-    if isinstance(value, int):
-        return True
     if isinstance(value, str):
         try:
-            int(value.strip())
+            value = int(value.strip())
         except ValueError:
             return False
-        return True
-    return False
+    return isinstance(value, int) and 0 <= value <= SEED_MAX

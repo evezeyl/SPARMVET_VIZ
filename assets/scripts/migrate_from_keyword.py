@@ -1,0 +1,333 @@
+"""Migrate recipes to the `from:` form (FROM-KEYWORD-FORMAT, slice S3; name PROVISIONAL; design: `.claude/design/studies/from_keyword_2026-12/DESIGN.md` 11.4, 11.5).
+
+What it does to each recipe file under the paths given, and to the tier and plot files it includes:
+  - a joined table: `ingredients: [- dataset_id: X]` becomes `from: [X, ...]` (the order is kept);
+  - the tier 2 of a table becomes a named tier 2 written inside its table (the name, the label and the `from` come from the reviewed mapping file);
+  - the `tier3` of a plot becomes a named tier 3 written inside its table; the plot keeps only `from:` (`target_dataset` is gone);
+  - two joined tables that have the same first level and that the mapping names are merged into one table with two named tier 2 (D-1462, D-1522);
+  - the old name of a plot component is replaced by its new name; the table of old names is the one of `libs/viz_factory` (`viz_factory.old_names`).
+Every repeat it finds (two tables with the same first level, two plots with the same own steps) is listed; it merges only what the mapping names.
+A recipe it cannot place (a name is needed and the mapping gives none, the tier is something it does not know) is refused with the reason, never guessed,
+and nothing of it is written. Comments, order and quoting stay as written (a text edit). A second run changes nothing.
+
+Without --apply nothing is written: the script lists what it would do. --report writes the list to a NEW file under tmpAI/.
+--apply is refused on the branches dev and main and when a target file is not a file of this project; every target is checked before the first write.
+Every new text is read again and compared with the plan before anything is written (the same tables, the same steps in the places, every plot once with its
+`from:`, every comment); a recipe that fails is refused whole. Tables or plots written in flow style `{...}` are refused (write them in block style first). A
+file that two recipes include and that would get two different new texts refuses both recipes. Windows line ends stay. With --apply every file is written
+beside itself as a temporary file first, then moved into place (the included files first, the recipe last); an interrupted run is finished by the next run; the
+originals are copied beside the files (`<name>.before-from`) unless --no-backup.
+
+A recipe that is kept out of git (`app_surveillance*`) is skipped by name and never opened in a normal run. To migrate ONE such file the person names it:
+  --only FILE --include-private [--mapping HER_MAPPING.yaml]       (first without --apply: the old and the new text are shown side by side)
+
+A recipe that needs names and has no mapping is refused with the command that writes a starter mapping:
+  --only FILE [--include-private] --write-mapping NEW_FILE.yaml    (proposed ids and labels, the steps in words; never overwrites a file)
+
+Usage (from the project root):
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py testing/recipes assets/gallery_data           # list only
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py testing/recipes --apply
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only testing/recipes/app_surveillance.yaml --include-private [--apply]
+"""
+import argparse
+import difflib
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+from utils.from_migration import NotPlaced, finish_pending, migrate_recipe, pending_file, starter_mapping, write_outcome, write_problem
+from viz_factory.old_names import old_component_names
+
+DEFAULT_MAPPING = "app/tests/golden/from_migration_mapping.yaml"
+PRIVATE_PREFIX = "app_surveillance"
+GALLERY_RECIPE = "data_analysis_recipe.yaml"
+
+
+def is_private(path: Path) -> bool:
+    return any(PRIVATE_PREFIX in part for part in Path(path).parts)
+
+
+def is_recipe_file(path: Path) -> bool:
+    """A recipe is a .yaml file with a top-level `id:` that is not an example-data file; the text is only searched, never loaded. A private file is not
+    opened here: `find_recipes` and `main` decide on its NAME before this is called."""
+    if path.suffix != ".yaml" or path.name.endswith(".data.yaml"):
+        return False
+    if path.name == GALLERY_RECIPE:
+        return True
+    try:
+        head = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return any(line.startswith("id:") for line in head.splitlines())
+
+
+def find_recipes(roots, project: Path, skipped=None) -> list:
+    """The recipe files under the roots; a private file is only NAMED in `skipped` (when given), never opened."""
+    found = []
+    for root in roots:
+        root = Path(root)
+        files = [root] if root.is_file() else sorted(root.rglob("*.yaml"))
+        for path in files:
+            if is_private(path):
+                if skipped is not None and not path.name.endswith(".data.yaml"):
+                    skipped.append(path)
+                continue
+            if is_recipe_file(path):
+                found.append(path)
+    return found
+
+
+def mapping_key(path: Path, project: Path) -> str:
+    """`<folder>::<stem>`; a Gallery example is `assets/gallery_data::<example folder>`."""
+    path = path.resolve()
+    if path.name == GALLERY_RECIPE:
+        folder, stem = path.parent.parent, path.parent.name
+    else:
+        folder, stem = path.parent, path.stem
+    try:
+        return f"{folder.relative_to(project.resolve()).as_posix()}::{stem}"
+    except ValueError:
+        return f"{folder.as_posix()}::{stem}"
+
+
+def current_branch(project: Path) -> str:
+    out = subprocess.run(["git", "-C", str(project), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def apply_refusal(targets, project: Path, private_ok: bool = False):
+    """Why --apply must not write, or None. Nothing is written when any target fails (the checks of move_data_paths.py). A private recipe is not in git, so
+    for it (--only --include-private) the branch does not matter: its protection is the backup beside the file."""
+    branch = current_branch(project)
+    if not private_ok and branch in ("dev", "main", ""):
+        return f"REFUSED: --apply on the branch '{branch or '(none: a detached head or not a git working tree)'}'. Use a build branch or a copy."
+    root = project.resolve()
+    for target in targets:
+        resolved = target.resolve()
+        if target.is_symlink() or not resolved.is_file():
+            return f"REFUSED: {target} is a link or not a file."
+        if not private_ok:
+            try:
+                resolved.relative_to(root)
+            except ValueError:
+                return f"REFUSED: {target} is outside the project."
+    return None
+
+
+def load_mapping(name, project: Path):
+    """(the `recipes` of the mapping file, None) or ({}, one plain line). A file that is named must exist and must be YAML of the right shape."""
+    given = name is not None
+    path = Path(name) if given else Path(project) / DEFAULT_MAPPING
+    if not path.is_file():
+        return ({}, f"REFUSED: the mapping file {path} does not exist (check the name and run from the project root). Nothing was done.") if given else ({}, None)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f"line {mark.line + 1}, column {mark.column + 1}" if mark else "a place it cannot read"
+        return ({}, f"REFUSED: {path} is not valid YAML: {where}: {getattr(exc, 'problem', None) or str(exc).splitlines()[0]}. Nothing was done.")
+    except (OSError, UnicodeDecodeError) as exc:
+        return ({}, f"REFUSED: {path} cannot be read ({exc.__class__.__name__}). Nothing was done.")
+    recipes = (data or {}).get("recipes") if isinstance(data, dict) else None
+    if not isinstance(recipes, dict):
+        return ({}, f"REFUSED: {path} has no `recipes:` mapping at the top. Nothing was done.")
+    return (recipes, None)
+
+
+def side_by_side(old: str, new: str, name: str, width: int = 78, context: int = 1) -> list:
+    """The changed places of a file, the old text on the left and the new on the right."""
+    old_lines, new_lines = old.splitlines(), new.splitlines()
+    out = [f"--- {name}: old (left) | new (right) ---"]
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False).get_opcodes():
+        if tag == "equal":
+            if i2 - i1 > 2 * context:
+                keep = [(i1 + k, j1 + k) for k in range(context)] + [None] + [(i2 - context + k, j2 - context + k) for k in range(context)]
+            else:
+                keep = [(i1 + k, j1 + k) for k in range(i2 - i1)]
+            for pair in keep:
+                out.append("   ..." if pair is None else f"   {old_lines[pair[0]][:width].ljust(width)} | {new_lines[pair[1]][:width]}")
+            continue
+        mark = {"replace": "~", "delete": "-", "insert": "+"}[tag]
+        for k in range(max(i2 - i1, j2 - j1)):
+            left = old_lines[i1 + k] if i1 + k < i2 else ""
+            right = new_lines[j1 + k] if j1 + k < j2 else ""
+            out.append(f" {mark} {left[:width].ljust(width)} | {right[:width]}")
+    return out
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("paths", nargs="*", help="recipe files, or folders searched for recipes")
+    parser.add_argument("--only", help="migrate exactly this one recipe file")
+    parser.add_argument("--include-private", action="store_true", help="with --only: allow the one private recipe (kept out of git) to be migrated")
+    parser.add_argument("--mapping", default=None, help=f"the reviewed mapping file; it must exist when you name it (default {DEFAULT_MAPPING}, used when it exists)")
+    parser.add_argument("--project-root", default=".", help="the project root (default: the current folder)")
+    parser.add_argument("--apply", action="store_true", help="write the new text; without it nothing is written")
+    parser.add_argument("--write-mapping", metavar="FILE", help="with --only: write a STARTER mapping for that one recipe to this NEW file (a proposal for every place that needs a name), then stop")
+    parser.add_argument("--show", action="store_true", help="show the old and the new text side by side (always on with --only)")
+    parser.add_argument("--no-backup", action="store_true", help="with --apply: do not copy the originals beside the files (they are in git)")
+    parser.add_argument("--report", help="write the list to this NEW file under tmpAI/")
+    args = parser.parse_args(argv)
+    project = Path(args.project_root)
+    if args.include_private and not args.only:
+        print("REFUSED: --include-private needs --only FILE: one private recipe at a time, named by you.", file=sys.stderr)
+        return 2
+    if args.only and args.paths:
+        print("REFUSED: give --only FILE or paths, not both.", file=sys.stderr)
+        return 2
+    if not args.only and not args.paths:
+        print("REFUSED: give the paths to search, or --only FILE.", file=sys.stderr)
+        return 2
+
+    if args.write_mapping and not args.only:
+        print("REFUSED: --write-mapping needs --only FILE: a starter mapping is written for one recipe.", file=sys.stderr)
+        return 2
+    report_path = None
+    if args.report:
+        report_path = Path(args.report)
+        resolved = report_path.resolve()
+        if report_path.exists():
+            print(f"REFUSED: the report file {report_path} exists; give a new file name.", file=sys.stderr)
+            return 2
+        try:
+            resolved.relative_to((project.resolve() / "tmpAI"))
+        except ValueError:
+            print("REFUSED: the report file must be a new file under tmpAI/.", file=sys.stderr)
+            return 2
+
+    skipped: list = []
+    if args.only:
+        only = Path(args.only)
+        if is_private(only) and not args.include_private:
+            print(f"SKIPPED {only.name}: a private recipe is never opened in a normal run. To migrate this one file, run:\n"
+                  f"  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {only} --include-private --mapping <your mapping file>")
+            return 0
+        if not only.is_file():
+            print(f"REFUSED: {only} is not a file.", file=sys.stderr)
+            return 2
+        recipes = [only]
+    else:
+        recipes = find_recipes(args.paths, project, skipped)
+    for path in skipped:
+        print(f"SKIPPED {path.name}: a private recipe is never opened in a normal run. To migrate this one file, run:\n"
+              f"  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {path} --include-private --mapping <your mapping file>")
+
+    if args.write_mapping:
+        target = Path(args.write_mapping)
+        if target.exists():
+            print(f"REFUSED: {target} exists; this never overwrites a file. Give a new file name.", file=sys.stderr)
+            return 2
+        try:
+            text, _ = starter_mapping(recipes[0], mapping_key(recipes[0], project))
+        except (NotPlaced, yaml.YAMLError) as exc:
+            print(f"REFUSED: {recipes[0]} cannot be read for a starter mapping: {str(exc).splitlines()[0]}", file=sys.stderr)
+            return 2
+        if text is None:
+            print(f"{recipes[0].name} needs no name: nothing was written. Run the migration without --write-mapping.")
+            return 0
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "x", encoding="utf-8") as handle:
+            handle.write(text)
+        print(f"written: {target}. Open it, check every PROPOSAL, fill every why: '' (or delete the line), then run:\n"
+              f"  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {recipes[0]}"
+              + (" --include-private" if args.include_private else "") + f" --mapping {target}")
+        return 0
+
+    mapping, refusal = load_mapping(args.mapping, project)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    if args.only and args.mapping and mapping_key(recipes[0], project) not in mapping:
+        print(f"REFUSED: {args.mapping} has no entry for {mapping_key(recipes[0], project)} (the key is the folder and the file name, relative to the project root: "
+              f"run from the project root). Its keys: {sorted(mapping) or 'none'}. Nothing was done.", file=sys.stderr)
+        return 2
+    old_components = old_component_names()
+
+    lines, outcomes, refused, changed, unchanged = [], {}, [], 0, 0
+    pending = [r for r in recipes if pending_file(r).exists()]
+    for recipe in pending:
+        lines.append(f"PENDING {recipe}: an interrupted write is waiting; --apply finishes it (nothing else is done to this recipe now)")
+    for path in recipes:
+        if path in pending:
+            continue
+        out = migrate_recipe(path, mapping.get(mapping_key(path, project)), old_components)
+        if out.refused is None and out.files:
+            problem = write_problem(out.files, backup=not args.no_backup)
+            if problem:
+                out.refused, out.files = problem, {}
+        outcomes[path] = out
+    # a file included by two recipes that would get two different texts: both recipes are refused
+    texts: dict = {}
+    for path, out in outcomes.items():
+        if out.refused is None:
+            for target, text in out.files.items():
+                texts.setdefault(target, {}).setdefault(text, []).append(path)
+    for target, versions in texts.items():
+        if len(versions) > 1:
+            for owners in versions.values():
+                for path in owners:
+                    outcomes[path].refused = f"the included file {target.name} would get two different new texts from {len({o for v in versions.values() for o in v})} recipes; migrate them one at a time with a mapping that agrees"
+                    outcomes[path].files = {}
+    for path, out in outcomes.items():
+        if out.refused:
+            refused.append((path, out.refused))
+            lines.append(f"REFUSED {path}: {out.refused}")
+        elif out.files:
+            changed += 1
+            lines.append(f"CHANGES {path} ({len(out.files)} file(s))")
+            lines.extend(f"    {note}" for note in out.notes)
+            if args.show or args.only:
+                for target in out.order:
+                    old = target.read_bytes().decode("utf-8").replace("\r\n", "\n")
+                    lines.extend(side_by_side(old, out.files[target].replace("\r\n", "\n"), target.name))
+        else:
+            unchanged += 1
+        for lost in out.not_carried:
+            lines.append(f"NOT CARRIED OVER {path.name}: {lost} (the mapping replaced this text; copy it by hand if you want it kept)")
+        for repeat in out.repeats:
+            lines.append(f"REPEAT  {path}: {repeat}")
+        for need in out.unnamed:
+            lines.append(f"UNNAMED {path}: {need}")
+        if out.unnamed:
+            lines.append(f"    To get a starter mapping with proposed names, run:\n      PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {path}"
+                         + (" --include-private" if is_private(path) else "") + f" --write-mapping {path.with_suffix('')}.mapping.yaml")
+    writes = {t: x for out in outcomes.values() if out.refused is None for t, x in out.files.items()}
+    lines.append(f"{len(recipes)} recipe file(s): {changed} change, {unchanged} unchanged, {len(refused)} refused, {len(pending)} pending; {len(writes)} file(s) to write.")
+    text = "\n".join(lines)
+    print(text)
+    if report_path:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(text + "\n", encoding="utf-8")
+
+    if not args.apply:
+        return 0
+    private_ok = bool(args.only and args.include_private)
+    refusal = apply_refusal(list(writes) + [r for r in pending], project, private_ok)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    for recipe in pending:
+        print(f"finished the interrupted write of {recipe.name}: {len(finish_pending(recipe))} file(s)")
+    for path, out in outcomes.items():
+        if out.refused is None and out.files:
+            try:
+                write_outcome(path, out.files, out.order, backup=not args.no_backup)
+            except NotPlaced as refusal_text:
+                print(f"REFUSED {path}: {refusal_text}", file=sys.stderr)
+                return 2
+    kept = [f"{path.name}" for path, _ in refused]
+    if writes:
+        print(f"written: {len(writes)} file(s)" + ("" if args.no_backup else "; the originals are beside them as <name>.before-from") + ".")
+    elif refused:
+        print("nothing was written: every recipe named was refused (the reasons are above); the files are as they were.")
+    else:
+        print("nothing to write: nothing needed a change (an earlier run may have done it already).")
+    if writes and kept:
+        print(f"not written (refused, left as they were): {', '.join(kept)}.")
+    return 1 if refused else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

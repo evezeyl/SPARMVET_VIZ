@@ -109,64 +109,16 @@ additional_datasets_schemas:
             k: pl.lit('x')
 
 joins:
-  typing_qc:
-    ui_label: Typing QC
-    description: >
-      One row per isolate (T2). Her "cross join" with the additional information is the left join already
-      made in tier 1 (a cross join is refused by the app). scheme_size = typed + missing alleles of the
-      isolate; it is one value per dataset in both real sets, shown in the data preview, never repaired
-      silently. typed and missing counts are the same for an isolate in all its pairs (0 isolates differ in
-      both sets), so keeping one row per isolate loses nothing here; the step does not report a count.
-    ingredients:
-      - dataset_id: hamming
-      - dataset_id: additional_information
+  pairs_with_information:
+    ui_label: "Pairs with the additional information"
+    why: "The two joins of the first form (typing_qc and pairs) had the same tables and the same first level; one table now holds both (D-1462, D-1464, D-1522)."
+    description: "One row per pair of isolates, with what the additional file says about each isolate. Its two second-level tables hold one row per isolate and one row per pair."
+    from: [hamming, additional_information]
     labels:
       isolate: Isolate
       typed_alleles_isolate: Typed alleles Isolate
       missing_alleles_isolate: Missing alleles Isolate
       scheme_size: Scheme size
-    tier1:
-      steps:
-        # m:1: a second line in the additional file fails loudly instead of doubling every row.
-        - action: polars_join
-          right_ingredient: additional_information
-          'on': [k]
-          how: left
-          validate: m:1
-          maintain_order: left_right
-        - action: polars_select
-          exprs: [isolate1, isolate2, hamming, compared_alleles_pair, typed_alleles_pair, missing_alleles_pair,
-                  typed_alleles_isolate1, typed_alleles_isolate2, missing_alleles_isolate1, missing_alleles_isolate2,
-                  species, schema, schema_origin]
-    tier2:
-      steps:
-        # Stack isolate1/isolate2 and their counts under one column each (two registered steps).
-        - action: polars_with_columns
-          named_exprs:
-            isolate: pl.concat_list(pl.col('isolate1'), pl.col('isolate2'))
-            typed_alleles_isolate: pl.concat_list(pl.col('typed_alleles_isolate1'), pl.col('typed_alleles_isolate2'))
-            missing_alleles_isolate: pl.concat_list(pl.col('missing_alleles_isolate1'), pl.col('missing_alleles_isolate2'))
-        - action: polars_explode
-          columns: [isolate, typed_alleles_isolate, missing_alleles_isolate]
-        - action: polars_select
-          exprs: [isolate, typed_alleles_isolate, missing_alleles_isolate, species, schema, schema_origin]
-        - action: polars_unique
-          subset: [isolate]
-          keep: first
-          maintain_order: true
-        - action: polars_with_columns
-          named_exprs:
-            scheme_size: pl.col('typed_alleles_isolate') + pl.col('missing_alleles_isolate')
-
-  pairs:
-    ui_label: Pairs
-    description: >
-      One row per unordered pair (T2). The pair id joins the two isolate ids sorted, with "|" (every id of the
-      large set contains "_", so "_" could collide). Pairs share isolates, so they are not independent.
-    ingredients:
-      - dataset_id: hamming
-      - dataset_id: additional_information
-    labels:
       pair_id: Pair ID
       missing_alleles_pair: Missing alleles pair
     tier1:
@@ -183,19 +135,108 @@ joins:
                   typed_alleles_isolate1, typed_alleles_isolate2, missing_alleles_isolate1, missing_alleles_isolate2,
                   species, schema, schema_origin]
     tier2:
-      steps:
-        - action: polars_with_columns
-          named_exprs:
-            pair_id: pl.concat_list(pl.col('isolate1'), pl.col('isolate2')).list.sort().list.join('|')
-        - action: polars_unique
-          subset: [pair_id]
-          keep: first
-          maintain_order: true
-        - action: polars_select
-          exprs: [pair_id, hamming, missing_alleles_pair, species, schema, schema_origin]
+      pairs:
+        ui_label: "Isolate pairs, one row per unordered pair"
+        description: >
+          One row per unordered pair. The pair id joins the two isolate ids sorted, with "|" (every id of the
+          large set contains "_", so "_" could collide). Pairs share isolates, so they are not independent.
+        from: pairs_with_information
+        steps:
+          - action: polars_with_columns
+            named_exprs:
+              pair_id: pl.concat_list(pl.col('isolate1'), pl.col('isolate2')).list.sort().list.join('|')
+          - action: polars_unique
+            subset: [pair_id]
+            keep: first
+            maintain_order: true
+          - action: polars_select
+            exprs: [pair_id, hamming, missing_alleles_pair, species, schema, schema_origin]
+      isolates:
+        ui_label: "Isolates, one row per isolate with typed and missing alleles"
+        description: >
+          One row per isolate. The cross join with the additional information that was asked for is the left join already
+          made in tier 1 (a cross join is refused by the app). scheme_size = typed + missing alleles of the
+          isolate; it is one value per dataset in both real sets, shown in the data preview, never repaired
+          silently. typed and missing counts are the same for an isolate in all its pairs (0 isolates differ in
+          both sets), so keeping one row per isolate loses nothing here; the step does not report a count.
+        from: pairs_with_information
+        steps:
+          # Stack isolate1/isolate2 and their counts under one column each (two registered steps).
+          - action: polars_with_columns
+            named_exprs:
+              isolate: pl.concat_list(pl.col('isolate1'), pl.col('isolate2'))
+              typed_alleles_isolate: pl.concat_list(pl.col('typed_alleles_isolate1'), pl.col('typed_alleles_isolate2'))
+              missing_alleles_isolate: pl.concat_list(pl.col('missing_alleles_isolate1'), pl.col('missing_alleles_isolate2'))
+          - action: polars_explode
+            columns: [isolate, typed_alleles_isolate, missing_alleles_isolate]
+          - action: polars_select
+            exprs: [isolate, typed_alleles_isolate, missing_alleles_isolate, species, schema, schema_origin]
+          - action: polars_unique
+            subset: [isolate]
+            keep: first
+            maintain_order: true
+          - action: polars_with_columns
+            named_exprs:
+              scheme_size: pl.col('typed_alleles_isolate') + pl.col('missing_alleles_isolate')
+    tier3:
+      pairs_per_hamming_missing:
+        ui_label: "Pairs per hamming distance and number of missing alleles"
+        from: pairs
+        steps:
+          - action: polars_group_by
+            by: [missing_alleles_pair, hamming]
+            maintain_order: true
+            named_aggs:
+              n_pairs: pl.len()
+          # Red for a hamming distance of 7 or less, blue for the others (the limit 7 is the recipe maker's choice).
+          - action: polars_with_columns
+            named_exprs:
+              point_colour: >-
+                pl.when(pl.col('hamming') <= 7).then(pl.lit('#d62828'))
+                .otherwise(pl.lit('#345beb'))
+      isolates_per_missing_category:
+        ui_label: "Isolates per category of missing alleles"
+        from: isolates
+        steps:
+          - action: polars_with_columns
+            named_exprs:
+              category: >-
+                pl.when(pl.col('missing_alleles_isolate').is_null()).then(pl.lit('missing'))
+                .when(pl.col('missing_alleles_isolate') <= 10).then(pl.lit('0-10'))
+                .when(pl.col('missing_alleles_isolate') <= 20).then(pl.lit('11-20'))
+                .when(pl.col('missing_alleles_isolate') <= 30).then(pl.lit('21-30'))
+                .otherwise(pl.lit('31+'))
+          - action: polars_group_by
+            by: [category]
+            maintain_order: true
+            named_aggs:
+              n_isolates: pl.len()
+          # The colour of each bar, written as a column so that the plot reads it as it is (scale_fill_identity).
+          # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories.
+          - action: polars_with_columns
+            named_exprs:
+              bar_colour: >-
+                pl.when(pl.col('category') == '0-10').then(pl.lit('#2e9e5b'))
+                .when(pl.col('category') == '11-20').then(pl.lit('#a8d672'))
+                .when(pl.col('category') == '21-30').then(pl.lit('#f28e2b'))
+                .otherwise(pl.lit('#d62828'))
+      percent_typed:
+        ui_label: "Percent of the scheme typed, one row per isolate"
+        from: isolates
+        steps:
+          - action: polars_with_columns
+            named_exprs:
+              pct_typed: pl.col('typed_alleles_isolate') / pl.col('scheme_size') * 100
+          # Green from 95 % typed, orange from 90 % up to 95 %, red below 90 % (the limits are the recipe maker's choice).
+          - action: polars_with_columns
+            named_exprs:
+              bar_colour: >-
+                pl.when(pl.col('pct_typed') >= 95).then(pl.lit('#2e9e5b'))
+                .when(pl.col('pct_typed') >= 90).then(pl.lit('#f28e2b'))
+                .otherwise(pl.lit('#d62828'))
 
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   typing_qc:
@@ -208,51 +249,27 @@ analysis_groups:
           Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or
           more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown
           as an empty place. An isolate with no count would be in the category "missing" (not drawn here).
-        target_dataset: typing_qc
-        tier3:
-          steps:
-            - action: polars_with_columns
-              named_exprs:
-                category: >-
-                  pl.when(pl.col('missing_alleles_isolate').is_null()).then(pl.lit('missing'))
-                  .when(pl.col('missing_alleles_isolate') <= 10).then(pl.lit('0-10'))
-                  .when(pl.col('missing_alleles_isolate') <= 20).then(pl.lit('11-20'))
-                  .when(pl.col('missing_alleles_isolate') <= 30).then(pl.lit('21-30'))
-                  .otherwise(pl.lit('31+'))
-            - action: polars_group_by
-              by: [category]
-              maintain_order: true
-              named_aggs:
-                n_isolates: pl.len()
-            # The colour of each bar, written as a column so that the plot reads it as it is (scale_fill_identity).
-            # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories.
-            - action: polars_with_columns
-              named_exprs:
-                bar_colour: >-
-                  pl.when(pl.col('category') == '0-10').then(pl.lit('#2e9e5b'))
-                  .when(pl.col('category') == '11-20').then(pl.lit('#a8d672'))
-                  .when(pl.col('category') == '21-30').then(pl.lit('#f28e2b'))
-                  .otherwise(pl.lit('#d62828'))
+        from: isolates_per_missing_category
         mapping:
           x: category
           y: n_isolates
           label: n_isolates
           fill: bar_colour
         layers:
-          - name: geom_col
+          - name: plotnine_geom_col
             params: {}
-          - name: scale_fill_identity
+          - name: plotnine_scale_fill_identity
             params: {}
-          - name: geom_text
+          - name: plotnine_geom_text
             params:
               va: bottom
-          - name: labs
+          - name: plotnine_labs
             params: {title: Isolates with missing alleles}
-          - name: scale_x_discrete
+          - name: plotnine_scale_x_discrete
             params:
               limits: ['0-10', '11-20', '21-30', '31+']
               drop: false
-          - name: labs
+          - name: plotnine_labs
             params:
               title: Number of isolates per category of missing alleles
               x: Missing alleles per isolate (limits chosen by the recipe maker)
@@ -265,31 +282,19 @@ analysis_groups:
           isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are
           comparable between schemes of different size, counts are not. One isolate far from the others
           stretches the axis.
-        target_dataset: typing_qc
-        tier3:
-          steps:
-            - action: polars_with_columns
-              named_exprs:
-                pct_typed: pl.col('typed_alleles_isolate') / pl.col('scheme_size') * 100
-            # Green from 95 % typed, orange from 90 % up to 95 %, red below 90 % (the limits are the recipe maker's choice).
-            - action: polars_with_columns
-              named_exprs:
-                bar_colour: >-
-                  pl.when(pl.col('pct_typed') >= 95).then(pl.lit('#2e9e5b'))
-                  .when(pl.col('pct_typed') >= 90).then(pl.lit('#f28e2b'))
-                  .otherwise(pl.lit('#d62828'))
+        from: percent_typed
         mapping:
           x: pct_typed
           fill: bar_colour
         layers:
           # Bins of 1 %, starting at 0, so that 90 and 95 are bin edges and no bar has two colours.
-          - name: geom_histogram
+          - name: plotnine_geom_histogram
             params:
               binwidth: 1
               boundary: 0
-          - name: scale_fill_identity
+          - name: plotnine_scale_fill_identity
             params: {}
-          - name: labs
+          - name: plotnine_labs
             params:
               title: "% of alleles typed per isolate (relative to scheme size)"
               x: "% of the scheme typed"
@@ -307,32 +312,19 @@ analysis_groups:
           Pairs share isolates, so they are not independent: no p-value, correlation or line should be read
           from this plot. A pair that includes an isolate that lost many alleles shows a lower distance
           partly because fewer loci are compared. The number of isolates and pairs is in the data preview.
-        target_dataset: pairs
-        tier3:
-          steps:
-            - action: polars_group_by
-              by: [missing_alleles_pair, hamming]
-              maintain_order: true
-              named_aggs:
-                n_pairs: pl.len()
-            # Red for a hamming distance of 7 or less, blue for the others (the limit 7 is the recipe maker's choice).
-            - action: polars_with_columns
-              named_exprs:
-                point_colour: >-
-                  pl.when(pl.col('hamming') <= 7).then(pl.lit('#d62828'))
-                  .otherwise(pl.lit('#345beb'))
+        from: pairs_per_hamming_missing
         mapping:
           x: missing_alleles_pair
           y: hamming
           size: n_pairs
           color: point_colour
         layers:
-          - name: geom_point
+          - name: plotnine_geom_point
             params:
               alpha: 0.3
-          - name: scale_color_identity
+          - name: plotnine_scale_color_identity
             params: {}
-          - name: labs
+          - name: plotnine_labs
             params:
               title: Hamming distances
               x: Missing alleles in the pair

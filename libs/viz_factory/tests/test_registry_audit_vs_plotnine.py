@@ -4,7 +4,7 @@ Four questions, each answered by running plotnine, not by reading a list:
 
   A. Is every public plotnine object a registered component, a named non-component, or a named, known gap?
      A new plotnine object at an upgrade fails here until somebody classifies it.
-  B. Is every registered name that plotnine does not have one of the 22 own names, each with its verdict?
+  B. Is every registered name that plotnine does not have one of the 21 own names, each with its verdict?
   C. Does every `exact` component, called through the registry, give the same plot as the direct plotnine call
      (same structure and the same drawn picture on the `yaml_example`; the same object or the same error with no parameter)?
   D. What is a `modified` component to plotnine, run: equal to plotnine when its change is unused, not addable to a plot
@@ -120,7 +120,6 @@ def test_a_missing_spelling_is_an_alias_or_the_same_signature_as_the_registered_
 OWN = {
     "step_facet_rows": ("one-call convenience", "facet_grid(rows=...)"),
     "step_facet_cols": ("one-call convenience", "facet_grid(cols=...)"),
-    "step_coord_lims": ("one-call convenience", "coord_cartesian(xlim, ylim)"),
     "step_guide_title": ("one-call convenience", "guides(<aes>=guide_legend(title=...))"),
     "step_guide_ncol": ("one-call convenience", "guides(<aes>=guide_legend(ncol=...))"),
     "step_guide_nrow": ("one-call convenience", "guides(<aes>=guide_legend(nrow=...))"),
@@ -143,11 +142,11 @@ OWN = {
 }
 
 
-def test_the_names_that_plotnine_does_not_have_are_the_22_with_a_verdict():
+def test_the_names_that_plotnine_does_not_have_are_the_21_with_a_verdict():
     own_in_registry = {n for n in PLOT_COMPONENTS if not hasattr(plotnine, plotnine_name_of(n))}
     assert own_in_registry == set(OWN)
     assert {n for n, s in COMPONENT_SCHEMAS.items() if s["plotnine"] == "own"} == set(OWN)
-    assert len(OWN) == 22
+    assert len(OWN) == 21   # 22 before step_coord_lims was removed (D-1602)
 
 
 def test_no_plotnine_name_equals_an_own_name_even_under_the_other_spelling():
@@ -176,7 +175,6 @@ def test_every_own_component_says_so_and_says_what_it_calls():
 
 
 @pytest.mark.parametrize("name, sentence", [
-    ("step_coord_lims", "the same call as coord_cartesian"),
     ("step_scale_color_viridis_c", "calls scale_color_cmap"),
     ("step_theme_dashboard", "theme_bw with `base_size` 14"),
     ("step_theme_publication", "theme_classic with `base_size` 11"),
@@ -257,7 +255,7 @@ def example_params(name):
 
 
 def test_there_are_exact_components_to_audit():
-    assert len(EXACT) == 193
+    assert len(EXACT) == 196
 
 
 @pytest.mark.parametrize("name", EXACT)
@@ -375,12 +373,12 @@ def test_stat_function_refuses_a_text_where_plotnine_takes_a_function():
     assert attempt(lambda: PLOT_COMPONENTS["modif_stat_function"](p, {"fun": lambda x: x}))[0] == "ok"
 
 
-def test_every_modified_component_with_a_plot_object_has_its_exact_neighbour_except_the_four_left_open():
+def test_every_modified_component_with_a_plot_object_has_its_exact_neighbour_except_stat_function():
     """D-0091, D-0210: an exact `plotnine_<name>` is registered next to a `modif_<name>`. Not registered, each for a reason:
-    the 15 whose plotnine object is a typed value in its slot, not a layer (NOT_ADDABLE; D-0254, D-0277) and four that are open for Eve: the factory seeds
-    geom_jitter, geom_sina and stat_sina by name (D-0056), so a twin would not be plotnine's own call, and stat_function
-    waits for its own decision (D-0275)."""
-    open_for_eve = {"modif_geom_jitter", "modif_geom_sina", "modif_stat_sina", "modif_stat_function"}
+    the 15 whose plotnine object is a typed value in its slot, not a layer (NOT_ADDABLE; D-0254, D-0277) and stat_function, which
+    waits for its own decision (D-0275). The twins of geom_jitter, geom_sina and stat_sina exist since D-1603: they are plotnine's
+    own call, and a recipe that writes no seed for them is refused (`test_exact_random_twins.py`)."""
+    open_for_eve = {"modif_stat_function"}
     without = {n for n, s in COMPONENT_SCHEMAS.items()
                if s["plotnine"] == "modified" and "plotnine_" + plotnine_name_of(n) not in PLOT_COMPONENTS}
     assert without == set(NOT_ADDABLE) | open_for_eve

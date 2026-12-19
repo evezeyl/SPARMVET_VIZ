@@ -25,7 +25,7 @@ data_schemas:
       value: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -37,9 +37,9 @@ analysis_groups:
         description: >-
           Drawn with geom_bar; fill is amr_class, x is species; the bar height is the number of rows.
         taxonomy: {family: Comparison, pattern: '2 Categorical', difficulty: Simple, show: frequency, sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {fill: amr_class, x: species}
         layers:
-          - {name: geom_bar, params: {}}
-          - name: labs
+          - {name: plotnine_geom_bar, params: {}}
+          - name: plotnine_labs
             params: {x: Species, y: Number of isolates, fill: Antibiotic class}

@@ -186,6 +186,21 @@ def test_a_recipe_default_of_null_or_random_is_refused_too(df, written):
     assert "random_state: 0" in raised.value.tip
 
 
+@pytest.mark.parametrize("written", [-1, "-3", 2 ** 32, 2 ** 70])
+def test_a_seed_outside_the_range_of_the_generator_is_refused_plainly_by_the_render(df, written):
+    """numpy takes 0 to 2**32 - 1: the render says so in the one plain form, on a layer and in plot_defaults (no raw numpy ValueError)."""
+    from utils.errors import VisualizationError
+    for call in (lambda: positions(df, jitter(random_state=written)), lambda: positions(df, jitter(), plot_defaults={"random_state": written})):
+        with pytest.raises(VisualizationError) as raised:
+            call()
+        assert "0 to 4294967295" in str(raised.value) and "random_state: 0" in raised.value.tip
+
+
+@pytest.mark.parametrize("written", [0, 2 ** 32 - 1])
+def test_the_ends_of_the_range_draw(df, written):
+    assert positions(df, jitter(random_state=written)).shape[0] == 80
+
+
 def test_the_cascade_knows_the_key_and_does_not_call_it_unknown():
     resolved = resolve_plot_config({"mapping": {"x": "g", "y": "v"}, "layers": jitter()}, {"random_state": 7}, None)
     assert "random_state" not in resolved["_unknown_plot_defaults_keys"]

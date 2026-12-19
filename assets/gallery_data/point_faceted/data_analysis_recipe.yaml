@@ -25,7 +25,7 @@ data_schemas:
       amr_class: {type: String}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -38,10 +38,10 @@ analysis_groups:
           Drawn with geom_point; x is date, y is growth_index; one panel for each species.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate,
           show: trend, sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {x: date, y: growth_index}
         layers:
-          - {name: geom_point, params: {}}
-          - {name: facet_wrap, params: {facets: species, ncol: 2}}
-          - name: labs
+          - {name: plotnine_geom_point, params: {}}
+          - {name: plotnine_facet_wrap, params: {facets: species, ncol: 2}}
+          - name: plotnine_labs
             params: {x: Date, y: Growth index (arbitrary units)}

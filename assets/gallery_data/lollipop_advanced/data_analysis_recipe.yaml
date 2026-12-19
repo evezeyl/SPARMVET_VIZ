@@ -38,11 +38,11 @@ analysis_groups:
           Drawn with geom_pointrange; x is species, y is avg_growth; the line runs from y_zero to avg_growth.
         taxonomy: {family: Ranking, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: ranking,
           sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: species, y: avg_growth, ymin: y_zero, ymax: avg_growth}
         layers:
-          - {name: geom_pointrange, params: {color: darkred, size: 1}}
-          - {name: coord_flip, params: {}}
-          - name: labs
+          - {name: plotnine_geom_pointrange, params: {color: darkred, size: 1}}
+          - {name: plotnine_coord_flip, params: {}}
+          - name: plotnine_labs
             params: {x: Species, y: Average growth index (arbitrary units)}
-          - {name: theme_bw, params: {}}
+          - {name: modif_theme_bw, params: {}}

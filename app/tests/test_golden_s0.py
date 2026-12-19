@@ -1,7 +1,7 @@
 """S0 of the `from:` keyword study: the golden values that the later slices must reproduce exactly.
 
 `app/tests/golden/baseline.json` (testing/recipes) and `app/tests/golden/from_s0_golden.json` (the retest and equality recipes and the 34 Gallery
-bundles) hold, per plot, the table it reads today (own T3, else T2, else T1: place, rows, columns, sha256 with the row order), every T1 and T2 table
+bundles) hold, per plot, the table it reads today (the place its `from:` names: place, rows, columns, sha256 with the row order), every T1 and T2 table
 and the decoded pixels of every Gallery picture. This test rebuilds them and fails when one value moves. When a value is meant to move (a decision of
 Eve), regenerate and say why in the commit:
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --out app/tests/golden/baseline.json
@@ -22,7 +22,6 @@ from app.modules.orchestrator import DataOrchestrator
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "app" / "tests" / "golden" / "baseline.json"
 S0 = ROOT / "app" / "tests" / "golden" / "from_s0_golden.json"
-WAITS_FOR_S4 = pytest.mark.xfail(strict=True, reason="FROM-KEYWORD-FORMAT S4: the recipes are still in the form before from: and the spec refuses them (F02, F06; VisualizationError: 'target_dataset' is not a key of a plot spec); S4 rewrites them, then remove this mark")
 SETS = ["testing/recipes/retest", "app/tests/equality/recipes", "app/tests/fixtures"]
 
 
@@ -54,7 +53,6 @@ def found_s0():
 
 # -- the values are still the same -------------------------------------------------------------
 
-@WAITS_FOR_S4
 def test_the_testing_recipes_read_the_same_tables(tmp_path):
     expected = json.loads(BASELINE.read_text(encoding="utf-8"))
     ids = sorted(expected["recipes"])
@@ -72,7 +70,6 @@ def test_every_plot_of_the_testing_recipes_has_its_read_table_recorded():
             assert read.get("place") in ("T1", "T2", "T3 own") or "error" in read, (rid, plot_id)
 
 
-@WAITS_FOR_S4
 def test_the_s0_golden_values_did_not_move(expected_s0, found_s0):
     assert gb.differences_sets(expected_s0, found_s0) == []
 
@@ -138,12 +135,12 @@ def test_a_missing_gallery_bundle_is_a_difference(expected_s0):
 
 def test_a_changed_row_order_in_the_engine_is_seen(expected_s0, monkeypatch):
     """Break the code once: the table every plot reads comes back in reverse row order; the comparison must see it."""
-    original = DataOrchestrator.materialize_tier3
+    original = DataOrchestrator.materialize_plot_table
 
     def reversed_rows(self, *args, **kwargs):
         return original(self, *args, **kwargs).reverse()
 
-    monkeypatch.setattr(DataOrchestrator, "materialize_tier3", reversed_rows)
+    monkeypatch.setattr(DataOrchestrator, "materialize_plot_table", reversed_rows)
     monkeypatch.chdir(ROOT)
     found = gb.build_sets([Path(SETS[0])], None)
     broken = gb.differences_sets({"versions": expected_s0["versions"], "polars": expected_s0["polars"],

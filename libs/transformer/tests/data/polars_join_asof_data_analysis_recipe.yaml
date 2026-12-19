@@ -48,13 +48,9 @@ data_schemas:
         ui_label: v
     tier1:
       steps: []
-    tier2:
-      steps: []
 joins:
   polars_join_asof:
-    ingredients:
-    - dataset_id: polars_join_asof
-    - dataset_id: polars_join_asof_right
+    from: [polars_join_asof, polars_join_asof_right]
     tier1:
       steps:
       - action: polars_join_asof
@@ -63,5 +59,3 @@ joins:
         by: [site]
         strategy: backward
         tolerance: 5
-    tier2:
-      steps: []

@@ -1,13 +1,13 @@
 ui_label: "Plot B Genotype Bar"
 description: "Bars count the rows of the joined table for each host animal, coloured by gene family; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Beginner"}
-target_dataset: figshare_triple_join
+from: gene_family_named
 mapping:
   x: host_animal_common
   fill: gene_name_family
 layers:
-- name: geom_bar
+- name: plotnine_geom_bar
   params: {}
-- name: labs
+- name: plotnine_labs
   params:
     title: Resistance Gene Families by Host

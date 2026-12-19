@@ -34,12 +34,12 @@ analysis_groups:
           Drawn with geom_density; fill is species, x is growth_index.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Advanced, show: distribution,
           sample_size: medium+}
-        target_dataset: example
+        from: example
         mapping: {fill: species, x: growth_index}
         layers:
-          - {name: geom_density, params: {alpha: 0.7}}
-          - {name: facet_grid, params: {rows: species, scales: free_y}}
-          - {name: guide_none, params: {mapping: fill}}
-          - name: labs
+          - {name: plotnine_geom_density, params: {alpha: 0.7}}
+          - {name: modif_facet_grid, params: {rows: species, scales: free_y}}
+          - {name: step_guide_none, params: {mapping: fill}}
+          - name: plotnine_labs
             params: {x: Growth index (arbitrary units), y: Density}
-          - {name: theme_minimal, params: {}}
+          - {name: modif_theme_minimal, params: {}}

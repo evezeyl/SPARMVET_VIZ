@@ -2,14 +2,14 @@
 
 `app/tests/golden/from_s0b_pictures.json` holds the decoded RGBA pixels (size and sha256) of the picture of every plot of the shipped recipe sets
 (testing/recipes, its retest folder, the equality copies, the fixtures; 43 plots, 3 of them recorded as the failure they have today) drawn by the
-app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (191). The 34 Gallery
+app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (190 before the rename, 260 with the exact twins). The 34 Gallery
 pictures are in `from_s0_golden.json` (test_golden_s0.py). The table values hold the tables only: a rename that writes other arguments, or an exact
 plotnine component with other defaults in place of a shortcut, moves a picture and no table, so this test compares pixels.
 
 The test draws everything again (about 2.5 minutes, one drawing each) and fails when one picture moves. The baseline was drawn twice per picture and no picture
 differed between the two drawings (seeds, ADR-090). When a picture is meant to move (a decision of Eve), regenerate and say why in the commit:
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --pictures --out app/tests/golden/from_s0b_pictures.json
-The plot of an old component name is keyed by its recipe; the components are keyed by the OLD name (after the rename the table `OLD_COMPONENT_NAMES` maps it).
+The components are keyed by their NEW name; the frozen S0b record (`app/tests/golden/s0_old_form/`, old names) is compared with this file by `test_golden_vs_s0.py`.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_golden_s0b_pictures.py -q
 """
@@ -70,9 +70,9 @@ def test_the_baseline_covers_the_plots_and_the_components(expected):
     assert len(drawn) == 40            # the three others are the failures recorded in from_s0_golden.json (bad_select, broken_header, simple_recipe)
     assert all((p["width"], p["height"]) == (960, 600) for p in drawn)
     assert not [p for p in drawn if p.get("deterministic") is False]
-    assert len(expected["components"]) == 191
-    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 190       # guide_label has its known defect; geom_smooth (loess) is drawn since scikit-misc is a dependency
-    assert "rgba_sha256" in expected["components"]["geom_smooth"], "geom_smooth is judged: its default (loess) is drawn"
+    assert len(expected["components"]) == 260
+    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 258       # step_guide_label has its known defect, plotnine_scale_size_datetime is a twin that is not drawn; geom_smooth (loess) is drawn since scikit-misc is a dependency
+    assert "rgba_sha256" in expected["components"]["plotnine_geom_smooth"], "plotnine_geom_smooth is judged: its default (loess) is drawn"
     assert "scikit-misc" in expected["versions"]
     assert not [c for c in expected["components"].values() if c.get("deterministic") is False]
 
@@ -93,10 +93,10 @@ def test_a_changed_plot_pixel_is_a_difference(expected):
 
 def test_a_changed_component_pixel_and_a_missing_component_are_differences(expected):
     changed = copy.deepcopy(expected)
-    changed["components"]["geom_point"]["rgba_sha256"] = "0" * 64
-    del changed["components"]["geom_line"]
+    changed["components"]["plotnine_geom_point"]["rgba_sha256"] = "0" * 64
+    del changed["components"]["plotnine_geom_line"]
     lines = gb.picture_differences(expected, changed)
-    assert any("component geom_point" in line for line in lines) and any("component geom_line: not drawn now" in line for line in lines)
+    assert any("component plotnine_geom_point" in line for line in lines) and any("component plotnine_geom_line: not drawn now" in line for line in lines)
 
 
 def _patch_geom_defaults(monkeypatch, name, extra):
@@ -113,15 +113,15 @@ def _patch_geom_defaults(monkeypatch, name, extra):
 
 
 def test_a_changed_component_default_is_seen_in_the_example_picture(expected, monkeypatch):
-    _patch_geom_defaults(monkeypatch, "geom_point", {"size": 9})
-    now = gb.build_component_pictures(drawings=1, only=["geom_point", "geom_line"])
+    _patch_geom_defaults(monkeypatch, "plotnine_geom_point", {"size": 9})
+    now = gb.build_component_pictures(drawings=1, only=["plotnine_geom_point", "plotnine_geom_line"])
     lines = gb.picture_differences({"versions": expected["versions"], "components": {k: expected["components"][k] for k in now}},
                                    {"versions": expected["versions"], "components": now})
-    assert lines == ["component geom_point: picture pixels differ"], lines
+    assert lines == ["component plotnine_geom_point: picture pixels differ"], lines
 
 
 def test_a_changed_component_default_is_seen_in_a_recipe_picture(expected, monkeypatch):
-    _patch_geom_defaults(monkeypatch, "geom_bar", {"alpha": 0.3})
+    _patch_geom_defaults(monkeypatch, "plotnine_geom_bar", {"alpha": 0.3})
     monkeypatch.chdir(ROOT)
     record = gb.build_recipe("3_test_no_joins", Path("testing/recipes"), True, False, True, drawings=1)
     exp = expected["sets"]["testing/recipes"]["recipes"]["3_test_no_joins"]["pictures"]

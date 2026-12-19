@@ -49,24 +49,6 @@ EXCUSES = []
 EXCUSED = {(file, check) for file, checks, _, _ in EXCUSES for check in checks}
 REFUSALS_FILE = "EXPECTED_REFUSALS.yml"
 
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): slice S1 changed the format (a joined table writes `from:`, a plot writes `from:` and holds no
-# steps, tier 2 and tier 3 hold named places); the shipped recipes and the Gallery examples are rewritten by slice S4. Until then the recipe
-# check and the validate of a file still in the form before `from:` (the checker refuses it with F02 or F06) are expected to fail, and the tests
-# built on a shipped recipe too. The mark is found from the checker's own refusal, so a file S4 rewrites loses it by itself; a check of such a
-# file that passes fails the test (strict). Removal: S4 (remove WAITS_FOR_S4, BEFORE_FROM_CODES and _before_from with the rewrite).
-WAITS_FOR_S4 = pytest.mark.xfail(strict=True, reason="FROM-KEYWORD-FORMAT S4: the shipped recipes and the Gallery are still in the form before from: (F02, F06); S4 rewrites them")
-BEFORE_FROM_CODES = ("[F02]", "[F06]")
-_BEFORE_FROM: dict = {}
-
-
-def _before_from(path) -> bool:
-    """True when the checker refuses the file for the form before `from:` (F02 or F06). Removal: S4."""
-    path = Path(path)
-    if path not in _BEFORE_FROM:
-        _BEFORE_FROM[path] = any(p.problem.startswith(BEFORE_FROM_CODES) for p in checker_problems(path, "run"))
-    return _BEFORE_FROM[path]
-
-
 def rel(path: Path) -> str:
     return str(Path(path).resolve().relative_to(ROOT))
 
@@ -180,10 +162,10 @@ def excuse_verdict(errors, excused: bool):
 FOLDERS = recipe_folders()
 RECIPE_FILES = [p for folder in FOLDERS for p in find_data_analysis_recipes(folder)]
 CASES = [(p, check) for p in RECIPE_FILES for check in CHECKS if check != "data_check" or has_example_data(p)]      # a template with no example data names no data to check (D-1022)
-CASE_PARAMS = [pytest.param(case, marks=WAITS_FOR_S4) if case[1] in ("recipe_check", "validate") and _before_from(case[0]) else case for case in CASES]
+CASE_PARAMS = CASES
 REFUSALS = declared_refusals()
 GALLERY_RECIPES = sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
-GALLERY_PARAMS = [pytest.param(p, marks=WAITS_FOR_S4) if _before_from(p) else p for p in GALLERY_RECIPES]
+GALLERY_PARAMS = GALLERY_RECIPES
 
 
 def _case_id(case):
@@ -219,7 +201,6 @@ def test_the_recipe_follows_the_spec(case):
     assert verdict is None, f"{rel(path)}: {check}: {verdict}"
 
 
-@WAITS_FOR_S4
 def test_gallery_examples_pass_the_recipe_check():
     shipped = check_gallery(GALLERY)
     assert shipped.rejected == {}
@@ -246,15 +227,13 @@ def gallery_errors(path: Path, check: str, work: Path):
     return run_check(check, _as_the_app_runs_it(path, work))
 
 
-@pytest.mark.parametrize("path,check", [pytest.param(p, c, marks=WAITS_FOR_S4) if c != "data_check" and _before_from(p) else (p, c)
-                                        for p in GALLERY_RECIPES for c in ("recipe_check", "validate", "data_check")],
+@pytest.mark.parametrize("path,check", [(p, c) for p in GALLERY_RECIPES for c in ("recipe_check", "validate", "data_check")],
                          ids=lambda v: v.parent.name if isinstance(v, Path) else v)
 def test_each_gallery_example_follows_the_spec_as_the_app_runs_it(path, check, tmp_path):
     errors = gallery_errors(path, check, tmp_path)
     assert errors == [], f"{rel(path)}: {check}: " + "\n".join(errors)
 
 
-@WAITS_FOR_S4
 def test_a_gallery_example_with_a_broken_key_is_reported(tmp_path):
     source = GALLERY / "bar_simple" / GALLERY_RECIPE
     bundle = tmp_path / "bar_simple"
@@ -282,7 +261,6 @@ def test_the_table_of_known_exceptions_names_only_files_that_exist():
     assert {rel(p) for p in RECIPE_FILES} >= {file for file, _, _, _ in EXCUSES}
 
 
-@WAITS_FOR_S4
 def test_beeswarm_sina_is_accepted_and_listed():
     import json
     index = json.loads((GALLERY / "gallery_index.json").read_text())
@@ -298,7 +276,6 @@ def _copy_pipelines(tmp_path: Path) -> Path:
     return work
 
 
-@WAITS_FOR_S4
 def test_a_recipe_with_a_required_key_removed_is_reported(tmp_path):
     target = _copy_pipelines(tmp_path) / "3_test_no_joins.yaml"
     assert run_check("recipe_check", target) == []
@@ -308,7 +285,6 @@ def test_a_recipe_with_a_required_key_removed_is_reported(tmp_path):
     assert excuse_verdict(run_check("recipe_check", target), False) is not None
 
 
-@WAITS_FOR_S4
 def test_two_recipes_with_the_same_plot_id_in_one_folder_both_pass_every_check(tmp_path):
     """D-0771, D-1168: a plot id is unique within its recipe; a copy of a recipe under another id, in the same folder, keeps its plot ids and passes the recipe check,
     the full validate and the data check like the original."""
@@ -329,7 +305,6 @@ def test_two_recipes_with_the_same_plot_id_in_one_folder_both_pass_every_check(t
             assert run_check("data_check", path) == [], (path.name, "data_check")
 
 
-@WAITS_FOR_S4
 def test_an_audit_recipe_beside_its_original_is_refused_by_the_recipes_folder_check(tmp_path):
     """An audit recipe (the audit copy of HOME, `audit_places.audit_copy_for`, with a step at tier 1 of ResFinder, under the id `<id>_audit` and `info.audit_of`; the export writes no such file any more, ADR-108) is an audit recipe, and the recipes folder holds templates only (D-1290): the check of the
     folder refuses it (AU05) at the key and at the step, and its original passes. It keeps the original's plot ids, which is no clash: a plot id is unique per recipe (D-0771, D-1168)."""
@@ -364,7 +339,6 @@ def test_an_empty_yaml_file_in_a_recipe_folder_is_reported(tmp_path):
     assert run_check("not_empty", folder / "leftover.yaml") != []
 
 
-@WAITS_FOR_S4
 def test_a_recipe_declared_as_refused_that_is_accepted_makes_the_guard_fail(tmp_path):
     target = _copy_pipelines(tmp_path) / "3_test_no_joins.yaml"
     entry = {"recipe": target.stem, "check": "recipe_check", "location": "data_schemas.X", "contains": ["word"], "why": "w"}
@@ -380,7 +354,6 @@ def test_a_declared_refusal_for_another_reason_makes_the_guard_fail():
     assert "another reason" in refusal_verdict(["retest_broken_header.yaml: data_schemas.Genes: a disk error"], entry, "retest_broken_header.yaml")
 
 
-@WAITS_FOR_S4
 def test_an_excused_check_that_passes_makes_the_guard_fail(tmp_path):
     target = _copy_pipelines(tmp_path) / "3_test_no_joins.yaml"
     assert run_check("recipe_check", target) == []

@@ -9,7 +9,7 @@ from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.component_names import plotnine_name_of
-from utils.random_layers import is_random_layer, is_seed_value, position_of
+from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
@@ -97,6 +97,10 @@ def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: s
     (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"). A layer that writes nothing
     takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
     not a layer and is not refused. `where` is how an error names the layer (`layer 2 (geom_point)`)."""
+    unseeded = unseeded_exact(layer_name, params)
+    if unseeded:   # D-1603: an exact random component writes its seed; no factory default is given to it
+        raise plot_failure(plot_id, unseeded[0], unseeded[1], layer=where,
+                           evidence={"random_state": params.get("random_state")}, reference="rules_viz_factory.md section 8")
     if "random_state" in params and is_random_layer(layer_name, params):
         _refuse_non_number(where, params["random_state"], plot_id)
 
@@ -105,8 +109,8 @@ def _refuse_non_number(where: str, written, plot_id: str) -> None:
     """The one error form of the plot layer (`errors.plot_failure`): what, which plot and layer, and the fix."""
     if not is_seed_value(written):
         raise plot_failure(
-            plot_id, f"random_state is {written!r}, but a seed is a number",
-            "write a number: random_state: 0 (any whole number; another number gives another arrangement, the same "
+            plot_id, f"random_state is {written!r}, but a seed is {SEED_WORDS}",
+            "write a number: random_state: 0 (any whole number from 0 to 4294967295; another number gives another arrangement, the same "
             "number gives the same one)",
             layer=where, evidence={"random_state": written}, reference="rules_viz_factory.md section 8")
 
@@ -197,8 +201,8 @@ class VizFactory:
         set by compute_optimisation_layer (plot_config_resolver.py).
 
         seed_pin : dict | None
-            The seed pin of this plot (`random_state`, the Reshuffle). Supplied by home_theater from
-            home_state['t3_plot_overrides'][plot_id]. No other key is read: the recipe decides the colours (D-1304).
+            The seed pin of this plot (`random_state`, the Reshuffle). Supplied by the app from the audit pin of
+            the plot (`app.modules.plot_seeds.render_seed_args`). No other key is read: the recipe decides the colours (D-1304).
         """
         _refuse_plot_engine_not_built(data_analysis_recipe, plot_id)
 

@@ -136,7 +136,7 @@ def test_the_plot_of_an_example_holds_its_content_in_the_entry_with_the_ui_names
     entry = the_plot(recipe)[1]
     assert "spec" not in entry and "label" not in entry and "title" not in entry
     keys = list(entry)
-    assert keys[0] == "ui_label" and keys.index("taxonomy") < keys.index("target_dataset") < keys.index("mapping") < keys.index("layers")
+    assert keys[0] == "ui_label" and keys.index("taxonomy") < keys.index("from") < keys.index("mapping") < keys.index("layers")
     assert next(iter(recipe["analysis_groups"].values()))["ui_label"] == "Example"
 
 
@@ -153,13 +153,17 @@ def test_the_steps_of_an_example_go_where_the_format_puts_them():
     step = {"action": "polars_drop_nulls", "subset": ["value"]}
     recipe = _recipe(tier1=[step], tier2=[step], tier3=[step])
     schema = recipe["data_schemas"]["example"]
-    assert schema["tier1"] == {"steps": [step]} and schema["tier2"] == {"steps": [step]}
+    assert schema["tier1"] == {"steps": [step]}
+    assert schema["tier2"]["example_prepared"]["steps"] == [step] and schema["tier2"]["example_prepared"]["from"] == "example"
+    assert schema["tier3"]["example_plot_steps"]["steps"] == [step] and schema["tier3"]["example_plot_steps"]["from"] == "example_prepared"
     assert "wrangling" not in schema
-    assert the_plot(recipe)[1]["tier3"] == {"steps": [step]}
-    assert "steps" not in the_plot(recipe)[1] and "spec" not in the_plot(recipe)[1]
+    assert the_plot(recipe)[1]["from"] == "example_plot_steps"
+    assert "steps" not in the_plot(recipe)[1] and "spec" not in the_plot(recipe)[1] and "tier3" not in the_plot(recipe)[1]
     plain = _recipe()
-    assert "tier3" not in the_plot(plain)[1] and plain["data_schemas"]["example"]["tier1"] == {"steps": []}
-    assert "tier2" not in plain["data_schemas"]["example"]
+    assert the_plot(plain)[1]["from"] == "example" and plain["data_schemas"]["example"]["tier1"] == {"steps": []}
+    assert "tier2" not in plain["data_schemas"]["example"] and "tier3" not in plain["data_schemas"]["example"]
+    with pytest.raises(ValueError, match="needs tier 2"):
+        _recipe(tier3=[step])
     assert yaml.safe_load(dump_example(recipe)) == recipe
 
 
