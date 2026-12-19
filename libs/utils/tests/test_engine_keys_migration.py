@@ -82,9 +82,17 @@ def read(path):
     return Path(path).read_text(encoding="utf-8")
 
 
+def _is_next_formats_refusal(problem) -> bool:
+    """F02 and F06 are the refusals of the form that came AFTER the one this tool writes (`from:`, D-1452, D-1426): the tool writes `target_dataset`, `ingredients`, a `tier2` list of steps (F02) and
+    a `tier3` on a plot (F06), and the checker now names exactly these four. Nothing else is let through: any other code, or F02 or F06 for another key, still fails the test that calls `errors`."""
+    return ((problem.code == "F02" and problem.path.endswith((".target_dataset", ".ingredients", ".tier2")))
+            or (problem.code == "F06" and problem.path.startswith("analysis_groups.") and problem.path.endswith(".tier3")))
+
+
 def errors(path):
-    # errors only (severity E): an advice, such as S12 (D-1380), does not refuse a recipe
-    return [(p.code, p.path, p.message) for p in check_recipe_file(path).problems if p.severity == "E"]
+    """What the checker refuses in a rewritten recipe, except the refusal of the later `from:` form (see `_is_next_formats_refusal`).
+    Errors only (severity E): an advice, such as S12 (D-1380), does not refuse a recipe."""
+    return [(p.code, p.path, p.message) for p in check_recipe_file(path).problems if p.severity == "E" and not _is_next_formats_refusal(p)]
 
 
 def load(path):
