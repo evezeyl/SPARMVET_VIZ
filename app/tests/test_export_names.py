@@ -140,7 +140,7 @@ class TwoTables(World):
     tier1: {{steps: []}}""")
             groups.append(f"""      {self.plot_ids[number]}:
         ui_label: Plot {tid}
-        target_dataset: {tid}
+        from: {tid}
         mapping: {{x: group}}
         layers:
           - name: plotnine_geom_bar

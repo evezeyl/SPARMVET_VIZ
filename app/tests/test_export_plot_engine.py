@@ -43,7 +43,7 @@ def test_the_control_draws_the_plot_with_the_engine_of_the_recipe(tmp_path, monk
 
 
 @pytest.mark.parametrize("name, edit", [
-    ("the plot entry writes its own engine", lambda text: text.replace("        target_dataset: C\n", "        plot_engine: r-ggplot2\n        target_dataset: C\n")),
+    ("the plot entry writes its own engine", lambda text: text.replace("        from: C\n", "        plot_engine: r-ggplot2\n        from: C\n")),
     ("the recipe writes it at the top", lambda text: text.replace("plot_engine: python-plotnine\n", "plot_engine: r-ggplot2\n")),
 ])
 def test_a_plot_engine_the_app_has_no_library_for_is_told_in_the_bundle_and_the_plot_is_not_drawn(tmp_path, monkeypatch, name, edit):
@@ -55,5 +55,5 @@ def test_a_plot_engine_the_app_has_no_library_for_is_told_in_the_bundle_and_the_
 
 def test_a_plot_that_names_the_engine_the_recipe_writes_is_drawn(tmp_path, monkeypatch):
     archive, names = bundle(tmp_path, monkeypatch,
-                            lambda text: text.replace("        target_dataset: C\n", "        plot_engine: python-plotnine\n        target_dataset: C\n"))
+                            lambda text: text.replace("        from: C\n", "        plot_engine: python-plotnine\n        from: C\n"))
     assert "p.png" in names
