@@ -8,6 +8,7 @@ Mutation index (grep "MUTATION"): M10 = the branch "the tables follow the data" 
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_change_notice.py -q
 """
+import re
 from pathlib import Path
 
 import pytest
@@ -80,10 +81,11 @@ def test_the_notice_of_a_table_built_while_its_inputs_changed_says_what_then_a_s
 
 
 def test_home_tells_the_notice_when_the_orchestrator_reports_a_change():
-    """The handler passes `_tell_inputs_changed` at all seven places where HOME builds a table: four in the table readers of Exploration and the plots (Tier 1 twice, Tier 2, the table a plot reads) and three in
-    `_audit_readers`, the readers of the item shown in Audit mode (slice 3a: Tier 1, Tier 2, the table a plot reads)."""
+    """The handler passes `_tell_inputs_changed` at every place where HOME builds a table: the one reader of a place (`_original_place_lf`: tier 1, a named T2, a named T3, the table a plot reads,
+    D-1466) and two reads of a tier 1 (the open table and the data check). The count of the calls to `materialize_*` equals the count of the tells, so a new build that forgets it fails here."""
     source = (ROOT / "app" / "handlers" / "home_theater.py").read_text()
-    assert source.count("on_inputs_changed=_tell_inputs_changed") == 7
-    assert "def _audit_readers" in source and source.index("def _audit_readers") < source.rindex("on_inputs_changed=_tell_inputs_changed"), "the three readers of the item shown tell the change too"
+    builds = len(re.findall(r"orchestrator\.materialize_(?:tier1|tier2|tier3|plot_table)\(", source))
+    assert builds == 6 and source.count("on_inputs_changed=_tell_inputs_changed") == builds
+    assert "def _audit_readers" in source and source.index("def _audit_readers") < source.rindex("on_inputs_changed=_tell_inputs_changed"), "the readers of the item shown tell the change too"
     assert "notice_after_data_change(view_dbh, new_dbh)" in source and "view_dbh = _data_analysis_recipe_keys().data_batch_hash" in source
     assert "inputs_changed_during_build_notice(change.text)" in source and "after_flush_then_flush(session, show)" in source
