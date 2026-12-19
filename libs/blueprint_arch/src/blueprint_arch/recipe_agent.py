@@ -42,12 +42,14 @@ CURATED_FILE = "recipe_agent.md"
 GENERATED_FILE = "recipe_agent.generated.md"
 ADDITIONS_HEADING = "## Additions (they do not change the rules above)"
 
-# A place: (element, id, section). element is "schema", "join" or "plot"; section is the tier ("tier1", "tier2", "tier3"). For a plot the section is
-# "tier3" and the place also holds the layers of the entry. ("plot_defaults", "", "layers") is the layers added to every plot. None: no place of steps or
-# layers (the person edits something else, for example `info`); the agent then gets the structure only.
+# A place: (element, id, section). element is "schema" or "join" (section "tier1": the steps of the table), "named_t2" (section "tier2") or "named_t3"
+# (section "tier3"): a named place by its own id (D-1463); or "plot" (section "layers": a plot holds no steps, D-1426, only its layers and its theme).
+# ("plot_defaults", "", "layers") is the layers added to every plot. None: no place of steps or layers (the person edits something else, for example
+# `info`); the agent then gets the structure only.
 Place = Tuple[str, str, str]
 
-_STEP_PLACES = {"schema": ("tier1", "tier2"), "join": ("tier1", "tier2"), "plot": ("tier3",)}
+_STEP_PLACES = {"schema": ("tier1",), "join": ("tier1",), "named_t2": ("tier2",), "named_t3": ("tier3",)}
+_NAMED = {"named_t2": "tier2", "named_t3": "tier3"}
 
 # The words the registries hold for their own people, not for the agent: a decision number or an attribution in brackets. Taken out of what the agent reads
 # (the appendix of the design found `(Eve, Q1)` in the text of an action).
@@ -203,6 +205,9 @@ def _holder(recipe: Any, place: Place) -> Any:
     if element == "join":
         joins = recipe.get("joins") if isinstance(recipe, dict) else None
         return joins.get(ident) if isinstance(joins, dict) else None
+    if element in _NAMED:
+        found = recipe_tiers.named_place_index(recipe).get(ident) if isinstance(recipe, dict) else None
+        return found[2] if found is not None and found[0] == _NAMED[element] else None
     if element == "plot":
         return recipe_tiers.plot_entries(recipe).get(ident) if isinstance(recipe, dict) else None
     return None
@@ -213,7 +218,7 @@ def _is_step_place(place: Optional[Place]) -> bool:
 
 
 def _is_layer_place(place: Optional[Place]) -> bool:
-    return place is not None and (place[0] == "plot" or place == ("plot_defaults", "", "layers"))
+    return place is not None and (place == ("plot_defaults", "", "layers") or (place[0] == "plot" and place[2] == "layers"))
 
 
 def _check_place(recipe: Any, place: Optional[Place]) -> None:
@@ -221,8 +226,8 @@ def _check_place(recipe: Any, place: Optional[Place]) -> None:
         return
     if place == ("plot_defaults", "", "layers"):
         return
-    if not _is_step_place(place):
-        raise ValueError(f"{place!r} is not a place of steps: the places are {_STEP_PLACES} and ('plot_defaults', '', 'layers')")
+    if not _is_step_place(place) and not _is_layer_place(place):
+        raise ValueError(f"{place!r} is not a place of steps: the places are {_STEP_PLACES}, ('plot', <id>, 'layers') and ('plot_defaults', '', 'layers')")
     if _holder(recipe, place) is None:
         raise ValueError(f"the recipe has no {place[0]} {place[1]!r}: there is no such place")
 
@@ -238,16 +243,23 @@ def _path_of(recipe: Any, place: Place) -> str:
         return f"metadata_schema.{section} (the metadata table's {section.replace('tier', 'tier ')})"
     if element == "join":
         return f"joins.{ident}.{section} (a joined table's {section.replace('tier', 'tier ')})"
+    if element in _NAMED:
+        table = recipe_tiers.named_place_index(recipe)[ident][1]
+        return f"{table}.{section}.{ident} (a named place of tier {section[-1]}: `ui_label`, `from`, `steps`)"
     for group_id, group in (recipe.get("analysis_groups") or {}).items():
         plots = group.get("plots") if isinstance(group, dict) else None
         if isinstance(plots, dict) and ident in plots:
-            return f"analysis_groups.{group_id}.plots.{ident} (mapping, layers, tier3)"
-    return f"plot {ident} (mapping, layers, tier3)"
+            return f"analysis_groups.{group_id}.plots.{ident} (mapping, layers)"
+    return f"plot {ident} (mapping, layers)"
 
 
 def _steps_at(recipe: Any, place: Place) -> List[str]:
     holder = _holder(recipe, place)
-    return [step["action"] for step in recipe_tiers.author_steps(holder, place[2]) if isinstance(step, dict) and isinstance(step.get("action"), str)]
+    if place[0] in _NAMED:
+        steps = recipe_tiers.author_steps({place[2]: holder}, place[2])
+    else:
+        steps = recipe_tiers.author_steps(holder, place[2])
+    return [step["action"] for step in steps if isinstance(step, dict) and isinstance(step.get("action"), str)]
 
 
 def _layer_names(recipe: Any, place: Place) -> List[str]:
