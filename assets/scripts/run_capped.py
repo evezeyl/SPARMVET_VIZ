@@ -19,15 +19,17 @@ What it does, in this order:
   3. Starts the command in `systemd-run --user --scope -p MemoryMax=... -p MemorySwapMax=...`. Where systemd-run or a user systemd is missing (CI, other systems) it runs
      the command with no limit and prints one line saying so.
   4. Passes the exit code of the command through. When the command ended with a kill signal it says that the limit most probably stopped it (use fewer workers).
-  5. After the command ended it ends the processes left in its OWN scope (for example a test app that stays alive); no other process is touched. The lock does not
-     reach the command (the lock file descriptor is not inherited), so a leftover process never keeps the lock.
+  5. After the command ended it ends the processes left in its OWN scope (for example a test app that stays alive) and clears the failed state of its OWN scope after a
+     limit kill; no other process is touched. The lock does not reach the command (the lock file descriptor is not inherited), so a leftover process never keeps the lock.
+  6. The lock file also holds the name of the scope of the heavy run. When a heavy run was killed with SIGKILL its scope keeps running and the lock is free: the next
+     heavy run finds the name, waits (inside the same bound) until that scope has ended, says so, and never stops it.
 
 Usage:
   ./.venv/bin/python assets/scripts/run_capped.py --heavy -- ./.venv/bin/python -m pytest libs app/tests -n 3 -q
   ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest app/tests/test_x.py -q
   ./.venv/bin/python assets/scripts/run_capped.py --memory-max 4G --memory-swap-max 0 -- <command>
 
-Exit codes: the exit code of the command; 74 not enough free memory; 75 the heavy lock was not free in time; 2 wrong use.
+Exit codes: the exit code of the command (128 + the signal when the runner itself got Ctrl-C or a terminate signal); 74 not enough free memory; 75 the heavy lock was not free in time; 2 wrong use.
 """
 import argparse
 import json
@@ -112,13 +114,20 @@ class HeavyLock:
         self.handle = handle
         return True
 
-    def write_holder(self, command: List[str]) -> None:
+    def write_holder(self, command: List[str], unit: str = "") -> None:
         info = {"pid": os.getpid(), "command": " ".join(command), "folder": os.getcwd(),
-                "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+                "started": time.strftime("%Y-%m-%d %H:%M:%S"), "unit": unit}
         self.handle.seek(0)
         self.handle.truncate()
         self.handle.write(json.dumps(info))
         self.handle.flush()
+
+    def previous_unit(self) -> str:
+        """The scope name an earlier heavy run left in the note ('' when none). Read it before write_holder replaces the note."""
+        try:
+            return str(json.loads(self.path.read_text(encoding="utf-8")).get("unit") or "")
+        except (OSError, ValueError, AttributeError):
+            return ""
 
     def read_holder(self) -> str:
         try:
@@ -173,9 +182,32 @@ def wait_for_memory(need: int, deadline: float, poll: float, sleep: Callable[[fl
         sleep(poll)
 
 
+def scope_active(unit: str) -> bool:
+    """True while the scope `unit` still runs (False when systemd cannot be asked)."""
+    try:
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", f"{unit}.scope"], capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
+def wait_for_orphan_scope(unit: str, deadline: float, poll: float, sleep: Callable[[float], None]) -> bool:
+    """A heavy run killed with SIGKILL leaves its scope running and the lock free: wait for that scope to end, inside the same bound. Never stops it."""
+    announced = False
+    while scope_active(unit):
+        if not announced:
+            say(f"the scope {unit}.scope of an earlier heavy run is still running (that run was killed); waiting for it to end. It is not stopped here")
+            announced = True
+        if time.monotonic() >= deadline:
+            say(f"the scope {unit}.scope of an earlier heavy run is still running; refusing to start. Ask Eve before stopping it")
+            return False
+        sleep(poll)
+    return True
+
+
 def end_scope(unit: str) -> None:
-    """Stop the scope of this run: ends every process still in it, and nothing else."""
+    """Stop the scope of this run (ends every process still in it) and clear its failed state after a limit kill. Only this scope, by its full name."""
     subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], capture_output=True)
+    subprocess.run(["systemctl", "--user", "reset-failed", f"{unit}.scope"], capture_output=True)
 
 
 def end_group(pid: int) -> None:
@@ -194,7 +226,10 @@ def run(command: List[str], memory_max: str, swap_max: str, scope_ok: bool, unit
         say("systemd-run is not available here: the command runs WITHOUT a memory limit")
         proc = subprocess.Popen(command, start_new_session=True)
 
+    received: List[int] = []
+
     def forward(signum, _frame):
+        received.append(signum)
         try:
             proc.send_signal(signum)
         except OSError:
@@ -213,6 +248,8 @@ def run(command: List[str], memory_max: str, swap_max: str, scope_ok: bool, unit
     if scope_ok and code in (-signal.SIGKILL, 128 + signal.SIGKILL):
         say(f"the command was killed; most probably the memory limit ({memory_max}) stopped it. "
             f"The test run used more than the limit: use fewer workers (-n)")
+    if received:
+        return 128 + received[0]  # the runner itself was interrupted (Ctrl-C gives 130)
     return 128 - code if code < 0 else code  # a signal is the shell's 128 + number
 
 
@@ -236,6 +273,7 @@ def main(argv: Optional[List[str]] = None, *, meminfo: Callable[[], Optional[int
     parse_size(args.memory_swap_max)
 
     deadline = time.monotonic() + args.wait_minutes * 60
+    unit = f"run-capped-{os.getpid()}-{int(time.time())}"
     lock = HeavyLock(Path(args.lock_file) if args.lock_file else default_lock_file())
     try:
         if args.heavy:
@@ -244,11 +282,13 @@ def main(argv: Optional[List[str]] = None, *, meminfo: Callable[[], Optional[int
             else:
                 if not wait_for_lock(lock, deadline, args.poll_seconds, sleep):
                     return EXIT_LOCK_TIMEOUT
-                lock.write_holder(command)
+                orphan = lock.previous_unit()
+                if orphan and not wait_for_orphan_scope(orphan, deadline, args.poll_seconds, sleep):
+                    return EXIT_LOCK_TIMEOUT
+                lock.write_holder(command, unit)
         need = limit + int(args.reserve_gb * GB)
         if not wait_for_memory(need, deadline, args.poll_seconds, sleep, meminfo):
             return EXIT_NO_MEMORY
-        unit = f"run-capped-{os.getpid()}-{int(time.time())}"
         return run(command, args.memory_max, args.memory_swap_max, scope_check(), unit)
     finally:
         lock.release()

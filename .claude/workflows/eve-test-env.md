@@ -29,6 +29,7 @@ Not measured yet: write throughput, RAM used by one browser test, the load durin
 
 - `.claude/rules/rules_verification_testing.md` section 8: headless `-n 3` at most (changed 2026-12-19, memory crash of 2026-12-18; every test run through `assets/scripts/run_capped.py`, heavy ones with `--heavy`), and only while the 1-minute load is below 10; browser tests one process at a time.
 - `CLAUDE.md` section 2.1: at most 3 agents at once, 5 for read-only work; one Fable agent at a time (quota).
+- A worktree has no `.venv` of its own: call the one of the main checkout by its path (for a worktree under `.claude/worktrees/<name>`: `../../../.venv/bin/python`) and set `PYTHONPATH=.`. A worker stops only its own scope, by its full name (`systemctl --user stop <the name the runner printed>.scope`), never by a pattern such as `run-capped-*`: that would stop the runs of other sessions.
 - Ledger D-0285: pytest-xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change. The full run before a merge or a push is changed for the browser tests by D-0798 (section 6).
 
 ## 4. PROVISIONAL, proposed by the coordinator on 2026-11-29, waiting for Eve's confirmation

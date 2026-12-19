@@ -179,3 +179,98 @@ def test_no_command_is_a_usage_error(tmp_path):
 def test_help_runs():
     out = subprocess.run([PY, str(SCRIPT), "--help"], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0 and "--heavy" in out.stdout
+
+
+# ---- review fixes (orphan scope, Ctrl-C, real scope ended, limit kill cleaned)
+
+needs_scope = pytest.mark.skipif(not rc.systemd_scope_works(), reason="no user systemd on this machine: a real scope cannot be started")
+
+
+def _wait_until(check, seconds=10.0):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.05)
+    return check()
+
+
+def test_ctrl_c_gives_130(tmp_path, monkeypatch):
+    class Fake:
+        pid = 1
+
+        def __init__(self, cmd, **kw):
+            pass
+
+        def send_signal(self, signum):
+            pass
+
+        def wait(self):
+            os.kill(os.getpid(), signal.SIGINT)  # Ctrl-C reaches the runner; the command itself ended with 0
+            return 0
+
+    monkeypatch.setattr(rc.subprocess, "Popen", Fake)
+    monkeypatch.setattr(rc, "end_scope", lambda unit: None)
+    assert go(tmp_path, scope=True) == 130
+
+
+def test_heavy_run_notes_its_scope_in_the_lock_file(tmp_path, monkeypatch):
+    lock = tmp_path / "lock"
+    holder = {}
+
+    def run(command, mm, sm, ok, unit):
+        holder["note"] = lock.read_text()
+        holder["unit"] = unit
+        return 0
+
+    monkeypatch.setattr(rc, "run", run)
+    assert go(tmp_path, "--heavy") == 0
+    assert holder["unit"] in holder["note"] and holder["unit"].startswith("run-capped-")
+
+
+def test_heavy_run_waits_for_the_scope_of_a_killed_earlier_run(tmp_path, monkeypatch, capsys):
+    (tmp_path / "lock").write_text('{"pid": 1, "command": "x", "folder": "/", "started": "t", "unit": "run-capped-old-1"}')
+    states = iter([True, True, False])
+    monkeypatch.setattr(rc, "scope_active", lambda unit: unit == "run-capped-old-1" and next(states))
+    stopped = []
+    monkeypatch.setattr(rc, "end_scope", lambda unit: stopped.append(unit))
+    assert go(tmp_path, "--heavy") == 0
+    assert "run-capped-old-1" in capsys.readouterr().err
+    assert "run-capped-old-1" not in stopped  # waited for it, never stopped it
+
+
+def test_heavy_run_refuses_when_the_old_scope_never_ends(tmp_path, monkeypatch, capsys):
+    (tmp_path / "lock").write_text('{"unit": "run-capped-old-2"}')
+    monkeypatch.setattr(rc, "scope_active", lambda unit: True)
+    assert go(tmp_path, "--heavy", "--wait-minutes", "0.01") == rc.EXIT_LOCK_TIMEOUT
+    assert "still running" in capsys.readouterr().err
+
+
+def test_non_heavy_run_ignores_an_old_scope_note(tmp_path, monkeypatch):
+    (tmp_path / "lock").write_text('{"unit": "run-capped-old-3"}')
+    monkeypatch.setattr(rc, "scope_active", lambda unit: pytest.fail("a non-heavy run must not look at the old scope"))
+    assert go(tmp_path) == 0
+
+
+@needs_scope
+def test_end_scope_really_ends_the_scope_and_its_processes():
+    unit = f"run-capped-test-{os.getpid()}-{int(time.time())}"
+    proc = subprocess.Popen(rc.build_scope_command(["sleep", "60"], "100M", "0", unit))
+    try:
+        assert _wait_until(lambda: rc.scope_active(unit)), "the test scope did not start"
+        rc.end_scope(unit)
+        assert _wait_until(lambda: not rc.scope_active(unit)), "end_scope left the scope running"
+        assert proc.wait(timeout=10) != 0  # the sleep was ended, not finished
+    finally:
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"], capture_output=True)
+        proc.kill()
+
+
+@needs_scope
+def test_limit_kill_is_reported_and_the_failed_unit_is_cleaned(capsys):
+    unit = f"run-capped-test-{os.getpid()}-{int(time.time())}-m"
+    code = rc.run([PY, "-c", "b = b'x' * (400 * 1024 * 1024); import time; time.sleep(5)"], "100M", "0", True, unit)
+    assert code == 128 + signal.SIGKILL
+    assert "memory limit" in capsys.readouterr().err
+    failed = subprocess.run(["systemctl", "--user", "is-failed", f"{unit}.scope"], capture_output=True, text=True)
+    assert failed.stdout.strip() != "failed", "the failed unit of the limit kill was left behind"
