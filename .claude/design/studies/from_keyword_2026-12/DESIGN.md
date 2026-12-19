@@ -72,7 +72,7 @@ cites the question numbers, the baseline table of section 1 gives both).** What 
 - **249.42, 249.44**: the plot-component rename (prefixes `plotnine_`, `modif_`, `step_`) is built together with the
   `from:` change, in ONE migration of every recipe. New section 11.5 (the order and what is still open in the rename),
   a new slice SV and a picture baseline S0b in section 12.
-- Still OPEN, written as such and not decided here: question 267 (a) to (e) (section 0), and the new points found
+- Decided by Eve on 2026-12-19: question 267 (a) to (e) (D-1519 to D-1525, section 0). Still OPEN, written as such and not decided here: the new points found
   while writing this update (section 0, list "New in this update").
 
 This study replaces the earlier study `.claude/design/studies/t3_without_plot_2026-12/DESIGN.md`
@@ -162,7 +162,7 @@ D-1471). With a plot open: the places on its path; the choice starts on T3, the 
 built): the named T3 its `from:` names, or a T3 equal to the named T2 or table it names. The lineage
 shows nodes by `ui_label` and `why`; a plot's figure hangs on its `from:` place (9.2). Before a step is added at
 a place, the screen lists every plot that reads it (D-1456, D-1475), says when joins read the T1 and not this
-place (A.1), and says what P1 and P3 need (PROPOSAL wording; P1's answer is OPEN, question 267 (b)). In an audit, a
+place (A.1), and says what P1 and P3 need (PROPOSAL wording; P1 is DECIDED, D-1520 and D-1521). In an audit, a
 plot that reads a shared named T3 and got its own steps shows the node "steps for this plot" on its path, between the
 shared T3 and its figure (263; the words on HOME's data choice are PROPOSAL, 9.1).
 
@@ -297,12 +297,12 @@ her old saved sessions herself (D-1478, 8.4); (e) 257.1 and 257.4 are answered (
 
 **What is still OPEN for this design (Eve decides; the study decides none of them).**
 
-Question 267 (asked by the coordinator; Eve answers it on 2026-12-19; nothing recorded meanwhile, channel block
-M-coord-267-hold):
+Question 267 (asked by the coordinator; ANSWERED by Eve on 2026-12-19: DECIDED, ledger D-1519 to D-1525; the bullets
+below keep the question and say what was decided):
 
-- **267 (a) CONFIRM: the reading of D-1469.** "Each plot keeps its own named T2" read as ONE shared named T2
+- **267 (a) DECIDED (D-1519): the reading of D-1469.** "Each plot keeps its own named T2" read as ONE shared named T2
   (`samples_one_row`) and a named T3 per ST22 multi-resistance plot on it (section A, end).
-- **267 (b) P1: an audit row step at a place that aggregates** (data-science review). D-1456 adds an audit step after
+- **267 (b) P1 DECIDED (D-1520, D-1521): the screen only informs, nothing is refused; users remove a sample id as early as possible, and a group is removed from a figure at the place before the plot.** (The options below are the question as it was asked, not open.) Question text: an audit row step at a place that aggregates (data-science review). D-1456 adds an audit step after
   the place's steps. At a place that counts (group_by, the Wilson interval, the label), a row removal leaves the counts,
   the interval and the label stale, and the figure disagrees with its bars without saying so. Options (the study
   decides none): (a) the screen says the step runs after the counts and that they are not computed again; (b) offer
@@ -311,13 +311,13 @@ M-coord-267-hold):
   filter at that place fails loudly already (`sample_id` is gone after the group_by), so only removals on aggregated
   columns are silent: refuse those only. Section 8.2. Since 263, option (b) "a private place before the counts" can
   only be the regular empty tier: the node "steps for this plot" comes AFTER the shared T3, never before it.
-- **267 (c) the cgmlst merge** (D-1462 was recorded from the relay's reading, flagged): the two joins `typing_qc` and
+- **267 (c) the cgmlst merge: DECIDED (D-1522), merge only when both tables and every plot built from them are totally identical (sha256, values, row order); otherwise keep two tables.** Question text (D-1462 was recorded from the relay's reading, flagged): the two joins `typing_qc` and
   `pairs` have the same tables and an identical tier 1; the study merges them into one joined table
   `pairs_with_information` (2.2, 11.3). Does she confirm the merge? (Her remark, context only and not a decision: the
   cgMLST was a special case because it had no id.)
-- **267 (d) `retest_tier2`**: its two joins `Result` and `All_samples` have the same tables and an empty tier 1.
+- **267 (d) `retest_tier2`: DECIDED (D-1523): the two tables are kept; DECIDED (D-1524): after the whole migration every recipe gives the same results as before, checked by tests.** Question text: its two joins `Result` and `All_samples` have the same tables and an empty tier 1.
   Merge them, or keep two tables? The tool merges only what the mapping names (D-1462, D-1464), so today they stay two.
-- **267 (e) the recipe format version**: it stays 1 (D-0469), but the header of the specification says that a change
+- **267 (e) the recipe format version: DECIDED (D-1525): it stays 1 (D-0469), and the header sentence of the specification is corrected.** Question text: it stays 1 (D-0469), but the header of the specification says that a change
   of keys changes the version, and the `from:` change (and now the plot-component rename) replaces keys. Keep 1 and
   correct the sentence of the header, or raise it to 2 (old recipes are refused anyway, by F02 and F06 and by the old
   component names)?
@@ -528,7 +528,7 @@ analysis_groups:
         layers: [...]
 ```
 
-After (the decided shape; the two joins merged as D-1462 and D-1464 allow in a demo app, a merge Eve is asked to confirm in question 267 (c), OPEN; names PROVISIONAL and proposed later by the data scientist agent, D-1465, section 11):
+After (the decided shape; the two joins merged as D-1462 and D-1464 allow in a demo app, the merge is DECIDED by D-1522 (only when totally identical); names PROVISIONAL and proposed later by the data scientist agent, D-1465, section 11):
 
 ```yaml
 joins:
@@ -648,7 +648,7 @@ a joined table says F11 is not needed), so the proposal F11 is dropped. The grap
 - A one-table join (today `QA_ST_with_NA`, `QA_L50_integer`, `stress_test_master` `Master_Collection`,
   `retest` `Result`, `All_samples`) stays valid as `from: [X]` with no join step. The migration does not
   change these (the QA ones are deliberate, `.claude/knowledge/demo_deliberate_oddities.md`). Whether `Result` and
-  `All_samples` of `retest_tier2` are merged is question 267 (d), OPEN.
+  `All_samples` of `retest_tier2` are merged is DECIDED: kept as two tables (D-1523).
 
 ### 3.3 A named T2 (DECIDED by answer 264: `from: <its table>`, required; it reverses D-1455)
 
@@ -1325,7 +1325,7 @@ named from the id (portable on every system); the `ui_label` is in the README an
   into the node "steps for this plot" that the audit makes between the shared named T3 and that plot (section
   3.7); the plot's `from:` in the audit recipe points to the node. The node is made only when no empty tier is left
   before the plot and the user chose "this plot only". A plot that is the ONLY reader of its named T3 needs no node:
-  the step goes into that T3. Where the node is written in the file is N4 (OPEN). P1 (above) is question 267(b).
+  the step goes into that T3. Where the node is written in the file is N4 (OPEN). P1 (above) is decided (D-1520, D-1521).
 - Because a plot that has its own steps now reads a named T2 or T3 written for it (case A, B, F of 5.2), a step
   the user adds at that place already changes only that plot while one plot reads it, and the screen says so;
   the audit-made place is needed only for a place that several plots read.
@@ -1409,7 +1409,7 @@ Audit places stay `T1:`, `T2:`, `T3:` (`audit_place_view.py:156`), now with the 
 into the place that the plot reads when one plot reads it, or into the audit-made place of 8.2 when several
 read it and the user wants the others unchanged; when the user adds a step at a place that several plots read,
 the screen lists those plots first, says that joins read the T1 and not this place, says when the place is
-already deduplicated (P3), and, for a place that aggregates, what P1 needs (question 267(b), OPEN). For a plot
+already deduplicated (P3), and, for a place that aggregates, what P1 needs (decided, D-1520 and D-1521). For a plot
 that reads a shared named T3, the step goes into the node "steps for this plot" (answer 263, section 3.7); the
 node is an audit place `PS:<id>` (PROVISIONAL), listed like a named place.
 
@@ -1637,7 +1637,7 @@ summaries (Q9) and `stat_function` (D-0275, D-1501) stay deferred. The numbers o
 d3128480, a3b78c99). Answers 263, 264, 265, 249.42 and 249.44 (2026-12-18, evening) are in the table below: an S1
 follow-up (named T2 `from:` required, F10, F12), two new slices (S0b, the picture baseline; SV, the registry rename)
 and one migration for `from:` and the rename (11.5). What is still OPEN touches only small, named parts, which wait
-for her answer and are NOT built before it: question 267 (a) to (e) (section 0), N4 (where the node of 263 is
+for her answer and are NOT built before it: question 267 (a) to (e), DECIDED by D-1519 to D-1525 (section 0), N4 (where the node of 263 is
 written: S6 builds the node after it), N5, N6 (the rename points: SV removes no shortcut before she has seen the
 list), N7. Question 250 is answered (D-1480, S7).
 
@@ -1701,7 +1701,7 @@ the committed pictures, or decoded pixels with zero tolerance on the same plotni
 | D-1450 (stored label) | the relay's "s3 to s2" was not in the line | confirmed by D-1472; the key rule of D-1473 (a key is the hash of a place and its parents) applies |
 | D-1458, D-1468 | export files of named places | confirmed by D-1474 |
 
-The scribe marks these lines when the build starts; a line that depends on an OPEN point (question 267, N4 to N7)
+The scribe marks these lines when the build starts; a line that depends on an OPEN point (N4 to N7; question 267 is decided, D-1519 to D-1525)
 is marked after her answer. The lines of answers 263 to 265, 249.42 and 249.44 are written by the scribe from
 D-1514 to D-1518 (on `dev` since b51f0ddc); the study cites the question numbers in the text.
 
@@ -1740,7 +1740,7 @@ D-1514 to D-1518 (on `dev` since b51f0ddc); the study cites the question numbers
   list. The cost of the node of 263 (3.7) and the order of the one migration (11.5) are reasoned from that reading.
   Two errors of the study were corrected: the path `app/modules/audit_copy.py` (it is
   `libs/utils/src/utils/audit_copy.py`) and the count "77 plots of 50 recipes" (the Gallery was counted twice).
-  Questions 267 (a) to (e) and N4 to N7 are OPEN; the study decides none of them.
+  Questions 267 (a) to (e) are DECIDED (D-1519 to D-1525); N4 to N7 are OPEN; the study decides none of them.
 - (Update for 257.17 to 257.21) Every point of question 257 is now decided; the study decides nothing of questions
   263, 264 and 265 (N1 to N3 of section 0; all three answered since, see the first item) and gave no proposal for 263. Every choice that is not her word (the
   code F10, the id and `ui_label` of an audit-made place, the details of relative paths, the reading of
