@@ -684,7 +684,7 @@ D-0435 says: at the import of a bundle the app asks for the recipe's name in the
 - a. Drop D-0435 as a whole (recommended).
 - b. Keep the rest of D-0435 and drop only the name_date form.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. Drop D-0435 as a whole (the import makes a session with its own copy of the recipe; no recipe file is written, so no name is asked or refused).
 
 ### 269. Keep the scroll position on a switch of Exploration and Audit? (asked 2026-12-19; from the 266 review)
 
