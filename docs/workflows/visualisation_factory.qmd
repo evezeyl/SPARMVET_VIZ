@@ -73,6 +73,7 @@ analysis_groups:
 ```
 
 **Supported operators of `modif_filter`:**
+
 - `eq` (==), `ne` (!=)
 - `gt` (>), `ge` (>=)
 - `lt` (<), `le` (<=)
@@ -149,6 +150,7 @@ implemented elements:
 To ensure visual consistency across large data analysis recipes without launching the dashboard, researchers can use the headless art audit **`debug_gallery.py` (libs/viz_factory/tests/debug_gallery.py)**.
 
 This utility performs a "Bulk Render":
+
 1. Scans the master data analysis recipe for all plots in all `analysis_groups`.
 2. Reads the assembled data that `debug_assembler.py` wrote (default `tmpAI/<date>/<recipe>/`, set with `--tmp`).
 3. Renders one PNG per plot (default `tmpAI/<date>/<recipe>/plots/`, set with `--output_root`).
@@ -213,12 +215,14 @@ To maximize user success and ensure a "Fail-Soft" experience, the `VizFactory` i
 
 ### 6.1 Data analysis recipe Default Inhertance
 The factory automatically collapses three layers of configuration into every plot:
+
 1.  **Plot Specifics**: Defined in the individual `plots:` entry.
 2.  **Data analysis recipe Tier**: The top-level `plot_defaults` block (if present in the YAML) is merged into every plot. This is the ideal place to define project-wide themes (e.g., `theme: modif_theme_minimal`).
 3.  **Library Fallbacks**: Hardcoded safe anchors (`plotnine_coord_cartesian`, `plotnine_facet_null`) apply if neither of the above are defined. No theme is added: a plot with no theme written is drawn with plotnine's own default (`plotnine_theme_gray`).
 
 ### 6.2 The Validation Gate
 The factory performs a "Pre-Flight" scan of all mapping aesthetics.
+
 - **Auto-Discovery**: It introspects the Polars schema to ensure every column referenced in the `mapping` exists.
 - **Fuzzy Matching**: If a column is missing, the system provides an immediate **Hint** (e.g., *"Did you mean 'species'?"*) to catch typos before the Plotnine engine is even initialized.
 - **Fail-Fast**: Invalid data analysis recipes raise a `VisualizationError` with a human-readable `tip`, preventing UI crashes or empty frames.

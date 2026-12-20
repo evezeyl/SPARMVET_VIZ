@@ -16,6 +16,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
+from app.shared.gate import checker_problems
 from app.tests.browser_view import wait_preview_rows
 from app.tests.fresh_user_data import ONE_USER
 from app.tests.subprocess_env import app_command, app_env
@@ -41,7 +42,7 @@ def decimal_app():
     (WORK / "t.tsv").write_text("sample_id\td\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "d": {"type": "Decimal", "precision": 20, "scale": 18}}, entity_key="sample_id", label="t")
     schema["description"] = "One row per sample."
-    plot = minimal_plot("t", {"x": "d"}, [{"name": "geom_bar", "params": {}}, {"name": "scale_x_discrete", "params": {}}], label="Samples")   # d on a discrete axis: the list operators are offered
+    plot = minimal_plot("t", {"x": "d"}, [{"name": "plotnine_geom_bar", "params": {}}, {"name": "plotnine_scale_x_discrete", "params": {}}], label="Samples")   # d on a discrete axis: the list operators are offered
     plot["description"] = "Samples."
     recipe = minimal_recipe("dec", label="Dec", schemas={"t": schema}, plots={"dec_plot": plot})
     recipe["info"]["description"] = "A Decimal column in the filter form, for a browser test."
@@ -52,6 +53,8 @@ def decimal_app():
     recipes.mkdir(exist_ok=True)
     (recipes / "dec.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     (recipes / "dec.data.yaml").write_text(example_data_text("dec", {"t": "../t.tsv"}), encoding="utf-8")
+    refused = checker_problems(recipes / "dec.yaml")      # the words HOME's gate shows: a refused recipe fails here with its cause, not as a 30 s wait for a tab
+    assert not refused, "the test recipe is refused by the recipe gate: " + "; ".join(f"{p.location}: {p.problem}" for p in refused)
     locations = {"data_analysis_recipes": str(recipes), "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     Path(locations["user_data"]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"
@@ -97,7 +100,8 @@ def _add_and_apply(page: Page) -> None:
 def test_between_shows_the_exact_range_line_and_two_text_boxes(page: Page, decimal_app):
     _open_form(page, decimal_app, "between")
     expect(page.locator("#filter_value_ui")).to_contain_text("The column runs from 0.100000000000000000 to 5.500000000000000000.", timeout=8_000)
-    assert page.locator("#fb_value_lo").get_attribute("type") == "text" and page.locator("#fb_value_hi").get_attribute("type") == "text"
+    expect(page.locator("#fb_value_lo")).to_have_attribute("type", "text", timeout=8_000)      # waits: the form is drawn again after the operator
+    expect(page.locator("#fb_value_hi")).to_have_attribute("type", "text", timeout=8_000)
 
 
 def test_an_18_digit_value_keeps_only_the_row_that_is_equal(page: Page, decimal_app):
@@ -113,7 +117,7 @@ def test_an_18_digit_value_keeps_only_the_row_that_is_equal(page: Page, decimal_
 
 def test_a_greater_or_equal_text_keeps_every_digit(page: Page, decimal_app):
     _open_form(page, decimal_app, "ge")
-    assert page.locator("#fb_value").get_attribute("type") == "text"
+    expect(page.locator("#fb_value")).to_have_attribute("type", "text", timeout=8_000)      # waits: the form is drawn again after the operator
     page.locator("#fb_value").fill("0.100000000000000002")
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)

@@ -7,6 +7,7 @@ When interacting with massive biological or economical datasets, certain operati
 ### The Golden Rule: Don't Panic!
 **You cannot permanently break this application.**
 SPARMVET operates entirely on "copies" of your audit trails and data during your session. The worst-case scenario if you make a massive mistake in Audit mode is that the page freezes. If that happens:
+
 1. Reload your browser page.
 2. Select your data analysis recipe again from the sidebar.
 You will never delete or corrupt the system's baseline data.
@@ -22,6 +23,7 @@ Think of caching like a restaurant prep-kitchen. Instead of chopping an onion sp
 
 ### Why you care
 The very first time you upload a dataset, SPARMVET must "chop the onion." It converts your raw, slow data into a highly optimized format.
+
 - **Normal Behavior:** The first upload takes up to 30-40 seconds.
 - **Normal Behavior:** Any subsequent visualization using that data will appear almost instantly.
 
@@ -30,6 +32,7 @@ The very first time you upload a dataset, SPARMVET must "chop the onion." It con
 A **Data analysis recipe** dictates the baseline state of your data (its tables and named places). It tells the system *how* the data should initially look before you start playing with it in the dashboard.
 
 If you edit your `.yaml` data analysis recipe file and upload it...
+
 - **Normal Behavior**: The screen dims with an "In Calculation" overlay.
 - **Why?**: The system has to throw out the old "pre-chopped onions" and prepare new ones based on your new audit trail. This wipes the Tier 2 cache and rebuilds it. It takes time, but ensures your visuals perfectly match your new rules.
 
@@ -73,10 +76,10 @@ Two small choices above the plot area say what you look at. The first (the mode,
 |---|---|
 | **Source** | One source table as read from its file, before any step of the data analysis recipe. A second list names the source tables that feed the open plot. |
 | **T1** | The table the open plot reads, after the tier-1 steps of the recipe. |
-| **T2: <name>** | A named T2 on the path of the open plot. There is one entry for each; with none, the choice has no T2 entry. |
-| **T3** or **T3: <name>** | `T3` is the table the open plot is drawn from (the place the plot reads). `T3: <name>` is a named T3 on its path. |
+| **T2: &lt;name&gt;** | A named T2 on the path of the open plot. There is one entry for each; with none, the choice has no T2 entry. |
+| **T3** or **T3: &lt;name&gt;** | `T3` is the table the open plot is drawn from (the place the plot reads). `T3: <name>` is a named T3 on its path. |
 
-Each panel states what it shows and when two tables are identical (for example "T3 = T1" or "T3 = T2: <name>"). With a table picked from the Tables list, a choice that table does not have is shown as its T1 and labelled T1. In Audit mode an audit step is written at a place: the T1 of a table, a named T2 or a named T3. Never a figure. T1 and T2 then show the audited table where a step changes it; Source is always the file as read.
+Each panel states what it shows and when two tables are identical (for example "T3 = T1" or "T3 = T2: &lt;name&gt;"). With a table picked from the Tables list, a choice that table does not have is shown as its T1 and labelled T1. In Audit mode an audit step is written at a place: the T1 of a table, a named T2 or a named T3. Never a figure. T1 and T2 then show the audited table where a step changes it; Source is always the file as read.
 
 ### Filters adapt to what you are looking at
 

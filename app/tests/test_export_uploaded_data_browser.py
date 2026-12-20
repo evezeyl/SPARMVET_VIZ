@@ -93,7 +93,10 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
     run = yaml.safe_load(_read(z, "effective_run.yaml"))
     record = run["data_files"]["ResFinder"]
     assert record["read_from"] == "app_copy_of_upload" and record["original_name"] == "my_own_resfinder.tsv" and record["sha256"] == sha, record
-    assert f"/sessions/{run['session']['session_id']}/data/{sha[:SHORT_HASH_LENGTH]}.tsv" in record["path"].replace("\\", "/"), record["path"]
+    # D-1460: no machine path is written; the path is relative to the session's folder, and the reader still tells the data came from the session's upload (read_from, the session id, the README line)
+    assert record["path"].replace("\\", "/") == f"data/{sha[:SHORT_HASH_LENGTH]}.tsv", record["path"]
+    assert run["session"]["session_id"], run["session"]
+    assert f"read from the session's copy ({record['path']})" in readme, readme
     # the other tables still say they are the example data (they were not replaced)
     other = {t: r["read_from"] for t, r in run["data_files"].items() if t != "ResFinder"}
     assert other and set(other.values()) == {"app_copy_of_example_data"}, other

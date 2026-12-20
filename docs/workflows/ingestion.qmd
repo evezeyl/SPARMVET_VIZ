@@ -2,6 +2,7 @@
 
 
 The Ingestion Layer (The Border Control)
+
 - The Ingestion Layer is the Enforcer. It takes the rules from the Map and applies them to the actual data files the user uploads.
 - Role: It looks at the user’s files (e.g., TSV uploads, or data fetched via an API) and the Map side-by-side.
 - Responsibility: It checks if the DATA is corrupted (e.g., "The user says this is E. coli data, but the 'ST' column is missing!").
@@ -13,6 +14,7 @@ The Ingestion Layer (The Border Control)
 
 ### Security and Input Sanitization 
 Because the app accepts user-uploaded files, the Ingestion Layer acts as a security checkpoint:
+
 1. **File Type Verification:** Verifies extensions before passing to the engine.
 2. **Path Authority:** All ingestion occurs via paths resolved from the **Connector (local.yaml)**, ensuring no unauthorized directory access.
 3. **Segregation:** The UI-driven ingestion pipeline automatically segregates uploads:

@@ -111,6 +111,7 @@ def handle_mygeom(p, spec):
 ```
 
 **Rules:**
+
 - `wraps[0].attr_path` must contain the component name exactly as registered.
 - Every geom should expose `alpha` — it is checked by `test_component_schemas.py::test_all_geoms_have_alpha`.
 - Verify registration with `libs/viz_factory/tests/test_component_schemas.py`.

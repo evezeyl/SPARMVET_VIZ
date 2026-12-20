@@ -11,8 +11,9 @@ An independent module that takes raw data and transforms it into a standardized 
 Polars promises no row order unless it is asked for. The actions that can reorder rows (group by, sort, join, unique) need their order parameter in the step (`maintain_order`, `keep`), and sample needs a `seed`. Actions that work by position (head, tail, slice, first, last, row index) use the order of the table at their step, so write a `polars_sort` with `maintain_order: true` before them. When rows tie, `top_k` and `bottom_k` do not promise which tied rows are kept, or in what order. The same input then gives the same rows in the same order on every run. `libs/transformer/tests/test_deterministic_order.py` checks this.
 
 This layer allows: 
-    - **Staged Pipeline Architecture:** Data analysis recipes are structured in distinct parts: `input_fields` -> `tier1` (its `steps`), then named places under `tier2` and `tier3` (each with an id, a `from:` and its `steps`); the published columns of a join are its last tier-1 step.
-    - **Identity Transformation:** Supports datasets requiring no cleaning (`tier1` with `steps: []`).
+
+- **Staged Pipeline Architecture:** Data analysis recipes are structured in distinct parts: `input_fields` -> `tier1` (its `steps`), then named places under `tier2` and `tier3` (each with an id, a `from:` and its `steps`); the published columns of a join are its last tier-1 step.
+- **Identity Transformation:** Supports datasets requiring no cleaning (`tier1` with `steps: []`).
 
 ### The 5-Phase Data Pipeline: The "Prepped Chef" Analogy
 To ensure performance on large datasets, SPARMVET_VIZ uses a tiered transformation strategy. Think of it like a professional kitchen:
@@ -51,10 +52,12 @@ def action_example(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
 
 ### 2. The Wrangling Pipeline (Sequential Execution)
 The **Wrangling Pipeline** defined in the YAML data analysis recipe is a **Sequential List of Dictionaries**. Using a list (identified by the dash `-` prefix) is mandatory for two reasons:
+
 1.  **Deterministic Order:** Polars execution is dependent on the sequence of operations (e.g., you must `polars_str_split` and `polars_explode` before you can count the exploded values).
 2.  **Duplicate Actions:** A list allows the same action to be called multiple times with different parameters (e.g., filling nulls in `@AMR` with "Negative" and filling nulls in `species` with "Unknown").
 
 **Key Principles:**
+
 1. **Sequentiality:** Steps are executed in the exact order they appear in the list.
 2. **Atomic Logic:** Each action is independent and operates on a Polars LazyFrame.
 3. **No hidden choices:** every column an action acts on is written in the step (`columns`), and a parameter that changes the result is required. No action quietly picks target columns or protects key columns.
@@ -104,6 +107,7 @@ During the complex relational refactoring of the ST22 pipeline, several critical
 ### 4. Identity Transformations (Import-As-Is)
 
 For reference datasets or pre-cleaned data, the system supports a "Straight-Through" or **Identity Transformation**. 
+
 - If the `steps` of `tier1` are `[]`: No decorators are executed, and all declared `input_fields` columns are kept.
 - Only the columns written in `input_fields` are read; there is no `output_fields`.
 

@@ -81,6 +81,7 @@ def action_my_action(lf, spec):
 ```
 
 **Rules:**
+
 - Every param must have `widget`, `label`, and `required`.
 - One name per role: input columns are `columns`, outputs are `new_column` or `new_columns`; no aliases (data analysis recipe format 1, DEC14/DEC15). A `polars_` action keeps the Polars parameter names.
 - Verify registration with `libs/transformer/tests/test_ui_schemas.py`.
@@ -180,7 +181,7 @@ Kind: exact.
 
 #### `modif_filter`
 
-Keep the rows where `column` <op> `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it.
+Keep the rows where `column` `<op>` `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it.
 
 Kind: modified.
 

@@ -7,4 +7,5 @@
 
 
 Possibilities
+
 - `plotly.tools.mpl_to_plotly` OR hybrid approach. (To increase interactivity)

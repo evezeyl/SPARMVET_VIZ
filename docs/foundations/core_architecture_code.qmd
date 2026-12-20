@@ -67,6 +67,7 @@ The required libraries and dependencies for each module are listed in "pyproject
 
 
 Major libraries used include:
+
 - Polars for data manipulation in the Transformation layer (Data Wrangling), chosen for its high performance
 - plotting library: **Plotnine** (grammar of graphics) for the current implementation. At a later stage, Plotly and/or Altair can be added as optional extensions in the Visualization Factory. 
 

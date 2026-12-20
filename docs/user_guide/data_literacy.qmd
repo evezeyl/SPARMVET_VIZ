@@ -25,6 +25,7 @@ The most common mistake is cramming multiple pieces of information into a single
 
 ## Spelling and Homogeneity
 Because SPARMVET processes hundreds of thousands of rows simultaneously, it relies on exact matches.
+
 - `E. coli` is entirely different from `e. coli` or `E-coli`.
 - Ensure your categorical data uses exactly uniform spelling before uploading.
 - If you have spelling inconsistencies, use the `regex_replace`, `label_if`, or `mutate` (with a `pl.when()` expression) actions in your data analysis recipe's wrangling steps, but fixing it upstream in your data is always safer.
@@ -49,6 +50,7 @@ If you join on a column where values repeat (like `City`), the engine will match
 
 ### 3. Special Characters
 Avoid using spaces, slashes (`/`, `\`), or parentheses in your **Column Names**. 
+
 - **Bad:** `Weight (kg)`
 - **Good:** `Weight_kg`
 Stick to standard letters, numbers, and underscores (`_`).

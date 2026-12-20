@@ -163,6 +163,7 @@ joins:
 ```
 
 Key points:
+
 - `from` is a **list of table ids**; the first is the base table.
 - `tier1` is written in the join the same way as in a table: a mapping with `steps` (and an optional `data_engine`); `tier2` and `tier3` hold named places. `on` is always a list, and `maintain_order` is written: the order of rows is part of the data analysis recipe.
 - The published columns are the last step of `tier1`: a plain `polars_select` (or `polars_drop`). Columns that are not selected are dropped; the order of the list is the order of the columns. There is no `final_contract`.
