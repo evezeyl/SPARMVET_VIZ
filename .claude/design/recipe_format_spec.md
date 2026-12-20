@@ -227,7 +227,7 @@ Decision 2026-11-15 (Eve), CATEGORICAL-MIGRATION-1 (ledger D-0057): the shipped 
 | DEC57 | **Format 1 was amended before its first release, on 2026-11-17, by decision of Eve; there is no format 2.** Every place of the format is changed in the same pass (spec, checker and messages, renamed-keys refusal, the rewrite tool, the shipped recipes, templates, gallery bundles, tests, docs, rules) and one migration run rewrote every recipe and bundle (`assets/scripts/migrate_recipe_engine_keys.py`) | "we are still in development so no problem - ensure all changes are propagated" (D-0236) | D-0236, D-0255 |
 | DEC58 | **One name key, `ui_label`, everywhere (the names pass, built 2026-11-23).** `ui_label` is the name of the recipe (`info.ui_label`, optional, an advice when missing: the file name is shown), of a table, a join, an input field, a group and a plot entry (D-0410, D-0468). `ui_title` is removed from groups and plot entries: the export report uses the same `ui_label` as HOME and is built by group (the group `ui_label` a `##` heading, the plot `ui_label` a `###`), and nothing invents a name (no `description` as a tab, no plot id in title case; D-0409, D-0484). The old `info.label`, `info.name`, `info.display_name`, `info.ui_title` and the old `label` and `ui_title` of the other elements are refused with the new name. `info.subtitle` stays a free key of `info`, which the HOME banner does not read (D-0482). The format number stays 1 (D-0469) | one word for one thing; what the user saw in HOME is what the export shows | D-0409, D-0410, D-0468, D-0469, D-0482, D-0484 |
 
-**The `from:` change, 2026-12-18 and 2026-12-19** (decisions of Eve; format 1 again, no format 2, D-1525; one migration of every recipe, `assets/scripts/migrate_from_keyword.py`, D-1517; every recipe gives the same values, hashes, row order and pictures as before, D-1524):
+**The `from:` change, 2026-12-18 and 2026-12-19** (decisions of Eve; format 1 again, no format 2, D-1525; one migration of every recipe, `assets/scripts/migrate_from_keyword.py`, D-1517; D-1524 requires that every recipe gives the same values, hashes, row order and pictures as before, checked by tests):
 
 | What | Decision | Ledger |
 |---|---|---|
@@ -935,7 +935,7 @@ Refused at once; the message names the new form. Mechanism (the old-to-new table
 | `plot_defaults` | `default_font_family`, `facet_panel_spacing`, `legend_position`, `optimisation` | removed (tombstone PD02); a theme layer sets font, legend and spacing |
 | (no key) | the built-in bw theme of a plot with no theme | the bw theme written once in `plot_defaults` by the tool (today `theme: modif_theme_bw`), listed; without a theme the plot is drawn with plotnine's own default |
 
-**The `from:` change of 2026-12-18 and 2026-12-19** (D-1424 to D-1426, D-1452, D-1517; each is refused at once with the new form, codes F02, F06 and PS04; the tool `assets/scripts/migrate_from_keyword.py` rewrote every shipped recipe, template and Gallery bundle in one migration, D-1517, with the same values, hashes, row order and pictures, D-1524):
+**The `from:` change of 2026-12-18 and 2026-12-19** (D-1424 to D-1426, D-1452, D-1517; each is refused at once with the new form, codes F02, F06 and PS04; the tool `assets/scripts/migrate_from_keyword.py` rewrote every shipped recipe, template and Gallery bundle in one migration, D-1517; D-1524 requires the same values, hashes, row order and pictures):
 
 | Where | Old | New |
 |---|---|---|
