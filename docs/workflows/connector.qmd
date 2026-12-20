@@ -132,6 +132,7 @@ Every deployment defines the same three named locations (the location `raw_data`
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
 **Permission model:**
+
 - Locations 2 and 5 are written by the pipeline or admin before deployment; the app writes in the recipes folder only to keep an uploaded recipe, and never in the gallery.
 - Location 4: read-write by the app, which builds its own folder `SPARMVET-VIZ_APP` in it (the stored tables in `tables/` are safe to delete: they are rebuilt). Contains user work — do not delete without user consent.
 

@@ -7,6 +7,7 @@ When interacting with massive biological or economical datasets, certain operati
 ### The Golden Rule: Don't Panic!
 **You cannot permanently break this application.**
 SPARMVET operates entirely on "copies" of your audit trails and data during your session. The worst-case scenario if you make a massive mistake in Audit mode is that the page freezes. If that happens:
+
 1. Reload your browser page.
 2. Select your data analysis recipe again from the sidebar.
 You will never delete or corrupt the system's baseline data.
@@ -22,6 +23,7 @@ Think of caching like a restaurant prep-kitchen. Instead of chopping an onion sp
 
 ### Why you care
 The very first time you upload a dataset, SPARMVET must "chop the onion." It converts your raw, slow data into a highly optimized format.
+
 - **Normal Behavior:** The first upload takes up to 30-40 seconds.
 - **Normal Behavior:** Any subsequent visualization using that data will appear almost instantly.
 
@@ -30,6 +32,7 @@ The very first time you upload a dataset, SPARMVET must "chop the onion." It con
 A **Data analysis recipe** dictates the baseline state of your data (its tables and named places). It tells the system *how* the data should initially look before you start playing with it in the dashboard.
 
 If you edit your `.yaml` data analysis recipe file and upload it...
+
 - **Normal Behavior**: The screen dims with an "In Calculation" overlay.
 - **Why?**: The system has to throw out the old "pre-chopped onions" and prepare new ones based on your new audit trail. This wipes the Tier 2 cache and rebuilds it. It takes time, but ensures your visuals perfectly match your new rules.
 
