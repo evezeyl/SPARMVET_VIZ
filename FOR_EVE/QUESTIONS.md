@@ -843,7 +843,7 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 **284.8 The sketch of the new TEST_LAB screen (`.claude/design/spaces/TEST_LAB.md` section 4.1; `data_matching.md` section 3.2):** Your answer (Eve, 2026-12-20): a. Build it like this, and she reviews the FIRST working screen before more is built. She wants to look at the UI before proposing changes; she assumes it resembles the earlier one and follows her requirements. I checked that the sketch uses the three-panel frame of HOME and BLUEPRINT and cites her decisions; I did not compare it with the old TEST_LAB.
 **284.9 Twelve questions about old decisions (tmpAI/reports/decisions_in_force_part_read.md, section "Questions for Eve"; the figures are the coordinator's, not checked by me):**
 - 284.9.1 A resistance gene with no phenotype stated (D-0172, D-0792): Your answer (Eve, 2026-12-20): a. Yes, still left out; the sentence goes into the decision that stays.
-- 284.9.2 BLUEPRINT used to make recipes: is the old limit gone (D-0848, D-1166): Your answer: ______
+- 284.9.2 BLUEPRINT used to make recipes: is the old limit gone (D-0848, D-1166): Your answer (Eve, 2026-12-20): a. Yes, the old limit is gone.
 - 284.9.3 Uploading a recipe under a name that already exists (D-0390, D-1548, D-1552): Your answer: ______
 - 284.9.4 Writing to a file name that already exists (D-0437, D-0438): Your answer: ______
 - 284.9.5 Undo in the audit (D-0314, D-0782): Your answer: ______
