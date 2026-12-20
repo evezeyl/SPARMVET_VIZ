@@ -55,7 +55,7 @@ MUST_USE_THE_HELPER = {
     "app/modules/orchestrator.py": {"place_steps": 3, "tier2_parts": 1, "tier3_parts": 1, "tier_steps": 0},   # the build of a named place: whether it has steps (3 calls of `place_steps`: the made place of a plot, the stored file to remove, the check that the steps did not change while it built) and the engine and steps of a place through the parts of app/shared/build.py
     "app/shared/build.py": {"tier_steps": 4},   # the engine's validated reading of the steps of a tier: tier 1 of a table and of a join (`ingredient_parts`, `join_parts`), a named T2 (`tier2_parts`) and a named T3 (`tier3_parts`)
     "libs/utils/src/utils/table_keys.py": {"place_parts": 1, "audit_steps_of": 1},   # the keys hold the recipe's own steps of a place and its audit steps in two parts (`place_parts`), and the audit steps of a tier 1 apart
-    "app/modules/engine_record.py": {"step_list": 2},
+    "app/modules/engine_record.py": {"step_list": 1},
     "app/modules/audit_run.py": {"place_steps": 4},   # 4: whether a named place has steps (the audit copy's, the original's), through `recipe_tiers.place_steps`, which keeps the audit steps (S5)
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
     "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
