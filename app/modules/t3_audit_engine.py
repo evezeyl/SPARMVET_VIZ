@@ -733,10 +733,11 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
 def stale_filter_rows(rows: list, types: dict) -> list:
     """The filter rows the table `types` (column name -> dtype, `column_types`) can no longer take, each with the plain reason: [(row, reason)].
 
-    A row is stale when its column is not in the table, or when the table now holds it with another type than the one the row was built on
-    (the `dtype` the row carries; a row with no `dtype` is judged on the column alone). A value that no longer exists in the data is NOT stale:
-    the table with no row left is a valid answer (D-0050, ADR-104 point 1). An empty `types` says nothing (the table could not be read): nothing is stale then.
-    PROVISIONAL words (the owner reads them).
+    A row is stale when its column is not in the table, or when its condition cannot be built or run against the type the column has now: the ONE shared
+    typing of filter values (`utils.filter_values.filter_condition`, the rule of the HOME table and `modif_filter`, ADR-104 point 7) judges it, no second
+    rule of types lives here. A change of how a type is spelled that still fits (an Enum with another set of categories, a Datetime of another unit) keeps the
+    filter. A value that no longer exists in the data is NOT stale: the table with no row left is a valid answer (D-0050, ADR-104 point 1). An empty `types`
+    says nothing (the table could not be read): nothing is stale then. PROVISIONAL words (the owner reads them).
     """
     if not types:
         return []
@@ -748,9 +749,14 @@ def stale_filter_rows(rows: list, types: dict) -> list:
         if col not in types:
             stale.append((row, f"the table no longer has the column {col}"))
             continue
-        built, now = row.get("dtype"), str(types[col])
-        if built and str(built) != now:
-            stale.append((row, f"the column {col} is now of another type ({now}, it was {built} when the filter was built)"))
+        now = types[col]
+        try:
+            condition = filter_condition(col, row.get("op", "eq"), row.get("value"), now, row.get("closed", "both"))
+            pl.DataFrame(schema={col: now}).filter(keep_missing(condition, col, na_of(row)))   # the condition is run once on no rows: a type clash is raised at run time too
+        except Exception as err:
+            built = row.get("dtype")
+            was = f", it was {built} when the filter was built" if built and str(built) != str(now) else ""
+            stale.append((row, f"the column {col} is now of another type ({now}{was}) and the filter no longer fits it: {err}"))
     return stale
 
 

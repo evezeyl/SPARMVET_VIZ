@@ -145,10 +145,47 @@ def test_nothing_staged_nothing_said(run):
 
 def test_the_pure_rule(run):
     types = {"a": pl.Int64, "b": pl.String}
-    rows = [{"column": "a", "dtype": "Int64"}, {"column": "b", "dtype": "Int64"}, {"column": "c", "dtype": "String"}, {"column": "a"}, {"column": None}]
+    rows = [{"column": "a", "op": "eq", "value": 1, "dtype": "Int64"}, {"column": "b", "op": "eq", "value": 1, "dtype": "Int64"},
+            {"column": "c", "op": "eq", "value": "x", "dtype": "String"}, {"column": "a", "op": "eq", "value": 1}, {"column": None}]
     assert [r["column"] for r, _ in stale_filter_rows(rows, types)] == ["b", "c"]
     assert stale_filter_rows(rows, {}) == [], "a table that could not be read judges nothing"
     assert stale_filters_notice([]) is None
+
+
+# ---- a type that is spelled another way but still fits keeps the filter (judged by the shared typing, filter_condition)
+
+def _stale(row, types):
+    return [r["column"] for r, _ in stale_filter_rows([row], types)]
+
+
+def test_an_enum_that_gains_a_category_keeps_the_filter():
+    row = {"column": "g", "op": "eq", "value": "a", "dtype": str(pl.Enum(["a", "b"]))}
+    assert _stale(row, {"g": pl.Enum(["a", "b", "c"])}) == []
+
+
+def test_an_enum_that_loses_the_filtered_category_is_judged_by_the_shared_rule():
+    # filter_condition accepts a value of Enum type that is not a category and gives no rows (an empty table is an answer); evidence in the report.
+    row = {"column": "g", "op": "eq", "value": "c", "dtype": str(pl.Enum(["a", "b", "c"]))}
+    types = {"g": pl.Enum(["a", "b"])}
+    assert _stale(row, types) == []
+    lf = pl.DataFrame({"g": ["a", "b"]}, schema={"g": pl.Enum(["a", "b"])}).lazy()
+    assert _apply_filter_rows(lf, [row]).collect().height == 0
+
+
+def test_a_datetime_unit_change_keeps_the_filter():
+    import datetime as dt
+    row = {"column": "t", "op": "ge", "value": dt.datetime(2020, 1, 1), "dtype": str(pl.Datetime("us"))}
+    assert _stale(row, {"t": pl.Datetime("ns")}) == []
+
+
+def test_a_column_that_is_gone_is_stale_and_a_type_the_value_cannot_follow_is_stale():
+    assert _stale({"column": "g", "op": "eq", "value": 1, "dtype": "Int64"}, {"h": pl.Int64}) == ["g"]
+    assert _stale({"column": "g", "op": "eq", "value": 1, "dtype": "Int64"}, {"g": pl.String}) == ["g"]
+    assert _stale({"column": "g", "op": "eq", "value": "x", "dtype": "String"}, {"g": pl.Int64}) == ["g"]
+
+
+def test_a_number_column_that_becomes_a_decimal_one_keeps_the_filter():
+    assert _stale({"column": "g", "op": "ge", "value": 1, "dtype": "Int64"}, {"g": pl.Float64}) == []
 
 
 # ---- the last net: _apply_filter_rows never skips
