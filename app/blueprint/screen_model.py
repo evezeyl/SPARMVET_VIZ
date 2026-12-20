@@ -40,6 +40,7 @@ from app.blueprint.export_service import Exported, Refused as ExportRefused, exp
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
+from app.shared.file_check import name_refusal
 from app.shared.catalogues import checker_catalogs
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import recipe_branch, recipe_tiers
@@ -730,6 +731,9 @@ class ScreenModel:
         name = Path(file_name).name
         if not name or name.startswith("."):
             return Refused("The file has no usable name.")
+        wrong_name = name_refusal(name)        # the rule of HOME, by the name (only `.tsv`); a refused file is not copied and the list does not change
+        if wrong_name:
+            return Refused(wrong_name)
         target, _ = self._copy_data_file(name, data)
         self._list_data_file(table_id, f"{DATA_DIR}/{target.name}")
         self.preview_service.empty()

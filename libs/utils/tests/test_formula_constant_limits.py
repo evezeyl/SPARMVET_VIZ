@@ -118,7 +118,7 @@ def test_negative_powers_up_to_the_same_size_are_allowed(formula):
     assert formula_problems(formula) == []
 
 
-@pytest.mark.parametrize("formula", ["10**-101", "pl.col('a')**-1000", "10**-pl.col('a')", "10**(1+1)", "10**-True"])
+@pytest.mark.parametrize("formula", ["10**-101", "pl.col('a')**-1000", "10**-(pl.col('a') + 1)", "10**(1+1)", "10**-True"])
 def test_a_larger_or_computed_exponent_is_refused_and_the_words_say_what_to_write(formula):
     problems = formula_problems(formula)
     assert problems and "written out, from -100 to 100" in problems[0], problems
