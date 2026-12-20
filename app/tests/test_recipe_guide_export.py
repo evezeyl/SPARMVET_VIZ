@@ -1,0 +1,82 @@
+"""The guide of the recipe in an export (D-1634, D-1639, D-1660): the author's file, byte for byte, beside the audit steps; README.txt and the report name it and say what the app has to tell about it;
+no line is added to it; nothing in it runs when the report is rendered.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_guide_export.py -q
+
+# @deps
+# provides: test:recipe_guide_export
+# consumes: app/modules/recipe_guide_view.py, app/handlers/export_handlers.py, app/tests/test_session_part_writer.py (make_session, export, step), app/tests/test_export_unread_tables.py (Wide)
+# consumed_by: CI
+# doc: .claude/design/export_specification.md
+# @end_deps
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from app.modules import recipe_guide_view as gv
+from app.tests.test_export_unread_tables import Wide
+from app.tests.test_session_part_writer import export, make_session, sha, step
+from utils.recipe_guide import FIRST_SENTENCE, guide_name
+from utils.table_keys import clear_data_analysis_recipe_cache
+
+NAME = guide_name("tiny")
+HOSTILE = ("Written for recipe version: {{< include /etc/hostname >}} `{python} open('x','w')` <script>alert(1)</script>\n\n"
+           "```{python}\nopen('ran_by_the_guide.txt', 'w').write('x')\n```\n<img src=x onerror=alert(1)>\n").encode()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+def _exported(tmp_path, monkeypatch, guide, later=None):
+    world = Wide(tmp_path)
+    beside = Path(world.orch.recipe_file("tiny")).with_name(NAME)
+    if guide is not None:
+        beside.write_bytes(guide)
+    nodes = [step("T1:T")]
+    manager, sid = make_session(world, nodes)
+    if later is not None:
+        beside.write_bytes(later)
+    world.orch.set_recipe_run("tiny", manager.run_of_session(manager.read_register(sid)))
+    members, _ = export(world, monkeypatch, nodes, manager, sid)
+    return members, sid
+
+
+def test_the_guide_of_the_session_is_in_the_bundle_byte_for_byte_and_is_named(tmp_path, monkeypatch):
+    guide = f"Written for recipe version: 1\n\n{FIRST_SENTENCE}\n\n## A heading of its own\ntext\n".encode()
+    members, sid = _exported(tmp_path, monkeypatch, guide, later=b"another text\n")
+    assert members[NAME] == guide == members[f"session/{sid}/{NAME}"], "nothing is added, and it is the session's guide, not the one the recipe has now"
+    assert "audit_steps.yaml" in members, "it is beside the audit steps"
+    readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
+    assert f"  {NAME} — the guide of the recipe" in readme
+    results = report.split("# Results", 1)[1].split("# Technical", 1)[0]
+    assert f"`{NAME}`" in results and "not the audit steps" in results
+    assert yaml.safe_load(members["effective_run.yaml"])["fingerprints"]["output_files"][NAME] == sha(guide)
+
+
+def test_an_export_without_a_guide_says_so(tmp_path, monkeypatch):
+    members, _ = _exported(tmp_path, monkeypatch, None)
+    assert NAME not in members
+    assert gv.NO_GUIDE in members["README.txt"].decode() and gv.NO_GUIDE in members["report.qmd"].decode()
+
+
+def test_nothing_of_a_hostile_guide_reaches_the_report_as_code(tmp_path, monkeypatch):
+    members, _ = _exported(tmp_path, monkeypatch, HOSTILE)
+    assert members[NAME] == HOSTILE
+    report = members["report.qmd"].decode()
+    assert "written for version" in report, "the version line of the guide is told, so its words are in the report"
+    for raw in ("{{< include", "`{python} open", "<script>", "```{python}\nopen", "ran_by_the_guide", "onerror"):
+        assert raw not in report, raw
+
+
+def test_the_guide_the_recipe_has_now_is_exported_for_a_session_that_holds_none_and_it_is_said(tmp_path, monkeypatch):
+    members, sid = _exported(tmp_path, monkeypatch, None, later=b"a new guide\n")
+    assert members[NAME] == b"a new guide\n" and f"session/{sid}/{NAME}" not in members
+    assert gv.recipe_copy.CURRENT_GUIDE_NOTE in members["README.txt"].decode()
