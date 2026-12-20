@@ -44,7 +44,8 @@ MODIF_FILTER_SCHEMA = {
         {"when": {"op": "between"}, "shape": {"value": "pair"}},
         {"when": {"op": ["eq", "ne", "gt", "ge", "lt", "le"]}, "shape": {"value": "scalar"}, "forbid": ["closed"]},
     ],
-    "description": ("Keep the rows where `column` <op> `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, "
+    "description": ("Keep the rows where `column` compares to `value` with the operator `op`: eq (equal), ne (not equal), gt (greater than), ge (greater than or equal), "
+                    "lt (less than), le (less than or equal), in and not_in (the value is a list), between (the value is [low, high]). Unlike Polars filter, "
                     "which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) "
                     "of the column. `remove` drops those rows for every operator, `!=` and not_in included: this is what Polars does. "
                     "`keep` keeps them, which adds rows that Polars would drop; the Polars equivalents are `ne_missing` and "
@@ -52,7 +53,8 @@ MODIF_FILTER_SCHEMA = {
                     "A NaN (a failed calculation) is a number, larger than every number, not a missing value: `na` does not touch it. "
                     "The text `NA` is a value, not missing, unless the data schema lists it in `null_values`. "
                     "The value must have the type of the column (a number for a number column, text for a text column, true or false "
-                    "for a true/false column): the action converts nothing and stops with a plain error otherwise."),
+                    "for a true/false column): the action converts nothing and stops with a plain error otherwise. "
+                    "A Decimal column also accepts the value written as text (for example \"0.1000000000000000001\"), which keeps every digit; any other number column refuses a text."),
     "yaml_example": "- action: modif_filter\n  column: identity\n  op: between\n  value: [90, 100]\n  na: remove",
 }
 
