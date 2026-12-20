@@ -566,6 +566,29 @@ def define_filter_audit_server(input, output, session, *,
                 ui.output_ui("filter_closed_text_ui"),
                 hint_ui,
             )
+        if widget in ("decimal", "decimal_range"):
+            # A Decimal column is typed in text boxes: a number box of the browser delivers a float and loses the digits after about 15 to 17.
+            # The text is read, with every digit, by `read_filter_value` (`dialog_value`); text that is no number is refused there, nothing is applied.
+            def _kept_text(id_: str) -> str:
+                kept = _kept_value(id_)
+                return kept if isinstance(kept, str) else ""
+
+            if widget == "decimal":
+                return ui.input_text("fb_value", label=None, value=_kept_text("fb_value"), placeholder="Value…")
+            kept_closed = _kept_value("fb_closed")
+            kept_closed = kept_closed if kept_closed in CLOSED_CHOICES else "both"
+            return ui.div(
+                ui.div(
+                    ui.div(ui.tags.small("min", class_="text-muted"),
+                           ui.input_text("fb_value_lo", label=None, value=_kept_text("fb_value_lo"), placeholder="Value…"), class_="spv-flex-1"),
+                    ui.div(ui.tags.small("max", class_="text-muted"),
+                           ui.input_text("fb_value_hi", label=None, value=_kept_text("fb_value_hi"), placeholder="Value…"), class_="spv-flex-1"),
+                    class_="d-flex gap-1",
+                ),
+                ui.tags.small(range_line_text(lf, col), class_="text-muted fst-italic d-block spv-text-meta"),
+                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected=kept_closed),
+                ui.output_ui("filter_closed_text_ui"),
+            )
         if widget in ("number", "range"):
             # widget limits only for the boxes; the sentence below is built from the data (D-0915)
             w_min, w_max, step = number_widget_limits(lf, col)
@@ -833,7 +856,7 @@ def define_filter_audit_server(input, output, session, *,
                 chosen = dialog_value(
                     lf, col, dtype, discrete_axis, op,
                     picked=raw if isinstance(raw, (list, tuple)) else (),
-                    operand=raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else None,
+                    operand=raw if (isinstance(raw, (int, float)) and not isinstance(raw, bool)) or (widget == "decimal" and isinstance(raw, str)) else None,
                     low=safe_input(input, "fb_value_lo", None), high=safe_input(input, "fb_value_hi", None),
                     closed=safe_input(input, "fb_closed", "both"), text=raw if isinstance(raw, str) else "",
                 )
