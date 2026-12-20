@@ -42,6 +42,7 @@
  *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
  *  42. HOME Exploration: the Tables section of the left panel (D-1397 to D-1400)
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
+ *  45. HOME: the guide of the recipe: the button above Info, the card in the right panel, the pop-up (D-1655, D-1658)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1527,3 +1528,27 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-lin-shown:empty { display: none; }
 .spv-lin-shownbg { fill: #1e7e34; pointer-events: none; }
 .spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #ffffff; pointer-events: none; }
+
+/* ── 45. HOME: the guide of the recipe (D-1635, D-1655, D-1658; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1b, 1d, 1e, 2, 3, 7) ──── */
+/* The button above the Info panel of the left panel, the card in the right panel, and the same page in the pop-up. The text is the author's: headings stay inside the type scale; wide tables scroll. */
+.spv-guide-entry { margin: 4px 0 6px 0; }
+.btn.spv-guide-btn { border: 1px solid #dee2e6; background: #ffffff; color: #345beb; border-radius: 6px; font-size: 0.75rem; font-weight: 600; padding: 3px 10px; }
+.spv-guide-entry .btn.spv-guide-btn { font-size: 0.85rem; font-weight: 700; }
+.btn.spv-guide-btn:hover, .btn.spv-guide-btn:focus-visible { background: #ffffff; color: #345beb; outline: 2px solid #345beb; }
+.spv-guide-status { font-size: 0.75rem; color: #1a1a1a; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; margin-top: 4px; padding: 2px 6px; }
+.spv-guide-card { flex: 0 0 auto; }
+.spv-guide-card-audit { max-height: 45vh; overflow: auto; }
+.spv-guide-page { font-size: 0.8rem; color: #1a1a1a; overflow-wrap: anywhere; }
+.spv-guide-note { font-size: 0.8rem; color: #1a1a1a; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; margin-bottom: 6px; }
+.spv-guide-text h1, .spv-guide-text h2 { font-size: 1.0rem; font-weight: 700; color: #345beb; margin: 10px 0 4px 0; }
+.spv-guide-text h3, .spv-guide-text h4, .spv-guide-text h5, .spv-guide-text h6 { font-size: 0.85rem; font-weight: 700; margin: 8px 0 4px 0; }
+.spv-guide-text table { display: block; overflow-x: auto; overflow-wrap: normal; border-collapse: collapse; margin-bottom: 8px; }
+.spv-guide-text th, .spv-guide-text td { border: 1px solid #cbd5e1; padding: 3px 6px; text-align: left; vertical-align: top; }
+.spv-guide-text th { background: #f1f5f9; }
+.spv-guide-text pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; overflow: auto; }
+.spv-guide-outline > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; margin-top: 8px; }
+.spv-guide-outline > summary:focus-visible { outline: 2px solid #1a1a1a; }
+.spv-guide-places, .spv-guide-places ol { padding-left: 1.2rem; }
+.spv-guide-places > li { margin-bottom: 6px; }
+.spv-guide-place { font-weight: 600; }
+.spv-guide-muted { font-size: 0.75rem; color: #6c757d; }
