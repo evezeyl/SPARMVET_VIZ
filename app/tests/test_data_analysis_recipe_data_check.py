@@ -39,7 +39,7 @@ analysis_groups:
     plots:
       p:
         ui_label: P
-        target_dataset: A
+        from: A
         mapping: {x: a}
         layers:
           - name: plotnine_geom_bar
@@ -88,9 +88,7 @@ def _make_data_analysis_recipe(tmp_path: Path, *, reads_header="sample_id\treads
               reads: {{type: {reads_type}}}
         joins:
           J:
-            ingredients:
-              - dataset_id: A
-              - dataset_id: B
+            from: [A, B]
             tier1:
               steps:
                 - action: polars_join
@@ -99,8 +97,7 @@ def _make_data_analysis_recipe(tmp_path: Path, *, reads_header="sample_id\treads
                   how: left
                   maintain_order: left_right
           OnlyA:
-            ingredients:
-              - dataset_id: A
+            from: [A]
             tier1:
               steps: []
         """) + _ANALYSIS)
@@ -160,11 +157,10 @@ def _recipe_with_a_split_step(tmp_path: Path, code_type: str) -> Path:
                   by: "/"
         joins:
           OnlyB:
-            ingredients:
-              - dataset_id: B
+            from: [B]
             tier1:
               steps: []
-        """) + _ANALYSIS.replace("target_dataset: A", "target_dataset: OnlyB"))
+        """) + _ANALYSIS.replace("from: A", "from: OnlyB"))
     return recipe
 
 
@@ -205,11 +201,10 @@ def _recipe_with_a_cast_step(tmp_path: Path, expression: str) -> Path:
                     x: "{expression}"
         joins:
           OnlyB:
-            ingredients:
-              - dataset_id: B
+            from: [B]
             tier1:
               steps: []
-        """) + _ANALYSIS.replace("target_dataset: A", "target_dataset: OnlyB"))
+        """) + _ANALYSIS.replace("from: A", "from: OnlyB"))
     return recipe
 
 
