@@ -6,12 +6,14 @@ CALL them and put nothing between (a flag, a replaced number, a dropped argument
 
   1. a seed written in the recipe (123) holds in HOME (two sessions show the same picture), in the comparison
      original pane of Compare, in the export and its record
-  2. a recipe that writes no seed: 0 in every place, so two sessions show the SAME arrangement, the reference
+  2. a recipe that writes no seed (the layer is the modified jitter, which brings the default 0; an exact component with no seed is
+     refused, D-1603, D-1632, so that is the only way to write none): 0 in every place, so two sessions show the SAME arrangement, the reference
      pane shows the same as the audited plot, and the export records seed 0 as `default` in `effective_run.yaml` (no recipe is
      written with it, D-1311)
   3. Reshuffle belongs to Audit mode (D-0341): in Audit mode the pin reaches HOME and the export, and the export lists it as a
      step (audit_steps.yaml, report); in Exploration, and in a setup with the audit off (`pipeline-exploration-simple`), the
      button is not shown and the plot is the recipe's plot
+  4. a seed written once in plot_defaults counts for the exact component (D-1633): HOME says "recipe default", no Reshuffle
 
 Each scenario starts its own app on a STAGED COPY of the recipes folder (the tracked plot file is never edited).
 
@@ -49,21 +51,33 @@ LOCAL = "testing/deployments/local.yaml"
 PIPELINE = "testing/deployments/pipeline_test.yaml"
 
 
+MODIF_NAME = 'name: "modif_geom_jitter"'
+EXACT_NAME = 'name: "plotnine_geom_point"'
+BRINGS_ITS_OWN = "BRINGS_ITS_OWN"      # layer_params value: the layer is the modified jitter, which writes no seed and brings the default 0
+
+
 def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe_seed: int | None = None) -> str:
-    """A deployment file whose recipes folder is a COPY of the shipped one, with another written seed (or none) on the
-    jitter layer of the phenotype plot. The repository is never edited, so a killed run leaves nothing behind."""
+    """A deployment file whose recipes folder is a COPY of the shipped one, with another written seed on the jitter layer of the
+    phenotype plot, or `BRINGS_ITS_OWN`: the layer becomes `modif_geom_jitter` (the same points, the same mapping), which writes no seed
+    and brings the default 0. An exact component with no written seed is REFUSED (D-1603, D-1632), so that is the only way to have
+    "nothing written". The repository is never edited, so a killed run leaves nothing behind."""
     recipes = tmp_path / "recipes"
     copy_recipes(RECIPES, recipes)
     plot_file = recipes / PLOT_FILE_IN_RECIPES
     original = plot_file.read_text()
     assert WRITTEN in original, "the plot file changed: update this test"
-    plot_file.write_text(original.replace(WRITTEN, layer_params))
+    assert EXACT_NAME in original
+    if layer_params == BRINGS_ITS_OWN:
+        staged_plot = original.replace(EXACT_NAME, MODIF_NAME).replace(", " + WRITTEN, "}")
+    else:
+        staged_plot = original.replace(WRITTEN, layer_params)
+    plot_file.write_text(staged_plot)
     if recipe_seed is not None:                 # PROVISIONAL (S3): the one seed of the whole recipe
         recipe_file = recipes / "1_test_data_ST22_dummy.yaml"
         text = recipe_file.read_text()
-        assert "plot_defaults:\n  theme: theme_minimal\n" in text
-        recipe_file.write_text(text.replace("plot_defaults:\n  theme: theme_minimal\n",
-                                            f"plot_defaults:\n  random_state: {recipe_seed}\n  theme: theme_minimal\n"))
+        assert "plot_defaults:\n  theme: modif_theme_minimal\n" in text
+        recipe_file.write_text(text.replace("plot_defaults:\n  theme: modif_theme_minimal\n",
+                                            f"plot_defaults:\n  random_state: {recipe_seed}\n  theme: modif_theme_minimal\n"))
     text = (REPO / deployment).read_text()
     text, n = re.subn(r'(?m)^(\s*data_analysis_recipes:\s*).*$', lambda m: f'{m.group(1)}"{recipes}/"', text)
     assert n == 1
@@ -237,7 +251,7 @@ def test_a_seed_written_in_the_recipe_holds_in_home_the_original_pane_and_the_ex
 
 
 def test_without_a_seed_in_the_recipe_every_place_uses_zero_and_two_sessions_show_the_same_arrangement(browser, tmp_path):
-    with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', tmp_path), tmp_path) as url:
+    with running_app("qa", staged_deployment(LOCAL, BRINGS_ITS_OWN, tmp_path), tmp_path) as url:
         page = browser.new_page()
         auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
@@ -275,7 +289,7 @@ def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(brows
     simple, with_audit = tmp_path / "simple", tmp_path / "audit"
     simple.mkdir()
     with_audit.mkdir()
-    with running_app("pipeline-exploration-simple", staged_deployment(PIPELINE, 'position: "jitter"}', simple), simple) as url:
+    with running_app("pipeline-exploration-simple", staged_deployment(PIPELINE, BRINGS_ITS_OWN, simple), simple) as url:
         page = browser.new_page()
         auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
@@ -285,7 +299,7 @@ def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(brows
             expect(page.locator(f"#plot_reshuffle_btn_{PID}")).to_have_count(0)
         finally:
             page.close()
-    with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', with_audit), with_audit) as url:
+    with running_app("qa", staged_deployment(LOCAL, BRINGS_ITS_OWN, with_audit), with_audit) as url:
         page = browser.new_page()
         auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
@@ -301,7 +315,7 @@ def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(brows
 
 
 def test_the_reshuffle_pin_reaches_home_and_the_export_in_audit_mode(browser, tmp_path):
-    with running_app("qa", staged_deployment(LOCAL, 'position: "jitter"}', tmp_path), tmp_path) as url:
+    with running_app("qa", staged_deployment(LOCAL, BRINGS_ITS_OWN, tmp_path), tmp_path) as url:
         page = browser.new_page()
         auto_continue(page)      # W4b: the example-data question is answered "Continue" (example_data_page.py)
         try:
