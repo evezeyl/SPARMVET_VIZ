@@ -95,18 +95,10 @@ def _new_layout():
         ui.h4("New recipe from data files"),
         ui.input_text("new_id", "Recipe id", placeholder="amr_study", width="260px"),
         ui.input_text("new_label", "Name shown in the recipe (optional)", width="320px"),
-        ui.input_file("data_files", "Your data files (tab or comma separated text)", multiple=True, accept=[".tsv", ".csv", ".txt"]),
+        ui.input_file("data_files", "Your data files (tab-separated text, .tsv)", multiple=True, accept=[".tsv"]),
         ui.output_ui("new_recipe_files"),
         ui.input_action_button("cancel_new", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-start")
-
-
-def _read_line(info: TableInfo):
-    """What the read of a file says: the separator it used and the columns it got, and a caution on one column (TL-READ-DELIM-1; the words are `utils.read_note`, PROVISIONAL)."""
-    note = info.note
-    if note is None:
-        return ui.div()
-    return ui.div(note.sentence, class_="spv-bp-note spv-bp-bad" if note.caution else "spv-bp-note")
 
 
 def _add_table_layout():
@@ -114,7 +106,7 @@ def _add_table_layout():
     return ui.div(
         ui.h4("Add a table from a data file"),
         ui.output_ui("add_table_kind_ui"),
-        ui.input_file("add_table_file", "Your data file (tab or comma separated text)", multiple=False, accept=[".tsv", ".csv", ".txt"]),
+        ui.input_file("add_table_file", "Your data file (tab-separated text, .tsv)", multiple=False, accept=[".tsv"]),
         ui.output_ui("add_table_details"),
         ui.input_action_button("add_table_close", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-addtable", id="add_table_box")
@@ -522,7 +514,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                     for c in info.columns]
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-                _read_line(info),
                 ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
                                 width="320px"),
@@ -644,12 +635,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         files = input.add_table_file()
         if up is None or not files:
             return
-        for name in list(up.names):
-            up.remove(name)
         f = files[0]
+        before = list(up.names)
         try:
             with open(f["datapath"], "rb") as handle:
                 up.add(f["name"], handle.read())
+            for name in before:                 # the new file replaces the old one only when it was accepted
+                if name != Path(f["name"]).name:
+                    up.remove(name)
         except (OSError, ScaffoldRefused) as error:
             say(str(error))
         add_rev.set(add_rev.get() + 1)
@@ -707,7 +700,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 for c in info.columns]
         return ui.div(
             ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-            _read_line(info),
             (ui.div("The recipe calls this table 'metadata_schema'.", class_="spv-bp-note") if kind == KIND_METADATA
              else ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px")),
             (ui.div("Additional data takes no part in the completion of the ids: no id column is asked.", class_="spv-bp-note") if kind == KIND_ADDITIONAL
@@ -1278,7 +1270,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
             out.append(ui.div("A field that is deleted is not imported by HOME. A change of a type changes how HOME reads that column.", class_="spv-bp-nodenote"))
-        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv", ".csv", ".txt"]))
+        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv"]))
         return ui.div(*out)
 
     @reactive.effect

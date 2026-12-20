@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from app.shared.file_check import name_refusal
 from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, TableInfo, read_tables, scaffold
 from blueprint_arch.draft_session import DraftSession, DraftStore, SessionRefused
 
@@ -37,6 +38,9 @@ class UploadedFiles:
         name = Path(name).name
         if not name or name.startswith("."):
             raise ScaffoldRefused("A file has no usable name.")
+        wrong_name = name_refusal(name)        # the rule of HOME, by the name: a refused file adds nothing and leaves the chosen files as they are
+        if wrong_name:
+            raise ScaffoldRefused(wrong_name)
         target = self.folder / name
         target.write_bytes(data)
         if name not in self.names:
