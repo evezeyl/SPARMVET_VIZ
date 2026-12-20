@@ -5,6 +5,8 @@ and of the 34 Gallery bundles, where the plot's steps go and what the plot reads
 5.1, 5.5 ii, 11.1). The place names are PLACEHOLDERS (the study's, PROVISIONAL): the real names come later (D-1465). This test checks the file against the recipes
 as they are today; nothing here changes a recipe.
 
+This is a check of the SHAPE (the kind of place and the table each plot reads). That a plot reads the RIGHT place of one table is held by the golden pictures and the equality tests, not here.
+
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_from_s0_mapping.py -q
 """
 import contextlib
