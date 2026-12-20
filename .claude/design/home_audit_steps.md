@@ -424,7 +424,7 @@ HOME test plan items). Checked list, to re-verify before the code starts.
 `ui_reachability_map`, `functionality_dependency_map`, `app_features_capability_matrix`,
 `app_features_scoping_guide`, `export_specification`, `design_t3_export_threading`, `reproducible_export_design`),
 `app/src/help/home.md` (and the help of the audit filters), `app/README.md`, a new page "Before you audit", user guide (`system_transparency`, `audit_pipeline`, `reproducible_plots`,
-`understanding_your_export`), `docs/appendix/FAQ.qmd`, `docs/appendix/data_lifecycle_theater.qmd`,
+`understanding_your_export`), `docs/appendix/FAQ.qmd`, (the page `docs/appendix/data_lifecycle_theater.qmd` is deleted, 2026-12-20),
 `docs/workflows/ui_app_features.qmd`, `docs/user_guide/glossary_and_feedback.qmd` (add data schema, join, table; there is no
 definition of collection or table in the documentation today), `docs/appendix/Standards_yaml.qmd` and
 `docs/foundations/data_contracts_adr.qmd` (`is_primary_key`: today "informational" and "unique identifier"; the

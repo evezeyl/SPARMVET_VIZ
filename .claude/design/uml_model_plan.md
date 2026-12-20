@@ -410,7 +410,7 @@ checked against each other and against the code and the ST22 recipe; corrections
 file name), "audit mode" instead of "audit workspace", "recomputed" instead of "rebuilt", four reach options, value
 filters never early, the mode switch at the left of the group-tabs row (`UI-HOME-EXPLORATION`, `UI-HOME-AUDIT`),
 planned use cases added to `UC-HOME`, ADR numbering fixed (`ADR-098` = what is built, `ADR-099` = the target). The
-`SEQ-AUDIT` diagram keeps its name because `docs/appendix/data_lifecycle_theater.qmd` embeds its picture.
+`SEQ-AUDIT` diagram keeps its name. The page `docs/appendix/data_lifecycle_theater.qmd` that embedded its picture is deleted (2026-12-20), and so is the picture `SEQ-AUDIT_Exploration_and_audit.png`.
 Remember: `audit_uml_model.py` checks tags against the repository only, not whether diagrams agree with each other.
 
 **Pending after Eve confirms section 18 of `home_audit_steps.md` (stage and reach):** redraw `HOME-AUDIT-LINEAGE` and
