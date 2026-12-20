@@ -56,6 +56,7 @@ REQUIRED = {
     "polars_unique": {"keep", "maintain_order"},
     "polars_sort": {"maintain_order"},
     "polars_group_by": {"maintain_order"},
+    "polars_with_columns": {"named_exprs"},   # the code reads it at once: without it the step stopped with a KeyError and no word about the parameter
     "polars_str_splitn": {"n"},
     "polars_join": {"how", "maintain_order"},
     "polars_sample": {"seed"},
@@ -304,7 +305,7 @@ register_action("polars_join", ui_schema=_schema(
     "polars_join", FRAME, _join_target, ("LazyFrame", "join"),
     "Join the table of the step with a second table named by `right_ingredient` (Polars LazyFrame.join); `how` and `maintain_order` are written in the step.",
     "- action: polars_join\n  right_ingredient: metadata_schema\n  'on': [sample_id]\n  how: left\n  maintain_order: left_right",
-    rules=[{"one_of": ["on", "left_on"]}]))(_join_action)
+    rules=[{"one_of": ["on", "left_on"]}, {"exclusive": ["on", "right_on"]}, {"together": ["left_on", "right_on"]}]))(_join_action)
 
 
 def _group_by_schema():

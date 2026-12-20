@@ -215,7 +215,8 @@ def _join_asof_schema() -> dict:
         "The result keeps the rows and the order of the first table; a row without a match gets nulls. A null key never matches and a null in `by` never matches; "
         "a NaN key sorts last and matches a NaN. Without `tolerance` a match can be as far away as the data goes; a negative `tolerance` and an empty `by` are refused.",
         "- action: polars_join_asof\n  right_ingredient: weather\n  'on': sample_date\n  by: [site]\n  strategy: backward\n  tolerance: 2d",
-        rules=[{"one_of": ["on", "left_on"]}, {"exclusive": ["on", "right_on"]}, {"exclusive": ["by", "by_left"]}, {"exclusive": ["by", "by_right"]}])
+        rules=[{"one_of": ["on", "left_on"]}, {"exclusive": ["on", "right_on"]}, {"together": ["left_on", "right_on"]},
+               {"exclusive": ["by", "by_left"]}, {"exclusive": ["by", "by_right"]}, {"together": ["by_left", "by_right"]}])
     return schema
 
 
