@@ -462,9 +462,18 @@ class _Run:
         node = self.original_node(node)
         found = self.original_graph.node(node)
         if found.kind == "T1":
-            return pl.scan_parquet(tier1_path_for(self.original_dir, self.recipe_id, found.name))
+            path = tier1_path_for(self.original_dir, self.recipe_id, found.name)
+            if not path.exists():                                                  # `ensure_original` left it unstored (the recipe's own fault): build it now, it says its own plain error
+                return self.orch.materialize_tier1(self.recipe_id, found.name, path, keys=self.keys_original, on_inputs_changed=told)
+            return pl.scan_parquet(path)
         if found.kind == "T2" and recipe_tiers.place_steps(self.original.raw, found.name):
-            return pl.scan_parquet(tier2_path_for(tier1_path_for(self.original_dir, self.recipe_id, found.table), found.name))
+            t1_path = tier1_path_for(self.original_dir, self.recipe_id, found.table)
+            path = tier2_path_for(t1_path, found.name)
+            if not path.exists():                                                  # same: its own plain error, never a raw "No such file"
+                if not t1_path.exists():
+                    self.orch.materialize_tier1(self.recipe_id, found.table, t1_path, keys=self.keys_original, on_inputs_changed=told)
+                return self.orch.materialize_tier2(self.recipe_id, found.name, t1_path, keys=self.keys_original, on_inputs_changed=told)
+            return pl.scan_parquet(path)
         if found.kind == "T2":
             return self.original_place(self.original_graph.parents(node)[0], told)
         return self.orch.materialize_tier3(self.recipe_id, found.name, self.original_dir, keys=self.keys_original, on_inputs_changed=told)
