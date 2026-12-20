@@ -75,3 +75,35 @@ def test_a_release_that_ships_a_recipe_ships_its_guide():
         own = rg.guide_file_of(src)
         if (ROOT / own).is_file():
             assert copies.get(own.as_posix()) == rg.guide_file_of(copies[src]).as_posix()
+
+
+def test_what_no_hit_means_is_said_in_one_place_with_the_columns_that_tell_the_two_cases_apart(guide, raw):
+    """ResFinder and PlasmidFinder: the status `no hit` has two causes; the marker of the table tells them apart; both facts are in the recipe."""
+    section = guide.split("**What `no hit` means")[1].split("## 3.")[0]
+    tables = raw["data_schemas"]
+    for table, marker in [("ResFinder", "ResFinder_not_in_original_data"), ("PlasmidFinder", "PlasmidFinder_not_in_original_data")]:
+        assert tables[table]["completion"]["marker"] == marker and marker in section
+    steps = "\n".join(s for p in rg.outline_of(raw) for s, _ in p.steps)
+    assert "ResFinder_not_in_original_data" in steps and "PlasmidFinder_not_in_original_data" in steps, "the recipe itself reads the marker"
+    assert "(a)" in section and "(b)" in section and "confirm it with the person who ran the tool" in section
+
+
+def test_the_names_the_guide_gives_to_groups_and_places_are_the_recipes_own(guide, raw):
+    steps = "\n".join(s for p in rg.outline_of(raw) for s, _ in p.steps)
+    for word in ("no country", "no source", "no plasmid hit"):
+        assert word in steps and word in guide, word
+    places = {p.title: p for p in rg.outline_of(raw)}
+    assert "QC Reads Anchor (T1)" in places["QC Reads Horizontal Barplot"].reads
+    assert all("Quast with metadata (T1)" in places[name].reads for name in ("Assembly Quality Dotplot", "Miaou 🐈"))
+    assert places["Phenotype Genome Length Fragmentation"].reads == ("Summary phenotype length fragmentation (T1)",)
+    assert places["Summary phenotype length fragmentation (T1)"].reads == ("Summary (T1)", "Summary quality (T1)")
+    assert places["Summary (T1)"].reads == ("the data file of Summary",) and places["Summary quality (T1)"].reads == ("the data file of Summary quality",), "no metadata: no country, source or year to filter on"
+    for place in ("QC Reads Anchor (T1)", "Quast with metadata (T1)"):
+        assert place in guide.split("### Where to put your own filter")[1]
+
+
+def test_the_two_lists_hold_no_sample_id_and_the_guide_says_so(guide, raw):
+    for table in ("APEC_STEC_virulence_genes", "AMR_phenotype_reference"):
+        assert "sample_id" not in raw["additional_datasets_schemas"][table]["input_fields"]
+    assert "sample_id" in raw["data_schemas"]["ResFinder"]["input_fields"]
+    assert "Every table of samples has the column `sample_id`" in guide and "The two lists" in guide
