@@ -230,3 +230,69 @@ def test_caller_5_the_trial_of_a_column_drop_hands_the_rule_the_plan_of_the_open
     assert _nodes_of(key) == [] and "key of a later join" in key.notes[-1] and key.notes[-1].endswith("Nothing was tried.")
     blind = _trial_of_drop(monkeypatch, world.raw, kept, columns=COLUMNS, shown="T1:A", plans=None)
     assert _nodes_of(blind) == [] and "cannot YET be followed" in blind.notes[-1], "the control: with no plan the same drop is refused"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 6. The export (the check of the copy before the bundle is written)
+# ---------------------------------------------------------------------------------------------------------------------
+
+def exported(world, monkeypatch, column: str, plans_forgotten: bool = False) -> dict:
+    """The real download generator of the export (the harness of `test_export_download_path.py`) run on the invented recipe with the committed drop of `column` at `T1:A`; the bundle's members."""
+    import zipfile
+    import io
+    from app.handlers import export_handlers
+    from app.tests.audit_export_harness import FLAGS, audit_kwargs
+    from app.tests.test_export_download_path import _download_function, _run
+    if plans_forgotten:
+        monkeypatch.setattr(export_handlers, "compose_plan_book", lambda *args, **kwargs: None)
+    world.data_analysis_recipes_dir = world.root / "recipes"
+    view = world.orch.compute_data_analysis_recipe_keys(RECIPE_ID)
+    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, recipe_id=RECIPE_ID, **audit_kwargs(world, [drop(column)])))
+    archive = zipfile.ZipFile(io.BytesIO(yielded[0]))
+    return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}
+
+
+def test_caller_6_the_export_composes_the_plan_for_the_check_of_the_copy_before_the_bundle_is_written(world, monkeypatch):
+    members = exported(world, monkeypatch, "note")
+    assert "EXPORT_NOT_CREATED.txt" not in members and "README.txt" in members, "with the plan the valid drop of `note` is exported"
+    assert "T1_audited.tsv" in "".join(members) or any(n.endswith("_audited.tsv") for n in members), "and the audited file is in the bundle"
+    key = exported(world, monkeypatch, "sample_id")
+    assert list(key) == ["EXPORT_NOT_CREATED.txt"] and "read as a join key" in key["EXPORT_NOT_CREATED.txt"].decode(), "a join key is refused, whatever the plan"
+    blind = exported(world, monkeypatch, "note", plans_forgotten=True)
+    assert list(blind) == ["EXPORT_NOT_CREATED.txt"] and "cannot YET follow" in blind["EXPORT_NOT_CREATED.txt"].decode(), "the control: with no plan the same valid drop makes the export fail"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 7. The update of the metadata (the steps are tried again)
+# ---------------------------------------------------------------------------------------------------------------------
+
+def after_metadata_update(world, tmp_path, monkeypatch, column: str, plans):
+    """The real effect of `define_metadata_update_server` with the real engine of Try (`PlaceTrial`) on the invented recipe; returns the steps in the state afterwards."""
+    from shiny import reactive
+    from types import SimpleNamespace
+    from app.handlers import metadata_update_handlers as handlers
+    from app.modules import metadata_update as mu
+    from utils.id_completion import METADATA_ID
+    effects = {}
+    monkeypatch.setattr(handlers.reactive, "Effect", lambda priority=0: (lambda fn: effects.setdefault(fn.__name__, fn) and fn))
+    monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda *a, **k: None)
+    monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a: None)
+    node = {**drop(column, node_id="m1"), mu.MEASURED_ON: "old-sha", "rows_before": 3, "rows_after": 3}
+    state = reactive.Value({"session_id": "s1", "audit_pipeline": [node], "data_files": {METADATA_ID: {"sha256": "new-sha"}}})
+    manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=lambda *a: None, location_4=tmp_path)
+    handlers.define_metadata_update_server(None, None, None, home_state=state, session_manager=manager, orchestrator=world.orch, tables_dir=world.anchors,
+                                           trial_root=tmp_path / "audit_trial", recipe_id=lambda: RECIPE_ID, recipe_plans=lambda: plans, save_session=lambda s: None,
+                                           notification_log=None, update_report=reactive.Value(None), place_name=lambda p: p)
+    with reactive.isolate():
+        effects["_apply_steps_again_on_new_metadata"]()
+        return state.get()["audit_pipeline"]
+
+
+def test_caller_7_the_metadata_update_hands_the_trial_the_plan_of_the_open_recipe(world, tmp_path, monkeypatch):
+    from app.modules import metadata_update as mu
+    (kept,) = after_metadata_update(world, tmp_path / "one", monkeypatch, "note", world.plans)
+    assert mu.SET_ASIDE not in kept and kept[mu.REMEASURED]["rows_after"] == 3, "with the plan the valid drop is measured again and kept"
+    (key,) = after_metadata_update(world, tmp_path / "two", monkeypatch, "sample_id", world.plans)
+    assert "read as a join key" in key[mu.SET_ASIDE]["reason"], "a join key is set aside, whatever the plan"
+    (blind,) = after_metadata_update(world, tmp_path / "three", monkeypatch, "note", None)
+    assert "cannot YET" in blind[mu.SET_ASIDE]["reason"], "the control: with no plan the same valid drop is set aside"
