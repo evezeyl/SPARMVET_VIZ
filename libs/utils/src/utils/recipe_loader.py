@@ -1,11 +1,11 @@
-"""Reading a recipe file strictly, and `check_recipe_file` (checks T01, T02, T07, T10, T11, F01).
+"""Reading a recipe file strictly, and `check_recipe_file` (checks T01, T02, T07, T10, T11, T13).
 
 `ConfigManager` reads a recipe for the app and tolerates what the format refuses (it removes a fragment's wrapper key,
 repairs an unquoted `on`, keeps the last of a repeated key). This reader refuses them and reports each as a problem
 with its fix, and still returns what it could read so the checker can go on. It keeps nothing silently: the wrapper
 stays in the tree so the checker sees the wrong form.
 
-F01 is the one rule for every include that stands for the content of the key it sits under: a table's field list, a tier
+T13 is the one rule for every include that stands for the content of the key it sits under: a table's field list, a tier
 (`tier1: !include f.yaml`, the file holds the tier's own `data_engine` and `steps`, D-0250) and a whole plot entry
 (`<plot_id>: !include plots/<plot_id>.yaml`, the file holds the entry's own content, D-0237 and D-0252). A file whose root is
 the key it is included under is a wrapper, and is reported with where the line to remove is.
@@ -20,7 +20,7 @@ compares them on every shipped recipe).
 # provides: function:load_recipe, function:check_recipe_file, class:RecipeReadCache
 # consumes: libs/utils/src/utils/strict_yaml.py, libs/utils/src/utils/config_loader.py (project_root_of, include_refusal), libs/utils/src/utils/recipe_check.py
 # consumed_by: libs/utils/tests/test_recipe_loader.py, libs/utils/tests/test_recipe_loader_cache.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# doc: .claude/design/recipe_format_spec.md (sections 5.2, 6.1; checks T01, T02, T07, T10, T11, F01)
+# doc: .claude/design/recipe_format_spec.md (sections 5.2, 6.1; checks T01, T02, T07, T10, T11, T13)
 # @end_deps
 """
 import hashlib
@@ -37,7 +37,7 @@ from utils.strict_yaml import DuplicateKeyError, ShortcutError, _StrictLoader
 
 
 class _IncludedDict(dict):
-    """A mapping that came from an `!include`, kept so a wrapper key can be seen (F01)."""
+    """A mapping that came from an `!include`, kept so a wrapper key can be seen (T13)."""
 
 
 def _problem(code: str, path: str, message: str, fix: str = "") -> Problem:
@@ -45,7 +45,7 @@ def _problem(code: str, path: str, message: str, fix: str = "") -> Problem:
 
 
 def _walk(node: Any, path: str, problems: List[Problem]) -> Any:
-    """Plain copy of the tree; reports F01 (wrapper) and T07 (a boolean key)."""
+    """Plain copy of the tree; reports T13 (wrapper) and T07 (a boolean key)."""
     if isinstance(node, dict):
         plain = {}
         for key, value in node.items():
@@ -56,7 +56,7 @@ def _walk(node: Any, path: str, problems: List[Problem]) -> Any:
                 key = word
                 where = f"{path}.{key}" if path else key
             if isinstance(value, _IncludedDict) and len(value) == 1 and key in value:
-                problems.append(_problem("F01", where, f"the included file starts with {key}, the key it is included under",
+                problems.append(_problem("T13", where, f"the included file starts with {key}, the key it is included under",
                                          f"remove the line '{key}:' and its indentation: the file holds the {key} themselves"))
             plain[key] = _walk(value, where, problems)
         return plain
