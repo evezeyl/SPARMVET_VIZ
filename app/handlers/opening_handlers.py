@@ -26,6 +26,7 @@ import threading
 from app.handlers.recipe_gate_handlers import view_data_status
 from shiny import reactive, render, ui
 
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, fault_line
 from app.modules.recipe_start import recipe_choice
 from utils.table_keys import load_data_analysis_recipe
 from app.shared.build import draw_plot_proof, inputs_changed_during_build_notice
@@ -117,6 +118,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
     into the log of the session the view is on (S9: the log is per session; the session is known only after HOME's provenance sync has run). `recipe_run_version`: server.py's
     value raised when the view runs another session's copy or answers the example-data question (W4b): the opening looks again (a recipe that was waiting opens then)."""
     memory = proven if proven is not None else PROVEN
+    _told_faults: set = set()
 
     @output
     @render.ui
@@ -142,8 +144,12 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         try:
             keys = view_keys()
             loaded = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
-        except Exception:
-            return   # the theater shows the error of reading the recipe or its data; nothing is opened from it
+        except Exception as exc:
+            # the theater shows the error of reading the recipe or its data; nothing is opened from it. Any other fault is told, once per cause (D-0050)
+            if not isinstance(exc, TOLD_BY_THE_TABLE) and (type(exc), str(exc)) not in _told_faults:
+                _told_faults.add((type(exc), str(exc)))
+                notify(fault_line("the recipe was not opened", exc), type="error", duration=12)
+            return
         signature = opening_signature(recipe_id, keys)
         with reactive.isolate():
             if shown_recipe is not None and shown_recipe.get() != recipe_id:   # idempotent guard (section 14, R3)

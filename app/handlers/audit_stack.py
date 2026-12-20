@@ -35,6 +35,7 @@ from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
+from app.modules.reader_fault import reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import effective_place, nodes_reaching_node, place_line, plots_below
@@ -211,6 +212,7 @@ def define_server(input, output, session, *,
     check_audit_steps = lambda steps: open_recipe["check"](steps)      # noqa: E731 (read when asked: HOME fills the handle after this function ran)
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+    _reader_fault = reader_fault_for(session, notification_log, session_processing_issues)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _ghost_save_enabled = (
         bootloader.get_automation_setting("ghost_save", "enabled")
         if bootloader is not None else True
@@ -242,7 +244,8 @@ def define_server(input, output, session, *,
         if open_recipe and open_recipe.get("graph"):
             try:
                 return open_recipe["graph"]()
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack._graph_of_open_recipe", "the cards of the audit steps do not say which plots the place reaches")
                 return None
         raw = active_cfg().raw_config
         if _graph_memo.get("raw") is not raw:
@@ -258,8 +261,8 @@ def define_server(input, output, session, *,
         if open_recipe and open_recipe.get("raw"):
             try:
                 return open_recipe["raw"]()
-            except Exception:
-                pass
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack._raw_of_open_recipe", "the places the audit made are missing in the names of the cards")
         return active_cfg().raw_config
 
     def _active_target_ds() -> str:
@@ -310,7 +313,7 @@ def define_server(input, output, session, *,
         home_mode.get()
         try:
             input.sidebar_nav()
-        except Exception:
+        except Exception:      # a read for the dependency only: nothing here uses its value, and the cards below are drawn either way
             pass
         state = home_state.get()
         # The steps this plot is built from, at any tier: written at its own tier 3 or at a table it is built from (the audit copy runs them all in one order).
@@ -484,7 +487,8 @@ def define_server(input, output, session, *,
             sid = _delete_suffix(node)
             try:
                 clicks = int(getattr(input, f"t3_delete_{sid}")() or 0)
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack._handle_delete", "a click on the bin of an audit step could not be read, so the step was not removed")
                 continue
             prev = _last_delete_clicks.get(sid, 0)
             if clicks > prev:
