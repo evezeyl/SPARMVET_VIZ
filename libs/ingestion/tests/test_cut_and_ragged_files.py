@@ -74,3 +74,20 @@ def test_the_same_refusals_reach_home_through_check_file(tmp_path):
     path.write_bytes(b"a\tb\tc\n1\t2\t3\n4\t5")
     verdict = check_file(path, "data.tsv", {"T": SCHEMA})
     assert verdict.error and "line 3" in verdict.error and "data.tsv" in verdict.error
+
+
+def test_two_blank_last_lines_with_windows_line_ends_are_refused_naming_the_line(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _read(tmp_path, b"a\tb\tc\r\n1\t2\t3\r\n\r\n\r\n")
+    assert "data.tsv" in raised.value.message and "line 3" in raised.value.message and raised.value.tip
+
+
+def test_one_trailing_windows_line_end_is_not_a_row(tmp_path):
+    assert _read(tmp_path, b"a\tb\tc\r\n1\t2\t3\r\n").rows() == [("1", "2", "3")]
+
+
+def test_a_header_followed_by_two_blank_lines_is_refused_naming_the_line(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _read(tmp_path, b"a\tb\tc\n\n\n")
+    assert "line 2" in raised.value.message
+    assert _read(tmp_path, b"a\tb\tc\n").rows() == []              # the header alone stays a valid, empty table

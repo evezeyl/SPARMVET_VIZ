@@ -91,8 +91,6 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* accordion-item edges inside a spv-panel: let the panel handle radius */
 .spv-panel > .accordion > .accordion-item:first-child { border-radius: 8px 8px 0 0 !important; }
 .spv-panel > .accordion > .accordion-item:last-child  { border-radius: 0 0 8px 8px !important; }
-/* Wrangle Studio central card: borderless, full-height, scoped to its ID */
-#central_theater_tabs.card.navset-card-tab { margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
 .audit-node-tier2 { background-color: #eef0fb; border-radius: 4px; padding: 2px 6px; margin-bottom: 2px; font-size: 0.85em; }
 .audit-node-tier3 { background-color: #e6f7f5; border-radius: 4px; padding: 2px 6px; margin-bottom: 2px; font-size: 0.85em; }
 
@@ -166,7 +164,6 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .central-theater .card-header                      { padding: 4px 10px !important; font-size: 0.85rem; font-weight: 600; text-align: center !important; }
 .central-theater .card-header h5,
 .central-theater .card-header h6                   { margin: 0 auto !important; }
-#central_theater_tabs > .card-header .nav-tabs     { border-bottom: none !important; }
 #audit_sidebar .card                               { border-radius: 8px !important; margin-top: 8px !important; }
 #audit_sidebar .card-header                        { padding: 4px 8px !important; font-size: 0.85rem; font-weight: 700; background-color: #ffffff !important; color: #345beb !important; text-align: center !important; }
 
@@ -180,7 +177,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* Group tabs (navset_pill) and plot subtabs (nav-tabs) in theater: all links blue */
 .theater-container-main .nav-pills .nav-link:not(.active) { color: #345beb !important; }
 .theater-container-main .nav-tabs  .nav-link              { color: #345beb !important; }
-#btn_revert_sync, #restore_session, #btn_reset_sync,
+#restore_session, #btn_reset_sync,
 #btn_reset_theater {
     background-color: #345beb !important; border-color: #345beb !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
@@ -188,7 +185,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 }
 /* Export / Add buttons: unified teal #10a395
    Includes filter "+ Add" and session export — same visual weight as bundle exports */
-#btn_export, #export_global, #export_bundle_download,
+#export_global, #export_bundle_download,
 #export_audit_report_download, #btn_download_data_analysis_recipe,
 #export_single_graph, #session_export_active, #filter_add_row {
     background-color: #10a395 !important; border-color: #0d8a7e !important;
@@ -196,7 +193,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     display: flex !important; align-items: center !important; justify-content: center !important;
     border-radius: 6px !important;
 }
-#btn_export:hover, #export_global:hover, #export_bundle_download:hover,
+#export_global:hover, #export_bundle_download:hover,
 #export_audit_report_download:hover, #btn_download_data_analysis_recipe:hover,
 #export_single_graph:hover, #session_export_active:hover, #filter_add_row:hover {
     background-color: #0d8a7e !important; border-color: #0b7569 !important;
@@ -223,24 +220,8 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     border-radius: 6px !important; box-shadow: 0 1px 2px rgba(0,0,0,0.1) !important;
 }
 [id^="session_delete_"]:hover { background-color: #e0a800 !important; border-color: #c79500 !important; }
-/* Blueprint Exchange: upload/import = export category → teal; save = primary action → blue */
-#btn_upload_replace, #btn_upload_append, #btn_import_data_analysis_recipe {
-    background-color: #10a395 !important; border-color: #0d8a7e !important;
-    color: white !important; font-weight: 600 !important; height: 32px !important;
-    display: flex !important; align-items: center !important; justify-content: center !important;
-    border-radius: 6px !important;
-}
-#btn_upload_replace:hover, #btn_upload_append:hover, #btn_import_data_analysis_recipe:hover {
-    background-color: #0d8a7e !important; border-color: #0b7569 !important;
-}
-#btn_save_internal {
-    background-color: #345beb !important; border-color: #2a4bc4 !important;
-    color: white !important; font-weight: 600 !important; height: 32px !important;
-    display: flex !important; align-items: center !important; justify-content: center !important;
-    border-radius: 6px !important;
-}
-/* Test Lab generate + Gallery apply: primary action → canonical blue, standard height */
-#btn_generate_data, #btn_apply_gallery_filters {
+/* Gallery apply: primary action → canonical blue, standard height */
+#btn_apply_gallery_filters {
     background-color: #345beb !important; border-color: #2a4bc4 !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
     display: flex !important; align-items: center !important; justify-content: center !important;
@@ -256,7 +237,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     font-size: 0.85rem !important;
 }
 #gallery_clear_ticks:hover { background-color: #e0a800 !important; border-color: #e0a800 !important; }
-#btn_generate_data:hover, #btn_apply_gallery_filters:hover {
+#btn_apply_gallery_filters:hover {
     background-color: #2a4bc4 !important; border-color: #2344bb !important;
 }
 .btn-primary { font-weight: 700; border-radius: 6px !important; }
@@ -334,8 +315,6 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .table-container { border-top: 1px solid #dee2e6; padding-top: 4px; margin-top: 4px; }
 
 /* ── 9. Wrangle Studio ──────────────────────────────────────────────────── */
-#central_theater_tabs.card.navset-card-tab              { height: calc(100vh - 4px) !important; min-height: calc(100vh - 4px) !important; display: flex; flex-direction: column; }
-#central_theater_tabs.card.navset-card-tab > .card-body { flex: 1 1 auto; overflow-y: auto; padding: 0 !important; }
 /* Blueprint Architect / Wrangle Studio typography — 3-tier scale */
 .wrangle-studio-container h4,
 .wrangle-studio-container h5        { font-size: 0.85rem !important; font-weight: 700 !important; color: #1a1a1a !important; margin-bottom: 4px !important; }
