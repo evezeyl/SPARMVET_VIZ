@@ -185,6 +185,8 @@ class PrepareModel:
     """The state of one run of "Prepare and check files" (see the module text). `scratch_parent`: where the model makes its own folder (None: the system's temporary folder)."""
 
     def __init__(self, scratch_parent: Optional[Path] = None, *, clock: Optional[Callable[[], str]] = None):
+        if scratch_parent is not None:
+            Path(scratch_parent).mkdir(parents=True, exist_ok=True)
         self.scratch = Path(tempfile.mkdtemp(prefix="testlab_", dir=str(scratch_parent) if scratch_parent else None))
         (self.scratch / "in").mkdir()
         self._clock = clock

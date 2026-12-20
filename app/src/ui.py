@@ -1,6 +1,6 @@
 # @deps
 # provides: app_ui (Shiny UI definition, page_fillable layout)
-# consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20)
+# consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20), app/testlab/screen.py (testlab_ui: the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/step_bar.js (the switch of the step bar), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
@@ -84,6 +84,15 @@ def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
     resolved to an <img src> value, else an empty icon. Without this line every browser asks the server for /favicon.ico, which the app does not have (a 404 in the console of every page). The app has no logo of its own:
     the tab shows the icon or the logo of the deployment, or none."""
     return tab_icon_src or logo_src or NO_ICON
+
+
+def _testlab_screen() -> list:
+    """The new TEST_LAB screen (slice TL9a: "Prepare and check files"), mounted once in the page and shown only in the user space TEST_LAB. The earlier tools are not removed
+    (slice TL10): they stay below it, folded (`TestLabStudio.render_ui`). Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
+    if not bootloader.is_enabled("test_lab_enabled"):
+        return []
+    from app.testlab.screen import testlab_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_ui("tl"), class_="theater-container-main")]
 
 
 def _blueprint_screen() -> list:
@@ -215,6 +224,7 @@ app_ui = ui.page_fillable(
                 ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
                 ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                 ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                *_testlab_screen(),
                 ui.output_ui("dynamic_tabs"),
                 *_blueprint_screen(),
                 class_="central-theater p-0 bg-transparent h-100",
@@ -241,6 +251,7 @@ app_ui = ui.page_fillable(
                     ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
                     ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                     ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                    *_testlab_screen(),
                     ui.output_ui("dynamic_tabs"),
                     *_blueprint_screen(),
                     class_="central-theater p-0 bg-transparent h-100"

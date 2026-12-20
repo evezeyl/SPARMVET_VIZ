@@ -88,6 +88,15 @@ class TestLabStudio:
         pass
 
     def render_ui(self):
+        """Central theater: the five tools of the earlier screen, folded under the new screen of TEST_LAB (TL9a; they go in TL10). PROVISIONAL words."""
+        return ui.tags.details(
+            ui.tags.summary("Earlier tools", class_="spv-tl-earlier-summary"),
+            ui.div("The tools of the earlier screen. They stay here until the new screen has taken their place.", class_="spv-tl-note"),
+            self._tools_ui(),
+            class_="spv-tl-earlier",
+        )
+
+    def _tools_ui(self):
         """Central theater: view title banner + five tool panel slots."""
         return ui.div(
             ui.div(

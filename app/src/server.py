@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -266,6 +266,12 @@ def server(input, output, session):
         blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), data_folders=bootloader.allowed_data_folders, edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
                                                  name_check=name_problem, plot_engines=viz_factory, alerts=_blueprint_alert,
                                                  helper=HelperPanel.from_bootloader(bootloader)))      # the Claude helper's tab, None when the deployment does not offer it (BP-S20)
+
+    # The new TEST_LAB screen (slice TL9a, "Prepare and check files"): the earlier tools stay as they are until slice TL10. No element and no handler when `test_lab_enabled` is off.
+    if bootloader.is_enabled("test_lab_enabled"):
+        from app.testlab.screen import testlab_server
+        from app.testlab.settings import TestLabSettings
+        testlab_server("tl", TestLabSettings())
 
     # Gallery: filtering and preview only — static reference browser (rules_ui_dashboard.md §5)
     if bootloader.is_enabled("gallery_enabled"):

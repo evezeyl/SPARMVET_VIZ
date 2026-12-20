@@ -490,7 +490,6 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                                            onclick=_send(ns("write"), "Date.now()")), class_="spv-tl-row"))
         if done is not None:
             text, changes, ids, files = done
-            parts.append(ui.div(ui.HTML(_md(text)), class_="spv-tl-message"))
             rows = "".join(f"<tr><td>{_e(n)}</td><td>{size} bytes</td></tr>" for n, size in files)
             parts.append(ui.HTML(f'<div class="spv-tl-tablewrap"><table class="spv-tl-table"><thead><tr><th>Written file</th><th>Length</th></tr></thead><tbody>{rows}</tbody></table></div>'))
             parts.append(ui.div(ui.span(f"{words._n(changes, 'change')} in the change table, {words._n(ids, 'id')} in the id change table.", class_="spv-tl-note"), class_="spv-tl-row"))

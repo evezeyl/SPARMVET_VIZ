@@ -42,6 +42,7 @@
  *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
  *  42. HOME Exploration: the Tables section of the left panel (D-1397 to D-1400)
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
+ *  45. TEST_LAB screen: "Prepare and check files" and the folded earlier tools (TL9a)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1547,9 +1548,9 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-tl-btn.spv-tl-primary:hover { background: #2a4bc4 !important; }
 .spv-tl-btn.spv-tl-primary:disabled { background: #b0b0b0 !important; border-color: #b0b0b0; color: #ffffff; }
 .spv-tl-btn.spv-tl-danger { height: 32px; color: #000; font-weight: 700; background: #ffc107; border-color: #ffc107; }
-.spv-tl-work { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: 10px; align-items: start; }
-.spv-tl-screen.spv-tl-left-folded .spv-tl-work { grid-template-columns: 0 minmax(0, 1fr) 300px; }
-.spv-tl-screen.spv-tl-right-folded .spv-tl-work { grid-template-columns: 220px minmax(0, 1fr) 0; }
+.spv-tl-work { display: grid; grid-template-columns: 190px minmax(0, 1fr) 260px; gap: 10px; align-items: start; }
+.spv-tl-screen.spv-tl-left-folded .spv-tl-work { grid-template-columns: 0 minmax(0, 1fr) 260px; }
+.spv-tl-screen.spv-tl-right-folded .spv-tl-work { grid-template-columns: 190px minmax(0, 1fr) 0; }
 .spv-tl-screen.spv-tl-left-folded .spv-tl-left > :not(.spv-tl-panelhead),
 .spv-tl-screen.spv-tl-right-folded .spv-tl-right > :not(.spv-tl-panelhead) { display: none; }
 .spv-tl-screen.spv-tl-left-folded .spv-tl-left, .spv-tl-screen.spv-tl-right-folded .spv-tl-right { overflow: hidden; padding: 0; border: 0; }
@@ -1580,3 +1581,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-tl-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; text-align: left; }
 .spv-tl-table td { border: 1px solid #cbd5e1; padding: 2px 6px; }
 .spv-tl-table tbody tr:nth-child(even) { background: #f8fafc; }
+
+/* The earlier tools of TEST_LAB, folded under the new screen (TL9a): the white card of section 9a with a summary like the other folds. */
+.spv-tl-earlier { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 12px; margin-top: 10px; }
+.spv-tl-earlier-summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; }
+.spv-tl-earlier-summary:focus-visible { outline: 2px solid #1a1a1a; }

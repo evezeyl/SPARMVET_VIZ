@@ -18,8 +18,6 @@ from typing import Optional, Sequence
 TITLE = "TEST LAB"
 SUBTITLE = "Prepare files for HOME"          # PROVISIONAL (design 4.1, 3.5)
 ENTRY = "Prepare and check files"
-EARLIER_TOOLS = "Earlier tools"              # PROVISIONAL: the five tools of the old screen, kept until TL10
-EARLIER_TOOLS_NOTE = "The tools of the earlier screen. They stay here until the new screen has taken their place."      # PROVISIONAL
 
 ENCODING_NAMES = {"utf-8": "UTF-8", "windows-1252": "Windows-1252", "latin-1": "Latin-1", "utf-16": "UTF-16"}
 SEPARATOR_NAMES = {"\t": "Tab", ",": "Comma", ";": "Semicolon"}
