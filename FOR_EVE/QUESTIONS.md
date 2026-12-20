@@ -891,6 +891,11 @@ Eve's wish: when the development phase is finished, the goal and the context are
 
 Her additions (2026-12-20): (1) a rule with no recorded purpose is marked "?why": the mark is the honest state, because no rule exists without a purpose; a good way to handle the mark is needed. (2) Clarifying the purposes may itself be a goal of the refactoring. (3) The job is big, so it needs a system that works step by step, is verified by several agents, and uses agents with enough capacity (the second-model check of N3 applies). (4) A workspace has its own goal and its own context, written in the workspace's own definition, not tied to the rules; it may not exist yet. READING, flagged: "workspace" means each user space (HOME, BLUEPRINT, TEST_LAB, GALLERY), whose definition is its design page in `.claude/design/spaces/`.
 
+### 289. The first working TEST_LAB screen: Eve's remarks on the look (2026-12-20; `tmpAI/reports/testlab_first_screen_for_eve.md`)
+
+**289.1 Layout (her suggestion, not yet a decision).** The steps are different tools; it is good that they have an order, because the order helps to choose the order of use, and it is good that one run goes through all the steps. She suggests that the choice of the steps and of the earlier tools (a separate run of one tool) goes into the LEFT panel, which keeps the central screen cleaner, and that the right panel holds the decisions. What is still listed in the right panel (the old tools) is then chosen in the left panel. Open: whether "earlier tools" means the old five tools (retired later by D-1187) or each step run alone (asked of her).
+Questions 1 to 5 of the coordinator's page: Your answer: ______
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
