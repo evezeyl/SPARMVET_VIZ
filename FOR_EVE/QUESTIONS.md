@@ -876,7 +876,7 @@ Eve's idea: find a way to simplify the defensive steps for the user (the checks,
 **N4 Pictures named by a web address in a recipe text or a Gallery note:** Your answer (Eve, 2026-12-20): a. Shown as a link the user can click; nothing is loaded from a web address when a text is opened. This is the same answer as N1.7 point 1 (READING, flagged: the coordinator wrote that N4 has the same answer as that point; she answered N1.7 yes).
 **N5 How a problem report reaches the maintainer:** Your answer (Eve, 2026-12-20): a for reports that must not be public: they go through the private report form of the repository host, and a short file `SECURITY.md` says so. Every other kind of problem stays a public issue. She switches the form on once in the repository settings; the coordinator gives the steps.
 **N6 Filter value for exact decimal columns:** Your answer (Eve, 2026-12-20): a. Yes: a recipe may write the value as text for Decimal columns only; for all other number columns a text stays refused. Her note: needing this may mean the type was chosen wrongly, and it is unlikely to happen; so keep the change small.
-**N7 Dummy data, real files that do not hold the same ids:** Your answer: ______
+**N7 Dummy data, real files that do not hold the same ids:** Your answer (Eve, 2026-12-20): a. The dummy files keep the difference between the real files (as built); gaps between files are what a recipe must be tested with. This reads D-1159 as not meaning "every file gets all ids".
 **N8 Dummy data, fewer ids and more lines in the same run:** Your answer: ______
 
 ### 287. Request: a complete recheck of the documentation when the refactoring is finished (Eve, 2026-12-20; not a question)
