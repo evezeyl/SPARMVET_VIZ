@@ -34,7 +34,7 @@ PLOTS_PER_DIAGRAM = 6      # PROVISIONAL (the builder's): the most plots one dia
 # graph (the lines of text of each node, the tallest rank) and the group is cut into more parts while the estimate is above MAX_HEIGHT_INCHES. PROVISIONAL numbers (D-1117), CALIBRATED
 # 2026-12-09 on diagrams drawn with the release's own Quarto and Chromium: the 7 groups of the demo recipe and the 3-plot group of figshare_integration (the real size of each in the
 # test), 16 single-type stacks (the height of a node by type and lines of text) and the 8 diagrams of the earlier measurement. The estimate of a node and of a rank follows these; HEIGHT_SAFETY
-# lifts it above the measured height of every diagram (the largest ratio measured/estimated was 1.43, the demo's Quality Control group) so a diagram is cut only when it would be too tall, a
+# lifts it above the measured height of every diagram (the largest ratio measured/estimated was 1.43, the demo's Quality Control group, in 2026-12-09; measured again 2026-12-20 on the diagrams of the export as it is now: 0.95, never above 1) so a diagram is cut only when it would be too tall, a
 # little early at most. The cut can still be wrong for a recipe with labels or shapes unlike these: the smoke test checks the real size in the PDF and the Word file (`current_limits.md`).
 MAX_HEIGHT_INCHES = 8.0
 NODE_HEIGHT_PX = {"data_source": (30, 265), "wrangling": (-31, 192), "plot_spec": (-31, 192)}      # (fixed, per line of text), image pixels
