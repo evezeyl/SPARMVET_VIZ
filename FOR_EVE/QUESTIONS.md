@@ -812,7 +812,7 @@ Eve's request: a plain-text readme (markdown) belongs to each recipe. It says wh
 
 ### 282. Idea for the refactoring: a map of the concepts made by AI (Eve, 2026-12-20; an idea, not a question)
 
-Eve's idea: have an AI build a common logical map (a map of the concepts) from the requirements only, and maybe from the code as well. The aim is to extract the logical essence as the AI understands it, to help the refactoring. Not decided and not a task yet; the coordinator puts it in the refactoring plan next to the note of 273 (find ways to make the code more structured, more functional and more efficient).
+Eve's idea: have an AI build a common logical map (a map of the concepts) from the requirements only, and maybe from the code as well. The aim is to extract the logical essence as the AI understands it, to help the refactoring. Not decided and not a task yet; the coordinator puts it in the refactoring plan next to the note of 273 (find ways to make the code more structured, more functional and more efficient). Added by Eve (2026-12-20): the map should also help to see how to make the code more modular, so the app can be developed in a better way and new features can be added more easily.
 
 ## Counts
 
