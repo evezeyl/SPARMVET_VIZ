@@ -557,7 +557,7 @@ Rules. (1) A place id is an id of the one name space of the recipe: tables, join
 | `from` | R | list of source table ids, at least one; **the first is the base**, the others are joined onto it, so the order changes the rows (D-1454, D-0115). Only source tables (D-0344): a joined table or a named place there is F05; a name written twice is J04; missing: F01; the old `ingredients` is F02 |
 | `tier1` | R | the first tier (7.5, DEC50): `data_engine` (optional) and `steps`; the last step of `tier1` is the published columns (`polars_select` or `polars_drop`, DEC23) |
 | `tier2`, `tier3` | o | the named places of the joined table (7.5.2); built whether a plot reads them or not (D-1365) |
-| `labels` | o | mapping `column -> display text` (DEC23); a joined table only (`recipe_spec.yaml`, element `join`): on a schema or a named place it is refused (S01, J07) |
+| `labels` | o | mapping `column -> display text` (DEC23). DEC23 puts it "on the collection", which includes a schema plotted directly; as built only a joined table accepts it (`recipe_spec.yaml`, element `join`): on a schema the check refuses it (S01) and on a named place too (J07; the study proposes it there, `from_keyword_2026-12/DESIGN.md` section 4, PROPOSAL). Built differs, not decided here (section 21) |
 
 `output_fields`, `final_contract` or `info` on a join are refused (the message names `polars_select`, `labels` and `description`), and so is the container `steps` (removed 2026-11-17: write `tier1`, `tier2` and `tier3` directly in the join). Each `right_ingredient` (the join step's own key, kept) is one of the tables of the join's `from:` (J05); `on`, or `left_on` with `right_on`, names the key (not both). The orchestrator's silent fallbacks go: an unknown collection falls back to the first join (`orchestrator.py:198-206`) and a join without tables uses all schemas (`orchestrator.py:224`; line numbers of 2026-11-13, not re-read).
 
@@ -1148,6 +1148,7 @@ One point is still open (O10, for the data owner). O13 ("form 3", derived tables
 **Contradictions between this page and the code, found 2026-12-20** (reported, not decided):
 
 - The code F01 has two meanings: the loader uses it for a fragment wrapper (`libs/utils/src/utils/recipe_loader.py:59`), the checker for a place with no `from:` (`recipe_check.py:760, 774, 1163, 1550`). This catalogue says ids are permanent and one row is one test (section 11).
+- `labels` on a schema plotted directly: DEC23 (D-0034) allows it on the collection; `recipe_spec.yaml` (element `schema`) has no `labels`, so the check refuses it (S01; run 2026-12-20 on a scratch recipe). 7.6.
 - `recipe_spec.yaml` lines 3-4 still say that changing a key changes `format_version`; D-1525 says the sentence is wrong (the format stays 1), and lines 13-16 of the same file say the contradiction is reported, not decided. This page follows D-1525.
 
 ## 22. Sources consolidated
