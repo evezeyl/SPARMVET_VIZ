@@ -38,8 +38,8 @@ class IdTransformation:
     metadata: dict = field(default_factory=dict)
 
     def to_yaml(self) -> str:
-        import yaml
-        return yaml.dump({
+        from utils.strict_yaml import dump_plain
+        return dump_plain({
             "ref_column": self.ref_column,
             "target_column": self.target_column,
             "steps": self.steps,
@@ -48,8 +48,8 @@ class IdTransformation:
 
     @classmethod
     def from_yaml(cls, text: str) -> "IdTransformation":
-        import yaml
-        data = yaml.safe_load(text)
+        from utils.strict_yaml import load_no_shortcuts
+        data = load_no_shortcuts(text)
         return cls(
             ref_column=data["ref_column"],
             target_column=data["target_column"],

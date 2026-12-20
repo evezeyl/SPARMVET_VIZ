@@ -18,20 +18,20 @@ form this module does not place, is refused whole with the reason, and nothing i
 the mapping names. A second run finds nothing to do.
 
 # @deps
-# provides: function:migrate_recipe, function:write_outcome, function:write_run, function:finish_pending, function:text_by_bytes, class:Outcome
+# provides: function:migrate_recipe, function:write_outcome, function:write_run, function:finish_pending, class:Outcome
 # consumes: libs/utils/src/utils/recipe_migration.py (_content_end)
 # consumed_by: assets/scripts/migrate_from_keyword.py, libs/utils/tests/test_from_migration.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (11.4, 11.5)
 # @end_deps
 """
 import bisect
-import codecs
 import copy
 import errno
 import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 from dataclasses import dataclass, field
@@ -41,6 +41,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 
 from utils.recipe_migration import _content_end
+from utils.strict_yaml import dump_plain
+from utils.text_encoding import text_by_bytes
 
 SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")
 TIER_KEYS = {"steps", "data_engine"}
@@ -714,7 +716,7 @@ class Migration:
                     merged[k] = v
             if la is not None:
                 first, last = doc.pair_lines(*la)
-                body = yaml.safe_dump(merged, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip("\n").split("\n")
+                body = dump_plain(merged, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip("\n").split("\n")
                 doc.replace_lines(first, last, [f"{indent}labels:"] + [f"{indent}  {line}" for line in body])
             else:
                 raise NotPlaced(f"{b_id} writes labels and {a_id} none: merge them by hand")
@@ -1256,6 +1258,7 @@ TEMP_SUFFIX = ".from-migration.tmp"
 PENDING_SUFFIX = ".from-migration.pending"
 BACKUP_SUFFIX = ".before-from"
 MANIFEST_VERSION = 3
+OLD_MANIFEST_VERSIONS = (2,)                                           # written by an earlier version of this script: not finished by this one (N-4)
 
 
 def pending_file(recipe: Path) -> Path:
@@ -1439,6 +1442,32 @@ def write_run(items, backup: bool = True, meta: Optional[dict] = None, named: Op
     return finish_pending(holder)
 
 
+def old_manifest_step(manifest: Path, plan: dict) -> Optional[str]:
+    """The one line for a manifest of an EARLIER version of this script (N-4): what it is, and the exact step that puts the files back, or None when `plan` is not
+    such a manifest. Only a file that holds the new text and has a complete copy of its original beside it is put back by a command; when any file is anything
+    else (changed since, or new with no good copy) the line says to look by hand and names it, because a command would lose or overwrite something."""
+    targets = plan.get("targets")
+    if plan.get("version") not in OLD_MANIFEST_VERSIONS or not isinstance(targets, list) or not targets or not all(
+            isinstance(t, dict) and {"path", "original_sha256", "new_sha256", "backup"} <= set(t) for t in targets):
+        return None
+    back, by_hand = [], []
+    for target in targets:
+        path, copy = Path(str(target["path"])), (Path(str(target["backup"])) if target["backup"] else None)
+        now = sha_of(path)
+        if now == target["original_sha256"]:
+            continue                                                  # still the original: nothing to put back
+        if now == target["new_sha256"] and copy is not None and not is_link_or_not_file(copy) and sha_of(copy) == target["original_sha256"]:
+            back.append(f"cp -p {shlex.quote(str(copy))} {shlex.quote(str(path))}")
+        else:
+            by_hand.append(path.name)
+    head = (f"{manifest.name} was made by an earlier version of this script and this version cannot finish it: nothing was written.")
+    if by_hand:
+        return (f"{head} Look by hand at {', '.join(by_hand)} (changed since, or new with no good {BACKUP_SUFFIX} copy beside it), put every file back from its "
+                f"{BACKUP_SUFFIX} copy, then delete {manifest.name} and every file ending in {TEMP_SUFFIX}, and run again")
+    return (f"{head} To put your files back as they were, type: " + " && ".join(back + [f"rm {shlex.quote(str(manifest))}"])
+            + "  and then run your command again")
+
+
 def read_manifest(recipe: Path) -> Tuple[Optional[dict], Optional[str]]:
     """(the manifest of an interrupted write, None) or (None, one plain line why it cannot be used)."""
     manifest = pending_file(recipe)
@@ -1446,6 +1475,9 @@ def read_manifest(recipe: Path) -> Tuple[Optional[dict], Optional[str]]:
         plan = json.loads(manifest.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError):
         plan = None
+    old = old_manifest_step(manifest, plan) if isinstance(plan, dict) else None
+    if old:
+        return None, old
     keys = {"path", "original_sha256", "new_sha256", "new_text", "backup"}
     if not isinstance(plan, dict) or plan.get("version") != MANIFEST_VERSION or not isinstance(plan.get("targets"), list) or not isinstance(
             plan.get("recipes"), list) or not all(
@@ -1520,22 +1552,6 @@ def finish_pending(recipe: Path) -> List[Path]:
 # -- the files a recipe includes (for the check of a file that two recipes include) -----------------------------------------------------------------------------
 
 INCLUDE_RE = re.compile(r"""!include\s+(?:'([^']*)'|"([^"]*)"|([^\s#,\]}]+))""")
-
-
-def text_by_bytes(raw: bytes) -> str:
-    """The text of a file read BY BYTES, for a search: a byte order mark (UTF-8 or UTF-16) is taken off, and bytes that are not UTF-8 are read as Latin-1 (that
-    never fails), so that a file saved in another encoding is still searched and never hidden. Not for editing: a file that is edited must be UTF-8."""
-    if raw.startswith(codecs.BOM_UTF8):
-        raw = raw[len(codecs.BOM_UTF8):]
-    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        try:
-            return raw.decode("utf-16")
-        except UnicodeDecodeError:
-            pass
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("latin-1")
 
 
 def included_files(recipe: Path) -> set:

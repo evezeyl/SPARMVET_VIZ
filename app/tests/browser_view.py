@@ -74,7 +74,7 @@ def in_audit_mode(page: Page) -> bool:
 
 def set_view(page: Page, view: str) -> None:
     """The data choice "Table to view" of Exploration. In Audit mode the choice is hidden (slice 3a, D-0652): the table shown is the one chosen in "Path of the data" and shown with the
-    button Show (`show_place`); with nothing shown it is the Result data (T3) of the plot of the tab Exploration had, so `set_view(page, "T3")` is true already; any other view is asked of
+    button Show (`show_place`); with nothing shown it is the table the plot reads of the tab Exploration had, so `set_view(page, "T3")` is true already; any other view is asked of
     `show_place`. There are no plot tabs in Audit mode (slice 3b): when a TABLE is shown, `set_view(page, "T3")` fails and says to name the plot with `show_plot` (the helper never picks
     a plot for the test)."""
     if in_audit_mode(page):
@@ -299,7 +299,7 @@ def add_condition_step(page: Page, column: str, op: str, value, reason: str, exp
 
 
 def drop_columns(page: Page, columns: list, reason: str, expected_places: int | None = None) -> None:
-    """The whole way, for a column drop: deselect the columns in the column chooser of the Result data (T3) shown, Try (kind Drop columns), reason, Confirm and add at each place."""
+    """The whole way, for a column drop: deselect the columns in the column chooser of the table shown, Try (kind Drop columns), reason, Confirm and add at each place."""
     for column in columns:
         page.evaluate("(c) => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(c); }", column)
     wait_shiny(page)

@@ -232,9 +232,17 @@ def test_a_later_formula_or_select_that_needs_the_dropped_column_ends_as_a_plain
     for later, shown in (({"action": "polars_with_columns", "named_exprs": {"z": "pl.col('a') + pl.col('b')"}}, '"a"'),
                          ({"action": "polars_select", "exprs": ["sample_id", "a"]}, '"a"')):
         w = world(tmp_path / later["action"], {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [later]}, "B": {}}, {}, {"P": plot("T")})
-        assert not w.facts("T1:T", "a").refused
-        error = run_error(w, w.copy_with("T1:T", step_drop("a")))
-        assert_plain(error, shown) and "tier 2 of the table 'T'" in str(error) and later["action"] in str(error)
+        if later["action"] == "polars_select":
+            with pytest.raises(AuditCopyError, match="A column that a later step or a plot reads cannot be dropped through the audit") as refused:
+                w.copy_with("T1:T", step_drop("a"))        # the decided rule (D-0782 b, D-0927): a step that names the column makes the gate refuse the drop
+            assert later["action"] in str(refused.value)
+        else:
+            w.copy_with("T1:T", step_drop("a"))            # a formula that reads it inside an expression text is not read by the gate: the run is the net
+        error = run_error(w, w.hand_made_audit("T1:T", step_drop("a")))      # a hand-made copy past the gate: the run itself refuses or ends as a plain error
+        if later["action"] == "polars_select":
+            assert "A column that a later step or a plot reads cannot be dropped through the audit" in str(error) and "\n" not in str(error)
+        else:
+            assert_plain(error, shown) and "tier 2 of the table 'T'" in str(error) and later["action"] in str(error)
 
 
 def join_world(tmp_path, left_steps, key="k"):
@@ -625,7 +633,7 @@ def test_every_way_out_of_every_refusal_of_the_demo_recipe_is_written_and_built_
 
 # ------------------------------------------------------------------------------------------------------------------- a plot broken by an audit step upstream (review 2, finding F1)
 
-SELECT_C = {"action": "polars_select", "exprs": ["sample_id", "c"]}
+SELECT_C = {"action": "polars_with_columns", "named_exprs": {"c2": "pl.col('c')"}}      # a formula: the gate does not read inside an expression text, so the drop can be written (D-0782 b, D-0927)
 
 
 def assert_one_line_without_plan(text: str):
@@ -633,7 +641,7 @@ def assert_one_line_without_plan(text: str):
 
 
 def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_names_the_step_the_place_the_plot_and_the_column(tmp_path):
-    """The plot Q has its own tier 3 step that selects `c`; an audit step at T2:T_t2 drops `c`. The plot's table then fails when it is collected. The run says which audit step caused it, in
+    """The plot Q has its own tier 3 step that reads `c` in a formula; an audit step at T2:T_t2 drops `c`. The plot's table then fails when it is collected. The run says which audit step caused it, in
     one line, as it does for a table (before this round the plot passed only its own place, so the step was not found and the engine's text, with its plan, was raised).
     MUTATION RF1 (the plot passes only [T3:Q] again) fails here."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {}, {"Q": plot("T", tier3=[SELECT_C])})
@@ -646,15 +654,22 @@ def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_
 
 
 def test_a_plot_that_fails_on_its_own_step_names_the_plot_and_that_step_and_blames_no_audit_step(tmp_path):
-    """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1:T) changes the plot's key so the plot is built. The failure is the author's:
-    the message names the place the plot reads (its named T3) and the step, in one line without the plan, and no audit step."""
+    """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1:T) changes the plot's key. The failure is the author's, and no audit step is at
+    or below the faulty place: the run is not refused (FROM-EXPORT-FIX, the rule of HOME and the export), the plot is left out, and when the plot is asked for, its error names the plot's own
+    place and step, and no audit step."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {},
               {"Q": plot("T", tier3=[{"action": "polars_select", "exprs": ["sample_id", "nope"]}])})
-    error = run_error(w, w.copy_with("T1:T", {"action": "modif_filter", "column": "a", "op": "ne", "value": "zz", "na": "keep"}))
-    text = str(error)
+    result = w.run(w.copy_with("T1:T", {"action": "modif_filter", "column": "a", "op": "ne", "value": "zz", "na": "keep"}))
+    assert not result.plots["Q"].affected, "a plot that cannot be drawn is not one an audit step reached"
+    with pytest.raises(Exception) as raised:
+        result.plot_table("Q")
+    text = str(raised.value)
     assert "'Q_t3'" in text and "polars_select" in text and '"nope"' in text, text
-    assert "audit_1a2b3c4d" not in text and "audit step" not in text and error.step_id is None, text
-    assert_one_line_without_plan(text)
+    assert "audit_1a2b3c4d" not in text and "audit step" not in text, text      
+    from app.modules.plot_error_figure import plot_error_line
+    line = plot_error_line(w.original.raw, "Q", raised.value)                    # what the data preview and the figure show: ONE plain line, the engine's sentence without its plan
+    assert '"nope"' in line, line
+    assert_one_line_without_plan(line)
 
 
 def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_plan(tmp_path):
@@ -665,5 +680,6 @@ def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_pla
     with pytest.raises(AuditCopyError) as raised:
         add_step(audit, "T1:T", step_drop("b"), "because", plans=w.plans)
     text = str(raised.value)
-    assert text.startswith("The app cannot YET follow") and '"nope"' in text
+    assert text.startswith("The recipe is at fault, not an audit step: the place T3:Q_t3 cannot be built") and '"nope"' in text, "the engine's own failure is the recipe's fault, said as the export says it"
+    assert "The drop of the column 'b' at T1:T cannot be judged because T3:Q_t3 cannot be built" in text
     assert_one_line_without_plan(text)

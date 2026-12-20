@@ -13,11 +13,13 @@
 //     data-text-lost, data-timeout-ms. The texts live only in Python (EXPORT_READY_TEXTS).
 //   - the page sends the input "export_client_ping" (event priority) at each change, also at a change the server made
 //     (Shiny's "shiny:inputchanged" event), and at each change of the recipe selector, so the button is grey from the switch.
-//   - the server tells the page which session is shown with the custom message "export_session": {key, values?}. With values
+//   - the server tells the page which session is shown with the custom message "export_session": {key, recipe, values?}. `recipe` is the recipe the key belongs to. With values
 //     (the session changed) the page puts them in the panel itself, in the same step in which it takes the key, so the key
 //     and the values it shows never part. The page keeps this key (pageKey).
 //   - the page reports each change the USER makes with the input "export_field_change": {key: pageKey, field, value, n}. The
-//     server remembers it under that key, never under the key that is current when the report arrives.
+//     server remembers it under that key, never under the key that is current when the report arrives. A change made while
+//     the page has no session of the recipe in the selector (from a switch until the new session is announced, the whole
+//     opening of the recipe) belongs to neither session it knows: it is held and reported to none (`held` below).
 //   - the server answers a ping with the custom message "export_ready_echo": {ping, key, values: {field id: value it holds}}.
 //     The button opens only when the key of the echo is pageKey, the values equal the screen (the recipe selector included) and,
 //     after the user or the server has switched the recipe selector to a recipe, the key is not empty (see onEcho).
@@ -33,6 +35,9 @@
   var readyHtml = null;     // what the button shows when it is ready (its own text, set by the server)
   var observer = null;
   var pageKey = "";         // the session key the server last told this page (empty until it has told one)
+  var pageRecipe = null;    // the recipe pageKey belongs to, as the server said it (null until it has said one)
+  var held = {};            // field id -> the value the user chose while no session of the chosen recipe was shown (reported to none yet)
+  var known = {};           // field id -> the value last reported by this page or put in the panel by the server
   var changeCount = 0;
   var awaitingSession = false;   // the recipe selector was switched to a recipe and the session of that recipe has not been announced yet
 
@@ -112,7 +117,12 @@
     if (!pending) return;
     awaitingSession = false;   // no session came for the recipe (no data yet, the recipe cannot be used): a press must reach the server, which says why
     lastSeen = {};   // the server's values are not known any more
+    held = {};       // the notice below tells the user to check the fields
     settle();
+    showLost();
+  }
+
+  function showLost() {
     var text = attr("data-text-lost", "");
     if (text && window.Shiny && window.Shiny.notifications) {
       window.Shiny.notifications.show({ html: text, type: "warning", duration: 15000 });
@@ -149,12 +159,40 @@
   var lastSeen = {};
   var applying = false;     // the page is putting the server's values in the panel: those are not the user's changes
 
+  // True when the page shows a session, and it is one of the recipe in the selector. After a switch of the selector pageKey is the session that was LEFT until the server announces the
+  // new one, which takes as long as the opening of the recipe: a choice made then was stored for the session left, silently (EXPORT-CHOICE-LEFT-SESSION-1).
+  function sessionIsOfTheChosenRecipe() {
+    if (!pageKey) return false;
+    var field = attr("data-recipe-field", "");
+    if (!field || !document.getElementById(field)) return true;      // no selector on the page: the key is the answer
+    var chosen = screenValue(field);
+    if (!chosen) return false;      // the empty choice: no session belongs to it, whichever key the page still holds
+    return pageRecipe === null || pageRecipe === chosen;      // a server that names no recipe: the key is the answer
+  }
+
+  // The session of the chosen recipe is confirmed. A held choice that is still on the screen is remembered for it; one the session's own value has replaced is told to the user (D-0050).
+  function releaseHeld() {
+    if (!sessionIsOfTheChosenRecipe()) return;
+    var ids = Object.keys(held), replaced = false;
+    ids.forEach(function (id) { if (same(held[id], screenValue(id))) reportChange(id); else if (document.getElementById(id)) replaced = true; });
+    held = {};
+    if (replaced) showLost();
+  }
+
   // A value the user typed is also reported to the server with the key of the session this page was showing at that moment.
   // An empty number box is not a choice (the user is retyping it).
   function reportChange(id) {
     if (rememberFields().indexOf(id) < 0 || !window.Shiny || !window.Shiny.setInputValue) return;
     var value = screenValue(id);
     if (value === undefined || value === null || (typeof value === "number" && isNaN(value))) return;
+    if (!sessionIsOfTheChosenRecipe()) {
+      // a number box typed in BEFORE the switch fires "change" when it loses focus, which the cover of the opening causes: an old value, not a choice
+      // the user's LAST choice is the one held: a value back at the one the page already knew replaces a choice held before, and is no choice when nothing was held
+      if (!same(known[id], value) || Object.prototype.hasOwnProperty.call(held, id)) held[id] = value;
+      return;
+    }
+    delete held[id];
+    known[id] = value;
     changeCount += 1;
     window.Shiny.setInputValue("export_field_change", { key: pageKey, field: id, value: value, n: changeCount }, { priority: "event" });
   }
@@ -207,6 +245,7 @@
     try {
       Object.keys(values).forEach(function (id) {
         var el = document.getElementById(id);
+        known[id] = values[id];
         var binding = el && window.jQuery ? window.jQuery(el).data("shiny-input-binding") : null;
         if (!binding || !binding.receiveMessage || same(screenValue(id), values[id])) return;
         binding.receiveMessage(el, { value: values[id] });
@@ -218,6 +257,7 @@
 
   function onSession(message) {
     pageKey = (message && message.key) || "";
+    pageRecipe = (message && message.recipe) || null;
     var present = !!(panel() && button());
     if (message && message.values && present) applyValues(message.values);
     lastSeen = {};
@@ -227,7 +267,7 @@
 
   function onEcho(message) {
     if (!pending) return;
-    var held = (message && message.values) || {};
+    var onServer = (message && message.values) || {};
     // the server must have seen the last ping: every input message sent before it was applied (the websocket is ordered)
     if (!message || typeof message.ping !== "number" || message.ping < pingCount) return;
     // the server must be showing the session the page was told about last: another key means a newer message is on its way
@@ -245,16 +285,17 @@
     for (var i = 0; i < list.length; i++) {
       var id = list[i];
       if (!document.getElementById(id)) continue;      // a field that is not on this page (for example Scope)
-      if (!Object.prototype.hasOwnProperty.call(held, id)) return;
-      if (!same(held[id], screenValue(id))) return;    // the server holds an older value; a newer echo will come
+      if (!Object.prototype.hasOwnProperty.call(onServer, id)) return;
+      if (!same(onServer[id], screenValue(id))) return;    // the server holds an older value; a newer echo will come
     }
     // what the server holds is now known: a later event with the same value is not a change
     awaitingSession = false;
     lastSeen = {};
     for (var j = 0; j < list.length; j++) {
-      if (document.getElementById(list[j])) lastSeen[list[j]] = JSON.stringify(held[list[j]] === undefined ? null : held[list[j]]);
+      if (document.getElementById(list[j])) lastSeen[list[j]] = JSON.stringify(onServer[list[j]] === undefined ? null : onServer[list[j]]);
     }
     settle();
+    releaseHeld();
   }
 
   // Tell the server that the handlers exist, so that it sends the session it may have announced before they did (at load).

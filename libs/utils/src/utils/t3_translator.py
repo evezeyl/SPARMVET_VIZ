@@ -4,7 +4,7 @@ Audit node -> recipe-action translator (ADR-097 decision 4, REPRO-TRANSLATOR-1, 
 
 Translates ONE committed audit node of HOME (a row filter, an exclusion by key or a column drop) into the registered wrangling action (or actions) that stand for it. The audit
 copy of the recipe (`utils.audit_copy`, built by `app/modules/audit_places.py`) writes the result as the audit step of the node, at the place of the node (the tier 1 or tier 2
-of a table, the tier 3 of a plot); the saved steps of a session hold the same nodes (the export writes no recipe with them baked in, ADR-108). The three
+of a table, a named T3); the saved steps of a session hold the same nodes (the export writes no recipe with them baked in, ADR-108). The three
 tiers are one mechanism: the former fork of a join per plot (`build_mode2_recipe`, which wrote the steps of a plot into a private copy of its join) is gone, and with it the
 "skipped" plots: a node that cannot be translated raises `UntranslatableNode` where the step is written, so no step is ever left out.
 
@@ -17,11 +17,12 @@ from __future__ import annotations
 
 from utils import action_names
 from utils.filter_values import FilterValueError, read_filter_value
+from utils.filter_words import value_text
 from utils.na_choice import na_of
 
 # @deps
 # provides: function:translate_t3_node, class:UntranslatableNode
-# consumes: libs/utils/src/utils/na_choice.py (stdlib only), libs/utils/src/utils/filter_values.py
+# consumes: libs/utils/src/utils/na_choice.py (stdlib only), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/filter_words.py (value_text)
 # consumed_by: app/modules/audit_places.py (audit_copy_for), libs/utils/tests/test_t3_translator.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md#4D
 # @end_deps
@@ -33,6 +34,18 @@ class UntranslatableNode(Exception):
     Callers must treat this as "the step cannot be written, surface why" - never as a cue to
     approximate and never as a step to leave out. Carries the plain-text reason in its message.
     """
+
+
+def _node_words(node: dict) -> str:
+    """The audit step in plain words for a refusal (never the raw dictionary of the node, with its ids and time stamps): its kind, its column, its operator and value."""
+    params = node.get("params") or {}
+    kind = {"filter_row": "row filter", "exclusion_row": "row exclusion", "drop_column": "column drop"}.get(node.get("node_type"), f"step of kind {node.get('node_type')!r}")
+    parts = [f"column {params['column']!r}"] if params.get("column") else []
+    if "op" in params:
+        parts.append(f"operator {params['op']}")
+    if "value" in params:
+        parts.append("value " + (", ".join(value_text(v) for v in params["value"]) if isinstance(params["value"], (list, tuple)) else value_text(params["value"])))
+    return f"the {kind}" + (f" ({'; '.join(parts)})" if parts else "")
 
 
 # Ops that `modif_filter` represents EXACTLY (libs/transformer/src/transformer/actions/modified.py): the audit dialog and the
@@ -57,7 +70,7 @@ def translate_t3_node(node: dict) -> list[dict]:
         op = params.get("op", "eq")
         value = params.get("value")
         if not column:
-            raise UntranslatableNode(f"{node_type} node has no column: {node!r}")
+            raise UntranslatableNode(f"{node_type} node has no column: {_node_words(node)}")
         # Same auto-promotion viz_factory.render() applies at render time (eq/in -> in,
         # ne/not_in -> not_in, when the stored value is a list) — a committed node can
         # carry op="eq" with a list value and only be promoted at render time, so this
@@ -71,12 +84,12 @@ def translate_t3_node(node: dict) -> list[dict]:
         if op not in _TRANSLATABLE_OPS:
             raise UntranslatableNode(
                 f"op '{op}' has no registered wrangling action — not one of "
-                f"{sorted(_TRANSLATABLE_OPS)} — node: {node!r}"
+                f"{sorted(_TRANSLATABLE_OPS)} — {_node_words(node)}"
             )
         if op in ("in", "not_in"):
             value = value if isinstance(value, list) else [value]
         if op == "between" and not (isinstance(value, (list, tuple)) and len(value) == 2):
-            raise UntranslatableNode(f"op 'between' needs the two bounds [low, high] - node: {node!r}")
+            raise UntranslatableNode(f"op 'between' needs the two bounds [low, high] - {_node_words(node)}")
         # ADR-104 point 7: the value has the type of the column. A step an older panel stored with the value as text is typed
         # here from the dtype it carries; a value that cannot be read is reported, never guessed. No dtype: left as written.
         dtype = params.get("dtype")
@@ -85,13 +98,13 @@ def translate_t3_node(node: dict) -> list[dict]:
                 value = ([read_filter_value(v, dtype) for v in value] if isinstance(value, list)
                          else read_filter_value(value, dtype))
             except FilterValueError as exc:
-                raise UntranslatableNode(f"column {column!r}: {exc} - node: {node!r}") from exc
+                raise UntranslatableNode(f"column {column!r}: {exc} - {_node_words(node)}") from exc
         # `na` is the choice the user made in the HOME dialog (keep or remove the rows with no value). A step
         # written before the choice existed has none and always removed them, so it is exported as "remove".
         try:
             na = na_of(params)
         except ValueError as exc:
-            raise UntranslatableNode(f"{exc} (na of the node) - node: {node!r}") from exc
+            raise UntranslatableNode(f"{exc} (na of the node) - {_node_words(node)}") from exc
         step = {"action": FILTER, "column": column, "op": op, "value": list(value) if op == "between" else value, "na": na}
         if op == "between":
             # the ends the user chose (both or none in the dialog); never lost on the way to the recipe
@@ -101,7 +114,7 @@ def translate_t3_node(node: dict) -> list[dict]:
     if node_type == "drop_column":
         column = params.get("column")
         if not column:
-            raise UntranslatableNode(f"drop_column node has no column: {node!r}")
+            raise UntranslatableNode(f"drop_column node has no column: {_node_words(node)}")
         return [{"action": DROP, "columns": [column]}]
 
-    raise UntranslatableNode(f"node_type {node_type!r} is not translatable: {node!r}")
+    raise UntranslatableNode(f"node_type {node_type!r} is not translatable: {_node_words(node)}")

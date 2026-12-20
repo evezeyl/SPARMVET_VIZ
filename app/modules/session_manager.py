@@ -45,6 +45,7 @@ from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
 from utils import timestamps
 from app.modules import session_register as sr
+from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
@@ -149,7 +150,7 @@ def extract_primary_keys(data_analysis_recipe_raw_config: dict) -> list[str]:
 
 
 def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tuple[list[dict], list[dict]]:
-    """Separate the stored `drop_column` steps that the rule of a key drop refuses AT THEIR PLACE from the rest of the stored audit steps.
+    """Separate the stored `drop_column` steps that the rule of a key drop, or the rule of a later use (a later step or a plot reads the column, D-0782 b), refuses AT THEIR PLACE from the rest of the stored audit steps.
 
     WHY: the audit refuses to drop a column that a join step later reads as a key, by place (D-0358, which modulates D-0297; `utils.key_drop`), but a session saved
     before that rule, or written by hand, can hold such a step, and Restore puts stored steps straight into the view. Every stored step carries its `place`
@@ -166,12 +167,36 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
-        problem = gate.problem(place, [column]) if gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str) else None
+        is_drop = gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str)
+        if is_drop and node.get("for_plot"):
+            # "only this plot": Try judges it at the place the audit writes it at (made for that plot), not at the stored place; the copy does the same, so ITS verdict is the only one
+            # asked (the key rule at the stored place would be stricter than Try and lose a step the user could write)
+            problem = _copy_refusal(node, recipe_raw, plans, whole=True)
+        else:
+            problem = gate.problem(place, [column]) if is_drop else None
+            if is_drop and not problem:
+                problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
             refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem})
         else:
             kept.append(node)
     return kept, refused
+
+
+def _copy_refusal(node: dict, recipe_raw: dict, plans: Any, whole: bool = False) -> str | None:
+    """The sentence of the later-use rule (D-0782 b) for one stored drop, or None. It is asked of the SAME function that writes a step into the audit copy (`audit_places.audit_copy_for`:
+    `add_step`, or `add_step_for_plot` for a step "only for this plot"), so there is no second copy of the rule and a step the copy would refuse is the one told here.
+    PROVISIONAL (the coordinator's choice until Eve answers): a stored drop that the rule refuses is split off like a key drop."""
+    from app.modules.audit_places import audit_copy_for
+    from utils.audit_copy import AuditCopyError
+    try:
+        audit_copy_for(recipe_raw, [node], plans)
+    except AuditCopyError as error:
+        cause = error.__cause__
+        return str(cause) if cause is not None and (whole or "Cannot drop" in str(cause)) else None
+    except Exception:
+        return None      # any other defect of a stored step is the business of the run, as before
+    return None
 
 
 def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
@@ -755,6 +780,7 @@ class SessionManager:
             raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
         replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
         steps = normalise_audit_steps(audit_steps or [])
+        refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
         ts = now_timestamp()
         _overrides = plot_overrides or {}
         audit = sr.current_audit(register)

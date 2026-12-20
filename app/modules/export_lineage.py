@@ -1,6 +1,6 @@
 """
 @deps
-provides: function:lineage_of_recipe, function:lineage_ids_of
+provides: function:lineage_of_recipe, function:lineage_ids_of, lineage_recipe_file
 consumes: libs/utils/src/utils/recipe_structure.py (build_plot_lineage, build_place_lineage, RecipeStructure), libs/utils/src/utils/recipe_graph.py (the recipe graph: the one source of the edges)
 consumed_by: app/handlers/export_handlers.py (lineage/lineage_graph.json and the Data Lineage diagram of the report), app/tests/test_export_lineage_graph.py
 doc: .claude/design/export_specification.md, .claude/knowledge/decision_ledger.md (D-1273: the file keeps its name and shape; D-1425 a plot reads one place)
@@ -21,9 +21,13 @@ and its children as the graph says. The shape of the file does not change (D-127
 """
 from __future__ import annotations
 
-from typing import Dict, List, Sequence, Set, Tuple
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Set, Tuple
+
+import yaml
 
 from utils import recipe_tiers
+from utils.strict_yaml import dump_plain
 from utils.recipe_structure import RecipeStructure, build_place_lineage, build_plot_lineage
 
 
@@ -84,3 +88,13 @@ def lineage_of_recipe(structure: RecipeStructure, recipe_path: str, plot_ids: Se
         if left and right and left != right:
             edges.add((left, right))
     return nodes, edges, per_plot
+
+
+def lineage_recipe_file(recipe_path: str, audit_recipe: dict, scratch: Optional[str]) -> str:
+    """The recipe file the lineage is read from: the recipe the view ran, or, when the audit made a copy (`audit_recipe` is not empty), the copy written into the folder `scratch`
+    (D-1514: a place the audit made is shown in the lineage and exported like a named place). The copy is the resolved recipe, so it holds no `!include`."""
+    if not audit_recipe or not scratch:
+        return recipe_path
+    target = Path(scratch) / Path(recipe_path).name
+    target.write_text(dump_plain(audit_recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return str(target)

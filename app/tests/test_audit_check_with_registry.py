@@ -42,15 +42,15 @@ KEEP_W = {"action": "modif_filter", "column": "w", "op": "ge", "value": 0, "na":
 CATALOGS = checker_catalogs()
 
 
-def recipe() -> dict:
-    """A, B (joined on `sample_id`, J) and a plot on J; A has `v` (Float64), B has `w` (Int64) and `g` (String, not a key)."""
+def recipe(x: str = "sample_id") -> dict:
+    """A, B (joined on `sample_id`, J) and a plot on J that draws the column `x`; A has `v` (Float64), B has `w` (Int64) and `g` (String, not a key)."""
     a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='A')
     b = minimal_schema({"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id", label='B')
     j = minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}])
     # J has a named T2 and a named T3 (each holds one harmless step: a named place is written only with steps, F08); the plot p draws the named T3 and holds no steps (D-1426)
     j["tier2"] = {"J_t2": minimal_named_place("T2", "J", [KEEP_W], "J second")}
     j["tier3"] = {"p_t3": minimal_named_place("T3", "J_t2", [KEEP_W], "Steps of p")}
-    plots = {"p": minimal_plot("p_t3", {"x": "sample_id"}, label="P")}
+    plots = {"p": minimal_plot("p_t3", {"x": x}, label="P")}
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"J": j}, plots=plots)
 
 
@@ -149,7 +149,7 @@ def test_the_copy_refuses_to_drop_a_column_a_later_join_reads_as_a_key_and_chang
 @pytest.mark.parametrize("place", ["T1:J", "T2:J_t2", "T3:p_t3"])
 def test_the_same_key_dropped_after_the_join_that_reads_it_is_allowed(place):
     """D-0358: "we can have aggregations by count in a plot where the key does not matter": after the join, and in a plot's own steps, nothing reads the key as a key."""
-    audit = start_audit(recipe(), AUD)
+    audit = start_audit(recipe(x="g"), AUD)       # the plot draws `g`: a column a plot draws cannot be dropped at all (D-0782 b, D-0927), so the key is dropped from a recipe whose plot does not draw it
     assert add_step(audit, place, KEY_DROP, "why") == f"audit_{AUD}_1" and audit.created == 1
 
 
@@ -195,10 +195,10 @@ def test_a_hand_made_key_drop_is_named_by_the_integrity_check_and_by_the_audit_p
     found = [p for p in check(audit.recipe, "audit") if p.code == "ST08"]
     assert [p.path for p in found] == ["data_schemas.A.tier1.steps[1].columns"] and "is read as a join key by" in found[0].message, "the rule of AU04, now ST08 on the audit step"
     # the same hand-made step at a place after the join is no problem: by place
-    ok = start_audit(recipe(), AUD)
+    ok = start_audit(recipe(x="g"), AUD)
     add_step(ok, "T1:J", {"action": "polars_drop", "columns": ["v"]}, "why")
     audit_steps_of(ok.recipe["joins"]["J"], "tier1")[0]["columns"] = ["sample_id"]
-    assert [e for e in integrity_errors(ok.recipe, recipe()) if "Cannot drop" in e] == []
+    assert [e for e in integrity_errors(ok.recipe, recipe(x="g")) if "Cannot drop" in e] == []
     assert [p for p in check(ok.recipe, "audit") if p.code == "ST08"] == []
 
 

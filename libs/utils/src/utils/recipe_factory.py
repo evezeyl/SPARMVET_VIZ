@@ -28,6 +28,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
 import yaml
 
 from utils.recipe_check import spec
+from utils.strict_yaml import PlainDumper
 
 DEFAULT_GROUP_ID = "main"
 _DEFAULT_SCHEMA_ID = "table"
@@ -50,11 +51,8 @@ class Include:
         return hash(("Include", self.path))
 
 
-class _RecipeDumper(yaml.SafeDumper):
+class _RecipeDumper(PlainDumper):
     """Plain YAML in the order given; the same object used twice is written twice (no `&id001` anchor)."""
-
-    def ignore_aliases(self, data: Any) -> bool:
-        return True
 
 
 _RecipeDumper.add_representer(Include, lambda dumper, data: dumper.represent_scalar("!include", data.path, style=""))

@@ -121,7 +121,7 @@ def check_after(session: Any, change: Change, name_check: Any) -> BuildReport:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(item.after)
         recipe = copy / Path(session.recipe_file).relative_to(source)
-        return CheckService(name_check=name_check).build_check(recipe)
+        return CheckService(name_check=name_check, data_folders=session.data_folders).build_check(recipe)
 
 
 # -- the panel -----------------------------------------------------------------------------------------------------------------------------------------------

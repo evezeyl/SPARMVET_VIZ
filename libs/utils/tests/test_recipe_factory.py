@@ -295,7 +295,7 @@ def test_a_schema_names_no_data_file_and_the_writer_lists_the_files_in_the_examp
     assert schema["source"] == {"type": "local_tsv"} and schema["ui_label"] == "A"
     (tmp_path / "a.tsv").write_text("sample_id\nx\n")
     path = write_recipe(tmp_path / "tiny.yaml", minimal_recipe("tiny", schemas={"A": schema}), data={"A": "a.tsv"})
-    read = read_example_data(tmp_path / "tiny.data.yaml", "tiny", ["A"], base=tmp_path)
+    read = read_example_data(tmp_path / "tiny.data.yaml", "tiny", ["A"], base=tmp_path, allowed=(tmp_path,))
     assert path.name == "tiny.yaml" and read.usable_entries["A"].path == tmp_path / "a.tsv"
     assert not (tmp_path / "other.data.yaml").exists()
     write_recipe(tmp_path / "other.yaml", minimal_recipe("other", schemas={"A": schema}))

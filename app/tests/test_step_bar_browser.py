@@ -99,7 +99,7 @@ def test_the_switch_shows_one_kind_at_a_time_and_try_says_why_it_is_off(ready: P
     expect(page.locator(".spv-stepbar-condition")).to_be_hidden()
     expect(page.locator(".spv-stepbar-drop")).to_be_visible()
     expect(page.locator("#step_try")).to_be_disabled()
-    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)    # the plot's Result data is shown on entering Audit: a drop is possible, nothing deselected yet
+    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)    # the table the plot reads is shown on entering Audit: a drop is possible, nothing deselected yet
     show_place(page, "T1:ResFinder", keep_chosen=False)
     expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=30_000)    # a table at T1 is shown: a drop is offered there too (D-0878); nothing deselected yet
     choose_kind(page, "filter")

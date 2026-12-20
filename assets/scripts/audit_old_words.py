@@ -132,7 +132,8 @@ WORD_ALLOWED_PATHS = {"project": ("libs/connector/", "docs/workflows/connector.q
                                    "assets/scripts/recipe_pictures.py", "app/tests/test_recipe_pictures.py",
                                    "app/tests/test_licence_release.py", "app/tests/test_dependency_register.py",
                                    # the from: migration writes a pending record of its own (a "manifest" of the files it replaces), a meaning that has nothing to do with the old name of the recipe
-                                   "libs/utils/src/utils/from_migration.py", "libs/utils/tests/test_from_migration.py", "app/tests/test_migrate_from_keyword.py")}
+                                   "libs/utils/src/utils/from_migration.py", "libs/utils/tests/test_from_migration.py", "app/tests/test_migrate_from_keyword.py",
+                                   "assets/scripts/migrate_from_keyword.py")}
 
 
 def git_files(include_untracked: bool, include_ignored: bool) -> list[str]:

@@ -18,7 +18,7 @@ You will never delete or corrupt the system's baseline data.
 ### What it is
 Rather than reloading 50,000 rows of an Excel file every time you click a button, SPARMVET implements a **Cache** (specifically called Parquet Caches for Tiers 1 and 2). 
 
-Think of caching like a restaurant prep-kitchen. Instead of chopping an onion specifically every time a customer orders a burger, the onion is chopped once in the morning (Tier 1 Ingestion) and saved in a container. Every burger made later that day (Tier 3 visualizations) just grabs the pre-chopped onion instantly.
+Think of caching like a restaurant prep-kitchen. Instead of chopping an onion specifically every time a customer orders a burger, the onion is chopped once in the morning (Tier 1) and saved in a container. Every burger made later that day (the plots) just grabs the pre-chopped onion instantly.
 
 ### Why you care
 The very first time you upload a dataset, SPARMVET must "chop the onion." It converts your raw, slow data into a highly optimized format.
@@ -27,7 +27,7 @@ The very first time you upload a dataset, SPARMVET must "chop the onion." It con
 
 ## 2. Data analysis recipe Triggers: Why things recalculate
 
-A **Data analysis recipe** dictates the baseline state of your data (Tier 2). It tells the system *how* the data should initially look before you start playing with it in the dashboard.
+A **Data analysis recipe** dictates the baseline state of your data (its tables and named places). It tells the system *how* the data should initially look before you start playing with it in the dashboard.
 
 If you edit your `.yaml` data analysis recipe file and upload it...
 - **Normal Behavior**: The screen dims with an "In Calculation" overlay.
@@ -73,10 +73,10 @@ Two small choices above the plot area say what you look at. The first (the mode,
 |---|---|
 | **Source** | One source table as read from its file, before any step of the data analysis recipe. A second list names the source tables that feed the open plot. |
 | **T1** | The table the open plot reads, after the tier-1 steps of the recipe. |
-| **T2** | The same table after the tier-2 steps. Equal to T1 when the recipe has no tier-2 steps for it. |
-| **T3** | The Result data, the table the plot is drawn from: T2 plus the plot's own tier-3 steps of the recipe. In Audit mode it also carries your audited steps. |
+| **T2: <name>** | A named T2 on the path of the open plot. There is one entry for each; with none, the choice has no T2 entry. |
+| **T3** or **T3: <name>** | `T3` is the table the open plot is drawn from (the place the plot reads). `T3: <name>` is a named T3 on its path. |
 
-Each panel states what it shows and when two tables are identical (for example "T2=T1"). In Audit mode an audit step is written at a place: a table after its tier 1 or its tier 2, or the Result data (T3) of a plot. T1 and T2 then show the audited table where a step changes it; Source is always the file as read.
+Each panel states what it shows and when two tables are identical (for example "T3 = T1" or "T3 = T2: <name>"). With a table picked from the Tables list, a choice that table does not have is shown as its T1 and labelled T1. In Audit mode an audit step is written at a place: the T1 of a table, a named T2 or a named T3. Never a figure. T1 and T2 then show the audited table where a step changes it; Source is always the file as read.
 
 ### Filters adapt to what you are looking at
 
@@ -126,14 +126,14 @@ The **Export** accordion in the left sidebar contains an **Export Bundle** butto
 2. Choose a preset: **Web / Presentation** (SVG, smaller file) or **Publication** (PNG, ≥600 DPI).
 3. Click **📦 Export Bundle** and save the file.
 
-> **Only audited steps are exported:** the filters you apply while exploring (on Source, T1, T2 or T3) are a sandbox to understand your data and are never part of the bundle. What you want in your results, for example removing poor quality data, you add to the audit pipeline with a reason: it is then applied to the exported plot and data and recorded in the report (the section Audit steps) and in `data_analysis_recipes/audit_steps.yaml`. Your results are always traceable.
+> **Only audited steps are exported:** the filters you apply while exploring (on Source, T1, a named T2 or a named T3) are a sandbox to understand your data and are never part of the bundle. What you want in your results, for example removing poor quality data, you add to the audit pipeline with a reason: it is then applied to the exported plot and data and recorded in the report (the section Audit steps) and in `data_analysis_recipes/audit_steps.yaml`. Your results are always traceable.
 
 ### The Audit Stack (advanced app features files only)
 
 If your app features grants sandbox access, a **Pipeline Audit** panel appears on the right side of the screen. It shows:
 
-- **Violet nodes** — the T2 blueprint steps (inherited from the data analysis recipe, read-only reference).
-- **Yellow nodes** — your personal T3 additions (filters, column selections, etc.).
+- **Violet nodes** — the steps of the data analysis recipe at the place (read-only reference).
+- **Yellow nodes** — your audit steps at that place (filters, column drops), each with its reason.
 
 For simpler user deployments, this panel is hidden entirely and the plot area expands to fill the full screen width.
 

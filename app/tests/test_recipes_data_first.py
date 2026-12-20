@@ -50,15 +50,18 @@ def raw_of(path: Path) -> dict:
 
 def starts_from_metadata(raw: dict) -> list:
     """The joined tables whose first ingredient is the metadata table."""
-    return [j for j, spec in (raw.get("joins") or {}).items() if (spec.get("ingredients") or [{}])[0].get("dataset_id") == METADATA]
+    return [j for j, spec in (raw.get("joins") or {}).items() if (spec.get("from") or [None])[0] == METADATA]
 
 
 def inner_joins_with_the_metadata(raw: dict) -> list:
     """(joined table, tier) of every join step that brings the metadata in with `how: inner`."""
     found = []
     for j, spec in (raw.get("joins") or {}).items():
-        for tier in ("tier1", "tier2"):
-            for step in ((spec.get(tier) or {}).get("steps") or []):
+        # tier 1 holds the join steps; a named place (tier 2) is read too, so an inner join written there is found as well
+        lists = [("tier1", (spec.get("tier1") or {}).get("steps") or [])]
+        lists += [("tier2", (place or {}).get("steps") or []) for place in (spec.get("tier2") or {}).values()]
+        for tier, steps in lists:
+            for step in steps:
                 if step.get("action") == "polars_join" and step.get("right_ingredient") == METADATA and step.get("how") == "inner":
                     found.append((j, tier))
     return found
@@ -90,8 +93,8 @@ def test_the_look_up_list_may_still_be_an_inner_join():
 
 def test_the_check_finds_a_joined_table_that_starts_from_the_metadata_again():
     raw = copy.deepcopy(raw_of(PIPELINES / f"{DEMO}.yaml"))
-    ingredients = raw["joins"]["ST22_Anchor"]["ingredients"]
-    ingredients.sort(key=lambda i: i["dataset_id"] != METADATA)
+    tables = raw["joins"]["ST22_Anchor"]["from"]
+    tables.sort(key=lambda name: name != METADATA)
     assert starts_from_metadata(raw) == ["ST22_Anchor"]
 
 
@@ -116,8 +119,10 @@ def test_the_two_qa_tables_made_from_the_metadata_are_data_schemas_on_its_file()
         schema = raw["data_schemas"][name]
         assert listed[name] == meta_path
         assert schema["completion"]["marker"] == f"{name}_not_in_original_data"
-    targets = {p["target_dataset"] for g in raw["analysis_groups"].values() for p in g["plots"].values()}
-    assert {"QA_year_types", "QA_aggregated_no_key"} <= targets
+    targets = {p["from"] for g in raw["analysis_groups"].values() for p in g["plots"].values()}
+    # the plot of QA_aggregated_no_key reads its named T2 `country_year_counts` (a plot reads a place, D-1425)
+    assert {"QA_year_types", "country_year_counts"} <= targets
+    assert raw["data_schemas"]["QA_aggregated_no_key"]["tier2"]["country_year_counts"]["from"] == "QA_aggregated_no_key"
 
 
 def test_the_two_qa_tables_are_what_they_were_with_the_new_marker(tmp_path):
@@ -128,7 +133,7 @@ def test_the_two_qa_tables_are_what_they_were_with_the_new_marker(tmp_path):
     assert year.height == 42 and year["sample_id"].n_unique() == 42 and year["QA_year_types_not_in_original_data"].sum() == 0
     assert year["year_label"].str.contains(r"\.0").sum() == 0
     agg1 = quiet(orchestrator.materialize_tier1, DEMO, "QA_aggregated_no_key", work / "t_agg.parquet", keys=keys).collect()
-    agg2 = quiet(orchestrator.materialize_tier2, DEMO, "QA_aggregated_no_key", work / "t_agg.parquet", keys=keys).collect()
+    agg2 = quiet(orchestrator.materialize_tier2, DEMO, "country_year_counts", work / "t_agg.parquet", keys=keys).collect()
     assert agg1.height == 42 and "sample_id" in agg1.columns
     assert agg2.height == 9 and "sample_id" not in agg2.columns and agg2["n_samples"].sum() == 42
 
@@ -156,18 +161,24 @@ def test_the_entity_id_is_declared_and_each_table_has_its_marker(recipe, tables)
 
 # -- the rewritten joined tables: the same entities and the same rows ----------------------------------
 
-def built(work, recipe, collection, tier=1):
+def built(work, recipe, collection, tier=1, place=None):
+    """Tier 1 of `collection`; with `tier=2` the named T2 `place` of it (D-1452), or tier 1 again when no place is named (a tier with no steps equals the one before)."""
     orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, recipe)
     path = work / f"t_{recipe}_{collection}.parquet"
     t1 = quiet(orchestrator.materialize_tier1, recipe, collection, path, keys=keys).collect()
-    return t1 if tier == 1 else quiet(orchestrator.materialize_tier2, recipe, collection, path, keys=keys).collect()
+    if tier == 1 or place is None:
+        return t1
+    return quiet(orchestrator.materialize_tier2, recipe, place, path, keys=keys).collect()
 
 
-@pytest.mark.parametrize("collection,t1_rows,t2_rows", [("ST22_Anchor", 476, 476), ("QA_AMR_per_sample", 57, 42), ("QA_fanout_exhibit", 1348, 42), ("QA_population_zscore", 42, 42),
-                                                          ("ResFinder_with_metadata", 57, 57), ("PlasmidFinder_with_metadata", 84, 84)])
-def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collection, t1_rows, t2_rows, tmp_path):
-    t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2)
+# the named T2 each table's second level is read from; ResFinder_with_metadata and PlasmidFinder_with_metadata have named places that aggregate for a plot (42 and 34 rows):
+# their second level for this test is tier 1 itself, as it was (no steps of their own), so no place is named
+@pytest.mark.parametrize("collection,place,t1_rows,t2_rows", [("ST22_Anchor", "hits_by_virulence_count", 476, 476), ("QA_AMR_per_sample", "amr_genes_per_sample", 57, 42),
+                                                                ("QA_fanout_exhibit", "joined_rows_per_sample", 1348, 42), ("QA_population_zscore", "n50_with_zscore", 42, 42),
+                                                                ("ResFinder_with_metadata", None, 57, 57), ("PlasmidFinder_with_metadata", None, 84, 84)])
+def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collection, place, t1_rows, t2_rows, tmp_path):
+    t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2, place)
     assert (t1.height, t2.height) == (t1_rows, t2_rows)
     # D-0757, D-0776: the ResFinder table keeps only the best hits (identity above 90, overlap above 80) and one empty line for each of the 12 samples with no hit above
     # threshold, so the tables that start from ResFinder hold all 42 entities again: 26 with a hit, 12 with no hit, 4 added lines.

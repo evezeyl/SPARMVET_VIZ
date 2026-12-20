@@ -98,7 +98,7 @@ def test_a_plot_with_its_own_engine_and_one_with_its_own_theme_are_recorded_as_s
     run = effective_run(tmp_path, monkeypatch, edit)
     plots = run["engines"]["plots"]
     assert plots["q"]["plot_engine"] == "python-plotnine"
-    assert {"component": "theme_bw", "params": {"base_size": 14}, "from": "the plot entry"} in plots["p"]["theme"]["components"]
+    assert {"component": "modif_theme_bw", "params": {"base_size": 14}, "from": "the plot entry"} in plots["p"]["theme"]["components"]
     assert plots["p"]["theme"]["plotnine_default"]["applies"] is False
     assert plots["q"]["theme"]["components"] == [] or all(not is_family(c["component"], "theme") for c in plots["q"]["theme"]["components"])
 
@@ -106,7 +106,7 @@ def test_a_plot_with_its_own_engine_and_one_with_its_own_theme_are_recorded_as_s
 def test_a_plot_with_no_theme_records_the_default_of_plotnine_honestly(tmp_path, monkeypatch):
     run = effective_run(tmp_path, monkeypatch)
     theme = run["engines"]["plots"]["p"]["theme"]
-    assert theme["plotnine_default"] == {"applies": True, "name": "modif_theme_gray"}
+    assert theme["plotnine_default"] == {"applies": True, "name": "theme_gray"}
     assert [c for c in theme["components"] if is_family(c["component"], "theme")] == []
 
 

@@ -35,11 +35,12 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
+# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
 # consumes: app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
+# consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
 # consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
 # consumes: app/shared/notices.py (alert_row, lines_of_space: each user space shows only its own Alerts lines, D-1412; a BLUEPRINT line is a button that opens the place that fixes it, D-1407)
@@ -62,6 +63,7 @@ from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
+from app.shared.safe_markdown import plain_markdown
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
@@ -72,7 +74,7 @@ from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
-from app.modules.plot_error_figure import error_figure, readable_error
+from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, plot_badge, view_badge
 from app.modules.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
@@ -445,6 +447,28 @@ def define_server(input, output, session, *,
         except Exception:
             return None
 
+    def _view_offer():
+        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and T1, an open plot the places on its path and
+        the start choice; (None, "T3") when nothing is shown."""
+        picked = _picked_table()
+        try:
+            graph, raw = _open_graph(), active_cfg().raw_config
+            if picked is not None:
+                return [c.value for c in place_path.table_choices(graph, raw, picked)], place_path.T1
+            plot = _open_plot_id()
+            if plot and graph.has_node(f"P:{plot}"):
+                return [c.value for c in place_path.choices(graph, raw, plot)], place_path.start_choice(graph, plot)
+        except Exception:
+            if picked is not None:
+                return [place_path.SRC, place_path.T1], place_path.T1
+        return None, "T3"
+
+    def _exploration_view() -> str:
+        """The data choice in force in Exploration (`tables_list.exploration_view`): the user's choice, or what the radio shows when what is shown does not offer it. The one value the radio,
+        the rows, the label and the filters read."""
+        offered, fallback = _view_offer()
+        return tables_list.exploration_view(data_view.get(), offered, fallback)
+
     def _resolve_view_spec(p_id: str | None) -> dict | None:
         """The "spec" the data preview reads: the open plot's, or with a table picked a bare `{"from": table}` (the readers of the tables need only that key). Plots never use it
         (a plot is drawn from its own spec, D-0327)."""
@@ -562,7 +586,7 @@ def define_server(input, output, session, *,
             except Exception:
                 lf = None
             return view_identity(shown, recipe_id, _shown_columns(lf))
-        view = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        view = _exploration_view()
         p_id = _open_plot_id()
         spec = _resolve_view_spec(p_id) if view != "SRC" else None
         # D-0505, D-0506, D-1466: the key holds the place the data choice shows, not the plot: two plots that read one place share it
@@ -735,7 +759,7 @@ def define_server(input, output, session, *,
         return _the_trial().trial_place(node) if trial_state.get() is not None else None
 
     def _trial_plot_reader(plot_id: str):
-        """The Result data (T3) of a plot with the step being tried, or None. Depends on `trial_state`."""
+        """The table a plot reads, with the step being tried, or None. Depends on `trial_state`."""
         return _the_trial().trial_plot(plot_id) if trial_state.get() is not None else None
 
     def _trial_reaches(plot_id: str | None) -> bool:
@@ -837,7 +861,7 @@ def define_server(input, output, session, *,
             if shown is not None and shown.tier == "Source":
                 return "SRC"
             return ("T3" if shown.tier == "PS" else shown.tier) if shown is not None and shown.tier in ("T1", "T2", "T3", "PS") else "T3"
-        return tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        return _exploration_view()
 
     # a handle with the one method the filter handlers call on the data choice
     _view_for_handlers = SimpleNamespace(get=_effective_view)
@@ -919,7 +943,7 @@ def define_server(input, output, session, *,
             if lf is None:
                 raise RuntimeError(facts.why_original)
             return lf
-        chosen = tier or tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        chosen = tier or _exploration_view()
         if chosen == "SRC":
             return _read_source_lf(spec)
         table = _spec_table(spec)
@@ -927,7 +951,7 @@ def define_server(input, output, session, *,
             return _resolve_t1_lf(spec)
         plot_id = _plot_id_of(spec)
         if chosen == "T3" and plot_id is not None:
-            # the Result data of a plot: the table of the place its `from:` names (D-1425); audit steps are written at that place (D-1466)
+            # the table a plot reads: the table of the place its `from:` names (D-1425); audit steps are written at that place (D-1466)
             node = f"P:{plot_id}"
         else:
             node = place_path.resolve(_open_graph(), plot_id, table, chosen)
@@ -1051,7 +1075,7 @@ def define_server(input, output, session, *,
             # (T3 of the recipe) with no exploration filter and no audited step on it: preview filters (Apply) change the data
             # TABLE of the view shown and never a plot. In Audit mode the plot is the audited plot: the same table plus the plot's
             # audited steps (Apply-gated); Compare's left pane never carries them (its own handler).
-            # GUARDED by test_filters_change_the_table_not_the_plot.py and test_shiny_smoke.py::TestPreviewFiltersOnReferenceViews.
+            # GUARDED by test_home_view_choices.py::test_an_exploration_filter_changes_the_table_of_the_view_shown_and_never_the_plot (headless, mutation V1) and test_shiny_smoke.py::TestPreviewFiltersOnReferenceViews.
             in_audit_plot = _in_audit()
             # PLOT-TABLE-ORDER-1: the plot gets its data from the same frame as the table of the audited T3 view: the table of the audit
             # copy (`_resolve_active_lf`), in which the audit steps of every tier run in one order (tier 1, tier 2, tier 3; inside a tier the order written).
@@ -1101,7 +1125,7 @@ def define_server(input, output, session, *,
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)
-                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
+                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
 
         return _group_plot_handler
 
@@ -1159,7 +1183,7 @@ def define_server(input, output, session, *,
                                         on_error=_report_cmp_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_cmp_error(e)
-                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
+                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
 
         return _cmp_baseline_handler
 
@@ -1470,7 +1494,7 @@ def define_server(input, output, session, *,
             )
             return ui.div(
                 ui.tags.h5("No data analysis recipes yet", class_="mb-2"),
-                ui.markdown(f"{_why} Open {_hint}"),
+                plain_markdown(f"{_why} Open {_hint}"),
                 *[ui.tags.p(rejected_recipe_text(_name, _rec), class_="small mb-1")
                   for _name, _rec in sorted(_rejected.items())],
                 class_="alert alert-info m-3",
@@ -1541,7 +1565,7 @@ def define_server(input, output, session, *,
             )
 
         except Exception as e:
-            return ui.div(ui.markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
+            return ui.div(plain_markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
         lf_full.collect_schema().names()      # the stored table can be read (a failure here was never the alert above)
         return None
 
@@ -1672,7 +1696,7 @@ def define_server(input, output, session, *,
                         ui.tags.span(
                             ui.output_text("home_data_preview_title", inline=True),
                             ui.output_ui("home_data_preview_badge", inline=True),
-                            title="Preview the Result data (T3) or the table of the selected tier of the open plot",
+                            title="Preview the table shown",
                             class_="me-3",
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
@@ -2047,7 +2071,7 @@ def define_server(input, output, session, *,
         data_choices = {}
         for entry in entries:
             if entry.value == place_path.T3_EQUAL:
-                sub, tip = "the table the plot shows", f"T3: the table the open plot is drawn from. It equals {entry.equals}: the plot's recipe writes no steps of its own after it (a table has no Result data of its own)."
+                sub, tip = "the table the plot shows", f"T3: the table the open plot is drawn from. It equals {entry.equals}: the plot's recipe writes no steps of its own after it."
             else:
                 sub, tip = sub_texts.get(entry.tier, ("", ""))
                 if entry.hover:
@@ -2057,17 +2081,11 @@ def define_server(input, output, session, *,
             # No plot is open yet (the first draw, before the tab is known) or the recipe has no plot: there is no place to choose from. A radio with no entry cannot be drawn (it raises), so
             # the strip says what to do; this output is drawn again when a plot is open or a table is picked. PROVISIONAL words.
             return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
-        start = "T3"
-        try:
-            if not picked and plot and graph.has_node(f"P:{plot}"):
-                start = place_path.start_choice(graph, plot)
-        except Exception:
-            pass
         with reactive.isolate():
-            _cur_data_view = tables_list.exploration_view(data_view.get(), picked is not None)
+            _cur_data_view = _exploration_view()        # the choice in force: what the rows, the label and the filters read
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
-            selected=_cur_data_view if _cur_data_view in data_choices else (start if start in data_choices else None), inline=True)
+            selected=_cur_data_view if _cur_data_view in data_choices else None, inline=True)
         return ui.div(
             ui.div(
                 ui.tags.span("Table to view:", class_="fw-semibold me-3 spv-strip-label"),
@@ -2080,21 +2098,36 @@ def define_server(input, output, session, *,
 
     # Slice B: what the radios and the switch of the header strip say is copied into the reactive values the handlers read
     # (`home_mode`, `data_view`, `source_table`, `_audit_compare`). An input that is not on the page (another workspace is open, or the
-    # strip has no such row) reports nothing and changes nothing. The values are read isolated: this effect follows the inputs only, so a
+    # strip has no such row) reports nothing and changes nothing. The values are read isolated: each effect follows its input only, so a
     # value set from the server (a restored session, a rebuilt strip) is not undone by the older value of an input still on the page.
+    # ONE effect for each control (AUDIT-PANEL-STALL-1): when one effect read the four, a change of any of them copied the OLD value of the others.
+    # After a Restore (the server sets the mode to Audit) the page sent the new "Table to view" radio before the mode: the mode went back to
+    # Exploration and to Audit again, the right panel was closed and opened within one redraw of the page, and its content stayed hidden and empty.
     @reactive.Effect
-    def _track_view_inputs():
+    def _track_mode_input():
         mode = safe_input(input, "home_mode", None)
-        view = safe_input(input, "data_view", None)
-        pick = safe_input(input, "source_table", None)
-        compare = safe_input(input, "audit_compare", None)
         with reactive.isolate():
             if mode in ("exploration", "audit") and (mode == "exploration" or _audit_available()) and home_mode.get() != mode:
                 home_mode.set(mode)
+
+    @reactive.Effect
+    def _track_data_view_input():
+        view = safe_input(input, "data_view", None)
+        with reactive.isolate():
             if (view == "SRC" or place_path.is_choice(view)) and data_view.get() != view:
                 data_view.set(view)
+
+    @reactive.Effect
+    def _track_source_table_input():
+        pick = safe_input(input, "source_table", None)
+        with reactive.isolate():
             if pick and source_table.get() != pick:
                 source_table.set(pick)
+
+    @reactive.Effect
+    def _track_compare_input():
+        compare = safe_input(input, "audit_compare", None)
+        with reactive.isolate():
             if compare is not None and _audit_compare.get() != bool(compare):
                 _audit_compare.set(bool(compare))
 
@@ -2153,9 +2186,8 @@ def define_server(input, output, session, *,
             changed = _shown_recipe["id"] is not None and recipe is not None and recipe != _shown_recipe["id"]
             if recipe is not None:
                 _shown_recipe["id"] = recipe
-            # only the USER's leave of Audit mode forgets: the control goes from "audit" to "exploration". A restore sets `home_mode` and the shown item from the server, and the effect that
-            # copies the control into `home_mode` puts "exploration" back for a moment before the control is updated: reading `home_mode` here took that moment for a leave and wiped the
-            # shown item and the note of the restored session (found by `test_shiny_session_restore.py`)
+            # only the USER's leave of Audit mode forgets: the control goes from "audit" to "exploration". `home_mode` is also set by the server (a restore sets it with the shown item), so it
+            # does not say who changed it; the control does (found by `test_shiny_session_restore.py`)
             left = _shown_recipe["mode"] == "audit" and mode == "exploration"
             if mode is not None:
                 _shown_recipe["mode"] = mode
@@ -2630,7 +2662,7 @@ def define_server(input, output, session, *,
             # no quotation mark in the key: it travels in an HTML attribute (the chooser emits it with itself)
             return "|".join((recipe_part, "audit", repr(_current_view_key()).replace("'", ""), audited.replace("'", "")))
         picked = _picked_table()
-        view = tables_list.exploration_view(data_view.get(), picked is not None)
+        view = _exploration_view()
         try:
             table = _effective_source_table(p_id) if view == "SRC" else (picked or "")
         except Exception:
@@ -2683,7 +2715,7 @@ def define_server(input, output, session, *,
             except Exception:
                 audit_state = None
         else:
-            view_value = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+            view_value = _exploration_view()
             view = "SRC" if view_value == "SRC" else ("T3" if view_value[:3] == "PS:" else view_value[:2]) if view_value[:3] in ("T2:", "T3:", "PS:") else view_value
             node = _place_of_choice(spec, view_value)
             equals, place_text = _badge_words(view_value, node)
@@ -2779,7 +2811,7 @@ def define_server(input, output, session, *,
                 # the source table could not be read or listed: the plain text of the error, in the Alerts panel as well as in the table's place
                 _report_plot_exception(e, "DataOrchestrator", f"read_source(plot_id='{p_id}')")
             return render.DataGrid(
-                pl.DataFrame({"Error": [plot_read_error_text(active_cfg().raw_config, p_id, e) if p_id else str(e)]}),
+                pl.DataFrame({"Error": [plot_error_line(active_cfg().raw_config, p_id, e) if p_id else readable_error(e)]}),
                 filters=False
             )
 
@@ -2801,7 +2833,7 @@ def define_server(input, output, session, *,
             lf = _resolve_active_lf(spec)
             # HOM-41 fix: audited drops remove columns from the T3 table in Audit mode only — every other view is the table as it is. The table
             # of the audit copy already lacks them: the chooser lists the columns of the table it is shown with.
-            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the Result data (T3) of a plot (the bar's kind "Drop columns")
+            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the table a plot reads (the bar's kind "Drop columns")
             audit_t3 = _in_audit() and _effective_shown_place() is not None
             cols = list(lf.collect_schema().names())
             label_text = (
@@ -2946,7 +2978,7 @@ def define_server(input, output, session, *,
         except Exception:
             md_text = f"No help available for **{frame_widths.SPACE_LABELS.get(ws, ws)}**."
         m = ui.modal(
-            ui.markdown(md_text),
+            plain_markdown(md_text),
             title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help",
             easy_close=True,
             footer=ui.modal_button("Close"),

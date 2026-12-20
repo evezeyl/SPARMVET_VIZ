@@ -27,7 +27,7 @@ REFUSED = {
 @dataclass(frozen=True)
 class Case:
     scenario: str
-    kind: str  # t1 | t2 | order | plot_table | plot_data | plot_built | plot_isolated | refused
+    kind: str  # t1 | t2 | place | order | plot_table | plot_data | plot_built | plot_isolated | refused
     name: str
 
     @property
@@ -40,7 +40,10 @@ def all_cases() -> list[Case]:
     for scenario in EQUAL_SCENARIOS:
         for name in scenarios.ALL_TABLES:
             cases.append(Case(scenario, "t1", name))
-            cases.append(Case(scenario, "t2", name))
+            if name in scenarios.NAMED_T2:      # a table with no named T2 has none: its old "T2" comparison was the T1 one again
+                cases.append(Case(scenario, "t2", name))
+        for place in scenarios.PLACES:
+            cases.append(Case(scenario, "place", place))
         for name in sorted(UNSTATED_ORDER):
             cases.append(Case(scenario, "order", name))
         for plot_id in scenarios.PLOTS:
@@ -75,6 +78,12 @@ def check(case: Case) -> None:
         assert isinstance(got, BaseException), (
             f"the hand-written side refuses {case.name} but the engine built it: {got.height} rows")
         return
+    if case.kind == "place":
+        got = engine.places[case.name]
+        if isinstance(got, BaseException):
+            raise AssertionError(f"engine failed on the place {case.name}: {_describe(got)}")
+        assert_frame_equal(got, scenarios.hand_place(case.scenario, case.name))
+        return
     if case.kind in ("t1", "t2", "order"):
         hand = scenarios.hand_table(case.scenario, case.name, 2 if case.kind == "t2" else 1)
         got = (engine.t2 if case.kind == "t2" else engine.t1)[case.name]
@@ -87,7 +96,7 @@ def check(case: Case) -> None:
         return
     plot = engine.plots[case.name]
     if case.kind == "plot_table":
-        # the table the plot reads (its tier 3: the counts of samples) equals the hand-written one
+        # the table the plot reads (the place its `from:` names: the counts of samples) equals the hand-written one
         got = engine.t3[case.name]
         if isinstance(got, BaseException):
             raise AssertionError(f"engine failed on the table of {case.name}: {_describe(got)}")

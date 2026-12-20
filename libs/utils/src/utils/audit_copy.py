@@ -74,8 +74,9 @@ class AuditCopyError(ValueError):
     When the cause is one audit step, the error also carries it as data (`step_id`, `place`, `reason`, `step_words`, `plots`: the id of the step as the user's list holds it, where it is
     written, the reason given for it, the step in a few words, the plots it was sent for), so that a reader (the export's notice) fills in its fields and never says "not named"."""
 
-    def __init__(self, *args, step_id=None, place=None, reason=None, step_words=None, plots=None):
+    def __init__(self, *args, step_id=None, place=None, reason=None, step_words=None, plots=None, recipe_fault_place=None):
         super().__init__(*args)
+        self.recipe_fault_place = recipe_fault_place      # the place that cannot be built when that, and not the step, is the cause (the recipe's fault, `utils.recipe_fault`)
         self.step_id = step_id
         self.place = place
         self.reason = reason
@@ -217,14 +218,18 @@ def _refuse_if_not_allowed(step: Any, recipe: dict, place: str, plans: Optional[
         raise AuditCopyError(f"An audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
     problem = _key_drop(step, recipe, place, plans=plans)
     if problem:
-        raise AuditCopyError(problem)
+        raise AuditCopyError(problem, recipe_fault_place=getattr(problem, "fault_place", None))
 
 
 def _key_drop(step: Any, recipe: dict, place: str, gate: Optional[key_drop.DropGate] = None, plans: Optional[PlanBook] = None) -> Optional[str]:
     """The plain sentence when the step drops a key column AT THIS PLACE (D-0358, D-0297), or a column the app cannot follow to the end (D-0460: red, not written), else None: ONE rule,
     `utils.key_drop`. A caller that asks several times on one recipe passes the same `gate`; `plans` is the engine's plan book of the ORIGINAL recipe (the caller that has the engine gives it; without it the rule reads the names the recipe declares)."""
     if isinstance(step, dict) and step.get("action") == action_names.DROP:
-        return (gate or key_drop.DropGate(recipe, plans)).problem(place, step.get("columns"))
+        gate = gate or key_drop.DropGate(recipe, plans)
+        problem = gate.problem(place, step.get("columns"))
+        # a step for ONE plot is written at a place only that plot reads: the plot draws what is left, so a column it (or a step after the place) reads cannot be dropped there, as it cannot be
+        # dropped for all the plots (D-0782 point b): the same rule, `later_use_problem`, at the place that really holds the step
+        return problem or gate.later_use_problem(place, step.get("columns"))
     return None
 
 
@@ -243,7 +248,8 @@ def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Opti
     from `comment`, the argument, and writes it as the step's `comment`). `comment` is the reason, a text that is not empty. The id is `audit_<audit_id>_<created + 1>`: see the module text for what the number counts.
 
     `plans`: the engine's plan book of the ORIGINAL recipe (`app/modules/plan_composer.py`), for the rule of a key drop (`utils.key_drop`); without it the rule reads only the
-    names the recipe declares: a column behind a step it cannot read is then refused as not followed, and a key behind such a step is named as a key only by the run of the copy, which composes the engine's plan."""
+    names the recipe declares: a column behind a step it cannot read is then refused as not followed, and a key behind such a step is named as a key only by the run of the copy, which composes the engine's plan.
+    A drop of a column that a later step or a plot reads is refused at every place and by every door (D-0782 b: `DropGate.later_use_problem`)."""
     container, key = _target(audit.recipe, place)
     _refuse_if_not_allowed(step, audit.recipe, place, plans)
     given = [k for k in ("id", "comment") if k in step]
@@ -467,6 +473,15 @@ def _made_place_errors(audit_recipe: dict, original_recipe: dict) -> List[str]:
     return errors
 
 
+def integrity_refusal(problems: List[str]) -> str:
+    """The one sentence a caller (HOME's run, the export) raises for the problems of `integrity_errors`: when one of them is a fault of the RECIPE (a place that cannot be built, said by
+    `utils.recipe_fault`), that sentence alone, never under "The audit copy is not the original plus audit steps"; else that sentence and the problems."""
+    fault = next((p for p in problems if isinstance(p, key_drop.FaultSentence)), None)
+    if fault is not None:
+        return str(fault)
+    return "The audit copy is not the original plus audit steps, so it is not run: " + " ".join(problems)
+
+
 def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[PlanBook] = None) -> List[str]:
     """Plain sentences about what makes the copy different from the original other than by audit steps and the places they need; empty when the copy is sound.
 
@@ -506,9 +521,9 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 errors.append(f"The audit {where} is '{step.get('action')}'; an audit step is one of {', '.join(AUDIT_ACTIONS)}.")
             if step.get("action") == action_names.DROP:
                 gate = gate or key_drop.DropGate(audit_recipe, plans)
-            problem = _key_drop(step, audit_recipe, place, gate)
+            problem = _key_drop(step, audit_recipe, place, gate)      # the same rule at every place and for every door (D-0782 b)
             if problem:
-                errors.append(f"The audit {where}: {problem}")
+                errors.append(problem if isinstance(problem, key_drop.FaultSentence) else f"The audit {where}: {problem}")   # a fault of the recipe is said alone, in its one set of words
     for place, container, key, _ in _holders(audit_recipe):
         for step in recipe_tiers.audit_before_own(container, key):
             errors.append(f"The audit step {step.get('id')} of {place} stands before one of the recipe's own steps; an audit step stands after every one of them (D-1294).")

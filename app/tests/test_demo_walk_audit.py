@@ -19,9 +19,9 @@ The walk (each stage is a small function, so that a later slice changes one stag
                   (D-1423: the plot area keeps the plot and says "Plot: AMR Heatmap. Table below: ResFinder ..."; and the Compare switch is absent while the table is shown)
   4 add table     (FLOW-3: the one way) a condition on the table shown (ResFinder, tier 1), a value taken from the data (never a fixed count): Try, look, mark "User verified", reason, "Add to audit
                   pipeline": the card says where it was written, the place is marked in the lineage, the plot built from it is the audited one, the rows are the independent count
-  5 add plot      (the same way) a second condition on the Result data (T3) of the plot shown (already audited by the first step): Try, look at the table, mark the place "User verified", a reason,
+  5 add plot      (the same way) a second condition on the table the plot reads shown (already audited by the first step): Try, look at the table, mark the place "User verified", a reason,
                   "Add to audit pipeline": the notice, the card with its mark, the rows equal an independent count of BOTH steps
-  5a drop         (the same way) a column drop at the Result data (T3) of the plot: Try the drop, reason, Add: the column is gone from the table, no row changed
+  5a drop         (the same way) a column drop at the table the plot reads: Try the drop, reason, Add: the column is gone from the table, no row changed
   6 compare       Compare shows the two panes with their labels (three steps now)
   7 export        an export made in Audit mode holds the audited table file, the audit recipe, the mark of the added step in audit_steps.yaml and its sentence in README.txt
 The steps are removed at the end (the bin of their cards) and the mode goes back to Exploration, so that the next test finds the page as it was.
@@ -113,7 +113,7 @@ def stage_audit_mode(page: Page) -> None:
 
 
 def stage_try(page: Page, expected: dict) -> None:
-    """FLOW-1: a condition built on the Result data (T3) of the plot shown is TRIED before anything is written: the panel says how many rows the step removes, the preview shows the trial and says so,
+    """FLOW-1: a condition built on the table the plot reads shown is TRIED before anything is written: the panel says how many rows the step removes, the preview shows the trial and says so,
     and Discard puts the audited-or-original table back. Nothing is applied: the next stages still start from an empty audit."""
     _choose_column_firmly(page, "identity")
     _choose_fb_op(page, "lt")
@@ -142,7 +142,7 @@ def stage_lineage(page: Page, expected: dict) -> None:
     _open_panel(page)
     _clear_choice(page)
     expect(page.locator("#shown_band_ui")).to_contain_text(f"Shown: {PLOT_PLACE_WORDS}")
-    _line(page, PLACE).click()                      # choosing only stages the place: the table on screen is still the plot's Result data
+    _line(page, PLACE).click()                      # choosing only stages the place: the table on screen is still the table the plot reads
     _wait_shiny(page)
     expect(page.locator("#lineage_root .spv-lin-chosen")).to_contain_text("ResFinder")
     assert preview_rows(page) == expected["before"], "choosing changed what is shown"
@@ -170,7 +170,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
 
 
 def stage_add_plot(page: Page, expected: dict) -> None:
-    """The same way at the Result data (T3) of the plot shown (already audited by the first step): the rows are the independent count of both steps."""
+    """The same way at the table the plot reads shown (already audited by the first step): the rows are the independent count of both steps."""
     show_place(page, PLOT_PLACE, keep_chosen=False)
     wait_preview_rows(page, expected["after"], timeout=60_000)
     _choose_column_firmly(page, "identity")
@@ -203,7 +203,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
 
 
 def stage_drop(page: Page, expected: dict) -> None:
-    """FLOW-3: a column drop at the Result data (T3) of the plot shown goes the one way: deselect it in the column chooser, Try the drop, reason, Add. A drop changes columns and no row."""
+    """FLOW-3: a column drop at the table the plot reads shown goes the one way: deselect it in the column chooser, Try the drop, reason, Add. A drop changes columns and no row."""
     from app.tests.browser_view import drop_columns
     show_place(page, PLOT_PLACE, keep_chosen=False)
     wait_preview_rows(page, expected["after2"], timeout=60_000)

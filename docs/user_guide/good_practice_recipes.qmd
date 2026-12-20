@@ -10,7 +10,7 @@ A short word list first.
 
 - The **entity** is the thing one row of your main table describes. In the demo recipe it is a sample.
 - The **entity id** is the column that identifies the entity. In the demo it is `sample_id`.
-- A **tier** is a list of steps of a table. **Tier 1** is the first list: it belongs to the table itself, and everything built from the table reads its result. Tier 2 and tier 3 come after it and serve the plots.
+- A **tier** is a list of steps of a table. **Tier 1** is the first list: it belongs to the table itself, and everything built from the table reads its result. A table may also have named tier 2 and named tier 3 places, each with its own steps. A plot holds no steps: it reads one place with `from:`.
 - A **joined table** is a table that the recipe builds by joining other tables.
 - An **audit step** removes observations from the results. It is written in the audit of HOME.
 - The **lineage** of a column is the path the column takes through the tables of the recipe: read, renamed, joined, copied.
@@ -18,9 +18,9 @@ A short word list first.
 
 ## Why the place of a step matters
 
-An audit step is written at one place of the recipe. Where it is written decides which tables, and so which results, it reaches. A step written near the original table is carried on by every table built from it. A step written late reaches only what is built after it.
+An audit step is written at one place of the recipe. Where it is written decides which tables, and so which results, it reaches. A step written near the original table is carried on by every table built from it. A step written late reaches only what is built after it. The audit can also limit a step to one plot ("This step reaches", see [The Audit Pipeline](audit_pipeline.qmd)).
 
-Today HOME writes an audit step at the last stage of the plot's own table (tier 3). Choosing the place among the stages is decided but not built yet.
+In HOME you choose the place: the table you show (T1, a named T2 or a named T3) is where the step is written.
 
 What stays true: it is not the entity that stays or goes, it is where the removal is applied. The same entity can be gone from one result and still present in another. This is why the recipe must let the app follow the key from table to table. The rules below serve this.
 
@@ -65,13 +65,13 @@ completion:
 
 ### Joins go in tier 1
 
-A join step is allowed in tier 1 only. The checker refuses a join (also an as-of join and a join on a condition) written in tier 2 or tier 3 (check ST05). So the join of a table with its metadata is a tier-1 step of the joined table, and the raw data files stay unchanged.
+A join step is allowed in tier 1 only. The checker refuses a join (also an as-of join and a join on a condition) written in a named tier 2 or tier 3 (check ST05). So the join of a table with its metadata is a tier-1 step of the joined table, and the raw data files stay unchanged.
 
 ### Start a joined table from a data table, and bring the metadata in with a left join
 
-This is a rule, not advice (check J16): the recipe check refuses a joined table that starts from the metadata with a data table joined onto it, and any join with the metadata that is not a left join from the data table. The words of the refusal are provisional. The checker also refuses a joined table that lists the metadata among its ingredients but has no step that joins it (check J17): join it with a left join from the data table, or take it out of the ingredients.
+This is a rule, not advice (check J16): the recipe check refuses a joined table that starts from the metadata with a data table joined onto it, and any join with the metadata that is not a left join from the data table. The words of the refusal are provisional. The checker also refuses a joined table that lists the metadata among its `from:` tables but has no step that joins it (check J17): join it with a left join from the data table, or take it out of the `from:` list.
 
-- **The first ingredient of a joined table is one of your data tables** (a result of a tool), not the metadata. Then the metadata is added with `polars_join`, `how: left`, so that every line of the data stays and gets its source, year, country and so on. The app has already given every data table a line for each id of the metadata (see the `completion` block above), so a left join from a data table loses no entity.
+- **The first table in the `from:` list of a joined table is one of your data tables** (a result of a tool), not the metadata. Then the metadata is added with `polars_join`, `how: left`, so that every line of the data stays and gets its source, year, country and so on. The app has already given every data table a line for each id of the metadata (see the `completion` block above), so a left join from a data table loses no entity.
 - **Declare the metadata as the metadata, and only when you have another table.** A recipe with a single table declares it as a data table (the checker refuses a metadata declared alone, or with look-up tables only: check S10). When the recipe has other tables, the table that describes your samples is the `metadata_schema` of the recipe, not an ordinary data table: otherwise the app cannot give it the rule of the metadata (a left join from the data, and no audit step written there). The checker cannot tell that a data table is really your metadata: that part is yours.
 - **Do not use an inner join with the metadata.** It drops, without a word, the data lines whose id the metadata does not have. If you want such lines out, remove them with a visible step (`modif_filter` or `polars_drop_nulls`) and say why in a comment.
 - **A look-up list is different.** A table of `additional_datasets_schemas` (a reference list, a database) may be joined with `how: inner`: there the filter is the point (for example "keep only the genes of this list"). Say so in a comment.
@@ -88,9 +88,9 @@ Keep the identity columns (the entity id, the gene, the accession) through the s
 
 ### Keep recipe, table and plot ids short
 
-The app stores a table as `<recipe id>@<table id>.parquet` and the table a plot reads as `<recipe id>@<table id>__T3_<plot id>.parquet`. Windows stops a path at 260 characters, so the app keeps every path it writes to a budget, and a recipe is refused (with the name that is too long and by how many characters) when its longest stored name does not fit. Keep the recipe id (the file name), the table ids and the plot ids short. Which characters an id may hold, and how to type a name on a command line, is on the page [Names and the Command Line](names_and_the_command_line.qmd). The limit, the reason and the workaround are in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
+The app stores a table as `<recipe id>@<table id>.parquet` and a named place as `<recipe id>@<table id>__T2_<id>.parquet` or `__T3_<id>.parquet`. Windows stops a path at 260 characters, so the app keeps every path it writes to a budget, and a recipe is refused (with the name that is too long and by how many characters) when its longest stored name does not fit. Keep the recipe id (the file name), the table ids and the plot ids short. Which characters an id may hold, and how to type a name on a command line, is on the page [Names and the Command Line](names_and_the_command_line.qmd). The limit, the reason and the workaround are in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
 
-The export also writes files named after a plot id (the picture, and an `_ERROR.txt` file when a part fails). The longest of them adds 10 characters to the plot id. A file name may be at most 255 bytes on Linux (a plain letter is one byte, a letter with an accent two), so a recipe whose plot id would give a longer file name is refused with that name, the plot id and what to do, because a bundle with such a name cannot be extracted on Linux. For the numbers, see the section "Length of names and folders" of the page of current limits.
+The export also writes files named after a plot id (the picture, and an `_ERROR.txt` file when a plot fails). The longest of them adds 10 characters to the plot id. A file name may be at most 255 bytes on Linux (a plain letter is one byte, a letter with an accent two), so a recipe whose plot id would give a longer file name is refused with that name, the plot id and what to do, because a bundle with such a name cannot be extracted on Linux. For the numbers, see the section "Length of names and folders" of the page of current limits.
 
 ### Write a plot id once
 
@@ -152,7 +152,7 @@ A simple lineage is easier to audit. The fewer steps and joins a column passes t
 - A look-up table (a table of `additional_datasets_schemas`, for example a list of genes) is a poor place for an audit step. A removal of samples belongs in the table of the samples.
 - The complex example is the table "ST22 Anchor" of the demo recipe (`testing/recipes/1_test_data_ST22_dummy.yaml`). It joins six tables and has many rows per sample, one for each combination of a virulence gene and an AMR gene hit; so a removal there is hard to foresee. It is NOT one row per sample. Its lineage has several steps and joins. A trial of an audit step there must be checked on the screen before it is kept.
 
-- **Rule of thumb for the steps of the plots:** when all the plots descend from the same table and nothing else depends on it, write the steps once, at the table of that common level (its tier 2, a named place). When several plots share some steps and each also needs steps of its own, give each plot its own named place (a named tier 3), write the shared steps again in each of them, and say in its `why:` that the steps are repeated and for what reason (a repeat that is stated is kept on purpose; the demo recipe does it for its two multi-resistance plots).
+- **Rule of thumb for the steps of the plots:** when all the plots descend from the same table and nothing else depends on it, write the steps once, at the table of that common level (a named tier 2 of that table). When several plots share some steps and each also needs steps of its own, give each plot its own named tier 3, write the shared steps again in each of them, and say in its `why:` that the steps are repeated and for what reason (a repeat that is stated is kept on purpose; the demo recipe does it for its two multi-resistance plots).
 
 Where a user removes samples, the rule for the user, which the author should know:
 

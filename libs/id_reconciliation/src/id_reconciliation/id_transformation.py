@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import yaml
+from utils.strict_yaml import dump_plain, load_no_shortcuts
 from pathlib import Path
 from .data_structures import IdTransformation
 
@@ -22,13 +22,13 @@ def save_transformation(id_transformation: IdTransformation, path: Path) -> None
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as fh:
-        yaml.dump(data, fh, default_flow_style=False, allow_unicode=True)
+        dump_plain(data, stream=fh, default_flow_style=False, allow_unicode=True)
 
 
 def load_transformation(path: Path) -> IdTransformation:
     """Load an IdTransformation from YAML."""
     with Path(path).open("r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+        data = load_no_shortcuts(fh.read())
     return IdTransformation(
         ref_column=data["ref_column"],
         target_column=data["target_column"],

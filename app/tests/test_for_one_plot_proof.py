@@ -50,7 +50,8 @@ def same(a: pl.DataFrame, b: pl.DataFrame) -> bool:
 
 @pytest.fixture(scope="module")
 def plain(tmp_path_factory):
-    return export(tmp_path_factory.mktemp("plain"), pytest.MonkeyPatch(), [], shared_t3=True)
+    with pytest.MonkeyPatch.context() as mp:      # undone at the end of the fixture: the export harness patches reactive.Effect and render.download
+        return export(tmp_path_factory.mktemp("plain"), mp, [], shared_t3=True)
 
 
 @pytest.mark.parametrize("place, plot", CASES)

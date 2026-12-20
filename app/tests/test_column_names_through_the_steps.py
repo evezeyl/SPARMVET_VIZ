@@ -42,7 +42,7 @@ def keep_not_equal(column, value):
 
 
 def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
-    """Two schemas (S: samples with a file header 'Sample ID'; M: a year per sample), one join C; returns (T1, T2)."""
+    """Two schemas (S: samples with a file header 'Sample ID'; M: a year per sample), one join C with a named T2 `c2` when `join_t2` has steps; returns (T1, T2)."""
     clear_data_analysis_recipe_cache()
     data, recipes = tmp_path / "data", tmp_path / "recipes"
     data.mkdir(parents=True)
@@ -62,10 +62,11 @@ def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
         "      sample_id: {type: String, is_entity_id: true}",
         "      year: {type: String}",
         "    tier1: {steps: []}",
-        "joins:", "  C:", "    ingredients:", "      - dataset_id: S", "      - dataset_id: M",
-        f"    tier1: {{steps: {json.dumps(list(join_t1))}}}", f"    tier2: {{steps: {json.dumps(list(join_t2))}}}",
+        "joins:", "  C:", "    from: [S, M]",
+        f"    tier1: {{steps: {json.dumps(list(join_t1))}}}",
+        *([f"    tier2: {{c2: {{ui_label: C2, from: C, steps: {json.dumps(list(join_t2))}}}}}"] if join_t2 else []),
         "analysis_groups:", "  g:", "    ui_label: G", "    plots:", "      p:", "        ui_label: P",
-        "        target_dataset: C", "        mapping: {x: group}", "        layers:",
+        f"        from: {'c2' if join_t2 else 'C'}", "        mapping: {x: group}", "        layers:",
         "          - name: plotnine_geom_bar", "            params: {}",
     ]
     (recipes / "p.yaml").write_text("\n".join(lines) + "\n")
@@ -74,7 +75,8 @@ def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
     keys = orchestrator.compute_data_analysis_recipe_keys("p")
     anchor = tmp_path / "t1.parquet"
     t1 = orchestrator.materialize_tier1("p", "C", anchor, keys=keys).collect()
-    t2 = orchestrator.materialize_tier2("p", "C", anchor, keys=keys).collect()
+    # no named T2 means T2 equals T1 (a tier with no steps equals the one before it)
+    t2 = orchestrator.materialize_tier2("p", "c2", anchor, keys=keys).collect() if join_t2 else t1
     return t1, t2
 
 

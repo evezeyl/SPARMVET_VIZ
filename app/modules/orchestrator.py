@@ -8,6 +8,7 @@
 # @end_deps
 import copy
 import glob
+import os
 import polars as pl
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,8 +111,13 @@ class DataOrchestrator:
     """
 
     def __init__(self, data_analysis_recipes_dir: Path, *, copy_opener=None, intake_dir: Path | None = None,
-                 pipeline_data: Path | None = None, example_base: Path | None = None):
+                 pipeline_data: Path | None = None, example_base: Path | None = None, allowed_data_folders=None, import_offered: bool = False):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
+        # D-1596: the folders a data file named by an example-data list or the pipeline's file may lie in (the app builds them once, `Bootloader.allowed_data_folders`). None: the
+        # project folder (a script, a test of the engine). The folder of the recipes this view reads is always one of them: in the app it is `locations.data_analysis_recipes`
+        # already; for a script that names a recipe folder, the recipes are the user's own place.
+        self.allowed_data_folders = tuple(allowed_data_folders) if allowed_data_folders is not None else None
+        self.import_offered = import_offered      # this app has Data Import: the refusal line of a file outside the folders may point to it
         # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app (the form of an example-data file, D-1022), named by the deployment (`pipeline_data`;
         # SPARMVET_PIPELINE_DATA overrides it, `app.modules.pipeline_data.resolve_pipeline_data`). None: not a pipeline deployment. With it, HOME reads every recipe ONLY from the
         # session (`reads_only_session`) and the paired recipe gets the listed files copied in with no question (`pipeline_data.take_pipeline_data`). PROVISIONAL (the builder's).
@@ -259,6 +265,15 @@ class DataOrchestrator:
         """The example-data file of a template, found by its id next to the template (`<id>.data.yaml`, D-1022). It may not exist."""
         return example_data_file_of(self.recipe_disk_file(data_analysis_recipe_id))
 
+    def _allowed(self):
+        """The allowed folders of a data file named by a list (D-1596): what the app handed in plus the folder of the recipes of this view; None (the project folder) when the app handed nothing."""
+        pipeline = (self.pipeline_data.parent,) if self.pipeline_data else ()      # the folder of the pipeline data file, named by the operator (D-1596)
+        if self.example_base != Path("."):
+            pipeline += (self.example_base,)      # the project root this caller named (a script or a test); the default "." is only where relative pipeline paths start, never an allowed folder
+        if self.allowed_data_folders is None:
+            return (Path(os.getcwd()), self.data_analysis_recipes_dir, *pipeline)
+        return (*self.allowed_data_folders, self.data_analysis_recipes_dir, *pipeline)
+
     def example_data_of(self, data_analysis_recipe_id: str, recipe: dict | None = None):
         """What the example-data file of the template says (`utils.example_data.ExampleData`), read now; the tables of `recipe` (the template as imported, else the run of this view)
         name the tables the file lists no file for and the ones the template does not have. Paths are relative to the recipe's own folder (D-1148)."""
@@ -268,7 +283,7 @@ class DataOrchestrator:
             except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
                 recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables)
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, allowed=self._allowed(), import_offered=self.import_offered)
 
     def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
         """True when this view reads the data of the recipe ONLY from the session (W4b, W5; D-0966, D-0968): every recipe in a view with sessions (HOME: it has a copy opener),
@@ -321,7 +336,7 @@ class DataOrchestrator:
         except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
             recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, what="pipeline data file",
+        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, allowed=self._allowed(), import_offered=self.import_offered, what="pipeline data file",
                                  none_offered="nothing is imported")
 
     def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
@@ -373,7 +388,7 @@ class DataOrchestrator:
         held = self._example_memo.get(data_analysis_recipe_id)
         if held is not None and held[0] == signature:
             return held[1]
-        entries = read_example_data(file, data_analysis_recipe_id, None).entries
+        entries = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.import_offered).entries
         self._example_memo[data_analysis_recipe_id] = (signature, entries)
         return entries
 
@@ -382,7 +397,7 @@ class DataOrchestrator:
         file = self.example_data_file(data_analysis_recipe_id) if data_analysis_recipe_id else None
         if file is None or not file.is_file():
             return f"there is no example-data file {file.name if file else '(no recipe id)'} next to the recipe, and the recipe names no data file"
-        read = read_example_data(file, data_analysis_recipe_id, None)
+        read = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.import_offered)
         if read.problems and not read.entries:
             return read.problems[0]
         entry = read.entries.get(ds_id)
@@ -662,10 +677,12 @@ class DataOrchestrator:
         if broken:
             ds, error = broken[0]
             others = f" (and {len(broken) - 1} more: {', '.join(d for d, _ in broken[1:])})" if len(broken) > 1 else ""
-            raise IngestionError(
-                f"Dataset '{ds}' could not be loaded for '{collection_id}'{others}: {error}",
+            refusal = IngestionError(
+                f"Dataset '{ds}' could not be loaded{'' if ds == collection_id else f' for {collection_id!r}'}{others}: {error}",
                 tip=getattr(error, "tip", None) or "Check the file and the input_fields of this dataset in the data analysis recipe.",
             )
+            refusal.failed_sources = broken      # every source that failed, each with its own error: the opening tells each once (opening_build.run_opening)
+            raise refusal
         built_key = built_from.tier1_key_of(collection_id)      # after the reads: a table with no file has no key, and the read above named why
 
         # Path A: bare data_schema / additional_dataset / metadata_schema
@@ -943,12 +960,12 @@ class DataOrchestrator:
             raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{data_analysis_recipe_id}' names no `from:`, so it has no table.")
         held = named_place_index(loaded.raw).get(source)
         if held is not None and held[0] == "tier3":
-            return self.materialize_tier3(data_analysis_recipe_id, source, anchors_dir, keys, on_inputs_changed, handed, tier2_path)
+            return self.materialize_tier3(data_analysis_recipe_id, source, anchors_dir, keys=keys, on_inputs_changed=on_inputs_changed, loaded=handed, tier2_path=tier2_path)
         if held is not None:
-            return self.materialize_tier2(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, held[1]), keys, on_inputs_changed, handed, tier2_path)
+            return self.materialize_tier2(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, held[1]), keys=keys, on_inputs_changed=on_inputs_changed, loaded=handed, tier2_path=tier2_path)
         if source not in schema_bodies(loaded.raw) and source not in (loaded.raw.get("joins") or {}):
             raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{data_analysis_recipe_id}' reads '{source}', which is no table and no named place of the recipe.")
-        return self.materialize_tier1(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, source), keys, on_inputs_changed, handed)
+        return self.materialize_tier1(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, source), keys=keys, on_inputs_changed=on_inputs_changed, loaded=handed)
 
     def source_files_of_raw(self, data_analysis_recipe_id: str, recipe: dict) -> dict[str, Path]:
         """`get_source_files` for a recipe dictionary given (the template being imported into a session, `recipe_copy.CopyOpener`): the same lookup (`locate_dataset_file`, the

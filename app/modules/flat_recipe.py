@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import copy
 
-import yaml
+from utils.strict_yaml import dump_plain
 
 LOADER_MIRROR = "plots"      # the loader's own root-level copy of the plots of `analysis_groups` (config_loader.py); never written to a file
 
@@ -36,4 +36,4 @@ def flat_recipe_of(raw: dict) -> dict:
 def recipe_text(recipe: dict) -> str:
     """The text of a recipe dictionary as one YAML file: the keys in their order, unicode kept. The same dictionary always gives the same text, so the same content is the same
     file (the same content hash)."""
-    return yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True)
+    return dump_plain(recipe, sort_keys=False, allow_unicode=True)

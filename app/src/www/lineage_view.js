@@ -280,7 +280,7 @@
           line.appendChild(kindTag);
         }
         if (n.viewable) {
-          // a source file or a figure is only SEEN: its own button "Show" (read-only); the figure shows its Result data, which is what the area of the plot draws
+          // a source file or a figure is only SEEN: its own button "Show" (read-only); the figure shows the table it reads, which is what the area of the plot draws
           var vb = el("button", "spv-lin-show", "Show");
           vb.type = "button";
           vb.setAttribute("data-place", n.show_place);
@@ -321,7 +321,7 @@
     });
     data.nodes.forEach(function (n) {
       var d;
-      // a table is a square (a source file, T1, T2, the Result data T3), a plot (its figure) a circle
+      // a table is a square (a source file, T1, a named T2 or T3), a plot (its figure) a circle
       if (n.shape === "square") d = svg("rect", { width: 11, height: 11, rx: 2, "class": "spv-lin-dot " + n.cls });
       else d = svg("circle", { r: 5.5, "class": "spv-lin-dot " + n.cls });
       d.setAttribute("data-id", n.id);

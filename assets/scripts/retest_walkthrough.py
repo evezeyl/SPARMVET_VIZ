@@ -45,14 +45,16 @@ SAMPLES = REPO / "testing/data/retest/samples.tsv"
 # The stored tables live in the app folder of the retest deployment (user_data tmp/RETEST/user/); the path comes from the one function.
 ANCHORS = app_folder(REPO / "tmp/RETEST/user", "tables")
 T1_NAME = tier1_path_for(ANCHORS, "retest_tier2", "Result").name   # the stored tables of the recipe carry its id (D-0771)
-T2_NAME = tier2_path_for(tier1_path_for(ANCHORS, "retest_tier2", "Result")).name
+T2_NAME = tier2_path_for(tier1_path_for(ANCHORS, "retest_tier2", "Result"), "samples_above_value_limit").name
 results = []
 
 # The lines of retest_tier2.yaml that the edits of RT-04 and RT-05 look for (they carry the EDIT HERE marks).
 TIER1_LINE = "      steps: []            # EDIT HERE (RT-05): move the tier2 step below up to this list\n"
-TIER2_LINE = "      steps:               # EDIT HERE (RT-04): change value: 10 to value: 20\n"
+TIER2_LINE = "        steps:               # EDIT HERE (RT-04): change value: 10 to value: 20\n"
 THRESHOLD_LINE = "          value: 10\n"
 NEXT_JOIN_LINE = "  All_samples:\n"
+PLACE_HEAD = "    tier2:\n      samples_above_value_limit:\n"      # the named T2 of the join Result, written to its end (the next join starts)
+PLOT_FROM = "        from: samples_above_value_limit\n"
 
 
 def _replace_once(text: str, old: str, new: str) -> str:
@@ -69,13 +71,16 @@ def with_tier2_threshold(text: str, value: int) -> str:
 
 
 def with_step_moved_to_tier1(text: str) -> str:
-    """RT-05: the tier 2 step of the join Result is cut and put in its tier 1 list; tier 2 is left empty."""
-    for line in (TIER1_LINE, TIER2_LINE, NEXT_JOIN_LINE):
+    """RT-05: the step of the named T2 of the join Result is cut and put in its tier 1 list. A named place with no steps is refused (F08: a tier with no steps
+    equals the one before), so the named T2 is removed and the plot that read it reads the join Result."""
+    for line in (TIER1_LINE, TIER2_LINE, NEXT_JOIN_LINE, PLACE_HEAD, PLOT_FROM):
         _replace_once(text, line, line)
     start = text.index(TIER2_LINE)
     end = text.index(NEXT_JOIN_LINE)
     step = text[start + len(TIER2_LINE):end]
-    moved = text[:start] + "      steps: []\n" + text[end:]
+    head = text.index(PLACE_HEAD)
+    moved = text[:head] + text[end:]
+    moved = _replace_once(moved, PLOT_FROM, PLOT_FROM.replace("samples_above_value_limit", "Result"))
     return _replace_once(moved, TIER1_LINE, "      steps:\n" + step)
 
 

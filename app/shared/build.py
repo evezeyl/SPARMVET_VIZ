@@ -183,9 +183,11 @@ def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, me
             else:
                 read.append(_ids_of(recipe, p, schemas[p.table], locate(p.table, schemas[p.table]), memo))
         except Exception as exc:
-            raise IngestionError(
+            refusal = IngestionError(
                 f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
-                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.") from exc
+                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.")
+            refusal.cause_table = p.table      # the table that could not be read: a table that only fails because of it is told under it (opening_build.run_opening)
+            raise refusal from exc
     return read
 
 
@@ -418,7 +420,10 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             lf = runner.run(lf, [copy.deepcopy(step)])
             lf.collect_schema()
         except Exception as exc:
-            why = (f"{exc}" + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
+            said = str(exc)
+            own = f"step {number} ('{action}') failed: "           # the step runner already names the step: said once, here
+            said = said[len(own):] if said.startswith(own) else said
+            why = (said + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
             raise TransformationError(
                 f"The tier 3 '{place_id}' cannot be applied: step {number} ('{action}') failed: {why}",
                 tip=f"Correct or remove step {number} of the tier 3 '{place_id}' in the data analysis recipe '{recipe_id}'.") from exc

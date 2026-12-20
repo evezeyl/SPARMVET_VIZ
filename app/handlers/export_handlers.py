@@ -25,6 +25,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -38,7 +39,8 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
-from app.modules.export_lineage import lineage_of_recipe
+from app.shared.failure_kind import UNKNOWN, failure_kind
+from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -48,6 +50,7 @@ from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded
 from app.shared.build import tier1_path_for
 from utils import recipe_tiers
 from utils.error_notice import notice, what_failed
+from utils.strict_yaml import dump_plain
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
@@ -57,6 +60,7 @@ from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
 from app.modules.import_switch import import_allowed
 from app.modules.recipe_copy import recipe_run_words
+from app.modules.trial_guard import trial_steps_refusal
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
@@ -69,7 +73,7 @@ from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, failure_of
 from app.modules.audit_run import AuditRunError, explain_failure
 from app.modules.plan_composer import compose_plan_book
-from utils.audit_copy import integrity_errors
+from utils.audit_copy import integrity_errors, integrity_refusal
 from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions
 from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
@@ -294,7 +298,7 @@ def build_export_provenance(
         except Exception:
             pass
 
-    # T3-steps hash — the fourth verification leg (ADR-097 decision 3). Confirmed missing
+    # hash of the audit steps and Reshuffle seed pins (it covers the audit steps and the Reshuffle seed pins, D-1330) — the fourth verification leg (ADR-097 decision 3). Confirmed missing
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
     # here every export; T3 itself stays fully editable in the live session (§6d).
@@ -692,9 +696,18 @@ EXPORT_PANEL_FIELDS = (
 # only when the server holds the selector the page shows (F1 of the review: a press right after a switch exported the new
 # recipe with the old recipe's field values).
 EXPORT_RECIPE_SELECTOR = "data_analysis_recipe_id"
+
 EXPORT_WATCHED_FIELDS = EXPORT_PANEL_FIELDS + (EXPORT_RECIPE_SELECTOR,)
 # How long the button waits for the confirmation before it is active again with the notice above (milliseconds).
 EXPORT_READY_TIMEOUT_MS = 5000
+
+
+def recipe_of_shown_session(previous: str | None, key_changed: bool, selector_recipe: str | None) -> str | None:
+    """The recipe the session key shown to the page belongs to: the recipe of the selector when the key changed, the one it had when it did not.
+
+    The selector can show a recipe that has no session: the empty choice, or a recipe the app refused (not usable, no data). The key then stays that of the recipe left,
+    and the page must not take that session for the recipe it shows (the page names the recipe a choice belongs to by this value, `export_ready.js`)."""
+    return selector_recipe if key_changed else previous
 
 
 def define_export_server(input, output, session, *,
@@ -730,7 +743,7 @@ def define_export_server(input, output, session, *,
     # remembered here while the app runs, one set per session key, in memory only: nothing is written to disk, and a session
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
-    _shown = {"key": None}      # the session key whose fields the panel was last set to show
+    _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
 
     def _session_key() -> str:
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
@@ -901,13 +914,15 @@ def define_export_server(input, output, session, *,
         which is what the echo below compares with the screen (D-0270)."""
         if not bootloader.is_enabled("export_enabled"):
             return
-        safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs
+        recipe = safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs, so the key below is the key of THIS recipe
         safe_input(input, "export_page_ready", 0)           # a dependency: the page asks again after its handlers exist
         key = _key_now.get()
         with reactive.isolate():
             changed = key != _shown["key"]
             _shown["key"] = key
-            message = {"key": key}
+            _shown["recipe"] = recipe_of_shown_session(_shown["recipe"], changed, recipe)
+            # the page must know whose key it is: while the selector shows another recipe (or none, or one that was refused and left the key as it was), a choice is not of this session
+            message = {"key": key, "recipe": _shown["recipe"]}
             if changed and key:
                 _fields_store.begin_session(key)
                 message["values"] = {**_fields_store.fields_for(key), EXPORT_LABEL_FIELD: EXPORT_LABEL_DEFAULT}
@@ -980,7 +995,7 @@ def define_export_server(input, output, session, *,
             yield blocked_export_zip(_collision.text)
         except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
             _fault_text, _machine = export_fault_text(_fault)
-            if not _machine:
+            if failure_kind(_fault) == UNKNOWN:
                 logging.getLogger(__name__).exception("The export stopped for an unexpected fault")      # a programming error stays in the log
             with reactive.isolate():
                 _notify("\u274c " + _fault_text, type="error", duration=None)
@@ -1106,6 +1121,12 @@ def define_export_server(input, output, session, *,
         # C4 (D-1324): the session part of the bundle is the session as it was SAVED. A view whose steps (and Reshuffle pins) differ from the newest save of its session is not exported:
         # the bundle would not give the figures on the screen again at an import. No session, or a session with no save while the view has steps: the session part is built at export (D-1321).
         _view_steps = normalise_audit_steps(_all_steps_of_view)
+        _trial_refusal = trial_steps_refusal(_view_steps)      # trial slice T0: a tried step is never exported
+        if _trial_refusal:
+            with reactive.isolate():
+                _notify(_trial_refusal, type="error", duration=None)
+            yield blocked_export_zip(_trial_refusal)
+            return
         _view_overrides = dict((_home_state_now or {}).get("plot_overrides") or {})
         with reactive.isolate():
             _session_id_now = _session_key()
@@ -1129,7 +1150,7 @@ def define_export_server(input, output, session, *,
                 _audit_copy = audit_copy_for(_original.raw, _place_nodes_all, _plans)
                 _integrity = integrity_errors(_audit_copy.recipe, _original.raw, _plans)
                 if _integrity:
-                    raise AuditRunError("The audit copy is not the original plus audit steps, so it is not run: " + " ".join(_integrity))
+                    raise AuditRunError(integrity_refusal(_integrity))
                 _audit_loaded = loaded_from_resolved(_original, _audit_copy.recipe, _plans)
                 _audit_keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id, loaded=_audit_loaded)
                 _audit_graph = build_graph(_audit_copy.recipe)
@@ -1162,6 +1183,7 @@ def define_export_server(input, output, session, *,
         # PLOT-TABLE-ORDER-1: check before anything is written. If the audit steps cannot run (in their recorded order), the table, the plot and the exported recipe would differ or
         # fail: nothing is exported. The one read of the export builds the audit copy, which names the step and its place; one error is told, not one per plot.
         _failing: list[StepFailure] = list(_audit_failure)
+        _undrawn: dict = {}      # {plot: why} a plot that reads a place the recipe cannot build: not drawn, so not one of the plots the audit steps reach
         if not _failing and _audit_graph is not None:
             # every audited place the export writes and every audited plot table is read once; a failure of a step is named (step, reason, place, plots) by the audit run's own way of finding
             # the step, a failure of the machine or an unknown one is raised, never told as a fault of a step (`export_audit_check`)
@@ -1170,7 +1192,8 @@ def define_export_server(input, output, session, *,
             _failing = check_reads(
                 _reads,
                 lambda _error, _node, _plot: explain_failure(orchestrator, data_analysis_recipe_id, _audit_recipe, bootloader.get_app_folder("tables"), _audit_dir, _error, node=_node, plot=_plot),
-                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots])
+                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots], _undrawn)
+        audited_plots -= set(_undrawn)
         if _failing:
             with reactive.isolate():
                 _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_f.place or 'a place'}" for _f in _failing)
@@ -1429,6 +1452,8 @@ def define_export_server(input, output, session, *,
                 _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records)
+                for _fact in _step_facts:
+                    _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
@@ -1465,7 +1490,7 @@ def define_export_server(input, output, session, *,
                             t3_steps_data["steps_set_aside"] = steps_by_place_yaml(_set_aside_records)
                         zf.writestr(
                             f"{bundle_dir}/audit_steps.yaml",
-                            _yaml.safe_dump(t3_steps_data, sort_keys=False, allow_unicode=True),
+                            dump_plain(t3_steps_data, sort_keys=False, allow_unicode=True),
                         )
                     except Exception as e:
                         _lost("audit_steps.yaml (the audit steps with their reasons)", e)
@@ -1475,7 +1500,7 @@ def define_export_server(input, output, session, *,
             # way, bundle root (ADR-097, #45 corrected scope, Eve 2026-11-09): the single
             # shared, machine-comparable file both modes carry, so two bundles exported
             # SEPARATELY (Mode 1 today, Mode 2 next week) can be proven to match — or, if
-            # they differ, show exactly which field differs (recipe/data/T3-steps changed
+            # they differ, show exactly which field differs (recipe/data/audit steps and Reshuffle seed pins changed
             # vs. only engine_fingerprint/git_commit changed, i.e. a software update
             # explains a result difference, not a problem with the analysis). Comparison
             # is per-field, not a single collapsed code and not eyeball-only — #48's
@@ -1543,10 +1568,17 @@ def define_export_server(input, output, session, *,
                 from utils.recipe_structure import recipe_structure_of_file as _rsf
                 _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # W2: the recipe the view ran (the session's copy)
                 if _mnf_path_obj:
-                    _mnf_str = str(_mnf_path_obj)
-                    _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
-                    # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
-                    _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
+                    # D-1514: a place the audit made (steps for one plot, a named place the audit created) is shown in the lineage like a named place, so the lineage is read from the
+                    # audit copy when there is one (it is the original plus the audit's places); without audit steps it is the recipe the view ran, unchanged
+                    _lineage_scratch = tempfile.mkdtemp(prefix="sparmvet_export_lineage_") if _audit_recipe else None
+                    try:
+                        _mnf_str = lineage_recipe_file(str(_mnf_path_obj), _audit_recipe, _lineage_scratch)
+                        _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
+                        # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
+                        _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
+                    finally:
+                        if _lineage_scratch:
+                            shutil.rmtree(_lineage_scratch, ignore_errors=True)
 
                     if _lineage_nodes:
                         import json as _json
@@ -1720,7 +1752,7 @@ def define_export_server(input, output, session, *,
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
                 f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
-                "> The full verification record — recipe/data/T3-steps/engine hashes, per-plot",
+                "> The full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
                 "> Every export is written the same way (it holds the whole session, data files",
                 "> included), so a copy from a separately exported bundle can be diffed against",
@@ -1807,6 +1839,7 @@ def define_export_server(input, output, session, *,
             if _place_records or _plot_seed_steps:
                 qmd_lines += ["### Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
+                              *([f"Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step): {_qp('; '.join(f'{_p} ({_why})' for _p, _why in sorted(_undrawn.items())))}.", ""] if _undrawn else []),
                               "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |",
                               "|--|--------|-------|---------------|-----|-----------|--------|-----|"]
                 for _i, (_r, _f) in enumerate(zip(_place_records, _step_facts), 1):
@@ -1913,7 +1946,7 @@ def define_export_server(input, output, session, *,
                 "---",
                 "",
                 "> Report generated by SPARMVET-VIZ.",
-                "> Full verification record — recipe/data/T3-steps/engine hashes, per-plot",
+                "> Full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, fingerprints of the output files — in `effective_run.yaml`.",
                 "> Decision hashes (wrangling steps): see `sparmvet_decision_hash` in each Parquet metadata block.",
             ]
@@ -2045,7 +2078,7 @@ def define_export_server(input, output, session, *,
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
                 (f"Plot warnings    : {sum(len(v) for v in _plot_warning_rows.values())} (listed under 'Plot warnings' below)"
                  if _plot_warning_rows else "Plot warnings    : none"),
-                f"Tiers            : {', '.join(prov['tiers_exported'])}   (T3 is listed only when a step changes the table of a plot; every plot has a T3 file)",
+                f"Tiers            : {', '.join(prov['tiers_exported'])}   (T2 and T3 files are written only for a named place that has steps; a plot has no table file of its own)",
                 "",
                 "Software",
                 "-" * 40,
@@ -2058,7 +2091,7 @@ def define_export_server(input, output, session, *,
                 "Reproducibility",
                 "-" * 40,
                 "See effective_run.yaml (included in this bundle) for the full verification",
-                "record: recipe/data/T3-steps/engine hashes, per-plot seeds, environment, and the",
+                "record: recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot seeds, environment, and the",
                 "fingerprint of every output file.",
                 "",
                 *([f"Plot warnings could not be read for: {', '.join(_warnings_unreadable)}", ""]
@@ -2077,6 +2110,8 @@ def define_export_server(input, output, session, *,
                 "Plots reached by audit steps (the steps are always applied to the plot and its data):",
                 *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
                    for _p in sorted(audited_plots)] or ["  none"]),
+                *(["", "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):",
+                   *[f"  {_p}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
                    *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],
@@ -2102,7 +2137,7 @@ def define_export_server(input, output, session, *,
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
                 audit_log_line,
-                "  effective_run.yaml — the full verification record: recipe/data/T3-steps/engine",
+                "  effective_run.yaml — the full verification record: recipe/data/audit steps and Reshuffle seed pins/engine",
                 "                     hashes, per-plot seeds, the engine of each tier and plot, the theme as",
                 "                     applied and the library versions (`engines`). Written the same way either way (ADR-097).",
                 "  lineage/          — lineage_graph.json (shared-node DAG, ADR-074)",
@@ -2144,7 +2179,7 @@ def define_export_server(input, output, session, *,
                 "output_files": {n: d for n, d in sorted(_all_sha.items()) if not n.startswith(f"{SESSION_PART_DIR}/")},
                 "session_files": {n: d for n, d in sorted(_all_sha.items()) if n.startswith(f"{SESSION_PART_DIR}/")},
             }
-            zf.writestr(f"{bundle_dir}/effective_run.yaml", _yaml.safe_dump(effective_run, sort_keys=False, allow_unicode=True))
+            zf.writestr(f"{bundle_dir}/effective_run.yaml", dump_plain(effective_run, sort_keys=False, allow_unicode=True))
 
         with reactive.isolate():
             _build_refusal = refusal_for_build_changes(_build_changes, _view, export_keys, _notify, tables=_scope_tables_now)

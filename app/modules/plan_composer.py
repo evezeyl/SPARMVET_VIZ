@@ -3,13 +3,13 @@
 
 D-0325: "the list of places where a column exists is found by asking the engine for the plan of every place (names and types), in HOME and in the audit". This
 module is that question. It returns the plan book (`utils.plan_book.PlanBook`) the lineage walk reads: for every node of the recipe graph (a source table,
-the tier 1, the tier 2 of a table or a join, the tier 3 of a plot) and every k, the columns (name, engine type) after k steps.
+the tier 1, the tier 2 of a table or a join, a named T3) and every k, the columns (name, engine type) after k steps.
 
 HOW IT IS MADE. The build composes a table from lazy frames and then stores it; it never needed the composition apart from the storing. The pieces that choose and
 run it are functions of `app/shared/build.py` (`ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`) and the build calls
 the same ones: this module calls them and reads `collect_schema()` of the lazy frame after each step. No table is collected, no file is written, no key is made
 (only a pivot, a sample or a describe read rows while the plan is made, and a few checks of the assembler read some, as in the build). So "the plan equals the
-real run" is true because there is one code, and a standing test (`app/tests/test_plan_composer.py`) compares it with the tables really built on every shipped
+real run" is true because there is one code, and a standing test (`app/tests/test_plan_composer_places.py`, `app/tests/test_plan_composer_audit.py`) compares it with the tables really built on every shipped
 recipe. The order of the places comes from `opening_build.plan_places`; the sources and the tables that are not stored (a table that only a join reads, a tier 2
 nobody has steps for) are composed where a later place needs them, memoised, so each place is composed once.
 
@@ -26,13 +26,13 @@ TWO CHOICES OF THE BUILDER (PROVISIONAL, not decided):
 Pure: no Shiny, no write. It reads the data files the way the build does (`app.shared.build.ingredient_parts`, with the file of each table this view reads:
 `DataOrchestrator.locator`).
 
-Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer.py.
+Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py.
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
 # consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
-# consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
+# consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
 """
@@ -48,7 +48,8 @@ from app.modules.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import audit_copy, recipe_tiers
-from utils.plan_book import Plan, PlanBook, PlanFailure
+from app.shared.failure_kind import RECIPE, failure_kind
+from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, Plan, PlanBook, PlanFailure
 from utils.errors import RecipeLoadError
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
@@ -87,10 +88,12 @@ def _plan_of(lf: Any) -> Plan:
 
 
 def _failure(error: BaseException, node: str, step: Optional[int]) -> PlanFailure:
-    """The engine's sentence as data: the plain error of the build when it is one (it names the table, tier and step), else the error's text."""
+    """The engine's sentence as data: the plain error of the build when it is one (it names the table, tier and step), else the error's text. The cause is decided HERE, once: a kind
+    `failure_kind` knows as a fault of the recipe or its data is CAUSE_RECIPE; a failure of the machine and anything else (a bug of the app) is CAUSE_OTHER, never blamed on the recipe."""
     text = str(error).strip()
     tip = getattr(error, "tip", None)
-    return PlanFailure(f"{text} ({tip})" if tip and str(tip) not in text else text, node, step)
+    cause = CAUSE_RECIPE if failure_kind(error) == RECIPE else CAUSE_OTHER
+    return PlanFailure(f"{text} ({tip})" if tip and str(tip) not in text else text, node, step, cause)
 
 
 @dataclass(frozen=True)
@@ -212,7 +215,7 @@ class _Composer:
 
     def _steps_agree(self, node: Any, steps: list) -> Optional[PlanFailure]:
         if len(steps) != len(node.steps):
-            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None)
+            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None, CAUSE_LIMIT)
         return None
 
     def _tier1_schema(self, node: Any) -> None:
@@ -342,7 +345,9 @@ def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: 
     `graph` is the graph of the same recipe when the caller has it (the walk needs it too); else it is built from `loaded.raw` (and `RecipeGraphError` goes up when
     the recipe cannot be drawn). `reuse`: the composition of a recipe that differs only in some places (the audit as it is now, for a candidate with one more step): the places
     that are the same by definition and read only such places are taken from it and not planned again (so the source files they read are not read again). Nothing is built, stored
-    or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised for a fault of the recipe or its data."""
+    or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised for a fault of the recipe or its data.
+
+    A `reuse` base is valid only for the same data files: a changed file is not seen (nothing in the app uses `reuse` today)."""
     graph = graph or build_graph(loaded.raw)
     composer = _Composer(orchestrator, recipe_id, loaded, graph, reuse)
     try:

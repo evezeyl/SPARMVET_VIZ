@@ -163,7 +163,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
             raise
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
-            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}", **node_facts(node)) from problem
+            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}", recipe_fault_place=problem.recipe_fault_place, **node_facts(node)) from problem
     return audit
 
 
@@ -192,7 +192,7 @@ def place_line(place: str, raw: Any) -> str:
     if not name or tier not in PLACE_KINDS:
         return str(place)
     if tier == "T1":
-        return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), False, 1)
+        return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), 1)
     held = named_place_index(raw).get(name)
     label = display_names.readable_name(held[2].get("ui_label"), name) if held else display_names.readable_name(None, name)
     return f"{label}: Place, T{tier_number(tier)}"

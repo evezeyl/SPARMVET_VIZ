@@ -18,7 +18,7 @@ from __future__ import annotations
 import errno as _errno
 import re
 
-from app.shared.failure_kind import MACHINE, failure_kind
+from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from app.shared.write_failure import reason_words
 from utils.build_failure import machine_cause
 from utils.error_notice import notice
@@ -49,6 +49,11 @@ def export_fault_text(error: BaseException) -> tuple[str, bool]:
             else:
                 reason, remedy = "the computer failed", "check the computer, then export again"
         return notice(f"The export was not created: the computer stopped it ({reason}). This is not a fault of your audit steps or your recipe", remedy), True
+    if failure_kind(error) == RECIPE:
+        # the recipe (or the data) is at fault, not the computer and not a program error: no "unexpected", no "report it"; the checker's own words tell what is wrong
+        words = " ".join(str(error).split())
+        return notice(f"The export was not created: the recipe or its data could not be used ({type(error).__name__}: {words}). Nothing was exported",
+                      "the recipe file may have changed or been damaged since it was opened: check it in BLUEPRINT (Validate), open it again in HOME, then export again"), False
     return notice("The export was not created: an unexpected fault stopped it. Nothing was exported",
                   "try again; if it happens again, report it with the app's log, which holds the details", error), False
 

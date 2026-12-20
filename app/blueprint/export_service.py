@@ -37,9 +37,10 @@ import tempfile
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Dict, List, Union
+from typing import Dict, List, Sequence, Union
 
 from app.blueprint.check_service import CheckService
+from utils.data_folders import default_data_folders
 from utils.example_data import example_data_file_of, example_data_text, is_example_data_file, read_example_data
 from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_edit import EditRefused, add_key, include_places, read_text, set_value
@@ -184,7 +185,7 @@ def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path],
     stage = Path(tempfile.mkdtemp(prefix=f"{STAGE_PREFIX}{os.getpid()}-", dir=target_dir))
     try:
         built = stage / folder_name
-        data_files, notes = _build(source, recipe_id, today, includes, built)
+        data_files, notes = _build(source, recipe_id, today, includes, built, (source.parent, *(check.data_folders or default_data_folders())))
         warnings += notes
         staged = check.home_would_say(built / f"{recipe_id}.yaml")
         if staged.refused:
@@ -234,7 +235,7 @@ def _refused_by_home(verdict) -> Refused:
                    "Correct them, or use Export session to keep or share your work.", problems)
 
 
-def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path], built: Path) -> tuple:
+def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path], built: Path, allowed: Sequence[Path] = ()) -> tuple:
     """Write the exported folder `built`: the recipe with its new id, the included files, the example-data file and the data copies. Returns (the copies written, the notes)."""
     built.mkdir(parents=True)
     try:
@@ -252,7 +253,7 @@ def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path],
     copies: List[str] = []
     listing = example_data_file_of(source)
     if listing.is_file():
-        found = read_example_data(listing, recipe_id, None)
+        found = read_example_data(listing, recipe_id, None, allowed=allowed or None)
         notes += [f"Example data: {p}" for p in found.problems]
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}

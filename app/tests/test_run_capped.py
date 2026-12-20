@@ -110,8 +110,11 @@ def test_leftover_process_of_the_own_group_is_ended(tmp_path):
         except ProcessLookupError:
             return
         # a killed child stays a zombie until its parent (init) reaps it
-        if Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z":
-            return
+        try:
+            if Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z":
+                return
+        except FileNotFoundError:
+            return      # the process vanished between the two reads: that is the success of this test
         time.sleep(0.05)
     os.kill(pid, signal.SIGKILL)
     pytest.fail("the leftover process was not ended")

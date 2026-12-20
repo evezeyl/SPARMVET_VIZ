@@ -92,3 +92,44 @@ def test_the_text_of_each_fault_is_one_line_with_a_suggestion():
         assert machine and "\n" not in text and text.count("Suggestion:") == 1
     text, machine = export_fault_text(RuntimeError("x"))
     assert not machine and "\n" not in text
+
+
+# -------------------------------------------------------------------------------------------------- a fault of the recipe (the review's F5)
+def _recipe_faults():
+    from utils.errors import RecipeLoadError
+    from utils.recipe_graph import GraphProblem, RecipeGraphError
+    return [("graph", RecipeGraphError([GraphProblem("plots.p.from", "names 'nowhere'")]), "nowhere")]
+
+
+@pytest.mark.parametrize("name, error, words", _recipe_faults(), ids=[c[0] for c in _recipe_faults()])
+def test_a_fault_of_the_recipe_is_told_as_the_recipes_not_as_unexpected(tmp_path, monkeypatch, caplog, name, error, words):
+    """Before: the line said "an unexpected fault ... report it with the app's log" for a recipe that changed on disk after it was opened."""
+    world = world_of(tmp_path, False)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    notes = []
+    path = world.data_analysis_recipes_dir / "tiny.yaml"
+    path.write_text(path.read_text().replace("from: C", "from: nowhere"))      # the recipe changed on disk after HOME opened it: the REAL path, no patched error
+    with caplog.at_level(logging.ERROR):
+        yielded = _run(_download_function(world, view, notes, monkeypatch, flags=FLAGS))
+    text = zipfile.ZipFile(io.BytesIO(yielded[0])).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "the recipe" in text and words in text, text
+    assert "unexpected" not in text and "report it" not in text and "computer" not in text, text
+    assert "Suggestion:" in text and "Validate" in text
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR], "a fault of the recipe is no programming error: no traceback in the log"
+    assert [m for t, m in notes if t == "error" and "recipe" in m]
+
+
+def test_the_machine_still_wins_over_the_recipe_and_an_unknown_error_stays_unexpected():
+    from utils.errors import RecipeLoadError
+    error = RecipeLoadError("x")
+    error.__cause__ = OSError(28, "No space left on device")
+    text, machine = export_fault_text(error)
+    assert machine and "disk is full" in text
+    assert "unexpected" in export_fault_text(KeyError("k"))[0]
+
+
+def test_a_recipe_file_that_cannot_be_read_is_told_as_the_recipes_too():
+    """A broken YAML gives `RecipeLoadError` (in the harness it is raised before the handler, so the line is proved on the function the handler calls)."""
+    from utils.errors import RecipeLoadError
+    text, machine = export_fault_text(RecipeLoadError("cannot load data analysis recipe: Malformed YAML"))
+    assert not machine and "the recipe or its data could not be used" in text and "Malformed YAML" in text and "unexpected" not in text and "report it" not in text

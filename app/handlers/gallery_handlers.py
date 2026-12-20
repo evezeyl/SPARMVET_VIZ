@@ -22,7 +22,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_server (gallery_handlers)
-# consumes: app/src/bootloader.py (rejected_gallery_examples, gallery_index_status, stale_gallery_pictures), app/modules/gallery_examples.py (example_sample), app/modules/gallery_listing.py, libs/viz_gallery/src/viz_gallery/taxonomy.py (display_axes, filter_panels)
+# consumes: app/shared/safe_markdown.py (plain_markdown_html), app/src/bootloader.py (rejected_gallery_examples, gallery_index_status, stale_gallery_pictures), app/modules/gallery_examples.py (example_sample), app/modules/gallery_listing.py, libs/viz_gallery/src/viz_gallery/taxonomy.py (display_axes, filter_panels)
 # consumed_by: app/src/server.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-037, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/rules/rules_ui_dashboard.md#5
 # @end_deps
@@ -33,9 +33,12 @@ from pathlib import Path
 import polars as pl
 from shiny import reactive, render, ui
 
+from app.modules.plot_error_figure import readable_error
 from app.modules.gallery_examples import example_sample
 from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES, GalleryListing,
                                          external_links_new_tab, matching_examples, read_listing)
+from app.shared.safe_markdown import plain_markdown_html
+from utils.strict_yaml import load_no_shortcuts
 from viz_gallery.taxonomy import display_axes
 
 
@@ -168,7 +171,7 @@ def define_server(input, output, session, *,
         info = None
         if rid:
             try:
-                info = (yaml.safe_load((_example_dir() / "data_analysis_recipe.yaml").read_text(encoding="utf-8")) or {}).get("info")
+                info = (load_no_shortcuts((_example_dir() / "data_analysis_recipe.yaml").read_text(encoding="utf-8")) or {}).get("info")
             except Exception:
                 info = None
         footer = ui.div(
@@ -223,7 +226,7 @@ def define_server(input, output, session, *,
                 return example_sample(example_dir)
             except Exception as e:
                 # Fallback to an empty DF with error message for debugging
-                return pl.DataFrame({"Error": [f"Could not load data: {e}"]})
+                return pl.DataFrame({"Error": [f"Could not load data: {readable_error(e)}"]})
         return None
 
     @output
@@ -248,7 +251,7 @@ def define_server(input, output, session, *,
         md_path = _example_dir() / "example_meta.md"
         if md_path.exists():
             with open(md_path, "r", encoding="utf-8") as f:
-                return ui.div(ui.HTML(external_links_new_tab(str(ui.markdown(f.read())))), class_="gallery-guidance-styled")
+                return ui.div(ui.HTML(external_links_new_tab(plain_markdown_html(f.read()))), class_="gallery-guidance-styled")
         return ui.div("Educational metadata (example_meta.md) missing.", class_="alert alert-warning")
 
     @reactive.Effect

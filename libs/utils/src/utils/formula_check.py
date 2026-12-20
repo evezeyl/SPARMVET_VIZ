@@ -31,7 +31,9 @@ the variables `x` and `y`, numbers, the operators of a model formula, `I`, `C`, 
 `center`, `standardize`, `scale`, and the names of MATH_FUNCTIONS (bare or as `np.name`, `numpy.name`, `math.name`).
 
 `evaluate_formula` runs a checked formula with empty builtins as a second layer. A formula that is allowed can still be
-slow or large: nothing here stops heavy computation (spec section 15, known limit).
+slow or large; what the check does limit is the constant part that Python computes before Polars sees it: an exponent is a number up to
+MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTANT_BITS bits (however the base is built), and a text or
+list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
 # provides: function:formula_problems, function:evaluate_formula, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
@@ -51,6 +53,9 @@ from utils.fix_text import SUGGESTION
 MAX_LENGTH = 2000
 MAX_NODES = 400
 MAX_EXPONENT = 100
+# The constant part of a power (a number built only from numbers, no `pl`) is judged by the number it would make: a power whose
+# result would need more bits than this is refused, so that a chain of powers cannot make Python compute a huge number. PROVISIONAL.
+MAX_CONSTANT_BITS = 10_000
 
 # Module-level functions a formula may call. A short explicit list: extend it by an entry, with its reason.
 MODULE_FUNCTIONS = frozenset({
@@ -285,6 +290,80 @@ def _node_count(tree: ast.AST) -> int:
     return sum(1 for _ in ast.walk(tree))
 
 
+class _TooBig(Exception):
+    """A power of constants would make a number of more than MAX_CONSTANT_BITS bits."""
+
+
+def _uses_pl(node: ast.AST) -> bool:
+    return any(isinstance(n, ast.Name) and n.id == "pl" for n in ast.walk(node))
+
+
+def _is_number_node(node: ast.AST) -> bool:
+    """A number written only with numbers: literals, a sign, and + - * / // % ** of such parts (no `pl`)."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (int, float))
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, (ast.USub, ast.UAdd, ast.Invert)) and _is_number_node(node.operand)
+    if isinstance(node, ast.BinOp):
+        return isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)) \
+            and _is_number_node(node.left) and _is_number_node(node.right)
+    return False
+
+
+def _constant_not_number(node: ast.AST) -> bool:
+    """A side of `*` or `%` that holds no `pl` and is not plainly a number: a text, a list, or something made of them
+    (written directly, made by adding, by a subscript, a method or a condition). Python would compute it before Polars sees it."""
+    return not _uses_pl(node) and not _is_number_node(node)
+
+
+def _constant_number(node: ast.AST):
+    """The value of a number built only from numbers, or None when it is not one (or cannot be computed).
+    A power whose result would need more than MAX_CONSTANT_BITS bits raises _TooBig before it is computed."""
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, (int, float)) else None
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        value = _constant_number(node.operand)
+        return None if value is None else (-value if isinstance(node.op, ast.USub) else value)
+    if not isinstance(node, ast.BinOp):
+        return None
+    left, right = _constant_number(node.left), _constant_number(node.right)
+    if left is None or right is None:
+        return None
+    try:
+        operator = type(node.op)
+        if operator is ast.Add:
+            return left + right
+        if operator is ast.Sub:
+            return left - right
+        if operator is ast.Mult:
+            return left * right
+        if operator is ast.Div:
+            return left / right
+        if operator is ast.FloorDiv:
+            return left // right
+        if operator is ast.Mod:
+            return left % right
+        if operator is ast.Pow:
+            if isinstance(left, int) and isinstance(right, int) and right > 0 and left.bit_length() * right > MAX_CONSTANT_BITS:
+                raise _TooBig()
+            if isinstance(right, (int, float)) and abs(right) > MAX_EXPONENT:
+                return None
+            return left ** right
+    except (ArithmeticError, ValueError, TypeError):
+        return None
+    return None
+
+
+def _literal_exponent(node: ast.AST):
+    """The number of an exponent written out as a number, with or without a sign (`3`, `-3`, `2.5`); None for anything else (a name, a sum, a bool)."""
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        inner = _literal_exponent(node.operand)
+        return None if inner is None else (-inner if isinstance(node.op, ast.USub) else inner)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    return None
+
+
 class _Checker:
     """Walks the syntax tree; `kind` of an expression is 'module', 'expr', or a namespace name."""
 
@@ -346,6 +425,10 @@ class _Checker:
             self.refuse(f"an attribute of {kind.split(':')[-1]} is not allowed")
             return "value"
         if kind in ("expr", "value"):
+            if _constant_not_number(node.value):
+                self.refuse(f"{name} is called on a text or a list written in the formula, which Python would run before Polars sees it",
+                            "write pl.lit('text') and call the method on it")
+                return "value"
             if name in _NAMESPACES and name in allowed:
                 return name
             if name in allowed["expr"]:
@@ -432,13 +515,18 @@ class _Checker:
         if operator is ast.LShift:
             self.refuse("<< is not allowed")
         if operator is ast.Pow:
-            exponent = node.right
-            if not (isinstance(exponent, ast.Constant) and isinstance(exponent.value, (int, float))
-                    and abs(exponent.value) <= MAX_EXPONENT):
-                self.refuse(f"an exponent must be a constant number up to {MAX_EXPONENT}")
+            exponent = _literal_exponent(node.right)
+            if exponent is None or abs(exponent) > MAX_EXPONENT:
+                self.refuse(f"an exponent must be a number written out, from -{MAX_EXPONENT} to {MAX_EXPONENT} (for example 3, -3 or 0.5), not a column or a calculation")
+            else:
+                try:
+                    _constant_number(node)
+                except _TooBig:
+                    self.refuse(f"a power of numbers may not make a number of more than about {MAX_CONSTANT_BITS * 3010 // 10000} digits "
+                                "(the base is itself a power, or built from numbers, and the result would be too large); use a smaller power, or write the number out")
         if operator in (ast.Mult, ast.Mod):
             for side in (node.left, node.right):
-                if isinstance(side, (ast.List, ast.Tuple)) or (isinstance(side, ast.Constant) and isinstance(side.value, str)):
+                if _constant_not_number(side):
                     self.refuse("a text or a list cannot be multiplied or formatted with an operator")
         self.visit(node.left)
         self.visit(node.right)
@@ -628,10 +716,9 @@ class _FunctionChecker(ast.NodeVisitor):
 
     def visit_BinOp(self, node: ast.BinOp) -> None:
         if isinstance(node.op, ast.Pow):
-            exponent = node.right
-            if not (isinstance(exponent, ast.Constant) and isinstance(exponent.value, (int, float))
-                    and not isinstance(exponent.value, bool) and abs(exponent.value) <= MAX_EXPONENT):
-                self.refuse(f"an exponent must be a constant number up to {MAX_EXPONENT}")
+            exponent = _literal_exponent(node.right)
+            if exponent is None or abs(exponent) > MAX_EXPONENT:
+                self.refuse(f"an exponent must be a number written out, from -{MAX_EXPONENT} to {MAX_EXPONENT} (for example 3, -3 or 0.5), not a column or a calculation")
         elif not isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod, ast.FloorDiv)):
             self.refuse(f"the operator {type(node.op).__name__} is not allowed")
         self.visit(node.left)

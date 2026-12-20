@@ -9,6 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_from_migrat
 import json
 import re
 import shutil
+import subprocess
 import textwrap
 from pathlib import Path
 
@@ -391,6 +392,7 @@ class TestSafety:
 # -- a recipe the tool has never seen (the reviewer's cases; Eve runs it on her own private recipe) ---------------------------
 
 from utils import from_migration as fm
+from utils import text_encoding as te
 
 
 class TestUnknownRecipes:
@@ -933,6 +935,44 @@ class TestThirdReviewInterrupted:
             fm.finish_pending(path)
         assert snapshot(tmp_path) == before
 
+    @staticmethod
+    def as_version_2(path):
+        """The manifest as the earlier version of the script wrote it: version 2, one recipe, no `recipes`, no `meta`."""
+        plan = json.loads(fm.pending_file(path).read_text(encoding="utf-8"))
+        plan["version"] = 2
+        plan.pop("recipes"), plan.pop("meta")
+        fm.pending_file(path).write_text(json.dumps(plan), encoding="utf-8")
+
+    def test_n4_a_manifest_of_an_earlier_version_gives_one_line_with_the_exact_step_and_the_step_works(self, tmp_path, monkeypatch):
+        path, out, originals = self.interrupted(tmp_path, monkeypatch)       # t2.yaml is new, the recipe still holds its original
+        self.as_version_2(path)
+        before = snapshot(tmp_path)
+        plan, problem = fm.read_manifest(path)
+        assert plan is None and "\n" not in problem and "earlier version of this script" in problem and "nothing was written" in problem
+        assert f"cp -p {tmp_path / 't2.yaml.before-from'} {tmp_path / 't2.yaml'}" in problem and f"rm {fm.pending_file(path)}" in problem
+        assert "cp -p" in problem and str(tmp_path / "r.yaml.before-from") not in problem            # the recipe was never written: nothing to put back
+        with pytest.raises(fm.NotPlaced, match="earlier version"):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before
+        step = problem.split("type: ")[1].split("  and then")[0]             # the step as printed, run as printed
+        subprocess.run(step, shell=True, check=True)
+        assert {p.name: p.read_bytes() for p in out.order} == {p.name: originals[p] for p in out.order} and not fm.pending_file(path).exists()
+
+    def test_n4_an_earlier_manifest_with_a_file_changed_since_says_look_by_hand_and_gives_no_command(self, tmp_path, monkeypatch):
+        path, out, originals = self.interrupted(tmp_path, monkeypatch)
+        self.as_version_2(path)
+        (tmp_path / "t2.yaml").write_bytes(originals[tmp_path / "t2.yaml"] + b"# my own line\n")        # neither the original nor the new text
+        problem = fm.read_manifest(path)[1]
+        assert "Look by hand at t2.yaml" in problem and "cp -p" not in problem and "earlier version" in problem
+
+    def test_n4_a_manifest_that_is_not_of_an_earlier_version_keeps_the_damaged_line(self, tmp_path, monkeypatch):
+        path, out, _ = self.interrupted(tmp_path, monkeypatch)
+        plan = json.loads(fm.pending_file(path).read_text(encoding="utf-8"))
+        plan["version"], plan["targets"] = 99, []                              # an unknown version, and an empty one: not guessed
+        fm.pending_file(path).write_text(json.dumps(plan), encoding="utf-8")
+        problem = fm.read_manifest(path)[1]
+        assert "cannot be read (damaged" in problem and "cp -p" not in problem
+
     def test_a_manifest_whose_new_text_was_changed_refuses(self, tmp_path, monkeypatch):
         path, out, _ = self.interrupted(tmp_path, monkeypatch, ("fsync", 3))
         plan = json.loads(fm.pending_file(path).read_text(encoding="utf-8"))
@@ -1181,6 +1221,6 @@ class TestNotUtf8:
         assert out.refused and "frag.yaml" in out.refused and "UTF-8" in out.refused and out.files == {}
 
     def test_a_search_by_bytes_reads_a_byte_order_mark_and_another_encoding(self):
-        assert fm.text_by_bytes(b"\xef\xbb\xbfid: r\n").startswith("id: r")
-        assert fm.text_by_bytes("id: r\n# caf\u00e9\n".encode("latin-1")).startswith("id: r")
-        assert fm.text_by_bytes("id: r\n".encode("utf-16")).startswith("id: r")
+        assert te.text_by_bytes(b"\xef\xbb\xbfid: r\n").startswith("id: r")
+        assert te.text_by_bytes("id: r\n# caf\u00e9\n".encode("latin-1")).startswith("id: r")
+        assert te.text_by_bytes("id: r\n".encode("utf-16")).startswith("id: r")

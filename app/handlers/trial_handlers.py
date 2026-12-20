@@ -21,7 +21,7 @@ NOTHING applied (`apply_trial` is all or nothing for a reader; the committed lis
 
 THE ONE WAY (FLOW-3, D-0662, D-0663, D-0672). This is the only way to create an audit step: show an item, stage the step, Try, (mark), reason, Add; one step at a time. A staged CONDITION is tried
 with the button Try of the step bar when the switch says "Condition on rows"; a COLUMN DROP is tried with the same button when it says "Drop columns": the columns the chooser
-does not select, at the Result data (T3) shown (PROVISIONAL, as the old drop was offered) and the other places chosen. Both give the same panel, marks, reason and Add; the panel says "drops N columns"
+does not select, at the table shown (PROVISIONAL, as the old drop was offered) and the other places chosen. Both give the same panel, marks, reason and Add; the panel says "drops N columns"
 for a drop. The old entries (the pop-up of "Send to Audit", the button of the lineage panel, the small form of a table no plot reads, the staged cards and the separate Apply) are gone.
 
 WHEN A TRIAL ENDS (`audit_try.end_cause`): her own Discard (no notice); or one plain notice for the first thing that changed: the condition, the places chosen, the mode, the recipe or the data, the applied
@@ -76,6 +76,7 @@ from app.shared.notices import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
 from utils import key_drop
+from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 
 def define_trial_server(input, output, session, *,
@@ -285,7 +286,7 @@ def define_trial_server(input, output, session, *,
 
     def _try_drop():
         """FLOW-3: the column drop is tried like a condition (the one way to create a step). The columns to drop are the ones the column chooser of the table shown does NOT select; the drop is
-        written at the places of the trial (the item shown: a table at T1 or T2, or the Result data (T3) of a plot, D-0878; the other places chosen in Path of the data too, D-0669). A column a join
+        written at the places of the trial (the item shown: a table at T1 or T2, or the table a plot reads, D-0878; the other places chosen in Path of the data too, D-0669). A column a join
         step later reads as a key is refused BY PLACE (D-0358, D-0371: `utils.key_drop`), with the sentence of the rule, before anything is computed."""
         shown = shown_place()
         if not shown or not str(shown).startswith(DROP_PLACE_PREFIXES):
@@ -312,13 +313,22 @@ def define_trial_server(input, output, session, *,
         if problem:
             _notify(problem, type="warning", duration=12)
             return
-        if recipe_raw is not None and not plot:        # for one plot the place is made by the audit; the engine's own check meets the drop THERE (`add_step`, a plain sentence at Try)
+        if recipe_raw is not None:
+            # the gate judges at the place that will really hold the step: for ALL the plots the places tried; for ONE plot the place the audit writes it at (made when the plot shares its place),
+            # so a column that plot draws is refused as it is for all the plots (D-0782 point b; the same rule `DropGate` asks the audit copy)
+            raw, judged = recipe_raw(), list(places)
+            if plot:
+                try:
+                    raw, plan = with_place_for_one_plot(raw, plot)
+                    judged = [plan.node]
+                except NoPlaceError:
+                    judged = []             # no place can take the step: the audit says so in a plain sentence when it is added
             try:
-                gate = key_drop.DropGate(recipe_raw(), recipe_plans())
+                gate = key_drop.DropGate(raw, recipe_plans())
             except PlanComposerBug:
                 return                                                  # the plain notice was shown by `recipe_plans` (an error of the app): nothing is tried
-            for place in places:
-                refusal = gate.plain_refusal(place, to_drop)      # a join key / a column the app cannot follow (D-0358, D-0460), then a later step or plot that reads it (D-0782 point b): one short sentence in the names the user sees (walk 2026-12-05, finding 7)
+            for place in judged:
+                refusal = gate.plain_refusal(place, to_drop)      # a join key / a column the app cannot follow (D-0358, D-0460), then a later step or plot that reads it (D-0782 point b): one short sentence in the names the user sees (walk 2026-12-05 finding 7)
                 if refusal:
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return

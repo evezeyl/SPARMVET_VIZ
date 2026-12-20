@@ -69,7 +69,7 @@ def test_the_join_keys_come_from_the_tier_steps_of_the_joins_and_only_from_join_
     raw = {"joins": {
         "J": {"tier1": {"steps": [{"action": action_names.JOIN, "right_ingredient": "M", "on": ["sample_id"], "how": "left"},
                                    {"action": "polars_unpivot", "on": ["n50", "length"]}]},
-              "tier2": {"steps": [{"action": action_names.JOIN, "left_on": "gene", "right_on": ["gene_id"]}]}},
+              "tier2": {"by_gene": {"ui_label": "By gene", "from": "J", "steps": [{"action": action_names.JOIN, "left_on": "gene", "right_on": ["gene_id"]}]}}},
         "K": {"tier1": {"steps": []}},
     }}
     assert extract_primary_keys(raw) == ["gene", "gene_id", "sample_id"], "an unpivot's `on` names columns, not keys"

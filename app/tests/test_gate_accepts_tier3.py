@@ -24,7 +24,6 @@ def recipe(tier3):
     """A table with a named T2 (`prepared`) and, when steps are given, a named T3 (`p_steps`) that the plot `p` reads; without steps the plot reads the table."""
     raw = minimal_recipe("r", plots={"p": minimal_plot("table", {"x": "sample_id"})})
     plot = raw["analysis_groups"]["main"]["plots"]["p"]
-    del plot["target_dataset"]
     plot["from"] = "table"
     if tier3 is not None:
         body = raw["data_schemas"]["table"]

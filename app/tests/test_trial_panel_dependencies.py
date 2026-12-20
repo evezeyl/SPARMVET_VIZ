@@ -236,7 +236,7 @@ def test_nothing_deselected_or_nothing_shown_tries_nothing_and_says_why(monkeypa
 
 
 def test_a_table_at_t1_or_t2_is_a_place_for_a_drop_as_a_plots_result_data_is(monkeypatch):
-    """D-0878: the drop is tried at the table shown (T1 or T2) as at a plot's Result data; the place of the trial is the place shown."""
+    """D-0878: the drop is tried at the table shown (T1 or T2) as at a the table the plot reads; the place of the trial is the place shown."""
     for place in ("T1:ResFinder", "T2:ResFinder"):
         w = _drop_world(monkeypatch, shown=place, places=((place,), ""))
         _try_drop(w, ["length"])

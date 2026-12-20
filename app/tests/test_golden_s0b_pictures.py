@@ -1,8 +1,8 @@
 """S0b of the `from:` keyword study: the pictures that the plot-component rename must not move.
 
 `app/tests/golden/from_s0b_pictures.json` holds the decoded RGBA pixels (size and sha256) of the picture of every plot of the shipped recipe sets
-(testing/recipes, its retest folder, the equality copies, the fixtures; 43 plots, 3 of them recorded as the failure they have today) drawn by the
-app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (190 before the rename, 260 with the exact twins). The 34 Gallery
+(testing/recipes, its retest folder, the equality copies, the fixtures; some of them recorded as the failure they have today) drawn by the
+app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (with the exact twins). The 34 Gallery
 pictures are in `from_s0_golden.json` (test_golden_s0.py). The table values hold the tables only: a rename that writes other arguments, or an exact
 plotnine component with other defaults in place of a shortcut, moves a picture and no table, so this test compares pixels.
 
@@ -70,8 +70,8 @@ def test_the_baseline_covers_the_plots_and_the_components(expected):
     assert len(drawn) == 40            # the three others are the failures recorded in from_s0_golden.json (bad_select, broken_header, simple_recipe)
     assert all((p["width"], p["height"]) == (960, 600) for p in drawn)
     assert not [p for p in drawn if p.get("deterministic") is False]
-    assert len(expected["components"]) == 260
-    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 258       # step_guide_label has its known defect, plotnine_scale_size_datetime is a twin that is not drawn; geom_smooth (loess) is drawn since scikit-misc is a dependency
+    assert len(expected["components"]) == 263          # 260 plus the exact plotnine_geom_jitter, plotnine_geom_sina and plotnine_stat_sina (commit c7a46ba56), added to the record on 2026-12-20
+    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 261       # step_guide_label has its known defect, plotnine_scale_size_datetime is a twin that is not drawn; geom_smooth (loess) is drawn since scikit-misc is a dependency
     assert "rgba_sha256" in expected["components"]["plotnine_geom_smooth"], "plotnine_geom_smooth is judged: its default (loess) is drawn"
     assert "scikit-misc" in expected["versions"]
     assert not [c for c in expected["components"].values() if c.get("deterministic") is False]

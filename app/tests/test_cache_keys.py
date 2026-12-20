@@ -20,8 +20,9 @@ import pytest
 from utils import table_keys
 from utils.table_keys import (
     clear_data_analysis_recipe_cache, load_data_analysis_recipe, data_analysis_recipe_fileset_hash,
-    tier1_key, tier2_engine, tier2_key, tier2_steps,
+    place_key, tier1_key,
 )
+from utils.recipe_tiers import named_place_index
 
 DATA_PATH = "/nonexistent/tiny.tsv"  # the data analysis recipe is only parsed here, the data is never read
 FILTER_A = {"action": "filter_eq", "column": "group", "value": "A"}
@@ -39,14 +40,17 @@ def _yaml_value(value) -> str:
     return json.dumps(value)  # JSON is valid YAML
 
 
+BASE_STEP = {"action": "polars_sort", "by": ["sample_id"], "maintain_order": True}      # a named place with no step holds no key part (the checker refuses it, F08)
+
+
 def make_data_analysis_recipe(root: Path, *, split=True, comment="", wrangling_tier1=(), steps_tier1=(),
-                 steps_tier2=(), plot_label="P", extra_section=None) -> Path:
+                 steps_tier2=(BASE_STEP,), plot_label="P", extra_section=None) -> Path:
     """Write tiny.yaml (and, when split, its included fragments) under root; return the entry path."""
     root.mkdir(parents=True, exist_ok=True)
     # a tier is its own key; an include holds the content of the tier, `steps` (D-0250)
     t_tier1 = {"steps": list(wrangling_tier1)}
     c_tier1 = {"steps": list(steps_tier1)}
-    c_tier2 = {"steps": list(steps_tier2)}
+    c_tier2 = {"c2": {"ui_label": "C2", "from": "C", "steps": list(steps_tier2)}}      # a named T2 inside its table (D-1452), read by the plot
     if split:
         (root / "tiny" / "wrangling").mkdir(parents=True, exist_ok=True)
         (root / "tiny" / "wrangling" / "T_tier1.yaml").write_text(_yaml_value(t_tier1))
@@ -72,8 +76,7 @@ data_schemas:
     tier1: {t_tier1_text}
 joins:
   C:
-    ingredients:
-      - dataset_id: T
+    from: [T]
     tier1: {c_tier1_text}
     tier2: {c_tier2_text}
 {extra}analysis_groups:
@@ -82,7 +85,7 @@ joins:
     plots:
       p:
         ui_label: {plot_label}
-        target_dataset: C
+        from: c2
         mapping: {{x: group}}
         layers:
           - name: plotnine_geom_bar
@@ -98,10 +101,10 @@ def bump(path: Path) -> None:
 
 
 def keys_of(entry: Path, data_hash="d1", join_id="C"):
-    """The loaded recipe and the Tier 1 and Tier 2 keys of the join; `data_hash` is the content hash of the one source table T."""
+    """The loaded recipe, the Tier 1 key of the join and the key of its named T2 `c2`; `data_hash` is the content hash of the one source table T."""
     loaded = load_data_analysis_recipe(entry)
     t1 = tier1_key(loaded.table_parts[join_id], {"T": data_hash})
-    t2 = tier2_key(t1, tier2_steps(loaded.raw, join_id), tier2_engine(loaded.raw, join_id))
+    t2 = place_key(loaded.raw, "c2", t1)
     return loaded, t1, t2
 
 
@@ -246,4 +249,4 @@ def test_data_analysis_recipe_in_memory_is_reloaded_when_an_included_file_change
     bump(tmp_path / "tiny" / "wrangling" / "C_tier2.yaml")
     after = load_data_analysis_recipe(entry)
     assert after is not before
-    assert tier2_steps(after.raw, "C") == [FILTER_A]
+    assert named_place_index(after.raw)["c2"][2]["steps"] == [FILTER_A]

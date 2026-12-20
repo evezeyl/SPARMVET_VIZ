@@ -41,7 +41,7 @@ def test_the_error_names_the_step_and_the_plot_in_its_place(world):
 
 
 def test_two_failing_plots_are_both_named_in_one_error_with_the_first_as_its_step_and_place(world):
-    nodes = broken(HEATMAP_PLACE, "identity") + broken(COUNTRY_PLACE, "n_samples")
+    nodes = broken(HEATMAP_PLACE, "identity") + broken(COUNTRY_PLACE, "share_low")
     with pytest.raises(AuditRunError) as caught:
         world.audit().run_of(RECIPE_ID, nodes, world.plans)
     text = str(caught.value)

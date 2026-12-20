@@ -134,7 +134,7 @@ def choices(graph: RecipeGraph, raw: Any, plot_id: str) -> List[Choice]:
 
 def table_choices(graph: RecipeGraph, raw: Any, table: str) -> List[Choice]:
     """The data choice while a table of the tables list is picked (no plot is open): Source, T1 and every named T2 and named T3 of that table, in graph order (PROVISIONAL: the places of
-    the table are listed so that each can be looked at; none of them is a "T3 of the table", a table has no Result data of its own). The metadata has only Source and T1."""
+    the table are listed so that each can be looked at; none of them is a "T3 of the table"; a table is not a plot). The metadata has only Source and T1."""
     out = [_source(), _choice_of(graph, raw, f"T1:{table}")]
     for node_id in graph.nodes():
         node = graph.node(node_id)

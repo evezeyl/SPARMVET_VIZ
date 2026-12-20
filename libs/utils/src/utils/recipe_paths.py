@@ -1,8 +1,8 @@
 """The paths an example-data file may name: the shape rule (PA01), a pure function.
 
 A path of an example-data file is relative to the folder of the recipe (D-1148), absolute, or starts with `~` (the user's home folder, PROVISIONAL); a relative path may go up
-with `..`. There is NO check that the file stays inside a project or a folder (D-1225: the data of a template lives where the user keeps it; the ban on absolute paths is for
-code only). PA01 refuses only what is not a path of a local file: an empty or non-text path, a null character, and a web address (http, https, ftp, file:; PROVISIONAL: the app
+with `..`. This shape check does not say where the file may lie: the file must end in an allowed folder (D-1596, `utils.data_folders`, judged by `read_example_data`; D-1225's "any path" is
+replaced in part). The ban on absolute paths is for code only. PA01 refuses only what is not a path of a local file: an empty or non-text path, a null character, and a web address (http, https, ftp, file:; PROVISIONAL: the app
 does not download files).
 
 # @deps

@@ -8,7 +8,7 @@ result, keyed, with no second calculation; a tried step is never taken for an ap
 - The tried steps are appended LAST in their place's list; the same signature is the same trial; a changed condition, places or applied list is another one and the old trial's folder is emptied.
 - The placeholder reason exists only in the trial copy: no file of the original, the audit or the trial folder holds it, nor the list that is returned to be stored.
 - Applying: refuses when anything changed since the trial, moves a stored table only when the key in its footer is the key now wanted (never by name), empties the trial folder, returns the list to store
-  with `applied_at` set now; after it `PlaceAudit.run_of` builds nothing and every table and every Result data (T3) equals a computation from scratch in empty folders.
+  with `applied_at` set now; after it `PlaceAudit.run_of` builds nothing and every table and every table a plot reads equals a computation from scratch in empty folders.
 - Errors show at the trial, as a plain sentence, not after Apply; the export's "committed at" is the moment of applying.
 
 Mutation index (each seen failing, see the report of the builder): MUTATION T1 the move by key removed (files move by name); MUTATION T2 the signature ignores the applied list; MUTATION T3 the trial shares
@@ -78,7 +78,7 @@ def frames_of(run):
 
 
 def compare_with_scratch(world, tmp_path, audit, stored):
-    """Every table (tier 1 and tier 2) and every plot's Result data (T3) of the audit run of `stored` equals a computation from scratch in empty folders (its own original's folder too).
+    """Every table (tier 1 and tier 2) and every table a plot reads of the audit run of `stored` equals a computation from scratch in empty folders (its own original's folder too).
     Returns (tables compared, plots compared)."""
     run = audit.run_of(RECIPE_ID, stored, world.plans)
     scratch = PlaceAudit(world.orch, tmp_path / "scratch_anchors", tmp_path / "scratch_audit").run_of(RECIPE_ID, stored, world.plans)
@@ -97,7 +97,7 @@ def compare_with_scratch(world, tmp_path, audit, stored):
         theirs = scratch.plot_table(plot)
         mine = run.original_plot_lazy(plot) if mine is None else mine
         theirs = scratch.original_plot_lazy(plot) if theirs is None else theirs
-        assert mine.collect().equals(theirs.collect()), f"the Result data (T3) of {plot} differs from a computation from scratch"
+        assert mine.collect().equals(theirs.collect()), f"the table the plot reads of {plot} differs from a computation from scratch"
         plots += 1
     shutil.rmtree(tmp_path / "scratch_anchors", ignore_errors=True)
     shutil.rmtree(tmp_path / "scratch_audit", ignore_errors=True)
@@ -264,11 +264,11 @@ def test_the_placeholder_reason_is_in_no_file_no_session_no_export_and_the_calle
 CASES = {
     "at a tier 1": lambda w: ([], [step("T1:ResFinder", value=w.victim)]),
     "at a tier 2": lambda w: ([], [step("T2:hits_by_gene_count", value=w.victim)]),
-    "at a plots Result data (T3)": lambda w: ([], [step("T3:hits_no_hit_labelled", column="identity", op="ge", value=0.0, na="remove")]),
+    "at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", column="identity", op="ge", value=0.0, na="remove")]),
     "at two places of two independent graphs": lambda w: ([], [step("T1:ResFinder", value=w.victim, node_id="two-graphs"), step("T1:Bracken", value=w.victim, node_id="two-graphs")]),
     # the drop is at T1:Bracken: ResFinder's identity and overlap are read by ST22_Anchor since D-0758, so a drop there would break the join
-    "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "proportion_1"})]),
-    "a column drop at a plots Result data (T3)": lambda w: ([], [step("T3:hits_no_hit_labelled", node_type="drop_column", params={"column": "identity"})]),
+    "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "taxon_1"})]),
+    "a column drop at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", node_type="drop_column", params={"column": "identity"})]),
     "after two applied steps": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0]), applied_step("T2:hits_by_gene_count", value=w.ids[1])], [step("T1:MLST", value=w.ids[2])]),
     "after an applied step at the same place": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0])], [step("T1:ResFinder", value=w.ids[1])]),
 }
@@ -788,7 +788,7 @@ def test_a_decision_is_written_one_place_at_a_time_and_the_trial_of_the_rest_is_
     final = trial.apply_trial(RECIPE_ID, stored, [both[1]], "one reason", world.plans, only=[both[1]])
     assert [(n["id"], n["place"]) for n in final] == [("d", "T1:ResFinder"), ("d", "T1:MLST")]
     tables, plots = compare_with_scratch(world, tmp_path, audit, final)
-    assert tables > 0 and plots > 0, "every table and Result data equals a computation from scratch"
+    assert tables > 0 and plots > 0, "every table and every table a plot reads equals a computation from scratch"
 
 
 def test_only_must_be_nodes_of_the_trial_and_nothing_is_moved_when_it_is_not(world, tmp_path):

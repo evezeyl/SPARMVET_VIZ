@@ -84,7 +84,7 @@ def test_an_export_whose_table_was_built_while_the_data_changed_is_refused_with_
     changes = []
     notes = []
     with mock.patch.object(w.orch, "prepare_ingredient", side_effect=ingest_then_the_file_changes):
-        table = w.orch.materialize_tier2("tiny", "C", w.anchor, keys=export_keys,
+        table = w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=export_keys,
                                          on_inputs_changed=lambda c: changes.append(c.text))
     assert table.collect().height >= 0 and changes == ["the data files changed"]
     refusal = refusal_for_build_changes(changes, export_keys, export_keys, lambda msg, **kw: notes.append((kw.get("type"), msg)))
@@ -110,11 +110,12 @@ def test_the_refusal_has_the_same_file_and_form_as_the_refusal_for_a_change_sinc
 
 
 def test_the_export_refuses_at_the_end_before_it_hands_over_the_bundle():
-    """The download checks the list the builds fill, after the bundle is made and before it is yielded. The builds are five calls that name the callback: the one read of the table a plot
-    reads (`_read_plot_table`, used by the check before the export, the plot and the data file of the plot; it passes the callback to `materialize_tier3` and to the audited read), the T1
-    build, the T2 build, the loop over the tables no plot reads (D-0457) and its T2 build for such a table with tier-2 steps (D-1365)."""
+    """The download checks the list the builds fill, after the bundle is made and before it is yielded. Every build of the export goes through ONE reader (`export_places.PlaceReader`), which
+    is handed the callback once and passes it to the T1, T2 and T3 builds and to the one read of the table a plot reads (`materialize_plot_table`)."""
     source = (ROOT / "app" / "handlers" / "export_handlers.py").read_text()
-    assert source.count("on_inputs_changed=_on_build_change") == 5
+    assert "export_keys, _on_build_change," in source and "_ep.PlaceReader(" in source and source.count("_on_build_change") == 2
+    reader = (ROOT / "app" / "modules" / "export_places.py").read_text()
+    assert reader.count("on_inputs_changed=self.told") == 3 and "materialize_plot_table(self.recipe_id, plot_id, folder, keys, self.told, loaded)" in reader
     check = source.index("refusal_for_build_changes(_build_changes")
     handed = source.index("yield _bytes", check)      # D-1100: the bytes are read once, the copy in the exports folder is written from them, then they are yielded
     assert source.rindex("zf.writestr", 0, check) > 0 and handed > check
@@ -197,16 +198,21 @@ def test_the_preview_command_still_succeeds_when_nothing_changes_during_the_buil
     assert "error: 0" in capsys.readouterr().out
 
 
-def test_the_gallery_build_hands_the_callback_to_both_tiers(tmp_path):
-    """Tier 1 gets the callback (checked on the call). The plot's table is read by `materialize_tier3`, which builds the Tier 2 through the private
-    `_materialize_tier2` and tells the callback it was given: a change that the build reports must reach the gallery's own callback, which fails the build.
-    Only the two builds are stand-ins (a build that reports a change); the reader `materialize_tier3` is the real one."""
+def test_the_gallery_build_hands_the_callback_to_the_build_of_the_table_a_plot_reads(tmp_path):
+    """The plot of the example reads its table through `materialize_plot_table`, which hands the callback to the build (here Tier 1, the place the plot of `bar_simple` reads): a change that
+    the build reports must reach the gallery's own callback, which fails the build. Only the build is a stand-in (it reports a change); the reader is the real one."""
     import polars as pl
     example = ROOT / "assets" / "gallery_data" / "bar_simple"
     change = InputsChanged("the data files changed")
-    with mock.patch("app.modules.orchestrator.DataOrchestrator.materialize_tier1") as tier1, \
-            mock.patch("app.modules.orchestrator.DataOrchestrator._materialize_tier2", return_value=(pl.LazyFrame({"x": [1]}), "key", change)):
+    seen = {}
+
+    def reports_a_change(*args, **kwargs):
+        seen["callback"] = kwargs["on_inputs_changed"]
+        kwargs["on_inputs_changed"](change)
+        return pl.LazyFrame({"x": [1]})
+
+    with mock.patch("app.modules.orchestrator.DataOrchestrator.materialize_tier1", side_effect=reports_a_change):
         with pytest.raises(gallery_examples.InputsChangedDuringBuild) as raised:
             gallery_examples._build(example, tmp_path / "work")
-    assert tier1.call_args.kwargs["on_inputs_changed"] is gallery_examples.tell_inputs_changed
-    assert "the data files changed" in str(raised.value), "the plot's table was read without the gallery's callback"
+    assert seen["callback"] is gallery_examples.tell_inputs_changed
+    assert "the data files changed" in str(raised.value)

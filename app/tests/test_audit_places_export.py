@@ -14,8 +14,10 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_places_expor
 from pathlib import Path
 
 import pytest
+from utils import key_drop
 from app.tests.listed_data import copy_listing
 import yaml
+from utils.strict_yaml import dump_plain
 
 from utils.audit_copy import AuditCopyError, all_audit_steps
 from app.modules.audit_places import audit_copy_for, place_step_records, place_words
@@ -145,16 +147,17 @@ def test_restore_judges_a_stored_key_drop_at_its_own_place_and_keeps_the_filter(
     assert [r["id"] for r in refused] == [drop_key["id"]] and "sample_id" in refused[0]["problem"]
 
 
-def test_the_plan_book_reaches_the_key_drop_rule_of_the_audit_copy(world):
+def test_the_plan_book_reaches_the_key_drop_rule_of_the_audit_copy(world, monkeypatch):
     """MUTATION P1 (seen failing): `audit_copy_for` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
     drop = make_audit_step("drop_column", {"column": "year"}, reason="drop it", place="T2:samples_with_era", started_from="subtab_mlst_bar")
     raw = world["loaded"].raw
+    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)     # this test is about the KEY rule; a plot draws `year` (the later-use rule has its own tests)
     assert audit_copy_for(raw, [drop], world["plans"]).recipe
     with pytest.raises(AuditCopyError):
         audit_copy_for(raw, [drop], declared_plan_book(world["graph"]))
 
 
-def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path):
+def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path, monkeypatch):
     """D-1280, D-1290: an audit recipe (HOME's audit copy, `audit_copy_for` with the engine's plan book, under the id `<id>_audit` with `info.audit_of`; the export writes none now, ADR-108) holds a drop of a key the plan follows. It no longer opens in the recipes
     folder: the gate refuses it as an audit recipe (AU05) and on no other ground (a session opens it). The key-drop part of ST08 is judged in the profile `audit` only, where an audit
     step is accepted: by the plan when it is given, else by names, as AU04 did. Before D-1290 `run` also judged it, so that the app's own export passed HOME's gate.
@@ -163,6 +166,7 @@ def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes
     from app.shared.gate import validate_data_analysis_recipe
     from utils.recipe_check import check_recipe
     drop = make_audit_step("drop_column", {"column": "year"}, reason="drop it", place="T2:samples_with_era", started_from="subtab_mlst_bar")
+    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)     # the copy is made as an older session made it; the KEY rule is what is judged here
     exported = audit_copy_for(world["loaded"].raw, [drop], world["plans"]).recipe
     exported["id"] = f"{RECIPE_ID}_audit"
     exported["info"] = {**(exported.get("info") or {}), "audit_of": RECIPE_ID}
@@ -170,7 +174,7 @@ def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes
     assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop (it refuses the audit step as such, AU05)"
     assert st08(check_recipe(exported, "build")) == []
     path = tmp_path / f"{exported['id']}.yaml"
-    path.write_text(yaml.safe_dump(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    path.write_text(dump_plain(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
     copy_listing(Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml", tmp_path / f"{exported['id']}.data.yaml", RECIPE_ID)
     problems = validate_data_analysis_recipe(path, name_check=name_problem)
     assert [p.location for p in problems if "AU05" in str(p)] and not [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)], "D-1290: the recipes folder refuses it as an audit recipe (AU05), on no other ground"

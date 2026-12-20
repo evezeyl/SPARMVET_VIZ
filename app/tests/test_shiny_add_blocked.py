@@ -27,7 +27,7 @@ def test_a_forced_add_without_a_reason_keeps_the_page_alive_and_adds_nothing(pag
     page.evaluate(_RECORD_NOTICES)
     _open_filters_panel(page)
     _navigate_to_mlst_plot(page)
-    set_mode(page, "audit")                  # an audit step is made in Audit mode, on the Result data (T3) of the plot shown
+    set_mode(page, "audit")                  # an audit step is made in Audit mode, on the table the plot reads shown
     set_view(page, "T3")
     show_the_plots_table(page)               # the figure of the open plot is shown: the table it reads is the place for the step
     stage_condition(page, "year", "gt", 2000)

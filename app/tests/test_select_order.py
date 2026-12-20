@@ -14,7 +14,7 @@ import pytest
 from utils import table_keys
 from utils.table_keys import canonical_hash, clear_data_analysis_recipe_cache, tier1_material
 from app.tests.test_cache_chain import FILTER_A
-from app.tests.test_tier2_store import Tier2World
+from app.tests.test_tier2_store import PLACE, Tier2World
 
 AB = ["sample_id", "group"]
 BA = ["group", "sample_id"]
@@ -27,11 +27,13 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def _columns(world):
-    """One session reads T1 then T2 of collection C: returns (T1 columns, T2 columns)."""
+def _columns(world, named_t2=True):
+    """One session reads T1 then the named T2 of collection C: returns (T1 columns, T2 columns). A table with no named T2 has no second table: its T2 columns are those of T1."""
     keys = world.orch.compute_data_analysis_recipe_keys("tiny")
     t1 = world.orch.materialize_tier1("tiny", "C", world.anchor, keys=keys).collect().columns
-    t2 = world.orch.materialize_tier2("tiny", "C", world.anchor, keys=keys).collect().columns
+    if not named_t2:
+        return t1, t1
+    t2 = world.orch.materialize_tier2("tiny", PLACE, world.anchor, keys=keys).collect().columns
     return t1, t2
 
 
@@ -73,9 +75,9 @@ def test_a_column_removed_from_the_select_is_followed_by_tier2(world):
 def test_without_tier2_steps_the_order_is_followed_and_no_tier2_file_exists(tmp_path):
     w = Tier2World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[], select=AB)
-    assert _columns(w) == (["sample_id", "group"], ["sample_id", "group"])
+    assert _columns(w, named_t2=False) == (["sample_id", "group"], ["sample_id", "group"])
     w.write_data_analysis_recipe(steps_tier2=[], select=BA)
-    assert _columns(w) == (["group", "sample_id"], ["group", "sample_id"])
+    assert _columns(w, named_t2=False) == (["group", "sample_id"], ["group", "sample_id"])
     assert not w.t2.exists()
 
 
@@ -90,7 +92,7 @@ def test_no_select_keeps_the_assembled_order(tmp_path):
 
 def _raw(order, input_fields):
     return {"id": "r", "data_engine": "python-polars", "plot_engine": "python-plotnine", "data_schemas": {"T": {"input_fields": input_fields}},
-            "joins": {"C": {"ingredients": [{"dataset_id": "T"}],
+            "joins": {"C": {"from": ["T"],
                             "tier1": {"steps": [{"action": "polars_select", "exprs": list(order)}]}}}}
 
 

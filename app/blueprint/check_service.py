@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Union
+from typing import Optional, Sequence, Union
 
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.problem_form import FormNode, form_node
@@ -102,8 +102,9 @@ class CheckService:
     """The checks of one draft recipe. `name_check` is HOME's rule of the length of the stored names (`app.modules.name_budget.name_problem`), handed in by the
     caller; `None` means no judgement of the names, written at the call."""
 
-    def __init__(self, *, name_check: Optional[NameCheck]) -> None:
+    def __init__(self, *, name_check: Optional[NameCheck], data_folders: Sequence[Path] = ()) -> None:
         self.name_check = name_check
+        self.data_folders = tuple(data_folders)      # D-1596: what the deployment allows for data files, handed in (see `DraftTableReader`)
 
     # -- after each change --------------------------------------------------------------------------------------------------------------------------------
     def build_check(self, recipe_file: Union[str, Path]) -> BuildReport:
@@ -150,7 +151,7 @@ class CheckService:
         """HOME's data check (`app.shared.gate.check_data`) on the draft's example data, without the checks of the ids (HOME makes those once, at the opening). Raises what the check
         raises: the caller says that the check could not run."""
         path = Path(recipe_file)
-        reader = DraftTableReader(path)
+        reader = DraftTableReader(path, self.data_folders)
         with reader.look():
             return check_data(path, reader, with_ids=False)
 

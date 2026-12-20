@@ -33,7 +33,7 @@ import yaml
 
 from utils.config_loader import include_refusal, project_root_of
 from utils.recipe_check import Problem, Result, check_recipe
-from utils.strict_yaml import DuplicateKeyError, _StrictLoader
+from utils.strict_yaml import DuplicateKeyError, ShortcutError, _StrictLoader
 
 
 class _IncludedDict(dict):
@@ -159,6 +159,9 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
             return {}
         try:
             content = yaml.load(text, Loader=Loader)
+        except ShortcutError as error:
+            problems.append(_shortcut_problem(f"!include {name}", name, error))
+            return {}
         except DuplicateKeyError as error:
             problems.append(_problem("T10", f"!include {name}", f"in {name}: {error}", "remove or rename one of the two"))
             return {}
@@ -174,11 +177,19 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
         return None, [_problem("T01", str(path), f"the recipe file cannot be read ({error.strerror})", "check the path")]
     try:
         raw = yaml.load(text, Loader=Loader)
+    except ShortcutError as error:
+        return None, problems + [_shortcut_problem(str(path.name), path.name, error)]
     except DuplicateKeyError as error:
         return None, problems + [_problem("T10", str(path.name), str(error), "remove or rename one of the two")]
     except yaml.YAMLError as error:
         return None, problems + [_problem("T01", str(path.name), f"the recipe is not valid YAML ({_one_line(error)})", "correct the YAML at that line")]
     return _walk(raw, "", problems), problems
+
+
+def _shortcut_problem(where: str, file_name: str, error: ShortcutError) -> Problem:
+    """T12: one plain message that names the file and the line of the first YAML shortcut and says what to do."""
+    return _problem("T12", where, f"{file_name}, line {error.line}: a YAML shortcut ({error.what}) is not allowed in a recipe or in a file it includes",
+                    "write the content out where the shortcut stands")
 
 
 def _one_line(error: Exception) -> str:

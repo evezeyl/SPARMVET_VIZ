@@ -72,6 +72,9 @@ class TestSchemaSignature:
         assert dialog_schema_signature({}, set()) != dialog_schema_signature(TYPES, set())
 
 
+PLACE = "era_places"   # the id of the named place whose stored table sits beside the tier 1 table (the file name carries it, D-1473)
+
+
 def _step(column, op, value, dtype="String", **extra):
     """An audit step as the app records it (`make_audit_step`)."""
     return make_audit_step("filter_row", {"column": column, "op": op, "value": value, "dtype": dtype, **extra}, reason="r")
@@ -88,7 +91,7 @@ def _stored(folder, t1_key="k1", t2_key=None, rows=("a", "b", "c"), t2_rows=None
     t1 = folder / "t.parquet"
     pl.DataFrame({"era": list(rows)}).write_parquet(t1, metadata={TIER1_KEY_META: t1_key})
     if t2_key is not None:
-        pl.DataFrame({"era": list(t2_rows or rows)}).write_parquet(tier2_path_for(t1), metadata={TIER2_KEY_META: t2_key})
+        pl.DataFrame({"era": list(t2_rows or rows)}).write_parquet(tier2_path_for(t1, PLACE), metadata={TIER2_KEY_META: t2_key})
     return t1
 
 
@@ -96,7 +99,7 @@ def _identity(t1, tier="T2", unstored=0, view_key="vk"):
     """`T1`: the stored tier 1 table; `T2` and `T3`: the stored table of a named place that sits beside it (`tier2_path_for`; a named T3 reads the same footer chain, D-1473)."""
     if tier == "T1":
         return stored_table_identity("t", "recipe", view_key, t1, unstored)
-    return stored_table_identity("t", "recipe", view_key, t1, unstored, tier2_path_for(t1), TIER2_KEY_META)
+    return stored_table_identity("t", "recipe", view_key, t1, unstored, tier2_path_for(t1, PLACE), TIER2_KEY_META)
 
 
 def _rows_after(parquet, nodes):
@@ -181,9 +184,9 @@ class TestRowsSignatureOfTheStoredTable:
         count, and the text of the plan is the same; only the key in the footer of the Tier 2 file tells."""
         t1 = _stored(tmp_path, "k1", "k2", rows=("a", "b", "c"))
         before = dialog_rows_signature(_identity(t1), [])
-        plan_before = _old_plan_signature(pl.scan_parquet(tier2_path_for(t1)), "k1")
+        plan_before = _old_plan_signature(pl.scan_parquet(tier2_path_for(t1, PLACE)), "k1")
         _stored(tmp_path, "k1", "k2-edited", rows=("a", "b", "c"), t2_rows=("a", "b", "z"))     # same path, same row count, other value
-        assert _old_plan_signature(pl.scan_parquet(tier2_path_for(t1)), "k1") == plan_before, "the defect of the plan text was not reproduced"
+        assert _old_plan_signature(pl.scan_parquet(tier2_path_for(t1, PLACE)), "k1") == plan_before, "the defect of the plan text was not reproduced"
         assert dialog_rows_signature(_identity(t1), []) != before
 
     def test_the_same_path_rewritten_with_the_same_row_count_under_another_tier_1_key_is_not_equal(self, tmp_path):

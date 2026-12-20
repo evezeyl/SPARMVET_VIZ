@@ -12,7 +12,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from utils.table_keys import clear_data_analysis_recipe_cache
+from utils.recipe_tiers import named_place_index
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from app.shared.build import tier2_path_for
 from app.shared.gate import validate_data_analysis_recipe
 from app.modules.home_data_check import validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
@@ -48,9 +50,16 @@ def t1(data_analysis_recipe, join, tmp_path):
     return o.materialize_tier1(data_analysis_recipe, join, tmp_path / f"{join}.parquet", keys=o.compute_data_analysis_recipe_keys(data_analysis_recipe))
 
 
-def t2(data_analysis_recipe, join, tmp_path):
+PLACE = "samples_above_value_limit"     # the named T2 of the join Result in retest_tier2 (D-1452); the join All_samples has none
+
+
+def t2(data_analysis_recipe, place, tmp_path, join="Result"):
+    """The table of the named T2 `place` of `join` (its tier 1 table is built first, as HOME does)."""
     o = orch()
-    return o.materialize_tier2(data_analysis_recipe, join, tmp_path / f"{join}.parquet", keys=o.compute_data_analysis_recipe_keys(data_analysis_recipe))
+    keys = o.compute_data_analysis_recipe_keys(data_analysis_recipe)
+    path = tmp_path / f"{join}.parquet"
+    o.materialize_tier1(data_analysis_recipe, join, path, keys=keys)
+    return o.materialize_tier2(data_analysis_recipe, place, path, keys=keys)
 
 
 def edited_copy(tmp_path, data_analysis_recipe, edit, file_name=None):
@@ -82,17 +91,18 @@ def test_every_retest_data_analysis_recipe_is_a_valid_data_analysis_recipe(data_
 
 def test_tier2_join_has_12_rows_in_t1_and_8_in_t2_and_stores_the_t2_file(tmp_path):
     assert t1("retest_tier2", "Result", tmp_path).collect().height == 12
-    assert t2("retest_tier2", "Result", tmp_path).collect().height == 8
-    assert (tmp_path / "Result__T2.parquet").exists()
+    assert t2("retest_tier2", PLACE, tmp_path).collect().height == 8
+    assert tier2_path_for(tmp_path / "Result.parquet", PLACE).exists()
 
 
 def test_join_without_tier2_steps_has_equal_t1_and_t2_and_no_t2_file(tmp_path):
-    assert t2("retest_tier2", "All_samples", tmp_path).collect().height == 12
-    assert not (tmp_path / "All_samples__T2.parquet").exists()
+    """A join with no named T2 has no second table: its plot reads tier 1 (a tier with no steps equals the one before) and nothing is stored for a second level."""
+    assert t1("retest_tier2", "All_samples", tmp_path).collect().height == 12
+    assert list(tmp_path.glob("All_samples__T2*")) == []
 
 
 def test_the_values_the_procedure_names_are_kept_and_dropped(tmp_path):
-    kept = set(t2("retest_tier2", "Result", tmp_path).collect()["sample_id"].to_list())
+    kept = set(t2("retest_tier2", PLACE, tmp_path).collect()["sample_id"].to_list())
     assert kept == {"s02", "s03", "s05", "s06", "s08", "s09", "s11", "s12"}
 
 
@@ -127,8 +137,10 @@ def _result(copy, tmp_path):
     store = tmp_path / "store"
     store.mkdir()
     first = o.materialize_tier1("retest_tier2", "Result", store / "Result.parquet", keys=keys).collect()
-    second = o.materialize_tier2("retest_tier2", "Result", store / "Result.parquet", keys=keys).collect()
-    return first, second, (store / "Result__T2.parquet").exists()
+    if PLACE not in named_place_index(load_data_analysis_recipe(copy / "retest_tier2.yaml").raw):
+        return first, first, tier2_path_for(store / "Result.parquet", PLACE).exists()     # no named T2 left: the table a plot reads is tier 1
+    second = o.materialize_tier2("retest_tier2", PLACE, store / "Result.parquet", keys=keys).collect()
+    return first, second, tier2_path_for(store / "Result.parquet", PLACE).exists()
 
 
 def test_rt04_edit_changes_the_tier2_step_only(tmp_path):
@@ -145,7 +157,7 @@ def test_rt05_edit_moves_the_step_to_tier1(tmp_path):
     first, second, stored = _result(copy, tmp_path)
     assert first.height == 8, "the step runs in tier 1 now"
     assert second.height == 8
-    assert not stored, "a join without tier 2 steps stores no tier 2 file"
+    assert not stored, "a join without a named T2 stores no tier 2 file"
 
 
 @pytest.mark.parametrize("edit", ["with_step_moved_to_tier1", "with_header_fixed", "with_select_column_fixed"])
