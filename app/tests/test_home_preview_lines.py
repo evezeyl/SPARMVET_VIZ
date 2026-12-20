@@ -133,9 +133,10 @@ def test_audit_t3_says_the_columns_are_not_dropped(world, monkeypatch):
 
 
 def test_a_column_dropped_by_an_audit_step_is_not_counted_as_hidden(world, monkeypatch):
-    nodes = filter_nodes([], drops=["group"])
-    home = choose(Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab="subtab_p_table",
-                       home_state=audit_state("p_table", nodes, place=STEPS_AT)), ["sample_id", "score", MARKER])
+    # the drop is written at the end of the steps of the plot p_steps (its named T3): no later step and no plot reads `score` there (D-0782 b, D-0927: elsewhere the audit refuses it)
+    nodes = filter_nodes([], drops=["score"])
+    home = choose(Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab="subtab_p_steps",
+                       home_state=audit_state("p_steps", nodes, place="T3:p_steps_t3")), ["sample_id", "group", MARKER])
     text = badge_text(home)
     assert "hidden" not in text and "not dropped" not in text
 
