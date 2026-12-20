@@ -863,7 +863,7 @@ Eve's idea: find a way to simplify the defensive steps for the user (the checks,
 
 **N1 The guide (readme) of a recipe, seven choices (`tmpAI/reports/recipe_readme_choices_for_eve.md`).**
 - N1.0 The line shown for a place is the `why` written at that place in the recipe; the guide is the whole page only. Your answer (Eve, 2026-12-20): yes (a).
-- N1.1 What "required" means: Your answer: ______
+- N1.1 What "required" means: Your answer (Eve, 2026-12-20): b. HOME only says that the guide is missing; nothing is refused. BLUEPRINT is ongoing work for making recipes, so it must work without a guide. Every production recipe must get a guide (we are still in development, so the recipes that ship are adjusted). This refines 284.6.3 (required in every recipe): required means that HOME says it is missing, and the delivered recipes must have one. READING, flagged: to keep this true for the shipped recipes and the Gallery examples, a test in the spec test of every recipe (`app/tests/test_every_recipe_follows_the_spec.py`) could check that each has a guide; this is my suggestion, not hers.
 - N1.2 How the app knows a guide is out of date: Your answer: ______
 - N1.3 Where the button is in HOME: Your answer: ______
 - N1.4 How the BLUEPRINT helper writes the draft: Your answer: ______
