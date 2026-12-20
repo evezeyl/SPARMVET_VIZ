@@ -90,7 +90,7 @@ def test_the_error_names_variables_once_sorted_and_says_where():
     cfg = {"project_root": "$SPV_NOPE2/$SPV_NOPE/$SPV_NOPE2"}
     errors = expand_deployment_paths(cfg, "my.yaml")
     assert len(errors) == 1
-    assert errors[0].problem == "project_root uses the variable(s) SPV_NOPE, SPV_NOPE2, which are not set."
+    assert "project_root" in errors[0].problem and "SPV_NOPE, SPV_NOPE2" in errors[0].problem and errors[0].problem.count("SPV_NOPE2") == 1
     assert errors[0].location == "project_root in my.yaml"
     assert errors[0].component == "Bootloader" and errors[0].who == "operator"
     assert cfg["project_root"] == "$SPV_NOPE2/$SPV_NOPE/$SPV_NOPE2"

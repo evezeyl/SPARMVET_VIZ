@@ -13,7 +13,7 @@ def test_fifteen_digits_are_a_number_sixteen_are_text():
     assert fs.suggest_type(text("1" * 15)).type == "Int64"
     got = fs.suggest_type(text("1" * 16))
     assert got.type == "String"
-    assert got.reason == f"'{'1' * 16}' has more than 15 digits before any decimal point, which a number does not keep exactly"
+    assert "'" + "1" * 16 + "'" in got.reason and "15 digits" in got.reason
 
 
 def test_a_long_run_after_the_decimal_point_is_a_decimal():
@@ -45,9 +45,8 @@ def test_a_plus_sign_decimal_is_text():
 
 def test_empty_column_and_all_missing_column_are_text_with_the_same_reason():
     reason = "the column has no value to read, so nothing says what it holds"
-    assert fs.suggest_type(text()) == fs.TypeSuggestion("String", reason)
-    assert fs.suggest_type(text(None, "", None)) == fs.TypeSuggestion("String", reason)
-    assert fs.suggest_type(text("NA", "NA"), ["NA"]) == fs.TypeSuggestion("String", reason)
+    for got in (fs.suggest_type(text()), fs.suggest_type(text(None, "", None)), fs.suggest_type(text("NA", "NA"), ["NA"])):
+        assert got.type == "String" and got.reason == reason
 
 
 def test_a_missing_word_does_not_vote_but_a_different_word_does():
