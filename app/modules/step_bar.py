@@ -1,7 +1,7 @@
 """The step bar of HOME in Audit mode: the words and the rules of what the bar offers, with no Shiny import (ADR-045, Two-Category Law).
 
 The step bar is the ONE entry that creates an audit step (ledger D-0663, D-0672): it sits with the data preview, names the item it acts on, holds the step being built (a condition or a column
-drop, one at a time) and the button "Try"; the answer of Try (the places, the marks "User verified", the reason, "Add to audit pipeline", "Discard") is its fold-out. The screen is
+drop, one at a time) and the button "Try"; the answer of Try (the places, the marks "User verified", the reason, "Confirm and add", "Discard") is its fold-out. The screen is
 `app/handlers/step_bar_handlers.py`; the effects of Try and Add are `app/handlers/trial_handlers.py`.
 
 All words here are PROVISIONAL (the owner reads them).
@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Any, Optional, Sequence, Tuple
 
 from app.modules.audit_place_view import step_place_refusal
+from app.modules.button_words import FILTER_ADD_LABEL, TRY_LABEL
 from utils.recipe_tiers import PLACE_KINDS
 from app.modules.audit_try import KIND_DROP, KIND_FILTER, drops_from_selection
 
@@ -26,13 +27,13 @@ KIND_CONDITION_LABEL = "Condition on rows"
 KIND_DROP_LABEL = "Drop columns"
 KIND_CHOICES = {KIND_FILTER: KIND_CONDITION_LABEL, KIND_DROP: KIND_DROP_LABEL}   # the plain switch: one kind at a time (D-0672)
 KIND_LABEL = "Step to create"
-TRY_BUTTON = "Try"
-NEEDS_CONDITION = "Add a condition row first (in the Filters panel on the left: column, operator, value, then + Add), then press Try."
-CONDITION_HINT = "No condition yet. Build it in the Filters panel on the left (column, operator, value, then + Add)."
+TRY_BUTTON = TRY_LABEL
+NEEDS_CONDITION = f"Add a condition row first (in the Filters panel on the left: column, operator, value, then {FILTER_ADD_LABEL}), then press {TRY_LABEL}."
+CONDITION_HINT = f"No condition yet. Build it in the Filters panel on the left (column, operator, value, then {FILTER_ADD_LABEL})."
 CONDITION_EDIT_HINT = "To change it, remove a row or reset in the Filters panel on the left."
 NEEDS_PLACE_FOR_DROP = "Show a place (the tier 1 of a table, a named T2 or a named T3) in Path of the data first: columns are dropped at the item shown."   # PROVISIONAL (D-0878: a drop is offered at T1, T2 and T3; a plot is never a place, D-1456)
 DROP_PLACE_PREFIXES = tuple(f"{kind}:" for kind in PLACE_KINDS)                  # the nodes a column drop is offered at (D-0878): a tier 1, a named T2, a named T3 (`T3:` is no plot any more, study 7.1); the metadata is never a place (D-0632)
-NEEDS_DESELECTED = "Deselect the columns to drop in the column chooser below the bar, then press Try."
+NEEDS_DESELECTED = f"Deselect the columns to drop in the column chooser below the bar, then press {TRY_LABEL}."
 
 
 def fold_summary(kind: str) -> str:

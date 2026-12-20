@@ -457,7 +457,28 @@ def test_delete_names_the_data_files_of_the_session_folder_and_the_view_forgets_
     assert view.session_files("tiny") == {} and Path(screen.files["amr"]["path"]).exists()
     with reactive.isolate():
         assert trigger.get() == 1
-    assert any("reads the recipe's own data again" in m for m in screen.texts())
+    assert any("it reads the recipe's own data again" in m for m in screen.texts()) and not any("asks which data" in m for m in screen.texts())
+
+
+def test_the_words_after_a_delete_are_true_where_the_view_asks_which_data_to_use_and_where_it_has_none(tmp_path):
+    """In HOME the view reads a recipe only from a session: after the copies are gone it reads nothing, so "it reads the recipe's own data again" would be untrue."""
+    from app.handlers.session_handlers import deleted_copies_words
+
+    class View:
+        def __init__(self, only_session, offer):
+            self._o, self._f = only_session, offer
+
+        def reads_only_session(self, rid):
+            return self._o
+
+        def example_offer(self, rid):
+            return self._f
+    again = deleted_copies_words(["tiny"], View(False, False))
+    asks = deleted_copies_words(["tiny"], View(True, True))
+    none = deleted_copies_words(["tiny"], View(True, False))
+    assert again.endswith("it reads the recipe's own data again.")
+    assert asks.endswith("it holds no data now and asks which data to use.") and "own data again" not in asks
+    assert none.endswith("it holds no data now: load data in Data Import.") and "own data again" not in none and "asks" not in none
 
 
 def test_delete_of_a_session_with_no_copy_of_data_names_only_its_copy_of_the_template(tmp_path, monkeypatch):

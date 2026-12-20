@@ -166,6 +166,30 @@ def node_facts(node: dict) -> dict:
             "step_words": words, "plots": [node["for_plot"]] if node.get("for_plot") else []}
 
 
+def _audit_label(listed: List[dict]) -> str:
+    """The 8 hex characters shared by every step id of the audit copy made from `listed` (a label made from the ids of the nodes; `audit_copy_for`)."""
+    return hashlib.sha256("|".join(str(n.get("id")) for n in listed).encode("utf-8")).hexdigest()[:8]
+
+
+def node_of_copy_step(nodes: Iterable[dict]) -> Dict[str, Any]:
+    """Which node (its id, the one `audit_steps.yaml` holds) each step of the audit copy made from `nodes` comes from: `{audit_<label>_<k>: node id}`. The copy writes the steps of the
+    nodes in the order of the list, `k` counting every step it creates (`audit_copy_for`, `translate_t3_node`), so the same count gives the same ids; the two ids of one step are otherwise
+    unrelated (the copy's id is made from all the node ids together). A node that cannot be translated is left out: the copy was not built from it either."""
+    listed = list(nodes)
+    label = _audit_label(listed)
+    found: Dict[str, Any] = {}
+    number = 0
+    for node in listed:
+        try:
+            count = len(translate_t3_node(node))
+        except UntranslatableNode:
+            continue
+        for _ in range(count):
+            number += 1
+            found[f"audit_{label}_{number}"] = node.get("id")
+    return found
+
+
 def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> AuditCopy:
     """The audit copy of a recipe that holds one audit step for each action of each node, at the place of the node, in the order of the list.
 
@@ -174,7 +198,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
     it, a node without a reason) or `UntranslatableNode` (a node that has no registered action), each with a plain sentence, and builds nothing then.
     The `comment` of each step is `audit_comment(node)` (D-1291, D-1280: one form in HOME's copy and in the export)."""
     listed = list(nodes)
-    label = hashlib.sha256("|".join(str(n.get("id")) for n in listed).encode("utf-8")).hexdigest()[:8]
+    label = _audit_label(listed)
     audit = start_audit(original_raw, label)
     for number, node in enumerate(listed, start=1):
         defect = audit_step_defect(node)

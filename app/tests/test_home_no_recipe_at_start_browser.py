@@ -42,12 +42,16 @@ def _free_port() -> int:
 def _deployment(tmp_path: Path, recipes_dir: str, **extra) -> tuple[Path, Path]:
     user = tmp_path / "user"
     user.mkdir(exist_ok=True)
+    # a copy of the gallery folder (the app rewrites its index at start; a test must not change a tracked file); the folder keeps its name
+    gallery = tmp_path / "gallery_data"
+    if not gallery.exists():
+        shutil.copytree(REPO / "assets" / "gallery_data", gallery)
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",
         # Rule 8 (D-1157): a missing `users` line counts as many, and the developer app features allow the Claude login, so the app is refused at start
         "users": "one",
-        "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
+        "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": str(gallery)},
         **extra,
     }
     path = tmp_path / "dep.yaml"

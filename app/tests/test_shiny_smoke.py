@@ -49,6 +49,9 @@ def _wait_session_groups_open(page: Page, label: str) -> None:
         raise AssertionError(f"[{label}] a group of the session panel was still opening after 10 s") from exc
 
 
+PLOT_READS = re.compile(r"^Plot reads T[123]")      # the badge names the place the plot reads (walk W2), never "Result"
+
+
 def _wait_shiny(page: Page, timeout: int = 10_000) -> None:
     """Wait for Shiny to finish all reactive computations (busy indicator clears).
 
@@ -926,7 +929,7 @@ class TestViewBadges:
     def test_the_plot_is_the_result_and_the_table_starts_on_t3(self, page: Page, shiny_app: ShinyAppProc):
         _load_data_analysis_recipe(page, shiny_app.url)
         self._open_plot(page)
-        expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Result", timeout=15_000)
+        expect(page.locator(self.PLOT_BADGE).first).to_have_text(PLOT_READS, timeout=15_000)
         expect(page.locator(self.DATA_BADGE)).to_have_text("Viewing: T3", timeout=15_000)
 
     def test_plot_badge_follows_the_mode_and_says_when_the_audited_plot_is_the_result(
@@ -936,11 +939,11 @@ class TestViewBadges:
         self._choose(page, "home_mode", "audit")
         try:
             expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Audited", timeout=15_000)
-            # no audited step yet: the audited plot is identical to the Result
-            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text("identical to the Result", timeout=15_000)
+            # no audited step yet: the audited plot is identical to the place it reads
+            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text(re.compile(r"identical to T[123]"), timeout=15_000)
         finally:
             self._choose(page, "home_mode", "exploration")
-        expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Result", timeout=15_000)
+        expect(page.locator(self.PLOT_BADGE).first).to_have_text(PLOT_READS, timeout=15_000)
 
     def test_data_badge_follows_the_data_choice_and_is_independent_of_the_plot(
             self, page: Page, shiny_app: ShinyAppProc):
@@ -949,7 +952,7 @@ class TestViewBadges:
         self._choose(page, "data_view", "T1")
         try:
             expect(page.locator(self.DATA_BADGE)).to_have_text("Viewing: T1", timeout=15_000)
-            expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Result")   # a plot is never drawn from T1
+            expect(page.locator(self.PLOT_BADGE).first).to_have_text(PLOT_READS)   # a plot is never drawn from T1
         finally:
             self._choose(page, "data_view", "T3")
         expect(page.locator(self.DATA_BADGE)).to_have_text("Viewing: T3", timeout=15_000)
@@ -1071,7 +1074,7 @@ class TestPreviewFiltersOnReferenceViews:
             # show the plot's table.
             expect(page.locator("#filter_remove_0")).to_have_count(0)
             expect(page.locator("[id^='plot_badge_'] .spv-view-badge").first).to_have_text("Plot: Audited", timeout=15_000)
-            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text("identical to the Result", timeout=15_000)
+            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text(re.compile(r"identical to T[123]"), timeout=15_000)
         finally:
             set_mode(page, "exploration")
             set_view(page, "T3")

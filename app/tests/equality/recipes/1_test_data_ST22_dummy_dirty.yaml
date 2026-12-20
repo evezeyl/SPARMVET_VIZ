@@ -54,18 +54,18 @@ data_schemas:
         named_exprs:
           status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
-        comment: 'Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29, D-0757).'
+        comment: 'Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29).'
         named_exprs:
           _passes_thresholds: pl.col('ResFinder_not_in_original_data') | ((pl.col('identity') > 90) & (pl.col('overlap') > 80))
       - action: polars_with_columns
-        comment: 'True for every line of a sample whose hits ALL fail the thresholds: that sample keeps one line below (D-0776).'
+        comment: 'True for every line of a sample whose hits ALL fail the thresholds: that sample keeps one line below.'
         named_exprs:
           _no_hit_above_threshold: ~pl.col('_passes_thresholds').any().over('sample_id')
       - action: polars_with_row_index
         comment: Numbers the lines in file order, to find the first line of each sample.
         name: _line_number
       - action: polars_with_columns
-        comment: 'Marks the one line kept for a sample with no hit: its first line in the file (D-0776).'
+        comment: 'Marks the one line kept for a sample with no hit: its first line in the file.'
         named_exprs:
           _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
       - action: polars_with_columns
@@ -73,7 +73,7 @@ data_schemas:
         named_exprs:
           _keep: pl.col('_passes_thresholds') | (pl.col('_no_hit_above_threshold') & pl.col('_first_line_of_sample'))
       - action: modif_filter
-        comment: Keeps the hits above the thresholds (identity above 90, overlap above 80; D-0757) and the one line of a sample with none (D-0776).
+        comment: Keeps the hits above the thresholds (identity above 90, overlap above 80) and the one line of a sample with none.
         column: _keep
         op: eq
         value: true
@@ -85,7 +85,7 @@ data_schemas:
         - _keep
         - _line_number
       - action: polars_sort
-        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties (D-0757).'
+        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties.'
         by:
         - identity
         - overlap
@@ -94,14 +94,14 @@ data_schemas:
         - true
         maintain_order: true
       - action: polars_unique
-        comment: 'One line per sample and gene: the best hit, because the table is sorted best first (D-0757).'
+        comment: 'One line per sample and gene: the best hit, because the table is sorted best first.'
         subset:
         - sample_id
         - gene
         keep: first
         maintain_order: true
       - action: polars_with_columns
-        comment: 'The line of a sample with no hit says so: status text is PROVISIONAL (D-0776).'
+        comment: 'The line of a sample with no hit says so: status text is PROVISIONAL.'
         named_exprs:
           status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit')).otherwise(pl.col('status'))
       - action: polars_with_columns
@@ -187,18 +187,18 @@ data_schemas:
         named_exprs:
           status: pl.when(pl.col('PlasmidFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
-        comment: 'Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29, D-0757).'
+        comment: 'Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29).'
         named_exprs:
           _passes_thresholds: pl.col('PlasmidFinder_not_in_original_data') | ((pl.col('identity') > 90) & (pl.col('overlap') > 80))
       - action: polars_with_columns
-        comment: 'True for every line of a sample whose hits ALL fail the thresholds: that sample keeps one line below (D-0776).'
+        comment: 'True for every line of a sample whose hits ALL fail the thresholds: that sample keeps one line below.'
         named_exprs:
           _no_hit_above_threshold: ~pl.col('_passes_thresholds').any().over('sample_id')
       - action: polars_with_row_index
         comment: Numbers the lines in file order, to find the first line of each sample.
         name: _line_number
       - action: polars_with_columns
-        comment: 'Marks the one line kept for a sample with no hit: its first line in the file (D-0776).'
+        comment: 'Marks the one line kept for a sample with no hit: its first line in the file.'
         named_exprs:
           _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
       - action: polars_with_columns
@@ -206,7 +206,7 @@ data_schemas:
         named_exprs:
           _keep: pl.col('_passes_thresholds') | (pl.col('_no_hit_above_threshold') & pl.col('_first_line_of_sample'))
       - action: modif_filter
-        comment: Keeps the hits above the thresholds (identity above 90, overlap above 80; D-0757) and the one line of a sample with none (D-0776).
+        comment: Keeps the hits above the thresholds (identity above 90, overlap above 80) and the one line of a sample with none.
         column: _keep
         op: eq
         value: true
@@ -218,7 +218,7 @@ data_schemas:
         - _keep
         - _line_number
       - action: polars_sort
-        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties (D-0757).'
+        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties.'
         by:
         - identity
         - overlap
@@ -227,14 +227,14 @@ data_schemas:
         - true
         maintain_order: true
       - action: polars_unique
-        comment: 'One line per sample and plasmid: the best hit, because the table is sorted best first (D-0757).'
+        comment: 'One line per sample and plasmid: the best hit, because the table is sorted best first.'
         subset:
         - sample_id
         - plasmid_name
         keep: first
         maintain_order: true
       - action: polars_with_columns
-        comment: 'The line of a sample with no hit says so: status text is PROVISIONAL (D-0776).'
+        comment: 'The line of a sample with no hit says so: status text is PROVISIONAL.'
         named_exprs:
           status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit')).otherwise(pl.col('status'))
       - action: polars_with_columns
@@ -382,7 +382,7 @@ joins:
     tier3:
       multiresistant_per_country:
         ui_label: Samples per country and multi-resistance status, with 95% interval
-        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_source: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason (D-1428, N5). The plots stay apart so that a change for one never changes the other.'
+        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_source: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason. The plots stay apart so that a change for one never changes the other.'
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
@@ -426,7 +426,7 @@ joins:
           maintain_order: true
       multiresistant_per_source:
         ui_label: Samples per source and multi-resistance status, with 95% interval
-        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_country: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason (D-1428, N5). The plots stay apart so that a change for one never changes the other.'
+        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_country: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason. The plots stay apart so that a change for one never changes the other.'
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
@@ -489,7 +489,7 @@ joins:
         from: PlasmidFinder_with_metadata
         steps:
         - action: polars_fill_null
-          comment: 'A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible (D-0623).'
+          comment: 'A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible.'
           columns:
           - plasmid_name
           value: no plasmid hit

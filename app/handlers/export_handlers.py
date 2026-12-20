@@ -81,7 +81,7 @@ from app.modules.audit_log_use import log_of as _audit_log_of, record_export as 
 from app.modules.metadata_update import set_aside_nodes
 from app.modules.session_manager import normalise_audit_steps
 from app.modules.audit_steps_table import step_facts, readme_line, rows_removed_words, samples_removed_words
-from app.modules.audit_places import audit_copy_for, steps_by_place_yaml, place_step_records, place_words, place_nodes as _committed_place_nodes_of
+from app.modules.audit_places import audit_copy_for, node_of_copy_step, steps_by_place_yaml, place_step_records, place_words, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
 from app.modules.engine_record import engine_record, failed_plot_record
@@ -1452,6 +1452,11 @@ def define_export_server(input, output, session, *,
                 _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records)
+                # the audit recipe's step ids (`audit_<8 hex>_<k>`) stand nowhere else in the bundle: the report names each step by its condition and place and gives the id audit_steps.yaml holds
+                _copy_step_node = node_of_copy_step(_place_nodes_all)
+                _fact_of_node = {_r["id"]: _f for _r, _f in zip(_place_records, _step_facts)}
+                _step_words = {_cid: f"{_fact_of_node[_nid]['what']} at {_fact_of_node[_nid]['where']} (step {_nid} in audit_steps.yaml)"
+                               for _cid, _nid in _copy_step_node.items() if _nid in _fact_of_node}
                 for _fact in _step_facts:
                     _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
 
@@ -1757,7 +1762,7 @@ def define_export_server(input, output, session, *,
                 "> Every export is written the same way (it holds the whole session, data files",
                 "> included), so a copy from a separately exported bundle can be diffed against",
                 "> this one, field by field, to confirm",
-                "> they are the same analysis (ADR-097).",
+                "> they are the same analysis.",
                 "",
                 "| Hash | Value | Meaning |",
                 "|----|------------------------|---------------|",
@@ -1862,7 +1867,7 @@ def define_export_server(input, output, session, *,
                 # which table file is which (PROVISIONAL words): the audited table is written beside its original
                 if _audited_written:
                     qmd_lines += ["The table file of every place an audit step reaches comes twice, the original and the audited one (`..._audited.tsv`):", ""]
-                    qmd_lines += [f"- {_qp(_l)}" for _l in _ep.audited_file_sentences(_index, _qp, _qc)]
+                    qmd_lines += [f"- {_qp(_l)}" for _l in _ep.audited_file_sentences(_index, _qp, _qc, _step_words)]
                 else:
                     qmd_lines += ["The table files are the tables as the recipe builds them: no audit step changes a table here.", ""]
                 qmd_lines.append("")
@@ -2117,7 +2122,7 @@ def define_export_server(input, output, session, *,
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],
                    "  The table of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  The audited table of every place an audit step reaches is written BESIDE its original (a place no step reaches has only its original):",
-                      *[f"    {_l}" for _l in _ep.audited_file_sentences(_index)]]
+                      *[f"    {_l}" for _l in _ep.audited_file_sentences(_index, step_words=_step_words)]]
                      if _audited_written else
                      ["  The table files are the tables as the recipe builds them: no audit step changes a table here."]),
                    ] if _place_records else []),
@@ -2139,8 +2144,8 @@ def define_export_server(input, output, session, *,
                 audit_log_line,
                 "  effective_run.yaml — the full verification record: recipe/data/audit steps and Reshuffle seed pins/engine",
                 "                     hashes, per-plot seeds, the engine of each tier and plot, the theme as",
-                "                     applied and the library versions (`engines`). Written the same way either way (ADR-097).",
-                "  lineage/          — lineage_graph.json (shared-node DAG, ADR-074)",
+                "                     applied and the library versions (`engines`). Written the same way either way.",
+                "  lineage/          — lineage_graph.json (shared-node DAG)",
                 "  report.qmd        — Quarto source (re-render: quarto render report.qmd)",
                 rendered_note,
                 "  README.txt        — this file",
@@ -2174,7 +2179,7 @@ def define_export_server(input, output, session, *,
             effective_run["session_part"] = _session_part_record
             effective_run["fingerprints"] = {
                 "_about": ("sha256 of the bytes of each file as it is in this bundle; the audit steps themselves have the checksum `audit_steps_sha256` above (the audit steps plus the Reshuffle pins, "
-                           "as the saves of the session store them, D-1330). A file changed by hand no longer matches."),
+                           "as the saves of the session store them). A file changed by hand no longer matches."),
                 "audit_steps_yaml": _all_sha.get("audit_steps.yaml"),
                 "output_files": {n: d for n, d in sorted(_all_sha.items()) if not n.startswith(f"{SESSION_PART_DIR}/")},
                 "session_files": {n: d for n, d in sorted(_all_sha.items()) if n.startswith(f"{SESSION_PART_DIR}/")},

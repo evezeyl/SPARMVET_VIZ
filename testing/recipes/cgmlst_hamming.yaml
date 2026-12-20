@@ -111,7 +111,7 @@ additional_datasets_schemas:
 joins:
   pairs_with_information:
     ui_label: "Pairs with the additional information"
-    why: "The two joins of the first form (typing_qc and pairs) had the same tables and the same first level; one table now holds both (D-1462, D-1464, D-1522)."
+    why: "The two joins of the first form (typing_qc and pairs) had the same tables and the same first level; one table now holds both."
     description: "One row per pair of isolates, with what the additional file says about each isolate. Its two second-level tables hold one row per isolate and one row per pair."
     from: [hamming, additional_information]
     labels:

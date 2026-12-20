@@ -27,8 +27,9 @@ import io
 import multiprocessing
 import os
 import random
+import time
 import warnings
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, wait
 
 import matplotlib
 import pandas as pd
@@ -133,9 +134,14 @@ def _plot_hash(layers, mapping, random_state, draw_picture: bool) -> str:
     return digest.hexdigest()
 
 
+HANG_KEY = ("a case that hangs",)
+
+
 def _work(task):
     """(key, layers, mappings, seeds, draw_picture) -> (key, hashes for the seeds with the first mapping that works | None)."""
     key, layers, mappings, seeds, draw_picture = task
+    if key == HANG_KEY:             # the case of the timeout test below: a worker that never comes back
+        time.sleep(3600)
     for mapping in mappings:
         try:
             first = _plot_hash(layers, mapping, seeds[0], draw_picture)
@@ -182,14 +188,51 @@ def _tasks():
     return tasks
 
 
+# The whole build takes about 1 minute (measured 2026-12-20, 55 s with another job running on the machine). 15 minutes is generous
+# against that and still ends a run in which one worker hangs (a hang would otherwise hang the whole test run, SEED-POOL-TIMEOUT-1).
+# The environment variable lets a test lower it.
+POOL_TIMEOUT_SECONDS = float(os.environ.get("SPARMVET_SEED_POOL_TIMEOUT", "900"))
+
+
+def _build_all(tasks, timeout):
+    """{key: hashes or None} for every task, built in a pool of processes; when `timeout` seconds pass before all are done the pool's processes
+    are ended and a failure names the cases that were running (the ones that hang), then those still waiting."""
+    workers = max(1, min(8, (os.cpu_count() or 2) - 1))
+    pool = ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("forkserver"))
+    futures = {pool.submit(_work, task): task[0] for task in tasks}
+    try:
+        done, pending = wait(futures, timeout=timeout)
+        if pending:
+            running = sorted(str(futures[f]) for f in pending if f.running())
+            waiting = sorted(str(futures[f]) for f in pending if not f.running())
+            pytest.fail(f"the randomness check did not finish in {timeout:g} s; {len(pending)} of {len(futures)} cases are not done. "
+                        f"Running now (a hung worker is among them): {running[:10]}; still waiting: {waiting[:10]}")
+        return dict(f.result() for f in done)
+    finally:
+        # a worker that hangs must not keep the test run alive: kill first (terminate_workers() then shutdown left the interpreter waiting
+        # for the hung worker at exit, measured 2026-12-20), then let the pool forget its queue
+        pool.kill_workers()
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 @pytest.fixture(scope="module")
 def results():
     """{key: hashes or None} for every case, built once in a pool of processes. The workers are started clean (a
     forkserver, never a fork of this process: a fork of a process that has run polars and matplotlib threads can hang
-    in a long test run); each worker imports this module, which registers the components."""
-    workers = max(1, min(8, (os.cpu_count() or 2) - 1))
-    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("forkserver")) as pool:
-        return dict(pool.map(_work, _tasks(), chunksize=4))
+    in a long test run); each worker imports this module, which registers the components. A build that takes longer than
+    `POOL_TIMEOUT_SECONDS` fails and names the cases that hang."""
+    return _build_all(_tasks(), POOL_TIMEOUT_SECONDS)
+
+
+def test_a_worker_that_hangs_ends_the_check_with_a_failure_that_names_the_case_and_leaves_no_process():
+    started = time.monotonic()
+    before = set(multiprocessing.active_children())      # the pool of the other tests may be alive
+    with pytest.raises(pytest.fail.Exception) as raised:
+        _build_all([(HANG_KEY, [], MAPPINGS, (0,), False)], timeout=15)
+    assert "a case that hangs" in str(raised.value) and "15 s" in str(raised.value)
+    assert time.monotonic() - started < 60
+    time.sleep(1)
+    assert not [c for c in set(multiprocessing.active_children()) - before if c.is_alive()], "the pool's processes were not ended"
 
 
 def _components(results):

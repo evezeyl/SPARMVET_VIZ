@@ -57,6 +57,22 @@ def _size_text(n: int) -> str:
     return f"{n / 1_048_576:.1f} MB" if n >= 1_048_576 else f"{max(n, 0) / 1024:.0f} KB" if n >= 1024 else f"{n} bytes"
 
 
+def deleted_copies_words(changed, orchestrator) -> str:
+    """The sentence after a view forgot the copies of a deleted session (W4a). What the view does next depends on the recipe: it reads the recipe's own data again only where it reads data
+    from outside a session; in HOME (it reads a recipe only from a session) it holds no file now, and asks which data to use when the template has example data (PROVISIONAL words)."""
+    again = [r for r in changed if not orchestrator.reads_only_session(r)]
+    asks = [r for r in changed if orchestrator.reads_only_session(r) and orchestrator.example_offer(r)]
+    none = [r for r in changed if r not in again and r not in asks]
+    parts = []
+    if again:
+        parts.append("it reads the recipe's own data again")
+    if asks:
+        parts.append("it holds no data now and asks which data to use")
+    if none:
+        parts.append("it holds no data now: load data in Data Import")
+    return f"This view read data of the deleted session ({', '.join(changed)}): " + "; ".join(parts) + "."
+
+
 def view_after_delete(state: dict, deleted_ids) -> dict | None:
     """The state of the view after sessions were deleted: when the session the view is on is among them, its audit steps and the pins and save marks that go with it are cleared
     (they went with the session); None when the view is not on a deleted session (nothing changes). One rule for a plain Delete, Delete All and "Start a new session" (W7)."""
@@ -680,7 +696,7 @@ def define_session_server(input, output, session, *,
         if changed:
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-            _notify(f"This view read data of the deleted session ({', '.join(changed)}): it reads the recipe's own data again.", type="warning", duration=10)
+            _notify(deleted_copies_words(changed, orchestrator), type="warning", duration=10)
 
     def _clear_view_of(session_ids, tell: bool = True) -> None:
         """The view's audit steps of a deleted session are gone with it: the open session's steps are cleared, the steps set aside for a deleted session are dropped, and (when `tell`) the user is told once.

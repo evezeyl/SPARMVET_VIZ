@@ -29,7 +29,7 @@ from __future__ import annotations
 import weakref
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import polars as pl
 
@@ -476,9 +476,13 @@ def report_technical_pointer_lines(index: ExportIndex, esc: Callable[[str], str]
     return lines
 
 
-def audited_file_sentences(index: ExportIndex, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`") -> List[str]:
+def audited_file_sentences(index: ExportIndex, esc: Callable[[str], str] = str, code: Callable[[str], str] = lambda t: f"`{t}`",
+                           step_words: Optional[Mapping[str, str]] = None) -> List[str]:
     """One sentence per audited table file in the bundle: which file is which, which file is its original (none for a place the audit made) and which audit steps reach it
-    (the steps at the place and at every place above it)."""
+    (the steps at the place and at every place above it).
+
+    `step_words` is `{id of the step in the audit recipe: the step in the words of the report}` (its condition, its place and the id `audit_steps.yaml` holds, see `audit_places.node_of_copy_step`):
+    the audit recipe's own id stands nowhere else in the bundle, so a reader follows the line to the step by those words. An id with no words is written as it is and says so."""
     if index.audit_graph is None:
         return []
     graph = index.audit_graph
@@ -493,6 +497,7 @@ def audited_file_sentences(index: ExportIndex, esc: Callable[[str], str] = str, 
         original_text = (f"the original is {code(original.member)}" if original is not None and original.error is None
                          else "the audit made this place, so there is no original file of it" if not index.graph.has_node(node)
                          else "its original has no file of its own")
+        named = [esc((step_words or {}).get(i) or f"{i} (this id is not in audit_steps.yaml)") for i in ids]
         sentences.append(f"{code(w.member)} is {esc(_place_words(w.place))} of {esc(w.place.table)} with the audit steps applied; {original_text}. "
-                         f"Steps that made the difference: {esc(', '.join(ids) if ids else 'none listed')}.")
+                         f"Steps that made the difference: {'; '.join(named) if named else 'none listed'}.")
     return sentences

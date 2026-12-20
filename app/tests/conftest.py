@@ -94,6 +94,13 @@ def _own_state_deployment() -> None:
         atexit.register(shutil.rmtree, folder, True)      # a process of its own takes its folder with it; the app it started has ended by then
     config = yaml.safe_load((REPO / "testing" / "deployments" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
+    # The app rewrites `gallery_index.json` at start when it differs from what the examples give (DEC48). A test run must not change a tracked file, so the
+    # deployment points at a copy of the gallery folder. The copy keeps the folder NAME `gallery_data` (the stored paths of the index start with it) and is made
+    # again at every start of a process, so that a changed example is never hidden by an old copy.
+    gallery_copy = folder / "gallery_data"
+    shutil.rmtree(gallery_copy, ignore_errors=True)
+    shutil.copytree(REPO / "assets" / "gallery_data", gallery_copy)
+    config["locations"]["gallery"] = str(gallery_copy)
     # D2 (D-0741): with the recipe selector visible and no recipe named, HOME opens with NONE chosen. The browser tests were written for an app that opens a
     # recipe by itself (they took the first one, in an unspecified file order, and assume this one: its groups and plots), so the deployment generated for
     # them NAMES it. It is the recipe that opened in practice on 2026-11-28 (read by running the bootloader on `dev` 95e1451a with this deployment:

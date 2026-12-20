@@ -251,7 +251,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(panel).to_be_visible(timeout=60_000)
     expect(panel).to_contain_text(TRIAL_WORDS)
     removed = tables["plot"].height - tables["kept_plot"]
-    expect(panel).to_contain_text("Try is a test. To apply, press Add.")             # D-0837
+    expect(panel).to_contain_text("Try is a test. To apply, press Confirm and add.")             # D-0837
     expect(panel).to_contain_text(f"{HEATMAP_WORDS}: the step removes {removed} rows of {tables['plot'].height} here")
     expect(page.locator("#trial_entry_ui")).to_contain_text("Confirm and add")                  # D-0778, D-0782: the reason and "Confirm and add" at each place are in the right panel
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)                       # the preview shows the trial: the rows the independent count says
