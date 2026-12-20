@@ -222,7 +222,7 @@ def test_the_refusal_says_the_same_words_as_for_a_float_column():
     with pytest.raises(FilterValueError) as plain:
         read_filter_value("abc", pl.Float64)
     assert decimal.value.problem.split("(")[0] == plain.value.problem.split("(")[0]
-    assert decimal.value.fix == plain.value.fix
+    assert "in quotes" in decimal.value.fix and "in quotes" not in plain.value.fix   # only a Decimal column takes the number as text
     assert "decimal numbers" in decimal.value.problem
 
 

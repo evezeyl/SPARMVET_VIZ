@@ -266,7 +266,7 @@ The filter builder in the left sidebar adapts its widgets to the column type:
 | `le`     | `≤`    | number box (`Decimal`: text box) | `col <= value`                         |
 | `between`| `↔`    | two number boxes (`Decimal`: two text boxes) (min, max) + inclusivity radio | `col.is_between(lo, hi, closed=...)` |
 
-A **`Decimal`** column is typed as text, not in a number box, so that every digit you type reaches the filter: the text is read exactly and text that is no number is refused. For `in` and `not_in` the list shows each value of the column as written in the column (every digit of its scale), in the order of the numbers.
+A **`Decimal`** column is typed as text, not in a number box, so that every digit you type reaches the filter: the text is read exactly and text that is no number is refused. In a recipe step, write a long value of a `Decimal` column as text in quotes (`value: "0.100000000000000001"`): a YAML number keeps only about 16 digits, the text keeps every one, and the step you add to the audit pipeline holds exactly what you typed. A whole-number or `Float` column still takes a number only. For `in` and `not_in` the list shows each value of the column as written in the column (every digit of its scale), in the order of the numbers.
 
 The **`between`** operator says which ends of the range are included, with four choices:
 
