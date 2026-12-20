@@ -44,7 +44,7 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 
 # @deps
 # provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# consumes: app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -67,6 +67,7 @@ from app.modules.audit_places import effective_place, nodes_signature, place_wor
 from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from utils.timestamps import now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary, kind_of_input
 from app.modules.audit_log_use import entity_id_columns, record_added
@@ -427,7 +428,12 @@ def define_trial_server(input, output, session, *,
         if lineage is None:
             _notify(why or "The path of the data cannot be drawn, so nothing can be shown.", type="warning", duration=8)
             return
-        outcome = request_to_show(place, [], open_graph(), lineage)
+        try:
+            graph = open_graph()
+        except RECIPE_CANNOT_OPEN:
+            _notify("The recipe cannot be opened now, so nothing can be shown.", type="warning", duration=8)      # PROVISIONAL words
+            return
+        outcome = request_to_show(place, [], graph, lineage)
         if outcome.place is None:
             _notify(outcome.problem, type="warning", duration=8)
             return
@@ -451,7 +457,10 @@ def define_trial_server(input, output, session, *,
             with reactive.isolate():
                 _follow.set(None)
             return
-        graph = open_graph()
+        try:
+            graph = open_graph()
+        except RECIPE_CANNOT_OPEN:      # the recipe cannot be opened now: there is no place to follow; the gate or the session panel says why
+            return
         place = effective_place(graph, node)
         if place == node.get("place") or not graph.has_node(place):
             return
