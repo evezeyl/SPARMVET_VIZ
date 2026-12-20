@@ -80,7 +80,7 @@ from app.modules.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
-from app.modules.audit_places import nodes_reaching_plot, nodes_signature, place_nodes, plots_below
+from app.modules.audit_places import audited_shape, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
@@ -198,7 +198,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None, audit_initials=None, recipe_run_version=None):
+                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -514,15 +514,54 @@ def define_server(input, output, session, *,
                                     id=f"held_file_{_bid(b.table)}", class_="mb-2"))
         return ui.div(*parts, id="home_held_files")
 
+    # The PLACES of Audit mode (D-1514, D-1612): the places of the recipe and the ones the audit made for a step "this plot only". The key is what decides them (the steps that carry `for_plot`); it is
+    # written by one effect and only when it changed (R3), so a step for every plot or a change of the reason redraws nothing.
+    _shape_key = reactive.Value(())
+
+    @reactive.Effect
+    def _sync_shape_key():
+        nodes = _committed_place_nodes()
+        key = tuple((n.get("id"), n.get("place"), n.get("for_plot")) for n in nodes if n.get("for_plot"))
+        with reactive.isolate():
+            if _shape_key.get() != key:
+                _shape_key.set(key)
+
+    _shape_memo: dict = {}
+
+    def _audited_raw(raw: dict) -> dict:
+        """The recipe the places of the open mode are drawn from: in Audit mode the original plus the places the audit made for steps for one plot (`audit_places.audited_shape`), else `raw`.
+        A step that cannot be made into a copy leaves the original here: the run of the audit copy says why, at the table (D-0102)."""
+        if not _in_audit():
+            return raw
+        key = _shape_key.get()
+        if not key:
+            return raw
+        memo_key = (id(raw), key)
+        if memo_key not in _shape_memo:
+            _shape_memo.clear()
+            with reactive.isolate():
+                nodes = [n for n in _committed_place_nodes() if n.get("for_plot")]
+                try:
+                    _shape_memo[memo_key] = (raw, audited_shape(raw, nodes, _recipe_plans()))      # `raw` is kept so that its id is not reused while the entry lives
+                except AUDIT_ERRORS:
+                    _shape_memo[memo_key] = (raw, raw)
+        return _shape_memo[memo_key][1]
+
     def _open_graph():
-        """The recipe graph of the open recipe (`utils.recipe_graph`), kept while the recipe file and id are the same. Raises what the load or the graph raises."""
+        """The recipe graph of the open recipe (`utils.recipe_graph`), kept while the recipe file and id are the same. In Audit mode it holds the places the audit made for steps for one plot, with the
+        steps (`_audited_raw`). Raises what the load or the graph raises."""
         data_analysis_recipe_id = _open_recipe_id()
         loaded = load_data_analysis_recipe(orchestrator.recipe_file(data_analysis_recipe_id))
-        memo_key = (data_analysis_recipe_id, loaded.signature)
+        raw = _audited_raw(loaded.raw)
+        memo_key = (data_analysis_recipe_id, loaded.signature, id(raw))
         if memo_key not in _graph_memo:
             _graph_memo.clear()
-            _graph_memo[memo_key] = build_graph(loaded.raw)
-        return _graph_memo[memo_key]
+            _graph_memo[memo_key] = (raw, build_graph(raw))        # `raw` is kept so that its id is not reused while the entry lives
+        return _graph_memo[memo_key][1]
+
+    if open_recipe is not None:        # the right panel (`audit_stack`) reads the same graph and recipe: the places of the open mode
+        open_recipe["graph"] = _open_graph
+        open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
 
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
@@ -777,7 +816,7 @@ def define_server(input, output, session, *,
         audit steps. One calc for the panel "Path of the data" and for the reader of the shown item."""
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()
-        raw = active_cfg().raw_config
+        raw = _audited_raw(active_cfg().raw_config)
         try:
             return lineage_of(raw, _recipe_plans()), ""
         except PlanComposerBug:

@@ -37,7 +37,7 @@ from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_l
 from app.modules.audit_log_use import record_removed
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
-from app.modules.audit_places import nodes_reaching_node, place_line, plots_below
+from app.modules.audit_places import effective_place, nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
 
@@ -114,9 +114,10 @@ def _condition_summary(node: dict) -> str:
     return str(p)[:40]
 
 
-def _reaches_no_plot(node: dict, reach_of: dict) -> bool:
-    """True for an audit step written at a place that no plot is built from: the place is known to the graph and its plots list is empty."""
-    place = node.get("place") or ""
+def _reaches_no_plot(node: dict, reach_of: dict, place: str = "") -> bool:
+    """True for an audit step written at a place that no plot is built from: the place is known to the graph and its plots list is empty. `place`: where the step is written (a step for one plot: the
+    place made for it); the node's own place when not given."""
+    place = place or node.get("place") or ""
     return bool(place) and place in reach_of and not reach_of[place]
 
 
@@ -163,8 +164,9 @@ def define_server(input, output, session, *,
                   active_cfg, active_collection_id, home_mode,
                   home_state, session_manager=None,
                   notification_log=None, bootloader=None,
-                  session_processing_issues=None, audit_initials=None):
-    """Register all Pipeline Audit reactive handlers."""
+                  session_processing_issues=None, audit_initials=None, open_recipe=None):
+    """Register all Pipeline Audit reactive handlers. `open_recipe`: the handle HOME publishes (`{"graph": function, "raw": function}`), the graph and the recipe of the places of the open mode: in
+    Audit mode they hold the places the audit made for steps for one plot (D-1514, D-1612), so that the card of such a step is listed at its place."""
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
     _ghost_save_enabled = (
@@ -195,6 +197,11 @@ def define_server(input, output, session, *,
 
     def _graph_of_open_recipe():
         """The recipe graph of the open recipe, kept while the recipe is the same object; None when it cannot be drawn (the card then says nothing of the place's reach)."""
+        if open_recipe and open_recipe.get("graph"):
+            try:
+                return open_recipe["graph"]()
+            except Exception:
+                return None
         raw = active_cfg().raw_config
         if _graph_memo.get("raw") is not raw:
             try:
@@ -203,6 +210,15 @@ def define_server(input, output, session, *,
             except RecipeGraphError:
                 _graph_memo.update(raw=raw, graph=None)
         return _graph_memo.get("graph")
+
+    def _raw_of_open_recipe():
+        """The recipe the places of the open mode are named from (`open_recipe["raw"]`, else the open recipe's own)."""
+        if open_recipe and open_recipe.get("raw"):
+            try:
+                return open_recipe["raw"]()
+            except Exception:
+                pass
+        return active_cfg().raw_config
 
     def _active_target_ds() -> str:
         """Return the table of the item shown: the table the place shown belongs to, else the table the open plot reads (its `from:`).
@@ -263,9 +279,14 @@ def define_server(input, output, session, *,
         table_place = table_shown_in_panel(state.get("audit_shown_place"))
         reach_of: dict[str, list[str]] = {}
         graph = _graph_of_open_recipe()
+
+        def _where(node: dict) -> str:
+            """The place the step is written at: for a step for one plot the place the audit made for it, not the shared place it started from."""
+            return effective_place(graph, node) if graph is not None else (node.get("place") or "")
+
         if graph is not None:
             for node in list(steps):
-                place = node.get("place") or ""
+                place = _where(node)
                 if place and place not in reach_of and graph.has_node(place):
                     reach_of[place] = plots_below(graph, [place])
             # a step written at a table that NO plot reads (D-0627) reaches no plot, so it belongs to none: it is listed with every plot's steps, with the words that no
@@ -274,7 +295,7 @@ def define_server(input, output, session, *,
                 # a TABLE is shown (slice 3b, D-0657; PROVISIONAL): the steps written at that table or above it on its path (`nodes_reaching_node`)
                 committed_here = nodes_reaching_node(graph, steps, table_place)
             else:
-                committed_here = [n for n in steps if open_plot in reach_of.get(n.get("place") or "", []) or _reaches_no_plot(n, reach_of)]
+                committed_here = [n for n in steps if open_plot in reach_of.get(_where(n), []) or _reaches_no_plot(n, reach_of, _where(n))]
         else:
             committed_here = []
 
@@ -284,12 +305,12 @@ def define_server(input, output, session, *,
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
         # a TABLE shown (slice 3b): the heading names the table as the lineage writes it ("ResFinder: Table, T1"); the plot's name otherwise
         if table_place:
-            plot_name = place_line(table_place, active_cfg().raw_config)
+            plot_name = place_line(table_place, _raw_of_open_recipe())
             no_steps_text = f"No audit steps are written at {plot_name} or above it yet."
         else:
             plot_name = display_names.shown_name(display_names.shown_names(active_cfg().raw_config), display_names.PLOT, open_plot) if open_plot else "plot"
             no_steps_text = f"No T3 adjustments for {plot_name} yet."
-        raw_now = active_cfg().raw_config
+        raw_now = _raw_of_open_recipe()
         shown_places = tiers_of(graph, table_place, open_plot)[1] if graph is not None else ()
         if not all_nodes:
             return ui.div(
@@ -328,8 +349,8 @@ def define_server(input, output, session, *,
                 class_="spv-badge-pk-warn",
             ) if pk_warn else ui.span()
 
-            place = node.get("place") or ""
-            place_banner = _place_banner(place, reach_of, active_cfg().raw_config)
+            place = _where(node)
+            place_banner = _place_banner(place, reach_of, _raw_of_open_recipe())
             # a step added with "Add to audit pipeline" says whether its place was user verified (PROVISIONAL words)
             verified_text = verified_card_line(node)
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
@@ -345,14 +366,14 @@ def define_server(input, output, session, *,
             id_suffix = _delete_suffix(node)
             decision = coverage.get(str(nid))
             partial_line = ui.div(f"Written at {len(decision['written'])} of {len(decision['intended'])} places of this decision; not at: "
-                                  f"{', '.join(place_line(p, active_cfg().raw_config) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
+                                  f"{', '.join(place_line(p, _raw_of_open_recipe()) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
                 if decision and decision["partial"] else ui.span()
 
-            several = several_places_line(decision["written"], lambda p: place_line(p, active_cfg().raw_config)) if decision else None
+            several = several_places_line(decision["written"], lambda p: place_line(p, _raw_of_open_recipe())) if decision else None
             several_div = ui.div(several, class_="spv-audit-partial", role="status") if several else ui.span()
             bin_title = (several or "Remove this audit step at this place only (the other places of the decision keep it until you remove it there)")
 
-            cards_by_place.setdefault(node.get("place") or "", []).append(
+            cards_by_place.setdefault(place, []).append(
                 ui.div(
                     ui.div(
                         ui.span(f"{icon} {label}", class_="fw-bold spv-text-sm"),
