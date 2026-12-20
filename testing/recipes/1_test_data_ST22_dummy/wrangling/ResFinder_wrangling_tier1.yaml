@@ -14,18 +14,18 @@ steps:
   # "no hit" (D-0776, D-0777; the wording of the status is PROVISIONAL). It is not the line the app adds for a sample that is absent
   # from the file (that one is "Not Found", marker true).
   - action: polars_with_columns
-    comment: "Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29, D-0757)."
+    comment: "Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29)."
     named_exprs:
       _passes_thresholds: pl.col('ResFinder_not_in_original_data') | ((pl.col('identity') > 90) & (pl.col('overlap') > 80))
   - action: polars_with_columns
-    comment: "True for every line of a sample whose hits ALL fail the thresholds: that sample keeps one line below (D-0776)."
+    comment: "True for every line of a sample whose hits ALL fail the thresholds: that sample keeps one line below."
     named_exprs:
       _no_hit_above_threshold: ~pl.col('_passes_thresholds').any().over('sample_id')
   - action: polars_with_row_index
     comment: "Numbers the lines in file order, to find the first line of each sample."
     name: _line_number
   - action: polars_with_columns
-    comment: "Marks the one line kept for a sample with no hit: its first line in the file (D-0776)."
+    comment: "Marks the one line kept for a sample with no hit: its first line in the file."
     named_exprs:
       _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
   - action: polars_with_columns
@@ -33,7 +33,7 @@ steps:
     named_exprs:
       _keep: pl.col('_passes_thresholds') | (pl.col('_no_hit_above_threshold') & pl.col('_first_line_of_sample'))
   - action: modif_filter
-    comment: "Keeps the hits above the thresholds (identity above 90, overlap above 80; D-0757) and the one line of a sample with none (D-0776)."
+    comment: "Keeps the hits above the thresholds (identity above 90, overlap above 80) and the one line of a sample with none."
     column: _keep
     op: eq
     value: true
@@ -41,17 +41,17 @@ steps:
   - action: polars_drop
     columns: [_passes_thresholds, _first_line_of_sample, _keep, _line_number]
   - action: polars_sort
-    comment: "Best hit first: identity, then overlap, both from the highest; the file order is kept among ties (D-0757)."
+    comment: "Best hit first: identity, then overlap, both from the highest; the file order is kept among ties."
     by: [identity, overlap]
     descending: [true, true]
     maintain_order: true
   - action: polars_unique
-    comment: "One line per sample and gene: the best hit, because the table is sorted best first (D-0757)."
+    comment: "One line per sample and gene: the best hit, because the table is sorted best first."
     subset: [sample_id, gene]
     keep: first
     maintain_order: true
   - action: polars_with_columns
-    comment: "The line of a sample with no hit says so: status text is PROVISIONAL (D-0776)."
+    comment: "The line of a sample with no hit says so: status text is PROVISIONAL."
     named_exprs:
       status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('no hit')).otherwise(pl.col('status'))
   - action: polars_with_columns
