@@ -42,6 +42,8 @@ def _world(monkeypatch, trial=None, save_session=None, committed=None, extra_inp
     found, notes = {}, []
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
     monkeypatch.setattr(ui, "notification_show", lambda message, **k: notes.append(str(message)))
+    _flush(1)                        # an effect that the world of an earlier test left waiting runs now: its notice ("the trial ended") is not one of this world
+    notes.clear()
     live = LiveInput()
     for name in ("step_try", "step_kind", "trial_discard", "preview_col_selector", "lineage_chosen", "trial_show", "leave_pending_yes", "leave_pending_no", *extra_inputs):
         live.set(name, None)

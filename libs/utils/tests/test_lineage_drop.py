@@ -400,6 +400,19 @@ def _walks() -> Iterator[Tuple[str, str, str, Any, Any, Any]]:
                 yield name, node, column, recipe, tables, drop_walk(recipe, tables, node, column)
 
 
+def test_a_column_written_anew_from_itself_is_still_the_dropped_column_at_a_later_join():
+    """`lab` is written anew in B from its own values, then a join reads it as its key: the drop in B takes the key away. Written anew from another column it does not. MUTATION: `_made_anew` does
+    not ask whether the step reads the column (the key is then not needed)."""
+    tables = {"A": F.table(lab=["x", "y"], val=["a", "b"]), "B": F.table(sample_id=F.IDS[:2], lab=["X", "Y"], other=["x", "y"])}
+    for formula, needed in (("pl.col('lab').str.to_lowercase()", True), ("pl.col('other')", False)):
+        recipe = F.recipe({"A": F.schema(["lab", "val"]), "B": F.schema(["sample_id", "lab", "other"])},
+                          {"J": F.join(["B"], [F.keep("sample_id", "ne", "S9")]), "K": F.join(["J", "A"], [F.with_columns(lab=formula), F.join_step("A", on="lab")])}, {"P": F.plot("K")})
+        graph, plans = setup(recipe, tables)
+        facts = LineageIndex(graph, plans).drop_facts("T1:J", "lab")
+        assert [(n.step.node, n.side) for n in facts.needs] == ([("T1:K", "base")] if needed else []), formula
+        assert bool(O.replay(O.with_audit_drop(recipe, "T1:J", "lab"), tables).failures) is needed
+
+
 def test_I6_a_tickable_drop_without_a_reported_consequence_builds_and_a_refusal_fails_at_its_join():
     """For every column of every fixture, with no candidate plan: a line that is tickable (not refused, not grey) and reports no consequence builds when the drop is written
     there, with no exception (a filter on the column and a formula that uses it are read since D-0927). A refused line fails, at the join it names."""
