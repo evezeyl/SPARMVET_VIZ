@@ -427,8 +427,8 @@ class TestFormInTheBrowser:
         delays = [0, 5, 10, 20, 40, 0, 10, 20]
         for i, delay in enumerate(delays * 2):
             target = ("year", "sample_id")[i % 2]
-            _show_start = ("T3", "T2")[i % 2]
-            page.locator(f"#data_view input[value={_show_start}]").check(force=True)
+            _show_start = ("T3", "T2:samples_with_era")[i % 2]       # the plot reads the named T2 `samples_with_era`: `T3` is that place (T3 = T2)
+            page.locator(f'#data_view input[value="{_show_start}"]').check(force=True)
             if delay:
                 page.wait_for_timeout(delay)   # the user's own delay between the two clicks, the thing under test
             page.locator("#fb_col").select_option(target)
@@ -484,23 +484,33 @@ class TestNumberColumnOnADiscreteAxis:
         page.locator("#fb_op").select_option("in")
         _wait_shiny(page)
         value = _pick_first_value(page)
-        before = _renders_of(page, "filter_form_ui") + _renders_of(page, "filter_op_ui") + _renders_of(page, "filter_value_ui")
+        names = ("filter_form_ui", "filter_op_ui", "filter_value_ui")
+        before = {n: _renders_of(page, n) for n in names}
         for tier in ("T2", "T1"):
             _show(page, tier)
-        after = _renders_of(page, "filter_form_ui") + _renders_of(page, "filter_op_ui") + _renders_of(page, "filter_value_ui")
-        assert after == before, "the discrete year was mounted again with the same columns"
+        after = {n: _renders_of(page, n) for n in names}
+        # T1 and the named T2 are two stored tables of their own (the rows signal reads the identity of the stored file, D-1473), so this change of view IS a change of the viewed table: the form
+        # keeps the column and the operator (same columns: not mounted again), and the typed VALUE is not kept, the filter is associated to the table (D-0505 option C, D-0506). The same-table
+        # case (the value stays) is `TestFormInTheBrowser.test_a_change_of_view_without_new_columns_...` (T3 and T2 of that plot are one table).
+        assert {n: after[n] for n in names[:2]} == {n: before[n] for n in names[:2]}, f"the discrete year was mounted again with the same columns: {before} -> {after}"
         expect(page.locator("#fb_op")).to_have_value("in")
-        assert page.evaluate("(v) => document.getElementById('fb_value').selectize.items.includes(v)", value)
-        # a comparison uses the number box; the number typed in it is kept through the same change of view
+        expect(page.locator("#fb_col")).to_have_value("year")
+        assert not page.evaluate("() => document.getElementById('fb_value').selectize.items.length"), "the value of another table was kept (D-0505)"
+        value = _pick_first_value(page)                       # the value is chosen again on this table and now stays through a view that is the same table
+        _show(page, "T1")
+        assert page.evaluate("(v) => document.getElementById('fb_value').selectize.items.includes(v)", value), "choosing the same view again must not clear the value"
+        # a comparison uses the number box
         page.locator("#fb_op").select_option("gt")
         _wait_shiny(page)
         page.locator("#fb_value").fill("1999")
         page.locator("#fb_value").press("Tab")
         _wait_shiny(page)
-        for tier in ("T2", "T1"):
-            _show(page, tier)
+        _show(page, "T1")
         expect(page.locator("#fb_op")).to_have_value("gt")
         expect(page.locator("#fb_value")).to_have_value("1999")
+        _show(page, "T2")
+        expect(page.locator("#fb_op")).to_have_value("gt")
+        expect(page.locator("#fb_value")).to_have_value("", timeout=10_000)             # another table: the typed number is not carried (D-0505)
 
 
 def _list_options(page: Page) -> list:

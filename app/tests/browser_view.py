@@ -85,30 +85,45 @@ def set_view(page: Page, view: str) -> None:
         assert not area.count() or "No figure" not in area.inner_text(), (
             "A table is shown and no figure is: name the plot whose table the test needs with show_plot(page, '<plot id>').")
         return
-    # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot reads
-    # a table or a named T2. A test that asks for "T3" means the Result data of the open plot: when the plot reads a named T3 that is the one `T3:<id>` entry. A test that asks for "T2" with no
-    # entry `T2` gets the first named T2 on the path. Any other value is looked for as written, so a wrong name still fails.
-    # The strip is drawn again by the server when the open plot changes (and after the opening): a click that lands in that redraw is lost, and the values read before it can be those of the
-    # plot before. So: wait for Shiny to be idle, read what is offered NOW, click, and look again at the page; try again a few times, and fail plainly when the radio never stays checked.
-    last = None
-    for _ in range(5):
+    # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot
+    # reads a table or a named T2. A test that asks for "T2" or "T3" WITHOUT an id means "the one named T2 / named T3 of this plot" and is allowed only when the plot has exactly one: with none or
+    # several the helper fails and the test must name the place (`T3:<id>`). Any other value is looked for as written, so a wrong name still fails.
+    # No silent retries: a control that snaps back or loses a click is the fault HOME had before. Wait for the choices and for idle, choose ONCE, wait for idle, then assert that the choice is
+    # still set and that the badge of the data table names it. The only second read allowed: the choices THEMSELVES were redrawn between the read and the click (the offered values changed);
+    # when that happens twice the helper fails.
+    redraws = 0
+    while True:
         wait_shiny(page)
-        values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
-        want = view
-        if want not in values and want in ("T2", "T3"):
-            named = [v for v in values if v.startswith(f"{want}:")]
-            assert named, f"The data choice has no {want!r} and no named {want}: it offers {values}."
-            want = named[-1] if want == "T3" else named[0]
+        expect(page.locator("#data_view input").first).to_be_attached(timeout=15_000)
+        values = _offered(page)
+        want = _resolve_view(view, values)
         try:
-            # quoted: a place id such as `T2:<id>` holds a colon
-            page.locator(f'#data_view input[value="{want}"]').check(force=True, timeout=8_000)
+            page.locator(f'#data_view input[value="{want}"]').check(force=True, timeout=8_000)     # quoted: a place id such as `T2:<id>` holds a colon
         except Exception as exc:  # noqa: BLE001
-            last = exc
+            wait_shiny(page)
+            if _offered(page) == values:
+                raise AssertionError(f"The click on the data choice {want!r} was lost with the choices unchanged ({values}): {exc}") from exc
+            redraws += 1
+            assert redraws < 2, f"The choices of the data choice were redrawn twice under the click on {want!r}: {values} then {_offered(page)}"
             continue
-        wait_shiny(page)
-        if page.locator(f'#data_view input[value="{want}"]').count() and page.locator(f'#data_view input[value="{want}"]').is_checked():
-            return
-    raise AssertionError(f"The view {view!r} never stayed checked after 5 tries; the page offers {values} (last error: {last})")
+        break
+    wait_shiny(page)
+    assert page.locator(f'#data_view input[value="{want}"]').is_checked(), f"The data choice {want!r} did not stay set after the click (the control snapped back)."
+    tier = {"SRC": "Source"}.get(want, want.split(":")[0])
+    expect(page.locator("#home_data_preview_badge")).to_contain_text(f"Viewing: {tier}", timeout=10_000)
+
+
+def _offered(page: Page) -> list:
+    return page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+
+
+def _resolve_view(view: str, values: list) -> str:
+    """The value of the data choice a test means; fails when the name is ambiguous or absent (the test names the place then)."""
+    if view in values or view not in ("T2", "T3"):
+        return view
+    named = [v for v in values if v.startswith(f"{view}:")]
+    assert len(named) == 1, f"The data choice offers {values}: {view!r} is not one place of this plot ({len(named)} named {view}); name it ({view}:<id>)."
+    return named[0]
 
 
 def show_the_plots_table(page: Page) -> None:

@@ -233,3 +233,19 @@ def test_a_choice_that_is_not_offered_any_more_is_read_as_the_radio_shows_it_thr
     consistent()
     _pick(page, UNREAD)
     consistent()
+
+
+@NEEDS_AUDIT
+def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_none_is_greyed(ready: Page):
+    """D-1410, D-1420: the data choice of a table picked with no plot is Source, T1 and every named T2 and named T3 of that table (`place_path.table_choices`), each one a place that can be
+    viewed. ResFinder holds the named T2 `hits_by_gene_count` and the named T3 `hits_no_hit_labelled`: all four are offered and enabled, and each shows a table."""
+    page = ready
+    _pick(page, READ_BY_OTHER)
+    wait_shiny(page)
+    values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+    assert values[:2] == ["SRC", "T1"] and set(values[2:]) == {"T2:hits_by_gene_count", "T3:hits_no_hit_labelled"} and len(values) == 4, values
+    for value in values:
+        expect(page.locator(f'#data_view input[value="{value}"]')).to_be_enabled()
+    for value in values[1:]:
+        set_view(page, value)
+        assert _preview_headers(page), value

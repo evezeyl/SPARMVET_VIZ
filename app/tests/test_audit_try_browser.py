@@ -536,12 +536,12 @@ def test_without_the_audit_there_is_no_try(page: Page, shiny_app: ShinyAppProc):
 
 
 @NEEDS_AUDIT
-def test_a_condition_built_on_one_table_is_never_tried_at_another(ready: Page, tables):
-    """FLOW-1 review: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again: refused with one plain
-    line, no new trial, no step. The condition belongs to the table it was built on.
-    Since D-1456 a figure is never a place for a step: the button is off and a click sent by hand is refused by the FIRST guard (the item shown is not a place), before the guard "built on another table"
-    can be reached; showing another TABLE clears the staged condition (test_audit_shown_browser). So the guard "built on another table" has no path of a user left in the browser; it is tested
-    headless in app/tests/test_audit_try.py. This test keeps what a user can still do: the figure shown, the condition kept, and nothing tried or written."""
+def test_a_figure_shown_keeps_the_staged_condition_and_a_try_sent_by_hand_is_refused_as_not_a_place(ready: Page, tables):
+    """FLOW-1 review, as D-1456 leaves it: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again by hand (the button is off): refused with one
+    plain line ("is not a place where an audit step can be written"), no new trial, no step written.
+    The guard "this condition was built on another table than the one shown" (`BUILT_ELSEWHERE_LINE`, `trial_handlers._try`) is NOT reached here: the refusal of a figure comes first, and showing another TABLE
+    clears the staged condition (test_audit_shown_browser), so it has no path of a user left in the browser (it stays as a defence against a race). It is tested on the real handler in
+    app/tests/test_audit_try.py::test_the_try_handler_refuses_a_condition_built_on_another_table_and_tries_nothing."""
     page = ready
     enter_audit(page)
     show_place(page, "T1:ResFinder", keep_chosen=False)

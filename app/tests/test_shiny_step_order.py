@@ -119,7 +119,7 @@ def _expect_rows(page: Page, n: int) -> None:
 
 def _plot_image(page: Page) -> Image.Image:
     """The picture the plot shows now: the image itself (a notification can lie over a screenshot), after Shiny is idle."""
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
     expect(page.locator(f"#plot_group_{PLOT} img")).to_be_visible(timeout=20_000)
     data = page.evaluate("(sel) => document.querySelector(sel + ' img').src", f"#plot_group_{PLOT}")
     return Image.open(io.BytesIO(base64.b64decode(data.split(",", 1)[1]))).convert("RGB")
@@ -160,7 +160,7 @@ def _confirm_and_apply(page: Page, reason: str, nodes: int) -> None:
     from app.tests.browser_view import add_to_pipeline, try_staged
     try_staged(page)
     add_to_pipeline(page, reason, expected_places=1)
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
 
 
 def _start(page: Page, url: str) -> None:
@@ -217,8 +217,8 @@ def _drop_step(page: Page, nodes: int) -> None:
     _press(page, "#step_try")
     _wait_shiny(page, 60_000)
     add_to_pipeline(page, "score is not needed", expected_places=1)
-    _wait_shiny(page, 30_000)
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
+    _wait_shiny(page)
 
 
 def _alerts(page: Page) -> list:
@@ -239,7 +239,7 @@ def _export_bundle(page: Page) -> zipfile.ZipFile:
     page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button
     # the Export button is grey (class export-not-ready, a press on it is swallowed by design, D-0270) from each change of a field of the panel until the
     # server has echoed the values it holds: click only on the settled button, a real condition of the page, not a time
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
     page.wait_for_function("() => { const b = document.getElementById('export_bundle_download'); return !!b && !b.classList.contains('export-not-ready') && !b.hasAttribute('aria-disabled'); }", timeout=30_000)
     with page.expect_download(timeout=240_000) as info:
         page.locator("#export_bundle_download").click()
@@ -353,7 +353,7 @@ def test_the_dialog_of_another_plot_is_not_emptied_by_a_drop_on_this_one(page: P
     }""")
     show_plot(page, OTHER_PLOT)                                       # Audit mode has no plot tabs (slice 3b): the plot is shown from "Path of the data"
     page.wait_for_function("() => [...document.querySelectorAll('#fb_col option')].some(o => o.value === 'score')", timeout=20_000)
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
     states = page.evaluate("() => window.__dialogStates")
     assert states and states[-1] == f"sample_id,year,score,{MARKER}", states
     assert "" not in states, f"the dialog was empty for a moment: {states}"
