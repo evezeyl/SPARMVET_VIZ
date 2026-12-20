@@ -19,7 +19,7 @@ Pure: no Shiny, no engine.
 # @deps
 # provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_notice, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/lineage_data.py (step_line), libs/utils/src/utils/display_names.py (shown_names, shown_name)
-# consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/handlers/recipe_guide_handlers.py, app/handlers/export_handlers.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, app/tests/test_example_guide.py
+# consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
 # @end_deps
 """
