@@ -95,13 +95,13 @@ flowchart LR
   E["Engine version"] --> K1
   K1{{"tier1_key"}} --> P1[("Tier 1 parquet")]
   K1 --> K2
-  S2["Tier 2 steps of the join"] --> K2
-  K2{{"tier2_key"}} --> P2[("Tier 2 parquet<br/>(none if tier2 is empty)")]
+  S2["Steps of a named T2<br/>(of a table or join)"] --> K2
+  K2{{"key of the named T2"}} --> P2[("Named T2 parquet<br/>(none when the table has no named T2)")]
   K2 --> K3
-  S3["Tier 3 steps of the plot"] --> K3
-  K3{{"key of the Result data (T3)<br/>(the tier2_key when tier3 is empty)"}} --> T3R["Result data (T3), the table the plot reads<br/>(stored when the plot has tier-3 steps of its own)"]
+  S3["Steps of a named T3"] --> K3
+  K3{{"key of the named T3"}} --> T3R["Named T3 table<br/>(a place of a table, read by plots)"]
   P2 --> T3R
-  T3R --> PL["Plot"]
+  T3R --> PL["Figure of a plot<br/>(it reads one place and only draws)"]
   PS["Plot spec, plot_defaults,<br/>palette"] --> PL
   AU["Your audited filters and drops<br/>(Audit mode, never stored)"] --> PL
 ```
@@ -112,8 +112,8 @@ flowchart LR
 | Key | Inputs | Stored as |
 |---|---|---|
 | `tier1_key` of a table or join | three labelled parts, `E-<32>.rC-<32>.dC-<32>` (128 bits each): `E` the engine cache version, the installed `polars` and `transformer` versions and the data engine of the table and of everything upstream of it; `rC` the definition of the table and of everything upstream of it, from the recipe graph, together with the parts of the recipe that belong to no table; `dC` the content of the data files the table reads. One key per table: a change in one table moves its key and that of the tables built from it, and no other | Tier 1 parquet of that table, key in the file metadata (`sparmvet_decision_hash`) |
-| `tier2_key` | the `tier1_key` of the table, then one part `s2-<32>`: the `tier2` steps of that table and the data engine that runs them | Tier 2 parquet `<name>__T2.parquet` (nothing when `tier2` is empty: T2 equals T1) |
-| key of the table a plot reads | the `tier2_key` of the plot's target, then (only when the plot writes `tier3` steps) one part `s3-<32>`: the `tier3` steps of that plot and the data engine that runs them | not stored: the table is built on demand from the stored Tier 2 (provisional: the design leaves open whether it is stored). A plot with no `tier3` steps has the `tier2_key` of its target |
+| key of a named T2 | the `tier1_key` of its table, then one part `s2-<32>`: the steps of that named T2 and the data engine that runs them | Parquet of that named T2 (a table with no named T2 has none: its T2 equals its T1) |
+| key of a named T3 | the key of the named T2 it reads, then one part `s3-<32>`: the steps of that named T3 and the data engine that runs them | built on demand from the stored named T2 (provisional: the design leaves open whether it is stored). A plot has no key of its own: it reads one place (`from:`) and its table has the key of that place |
 | plot input | the plot spec; `plot_defaults`; the palette registry (never a key: a picture has no stored key) | not stored |
 
 The **resolved data analysis recipe** is what `ConfigManager` returns after every `!include` is merged, as if all the fragments were concatenated into one file. It is written in a canonical form (sorted keys), so comments, spacing and how the data analysis recipe is split into files do not change the key.
@@ -142,13 +142,13 @@ A session is NOT identified by a key made of hashes any more. It is a register w
 
 ## Where Hashes Appear in Exports
 
-All the hashes are surfaced in every export output, as literal values. The export records the keys it used (the Tier 1 and Tier 2 key of each dataset, and the key of the table of each plot that writes `tier3` steps); it refuses to run when the keys of the open view differ from the keys now (the data analysis recipe or the data changed after the view was opened).
+All the hashes are surfaced in every export output, as literal values. The export records the keys it used (the Tier 1 key of each table and the key of each named place, `place_keys`); it refuses to run when the keys of the open view differ from the keys now (the data analysis recipe or the data changed after the view was opened).
 
 | Export surface | data_analysis_recipe_sha256 | data_batch_hash | tier1_key / tier2_key |
 |---|---|---|---|
 | Bundle README.txt | ✅ full | ✅ full | ✅ per dataset |
 | Bundle QMD provenance table | ✅ full | ✅ full | ✅ per dataset |
-| PNG / SVG plot metadata | ✅ full | ✅ full | ✅ (`sparmvet:tier1_key`, `sparmvet:tier2_key`, and `sparmvet:tier3_key` for a plot that writes `tier3` steps) |
+| PNG / SVG plot metadata | ✅ full | ✅ full | ✅ (`sparmvet:tier1_key` of the table; the keys of the named places are not written into the picture) |
 
 ---
 

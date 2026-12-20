@@ -149,7 +149,7 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 
 ## 5. Exploration
 
-**The plots** (ADR-043; D-0019, D-0180, D-0327, D-0802; built). Group tabs come from the template's `analysis_groups`; each group has plot tabs. No tab is hard-coded. Each plot shows one version only: the Result, drawn from its T3. There is no choice of plot version, and an exploration filter never changes a plot. Exploration keeps its own tab when the user comes back from Audit mode (D-0802).
+**The plots** (ADR-043; D-0019, D-0180, D-0327, D-0802; built). Group tabs come from the template's `analysis_groups`; each group has plot tabs. No tab is hard-coded. Each plot shows one version only: the figure, drawn from the table its `from:` names (T1, a named T2 or a named T3). There is no choice of plot version, and an exploration filter never changes a plot. Exploration keeps its own tab when the user comes back from Audit mode (D-0802).
 
 > Reading of D-0019 ("Exploration has ONE plot"): one plot VERSION, the Result (D-0180: no button to select a plot version). Exploration keeps its own tabs (D-0802). The "tabs stay in Exploration" part of D-0657 is PROVISIONAL, not Eve's (D-0668); D-0657's own part is "no tabs in Audit mode". The lines agree; the mark "D-0019 refined by D-0180, D-0802" is in the list for the ledger batch (Open for Eve, end).
 
@@ -271,7 +271,7 @@ The model, in six sentences (D-0662, D-0675, D-0553):
 
 In Audit mode only, a collapsible panel "Path of the data" below the mode row; it is open on entering Audit mode (D-0629, D-0644, D-0655; built, words and colours PROVISIONAL). It is never drawn without the audit flag.
 
-**The list** (D-0645, D-0866; built). Grouped by independent graph, in data-flow order (a table before what is built from it, plots last). One line per node: a plain name with a short tag ("Summary: Table, T1", "AMR Heatmap: Result data, T3" for the figure of a plot (the words of `display_names.py`), a named place as "T2: <ui_label>" or "T3: <ui_label>", "Source file" (to be \"As received\", D-1282), "Figure"), "no plot" for a result table no plot reads, the number of its graph, and "[+ meta]" for a table that takes the metadata in. Names come from the recipe's `ui_label`, else the id with underscores as spaces; equal names get the id in brackets.
+**The list** (D-0645, D-0866; built). Grouped by independent graph, in data-flow order (a table before what is built from it, plots last). One line per node: a plain name with a short tag ("Summary: Table, T1", "AMR Heatmap: Figure" for the figure of a plot (the words of `lineage_layout.line_text`), a named place as "T2: <ui_label>" or "T3: <ui_label>", "Source file" (to be \"As received\", D-1282), "Figure"), "no plot" for a result table no plot reads, the number of its graph, and "[+ meta]" for a table that takes the metadata in. Names come from the recipe's `ui_label`, else the id with underscores as spaces; equal names get the id in brackets.
 
 **The map** (D-0629, D-0634, D-0898, D-0916, D-0925, D-0926; built). One dot per node, arrows left to right. A square is a table, a circle is a figure.
 
