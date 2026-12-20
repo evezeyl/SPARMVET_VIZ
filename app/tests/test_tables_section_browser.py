@@ -52,6 +52,9 @@ def _open_tables_panel(page: Page) -> None:
 
 
 def _pick(page: Page, table: str) -> None:
+    wait_shiny(page)
+    # the list must show the table of the open plot before a click is made on it: a mark still on its way would put the click back
+    page.wait_for_function("() => { const c = document.querySelector('#tables_pick input:checked'); return !!c; }", timeout=30_000)
     page.locator(f"#tables_pick input[value='{table}']").check(force=True)
     wait_shiny(page)
     expect(page.locator(f"#tables_pick input[value='{table}']")).to_be_checked()
@@ -249,3 +252,41 @@ def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_no
     for value in values[1:]:
         set_view(page, value)
         assert _preview_headers(page), value
+
+
+_COUNT_JS = """() => {
+  if (!window.__tp) { window.__tp = {n: 0};
+    $(document).on('shiny:inputchanged', e => { if (e.name === 'tables_pick') window.__tp.n++; });
+    $(document).on('shiny:message', e => { if (JSON.stringify(e.message || {}).includes('tables_pick')) window.__tp.n++; }); }
+  return window.__tp.n; }"""
+
+
+@NEEDS_AUDIT
+def test_a_click_in_the_list_right_after_a_plot_tab_does_not_start_an_endless_exchange(ready: Page):
+    """FLAKY-TABLES-SECTION: the app sent the mark of the open plot to the page, Shiny reports every such update back as a choice, and when it crossed a click of the user the two sides sent each
+    other the other value for ever (about 3 messages a second, the radio flipping, the plots drawn each time, the app growing by about 6 MB a second). The exchange must end by itself: the number
+    of messages stays the same for a while, and the radio, the data preview and the holder agree.
+    MUTATION (seen failing, then restored): `_mark_the_list` sends the mark without asking `tables_list.mark_to_send`."""
+    page = ready
+    open_plot(page, "qc_reads_horizontal_barplot")
+    expect(page.locator("#tables_pick input[value='QC_Reads_Anchor']")).to_be_checked(timeout=30_000)
+    group = page.evaluate("(v) => { const t = document.querySelector(`a.nav-link[data-value='${v}']`); const p = t && t.closest('.tab-pane'); return p ? p.getAttribute('data-value') : null; }", "subtab_mlst_bar")
+    page.locator(f"a.nav-link[data-value='{group}']").first.click()
+    wait_shiny(page)
+    page.evaluate(_COUNT_JS)
+    page.locator("a.nav-link[data-value='subtab_mlst_bar']").click()
+    page.locator(f"#tables_pick input[value='{UNREAD}']").click(force=True)          # no wait: the click crosses the answer to the tab
+    wait_shiny(page)
+    first = page.evaluate(_COUNT_JS)
+    settled = page.wait_for_function("""([n0]) => { const w = window.__tp; if (w.seen !== w.n) { w.seen = w.n; w.at = Date.now(); return false; } return Date.now() - w.at > 1500; }""", arg=[first], timeout=20_000, polling=250)
+    assert settled
+    last = page.evaluate(_COUNT_JS)
+    assert last < first + 6, f"the page and the app kept sending the mark to each other: {first} -> {last} messages"
+    chosen = _marked(page)
+    assert chosen in (UNREAD, "MLST_with_metadata"), chosen
+    holder = page.locator(".spv-no-plot-holder:visible")
+    if chosen == UNREAD:
+        expect(holder).to_be_visible(timeout=30_000)
+    else:
+        expect(holder).to_have_count(0, timeout=30_000)
+    open_plot(page, "qc_reads_horizontal_barplot")

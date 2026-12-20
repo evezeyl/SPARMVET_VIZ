@@ -128,3 +128,12 @@ def test_a_plot_that_is_in_no_group_has_no_button_and_nothing_gives_no_button(re
     assert plot_buttons(raw, ["no_such_plot"]) == []
     assert plot_buttons(raw, []) == []
     assert plot_buttons({}, ["mlst_bar"]) == []
+
+
+def test_the_page_is_told_to_mark_a_table_only_when_it_does_not_show_it_already():
+    """An update of a radio is reported back by Shiny as a choice (a `change`), so an update that repeats what the page shows, or that arrives after a newer click, undoes the click."""
+    from app.modules.tables_list import mark_to_send
+    assert mark_to_send("QC_Reads_Anchor", "MLST_with_metadata") == "QC_Reads_Anchor"      # a tab changed: the page shows the old table
+    assert mark_to_send("Quality_metrics", "Quality_metrics") is None                       # the click is already shown: no echo
+    assert mark_to_send("QC_Reads_Anchor", None) == "QC_Reads_Anchor"                       # nothing shown yet
+    assert mark_to_send(None, "Quality_metrics") is None                                    # nothing to mark

@@ -2015,8 +2015,11 @@ def define_server(input, output, session, *,
         if _in_audit() or not bootloader.is_enabled("interactivity_enabled"):
             return
         marked = tables_list.marked_table(_picked_table(), _open_plot_target())
-        if marked:
-            ui.update_radio_buttons("tables_pick", selected=marked, session=session)
+        with reactive.isolate():
+            shown = safe_input(input, "tables_pick", None)      # what the page shows now; read isolated, so a click never runs this effect (R4)
+        to_send = tables_list.mark_to_send(marked, shown)
+        if to_send:
+            ui.update_radio_buttons("tables_pick", selected=to_send, session=session)
 
     @reactive.Calc
     def _pick_holder() -> str | None:
