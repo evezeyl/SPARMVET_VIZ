@@ -4,7 +4,7 @@
 # provides: module:help_registry_ui, module:help_registry_server, function:registry_rows
 # consumes: libs/transformer/src/transformer/actions/base.py (AVAILABLE_WRANGLING_ACTIONS)
 # consumes: libs/transformer/src/transformer/actions/texts.py (engine_help_of_action), libs/viz_factory/src/viz_factory/summaries.py (engine_help_of_component)
-# consumes: app/shared/catalogues.py (action_schemas, component_schemas: the form schemas of the registries, D-1137)
+# consumes: app/shared/safe_markdown.py (plain_markdown), app/shared/catalogues.py (action_schemas, component_schemas: the form schemas of the registries, D-1137)
 # consumed_by: nothing (not wired into the running app, F-20)
 # doc: .claude/rules/rules_data_engine.md
 # @end_deps
@@ -13,6 +13,7 @@ from shiny import module, ui, render
 import pandas as pd
 
 from app.shared.catalogues import action_schemas, component_schemas
+from app.shared.safe_markdown import plain_markdown
 
 # Source of truth: live registry populated via @register_action / @register_plot_component decorators
 
@@ -22,7 +23,7 @@ def help_registry_ui():
     return ui.nav_panel(
         "Help & Configuration Registry",
         ui.h2("YAML Action Registry Cookbook"),
-        ui.markdown(
+        plain_markdown(
             "This table is **automatically generated** directly from the Python backend logic. "
             "It represents the exact list of `action` commands you can currently use in your Data Contract `data_wrangling` rules."
         ),
@@ -31,7 +32,7 @@ def help_registry_ui():
         ),
         ui.hr(),
         ui.h3("Missing a feature?"),
-        ui.markdown(
+        plain_markdown(
             "Did you try to use an action that isn't listed above? Don't worry, the pipeline is designed to be easily extensible."
         ),
         ui.a(

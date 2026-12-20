@@ -16,6 +16,7 @@ import zipfile
 
 import pytest
 
+from app.modules.program_run import run_group
 from app.modules.report_pdf_layout import REPORT_PDF_FILTER_NAME
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_audited_tables import Wide, step
@@ -48,7 +49,7 @@ def test_the_pdf_report_has_no_line_past_the_page_width(tmp_path, monkeypatch):
             f"| 1 | {LONG_PATH} | `{LONG_HASH}` | {LONG_HASH} | {LONG_HASH} | {LONG_PATH} |\n")
     (work / "report.qmd").write_text(qmd, encoding="utf-8")
     monkeypatch.undo()
-    result = subprocess.run(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, capture_output=True, text=True, timeout=300)
+    result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, encoding="utf-8", timeout=300)
     assert (work / "report.pdf").exists(), result.stderr[-1500:]
     subprocess.run(["pdftotext", "-bbox", "report.pdf", "bbox.html"], cwd=work, check=True)
     width, past = None, []

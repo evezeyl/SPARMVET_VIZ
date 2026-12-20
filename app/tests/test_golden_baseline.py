@@ -11,6 +11,7 @@ and say why in the commit message:
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_golden_baseline.py -q
 """
+import contextlib
 import importlib.util
 import json
 from pathlib import Path
@@ -43,7 +44,8 @@ def _fresh_cache():
 
 
 def _record(world):
-    return {"polars": pl.__version__, "recipes": {"tiny": gb.build_recipe("tiny", world.data_analysis_recipes_dir, True)}}
+    with contextlib.chdir(world.root):      # D-1596: the project folder is the folder the script runs from; this world is built in its own folder
+        return {"polars": pl.__version__, "recipes": {"tiny": gb.build_recipe("tiny", world.data_analysis_recipes_dir, True)}}
 
 
 # -- the table record ------------------------------------------------------------------------

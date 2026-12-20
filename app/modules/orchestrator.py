@@ -7,6 +7,7 @@
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
 import copy
+import os
 import polars as pl
 from dataclasses import dataclass
 from pathlib import Path
@@ -105,8 +106,13 @@ class DataOrchestrator:
     """
 
     def __init__(self, data_analysis_recipes_dir: Path, *, copy_opener=None, intake_dir: Path | None = None,
-                 pipeline_data: Path | None = None, example_base: Path | None = None):
+                 pipeline_data: Path | None = None, example_base: Path | None = None, allowed_data_folders=None, import_offered: bool = False):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
+        # D-1596: the folders a data file named by an example-data list or the pipeline's file may lie in (the app builds them once, `Bootloader.allowed_data_folders`). None: the
+        # project folder (a script, a test of the engine). The folder of the recipes this view reads is always one of them: in the app it is `locations.data_analysis_recipes`
+        # already; for a script that names a recipe folder, the recipes are the user's own place.
+        self.allowed_data_folders = tuple(allowed_data_folders) if allowed_data_folders is not None else None
+        self.import_offered = import_offered      # this app has Data Import: the refusal line of a file outside the folders may point to it
         # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app (the form of an example-data file, D-1022), named by the deployment (`pipeline_data`;
         # SPARMVET_PIPELINE_DATA overrides it, `app.modules.pipeline_data.resolve_pipeline_data`). None: not a pipeline deployment. With it, HOME reads every recipe ONLY from the
         # session (`reads_only_session`) and the paired recipe gets the listed files copied in with no question (`pipeline_data.take_pipeline_data`). PROVISIONAL (the builder's).
@@ -254,6 +260,15 @@ class DataOrchestrator:
         """The example-data file of a template, found by its id next to the template (`<id>.data.yaml`, D-1022). It may not exist."""
         return example_data_file_of(self.recipe_disk_file(data_analysis_recipe_id))
 
+    def _allowed(self):
+        """The allowed folders of a data file named by a list (D-1596): what the app handed in plus the folder of the recipes of this view; None (the project folder) when the app handed nothing."""
+        pipeline = (self.pipeline_data.parent,) if self.pipeline_data else ()      # the folder of the pipeline data file, named by the operator (D-1596)
+        if self.example_base != Path("."):
+            pipeline += (self.example_base,)      # the project root this caller named (a script or a test); the default "." is only where relative pipeline paths start, never an allowed folder
+        if self.allowed_data_folders is None:
+            return (Path(os.getcwd()), self.data_analysis_recipes_dir, *pipeline)
+        return (*self.allowed_data_folders, self.data_analysis_recipes_dir, *pipeline)
+
     def example_data_of(self, data_analysis_recipe_id: str, recipe: dict | None = None):
         """What the example-data file of the template says (`utils.example_data.ExampleData`), read now; the tables of `recipe` (the template as imported, else the run of this view)
         name the tables the file lists no file for and the ones the template does not have. Paths are relative to the recipe's own folder (D-1148)."""
@@ -263,7 +278,7 @@ class DataOrchestrator:
             except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
                 recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables)
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, allowed=self._allowed(), import_offered=self.import_offered)
 
     def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
         """True when this view reads the data of the recipe ONLY from the session (W4b, W5; D-0966, D-0968): every recipe in a view with sessions (HOME: it has a copy opener),
@@ -316,7 +331,7 @@ class DataOrchestrator:
         except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
             recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, what="pipeline data file",
+        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, allowed=self._allowed(), import_offered=self.import_offered, what="pipeline data file",
                                  none_offered="nothing is imported")
 
     def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
@@ -368,7 +383,7 @@ class DataOrchestrator:
         held = self._example_memo.get(data_analysis_recipe_id)
         if held is not None and held[0] == signature:
             return held[1]
-        entries = read_example_data(file, data_analysis_recipe_id, None).entries
+        entries = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.import_offered).entries
         self._example_memo[data_analysis_recipe_id] = (signature, entries)
         return entries
 
@@ -377,7 +392,7 @@ class DataOrchestrator:
         file = self.example_data_file(data_analysis_recipe_id) if data_analysis_recipe_id else None
         if file is None or not file.is_file():
             return f"there is no example-data file {file.name if file else '(no recipe id)'} next to the recipe, and the recipe names no data file"
-        read = read_example_data(file, data_analysis_recipe_id, None)
+        read = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.import_offered)
         if read.problems and not read.entries:
             return read.problems[0]
         entry = read.entries.get(ds_id)

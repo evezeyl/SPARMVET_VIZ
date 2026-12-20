@@ -79,7 +79,7 @@ def survey(files: List[Path], root_dir: Path, report: List[str]):
         text = path.read_text(encoding="utf-8")
         root = yaml.compose(text, Loader=yaml.SafeLoader)
         recipe_id = (_find(root, "id") or (None, None))[1]
-        listed = read_example_data(example_data_file_of(path), str(recipe_id.value if recipe_id is not None else path.stem), None, base=root_dir).entries
+        listed = read_example_data(example_data_file_of(path), str(recipe_id.value if recipe_id is not None else path.stem), None, base=root_dir, allowed=(root_dir,)).entries
         for sid, schema in _schemas(root):
             where = f"{path.name}:{sid}"
             nv = _find(schema, "null_values")

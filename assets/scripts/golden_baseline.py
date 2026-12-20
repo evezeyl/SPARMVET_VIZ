@@ -15,7 +15,14 @@ S0 of the `from:` keyword study (`.claude/design/studies/from_keyword_2026-12/DE
 (`reads`: its own T3, else its table's T2, else T1; place, table, rows, columns, hash), several recipe folders as sets and the Gallery
 (`--gallery`: table read and decoded picture pixels). A table hash keeps the row order, so a changed row order (D-1441, figshare) is a difference.
 
+S0b (picture baseline, `--pictures`): the decoded RGBA pixels (size and sha256) of the picture of every plot of the shipped recipe sets, drawn by the
+app's own path (`PlotEngines().render`, saved at the standard preview size, 960 x 600) and of the picture of the `yaml_example` of every registered
+plot component (the recipe and table of `libs/viz_factory/tests/test_every_yaml_example_renders.py`). Each picture is drawn twice and a difference is
+recorded as not deterministic. A rename of a plot component that changes a default changes a picture without changing a table; this is its guard.
+
 Usage:
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --pictures --out app/tests/golden/from_s0b_pictures.json
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --pictures --check app/tests/golden/from_s0b_pictures.json
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set testing/recipes/retest --set app/tests/equality/recipes --set app/tests/fixtures --gallery --out app/tests/golden/from_s0_golden.json
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set <folder> --out tmpAI/golden_private/x.json   (private recipes: never in git)
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --out tmpAI/golden_baseline.json
@@ -36,6 +43,9 @@ import polars as pl
 DEFAULT_RECIPES_DIR = "testing/recipes"
 SECTION_KEYS = ("t1", "t2", "plots", "reads")
 DEFAULT_GALLERY_DIR = "assets/gallery_data"
+# the sets of recipe folders whose plot pictures S0b records (the Gallery pictures are in the S0 file)
+PICTURE_SETS = ["testing/recipes", "testing/recipes/retest", "app/tests/equality/recipes", "app/tests/fixtures"]
+COMPONENT_EXAMPLES_TEST = "libs/viz_factory/tests/test_every_yaml_example_renders.py"
 
 
 def table_record(frame: pl.DataFrame) -> dict:
@@ -53,8 +63,20 @@ def error_record(exc: BaseException) -> dict:
 
 
 def recipe_ids(recipes_dir: Path) -> list[str]:
+    """The recipes a default run records: the recipe files of the folder that git TRACKS. An untracked or git-excluded recipe (a private one) is never
+    drawn or recorded by default; one line says HOW MANY were skipped, never which. A recipe named on the command line (`--recipe-ids`) is not listed here.
+    Outside a git repository nothing can be told tracked, so the run stops and asks for the names."""
+    import subprocess
     from utils.example_data import is_example_data_file
-    return sorted(p.stem for p in recipes_dir.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (D-1022) is not a recipe
+    files = sorted(p for p in recipes_dir.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (D-1022) is not a recipe
+    done = subprocess.run(["git", "-C", str(recipes_dir), "ls-files", "-z", "--", "."], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode != 0:
+        raise SystemExit(f"{recipes_dir} is not in a git repository, so the recipes that git tracks cannot be told: name the recipes with --recipe-ids")
+    tracked = {name for name in done.stdout.split("\0") if name and "/" not in name}
+    kept = [p.stem for p in files if p.name in tracked]
+    if len(files) > len(kept):
+        print(f"{len(files) - len(kept)} recipe file(s) of {recipes_dir} are not tracked by git and were skipped")
+    return kept
 
 
 def collections_of(raw: dict) -> list[str]:
@@ -85,7 +107,32 @@ def read_place(raw: dict, plot_id: str, target: str) -> str:
     return "T2" if tier2_steps(raw, target) else "T1"
 
 
-def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads: bool = False) -> dict:
+def rgba_record(path: Path) -> dict:
+    """The decoded pixels of a picture (RGBA, row by row): size and sha256. It does not depend on the PNG encoder or its metadata, only on what is drawn."""
+    from PIL import Image
+    with Image.open(path) as image:
+        rgba = image.convert("RGBA")
+        return {"width": rgba.width, "height": rgba.height, "rgba_sha256": hashlib.sha256(rgba.tobytes()).hexdigest()}
+
+
+def draw_twice(draw, work: Path, name: str, drawings: int = 2) -> dict:
+    """Draw a plot twice at the standard size (`draw()` returns the plot) and record its pixels; two drawings that differ are recorded as not deterministic.
+    `drawings=1` (the check) draws once: the comparison with the baseline then also fails when the drawing is not stable."""
+    first = rgba_record(_saved(draw, work / f"{name}_1.png"))
+    if drawings < 2:
+        return first
+    second = rgba_record(_saved(draw, work / f"{name}_2.png"))
+    return first if first == second else {**first, "deterministic": False, "second_rgba_sha256": second["rgba_sha256"]}
+
+
+def _saved(draw, path: Path) -> Path:
+    from app.modules.gallery_examples import PREVIEW_SIZE
+    with contextlib.redirect_stdout(io.StringIO()):
+        draw().save(path, verbose=False, **PREVIEW_SIZE)
+    return path
+
+
+def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads: bool = False, with_pictures: bool = False, drawings: int = 2) -> dict:
     """The record of one recipe: T1 and T2 per collection, and the table of every plot. The data files are those the example-data file of the recipe lists
     (W5: a recipe names no data file, D-0967, D-1022), relative to the recipe's own folder (D-1148)."""
     from utils.table_keys import clear_data_analysis_recipe_cache
@@ -97,6 +144,8 @@ def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads
     record: dict = {"t1": {}, "t2": {}, "plots": {}}
     if with_reads:          # off by default: join_identity.json and the older callers hold records without it
         record["reads"] = {}
+    if with_pictures:       # off by default, the same reason (S0b)
+        record["pictures"] = {}
     clear_data_analysis_recipe_cache()
     work = Path(tempfile.mkdtemp(prefix="golden_baseline_"))
     try:
@@ -131,6 +180,8 @@ def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads
         for plot_id, target in plots_of(raw):
             if target not in frames:
                 record["plots"][plot_id] = {"error": f"no table for collection {target!r}"}
+                if with_pictures:
+                    record["pictures"][plot_id] = dict(record["plots"][plot_id])
                 if with_reads:
                     record["reads"][plot_id] = dict(record["plots"][plot_id])
                 continue
@@ -142,9 +193,13 @@ def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads
                         record["reads"][plot_id] = {"place": read_place(raw, plot_id, target), "table": target, **table_record(plot_table.collect())}
                     plot = PlotEngines().render(plot_table, raw, plot_id)
                     plotted = pl.from_pandas(plot.data)
+                    if with_pictures:
+                        record["pictures"][plot_id] = draw_twice(lambda: PlotEngines().render(plot_table, raw, plot_id), work, plot_id, drawings)
                 record["plots"][plot_id] = table_record(plotted)
             except BaseException as exc:  # noqa: BLE001
                 record["plots"][plot_id] = error_record(exc)
+                if with_pictures:
+                    record["pictures"].setdefault(plot_id, error_record(exc))
                 if with_reads:
                     record["reads"].setdefault(plot_id, error_record(exc))
         return record
@@ -228,7 +283,9 @@ def library_versions() -> dict:
     import matplotlib
     import plotnine
     import PIL
-    return {"polars": pl.__version__, "plotnine": plotnine.__version__, "matplotlib": matplotlib.__version__, "pillow": PIL.__version__}
+    from importlib.metadata import version
+    return {"polars": pl.__version__, "plotnine": plotnine.__version__, "matplotlib": matplotlib.__version__, "pillow": PIL.__version__,
+            "scikit-misc": version("scikit-misc")}      # plotnine's loess (the default of geom_smooth) is drawn by it
 
 
 def build_sets(recipe_dirs: list[Path], gallery_dir: Path | None, with_plots: bool = True) -> dict:
@@ -328,6 +385,110 @@ def main_sets(args) -> int:
     return 0
 
 
+def component_examples():
+    """The examples of S0b's components section, from the test that already puts every `yaml_example` on a table it can draw (one source of the table and the mapping)."""
+    import importlib.util
+    path = Path(__file__).resolve().parents[2] / COMPONENT_EXAMPLES_TEST
+    spec = importlib.util.spec_from_file_location("every_yaml_example_renders", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def build_component_pictures(drawings: int = 2, only: list[str] | None = None) -> dict:
+    """Per registered plot component: the pixels of the picture of its `yaml_example`, drawn by the app's plot engines (`PlotEngines`) on the table of the examples test."""
+    import warnings
+    import matplotlib
+    matplotlib.use("Agg")
+    from viz_factory.registry import COMPONENT_SCHEMAS
+    from app.shared.engines import PlotEngines
+    module = component_examples()
+    work = Path(tempfile.mkdtemp(prefix="golden_components_"))
+    out: dict = {}
+    try:
+        for name in sorted(COMPONENT_SCHEMAS):
+            if only and name not in only:
+                continue
+            if name in module.NOT_JUDGED:
+                out[name] = {"not_judged": module.NOT_JUDGED[name]}
+                continue
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    out[name] = draw_twice(lambda n=name: PlotEngines().render(module.TABLE, {**module.recipe_of(n), "plot_engine": "python-plotnine"}, "p"), work, name, drawings)
+            except BaseException as exc:  # noqa: BLE001 - an example that cannot be drawn is part of the baseline
+                out[name] = error_record(exc)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return out
+
+
+def build_pictures(recipe_dirs: list[Path], drawings: int = 2) -> dict:
+    """The record of S0b: the pictures of every plot of the recipe sets and of every registered component's example."""
+    found: dict = {"versions": library_versions(), "sets": {}}
+    for folder in recipe_dirs:
+        recipes = {}
+        for rid in recipe_ids(folder):
+            record = build_recipe(rid, folder, True, False, True, drawings)
+            recipes[rid] = {"load": record["load"]} if "load" in record else {"pictures": record["pictures"]}
+        found["sets"][str(folder)] = {"recipes": recipes}
+    found["components"] = build_component_pictures(drawings)
+    return found
+
+
+def picture_differences(expected: dict, found: dict) -> list[str]:
+    """One line per picture whose record is not the same; an empty list means every picture is pixel-identical."""
+    out: list[str] = []
+    for key in ("polars", "plotnine", "matplotlib", "pillow", "scikit-misc"):
+        if expected.get("versions", {}).get(key) != found.get("versions", {}).get(key):
+            out.append(f"{key} version differs: baseline {expected.get('versions', {}).get(key)}, now {found.get('versions', {}).get(key)} (pixels may move)")
+
+    def compare(label: str, exp: dict | None, got: dict | None) -> None:
+        if exp == got:
+            return
+        if exp is None or got is None:
+            out.append(f"{label}: " + ("new in this run, not in the baseline" if exp is None else "not drawn now"))
+        elif "rgba_sha256" in exp and "rgba_sha256" in got:
+            size = "" if (exp["width"], exp["height"]) == (got["width"], got["height"]) else f" (size {exp['width']}x{exp['height']} -> {got['width']}x{got['height']})"
+            out.append(f"{label}: picture pixels differ{size}")
+        else:
+            out.append(f"{label}: {exp} -> {got}")
+
+    for folder in sorted(set(expected.get("sets", {})) | set(found.get("sets", {}))):
+        exp_set, got_set = expected.get("sets", {}).get(folder), found.get("sets", {}).get(folder)
+        if exp_set is None or got_set is None:
+            out.append(f"{folder}: " + ("not in the baseline" if exp_set is None else "not drawn now"))
+            continue
+        for rid in sorted(set(exp_set["recipes"]) | set(got_set["recipes"])):
+            exp, got = exp_set["recipes"].get(rid), got_set["recipes"].get(rid)
+            if exp is None or got is None or "load" in exp or "load" in got:
+                compare(f"{folder} {rid}", exp, got)
+                continue
+            for plot_id in sorted(set(exp["pictures"]) | set(got["pictures"])):
+                compare(f"{folder} {rid} plot {plot_id}", exp["pictures"].get(plot_id), got["pictures"].get(plot_id))
+    for name in sorted(set(expected.get("components", {})) | set(found.get("components", {}))):
+        compare(f"component {name}", expected.get("components", {}).get(name), found.get("components", {}).get(name))
+    return out
+
+
+def main_pictures(args) -> int:
+    folders = [Path(f) for f in (args.sets or PICTURE_SETS)]
+    found = build_pictures(folders, 1 if args.check and not args.out else 2)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(found, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        counts = {folder: sum(len(r.get("pictures", {})) for r in st["recipes"].values()) for folder, st in found["sets"].items()}
+        loose = [(f, rid, pid) for f, st in found["sets"].items() for rid, r in st["recipes"].items() for pid, p in r.get("pictures", {}).items() if p.get("deterministic") is False]
+        print(f"S0b baseline written: {args.out} (plot pictures per set {counts}, {len(found['components'])} components, not deterministic: {loose or 'none'})")
+    if args.check:
+        problems = picture_differences(json.loads(Path(args.check).read_text(encoding="utf-8")), found)
+        for line in problems:
+            print(line)
+        print("pixel-identical" if not problems else f"{len(problems)} difference(s)")
+        return 1 if problems else 0
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Record or check the tables the engine builds from the shipped recipes (golden baseline).",
@@ -340,11 +501,15 @@ def main() -> int:
                         help="S0 mode: a folder of recipe files to record as a set; repeat for several folders (with --out or --check; replaces --recipes-dir)")
     parser.add_argument("--gallery", nargs="?", const=DEFAULT_GALLERY_DIR, default=None, metavar="DIR",
                         help=f"S0 mode: also record the Gallery bundles of DIR (default {DEFAULT_GALLERY_DIR}): table read and decoded picture pixels")
+    parser.add_argument("--pictures", action="store_true",
+                        help=f"S0b mode: record or check the decoded pixels of the picture of every plot of the sets (default {', '.join(PICTURE_SETS)}; --set replaces them) and of every component's yaml_example")
     parser.add_argument("--out", help="write the baseline to this JSON file")
     parser.add_argument("--check", help="compare the tables built now with this baseline JSON file")
     args = parser.parse_args()
     if not args.out and not args.check:
         parser.error("give --out to record a baseline or --check to compare with one")
+    if args.pictures:
+        return main_pictures(args)
     if args.sets or args.gallery:
         return main_sets(args)
     recipes_dir = Path(args.recipes_dir)

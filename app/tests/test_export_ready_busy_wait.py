@@ -40,21 +40,26 @@ _WATCH = """async ({recipe, ms}) => {
     sel.value = recipe;
     sel.dispatchEvent(new Event('input', {bubbles: true}));
     sel.dispatchEvent(new Event('change', {bubbles: true}));
-    const out = {greyAlways: true, firstOpenMs: null, busyGaps: [], notice: false, samples: 0, coverSamples: 0, shownUnderCover: 0, shownGrey: 0};
+    const out = {greyAlways: true, firstOpenMs: null, busyGaps: [], idleRuns: [], notice: false, samples: 0, coverSamples: 0, shownUnderCover: 0, shownGrey: 0};
     const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-    let lastBusy = null;
+    let idleStart = null;
     while (performance.now() - t0 < ms) {
         const t = performance.now() - t0;
         const grey = b().classList.contains('export-not-ready');
         const busy = document.documentElement.classList.contains('shiny-busy');
         if (!grey) { out.greyAlways = false; if (out.firstOpenMs === null) out.firstOpenMs = Math.round(t); }
         if (t > 300 && !busy && grey && out.firstOpenMs === null) out.busyGaps.push(Math.round(t));
+        // the longest run of samples without `shiny-busy` (the page's fallback timer only runs in such a run)
+        if (!busy && t > 300) { if (idleStart === null) idleStart = t; }
+        else if (idleStart !== null) { out.idleRuns.push([Math.round(idleStart), Math.round(t - idleStart)]); idleStart = null; }
         out.samples += 1;
         const cover = !!document.querySelector('#home_opening_cover');
         if (cover) { out.coverSamples += 1; if (shown(b())) out.shownUnderCover += 1; }
         else if (shown(b()) && grey) out.shownGrey += 1;
         await new Promise(r => setTimeout(r, 50));
     }
+    if (idleStart !== null) out.idleRuns.push([Math.round(idleStart), Math.round(performance.now() - t0 - idleStart)]);
+    out.timeoutMs = parseInt(document.querySelector('#export_ready_panel').getAttribute('data-timeout-ms'), 10);
     out.notice = !!document.querySelector('.shiny-notification') &&
         document.querySelector('#shiny-notification-panel').innerText.includes('may not have been received');
     return out;
@@ -127,9 +132,16 @@ def test_a_switch_the_server_needs_longer_than_the_fallback_keeps_the_button_gre
     assert _assert_bundle_is_one_sessions(z, "after the long switch") == Q
 
 
-def test_the_page_marks_the_document_busy_during_the_whole_work_of_the_switch(two_sessions):
-    """The evidence the fix stands on: from the switch to the end of the server's work `shiny-busy` is set."""
+def test_no_pause_of_the_server_lasts_as_long_as_the_fallback_wait_during_the_switch(two_sessions):
+    """What the fix stands on, stated exactly. The button opens only by the server's echo (key and values equal the screen) or by
+    the fallback, whose timer (export_ready.js, armTimer) runs only while the document is NOT `shiny-busy` and restarts at every
+    busy. A moment without `shiny-busy` between two flushes of the server (seen once, at 982 ms) therefore opens nothing: the
+    button stays grey (asserted below at each sample) and the timer would need an unbroken pause of the whole fallback wait.
+    So the test asserts: while the server works, no run without `shiny-busy` comes near the wait of the fallback, and the button
+    never opened. It does NOT assert that every 50 ms sample is busy: Shiny has short idle gaps between flushes."""
     page, _ = two_sessions
     seen = page.evaluate(_WATCH, {"recipe": Q, "ms": int(SLOW_SECONDS * 1000) - 800})
-    assert seen["busyGaps"] == [], f"the document was not marked busy at these ms during the server's work: {seen['busyGaps'][:20]}"
+    longest = max((d for _, d in seen["idleRuns"]), default=0)
+    assert longest < seen["timeoutMs"], f"the server paused (no shiny-busy) for {longest} ms, the fallback wait is {seen['timeoutMs']} ms: {seen['idleRuns']}"
+    assert seen["greyAlways"], f"the button opened while the server was still working: {seen}"
     _ready(page, 90_000)

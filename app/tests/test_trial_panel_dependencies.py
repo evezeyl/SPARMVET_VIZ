@@ -225,7 +225,7 @@ def test_nothing_deselected_or_nothing_shown_tries_nothing_and_says_why(monkeypa
     assert _peek(w.trial_state) is None and w.trial.tried == [] and "No column is deselected" in w.notes[-1]
     w2 = _drop_world(monkeypatch, shown=None)
     _try_drop(w2, ["length"])
-    assert _peek(w2.trial_state) is None and w2.trial.tried == [] and "Show a table or a plot" in w2.notes[-1] and w2.notes[-1].endswith("Nothing was tried.")
+    assert _peek(w2.trial_state) is None and w2.trial.tried == [] and "Show a table (T1 or T2) or a plot" in w2.notes[-1] and w2.notes[-1].endswith("Nothing was tried.")
 
 
 def test_a_table_at_t1_or_t2_is_a_place_for_a_drop_as_a_plots_result_data_is(monkeypatch):

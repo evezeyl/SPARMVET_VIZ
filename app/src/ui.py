@@ -4,7 +4,7 @@
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/step_bar.js (the switch of the step bar), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
-# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left)
+# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
 # @end_deps
@@ -157,6 +157,8 @@ app_ui = ui.page_fillable(
         # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
         ui.tags.script(home_return.data_script(frame_widths.HOME)),
         ui.tags.script(src=_versioned("/return_state.js")),
+        # HOME keeps what the user looks at when she switches between Exploration and Audit: the block at the top of the view stays at the same distance from the top (HOME-AUDIT-ENTRY-MOVE part 1, D-1488)
+        ui.tags.script(src=_versioned("/scroll_keep.js")),
     ),
 
     # Optional deployment banner: logo, ui_label and description from branding.banner of the deployment file

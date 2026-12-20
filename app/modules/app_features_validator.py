@@ -32,6 +32,7 @@ _REQUIRED_FLAGS = [
 
 # Child flags that require their master gate to be True — soft cascade.
 # These are SILENTLY SUPPRESSED by the bootloader and produce a Rule 5 WARNING.
+# Exception (D-1535): comparison_mode_enabled with interactivity off is FATAL (Rule 6b), never suppressed.
 # Reason: there are many legacy templates with these inconsistencies and the
 # silent suppression preserves backward-compatible behaviour.
 _CASCADE_GATES: dict[str, list[str]] = {
@@ -128,7 +129,9 @@ class AppFeaturesValidator:
                         reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
                         related=("t3_sandbox_enabled", companion),
                     ))
-        if features.get("comparison_mode_enabled", False) and not features.get("t3_sandbox_enabled", False):
+        # With interactivity off, Rule 6b below is the one line for comparison (the audit is off then too: one thing said per flag).
+        if (features.get("comparison_mode_enabled", False) and not features.get("t3_sandbox_enabled", False)
+                and features.get("interactivity_enabled", False)):
             errors.append(DeploymentError(
                 component="AppFeaturesValidator",
                 problem=(
@@ -143,6 +146,24 @@ class AppFeaturesValidator:
                 who="operator",
                 reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
                 related=("comparison_mode_enabled", "t3_sandbox_enabled"),
+            ))
+
+        # Rule 6b (D-1535): comparison on while interactivity is off is refused, never switched off silently. Judged on the RESOLVED flags (file plus override).
+        if features.get("comparison_mode_enabled", False) and not features.get("interactivity_enabled", False):
+            errors.append(DeploymentError(
+                component="AppFeaturesValidator",
+                problem=(
+                    "comparison_mode_enabled is true but interactivity_enabled is false: "
+                    "comparison needs interactivity"
+                ),
+                location=_where("comparison_mode_enabled", "interactivity_enabled"),
+                fix=(
+                    "Set interactivity_enabled: true, or set comparison_mode_enabled: false. "
+                    "Both flags must agree."
+                ),
+                who="operator",
+                reference=".claude/rules/rules_app_features_flags.md (Rule 6b, cascade 1) + D-1535",
+                related=("comparison_mode_enabled", "interactivity_enabled"),
             ))
 
         # Rule 5: child flags must not be True when their master gate is False

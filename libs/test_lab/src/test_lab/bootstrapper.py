@@ -2,7 +2,7 @@
 # @deps
 # provides: DataAnalysisRecipeBootstrapper class (bootstrap, id_cleaning_steps) — infers TSV schemas
 #           and writes data analysis recipe YAML fragments (analysis_groups, joins, a tier file per table: tier1: !include, D-0250)
-# consumes: polars, pathlib, typing, yaml, re (stdlib/third-party), libs/utils/src/utils/engines.py, libs/utils/src/utils/field_suggest.py (infer_fields, read_text_table, sanitize_name)
+# consumes: polars, pathlib, typing, yaml, re (stdlib/third-party), libs/utils/src/utils/engines.py, libs/utils/src/utils/field_suggest.py (infer_fields, read_text_table, sanitize_name), libs/utils/src/utils/read_note.py (require_columns)
 # consumed_by: libs/test_lab/tests/test_bootstrapper.py
 # @end_deps
 import polars as pl
@@ -10,10 +10,12 @@ import os
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import yaml
+from utils.strict_yaml import dump_plain
 import re
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
 from utils.field_suggest import infer_fields, read_text_table, sanitize_name
+from utils.read_note import require_columns
 from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_check import spec as recipe_spec
 
@@ -56,17 +58,19 @@ class DataAnalysisRecipeBootstrapper:
         fields, pk_candidates = self.fields_of(tsv_path)
 
         with open(fragments_dir / f"{table_id}_input_fields.yaml", 'w', encoding="utf-8") as f:
-            yaml.safe_dump(fields, f, sort_keys=False)
+            f.write(dump_plain(fields, sort_keys=False))
 
         with open(fragments_dir / f"{table_id}_wrangling.yaml", 'w', encoding="utf-8") as f:
             if pk_candidates:
                 f.write(f"# Candidate PK: {', '.join(pk_candidates)} (100% unique)\n")
-            yaml.safe_dump({"steps": tier1_steps}, f, sort_keys=False)
+            f.write(dump_plain({"steps": tier1_steps}, sort_keys=False))
 
     @staticmethod
     def fields_of(tsv_path):
         """`(input_fields, candidate keys)` of a file: the shared suggestion (`utils.field_suggest`), then this old scaffold's own mark of the columns named like an id."""
-        fields, pk_candidates = infer_fields(read_text_table(tsv_path))
+        frame = read_text_table(tsv_path)
+        require_columns(tsv_path, frame.width)          # a comma file read as one column is refused, not scaffolded (TL-READ-DELIM-1; retires with TL10)
+        fields, pk_candidates = infer_fields(frame)
         for key in fields:
             if key in ENTITY_ID_NAMES:
                 fields[key]["is_entity_id"] = True
@@ -191,7 +195,7 @@ class DataAnalysisRecipeBootstrapper:
 
         master_file = data_analysis_recipe_dir / f"{data_analysis_recipe_id}.yaml"
         with open(master_file, 'w', encoding="utf-8") as f:
-            yaml.safe_dump(master_data_analysis_recipe, f, sort_keys=False)
+            f.write(dump_plain(master_data_analysis_recipe, sort_keys=False))
         # W5 (D-0967, D-1022): the files the recipe was bootstrapped from are its example data, named in `<id>.data.yaml` next to it
         example_data_file_of(master_file).write_text(example_data_text(data_analysis_recipe_id, listed), encoding="utf-8")
 

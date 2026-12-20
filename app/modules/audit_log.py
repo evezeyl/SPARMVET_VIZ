@@ -34,6 +34,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from app.modules.trial_guard import refuse_trial_steps
 from utils import timestamps
 
 try:                                    # an advisory lock is how two sessions of one app add to one file safely; where the OS has none the add still goes (one writer at a time in practice)
@@ -204,6 +205,7 @@ def step_added_record(node: Mapping[str, Any], *, what_words: str, place_words: 
                       removed_ids: Optional[Mapping[str, Any]] = None, order_in_decision: Tuple[int, int] = (1, 1)) -> Dict[str, Any]:
     """The fields of a `step_added` record for the node written at one place (the node is the one `audit_add.stamp_added` made). `removed_ids`: `{"column", "ids", "distinct", "why"}` as
     `PlaceTrial.removed_ids` gives it (for a drop: None, the record lists the columns). `order_in_decision`: (this place's number, the number of places the decision was tried at)."""
+    refuse_trial_steps([node])      # trial slice T0: a tried step has no record
     params = dict(node.get("params") or {})
     fields: Dict[str, Any] = {
         "step_id": node.get("id"), "action": node.get("node_type"), "what": what_words, "params": params, "reason": node.get("reason", ""),

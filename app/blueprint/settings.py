@@ -34,6 +34,7 @@ class BlueprintSettings:
     plot_engines: Optional[PlotEngines] = None
     helper: Optional[Any] = None
     alerts: Optional[Callable[[list], None]] = None
+    data_folders: tuple = ()      # D-1596: the folders (besides the project folder) a data file of a draft's example data may lie in, built by the app from the deployment (`Bootloader.allowed_data_folders`)
 
 
 @dataclass(frozen=True)

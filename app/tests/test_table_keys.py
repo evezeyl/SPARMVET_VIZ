@@ -31,6 +31,7 @@ from unittest import mock
 import polars as pl
 import pytest
 import yaml
+from utils.strict_yaml import dump_plain
 
 from app.handlers.export_handlers import blocked_export_notice, changed_since_view
 from utils import table_keys
@@ -549,7 +550,7 @@ class Staged:
             for k in keys[:-1]:
                 node = node[k]
             node[keys[-1]] = value
-        (self.recipes / "staged.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
+        (self.recipes / "staged.yaml").write_text(dump_plain(raw, sort_keys=False))
         clear_data_analysis_recipe_cache()
 
     def keys(self):

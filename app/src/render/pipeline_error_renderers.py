@@ -2,10 +2,9 @@
 # provides: function:render_notification, function:render_plot_overlay,
 #           function:render_audit_panel_row, function:render_data_import_panel,
 #           function:render_blueprint_inline, function:dispatch_pipeline_error
-# consumes: shiny.ui
+# consumes: shiny.ui, app/shared/safe_markdown.py (plain_markdown)
 # consumed_by: app/src/server.py, app/handlers/home_theater.py,
-#              app/handlers/audit_stack.py,
-#              app/handlers/ingestion_handlers.py
+#              app/handlers/audit_stack.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-079, .claude/knowledge/architecture_decisions.md#adr-094
 # @end_deps
 """
@@ -30,6 +29,7 @@ CSS references:
 from __future__ import annotations
 
 from shiny import ui
+from app.shared.safe_markdown import plain_markdown
 
 
 # ---------------------------------------------------------------------------
@@ -61,11 +61,11 @@ def _header_div(payload: dict) -> ui.Tag:
 
 
 def _body_div(payload: dict) -> ui.Tag:
-    parts = [ui.markdown(payload["body_md"])]
+    parts = [plain_markdown(payload["body_md"])]
     if payload.get("evidence_md"):
-        parts.append(ui.markdown(payload["evidence_md"]))
+        parts.append(plain_markdown(payload["evidence_md"]))
     if payload.get("fix_md"):
-        parts.append(ui.markdown(payload["fix_md"]))
+        parts.append(plain_markdown(payload["fix_md"]))
     return ui.div(*parts, style="font-size: 0.80rem; padding: 4px 10px;")
 
 
@@ -129,11 +129,11 @@ def render_audit_panel_row(payload: dict) -> ui.Tag:
             style="margin-bottom: 2px;",
         ),
         ui.div(
-            ui.markdown(payload["body_md"]),
+            plain_markdown(payload["body_md"]),
             style="font-size: 0.78rem;",
         ),
         ui.div(
-            ui.markdown(payload["fix_md"]),
+            plain_markdown(payload["fix_md"]),
             style="font-size: 0.75rem; color: #6c757d;",
         ) if payload.get("fix_md") else ui.span(),
         style=(
@@ -173,7 +173,7 @@ def render_blueprint_inline(payload: dict) -> ui.Tag:
             style="font-size: 0.78rem;",
         ),
         ui.div(
-            ui.markdown(payload["fix_md"]),
+            plain_markdown(payload["fix_md"]),
             style="font-size: 0.72rem; color: #6c757d; margin-top: 2px;",
         ) if payload.get("fix_md") else ui.span(),
         style=(

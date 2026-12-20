@@ -31,6 +31,8 @@ from shiny import reactive, render, ui
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
+from app.shared.write_failure import WriteFailure
+from app.modules.program_run import run_group
 from app.modules.export_names import (bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, plot_table_error_member, plot_table_member,
                                       render_name)
 from app.modules.flush_now import flush_soon
@@ -39,6 +41,7 @@ from utils.table_keys import audit_steps_hash, tier2_steps, tier3_steps
 from app.shared.build import tier1_path_for
 from utils.recipe_tiers import plot_targets, schema_bodies
 from utils.error_notice import notice, what_failed
+from utils.strict_yaml import dump_plain
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
@@ -48,6 +51,7 @@ from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
 from app.modules.import_switch import import_allowed
 from app.modules.recipe_copy import recipe_run_words
+from app.modules.trial_guard import trial_steps_refusal
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
@@ -723,9 +727,18 @@ EXPORT_PANEL_FIELDS = (
 # only when the server holds the selector the page shows (F1 of the review: a press right after a switch exported the new
 # recipe with the old recipe's field values).
 EXPORT_RECIPE_SELECTOR = "data_analysis_recipe_id"
+
 EXPORT_WATCHED_FIELDS = EXPORT_PANEL_FIELDS + (EXPORT_RECIPE_SELECTOR,)
 # How long the button waits for the confirmation before it is active again with the notice above (milliseconds).
 EXPORT_READY_TIMEOUT_MS = 5000
+
+
+def recipe_of_shown_session(previous: str | None, key_changed: bool, selector_recipe: str | None) -> str | None:
+    """The recipe the session key shown to the page belongs to: the recipe of the selector when the key changed, the one it had when it did not.
+
+    The selector can show a recipe that has no session: the empty choice, or a recipe the app refused (not usable, no data). The key then stays that of the recipe left,
+    and the page must not take that session for the recipe it shows (the page names the recipe a choice belongs to by this value, `export_ready.js`)."""
+    return selector_recipe if key_changed else previous
 
 
 def define_export_server(input, output, session, *,
@@ -765,7 +778,7 @@ def define_export_server(input, output, session, *,
     # remembered here while the app runs, one set per session key, in memory only: nothing is written to disk, and a session
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
-    _shown = {"key": None}      # the session key whose fields the panel was last set to show
+    _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
 
     def _session_key() -> str:
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
@@ -936,13 +949,15 @@ def define_export_server(input, output, session, *,
         which is what the echo below compares with the screen (D-0270)."""
         if not bootloader.is_enabled("export_enabled"):
             return
-        safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs
+        recipe = safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs, so the key below is the key of THIS recipe
         safe_input(input, "export_page_ready", 0)           # a dependency: the page asks again after its handlers exist
         key = _key_now.get()
         with reactive.isolate():
             changed = key != _shown["key"]
             _shown["key"] = key
-            message = {"key": key}
+            _shown["recipe"] = recipe_of_shown_session(_shown["recipe"], changed, recipe)
+            # the page must know whose key it is: while the selector shows another recipe (or none, or one that was refused and left the key as it was), a choice is not of this session
+            message = {"key": key, "recipe": _shown["recipe"]}
             if changed and key:
                 _fields_store.begin_session(key)
                 message["values"] = {**_fields_store.fields_for(key), EXPORT_LABEL_FIELD: EXPORT_LABEL_DEFAULT}
@@ -1000,6 +1015,17 @@ def define_export_server(input, output, session, *,
 
     @render.download(filename=lambda: _export_bundle_filename())
     async def export_bundle_download():
+        """The export, with the one plain line (D-1553) for a scratch folder that cannot be written: the user gets the notification and a zip that says the export was not made,
+        never a failed download with no message, and never a wrong cause."""
+        try:
+            async for _chunk in _export_bundle_body():
+                yield _chunk
+        except WriteFailure as _write_failure:
+            with reactive.isolate():
+                _notify("\u274c " + _write_failure.text, type="error", duration=None)
+            yield blocked_export_zip(_write_failure.text)
+
+    async def _export_bundle_body():
         """
         Phase 21-I: Export Results Bundle.
 
@@ -1119,6 +1145,12 @@ def define_export_server(input, output, session, *,
         # C4 (D-1324): the session part of the bundle is the session as it was SAVED. A view whose steps (and Reshuffle pins) differ from the newest save of its session is not exported:
         # the bundle would not give the figures on the screen again at an import. No session, or a session with no save while the view has steps: the session part is built at export (D-1321).
         _view_steps = normalise_audit_steps(_all_steps_of_view)
+        _trial_refusal = trial_steps_refusal(_view_steps)      # trial slice T0: a tried step is never exported
+        if _trial_refusal:
+            with reactive.isolate():
+                _notify(_trial_refusal, type="error", duration=None)
+            yield blocked_export_zip(_trial_refusal)
+            return
         _view_overrides = dict((_home_state_now or {}).get("t3_plot_overrides") or {})
         with reactive.isolate():
             _session_id_now = _session_key()
@@ -1671,7 +1703,7 @@ def define_export_server(input, output, session, *,
                             t3_steps_data["steps_set_aside"] = steps_by_place_yaml(_set_aside_records)
                         zf.writestr(
                             f"{bundle_dir}/audit_steps.yaml",
-                            _yaml.safe_dump(t3_steps_data, sort_keys=False, allow_unicode=True),
+                            dump_plain(t3_steps_data, sort_keys=False, allow_unicode=True),
                         )
                     except Exception as e:
                         _lost("audit_steps.yaml (the audit steps with their reasons)", e)
@@ -2217,7 +2249,6 @@ def define_export_server(input, output, session, *,
             zf.writestr(f"{bundle_dir}/{REPORT_PDF_FILTER_NAME}", REPORT_PDF_FILTER)
 
             # ── Render report with Quarto ─────────────────────────────────
-            import subprocess as _sp
             out_ext = {"html": "html", "pdf": "pdf", "docx": "docx"}.get(report_fmt, "html")
             rendered_report_bytes = None
             render_stderr = ""
@@ -2234,9 +2265,9 @@ def define_export_server(input, output, session, *,
                 for p_id, raw in qmd_plot_bytes.items():
                     (render_tmp / f"{render_name(p_id)}.{qmd_plot_fmt}").write_bytes(raw)
                 try:
-                    result = _sp.run(
+                    result = run_group(
                         render_command(str(qmd_tmp), out_ext, os.environ),
-                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=render_timeout(out_ext),
+                        encoding="utf-8", errors="replace", timeout=render_timeout(out_ext),
                         cwd=str(report_tmp_path),
                     )
                     render_stderr = result.stderr or ""
@@ -2326,6 +2357,8 @@ def define_export_server(input, output, session, *,
                             Path(_scratch), orchestrator, data_analysis_recipe_id, _view_steps, _view_overrides, recipe_sha256=prov["data_analysis_recipe_sha256"])
                         _temp_manager.write_session_part(zf, _temp_id, prefix=_session_prefix)
                     _session_part_record["folder"] = f"{SESSION_PART_DIR}/{_temp_id}"
+            except WriteFailure:
+                raise      # D-1553: the plain line of the scratch folder is shown by export_bundle_download
             except Exception as _se:      # D-1315, D-1321: every bundle holds the session part and can be imported again; a bundle without it is not made
                 _session_text = notice(
                     "The session part of this export could not be built, so nothing was exported: a bundle without it cannot be imported again",
@@ -2460,7 +2493,7 @@ def define_export_server(input, output, session, *,
                 "output_files": {n: d for n, d in sorted(_all_sha.items()) if not n.startswith(f"{SESSION_PART_DIR}/")},
                 "session_files": {n: d for n, d in sorted(_all_sha.items()) if n.startswith(f"{SESSION_PART_DIR}/")},
             }
-            zf.writestr(f"{bundle_dir}/effective_run.yaml", _yaml.safe_dump(effective_run, sort_keys=False, allow_unicode=True))
+            zf.writestr(f"{bundle_dir}/effective_run.yaml", dump_plain(effective_run, sort_keys=False, allow_unicode=True))
 
         with reactive.isolate():
             _build_refusal = refusal_for_build_changes(_build_changes, _view, export_keys, _notify, tables=_scope_tables_now)

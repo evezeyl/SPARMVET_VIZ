@@ -284,12 +284,13 @@ def test_the_help_of_the_script_says_what_it_writes(capsys):
 NOT_A_RECIPE_WRITER = {
     "libs/id_reconciliation/src/id_reconciliation/data_structures.py": "an id transformation file, not a recipe",
     "libs/id_reconciliation/src/id_reconciliation/id_transformation.py": "an id transformation file, not a recipe",
+    "libs/utils/src/utils/strict_yaml.py": "the one writer without YAML shortcuts: its callers pass sort_keys=False (checked at each call of dump_plain)",
 }
 
 
 def _safe_dumper_classes(tree) -> set:
     return {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)
-            and any(getattr(b, "attr", getattr(b, "id", "")) == "SafeDumper" for b in n.bases)}
+            and any(getattr(b, "attr", getattr(b, "id", "")) in ("SafeDumper", "PlainDumper") for b in n.bases)}
 
 
 def writer_faults(source: str, known_safe=frozenset()) -> list:
@@ -299,6 +300,12 @@ def writer_faults(source: str, known_safe=frozenset()) -> list:
     safe = _safe_dumper_classes(tree) | set(known_safe)
     faults = []
     for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dump_plain":
+            # the one writer without YAML shortcuts (utils.strict_yaml): a SafeDumper subclass, so only the order of keys is judged
+            sort = {k.arg: k.value for k in node.keywords}.get("sort_keys")
+            if not (isinstance(sort, ast.Constant) and sort.value is False):
+                faults.append((node.lineno, "sort_keys is not False"))
+            continue
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("dump", "safe_dump")
                 and getattr(node.func.value, "id", "") in ("yaml", "_yaml")):
             continue
@@ -333,6 +340,8 @@ def test_the_writer_scan_can_fail():
     assert writer_faults("import yaml\nyaml.dump({}, f, default_flow_style=False, sort_keys=False)\n")
     assert writer_faults("import yaml\nyaml.safe_dump({}, f)\n")
     assert writer_faults("import yaml\nclass D(yaml.Dumper): pass\nyaml.dump({}, f, Dumper=D, sort_keys=False)\n")
+    assert writer_faults("from utils.strict_yaml import dump_plain\ndump_plain({})\n")
+    assert not writer_faults("from utils.strict_yaml import dump_plain\ndump_plain({}, sort_keys=False)\n")
     assert not writer_faults("import yaml\nclass D(yaml.SafeDumper): pass\nyaml.dump({}, f, Dumper=D, sort_keys=False)\nyaml.safe_dump({}, sort_keys=False)\n")
 
 

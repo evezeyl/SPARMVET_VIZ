@@ -88,17 +88,15 @@ def test_validate_missing_file():
 # --- Rule 5: child flags must not be True when master gate is False ---
 
 def test_child_true_master_false_warns_interactivity(capsys):
-    """comparison_mode_enabled=True with interactivity_enabled=False → warning."""
+    """session_management_enabled=True with interactivity_enabled=False → warning (comparison is fatal since D-1535, Rule 6b)."""
     t, path = _tmpl(overrides={
         "interactivity_enabled": False,
-        "comparison_mode_enabled": True,
-        "t3_sandbox_enabled": True,
         "session_management_enabled": True,
     })
     errors = V.validate(t, path)
     assert errors == [], "Rule 5 violation is a warning, not an error"
     captured = capsys.readouterr()
-    assert "comparison_mode_enabled" in captured.out
+    assert "session_management_enabled" in captured.out
     assert "interactivity_enabled" in captured.out
 
 
@@ -224,7 +222,7 @@ def test_interactivity_off_comparison_on_audit_off_prints_only_the_fatal_line(ca
     t, path = _tmpl(overrides={"interactivity_enabled": False, "comparison_mode_enabled": True})
     errors = V.validate(t, path)
     assert [e.problem for e in errors] == [
-        "comparison_mode_enabled is true but t3_sandbox_enabled is false: comparison requires the audit"]
+        "comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity"]
     out = capsys.readouterr().out
     assert "comparison_mode_enabled" not in out and "no effect" not in out, out
 
@@ -243,9 +241,74 @@ def test_interactivity_off_audit_on_comparison_off_prints_only_the_fatal_line_fo
                      "'interactivity_enabled=False' (bootloader cascade will suppress it at runtime). Fix the template."]
 
 
-def test_a_consistent_file_with_interactivity_off_still_warns_for_each_flag(capsys):
+def test_a_file_with_interactivity_off_and_the_audit_on_is_refused_for_comparison_only(capsys):
     t, path = _tmpl(overrides={"interactivity_enabled": False, **_AUDIT_ON})
-    assert V.validate(t, path) == []
+    errors = V.validate(t, path)
+    assert [e.problem for e in errors] == [
+        "comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity"]
     out = capsys.readouterr().out
-    for flag in ("t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled"):
+    for flag in ("t3_sandbox_enabled", "session_management_enabled"):   # the soft cascade is unchanged for these
         assert f"'{flag}=True' has no effect" in out
+    assert "'comparison_mode_enabled=True' has no effect" not in out
+
+
+# --- Rule 6b (D-1535): comparison on while interactivity is off is refused, naming both flags and where the value came from ---
+
+def test_comparison_without_interactivity_from_the_file_is_refused_with_one_line():
+    t, path = _tmpl(overrides={"interactivity_enabled": False, "comparison_mode_enabled": True})
+    errors = V.validate(t, path)
+    assert len(errors) == 1
+    e = errors[0]
+    assert "comparison_mode_enabled" in e.problem and "interactivity_enabled" in e.problem
+    assert "comparison_mode_enabled" in e.fix and "interactivity_enabled" in e.fix
+    assert e.location == f"flags in {path}" and "app_features_override" not in e.location
+
+
+def test_comparison_without_interactivity_from_the_override_names_the_override():
+    t, path = _tmpl(overrides=_AUDIT_ON)
+    assert V.validate(t, path) == []
+    errors = V.validate(t, path, flag_overrides={"interactivity_enabled": False})
+    assert len(errors) == 1
+    assert "app_features_override of the deployment (interactivity_enabled)" in errors[0].location
+    errors = V.validate(*_tmpl(overrides={"interactivity_enabled": False}), flag_overrides={"comparison_mode_enabled": True})
+    assert len(errors) == 1 and "(comparison_mode_enabled)" in errors[0].location
+
+
+def test_an_override_that_turns_comparison_off_repairs_it():
+    t, path = _tmpl(overrides={"interactivity_enabled": False, "comparison_mode_enabled": True})
+    assert V.validate(t, path, flag_overrides={"comparison_mode_enabled": False}) == []
+
+
+def test_audit_and_comparison_on_without_interactivity_is_refused_because_of_comparison():
+    t, path = _tmpl(overrides={"interactivity_enabled": False, **_AUDIT_ON})
+    errors = V.validate(t, path)
+    assert len(errors) == 1 and errors[0].related == ("comparison_mode_enabled", "interactivity_enabled")
+
+
+def test_the_audit_without_interactivity_and_without_comparison_keeps_its_old_rule(capsys):
+    """Unchanged by D-1535: Rule 6 names the audit; the soft cascade still warns for sessions."""
+    t, path = _tmpl(overrides={"interactivity_enabled": False, "t3_sandbox_enabled": True})
+    errors = V.validate(t, path)
+    assert all("interactivity_enabled" not in e.problem for e in errors)
+
+
+def test_the_message_reaches_the_start_check_through_validate_file(tmp_path):
+    f = tmp_path / "x.yaml"
+    f.write_text("flags:\n  interactivity_enabled: false\n  comparison_mode_enabled: true\n")
+    errors = V.validate_file(str(f))
+    assert any("comparison needs interactivity" in e.problem for e in errors)
+
+
+def test_no_shipped_deployment_override_makes_comparison_without_interactivity():
+    """D-1535: every shipped deployment file, read as written, leaves the pair of every shipped app features file valid."""
+    import yaml
+    from pathlib import Path
+    files = [*Path("testing/deployments").glob("*.yaml"), *Path("config/deployment").rglob("*.yaml")]
+    assert files
+    for f in files:
+        override = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("app_features_override") or {}
+        if not override:
+            continue
+        for af in sorted(Path("config/app_features").glob("*.yaml")):
+            problems = [e.problem for e in V.validate_file(str(af), flag_overrides=override) if "needs interactivity" in e.problem]
+            assert problems == [], (f.name, af.name)

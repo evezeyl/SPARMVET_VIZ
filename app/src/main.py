@@ -1,11 +1,12 @@
 # @deps
 # provides: app (Shiny App instance, entry point), docs_available (bool flag for conditional docs link)
-# consumes: shiny, app.src.ui, app.src.server, app.src.bootloader
+# consumes: shiny, app.src.ui, app.src.server, app.src.bootloader, app.modules.page_connection
 # consumed_by: Shiny runner (uvicorn/shiny run), __main__, help modal handlers
 # @end_deps
 # app/src/app.py
 from pathlib import Path
 from shiny import App
+from app.modules.page_connection import keep_pages_connected
 from app.src.bootloader import bootloader
 from app.src.ui import app_ui
 from app.src.server import server
@@ -27,6 +28,7 @@ if docs_available:
     _static_assets["/docs"] = _docs_site
 
 app = App(app_ui, server, static_assets=_static_assets)
+keep_pages_connected(app)   # a long opening must not cost the page its connection, whatever command started the app
 
 if __name__ == "__main__":
     # Internal execution hook

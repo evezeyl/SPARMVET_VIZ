@@ -50,11 +50,16 @@ def _wait_session_groups_open(page: Page, label: str) -> None:
 
 
 def _wait_shiny(page: Page, timeout: int = 10_000) -> None:
-    """Wait for Shiny to finish all reactive computations (busy indicator clears)."""
-    page.wait_for_function(
-        "() => !document.documentElement.classList.contains('shiny-busy')",
+    """Wait for Shiny to finish all reactive computations (busy indicator clears).
+
+    A page that lost its connection keeps the busy class for ever: that is said at once, as what it is, and not after the
+    whole wait as if the app were slow."""
+    state = page.wait_for_function(
+        "() => !document.documentElement.classList.contains('shiny-busy') ? 'idle'"
+        " : (document.querySelector('#shiny-disconnected-overlay') ? 'lost' : false)",
         timeout=timeout
-    )
+    ).json_value()
+    assert state == "idle", "the page lost its connection to the app while it was busy: it can never become idle"
 
 
 def _open_app(page: Page, base_url: str) -> None:
@@ -75,18 +80,31 @@ def _open_app(page: Page, base_url: str) -> None:
     _wait_shiny(page, OPENING_WAIT_MS)
 
 
+# The page is at rest: the server is not working, no opening cover stands in the place of the theater, and no button that the harness clicked for the test is still there (`example_data_page`
+# marks the button it clicks, "Continue" or "Continue this session"; the app takes the question away with the answer that follows the opening). Two pages with a button are at rest too: a question nobody answered (it waits for the test), and a Continue the app REFUSED (the list stays,
+# and the app says why in an error notice).
+_AT_REST = """() => !document.documentElement.classList.contains('shiny-busy') && !document.querySelector('#home_opening_cover')
+  && (!document.querySelector('[data-spv-auto-answered]') || !!document.querySelector('.shiny-notification-error'))"""
+
+
 def _choose_recipe(page: Page, recipe_id: str) -> None:
-    """Select a data analysis recipe and wait until it is the open one: the selector keeps the value after the reactive
-    work has settled and a second wait finds it still there."""
+    """Select a data analysis recipe and wait until its opening is OVER and it is still the open one.
+
+    "Not busy" alone is not the end of an opening: the app first draws the question of the example data or the list of the sessions and is idle, the harness answers it, and only then the opening
+    starts (found 2026-12-19: a test clicked into a page that was still opening the recipe). The waits are on what the page shows: the server took the choice (it became busy after it), then the
+    page is at rest."""
     selector = page.locator("#data_analysis_recipe_id")
+    page.evaluate("(want) => { const now = document.querySelector('#data_analysis_recipe_id').value; window.__spvChoiceTaken = now === want;"
+                  " if (now !== want) jQuery(document).one('shiny:busy', () => { window.__spvChoiceTaken = true; }); }", recipe_id)
     selector.select_option(recipe_id)
     expect(selector).to_have_value(recipe_id)
+    page.wait_for_function("() => window.__spvChoiceTaken", timeout=OPENING_WAIT_MS)
     # The first selection of a recipe is its opening (D-0326): every table is built and every plot is drawn once before the theater shows, about 15 s on the
     # largest shipped recipe on an idle machine, so the wait is long.
-    _wait_shiny(page, OPENING_WAIT_MS)
+    page.wait_for_function(_AT_REST, timeout=OPENING_WAIT_MS)
     page.wait_for_timeout(500)
     expect(selector).to_have_value(recipe_id)
-    _wait_shiny(page, OPENING_WAIT_MS)
+    page.wait_for_function(_AT_REST, timeout=OPENING_WAIT_MS)
 
 
 def _wait_for_fb_col_option(page: Page, value: str, timeout: int = 20_000) -> None:
@@ -132,7 +150,16 @@ def _load_data_analysis_recipe(page: Page, base_url: str, data_analysis_recipe_i
     # Wait for dynamic_tabs group nav pills — the first group in 1_test_data_ST22_dummy
     # is "Quality Control". This is the slowest step
     # (tier1 materialization + dynamic_tabs render). 60s covers cold-start scenarios.
-    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
+    # The app says in plain text when the recipe or its data is refused (HOME shows the example-data question with "nothing would be imported: ..."
+    # or a refused file): the wait ends at once on that text and fails with it, instead of a blind 60 s timeout.
+    handle = page.wait_for_function(
+        r"""() => {
+            if (Array.from(document.querySelectorAll('.nav-link')).some(e => e.textContent.includes('Quality Control'))) return 'tabs';
+            const m = document.body.innerText.match(/[^\n]*(nothing would be imported|lies outside the folders)[^\n]*/);
+            return m ? m[0] : null;
+        }""", timeout=60_000)
+    outcome = handle.json_value()
+    assert outcome == "tabs", f"the app refused the recipe or its data: {outcome}"
     _wait_shiny(page)
 
 

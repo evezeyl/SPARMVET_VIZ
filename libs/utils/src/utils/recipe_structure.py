@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import yaml
+from utils.strict_yaml import NoShortcutLoader
 
 from utils.recipe_graph import GraphProblem, RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
@@ -169,7 +170,7 @@ def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) 
     as plain strings instead of being followed to disk: this is where the FILE of each element comes from. The ingredients of a join come
     from `structure` (the recipe graph); this reader keeps no second description of them.
     """
-    class _CapLoader(yaml.SafeLoader):
+    class _CapLoader(NoShortcutLoader):
         pass
 
     _MARK = "\x00INC\x00"
@@ -307,7 +308,7 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
     """
     data_analysis_recipe_dir = Path(data_analysis_recipe_path).parent
 
-    class _CapLoader(yaml.SafeLoader):
+    class _CapLoader(NoShortcutLoader):
         pass
 
     _MARK = "\x00INC\x00"

@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -95,7 +95,8 @@ def server(input, output, session):
 
     def _new_orchestrator():
         return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-                                pipeline_data=bootloader.pipeline_data)
+                                pipeline_data=bootloader.pipeline_data, allowed_data_folders=bootloader.allowed_data_folders,
+                                import_offered=bootloader.is_enabled("data_ingestion_enabled"))
     orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
@@ -258,7 +259,7 @@ def server(input, output, session):
         from app.blueprint.screen import blueprint_server
         from app.blueprint.settings import BlueprintSettings
         from app.modules.name_budget import name_problem
-        blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
+        blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), data_folders=bootloader.allowed_data_folders, edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
                                                  name_check=name_problem, plot_engines=viz_factory, alerts=_blueprint_alert,
                                                  helper=HelperPanel.from_bootloader(bootloader)))      # the Claude helper's tab, None when the deployment does not offer it (BP-S20)
 
@@ -271,12 +272,3 @@ def server(input, output, session):
             safe_input=_safe_input,
             gallery_state=gallery_state,
         )
-
-    # Ingestion & app features switching
-    from app.handlers.ingestion_handlers import define_server as _define_ingestion_server
-    _define_ingestion_server(
-        input, output, session,
-        bootloader=bootloader,
-        current_app_features=current_app_features,
-        safe_input=_safe_input,
-    )

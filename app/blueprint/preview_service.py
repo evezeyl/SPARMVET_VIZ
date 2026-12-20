@@ -181,7 +181,7 @@ class PreviewService:
     def __init__(self, session: DraftSession, *, plot_engines: Optional[PlotEngines] = None) -> None:
         self.session = session
         self.folder = self._own_folder(session)
-        self.reader = DraftTableReader(session.recipe_file)
+        self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.plot_engines = plot_engines if plot_engines is not None else PlotEngines()
         self._signature: Optional[tuple] = None
         self.empty()

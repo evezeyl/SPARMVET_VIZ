@@ -34,6 +34,11 @@ from utils.example_data import read_example_data
 from utils.recipe_factory import minimal_plot, write_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
+def service(res):
+    """The check service of a draft written by `make` (D-1596): its data lies in the folder above the draft's own, which the test names as the app names the folders of a deployment."""
+    return CheckService(name_check=name_problem, data_folders=(res.recipe_file.parent.parent,))
+
+
 SERVICE = CheckService(name_check=name_problem)
 # the column name that D-1181 forbids in code, built so that this file does not hold it
 FORBIDDEN_NAME = "sample" + "_id"
@@ -243,7 +248,7 @@ def test_a_type_the_user_changed_is_kept_and_the_check_says_what_it_makes_of_it(
     fields = load(res)["data_schemas"]["isolates"]["input_fields"]
     assert (fields["weight"]["type"], fields["code"]["type"], fields["isolate"]["type"]) == ("String", "Categorical", "Int64")
     assert any("'weight': the type is String, as you changed it (the rule proposed Float64)" in n for n in res.notes)
-    report = SERVICE.build_check(res.recipe_file)
+    report = service(res).build_check(res.recipe_file)
     # an id that is a number is told (E03) and so are the two joins whose key types now differ (J09): the check says it, the scaffold neither blocks nor changes the user's type
     assert sorted(f.code for f in report.errors) == ["E03", "J09", "J09"]
 
@@ -261,10 +266,10 @@ def test_null_values_and_strip_are_the_tables_own(tmp_path):
 
 def test_the_draft_passes_the_build_profile_with_no_plot_and_lists_its_data(tmp_path, data):
     res = make(tmp_path, data)
-    report = SERVICE.build_check(res.recipe_file)
+    report = service(res).build_check(res.recipe_file)
     assert report.errors == (), [f.text() for f in report.errors]
     assert load(res)["analysis_groups"] == {} and "plotting" not in load(res)          # the old bootstrapper's defect: it wrote `plotting`
-    listing = read_example_data(res.example_data_file, "draft")
+    listing = read_example_data(res.example_data_file, "draft", allowed=(tmp_path,))
     assert {t: e.usable for t, e in listing.entries.items()} == {"isolates": True, "genes": True, "metadata_schema": True}
     assert {t: e.path.resolve() for t, e in listing.entries.items()} == {"isolates": (data / "isolates.tsv").resolve(), "genes": (data / "genes.tsv").resolve(), "metadata_schema": (data / "meta.tsv").resolve()}
     assert listing.entries["isolates"].text == "../data/isolates.tsv"                  # relative to the recipe's own folder (D-1148)
@@ -274,10 +279,10 @@ def test_the_draft_passes_the_build_profile_with_no_plot_and_lists_its_data(tmp_
 def test_with_a_plot_the_draft_passes_homes_gate_and_the_joined_table_builds(tmp_path, data):
     res = make(tmp_path, data)
     raw = with_plot(res)
-    verdict = SERVICE.home_would_say(res.recipe_file)
+    verdict = service(res).home_would_say(res.recipe_file)
     assert not verdict.refused and verdict.data_problems == () and verdict.problems == (), verdict.text
     # the joined table, built as the app builds it: the base table, genes joined inner (15 of 20 ids), the metadata left (the rows stay)
-    reader = DraftTableReader(res.recipe_file)
+    reader = DraftTableReader(res.recipe_file, (res.recipe_file.parent.parent,))
     frames = {t: reader.prepare_ingredient(t, raw["data_schemas"].get(t) or raw[t], "draft", raw) for t in ("isolates", "genes", "metadata_schema")}
     schemas = {**raw["data_schemas"], "metadata_schema": raw["metadata_schema"]}
     parts = join_parts("draft", raw, "draft_joint", raw["joins"]["draft_joint"], frames, schemas)
@@ -291,7 +296,7 @@ def test_the_gate_refuses_what_the_choices_make_wrong_so_the_proof_can_fail(tmp_
     tables, joins = three(data)
     res = scaffold("wrong", tables, [JoinChoice("genes", "isolates", "picked", "strain", "inner"), joins[1]], tmp_path / "o", metadata="meta")
     raw = with_plot(res, target="wrong_joint")
-    reader = DraftTableReader(res.recipe_file)
+    reader = DraftTableReader(res.recipe_file, (res.recipe_file.parent.parent,))
     frames = {t: reader.prepare_ingredient(t, raw["data_schemas"].get(t) or raw[t], "wrong", raw) for t in ("isolates", "genes", "metadata_schema")}
     schemas = {**raw["data_schemas"], "metadata_schema": raw["metadata_schema"]}
     parts = join_parts("wrong", raw, "wrong_joint", raw["joins"]["wrong_joint"], frames, schemas)
@@ -308,7 +313,7 @@ def test_the_metadata_is_joined_left_and_last_whatever_the_order_given(tmp_path,
     assert [d["dataset_id"] for d in raw["joins"]["m_joint"]["ingredients"]] == ["isolates", "genes", "metadata_schema"]
     assert (steps[-1]["right_ingredient"], steps[-1]["how"]) == ("metadata_schema", "left")
     assert any("joined with a left join" in n for n in res.notes)
-    assert SERVICE.build_check(res.recipe_file).errors == ()
+    assert service(res).build_check(res.recipe_file).errors == ()
     for how in ("inner", "full"):
         with pytest.raises(ScaffoldRefused, match="a left join"):
             scaffold("m2", tables, [joins[0], JoinChoice("meta", "isolates", "isolate", "accession", how)], tmp_path / "o2", metadata="meta")
@@ -335,7 +340,7 @@ def test_a_third_table_joins_onto_the_second_when_the_user_says_so(tmp_path):
                    [JoinChoice("b", "a", "k", "k", "inner"), JoinChoice("c", "b", "m", "m", "inner")], tmp_path / "o")
     steps = load(res)["joins"]["t3_joint"]["tier1"]["steps"]
     assert [(s["right_ingredient"], s["on"]) for s in steps] == [("b", ["k"]), ("c", ["m"])]
-    assert SERVICE.build_check(res.recipe_file).errors == ()
+    assert service(res).build_check(res.recipe_file).errors == ()
 
 
 def test_the_same_choices_give_the_same_text(tmp_path, data):
@@ -372,10 +377,10 @@ def test_headers_that_give_one_key_are_refused(tmp_path):
 
 def test_the_draft_enters_a_blueprint_session_and_checks_there_as_written(tmp_path, data):
     res = make(tmp_path, data)
-    imported = DraftStore(tmp_path / "bp").import_recipe(res.recipe_file)
+    imported = DraftStore(tmp_path / "bp").import_recipe(res.recipe_file, data_folders=(tmp_path,))
     assert imported.session.recipe_file.read_text() == res.recipe_file.read_text()
     assert SERVICE.build_check(imported.session.recipe_file).errors == ()
-    listing = read_example_data(imported.session.example_data_file, "draft")
+    listing = read_example_data(imported.session.example_data_file, "draft", allowed=imported.session.data_folders)
     assert {t: e.usable for t, e in listing.entries.items()} == {"isolates": True, "genes": True, "metadata_schema": True}      # the data files came with it
 
 
@@ -383,6 +388,7 @@ def test_the_draft_enters_a_blueprint_session_and_checks_there_as_written(tmp_pa
     (b"a\tb\n1\t2\t3\n", 2, "more fields than the header, on line 2 \\(3 field"),          # long last row
     (b"a\tb\n1\t2\n3\t4\t5\n6\t7\n", 3, "more fields than the header, on line 3"),       # long row in the middle
     (b"a\tb\n1\t2\n3\n", 3, "fewer fields than the header: line 3 has 1 field"),         # short row (Polars would pad it)
+    (b"a\tb\n1\t2\n3\t4\n\n", 4, "ends with a blank line that is not part of the table: line 4 is empty"),   # two blank lines at the end (D-1486)
 ])
 def test_a_ragged_file_is_refused_with_the_line_as_home_says_it(tmp_path, content, line, words):
     """INGEST-CUT-RAGGED-CHECK (D-1434): BLUEPRINT calls the ingestion's own check_row_widths, so HOME and BLUEPRINT give one text for the same file."""
@@ -397,3 +403,42 @@ def test_a_ragged_file_is_refused_with_the_line_as_home_says_it(tmp_path, conten
     with pytest.raises(ScaffoldRefused) as at_scaffold:
         scaffold("b", [TableChoice(f, None)], [], tmp_path / "o")
     assert at_scaffold.value.reason == home.error and written(tmp_path / "o") == []
+
+
+# -- TL-READ-DELIM-1: a read says its separator and columns; one column gets a caution
+
+def test_a_comma_file_is_never_read_as_one_column_silently(tmp_path):
+    f = tmp_path / "amr.csv"
+    f.write_text("id,gene\n1,a\n2,b\n", encoding="utf-8")
+    info = read_tables([f])[0]
+    assert len(info.columns) == 1
+    assert info.note is not None and info.note.looks_like == ","
+    assert "gave 1 column" in info.note.sentence and "comma" in info.note.sentence
+
+
+def test_a_tab_file_has_a_read_line_and_no_caution(tmp_path):
+    f = tmp_path / "t.tsv"
+    f.write_text("id\tgene\n1\ta\n", encoding="utf-8")
+    note = read_tables([f])[0].note
+    assert note.caution is None and note.columns == 2 and "a tab" in note.said
+
+
+def test_one_real_column_is_cautioned_not_refused(tmp_path):
+    f = tmp_path / "ids.tsv"
+    f.write_text("id\nA1\nA2\n", encoding="utf-8")
+    info = read_tables([f])[0]
+    assert info.rows == 2 and info.note.caution and info.note.looks_like is None
+
+
+def test_an_empty_file_is_refused(tmp_path):
+    f = tmp_path / "e.tsv"
+    f.write_text("", encoding="utf-8")
+    with pytest.raises(ScaffoldRefused):
+        read_tables([f])
+
+
+def test_the_caution_reaches_the_notes_of_the_draft(tmp_path):
+    f = tmp_path / "amr.tsv"
+    f.write_text("id,gene\n1,a\n", encoding="utf-8")
+    result = scaffold("d", [TableChoice(f, None)], [], tmp_path / "out")
+    assert any("gave 1 column" in n and "comma" in n for n in result.notes)

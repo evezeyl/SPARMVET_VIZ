@@ -33,6 +33,7 @@ from typing import Any, Dict, Optional
 
 import yaml
 
+from utils.strict_yaml import dump_plain, load_no_shortcuts
 from utils.timestamps import now_iso
 from utils.id_completion import IdReport, added_line_words
 
@@ -104,7 +105,7 @@ def read_log(path: Path) -> Dict[str, Any]:
     path = Path(path)
     if not path.exists():
         return {"format": FORMAT, "entries": []}
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = load_no_shortcuts(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or data.get("format") != FORMAT or not isinstance(data.get("entries"), list):
         raise ValueError(f"The log of the ids {path} is not a log of format {FORMAT}: it is left as it is and nothing is added to it.")
     return data
@@ -116,7 +117,7 @@ def _write_atomic(path: Path, data: Dict[str, Any]) -> None:
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".id_log_", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            yaml.safe_dump(data, handle, sort_keys=False, allow_unicode=True)
+            dump_plain(data, stream=handle, sort_keys=False, allow_unicode=True)
         os.replace(tmp, path)
     except BaseException:
         try:

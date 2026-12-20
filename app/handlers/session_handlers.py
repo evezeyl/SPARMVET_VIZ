@@ -397,6 +397,7 @@ def define_session_server(input, output, session, *,
     @_notify.as_one_result
     def _finish_import(on_exists: str | None, zip_bytes: bytes, expect: str) -> None:
         from app.modules.session_manager import SessionIdExists, SessionSameRegister
+        from app.shared.write_failure import WriteFailure
         try:
             restored_key = session_manager.import_session_zip(
                 zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists, expect=expect)
@@ -420,6 +421,10 @@ def define_session_server(input, output, session, *,
         except SessionSameRegister as exc:
             # D-0743: the same recipe on the same main data is the SAME session; no keep-both, no replace (the user reuses it, or deletes it first)
             _notify(f"❌ {exc.text}", type="error", duration=20)
+            return
+        except WriteFailure as e:
+            # D-1553: a write that failed says its place and its real cause in plain words; any other OSError is an import failure below, never told as a write
+            _notify("❌ " + e.text, type="error", duration=None)
             return
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)

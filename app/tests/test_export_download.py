@@ -43,11 +43,17 @@ def _open_export_panel(page: Page) -> None:
         _wait_shiny(page)
 
 
+def _data_copy_folder(user_data) -> Path:
+    """Where the test's copy of the example data lies: in the user data folder of the deployment, a folder it names in `locations` (D-1596)."""
+    return Path(user_data) / "test_data_copy" / DATA_DIR.name
+
+
 def _point_dummy_listing_at_a_data_copy(recipes: Path, data_copy: Path) -> None:
     """TEST-DATA-IN-PLACE-1: the example data of the dummy recipe is copied under the tmp folder and the copied listing names the copy, so that a test that edits the
     data files of the template (below) never writes the shipped `testing/data`."""
     import os
     import shutil
+    shutil.rmtree(data_copy, ignore_errors=True)    # the user data folder outlives a run
     shutil.copytree(DATA_DIR, data_copy)
     listing = recipes / "1_test_data_ST22_dummy.data.yaml"
     lines = []
@@ -64,8 +70,8 @@ def _point_dummy_listing_at_a_data_copy(recipes: Path, data_copy: Path) -> None:
 @pytest.fixture(scope="module", autouse=True)
 def _app_has_its_own_recipes_folder(tmp_path_factory):
     """TEST-ISOLATION-CONFTEST-RECIPES: the app of this module reads a tmp COPY of the recipes folder, so the bundle import below (which writes the imported
-    recipe where the app keeps recipes) never writes into the tracked `testing/recipes`. Only `data_analysis_recipes` of the process's deployment changes
-    (user_data and the rest stay); the copy is made before `shiny_app` starts the app, which inherits the variable."""
+    recipe where the app keeps recipes) never writes into the tracked `testing/recipes`. `data_analysis_recipes` and `user_data` of the process's deployment change
+    (the rest stays); the copy is made before `shiny_app` starts the app, which inherits the variable."""
     import os
     import shutil
     import yaml
@@ -75,7 +81,11 @@ def _app_has_its_own_recipes_folder(tmp_path_factory):
     work = tmp_path_factory.mktemp("export_download_recipes")
     recipes = work / "recipes"
     copy_recipes(REPO / config["locations"]["data_analysis_recipes"], recipes)
-    _point_dummy_listing_at_a_data_copy(recipes, work / "data" / DATA_DIR.name)
+    # the app reads data only in the project folder and the folders of `locations` (D-1596): the copy lies in the user data folder of the deployment. That folder is the test's own
+    # (a tmp folder named in the deployment this fixture writes): the user data folder of the deployment the process was started with can be the owner's (`USER_DIRECTORY`),
+    # where no test writes, and the copy would stay after the run.
+    config["locations"]["user_data"] = str(work / "user")
+    _point_dummy_listing_at_a_data_copy(recipes, _data_copy_folder(config["locations"]["user_data"]))
     config["locations"]["data_analysis_recipes"] = str(recipes)
     deployment = work / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
@@ -332,15 +342,22 @@ def test_the_export_records_the_seed_the_recipe_writes(loaded):
     assert not any("reproducibility/" in n or "audit_recipe/" in n for n in z.namelist())
 
 
+def _app_user_data() -> Path:
+    """The user data folder of the app of this module: the one the fixture wrote in its deployment (this process's own bootloader reads the folder of the process's deployment)."""
+    import os
+    import yaml as _yaml
+    return Path(_yaml.safe_load(Path(os.environ["SPARMVET_DEPLOYMENT"]).read_text(encoding="utf-8"))["locations"]["user_data"])
+
+
 def _session_copies() -> list[Path]:
     """The data files the view reads: the copies its session holds in its own folder (W4b: the template's example data is copied in, D-0966, D-1034)."""
-    from app.src.bootloader import bootloader
-    return sorted(p for p in bootloader.get_app_folder("sessions").glob("s_*/data/*") if p.is_file())
+    from app.modules.app_root import app_folder
+    return sorted(p for p in app_folder(_app_user_data(), "sessions").glob("s_*/data/*") if p.is_file())
 
 
 def test_an_edit_of_the_template_data_after_the_session_was_made_does_not_block_the_export(loaded, _app_has_its_own_recipes_folder):
     """W4b (D-0966): the session reads its own copies of the example data, so an edit of the template's data files changes nothing of the session: the export is made."""
-    data_copy = Path(_app_has_its_own_recipes_folder).parent / "data" / DATA_DIR.name      # the listing of the app names this copy, never the shipped folder
+    data_copy = _data_copy_folder(_app_user_data())      # the listing of the app names this copy, never the shipped folder
     assert data_copy.is_dir() and data_copy != DATA_DIR.resolve()
     files = {f: f.read_bytes() for f in data_copy.rglob("*.tsv")}
     assert files and _session_copies(), "the session holds its copies of the example data"
@@ -372,9 +389,7 @@ def test_a_data_change_after_the_view_is_opened_blocks_the_export(loaded):
 
 def test_the_export_is_also_written_in_the_exports_folder_of_the_user_data_folder_and_is_the_file_of_the_download(loaded):
     """D-1095, D-1100: every export is also written to `<user data>/SPARMVET-VIZ_APP/exports/`, the browser download stays, and the two are the same bytes; the user is told where."""
-    import os
-    import yaml as _yaml
-    user_data = Path(_yaml.safe_load(Path(os.environ["SPARMVET_DEPLOYMENT"]).read_text(encoding="utf-8"))["locations"]["user_data"])
+    user_data = _app_user_data()
     exports = user_data / "SPARMVET-VIZ_APP" / "exports"
     before = set(exports.glob("*_autotest_results*.zip")) if exports.is_dir() else set()
     loaded.locator("#export_user_name").fill("autotest")

@@ -4,13 +4,13 @@ Run (qa app features):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_mode_row_redraw_browser.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the output home_mode_row_ui holds the mode control; dynamic_tabs does not; `_track_view_inputs`), app/tests/browser_view.py, app/tests/test_shiny_data_import.py
+# consumes: app/handlers/home_theater.py (the output home_mode_row_ui holds the mode control; dynamic_tabs does not; `_track_mode_input`), app/tests/browser_view.py, app/tests/test_shiny_data_import.py
 # doc: .claude/rules/ui_implementation_contract.md#14
 # @end_deps
 
 What a person sees on a slow machine: they click Audit, the page shows Audit for a moment, then jumps back to Exploration. The cause (ui_implementation_contract.md
 section 14, R4): the control was mounted by `dynamic_tabs`, which reads the mode isolated. When that output is drawn from the server's old mode and the page applies it
-after the click, the new radio reports "exploration" and `_track_view_inputs` writes it back. The control is now mounted by `home_mode_row_ui`, which is drawn only when
+after the click, the new radio reports "exploration" and `_track_mode_input` writes it back. The control is now mounted by `home_mode_row_ui`, which is drawn only when
 the row appears or goes, not when the theater is drawn again.
 
 The test makes the order deterministic: the server messages that follow an import of the recipe's own data file (a redraw of the theater computed with the mode still

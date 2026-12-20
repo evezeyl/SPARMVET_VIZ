@@ -21,5 +21,4 @@ Handler modules
 home_theater.py    — Home Theater: dynamic_tabs, sidebar_nav_ui, filters, plots, tables
 audit_stack.py     — Pipeline Audit: the recipe's tier 2 steps, the audit steps that were added, their removal
 gallery_handlers.py — Gallery: filtering, preview, clone, submission
-ingestion_handlers.py — Ingestion & app features switching
 """

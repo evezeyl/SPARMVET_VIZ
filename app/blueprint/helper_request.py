@@ -111,7 +111,7 @@ def offer_data(session: Any, request: DataRequest, *, sent: Sequence[DataConsent
     and make the question and the exact text a Yes would send. `sent` are the consents of this conversation so far (the question says what was sent)."""
     raw = session.recipe()[0]
     schema = _schema_of(raw, request.table)
-    reader = DraftTableReader(session.recipe_file)
+    reader = DraftTableReader(session.recipe_file, session.data_folders)
     try:
         lf = read_plain(reader.locate(request.table, schema), request.table, schema, reader.memo)
         names = list(lf.collect_schema().names())
@@ -179,7 +179,7 @@ def recipe_files_text(session: Any) -> str:
 
 
 def _problems_text(session: Any) -> str:
-    report = CheckService(name_check=None).build_check(session.recipe_file)
+    report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
     lines = [f"- {f.severity} [{f.code}] {f.path}: {f.message}" + (f" (fix: {f.fix})" if f.fix else "") for f in report.findings]
     return "\n".join(lines) if lines else "none"
 

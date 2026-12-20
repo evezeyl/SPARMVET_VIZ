@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 import yaml
+from utils.strict_yaml import NoShortcutLoader, load_no_shortcuts
 from utils.step_migration import old_action_hint
 from utils.config_loader import ConfigManager
 from utils.fix_text import with_fix
@@ -107,7 +108,7 @@ def _fragment_report(raw) -> list[str]:
     return lines
 
 
-class _TolerantLoader(yaml.SafeLoader):
+class _TolerantLoader(NoShortcutLoader):
     """Reads the shape of a file without resolving `!include` (the tag becomes None)."""
 
 
@@ -206,7 +207,7 @@ def read_data_analysis_recipe_header(path: Union[str, Path]) -> Optional[dict]:
     """
     try:
         with open(path, "r", encoding="utf-8") as f:
-            raw = yaml.safe_load(f)
+            raw = load_no_shortcuts(f.read())
     except Exception:
         return None
     if not isinstance(raw, dict):

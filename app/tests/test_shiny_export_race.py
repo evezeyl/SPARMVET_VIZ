@@ -190,7 +190,8 @@ def test_two_switches_a_b_a_leave_the_remembered_choices_of_both_sessions_as_the
 def test_a_user_change_right_after_a_switch_is_the_same_on_the_screen_in_the_store_and_in_the_bundle(two_sessions, delay):
     """Point 3: the user picks plot format PDF `delay` ms after the switch to Q. Whichever wins (the user's value or the value the
     server shows for Q), the value on the screen, the value the app remembers for Q (read through a round trip to P and back) and
-    the value in the bundle made then are one and the same."""
+    the value in the bundle made then are one and the same, and P, the session that was left, keeps its own choices (EXPORT-CHOICE-LEFT-SESSION-1: the page
+    reported the choice under the key of the session it left, for as long as the opening of Q took)."""
     page, _ = two_sessions
     page.evaluate("""async ({delay}) => {
         const sel = document.querySelector('#data_analysis_recipe_id');
@@ -208,6 +209,7 @@ def test_a_user_change_right_after_a_switch_is_the_same_on_the_screen_in_the_sto
     assert set(_pictures(z).values()) == {on_screen}, f"the screen shows {on_screen}, the bundle holds {set(_pictures(z).values())}"
     assert f"Plot format      : {on_screen}" in _readme(z)
     _choose_recipe(page, P)
+    _expect_fields(page, _shown(P_SET), f"{delay} ms: the choice made after P was left must not change what the app remembers for P")
     _choose_recipe(page, Q)
     _ready(page)
     remembered = page.locator("input[name=export_plot_format]:checked").get_attribute("value")

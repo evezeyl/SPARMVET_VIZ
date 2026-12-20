@@ -45,6 +45,7 @@ from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
 from utils import timestamps
 from app.modules import session_register as sr
+from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
@@ -468,6 +469,7 @@ class SessionManager:
         self.root = app_folder(location_4, "sessions")
         self.intake_root = app_folder(location_4, session_data.INTAKE_FOLDER_KEY)   # W4a: the intake folders of the views (copies made before their session exists); scratch
         self.location_4 = Path(location_4)                           # the user's directory: the audit log of a session is in its app folder (`logs/audit_logs`, D-0748)
+        self.write_error: OSError | None = None
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
 
@@ -482,7 +484,8 @@ class SessionManager:
             probe.write_text("x", encoding="utf-8")
             probe.unlink()
             return True
-        except OSError:
+        except OSError as error:
+            self.write_error = error      # kept for the warning: the real cause, never a guess (D-1553)
             return False
 
     def start_warning(self) -> str | None:
@@ -491,7 +494,9 @@ class SessionManager:
 
     def not_writable_text(self) -> str:
         """PROVISIONAL wording (the owner reads it): the one plain warning shown when sessions cannot be saved."""
-        return (f"The user folder cannot be written ({self.root.parent}): sessions cannot be saved in this "
+        from app.shared.write_failure import reason_words
+        reason = f" ({reason_words(self.write_error)[0]})" if self.write_error is not None else ""
+        return (f"The user folder cannot be written ({self.root.parent}){reason}: sessions cannot be saved in this "
                 "deployment. Everything else works.")
 
     # ------------------------------------------------------------------
@@ -751,6 +756,7 @@ class SessionManager:
             raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
         replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
         steps = normalise_audit_steps(audit_steps or [])
+        refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
         ts = now_timestamp()
         _overrides = t3_plot_overrides or {}
         audit = sr.current_audit(register)

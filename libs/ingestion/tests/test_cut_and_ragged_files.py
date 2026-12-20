@@ -44,9 +44,28 @@ def test_a_trailing_newline_is_not_a_row(tmp_path):
     assert _read(tmp_path, BASE + b"\n").rows() == _read(tmp_path, BASE).rows() == [("1", "2", "3"), ("4", "5", "6")]
 
 
-@pytest.mark.xfail(strict=True, reason="OPEN CHOICE: Polars reads a second blank line as a row of missing values; dropping it silently or refusing it is not decided")
-def test_an_extra_blank_last_line_is_not_a_row(tmp_path):
-    assert _read(tmp_path, BASE + b"\n\n").rows() == [("1", "2", "3"), ("4", "5", "6")]
+def test_an_extra_blank_last_line_is_refused_naming_the_line(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _read(tmp_path, BASE + b"\n\n")
+    assert "data.tsv" in raised.value.message and "line 4" in raised.value.message and raised.value.tip
+
+
+def test_several_blank_last_lines_name_the_first_one(tmp_path):
+    with pytest.raises(IngestionError) as raised:
+        _read(tmp_path, BASE + b"\n\n\n\n")
+    assert "line 4" in raised.value.message
+
+
+def test_a_blank_line_between_rows_is_not_the_end_of_file_refusal(tmp_path):
+    assert _read(tmp_path, b"a\tb\tc\n1\t2\t3\n\n4\t5\t6\n").rows()[-1] == ("4", "5", "6")
+
+
+def test_an_extra_blank_last_line_is_refused_through_check_file(tmp_path):
+    from app.shared.file_check import check_file
+    path = tmp_path / "data.tsv"
+    path.write_bytes(BASE + b"\n\n")
+    verdict = check_file(path, "data.tsv", {"T": SCHEMA})
+    assert verdict.error and "line 4" in verdict.error and "data.tsv" in verdict.error
 
 
 def test_the_same_refusals_reach_home_through_check_file(tmp_path):

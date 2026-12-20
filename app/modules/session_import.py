@@ -15,7 +15,7 @@ Pure of Shiny.
 
 # @deps
 # provides: function:import_zip, function:session_zip_layout, function:imported_line, class:ZipLayout
-# consumes: app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
+# consumes: app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
 # consumed_by: app/modules/session_manager.py (SessionManager.import_session_zip), app/handlers/session_handlers.py, app/tests/test_session_import_one_reader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3), .claude/knowledge/decision_ledger.md (D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330)
 # @end_deps
@@ -39,6 +39,7 @@ from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.temp_folder import temporary_folder
+from app.shared.write_failure import WriteFailure, is_write_cause
 from app.modules.session_part import SESSION_PART_DIR
 from app.modules.recipe_copy import FlatCopy, copy_check_refusal, copy_file_name
 from app.modules.session_manager import (
@@ -47,6 +48,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps
+from utils.strict_yaml import load_no_shortcuts
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
 
@@ -165,7 +167,7 @@ def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, by
     except KeyError:
         return None, b""
     try:
-        record = yaml.safe_load(raw.decode("utf-8"))
+        record = load_no_shortcuts(raw.decode("utf-8"))
     except (UnicodeDecodeError, yaml.YAMLError) as exc:
         raise SessionImportRefused(f"{_REFUSED}: {RUN_FILE} of this export is not readable ({exc}).") from exc
     if not isinstance(record, dict):
@@ -477,7 +479,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
             shutil.rmtree(backup, ignore_errors=True)
             backup = None
         return stored_key
-    except BaseException:
+    except BaseException as error:
         for path in reversed(made):
             if path.is_dir():
                 shutil.rmtree(path, ignore_errors=True)
@@ -488,6 +490,8 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
             old_audit_path.write_bytes(old_audit)
         if backup is not None and backup.exists():
             backup.rename(target)
+        if isinstance(error, OSError) and not isinstance(error, WriteFailure) and is_write_cause(error):
+            raise WriteFailure("The imported session", root, error) from error      # D-1553: the plain line with the place and the real cause
         raise
     finally:
         shutil.rmtree(work, ignore_errors=True)
