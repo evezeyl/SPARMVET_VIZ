@@ -859,6 +859,29 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 
 Eve's idea: find a way to simplify the defensive steps for the user (the checks, warnings, refusals and confirmations that guard a result), and analyse the complexity of the code that belongs to them. Not decided and not a task yet; the coordinator puts it in the refactoring plan. Careful: the guardrails protect results (`.claude/design/home_guardrails.md`), so the study must show, for each one, what it protects from before anything is simplified or removed.
 
+### 286. Coordinator's questions N1 to N8 (asked 2026-12-20)
+
+**N1 The guide (readme) of a recipe, seven choices (`tmpAI/reports/recipe_readme_choices_for_eve.md`).**
+- N1.0 The line shown for a place is the `why` written at that place in the recipe; the guide is the whole page only. Your answer (Eve, 2026-12-20): yes (a).
+- N1.1 What "required" means: Your answer: ______
+- N1.2 How the app knows a guide is out of date: Your answer: ______
+- N1.3 Where the button is in HOME: Your answer: ______
+- N1.4 How the BLUEPRINT helper writes the draft: Your answer: ______
+- N1.5 An exported figure where rows were removed: Your answer: ______
+- N1.6 What a guide must contain at least: Your answer: ______
+- N1.7 Three small ones (pictures from the internet, Gallery text as the guide, sessions made before guides): Your answer: ______
+**N2 Five rule sentences (`tmpAI/reports/rule_sentences_for_eve_2026-12-20.md`, S1 to S5):** Your answer: ______
+**N3 The two agents for the new architecture document, and whether the second-model check is for this document only:** Your answer: ______
+**N4 Pictures named by a web address in a recipe text or a Gallery note:** Your answer: ______
+**N5 How a problem report reaches the maintainer:** Your answer: ______
+**N6 Filter value for exact decimal columns:** Your answer: ______
+**N7 Dummy data, real files that do not hold the same ids:** Your answer: ______
+**N8 Dummy data, fewer ids and more lines in the same run:** Your answer: ______
+
+### 287. Request: a complete recheck of the documentation when the refactoring is finished (Eve, 2026-12-20; not a question)
+
+Eve's request: when the refactoring is finished, the documentation is rechecked completely, so that it is in sync with what the app does. Old functioning is removed from it. It joins the earlier points on documentation: the risks page, the page `data_lifecycle_theater.qmd` and the page `development_rules.qmd` (284.4), the new architecture document (284.9.12), and the rule that the documentation always reflects what the app does. The release documentation keeps what it has (284.4.1).
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
