@@ -58,7 +58,7 @@ A DROP (`kind="drop"`, step 4, D-0358 and D-0297): the lines are the places of a
 table built from the place) reads the column as a key, followed forward by the links of the walk (`DropFacts`, `drop_facts`: ONE function, also the gate of `audit_copy`, the
 integrity check and the checker, through `utils.key_drop`); a refused line is grey with `refusal` (the join steps that need it, as data). Where no later join needs the column it can be
 dropped. A column that a later step or a plot uses without being a key is not refused HERE: the line carries what it breaks (`Line.consequences`, `drop_consequences`), and the gate refuses on it
-(D-0782 b, D-0927: `key_drop.LATER_USE_CODES`). What a step reads is `step_effects.read_of`: a name, a formula, every column, a pattern. `_after_drop` follows what the name holds after the drop: no
+(D-0782 b, D-0927: `key_drop.LATER_USE_CODES`). What a step reads is `step_effects.read_of`: a name, every column, a pattern; a step that holds a formula may read the column, and the gate warns (`FORMULA_NOT_READ`). `_after_drop` follows what the name holds after the drop: no
 column, the column of another table (a join that no longer needs its suffix, D-0477), or a column written anew (only its place in the table differs). It comes from the steps the walk reads and,
 when the caller gives the engine's plan of the candidate recipe for a place (`candidates`), from that plan, each reading checked against it (a disagreement is grey with both facts).
 P15 a declared entity key that no later join uses is not refused for being declared (decided, D-0448: "Her answer: B"; D-0297 names join keys, D-0358 says by place): the line
@@ -685,7 +685,8 @@ class LineageIndex:
         """Every column that a drop of `starts` (one column, or several dropped together) changes, with what is left of it there (`_After`), in data-flow order: the links of the walk forward, and three facts that the links do not hold,
         because they are about a drop and not about the column (a filter follows the links alone):
 
-        - a step that writes the column anew and does not read it (point 5 of the review of 2026-12-20) gives it back: after it only its place among the columns differs (`MOVED`);
+        - a step that writes the column anew and whose arguments show that it does not read it gives it back: after it only its place among the columns differs (`MOVED`). A column that a FORMULA
+          writes anew stays the same column for the app (D-0353): its formula is not read, so what it is made from is not known;
         - a join that kept the other table's column of the same name apart with a suffix does not any more: the name holds the OTHER table's values (`OTHER`) and the name with the suffix is gone;
         - an as-of join and a join on conditions copy the columns of the second table (they are not read, so no link says it)."""
         found: Dict[Occ, _After] = {}
@@ -727,7 +728,7 @@ class LineageIndex:
         return isinstance(plan, Plan) and plan.has(name)
 
     def _made_anew(self, occ: Occ, step: Any) -> bool:
-        """Whether `step` writes the column under its own name without reading it (read as `step_effects.read_of` says; a formula that cannot be worked out is not "does not read")."""
+        """Whether `step` writes the column under its own name and surely does not read it (`step_effects.read_of`; a step that holds a formula may read it)."""
         before = self._plan[(occ[0], occ[1])]
         return isinstance(before, Plan) and occ[2] in fx.written_names(step) and fx.read_of(step, occ[2], before) is None
 
@@ -773,7 +774,7 @@ class LineageIndex:
     def drop_consequences(self, node_id: str, column: str) -> List[Consequence]:
         """What the steps the walk reads say a drop of `column` at the end of `node_id` breaks downstream: a later step that names the column (it fails), a plot that draws
         it, a join that had given the other table's same-named column a suffix (that column keeps its own name now). The same readings as a drop line (`_drop_line`), with no
-        plan of the candidate; the columns of a formula are read for this question (`step_effects.read_of`). Empty for a column the node does not have or a node whose
+        plan of the candidate. Empty for a column the node does not have or a node whose
         plan failed (the plan failure is a fact of `drop_facts`, never silence). `utils.key_drop` words them in the refusal of a drop the walk cannot follow (D-0460)."""
         end = self.end(node_id)
         plan = self._plan[end]
@@ -838,8 +839,8 @@ class LineageIndex:
         return DropFacts(place, occ[2], tuple(needs), tuple(stops), declared)
 
     def _reading_consequences(self, reached: Mapping[Occ, _After]) -> List[Consequence]:
-        """What the steps say a drop breaks, at every column the drop changes (`_after_drop`): a later step that names the column, also inside a formula (it fails, or reads the other table's
-        column), a step that reads a set of columns that holds it (another result, no error), a formula whose columns cannot be worked out, a plot that draws it, and a join that gave the other
+        """What the steps say a drop breaks, at every column the drop changes (`_after_drop`): a later step that names the column (it fails, or reads the other table's
+        column), a step that reads a set of columns that holds it (another result, no error), a step that holds a formula (it may read the column: the app does not see it), a plot that draws it, and a join that gave the other
         table's same-named column a suffix because of it (that column now keeps its own name). The keys of a join are judged by the key rule, not here."""
         found: List[Consequence] = []
         g = self.graph
@@ -872,7 +873,7 @@ class LineageIndex:
         how = fx.read_of(step, name, plan, moved=left == MOVED)
         if how is None:
             return []
-        code = {fx.READS_ALL: STEP_READS_SET, fx.READS_CHOSEN: STEP_READS_SET, fx.READS_UNKNOWN: FORMULA_NOT_READ}.get(how, STEP_NAMES_COLUMN)
+        code = {fx.READS_NAME: STEP_NAMES_COLUMN, fx.READS_ALL: STEP_READS_SET, fx.READS_CHOSEN: STEP_READS_SET, fx.MAY_READ: FORMULA_NOT_READ}[how]
         return [Consequence(code, self.place_of[ref.node], ref, FROM_READING, (("name", name), ("node", ref.node), ("step", ref.step), ("action", ref.action), ("how", how), ("left", left)))]
 
     def _candidate_end(self, book: PlanBook, written: str, node_id: str) -> PlanOrFailure:

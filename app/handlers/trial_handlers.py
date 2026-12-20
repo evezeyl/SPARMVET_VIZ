@@ -44,7 +44,7 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 
 # @deps
 # provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -314,7 +314,7 @@ def define_trial_server(input, output, session, *,
         if problem:
             _notify(problem, type="warning", duration=12)
             return
-        notes = []
+        notes, found = [], []             # `found`: per judged place, the later steps that hold a formula (None: the place was not judged)
         if recipe_raw is not None:
             # the gate judges at the place that will really hold the step: for ALL the plots the places tried; for ONE plot the place the audit writes it at (made when the plot shares its place),
             # so a column that plot draws is refused as it is for all the plots (D-0782 point b; the same rule `DropGate` asks the audit copy)
@@ -335,8 +335,12 @@ def define_trial_server(input, output, session, *,
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return
                 notes += gate.notes(place, to_drop)
+                found.append(gate.formula_steps(place, to_drop))
+        formulas = [step for steps in found for step in steps or ()]
+        if not formulas and (not found or None in found):
+            formulas = None                # not everything was judged: the warning does not say that no such step was found
         nodes = _for_plot(tried_drop_nodes(to_drop, places), plot)
-        _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=dict.fromkeys(notes))
+        _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=(*dict.fromkeys(notes), key_drop.drop_warning(formulas)))
         if trial_state.get() is not None:
             _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and Add to audit pipeline).", type="message", duration=8)
 

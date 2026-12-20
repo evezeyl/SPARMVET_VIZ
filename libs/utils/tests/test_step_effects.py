@@ -147,3 +147,16 @@ def test_every_listed_reading_has_a_reading_and_the_list_names_no_unregistered_a
     for action, arguments in fx.READINGS.items():
         step = {"action": action, **{key: ARGUMENTS[key] for key in arguments if key in ARGUMENTS}}
         assert fx.effect_of(step).kind not in (fx.UNREAD, fx.KEEPS), action
+
+
+def test_how_a_step_reads_a_column_is_told_from_its_names_and_a_formula_is_never_read():
+    """The four words of `read_of` (D-0356, D-0444, D-0927). MUTATION: the pattern or the formula branch gives None."""
+    table = Plan.of([("a", "String"), ("n", "Int64"), ("m", "Int64")])
+    assert fx.read_of({"action": "polars_sort", "by": ["a"]}, "a", table) == fx.READS_NAME
+    assert fx.read_of({"action": "polars_unique"}, "a", table) == fx.READS_ALL and fx.read_of({"action": "polars_unique", "subset": ["n"]}, "a", table) is None
+    by_pattern = {"action": "polars_cast", "columns": ["^[nm]$"], "dtype": "String"}
+    assert fx.read_of(by_pattern, "n", table) == fx.READS_CHOSEN and fx.read_of(by_pattern, "a", table) is None
+    for text in ("pl.col('a')", "pl.col('n')", "pl.lit(1)", "pl.len()"):                                # the same answer whatever the formula says
+        assert fx.read_of({"action": "polars_with_columns", "named_exprs": {"z": text}}, "a", table) == fx.MAY_READ
+    assert fx.read_of({"action": "polars_group_by", "by": ["a"], "named_aggs": {"k": "pl.len()"}}, "a", table) == fx.READS_NAME, "a step that names the column and holds a formula: named"
+    assert fx.written_names({"action": "polars_with_columns", "named_exprs": {"a": "pl.col('n')"}}) == () and fx.written_names({"action": "polars_rank", "columns": ["n"], "target_column": "r"}) == ("r",)

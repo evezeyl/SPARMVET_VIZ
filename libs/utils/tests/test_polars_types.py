@@ -7,7 +7,7 @@ import io
 import polars as pl
 import pytest
 
-from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
+from utils.polars_types import PARAMETER_KEYS, columns_taken, dtype_with_parameters, text_dtype_names
 
 # If Polars changes this list, read the change before updating it: a dtype that appears needs a decision (DEC27).
 PINNED = (
@@ -46,3 +46,9 @@ def test_2022_dot_0_does_not_read_as_int64():
 
 def test_each_parameter_key_belongs_to_a_listed_dtype():
     assert all(set(users) <= set(text_dtype_names()) for users in PARAMETER_KEYS.values())
+
+
+def test_the_columns_a_pattern_takes_are_the_engines_own_answer_in_the_order_of_the_table():
+    names = ["n", "b b", "m", "nn"]
+    assert columns_taken("^[nm]$", names) == ("n", "m") and columns_taken("*", names) == tuple(names) and columns_taken("^n", names) == ()
+    assert columns_taken("^x$", names) == () and columns_taken("^[$", names) == (), "a pattern that takes nothing, and one the engine refuses"

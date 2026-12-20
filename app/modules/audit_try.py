@@ -207,7 +207,7 @@ class TrialRecord:
     kind: str = "filter"         # "filter" (a condition of the Filters panel) or "drop" (the columns the chooser did not select): the panel's words and the end causes differ
     intended: Tuple[str, ...] = ()   # every place the decision was first tried at (the places of the first Try): a decision is written one place at a time and the trial of the places still pending is recomputed after each Add, so `places` shrinks and this does not; () = `places`
     reach_line: str = ""         # the sentence of `step_reach` that was true at Try: which place holds the step and which plots it reaches (shown in the panel); "" when the step is not for one plot only
-    notes: Tuple[str, ...] = ()  # what the app knows about a column drop it accepts (`key_drop.DropGate.notes`, D-0477), shown in the panel
+    notes: Tuple[str, ...] = ()  # what the app knows about a column drop it accepts (`key_drop.DropGate.notes`, D-0477) and the warning about formulas (`key_drop.drop_warning`, D-0927), shown in the panel
 
 
 def stage_sentence(params: Dict[str, Any]) -> str:
@@ -252,7 +252,7 @@ def _count(n: int, one: str, many: str) -> str:
 @dataclass(frozen=True)
 class PanelModel:
     """The trial panel as plain data: `heading` (the three-state words), `condition` (the condition in words), `effects` (one line for each place: the rows the step removes there), `reach_summary`
-    and `reach_items` (what the places reach, as information: each built-from item with "table changed" or "no row changed"), `error` (the step cannot run: the only thing shown then besides the heading)."""
+    and `reach_items` (what the places reach, as information: each built-from item with "table changed" or "no row changed"), `error` (the step cannot run: the only thing shown then besides the heading and the warnings of a drop)."""
     heading: str
     condition: Tuple[str, ...]
     effects: Tuple[str, ...]
@@ -294,8 +294,7 @@ def repeat_warnings(nodes: Sequence[dict], applied: Sequence[dict], name_of: Cal
     return tuple(dict.fromkeys(out))
 
 
-DROP_WARNING = ("No later step, join or plot that the app can read uses the dropped column. The app cannot read every formula inside a step (one that chooses its columns by a pattern or a type), so it "
-                "compared the tables and plots built from here: anything that changed besides the column is named here. If a table or a plot breaks because of this drop, remove the step.")      # D-0781, D-0782 point b, D-0927; PROVISIONAL words
+DROP_COMPARED = "The app compared the tables and plots built from here: anything that changed besides the dropped column is named here."      # D-0927; PROVISIONAL words
 
 
 def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = (), graph: Any = None,
@@ -305,9 +304,10 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
 
     Zero rows removed at a place is said plainly, as information (D-0501: it is the signal of a wrong place; the app does not judge). What the places reach is a count and a list with the state
     of each (`table changed`, `no row changed`): information, never ticks (D-0662). A column drop also says, for each of them, what changed besides the column (measured by the trial), and `notes`:
-    what the app knows about the drop (`utils.key_drop.DropGate.notes`, D-0477)."""
+    what the app knows about the drop and the warning about formulas (`utils.key_drop`: `DropGate.notes`, `drop_warning`; D-0477, D-0927), also shown when the step cannot be tried."""
+    drop_notes = tuple(notes) if kind == KIND_DROP else ()
     if result.error:
-        return PanelModel(TRIAL_WORDS, tuple(condition_lines), (), "", (), error=f"This step cannot be tried: {result.error}")
+        return PanelModel(TRIAL_WORDS, tuple(condition_lines), (), "", (), error=f"This step cannot be tried: {result.error}", warnings=drop_notes)
     if kind == KIND_DROP:
         effects = tuple(f"{name_of(e.place)}: the step {_columns_words(e.columns_removed, e.columns_before)} here ({e.state})." for e in result.effects)
     else:
@@ -320,7 +320,7 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     else:
         summary = "No table or plot is built from these places."
     items = tuple(f"{name_of(r.node)}: {r.state}" for r in reaches)
-    drop_lines = (tuple(notes) + tuple(f"At {name_of(r.node)} more than the column changed ({r.besides}). Check it before you add the step." for r in reaches if r.besides) + (DROP_WARNING,)
+    drop_lines = (drop_notes + tuple(f"At {name_of(r.node)} more than the column changed ({r.besides}). Check it before you add the step." for r in reaches if r.besides) + (DROP_COMPARED,)
                   if kind == KIND_DROP else ())
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
                       warnings=repeat_warnings(nodes, applied, name_of) + drop_lines,

@@ -83,8 +83,8 @@ STEP_NAMES_COLUMN = "step_names_column"        # a later step names the column i
 PLOT_USES_COLUMN = "plot_uses_column"          # a plot draws the column (its mapping, facet or filter): whether it still draws depends on what the name means after the drop (a same-named column of a join is drawn instead)
 CLASH_NO_LONGER = "clash_no_longer"            # the dropped column was the one a join's suffix kept the other table's same-named column apart from: that column now keeps its own name there
 BUILD_FAILS = "build_fails"                    # the candidate plan fails here (the engine's sentence is a parameter) where the recipe as it is builds
-STEP_READS_SET = "step_reads_set"              # a later step reads a set of columns that holds the column (every column when an argument is absent, or a pattern or a type that chooses it): it gives another result, with no error
-FORMULA_NOT_READ = "formula_not_read"          # a formula of a later step chooses its columns in a way the app cannot work out: whether it reads the column is not known (information: Try measures what changed)
+STEP_READS_SET = "step_reads_set"              # a later step reads a set of columns that holds the column (every column when an argument is absent, or a pattern that takes it): it gives another result, with no error
+FORMULA_NOT_READ = "formula_not_read"          # a later step holds a formula, which the app does not read (D-0356): whether it uses the column is not known (the drop is accepted with a warning that names the step, D-0927)
 CONSEQUENCE_CODES = (STEP_NAMES_COLUMN, PLOT_USES_COLUMN, CLASH_NO_LONGER, BUILD_FAILS, STEP_READS_SET, FORMULA_NOT_READ)
 FROM_READING, FROM_PLAN = "reading", "plan"
 

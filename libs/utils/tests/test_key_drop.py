@@ -97,6 +97,31 @@ def test_the_sentence_calls_a_step_by_its_label_where_the_app_gives_one():
     assert "the step 'polars_cast' (Two) chooses" in key_drop.DropGate(recipe, plans).plain_refusal("T1:T", ["a"])
 
 
+def test_a_formula_is_not_read_and_the_one_warning_names_every_later_step_that_holds_one_in_the_order_of_the_recipe():
+    """D-0356, D-0444, D-0927. `a` stands in the formula of `t2` and not in the one of `t3`: the app names both and says it cannot see which needs the column. MUTATIONS: `formula_steps` gives
+    nothing; `read_of` gives None for a step with a formula."""
+    recipe = F.recipe({"T": F.schema(["a", "b"])}, {}, {"P": {**F.plot("T"), "mapping": {}}})
+    recipe["data_schemas"]["T"]["tier2"] = {
+        "t2": {"from": "T", "ui_label": "Two", "steps": [{"action": "polars_with_columns", "named_exprs": {"z": "pl.col('a')"}}, {"action": "polars_sort", "by": ["b"]}]},
+        "t3": {"from": "T", "ui_label": "Three", "steps": [{"action": "polars_group_by", "by": ["b"], "named_aggs": {"k": "pl.len()"}}]}}
+    gate = key_drop.DropGate(recipe, setup(recipe, {"T": F.table(a=["x"], b=["y"])})[1], action_labels={"polars_group_by": "group rows"})
+    steps = gate.formula_steps("T1:T", ["a"])
+    assert gate.plain_refusal("T1:T", ["a"]) is None and gate.later_use_problem("T1:T", ["a"]) is None and gate.notes("T1:T", ["a"]) == ()
+    assert steps == ("'polars_with_columns' (Two)", "'group rows' (Three)") and gate.formula_steps("T1:T", ["a", "a"]) == steps
+    assert gate.formula_steps("T2:t3", ["a"]) == () and gate.formula_steps("T1:T", "a") is None and gate.formula_steps("T1:none", ["a"]) is None and key_drop.DropGate({}).formula_steps("T1:T", ["a"]) is None
+    said = key_drop.drop_warning(steps)
+    assert "cannot see whether a formula reads the dropped column" in said and "These later steps hold a formula: 'polars_with_columns' (Two), 'group rows' (Three)." in said
+    assert "The result can change or a step can fail. Look at the result of Try before you add the step." in said
+    assert "This later step holds a formula: 'x' (Y)." in key_drop.drop_warning(["'x' (Y)", "'x' (Y)"]) and "No later step with a formula was found." in key_drop.drop_warning([])
+
+
+def test_the_warning_says_nothing_about_later_steps_that_were_not_judged():
+    """MUTATION: `drop_warning(None)` says the sentence of an empty list."""
+    said = key_drop.drop_warning(None)
+    assert "later step" not in said.lower() and "  " not in said
+    assert "cannot see whether a formula reads the dropped column" in said and "The result can change or a step can fail. Look at the result of Try before you add the step." in said
+
+
 def test_a_refused_step_changes_nothing_and_does_not_use_up_a_number():
     recipe, _ = F.chain()
     audit = start_audit(recipe, "1a2b3c4d")

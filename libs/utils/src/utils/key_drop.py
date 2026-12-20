@@ -6,8 +6,9 @@ refused a column by its NAME for the whole recipe (every column that any join re
 `T1:<table>`, `T2:<named T2>` or `T3:<named T3>`) is refused when a join step later, in a table built from `p`, reads that column as a key, the column being followed forward by the
 links of the lineage walk (a rename, a key under another name and the suffix of a clash included, never the name alone: `LineageIndex.drop_facts`). Where no later join reads
 it (a plot's own steps: nothing is built from a plot), the key rule allows the drop. A second rule (`later_use_problem`; D-0782 b, D-0927) refuses it when a later step or a plot READS the column:
-by name, inside a formula, or as one of a set of columns (all of them, a pattern, a type), because the run would then fail or give another result without a word. What the app knows and that
-is no reason to refuse is said as a note (`DropGate.notes`, D-0477).
+by name, or as one of a set of columns (all of them, a pattern), because the run would then fail or give another result without a word. The app does not read the column names inside FORMULAS
+(D-0356, D-0444, D-0927): a drop that only a formula may need is accepted with a warning (`drop_warning`, with the steps of `DropGate.formula_steps`); Try shows a failure or a change, and the check
+is the user's. What the app knows and that is no reason to refuse is said as a note (`DropGate.notes`, D-0477).
 
 ONE rule: `audit_copy.add_step`, `audit_copy.integrity_errors`, the checker (ST08, an audit step of an audit recipe; was AU04) and HOME's audit code ask this module; the walk of a drop asks the same `drop_facts`. The
 rule needs the lineage of the columns: a caller that has the engine passes the engine's plan book of THE ORIGINAL recipe as `plans` (`app/modules/plan_composer.py`,
@@ -34,9 +35,9 @@ Consumed by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_che
 If deleted: no caller can refuse the drop of a key column by place.
 
 # @deps
-# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:DropGate.notes, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate, class:FaultSentence
-# consumes: libs/utils/src/utils/recipe_fault.py (recipe_fault_words), libs/utils/src/utils/display_names.py (shown_names), libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts, emptied_at), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps, audit_step_places, is_audit_step), libs/utils/src/utils/action_names.py (DROP), libs/utils/src/utils/step_effects.py (READS_ALL, READS_FORMULA)
-# consumed_by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/handlers/trial_handlers.py (plain_refusal, notes), libs/utils/tests/test_key_drop.py, app/tests/test_drop_is_judged_as_it_runs.py
+# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:DropGate.notes, function:DropGate.formula_steps, function:drop_warning, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate, class:FaultSentence
+# consumes: libs/utils/src/utils/recipe_fault.py (recipe_fault_words), libs/utils/src/utils/display_names.py (shown_names), libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts, emptied_at), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps, audit_step_places, is_audit_step), libs/utils/src/utils/action_names.py (DROP), libs/utils/src/utils/step_effects.py (READS_ALL)
+# consumed_by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/handlers/trial_handlers.py (plain_refusal, notes, formula_steps, drop_warning), libs/utils/tests/test_key_drop.py, app/tests/test_drop_is_judged_as_it_runs.py
 # doc: .claude/knowledge/decision_ledger.md (D-0358, D-0297, D-0322, D-0448, D-0460, D-0454, D-0450, D-0452, D-0477, D-0782, D-0927), .claude/design/home_audit_steps.md
 # @end_deps
 """
@@ -75,7 +76,7 @@ def _set_words(found: Consequence, where: str, action_name: Optional[str] = None
     name, does, changes = ALL_COLUMNS_WORDS.get(str(found.get("action")), (action_name or str(found.get("action")), "uses all columns", "its result"))
     if found.get("how") == fx.READS_ALL:
         return f"the step '{name}' ({where}) {does}, so removing this one changes {changes}"
-    return f"the step '{name}' ({where}) chooses its columns by a pattern or a type and this one is among them, so it would work on other columns"
+    return f"the step '{name}' ({where}) chooses its columns by a pattern and this one is among them, so it would work on other columns"
 
 
 def _with_made_places(graph: RecipeGraph, plans: PlanBook) -> PlanBook:
@@ -150,10 +151,10 @@ class DropGate:
 
     def later_use_problem(self, place: str, columns: Any) -> Optional[str]:
         """D-0782 point b (built for NEW audit steps, at Try): None, or the plain sentence that says why the drop is refused because a LATER step or a plot reads the column: a step the walk reads
-        that names it, also inside a formula (a rename, a select, a filter, a computed column), a step that reads a set of columns that holds it (all of them, a pattern, a type: another result and no
+        that names it in an argument (a rename, a select, a filter), a step that reads a set of columns that holds it (all of them, a pattern: another result and no
         error), a step or a plot that would read the column of another table under the same name (a join had kept the two apart), or a plot that draws it. The join that needs it as a key and the column the app cannot follow have their own sentences
-        (`problem`, asked first); a column that is followed to the end and that nothing later reads is not refused here (the app then shows a warning, never a silence: `audit_try.DROP_WARNING`).
-        A formula whose columns cannot be worked out is not a refusal: `notes` says it, and Try measures what changed (D-0927). PROVISIONAL wording.
+        (`problem`, asked first); a column that is followed to the end and that nothing later reads is not refused here (the app then shows a warning, never a silence: `drop_warning`).
+        A step that holds a formula is no reason to refuse: the warning names it, and Try shows what fails or changes (D-0927). PROVISIONAL wording.
         This is NOT part of `problem`: a step already written (a restored session, a recipe's own steps, D-0371) is never judged again by it."""
         if self._index is None or not isinstance(columns, list):
             return None
@@ -234,15 +235,24 @@ class DropGate:
 
     def notes(self, place: str, columns: Any) -> Tuple[str, ...]:
         """What the app knows about a drop that it ACCEPTS and that the user must know (D-0477: information, never a refusal): a join that no longer needs the suffix it gave the column of another
-        table, and a formula whose columns the app cannot work out. Empty for a drop that is refused (the refusal says it) and for a drop that changes nothing but the column. PROVISIONAL words."""
+        table. Empty for a drop that is refused (the refusal says it) and for a drop that changes nothing but the column. PROVISIONAL words."""
         if self._index is None or not isinstance(columns, list) or self.plain_refusal(place, columns):
             return ()
         said: List[str] = []
         for column in (c for c in columns if isinstance(c, str) and self.facts(place, c) is not None):
             said += [f"Without {column!r}, {words}. No later step and no plot uses it." for words in self._clash_words(place, column)]
-            said += [f"The app cannot work out which columns a formula uses in {self._node_name(c.step.node)}, so it cannot tell whether it uses {c.get('name')!r}. Check below what changed."
-                     for c in self._index.drop_consequences(place, column) if c.code == FORMULA_NOT_READ and c.step is not None]
         return tuple(dict.fromkeys(said))
+
+    def formula_steps(self, place: str, columns: Any) -> Optional[Tuple[str, ...]]:
+        """The later steps that hold a formula and that the dropped columns reach, in the names the user sees, in the order the recipe runs: the app does not read the formulas (D-0356, D-0444), so each may
+        need a dropped column. They go into `drop_warning`. None when nothing was judged (the recipe cannot be drawn, or it has no such place), which is not "no such step"."""
+        if self._index is None or not self.has_place(place) or not isinstance(columns, list):
+            return None
+        found = [c.step for column in columns if isinstance(column, str) and self.facts(place, column) is not None
+                 for c in self._index.drop_consequences(place, column) if c.code == FORMULA_NOT_READ and c.step is not None]
+        assert self.graph is not None
+        order = {nid: i for i, nid in enumerate(self.graph.nodes())}
+        return tuple(dict.fromkeys(f"'{self._action_labels.get(s.action, s.action)}' ({self._node_name(s.node)})" for s in sorted(found, key=lambda s: (order[s.node], s.step))))
 
     def _plain_suggestion(self, place: str, unsure: Sequence[DropFacts]) -> str:
         """D-0460: the one extra sentence "Suggestion: ..." with where the drop CAN be written, from `ways_out` (only the own tables of plots, where nothing is built after); empty when no column has a
@@ -318,10 +328,20 @@ class DropGate:
             there = self._index.drop_facts(nid, name)
             if there.refused or there.uncertain:
                 continue
-            if any(c.code in LATER_USE_CODES or c.code == FORMULA_NOT_READ for c in self._index.drop_consequences(nid, name)):
+            if any(c.code in LATER_USE_CODES for c in self._index.drop_consequences(nid, name)):
                 continue
             places.append((nid, name))
         return tuple(places)
+
+
+def drop_warning(steps: Optional[Sequence[str]]) -> str:
+    """The ONE warning of a column drop that the app accepts (D-0781, D-0927): the app cannot see whether a formula reads the column, what can happen and what to do; `steps`: the later steps that hold a
+    formula (`DropGate.formula_steps`), all of them named; None when the later steps were not judged: nothing is then said about them. PROVISIONAL words."""
+    known = list(dict.fromkeys(steps or ()))
+    where = ("" if steps is None else "No later step with a formula was found. " if not known else
+             f"These later steps hold a formula: {', '.join(known)}. " if len(known) > 1 else f"This later step holds a formula: {known[0]}. ")
+    return ("The app cannot see whether a formula reads the dropped column: it does not read the formulas inside the steps. " + where +
+            "The result can change or a step can fail. Look at the result of Try before you add the step. A step that is added can be removed again.")
 
 
 def _listed(names: Any, limit: int = 2) -> str:
@@ -384,11 +404,11 @@ def _consequence_sentence(found: Consequence) -> str:
     """One thing the walk reads downstream of the column, in plain words and without a promise (PROVISIONAL wording): a step that names it, a plot that draws it, a same-named column of a join."""
     name = found.get("name")
     if found.code == STEP_NAMES_COLUMN:
-        return f"step {found.step.step} of {found.step.node} ({found.step.action}) " + (f"uses {name!r} in a formula" if found.get("how") == fx.READS_FORMULA else f"names {name!r}")
+        return f"step {found.step.step} of {found.step.node} ({found.step.action}) names {name!r}"
     if found.code == STEP_READS_SET:
         return _set_words(found, f"step {found.step.step} of {found.step.node}")
     if found.code == FORMULA_NOT_READ:
-        return f"the app cannot work out whether a formula in step {found.step.step} of {found.step.node} ({found.step.action}) uses {name!r}"
+        return f"step {found.step.step} of {found.step.node} ({found.step.action}) holds a formula, and the app cannot see whether it uses {name!r}"
     if found.code == PLOT_USES_COLUMN:
         return f"the plot {found.get('plot')!r} draws {name!r}"
     if found.code == CLASH_NO_LONGER:
