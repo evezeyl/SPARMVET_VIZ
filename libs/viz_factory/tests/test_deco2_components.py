@@ -7,11 +7,8 @@ spec and asserts the result is a valid `plotnine.ggplot` instance — i.e.
 the wrapper imports correctly, accepts the spec shape, and produces a
 composable plot object.
 
-This is the FAST automatic check (sub-second). The full Evidence Loop
-(YAML data analysis recipe → debug_runner → PNG materialisation in `tmp/viz_factory/`)
-is run via `viz_factory_integrity_suite.py` and the matching
-`{component}_test.yaml` files in `tests/test_data/` — those exercise the
-end-to-end render pipeline through matplotlib.
+This is the FAST automatic check (sub-second). The end-to-end draw of the
+`yaml_example` of every component is `test_every_yaml_example_renders.py`.
 
 Run from the project root:
     pytest libs/viz_factory/tests/test_deco2_components.py -v
