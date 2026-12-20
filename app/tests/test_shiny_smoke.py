@@ -140,9 +140,13 @@ def _navigate_to_phenotype_plot(page: Page) -> None:
     """Navigate to the Curiosity group -> phenotype_genome_length_fragmentation plot
     (the only plot in 1_test_data_ST22_dummy with an inline jitter layer and no
     recipe-pinned random_state — REPRO-RESHUFFLE-1, #49)."""
+    # the state is set here, not left to the tests that ran before: Audit mode draws no group tabs (slice 3b), so a module that ended in Audit mode would hide the tab
+    set_mode(page, "exploration")
     curiosity_tab = page.locator(".nav-link:has-text('Curiosity')")
-    if curiosity_tab.count() == 0:
-        pytest.skip("Curiosity group tab not found in active data analysis recipe")
+    try:
+        curiosity_tab.first.wait_for(state="attached", timeout=20_000)
+    except Exception as exc:  # noqa: BLE001
+        raise AssertionError("The group tab 'Curiosity' is not on the page in Exploration mode: the recipe open now is not the demo recipe, or the page is not drawn") from exc
     curiosity_tab.first.click()
     _wait_shiny(page)
     plot_tab = page.locator(".nav-link:has-text('Phenotype Genome Length Fragmentation')")
@@ -156,11 +160,14 @@ def _navigate_to_mlst_plot(page: Page) -> None:
 
     Group label: "💊 AMR and ☠️ Virulence" (from data analysis recipe description field).
     Plot tab: "MLST Bar" (from p_id.replace("_"," ").title() in dynamic_tabs).
-    If navigation fails the caller should skip — this is dataset-specific.
+    If the plot is not on the page this FAILS (a missing tab is a fault, not a reason to skip).
     """
     # open the plot by its id, whatever the order of the groups (RECIPES-CONSOLIDATE-ST22)
-    if page.locator("a.nav-link[data-value='subtab_mlst_bar']").count() == 0:
-        pytest.skip("MLST Bar plot not found in active data analysis recipe")
+    set_mode(page, "exploration")   # Audit mode has no plot tabs (slice 3b): the state is set here, not left to the tests that ran before
+    try:
+        page.locator("a.nav-link[data-value='subtab_mlst_bar']").first.wait_for(state="attached", timeout=20_000)
+    except Exception as exc:  # noqa: BLE001
+        raise AssertionError("The plot tab 'MLST Bar' is not on the page in Exploration mode: the recipe open now is not the demo recipe, or the page is not drawn") from exc
     open_plot(page, "mlst_bar")
 
 
@@ -845,8 +852,7 @@ class TestReshuffleControl:
         _load_data_analysis_recipe(page, shiny_app.url)
         self._restore_to_quality_control(page)
         plot_tab = page.locator(".nav-link:has-text('Assembly Quality Dotplot')")
-        if plot_tab.count() == 0:
-            pytest.skip("assembly_quality_dotplot sub-tab not found")
+        assert plot_tab.count() > 0, "The sub-tab 'Assembly Quality Dotplot' is not on the page after the return to Quality Control"
         plot_tab.first.click()
         _wait_shiny(page)
         page.wait_for_selector("#plot_group_assembly_quality_dotplot", timeout=10_000)
