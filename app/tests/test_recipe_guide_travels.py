@@ -189,3 +189,50 @@ def test_the_guidance_of_a_gallery_example_becomes_the_guide_of_the_draft(world)
     example = ROOT / "assets" / "gallery_data" / "bar_simple"
     made = _store(world).import_recipe(example / "data_analysis_recipe.yaml")
     assert (made.session.recipe_folder / guide_name("data_analysis_recipe")).read_bytes() == (example / "example_meta.md").read_bytes()
+
+
+# -- a register comes from a zip of somebody else: a record that is not what this app writes is told, never raised (RECIPE-GUIDE-FIXES M2) ---------------------------------------------------------
+WRONG_RECORDS = {"a text": "a guide", "a list": ["a"], "a number": 7, "stored as text": {"name": GUIDE, "stored": "yes", "sha256": "x", "reason": ""},
+                 "no sha256": {"name": GUIDE, "stored": True}, "sha256 a number": {"name": GUIDE, "stored": True, "sha256": 5, "reason": ""}, "reason a list": {"name": GUIDE, "stored": False, "sha256": "x", "reason": ["a"]}}
+
+
+def _run_with_record(world, sid, guide_value, whole=None):
+    """The run of the session as `run_of_session` makes it, from a register whose `guide` record is `guide_value` (or whose whole `recipe_copy` record is `whole`)."""
+    register = world.manager.read_register(sid)
+    record = sr.copy_record(register)
+    record["guide"] = guide_value
+    folder = world.manager.folder_of(sid)
+    run = rc.run_on_session(folder, rc.read_kept(folder, sr.copy_record(register)), record, sid)
+    if whole is not None:
+        import dataclasses
+        run = dataclasses.replace(run, record=whole)
+    return run
+
+
+@pytest.mark.parametrize("name", sorted(WRONG_RECORDS))
+def test_a_register_with_a_wrong_guide_record_is_told_and_raises_nothing(world, name):
+    view, sid = _session(world)
+    run = _run_with_record(world, sid, WRONG_RECORDS[name])
+    shown = rc.guide_for(view, DEMO, run)
+    assert rc.UNREADABLE_RECORD_NOTE in shown.note
+    assert shown.guide is not None and shown.guide.data == OLD, "the guide in the session's folder is still shown"
+    from app.modules import recipe_guide_view as gv
+    page = gv.guide_view(view, DEMO, run, rc.FlatCopy(DEMO, run.text).raw)
+    assert rc.UNREADABLE_RECORD_NOTE in page.notices
+
+
+def test_a_run_whose_whole_record_is_not_a_mapping_is_told_too_and_raises_nothing(world):
+    view, sid = _session(world)
+    for whole in ("text", ["a"], 3):
+        run = _run_with_record(world, sid, None, whole=whole)
+        assert rc.guide_for(view, DEMO, run).guide is not None, whole
+
+
+def test_a_session_whose_guide_was_too_long_says_it_was_not_copied_and_why(world):
+    world.guide.write_bytes(b"x" * (MAX_BYTES + 1))
+    _, sid = _session(world)
+    world.guide.write_bytes(NEW)
+    shown = rc.guide_for(_reopened(world, sid=sid), DEMO, _reopened(world, sid=sid).recipe_run(DEMO))
+    assert "was not copied into this session" in shown.note and "longer than" in shown.note
+    assert rc.CURRENT_GUIDE_NOTE not in shown.note, "it is not true that the session 'holds no guide of its own' as if there had been none"
+    assert shown.guide.data == NEW

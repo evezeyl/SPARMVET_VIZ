@@ -10,7 +10,7 @@ byte for byte, and no line is added to it (D-1660); the report and README.txt on
 Every sentence here is PROVISIONAL. No Shiny.
 
 # @deps
-# provides: class:GuideView, function:guide_view, function:readme_lines, function:report_guide_lines, function:page_view, function:status_line, constant:NO_GUIDE, constant:RECIPE_NOT_OPEN
+# provides: class:GuideView, function:guide_view, function:guide_failed, function:readme_lines, function:report_guide_lines, function:page_view, function:status_line, constant:NO_GUIDE, constant:RECIPE_NOT_OPEN
 # consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_notice, form_notices, outline_of)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/handlers/export_handlers.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_export.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/export_specification.md
@@ -62,6 +62,12 @@ def guide_view(orchestrator, recipe_id: str, run, raw: Any) -> GuideView:
     except Exception as error:      # noqa: BLE001 - a recipe that cannot be drawn as a graph has its own error in the theater; the author's text is still shown
         failed = _OUTLINE_FAILED.format(why=error)
     return GuideView(recipe_id, recipe_guide.guide_name(recipe_id), guide.text if guide else "", guide.data if guide else b"", guide is None, tuple(notices), outline, failed)
+
+
+def guide_failed(recipe_id: str, error: BaseException) -> GuideView:
+    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence with the kind of error. The export writes no guide and says this (PROVISIONAL words)."""
+    return GuideView(recipe_id, recipe_guide.guide_name(recipe_id),
+                     notices=(f"The guide of the recipe could not be read for this export ({type(error).__name__}), so the bundle holds no guide. The rest of the export is complete.",))
 
 
 def readme_lines(view: GuideView) -> list[str]:

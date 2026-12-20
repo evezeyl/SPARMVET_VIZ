@@ -383,20 +383,49 @@ class GuideShown:
 CURRENT_GUIDE_NOTE = ("This session holds no guide of its own (it may be older than the guide). This is the guide the recipe has now, so it may describe another version than the one this session runs.")      # D-1662, PROVISIONAL words
 CHANGED_GUIDE_NOTE = "The guide in this session's folder was changed after it was copied from the recipe."      # PROVISIONAL words
 LOST_GUIDE_NOTE = "The guide that was copied into this session is no longer in the session's folder."      # PROVISIONAL words
+UNREADABLE_RECORD_NOTE = "The register of this session holds a record of its guide that the app cannot read, so it cannot say whether the guide was kept or changed."      # PROVISIONAL words
+_REASON_LIMIT = 200
+
+
+def _not_copied_note(reason: str) -> str:
+    """The sentence for a session whose guide was not copied when it began (too long, unreadable, not writable): the reason is the one the register holds, cut so that it stays one line (PROVISIONAL words)."""
+    shown = " ".join(reason.split())
+    shown = shown if len(shown) <= _REASON_LIMIT else shown[:_REASON_LIMIT] + "..."
+    return (f"The guide of the recipe was not copied into this session when it began ({shown}). This is the guide the recipe has now, "
+            "so it may describe another version than the one this session runs.")
+
+
+def _guide_record(run: RecipeRun | None) -> tuple[Mapping, str]:
+    """The record of the session's guide that the register holds, and a sentence when it cannot be read. A register can come from a zip of somebody else, so nothing is taken for granted: the
+    record must be a mapping with `stored` a bool, `sha256` a text and `reason` a text; anything else counts as no readable record (D-1656: told, never stopping)."""
+    record = run.record if run is not None else None
+    held = record.get("guide") if isinstance(record, Mapping) else None
+    if held is None:
+        return {}, ""
+    if not (isinstance(held, Mapping) and isinstance(held.get("stored"), bool) and isinstance(held.get("sha256"), str) and isinstance(held.get("reason", ""), str)):
+        return {}, UNREADABLE_RECORD_NOTE
+    return held, ""
 
 
 def guide_for(orchestrator, recipe_id: str, run: RecipeRun | None) -> GuideShown:
     """The guide of the recipe a view runs (D-1634, D-1662): the one that travels with the copy; for a session that holds none, the one beside the template now, with the sentence that says so. In a
-    context with no sessions (`run` None) it is the one beside the template. Reads only; a guide never stops anything."""
+    context with no sessions (`run` None) it is the one beside the template. Reads only; a guide never stops anything, and a register that is not what this app writes (a zip from somebody else)
+    is told in one sentence and never raises."""
     if run is not None and not run.held:
         return GuideShown(run.guide)      # the template was read for this view: its guide, or none
-    recorded = ((run.record or {}).get("guide") if run is not None else None) or {}
+    recorded, unreadable = _guide_record(run)
     if run is not None and run.guide is not None:
-        return GuideShown(run.guide, CHANGED_GUIDE_NOTE if recorded.get("stored") and recorded.get("sha256") != run.guide.sha256 else "")
+        changed = CHANGED_GUIDE_NOTE if recorded.get("stored") and recorded.get("sha256") != run.guide.sha256 else ""
+        return GuideShown(run.guide, " ".join(line for line in (unreadable, changed) if line))
     lost = LOST_GUIDE_NOTE if recorded.get("stored") else ""
     current = read_guide(find_guide(template_file(orchestrator, recipe_id)))
-    told = CURRENT_GUIDE_NOTE if current is not None and run is not None else ""
-    return GuideShown(current, " ".join(line for line in (lost, told) if line))
+    if current is None or run is None:
+        told = ""
+    elif recorded and not recorded["stored"] and recorded.get("reason"):
+        told = _not_copied_note(recorded["reason"])
+    else:
+        told = CURRENT_GUIDE_NOTE
+    return GuideShown(current, " ".join(line for line in (unreadable, lost, told) if line))
 
 
 def run_banner_words(run: RecipeRun) -> str:

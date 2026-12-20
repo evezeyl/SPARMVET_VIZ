@@ -80,3 +80,38 @@ def test_the_guide_the_recipe_has_now_is_exported_for_a_session_that_holds_none_
     members, sid = _exported(tmp_path, monkeypatch, None, later=b"a new guide\n")
     assert members[NAME] == b"a new guide\n" and f"session/{sid}/{NAME}" not in members
     assert gv.recipe_copy.CURRENT_GUIDE_NOTE in members["README.txt"].decode()
+
+
+# -- a fault of the guide never stops an export; a fault of the machine is not hidden (RECIPE-GUIDE-FIXES M2) -----------------------------------------------------------------------------------------
+def test_a_session_register_with_a_wrong_guide_record_exports_with_the_guide_and_says_so(tmp_path, monkeypatch):
+    import dataclasses
+    from app.modules import recipe_copy as rc
+    world = Wide(tmp_path)
+    beside = Path(world.orch.recipe_file("tiny")).with_name(NAME)
+    beside.write_bytes(b"Written for recipe version: 1\n")
+    nodes = [step("T1:T")]
+    manager, sid = make_session(world, nodes)
+    run = manager.run_of_session(manager.read_register(sid))
+    world.orch.set_recipe_run("tiny", dataclasses.replace(run, record={**run.record, "guide": "a text"}))
+    members, _ = export(world, monkeypatch, nodes, manager, sid)
+    assert members[NAME] == b"Written for recipe version: 1\n"
+    assert rc.UNREADABLE_RECORD_NOTE in members["README.txt"].decode() and rc.UNREADABLE_RECORD_NOTE in members["report.qmd"].decode()
+
+
+def test_an_unforeseen_fault_of_the_guide_writes_the_export_without_it_and_says_so_with_the_reason(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise AttributeError("a guide fault nobody foresaw")
+    monkeypatch.setattr(gv, "guide_view", broken)
+    members, _ = _exported(tmp_path, monkeypatch, b"Written for recipe version: 1\n")
+    assert NAME not in members and "audit_steps.yaml" in members and "effective_run.yaml" in members, "the export is complete, without the guide"
+    for text in (members["README.txt"].decode(), members["report.qmd"].decode()):
+        assert "could not be read for this export (AttributeError)" in text and "The rest of the export is complete" in text
+
+
+def test_a_fault_of_the_machine_while_the_guide_is_read_is_not_hidden(tmp_path, monkeypatch):
+    def full(*args, **kwargs):
+        raise MemoryError()
+    monkeypatch.setattr(gv, "guide_view", full)
+    members, yielded = _exported(tmp_path, monkeypatch, b"Written for recipe version: 1\n")
+    assert NAME not in members and "audit_steps.yaml" not in members, "no half export that looks complete"
+    assert "ran out of memory" in " ".join(m.decode(errors="replace") for m in members.values())

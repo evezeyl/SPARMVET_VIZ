@@ -39,7 +39,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
-from app.shared.failure_kind import UNKNOWN, failure_kind
+from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
@@ -1655,7 +1655,16 @@ def define_export_server(input, output, session, *,
                                               bootloader.is_enabled("test_lab_enabled"))
 
             # ── The guide of the recipe, beside the audit steps: the author's file, byte for byte, nothing added (D-1634, D-1639, D-1660) ──
-            _guide = recipe_guide_view.guide_view(orchestrator, data_analysis_recipe_id, orchestrator.recipe_run(data_analysis_recipe_id), cfg.raw_config)
+            # A fault of the guide never stops the export (D-1656): the bundle is written without it and says so in README.txt, the report and the notice. A fault of the MACHINE (no memory, no space,
+            # no right) is not hidden: it goes to the one handler of the export (`export_fault_text`), as every other fault of the machine does.
+            try:
+                _guide = recipe_guide_view.guide_view(orchestrator, data_analysis_recipe_id, orchestrator.recipe_run(data_analysis_recipe_id), cfg.raw_config)
+            except Exception as _guide_fault:
+                if failure_kind(_guide_fault) == MACHINE:
+                    raise
+                logging.getLogger(__name__).exception("The guide of the recipe could not be read for an export")
+                _guide = recipe_guide_view.guide_failed(data_analysis_recipe_id, _guide_fault)
+                _later("⚠️ " + _guide.notices[0])
             if _guide.data:
                 zf.writestr(f"{bundle_dir}/{_guide.file_name}", _guide.data)
 
