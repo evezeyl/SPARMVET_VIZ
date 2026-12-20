@@ -149,7 +149,7 @@ def extract_primary_keys(data_analysis_recipe_raw_config: dict) -> list[str]:
 
 
 def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tuple[list[dict], list[dict]]:
-    """Separate the stored `drop_column` steps that the rule of a key drop refuses AT THEIR PLACE from the rest of the stored audit steps.
+    """Separate the stored `drop_column` steps that the rule of a key drop, or the rule of a later use (a later step or a plot reads the column, D-0782 b), refuses AT THEIR PLACE from the rest of the stored audit steps.
 
     WHY: the audit refuses to drop a column that a join step later reads as a key, by place (D-0358, which modulates D-0297; `utils.key_drop`), but a session saved
     before that rule, or written by hand, can hold such a step, and Restore puts stored steps straight into the view. Every stored step carries its `place`
@@ -166,12 +166,31 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
-        problem = gate.problem(place, [column]) if gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str) else None
+        is_drop = gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str)
+        problem = gate.problem(place, [column]) if is_drop else None
+        if is_drop and not problem:
+            problem = _later_use_refusal(node, recipe_raw, plans)
         if problem:
             refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem})
         else:
             kept.append(node)
     return kept, refused
+
+
+def _later_use_refusal(node: dict, recipe_raw: dict, plans: Any) -> str | None:
+    """The sentence of the later-use rule (D-0782 b) for one stored drop, or None. It is asked of the SAME function that writes a step into the audit copy (`audit_places.audit_copy_for`:
+    `add_step`, or `add_step_for_plot` for a step "only for this plot"), so there is no second copy of the rule and a step the copy would refuse is the one told here.
+    PROVISIONAL (the coordinator's choice until Eve answers): a stored drop that the rule refuses is split off like a key drop."""
+    from app.modules.audit_places import audit_copy_for
+    from utils.audit_copy import AuditCopyError
+    try:
+        audit_copy_for(recipe_raw, [node], plans)
+    except AuditCopyError as error:
+        cause = error.__cause__
+        return str(cause) if cause is not None and "Cannot drop" in str(cause) else None
+    except Exception:
+        return None      # any other defect of a stored step is the business of the run, as before
+    return None
 
 
 def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
