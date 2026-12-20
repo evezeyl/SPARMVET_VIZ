@@ -19,7 +19,7 @@ engines: "data_engine and plot_engine at the top of the data analysis recipe are
 constructor_standard:
   engine: "PyYAML with custom !include support via ConfigManager."
   relative_path: "Paths in !include must be relative to the data analysis recipe file."
-  wrapper_keys: "An included file holds the content of the key it is included under, never that key itself: a plot file included as `p: !include plots/p.yaml` starts with the entry's own keys, a tier file included as `tier1: !include f.yaml` starts with data_engine or steps. The checker refuses a file that repeats the key (F01)."
+  wrapper_keys: "An included file holds the content of the key it is included under, never that key itself: a plot file included as `p: !include plots/p.yaml` starts with the entry's own keys, a tier file included as `tier1: !include f.yaml` starts with data_engine or steps. The checker refuses a file that repeats the key (T13)."
 
 yaml_resilience:
   reserved_words: "The keys 'on', 'yes', 'no', 'true', 'false' are YAML reserved words (boolean). Always quote them."
@@ -70,7 +70,7 @@ analysis_groups_structure:
     #   Value: a) deployment palette from config/palettes.yaml → scale_*_manual (hex list)
     #          b) matplotlib name (e.g. "Blues", "viridis") → scale_*_brewer / scale_*_viridis_d
     #   Only injected for aesthetics in the plot mapping (fill / color).
-    #   Never injected when data analysis recipe already declares scale_fill_* or scale_color_* layer.
+    #   Never injected when data analysis recipe already declares a scale_fill_* or scale_color_* layer (plotnine_, modif_ or step_ prefix).
     #
     plot_defaults:
       palette: nvi_official              # Named palette from config/palettes.yaml (or matplotlib)
@@ -101,7 +101,7 @@ analysis_groups_structure:
           fill: "Legend Label"
   forbidden_flat_keys:
     - "position: dodge  # FORBIDDEN — must be in layers:"
-    - "labels:          # FORBIDDEN — must be in layers: as 'name: labs'"
+    - "labels:          # FORBIDDEN — must be in layers: as 'name: plotnine_labs'"
 
 palette_registry:
   file: "config/palettes.yaml"

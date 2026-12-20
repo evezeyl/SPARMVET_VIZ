@@ -47,23 +47,31 @@ catalog = component_schemas()    # every annotated component: name -> its ui_sch
 
 ### Annotated components (BP-SCHEMA-1)
 
-Virtually every registered plot component carries a `ui_schema` dict and appears in the Blueprint IDE
-picker — 191 components registered (`grep -c '^@register_plot_component(' libs/viz_factory/src/viz_factory/**/*.py`),
-essentially all of them annotated (`grep -rc ui_schema` on the same files returns almost exactly one
-hit per component, give or take a docstring mention). A handful of frequently-used examples:
+Every registered plot component carries a `ui_schema` dict and appears in the Blueprint IDE
+picker: 263 components are registered (196 `plotnine_*`, 46 `modif_*`, 21 `step_*`). The numbers are
+read from the registry, not counted by hand:
+
+```python
+import viz_factory
+from viz_factory.registry import PLOT_COMPONENTS
+print(len(PLOT_COMPONENTS))
+```
+
+The prefix says where a component comes from: `plotnine_` wraps a plotnine function as it is, `modif_` is a
+plotnine function with a change of the app, `step_` is a component of the project with no plotnine object of that name.
+A few frequently-used examples:
 
 | Component | Category | Core params |
 |---|---|---|
-| `geom_boxplot` | `distribution` | alpha, fill, colour, size, width, notch, linetype, position, stat, outlier_colour/shape/size |
-| `geom_point` | `correlation` | alpha, colour, fill, size, shape, stroke, na_rm |
-| `geom_line` | `evolution` | alpha, colour, size, linetype, lineend, linejoin, na_rm |
-| `geom_bar` | `comparison` | alpha, fill, colour, size, stat (count/identity), position (stack/dodge/fill), width |
-| `geom_histogram` | `distribution` | alpha, fill, colour, bins, binwidth, stat, position |
-| `geom_tile` | `correlation` | alpha, fill, colour, width, height, linejoin |
-| `labs` | `annotation` | title, subtitle, caption, x, y, fill, colour, size, shape, alpha |
+| `plotnine_geom_boxplot` | `distribution` | alpha, fill, color, size, width, notch, linetype, position, stat, outlier_color/shape/size |
+| `plotnine_geom_point` | `correlation` | alpha, color, fill, size, shape, stroke, na_rm |
+| `plotnine_geom_line` | `evolution` | alpha, color, size, linetype, lineend, linejoin, na_rm |
+| `plotnine_geom_bar` | `comparison` | alpha, fill, color, size, stat (count/identity), position (stack/dodge/fill), width |
+| `plotnine_geom_histogram` | `distribution` | alpha, fill, color, bins, binwidth, stat, position |
+| `plotnine_geom_tile` | `correlation` | alpha, fill, color, width, height |
+| `plotnine_labs` | `annotation` | title, subtitle, caption, x, y, fill, colour, size, shape, alpha |
 
-The count will drift as the registry grows (ADR-035/036 parity mandate) — treat the number above as
-"essentially all of them," not a fixed total, and re-run the `grep` above if you need the exact figure.
+The count changes as the registry grows (ADR-035/036 parity mandate): run the lines above for the exact figure.
 The `ui_schema` only controls IDE discoverability; every registered component, annotated or not, works
 from YAML data analysis recipes.
 
@@ -115,32 +123,30 @@ Every plot entry in the dashboard follows this exact skeleton (ADR-083 grammar-o
 canonical reference: `.claude/rules/rules_data_analysis_recipe_structure.md §8`). The content of the plot is
 written in the entry itself (there is no `spec:` key). Aesthetics live under `mapping:`; visual layers live in
 an ordered `layers:` list, each a `{name, params}` pair. The text of the figure (its title too) is written only in
-a `labs` layer; `ui_label` is the name of the plot (the tab in HOME and the heading of the export report):
+a `plotnine_labs` layer; `ui_label` is the name of the plot (the tab in HOME and the heading of the export report):
 
 ```yaml
 ui_label: Resistance by year
-target_dataset: AMR_Profile_Joint
+from: AMR_Profile_Joint
 mapping:
   x: collection_year
   y: resistance_score
   color: species
 layers:
-  - name: geom_point
+  - name: plotnine_geom_point
     params:
       alpha: 0.7
-  - name: labs
+  - name: plotnine_labs
     params:
       title: "Resistance score by year"
-  - name: theme_minimal
+  - name: modif_theme_minimal
     params: {}
 ```
 
 The `layers` list acts as a painter's canvas. Layers are painted exactly in the order they are listed.
 `VizFactory.render()` reads each entry's `name` key to look up the registered component — it has never
 read a `components:` list or a `type:` key (see `libs/viz_factory/src/viz_factory/viz_factory.py`,
-`layer_spec.get("name")`). The old `components: [{type: "geom_point", ...}]` / flat-kwargs shape shown
-in earlier revisions of this file is **not** read by the engine; a data analysis recipe written that
-way renders nothing for those layers, with no error.
+`layer_spec.get("name")`). A `components:` list or a `type:` key is not read: a recipe written that way draws nothing for those layers.
 
 ---
 
@@ -148,40 +154,40 @@ way renders nothing for those layers, with no error.
 
 Every example below is a single entry in a plot spec's `layers:` list (see §1 for the full skeleton).
 
-### `geom_point` (Scatter Plot)
+### `plotnine_geom_point` (Scatter Plot)
 Used for creating scatter plots mapping X and Y coordinates.
 ```yaml
-- name: geom_point
+- name: plotnine_geom_point
   params:
     size: 3
     alpha: 0.6
     shape: "o"
 ```
 
-### `geom_bar` (Bar Charts)
+### `plotnine_geom_bar` (Bar Charts)
 Used for counting occurrences or plotting raw values.
 ```yaml
-- name: geom_bar
+- name: plotnine_geom_bar
   params:
     stat: "identity"  # Use "identity" if your Y-value is already calculated
     position: "dodge" # Use "dodge" to place bars side-by-side, or "stack"
     alpha: 0.8
 ```
 
-### `geom_boxplot` (Distributions)
+### `plotnine_geom_boxplot` (Distributions)
 Visualizes data quartiles and outliers.
 ```yaml
-- name: geom_boxplot
+- name: plotnine_geom_boxplot
   params:
     fill: "#E0E0E0"
     outlier_colour: "red"
     outlier_size: 2
 ```
 
-### `geom_smooth` (Trend Lines / Regressions)
+### `plotnine_geom_smooth` (Trend Lines / Regressions)
 Adds an automatic trendline with an optional confidence ribbon.
 ```yaml
-- name: geom_smooth
+- name: plotnine_geom_smooth
   params:
     method: "lm"      # Linear model
     se: true          # Show confidence interval
@@ -189,68 +195,68 @@ Adds an automatic trendline with an optional confidence ribbon.
     linetype: "dashed"
 ```
 
-### `geom_text` (Labels)
+### `plotnine_geom_text` (Labels)
 Draws text directly onto the plot coordinates. Make sure `label` is defined in the main `mapping`.
 ```yaml
-- name: geom_text
+- name: plotnine_geom_text
   params:
     size: 10
     nudge_y: 0.5      # Push the text slightly above the point
 ```
 
-### `geom_density_2d` (2D Density)
+### `plotnine_geom_density_2d` (2D Density)
 Visualizes the density of a 2D distribution with contours.
 ```yaml
-- name: geom_density_2d
+- name: plotnine_geom_density_2d
   params:
     colour: "blue"
 ```
 
-### `geom_pointdensity` (Density-Colored Scatter)
+### `plotnine_geom_pointdensity` (Density-Colored Scatter)
 Colors points by local density.
 ```yaml
-- name: geom_pointdensity
+- name: plotnine_geom_pointdensity
   params: {}
 ```
 
-### `geom_sina` (Sina Plot)
+### `modif_geom_sina` (Sina Plot)
 A combination of a violin plot and jittered points.
 ```yaml
-- name: geom_sina
+- name: modif_geom_sina
   params:
     alpha: 0.5
 ```
 
-### Reference Lines (`geom_hline`, `geom_vline`, `geom_abline`)
+### Reference Lines (`plotnine_geom_hline`, `plotnine_geom_vline`, `plotnine_geom_abline`)
 Used to add static reference boundaries or diagonal thresholds.
 ```yaml
 layers:
-  - name: geom_hline     # Horizontal
+  - name: plotnine_geom_hline     # Horizontal
     params:
       yintercept: 10
       colour: "red"
-  - name: geom_vline     # Vertical
+  - name: plotnine_geom_vline     # Vertical
     params:
       xintercept: 5
       linetype: "dashed"
-  - name: geom_abline    # Slope/Intercept
+  - name: plotnine_geom_abline    # Slope/Intercept
     params:
       slope: 1
       intercept: 0
 ```
 
-### `geom_errorbar` (Uncertainty)
+### `plotnine_geom_errorbar` (Uncertainty)
 Draws vertical error bars for confidence intervals.
 ```yaml
-- name: geom_errorbar
+- name: plotnine_geom_errorbar
   params:
     width: 0.2
 ```
 
-### `geom_segment` (Lollipops / Connections)
+### `plotnine_geom_segment` (Lollipops / Connections)
 Draws straight lines between points. Requires `xend` and `yend` in mapping.
 ```yaml
-- name: geom_segment
+- name: plotnine_geom_segment
   params:
     alpha: 0.5
 ```
@@ -259,33 +265,31 @@ Draws straight lines between points. Requires `xend` and `yend` in mapping.
 
 ## 3. Advanced Enclosures & Statistics
 
-### `stat_ellipse` (Clustering)
+### `plotnine_stat_ellipse` (Clustering)
 Calculates and draws a multivariate normal confidence ellipse.
 ```yaml
-- name: stat_ellipse
+- name: plotnine_stat_ellipse
   params:
     level: 0.95
     geom: "polygon"
     alpha: 0.2
 ```
 
-### `stat_hull` (Convex Hull)
+### `plotnine_stat_hull` (Convex Hull)
 Draws a boundary around the outermost points of a group. Great for PCA/UMAP clusters.
 ```yaml
-- name: stat_hull
+- name: plotnine_stat_hull
   params:
-    fill: "lightblue"
     alpha: 0.3
 ```
 
-### `stat_summary` (Aggregations)
+### `plotnine_stat_summary` (Aggregations)
 Automatically calculates and plots mean, median, or custom summaries without pre-wrangling.
 ```yaml
-- name: stat_summary
+- name: plotnine_stat_summary
   params:
     fun_data: "mean_cl_boot" # 95% Confidence Interval
     geom: "errorbar"
-    width: 0.1
 ```
 
 ---
@@ -294,68 +298,67 @@ Automatically calculates and plots mean, median, or custom summaries without pre
 
 Scales translate your raw data categories into physical attributes like hex colors or axis limits.
 
-### `scale_color_manual` (Custom Target Colors)
+### `plotnine_scale_color_manual` (Custom Target Colors)
 Forces specific colors onto specific categories.
 ```yaml
-- name: scale_color_manual
+- name: plotnine_scale_color_manual
   params:
     values:
       "E. coli": "#E41A1C"
       "Salmonella": "#377EB8"
 ```
 
-### `scale_fill_viridis_d` (Colorblind Safe Palettes)
+### `step_scale_fill_viridis_d` (Colorblind Safe Palettes)
 Automatically applies the highly readable Viridis palette to categorical fills.
 ```yaml
-- name: scale_fill_viridis_d
+- name: step_scale_fill_viridis_d
   params:
-    option: "plasma"  # Options: magma, inferno, plasma, viridis
-    alpha: 0.9
+    option: "plasma"  # Options: viridis, magma, inferno, plasma, cividis
 ```
 
-### `scale_x_continuous` (Numeric Axis Controls)
+### `modif_scale_x_continuous` (Numeric Axis Controls)
 Used to format quantitative axes.
 ```yaml
-- name: scale_x_continuous
+- name: modif_scale_x_continuous
   params:
     limits: [1990, 2025]
     breaks: [1990, 2000, 2010, 2020]
 ```
 
-### `scale_y_log10` (Logarithmic Transformation)
+### `plotnine_scale_y_log10` (Logarithmic Transformation)
 Transforms the axis scaling mathematically without needing to mutate the raw dataframe.
 ```yaml
-- name: scale_y_log10
+- name: plotnine_scale_y_log10
   params: {}
 ```
 
-### `scale_x_sqrt` (Square Root)
+### `plotnine_scale_x_sqrt` (Square Root)
 Compresses large spreads in quantitative data.
 ```yaml
-- name: scale_x_sqrt
+- name: plotnine_scale_x_sqrt
   params: {}
 ```
 
-### `scale_x_symlog` (Symmetric Log)
+### `plotnine_scale_x_symlog` (Symmetric Log)
 Handles both positive and negative values on a logarithmic scale.
 ```yaml
-- name: scale_x_symlog
+- name: plotnine_scale_x_symlog
   params: {}
 ```
 
-### `scale_x_date` (Timeline Control)
+### `plotnine_scale_x_date` (Timeline Control)
 Formatting for date-based axes.
 ```yaml
-- name: scale_x_date
+- name: plotnine_scale_x_date
   params:
     date_labels: "%b %Y"
     date_breaks: "6 months"
 ```
 
-### `scale_stroke_continuous` (Outline Scaling)
+### `plotnine_scale_stroke_continuous` (Outline Scaling)
 Dynamically size the outlines of shapes based on quantitative data.
 ```yaml
-- name: scale_stroke_continuous
+- name: plotnine_scale_stroke_continuous
   params:
     range: [1, 5]
 ```
@@ -366,22 +369,22 @@ Dynamically size the outlines of shapes based on quantitative data.
 
 Facets split a single large dataset into a grid of smaller, identical plots based on a column variable.
 (A single grouping variable can also be set directly via `mapping: {facet_by: <column>}` — see
-`rules_data_analysis_recipe_structure.md §8` — which is equivalent to a `facet_wrap` layer.)
+`rules_data_analysis_recipe_structure.md §8` — which is equivalent to a `plotnine_facet_wrap` layer.)
 
-### `facet_wrap`
+### `plotnine_facet_wrap`
 Wraps panels sequentially like reading a book. Best for 1 variable.
 ```yaml
-- name: facet_wrap
+- name: plotnine_facet_wrap
   params:
     facets: species
     ncol: 3
     scales: "free_y" # Allows each subplot to have its own dynamic Y-axis
 ```
 
-### `facet_grid`
+### `modif_facet_grid`
 Creates a strict 2D matrix of plots. Best for crossing 2 variables.
 ```yaml
-- name: facet_grid
+- name: modif_facet_grid
   params:
     rows: source_type
     cols: species
@@ -393,54 +396,54 @@ Creates a strict 2D matrix of plots. Best for crossing 2 variables.
 
 Themes control the non-data ink (backgrounds, gridlines, fonts, legend positions).
 
-### `theme_minimal`
+### `modif_theme_minimal`
 Removes the grey background and cleans up heavy gridlines.
 ```yaml
-- name: theme_minimal
+- name: modif_theme_minimal
   params: {}
 ```
 
-### `theme_bw`
+### `modif_theme_bw`
 Classic scientific black-and-white framing.
 ```yaml
-- name: theme_bw
+- name: modif_theme_bw
   params: {}
 ```
 
-### `theme_seaborn` (Statistical Aesthetic)
+### `modif_theme_seaborn` (Statistical Aesthetic)
 Mimics the default styling of the Python Seaborn library.
 ```yaml
-- name: theme_seaborn
+- name: modif_theme_seaborn
   params: {}
 ```
 
-### `theme_538` (Data Journalism Style)
+### `modif_theme_538` (Data Journalism Style)
 Inspired by FiveThirtyEight's distinct data visualizations.
 ```yaml
-- name: theme_538
+- name: modif_theme_538
   params: {}
 ```
 
-### `theme_xkcd` (Hand-Drawn Style)
+### `modif_theme_xkcd` (Hand-Drawn Style)
 For "sketch" style plots (uses internal font mapping).
 ```yaml
-- name: theme_xkcd
+- name: modif_theme_xkcd
   params: {}
 ```
 
-### `theme_tufte` (Minimalist)
+### `modif_theme_tufte` (Minimalist)
 Based on Edward Tufte's principles of maximizing data-ink ratio.
 ```yaml
-- name: theme_tufte
+- name: modif_theme_tufte
   params: {}
 ```
 
-### Legend Management (via `theme_custom`)
-`theme_custom` is the registered "arbitrary theme override" component — there is no generic
+### Legend Management (via `step_theme_custom`)
+`step_theme_custom` is the registered "arbitrary theme override" component — there is no generic
 `type: "theme"` component in the registry. Use it to pass any plotnine `theme()` kwarg directly, or
-nest an `element_text`/`element_line`/`element_rect`/`element_blank` block for a specific element:
+nest an `element_text`/`element_line`/`element_rect`/`element_blank` block for a specific element (inside `step_theme_custom` these names are written without a prefix):
 ```yaml
-- name: theme_custom
+- name: step_theme_custom
   params:
     legend_position: "bottom"
     legend_title: {name: element_blank}     # Hides the legend title
@@ -450,19 +453,19 @@ nest an `element_text`/`element_line`/`element_rect`/`element_blank` block for a
         angle: 45               # Rotates bottom text for easy reading
         hjust: 1
 ```
-For a single named axis/strip text tweak, `element_text` can also be used directly as its own layer
+For a single named axis/strip text tweak, `modif_element_text` can also be used directly as its own layer
 (see `libs/viz_factory/src/viz_factory/themes/core.py`):
 ```yaml
-- name: element_text
+- name: modif_element_text
   params:
     target: axis_text_x
     angle: 45
     hjust: 1
 ```
-And for the common case of only moving the legend, `theme_legend_position` is a lighter-weight
+And for the common case of only moving the legend, `step_theme_legend_position` is a lighter-weight
 dedicated component:
 ```yaml
-- name: theme_legend_position
+- name: step_theme_legend_position
   params:
     position: bottom
 ```
@@ -471,18 +474,18 @@ dedicated component:
 
 ## 7. Gallery Taxonomy (6-Axis Classification)
 
-Every example in the Viz Gallery is tagged across **six axes** that drive the sidebar filter panels in the Gallery tab. Authors must populate all six fields in the `info` block of their `data_analysis_recipe.yaml` before a submission is accepted.
+Every example in the Viz Gallery is tagged across **six axes** that drive the sidebar filter panels in the Gallery tab. Authors write five of them in the `taxonomy` key of the plot entry of their `data_analysis_recipe.yaml`; the sixth, the primary geom, is read from the layers of the plot.
 
 ### Icon → Axis reference
 
-| Icon | Axis | Data analysis recipe key | Sidebar label |
+| Icon | Axis | Where it comes from | Sidebar label |
 |------|------|-------------|--------------|
-| 📊 | **Family (Purpose)** | `info.family` | `📊 Family (Purpose)` |
-| 🔢 | **Data Pattern** | `info.pattern` | `🔢 Data Pattern` |
-| 📈 | **Difficulty** | `info.difficulty` | `📈 Difficulty` |
-| ⚙️ | **Primary Geom** | `info.geom` | `⚙️ Primary Geom` |
-| 🎯 | **What it Shows** | `info.show` | `🎯 What it Shows` |
-| 📏 | **Sample Size** | `info.sample_size` | `📏 Sample Size` |
+| 📊 | **Family (Purpose)** | `taxonomy.family` | `📊 Family (Purpose)` |
+| 🔢 | **Data Pattern** | `taxonomy.pattern` | `🔢 Data Pattern` |
+| 📈 | **Difficulty** | `taxonomy.difficulty` | `📈 Difficulty` |
+| ⚙️ | **Primary Geom** | first geom or stat layer | `⚙️ Primary Geom` |
+| 🎯 | **What it Shows** | `taxonomy.show` | `🎯 What it Shows` |
+| 📏 | **Sample Size** | `taxonomy.sample_size` | `📏 Sample Size` |
 
 ### Allowed values
 
@@ -492,24 +495,26 @@ Every example in the Viz Gallery is tagged across **six axes** that drive the si
 
 **📈 Difficulty:** `Simple` · `Intermediate` · `Advanced`
 
-**⚙️ Primary Geom:** the first `geom_*` or `stat_*` layer — use the exact plotnine function name, e.g. `geom_histogram`, `geom_violin`, `geom_point` (see §2 for the full list of supported geometries).
+**⚙️ Primary Geom:** read from the first `geom_*` or `stat_*` layer of the plot, whatever its prefix (`plotnine_geom_*`, `modif_geom_*`, `plotnine_stat_*`, `modif_stat_*`); it is shown as the plotnine function name, e.g. `geom_histogram`, `geom_violin`, `geom_point` (see §2 for the geometries). It is not typed.
 
 **🎯 What it Shows:** `change` · `comparison` · `distribution` · `frequency` · `normality` · `proportion` · `ranking` · `relationship` · `trend` · `uncertainty`
 
 **📏 Sample Size:** `any` · `individual points` · `medium+` · `large`
 
-### Data analysis recipe `info` block
+### Data analysis recipe `taxonomy` key
 
 ```yaml
-info:
-  name: Step list Name
-  submission_date: 'YYYY-MM-DD'
-  family: Distribution              # 📊
-  pattern: 1 Numeric, 1 Categorical # 🔢
-  difficulty: Intermediate          # 📈
-  geom: geom_violin                 # ⚙️
-  show: distribution                # 🎯
-  sample_size: medium+              # 📏
+analysis_groups:
+  example:
+    plots:
+      violin_boxplot:
+        taxonomy:
+          family: Distribution              # 📊
+          pattern: 1 Numeric, 1 Categorical # 🔢
+          difficulty: Intermediate          # 📈
+          show: distribution                # 🎯
+          sample_size: medium+              # 📏
+        # the primary geom (⚙️) is read from the first geom or stat layer of `layers:`
 ```
 
 ### `example_meta.md` tag strip

@@ -76,9 +76,9 @@ def test_the_trial_gives_the_rule_the_engine_plan_of_the_open_recipe(monkeypatch
     given = []
     real = key_drop.DropGate.__init__
 
-    def init(self, raw, plans=None):
+    def init(self, raw, plans=None, action_labels=None):
         given.append(plans)
-        real(self, raw, plans)
+        real(self, raw, plans, action_labels)
     monkeypatch.setattr(key_drop.DropGate, "__init__", init)
     from utils.declared_plans import declared_plan_book
     from utils.recipe_graph import build_graph

@@ -29,10 +29,10 @@ def test_row_steps_are_imported_not_copied():
 @pytest.mark.parametrize("step", [
     {"action": "polars_unpivot"}, {"action": "polars_fill_null", "columns": ["a"], "value": 0}, {"action": action_names.JOIN_ASOF, "right_ingredient": "B", "on": "a"},
     {"action": action_names.JOIN, "right_ingredient": "B", "on": "a", "how": "full"}, {"action": action_names.JOIN, "right_ingredient": "B", "on": "a", "how": "anti"},
-    {"action": action_names.SELECT, "exprs": ["pl.col('a')"]}, {"action": action_names.SELECT, "exprs": ["*"]}, {"action": action_names.DROP, "columns": "a"},
+    {"action": action_names.SELECT, "exprs": ["^a$"]}, {"action": action_names.SELECT, "exprs": ["*"]}, {"action": action_names.DROP, "columns": "a"},
     {"action": action_names.RENAME, "mapping": ["a"]}, {"action": action_names.JOIN, "right_ingredient": "B", "how": "left"},
-    {"action": action_names.WITH_COLUMNS, "named_exprs": ["x"]}, {"action": action_names.CAST, "columns": ["pl.col('a')"], "dtype": "String"},
-    {"action": action_names.GROUP_BY, "named_by": {"x": "pl.col('a')"}}, {"action": action_names.GROUP_BY, "by": ["a b"]}, {}, "not a step",
+    {"action": action_names.WITH_COLUMNS, "named_exprs": ["x"]}, {"action": action_names.CAST, "columns": ["^a.*$"], "dtype": "String"},
+    {"action": action_names.GROUP_BY, "named_by": {"x": "pl.col('a')"}}, {"action": action_names.GROUP_BY, "by": ["*"]}, {}, "not a step",
 ])
 def test_everything_else_is_unread_with_a_reason(step):
     effect = fx.effect_of(step)

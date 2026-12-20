@@ -2,7 +2,7 @@
 
 **Authority:** ADR-039, ADR-040, ADR-056  
 **Last updated:** 2026-05-02 (Phase 26 UI harmonisation)  
-**Status:** Partially implemented — core layout DONE, TubeMap migrated to Cytoscape.js (Session 5), Interface Fields vertical layout DONE (Session 6), view title banner added (Phase 26)
+**Status:** HISTORICAL. This page describes the BLUEPRINT screen that was removed (BP-S21: the navigator `data_analysis_recipe_navigator.py`, the tube map, the central stack and the right sidebar of logic are gone; the layout is replaced by `.claude/design/spaces/BLUEPRINT.md` section 8.1, D-1105, D-1145). It also uses the recipe form before `from:`: a plot's `target_dataset` and a join's `ingredients` are now `from:` (D-1424, D-1425, D-1454), and a plot holds no steps (D-1426). Read it as history, not as instructions; the current screen is `spaces/BLUEPRINT.md`, the current recipe form `.claude/design/recipe_format_spec.md`.
 
 **View banner (ADR-056):**
 - Title: "Blueprint Architect Flight Deck" (`.banner-title` — bold 1.0rem)

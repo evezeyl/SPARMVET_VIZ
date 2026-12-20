@@ -16,7 +16,7 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_words, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:reaches_places, function:effective_place, function:audited_shape, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_words, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
 # consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
@@ -47,12 +47,24 @@ def plots_below(graph: RecipeGraph, places: Iterable[str]) -> List[str]:
     return [plot for plot in graph.plots() if plot in reached]
 
 
+def reaches_places(graph: RecipeGraph, node: dict, places: set) -> bool:
+    """Whether the audit node changes the table of a node whose own place and places above it are `places`.
+
+    A step for every plot (no `for_plot`) is written at its place and reaches that place and everything built from it. A step for ONE plot (`for_plot`, D-1469, D-1612) reaches only the place the plot
+    reads and the plot: in the graph that holds the place the audit made for it (`audited_shape`) that is `graph.plot_from(plot)`, the shared place it started from is NOT reached. In the graph of the
+    original recipe, which has no such place, `plot_from` is the place the plot read before: the answer there is only an upper bound (a reader of the original graph that must know asks the shape)."""
+    plot = node.get("for_plot")
+    if not plot:
+        return (node.get("place") or "") in places
+    return graph.has_node(f"P:{plot}") and graph.plot_from(plot) in places
+
+
 def steps_changing_place(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:
     """The audit nodes whose place makes the table at `node_id` differ: a step written at the node itself or at a place it is built from (a joined table reads the tier 1 of its tables,
-    so a step at the named T2 of one of them does not reach it). In the order given (the export says which steps made the audited file differ from the original). A node whose place the
-    graph does not have changes nothing. KeyError for an id that is not a node."""
+    so a step at the named T2 of one of them does not reach it); a step for one plot only at the place the plot reads and the plot (`reaches_places`). In the order given (the export says which steps
+    made the audited file differ from the original). A node whose place the graph does not have changes nothing. KeyError for an id that is not a node."""
     places = {node_id} | set(graph.lineage_back(node_id))
-    return [n for n in nodes if (n.get("place") or "") in places]
+    return [n for n in nodes if reaches_places(graph, n, places)]
 
 
 def steps_changing_table(graph: RecipeGraph, nodes: Iterable[dict], table: str, tier: str) -> List[dict]:
@@ -67,7 +79,7 @@ def nodes_reaching_plot(graph: RecipeGraph, nodes: Iterable[dict], plot_id: str)
     """The audit nodes whose place the plot is built from: the place its `from:` names or a place above it. In the order given; a node whose place the graph does not have reaches no plot.
     A plot has no place of its own (D-1456: a step never lives on a plot)."""
     built_from = set(graph.lineage_back(f"P:{plot_id}"))
-    return [node for node in nodes if (node.get("place") or "") in built_from]
+    return [node for node in nodes if (node.get("for_plot") in (None, "", plot_id)) and (node.get("place") or "") in built_from]
 
 
 def nodes_reaching_node(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:
@@ -79,6 +91,24 @@ def nodes_reaching_node(graph: RecipeGraph, nodes: Iterable[dict], node_id: str)
 # ---------------------------------------------------------------------------------------------------------------------
 # The nodes written at a place, and the audit copy they make
 # ---------------------------------------------------------------------------------------------------------------------
+
+
+def effective_place(graph: RecipeGraph, node: dict) -> str:
+    """The place the audit node is really written at in `graph`: its `place`, or for a step for one plot the place that plot reads (the place the audit made for it, or the plot's own place), which
+    only a graph made by `audited_shape` holds (D-1514, D-1612). The place marked as holding the step, and the place the step's table is shown at."""
+    plot = node.get("for_plot")
+    if plot and graph.has_node(f"P:{plot}"):
+        return graph.plot_from(plot)
+    return node.get("place") or ""
+
+
+def audited_shape(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> dict:
+    """The recipe whose PLACES are the original's and the ones the audit made for steps "this plot only" (D-1514, D-1612), as a resolved dictionary: what the lineage and the graph of HOME's Audit mode
+    are made from, so that the place a step for one plot made is a place of the path of the data (listed, drawn, shown, read by its plot). It is the audit copy of the nodes that carry `for_plot` alone;
+    the steps for every plot are not in it (they are marks on places and tables the views read from the audit run). The original recipe itself when no node carries `for_plot`.
+    Raises what `audit_copy_for` raises."""
+    chosen = [n for n in nodes if n.get("for_plot")]
+    return audit_copy_for(original_raw, chosen, plans).recipe if chosen else original_raw
 
 
 def place_nodes(steps: Iterable[dict]) -> List[dict]:

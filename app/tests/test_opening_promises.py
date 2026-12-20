@@ -319,8 +319,10 @@ def test_a_file_that_changes_after_the_check_that_read_it_gives_another_key_at_t
 
 def test_the_list_of_shipped_recipes_is_not_empty_and_holds_the_known_ones():
     names = [recipe_id for _, recipe_id in shipped_recipes()]
-    assert len(names) >= 9 and len(set(names)) == len(names)
-    assert {"1_test_data_ST22_dummy", "3_test_no_joins", "cgmlst_hamming", "figshare_integration", "retest_tier2"} <= set(names) and REFUSED_ON_PURPOSE <= set(names)
+    assert names and len(set(names)) == len(names), "the folders hold recipes, each name once"
+    with_data = {p.name[: -len(".data.yaml")] for folder in (RECIPES, RETEST) for p in folder.glob("*.data.yaml") if not p.name.startswith("app_surveillance")}
+    assert with_data and with_data <= set(names), "every recipe that has a file of example data beside it is in the list (read from the folders, not a number)"
+    assert REFUSED_ON_PURPOSE <= set(names)
 
 
 def stored_path(raw: dict, anchors: Path, recipe_id: str, item) -> Path:

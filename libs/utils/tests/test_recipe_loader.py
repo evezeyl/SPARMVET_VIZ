@@ -1,4 +1,4 @@
-"""Reading a recipe file strictly (checks T01, T02, T07, T10, T11, F01) and `check_recipe_file`.
+"""Reading a recipe file strictly (checks T01, T02, T07, T10, T11, T13) and `check_recipe_file`.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_loader.py -q
 """
@@ -102,11 +102,11 @@ def test_an_absolute_include_is_t11(tmp_path):
     assert "T11" in codes(load_recipe(path)[1])
 
 
-def test_a_fragment_that_repeats_the_key_it_is_included_under_is_f01(tmp_path):
+def test_a_fragment_that_repeats_the_key_it_is_included_under_is_t13(tmp_path):
     write(tmp_path / "r" / "fields.yaml", "input_fields:\n  id: {type: String, is_entity_id: true}\n")
     path = write(tmp_path / "r.yaml", MINIMAL % "!include r/fields.yaml")
     raw, problems = load_recipe(path)
-    assert codes(problems) == ["F01"]
+    assert codes(problems) == ["T13"]
     assert "remove" in problems[0].fix
     assert "input_fields" in problems[0].path
 

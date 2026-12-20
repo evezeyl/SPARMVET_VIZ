@@ -21,7 +21,7 @@ step removed with the bin) discards the old trial and empties its folder, then c
 
 WHAT THE TRIAL SAYS (`TrialResult`): for each chosen place the rows before and after at that table (rows removed = before - after, computed on the trial's tables: no second calculation); what the step
 reaches (the tables and plots built from the places, from the lineage), each tagged `table changed` or `no row changed` by comparing with the audited state BEFORE the step (the applied steps, or the
-original when there is none); the error when the step cannot be applied, as a plain sentence (today such an error shows only after Apply).
+original when there is none) and, for a column drop, with what changed there BESIDES the column (`ReachItem.besides`, measured: rows, other columns, other values); the error when the step cannot be applied, as a plain sentence (today such an error shows only after Apply).
 
 THE REUSE AT APPLY (`apply_trial`): (a) refuses with a plain reason when the live signature differs from the trial's (something changed since the trial; nothing is moved); (b) moves
 (`os.replace`) from the trial folder into the audit folder the stored tables whose key in their footer EQUALS the key now wanted for the list that will be stored (the keys are computed again
@@ -46,7 +46,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 
 # @deps
 # provides: class:PlaceTrial, class:TrialResult, class:PlaceEffect, class:ReachItem, class:TrialRefused, function:clean_trials, function:new_token, function:with_applied_at, constant:TRIAL_FOLDER, constant:TRIAL_REASON, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_audit_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/home_audit_what_is_true_now.md, .claude/rules/rules_data_engine.md
 # @end_deps
@@ -58,10 +58,10 @@ import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Set, Tuple
+from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
 from app.modules.audit_places import audit_copy_for, nodes_signature, place_words
-from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_table
+from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
 from utils.timestamps import now_iso
@@ -113,6 +113,7 @@ class ReachItem:
     words: str
     kind: str
     state: str
+    besides: str = ""           # for a column drop: what changed there besides the dropped columns, measured on the two tables (D-0477, D-0927); "" when nothing else did
 
 
 @dataclass(frozen=True)
@@ -267,7 +268,8 @@ class PlaceTrial:
             # the graph of the COPY: a step for one plot is written at a place the audit made (D-1469, D-1612), which the original does not have; the place such a step reaches is
             # the place its plot reads in the copy, so the readers of the shared place are not told that the step reaches them
             graph = run.context.graph if run.context is not None else build_graph(original.raw)
-            effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list])
+            effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
+                                                              [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"])
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
@@ -285,7 +287,7 @@ class PlaceTrial:
             return {"column": None, "ids": None, "distinct": None, "why": "the trial of this place is not available"}
         return removed_ids(pair[0], pair[1], list(id_columns))
 
-    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str]) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
+    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str] = ()) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
         changed: Set[str] = set()
         pairs: dict = {}
         effects: List[PlaceEffect] = []
@@ -309,10 +311,11 @@ class PlaceTrial:
             if node.kind not in (*PLACE_KINDS, "P") or (node.kind in NAMED_KINDS and not node.steps):
                 continue                                   # a named place with no steps is the place it reads again (one table, one line)
             before, after = self._pair(graph, run, audited_run, node_id)
-            differs = not same_table(before, after)
+            same, besides = changed_besides(before, after, dropped) if dropped else (same_table(before, after), "")
+            differs = not same
             if differs:
                 changed.add(node_id)
-            reaches.append(ReachItem(node_id, place_words(node_id), "plot" if node.kind == "P" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED))
+            reaches.append(ReachItem(node_id, place_words(node_id), "plot" if node.kind == "P" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED, besides))
         return effects, reaches, changed, pairs
 
     @staticmethod
@@ -327,10 +330,23 @@ class PlaceTrial:
                 before = run.original_plot_lazy(node.name)
         else:
             after = run.place_lazy(node_id)
-            before = audited_run.place_lazy(node_id) if audited_run is not None else None
+            # the place the tried step MAKES (a step for one plot, D-1469, D-1612) is not a place of the audited state before it: the table before is the one of the place it reads, which the
+            # plot read until now (the same place, so the two tables are compared where the plot read them)
+            was = PlaceTrial._place_before(graph, audited_run, node_id)
+            before = audited_run.place_lazy(was) if audited_run is not None else None
             if before is None:
                 before = run.original_place_lazy(node_id)
         return before, (before if after is None else after)
+
+    @staticmethod
+    def _place_before(graph: RecipeGraph, audited_run: Optional[AuditRun], node_id: str) -> str:
+        """`node_id` when the audited state before the trial has that place, else the nearest place above it that it has (the place a step for one plot starts from)."""
+        if audited_run is None or audited_run.context is None:
+            return node_id
+        held = audited_run.context.graph
+        while not held.has_node(node_id):
+            node_id = graph.parents(node_id)[0]
+        return node_id
 
     # -- the readers of `audit_place_view.Readers`
     def trial_place(self, node: str) -> Optional[Any]:

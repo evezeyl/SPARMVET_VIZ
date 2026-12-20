@@ -72,8 +72,8 @@ Contains `@render.*` and `@reactive.*` decorators only. Each module exposes `def
 <u>Workflow example:</u>
 - Ingestion: Reads raw .csv files (output from a pipeline and associated metadata uploaded by user as csv).
 - Transformer (The Heavy Lifter): Merges data from analysis results and Metadata once, and returns a tidy dataset.  
-- The Controler/Orchestrator: Holds that Master tidy table in a Reactive Value. When the user moves the "Year" slider, the Orchestrator creates a "Filtered View" (a temporary subset) in memory. This allows data exploration
-- The visualisation factory (Viz Factory): Receives that "Filtered View" and redraws the plot.
+- The Controler/Orchestrator: Holds that Master tidy table in a Reactive Value. When the user filters the "Year" column in Exploration, the Orchestrator creates a "Filtered View" (a temporary subset) in memory. This allows data exploration; it changes only the table that is shown
+- The visualisation factory (Viz Factory): Draws each plot from the table of the place it reads; a Filtered View never changes a plot. A plot changes only by an audit step added with a reason.
 
 
 ## User experience logic

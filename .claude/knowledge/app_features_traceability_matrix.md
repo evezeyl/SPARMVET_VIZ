@@ -2,6 +2,7 @@
 
 **Objective**: Systematic verification of UI stability, functional parity, and app features masking, superseding the UI Contract traceability.
 **Last updated:** 2026-05-04 (export redesign: Export panel replaces Global Export + Single Graph Export; scope toggle added; T3 audit trail auto-included in bundle)
+**Note (2026-12-20):** the rows on HOME's audit below describe the screen of 2026-05 (a per-plot T3 audit stack). Since the `from:` change a plot holds no steps and an audit step is written at a place (a T1, a named T2 or a named T3; D-1426, D-1456); the current screen is `.claude/design/spaces/HOME.md`. The flag names (`t3_sandbox_enabled`, `comparison_mode_enabled`) are those of `config/app_features/*.yaml`.
 
 ## App features Capability Matrix
 
@@ -81,7 +82,7 @@ Right sidebar is **excluded from the layout entirely** (not CSS-hidden) for `pip
 | **Filters** | `sidebar_filters` | Step list-builder row filter UI. In T3: `➜ Audit (N)` promotes rows to per-plot T3 audit stack. In T1/T2: `Apply (N)` commits transient `applied_filters` (passive exploration — plot updates, nothing saved). |
 | **Filters** | `home_col_selector_ui` | Column visibility for Data Preview. In T3: `➜ Audit drops (N)` promotes drops to `drop_column` audit nodes. |
 | **Theater** | `dynamic_tabs` | Data analysis recipe-driven: groups → `navset_pill`, plots → `navset_card_tab`. |
-| **Theater** | `home_data_preview` | DataGrid scoped to active plot's `target_dataset`. Applies committed T3 filter/drop nodes. |
+| **Theater** | `home_data_preview` | DataGrid scoped to the place the active plot's `from:` names. Applies the committed audit steps of that place. |
 | **Audit Stack** | `audit_nodes_tier2` | Violet read-only nodes (T2 blueprint steps). t3_audit app features files only. |
 | **Audit Stack** | `audit_nodes_tier3` | Per-plot Yellow nodes. Filtered to `home_state.active_plot_subtab`. Shows "Applied to N plots" badge and ⚠️ PK warning banner. |
 | **Audit Stack** | `audit_stack_tools_ui` | Apply button (gated — all pending nodes must have non-empty reason). |

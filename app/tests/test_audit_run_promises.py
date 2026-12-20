@@ -319,7 +319,7 @@ def test_a_file_written_again_with_the_same_text_builds_nothing_again(run):
 # ---------------------------------------------------------------------------------------------------------------------
 
 def test_the_run_hands_the_plan_of_the_original_and_not_of_the_copy_to_the_check_of_the_copy(run):
-    copy = run.copy(drop_node("T1:T", "group"))
+    copy = run.copy(node("T1:T", value="s5"))
     given = []
     real = audit_run.integrity_errors
 
@@ -359,8 +359,9 @@ def test_a_copy_made_by_hand_that_drops_the_key_of_a_join_is_refused_by_the_run_
 
 def test_the_list_of_shipped_recipes_is_not_empty_and_holds_the_known_ones():
     names = [recipe_id for _, recipe_id in shipped_recipes()]
-    assert len(names) >= 9 and len(set(names)) == len(names)
-    assert {"1_test_data_ST22_dummy", "3_test_no_joins", "cgmlst_hamming", "figshare_integration", "retest_tier2"} <= set(names)
+    assert names and len(set(names)) == len(names), "the folders hold recipes, each name once"
+    with_data = {p.name[: -len(".data.yaml")] for folder in (RECIPES, RETEST) for p in folder.glob("*.data.yaml") if not p.name.startswith("app_surveillance")}
+    assert with_data and with_data <= set(names), "every recipe that has a file of example data beside it is in the list (read from the folders, not a number)"
     assert REFUSED_ON_PURPOSE <= set(names)
 
 

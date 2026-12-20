@@ -161,7 +161,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     argument is not changed. `plans`: the engine's plan book of the open recipe (`app/modules/plan_composer.py`); without it the rule reads only the names the recipe declares and
     a drop it cannot follow is refused too, with the sentence "The app cannot YET follow ..." (D-0460, `utils.key_drop`); a key that a join reads behind a step it cannot read is named as a key only when the plan is there.
     """
-    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) else None
+    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
     for node in steps or []:
@@ -177,10 +177,27 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
             if is_drop and not problem:
                 problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem})
+            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
+    for item in refused:
+        if item["for_plot"] and not any(n.get("for_plot") == item["for_plot"] for n in kept):      # another kept step for the same plot still makes the place: its steps work      # another kept step for the same plot still makes the place: its steps work
+            item["dependents"] = _written_at_the_place_of(item["for_plot"], kept)
     return kept, refused
+
+
+def _written_at_the_place_of(plot: str, kept: list[dict]) -> list[dict]:
+    """The kept steps written at the place the audit makes for the steps of ONE plot (`audit_for_<plot>`, D-1514): they need the step "this plot only" that makes it, so when that step is not
+    restored they cannot be applied. One entry per step as `{"id", "place", "words", "reason"}`; `words` is the step as a sentence part (what it does, on which column)."""
+    from utils.audit_place_id import audit_place_id, is_place_id_of_plot
+    found = []
+    for node in kept:
+        name = ((node.get("place") or "").partition(":")[2]) if isinstance(node, dict) else ""
+        if name and is_place_id_of_plot(name, plot, {audit_place_id(plot)}):
+            column = (node.get("params") or {}).get("column", "?")
+            kind = {"filter_row": "a row filter on", "exclusion_row": "a row exclusion on", "drop_column": "dropping the column"}.get(node.get("node_type"), "a step on")
+            found.append({"id": node.get("id", ""), "place": node.get("place") or "", "words": f"{kind} {column}", "reason": node.get("reason", "")})
+    return found
 
 
 def _copy_refusal(node: dict, recipe_raw: dict, plans: Any, whole: bool = False) -> str | None:
@@ -217,7 +234,14 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
         why = f", your reason was: \"{entry['reason']}\"" if entry["reason"] else ""
         parts.append(f"dropping the column {entry['column']} (written at {', '.join(entry['places'])}{why}): {entry['problem']}")
     n = len(by_decision)
-    what = f"{n} step(s) of the saved session were not restored: {' '.join(parts)} The other {restored_ids} step(s) were restored"
+    waiting: dict[tuple, dict] = {}      # the steps that need a step not restored: kept (card and bin), but they cannot be applied
+    for item in refused:
+        for dependent in item.get("dependents") or []:
+            waiting.setdefault((dependent["id"], dependent["place"]), dependent)
+    if waiting:
+        names = "; ".join(f"{d['words']} (your reason was: \"{d['reason']}\")" if d["reason"] else d["words"] for d in waiting.values())
+        parts.append(f"{len(waiting)} step(s) written at the place that step made need it and cannot be applied until you remove them with the bin: {names}.")
+    what = f"{n} step(s) of the saved session were not restored: {' '.join(parts)} The other {max(restored_ids - len({d['id'] for d in waiting.values()}), 0)} step(s) were restored"
     return notice(what, "use a row filter or row exclusion instead; the saved file is not changed")
 
 

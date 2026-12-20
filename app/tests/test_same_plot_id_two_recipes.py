@@ -125,7 +125,7 @@ def test_the_export_of_each_recipe_holds_its_own_plot_table_in_turn_and_again(tm
             members = export(world, monkeypatch, rid)
             assert plot_rows(members) == OWN_ROWS[rid], rid
             readme = members["README.txt"].decode()
-            assert f"Data analysis recipe name    : {rid}\n" in readme and f"data_analysis_recipes/{rid}.yaml" in readme, rid
+            assert f"Data analysis recipe name    : {rid}\n" in readme and f"Data analysis recipe path    : {rid}.yaml" in readme, rid
             assert "C/plots/p.png" in members, "the figure of the plot is in the bundle"
     names = stored_names(world)
     assert any(n == "tiny@C__T3_p_t3.parquet" for n in names) and any(n == "other@C__T3_p_t3.parquet" for n in names), names

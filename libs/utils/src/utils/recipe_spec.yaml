@@ -1,7 +1,7 @@
 # The recipe format as data (spec section 9, D3): the checker, the older migration tools (recipe_migration, engine_keys_migration) and the documentation read this file.
 # The migration to the `from:` form (utils.from_migration, assets/scripts/migrate_from_keyword.py) does not: it reads a reviewed mapping file and the table of old component names.
-# Cross-element rules, the registries and the engine names (utils/engines.py) stay in code. Changing a key, a requirement or the engine names changes
-# `format_version`; a new term of an open vocabulary (the gallery terms) does not.
+# Cross-element rules, the registries and the engine names (utils/engines.py) stay in code. Changing a key, a requirement or the engine names does NOT change
+# `format_version`: the format stays 1 (D-1525, D-0469); a new term of an open vocabulary (the gallery terms) does not either.
 # Format 1 was amended before its first release, on 2026-11-17, by decision of Eve (D-0236): the tiers are written as their own keys
 # with an optional `data_engine` and `steps` (D-0250), a plot entry holds its content directly with no `spec:` (D-0237, D-0252),
 # the one app-side name is `ui_label`, on the recipe's `info`, a table, a join, an input field, a group and a plot entry (D-0253, D-0409, D-0410, D-0468;
@@ -10,10 +10,10 @@
 # allowed values come from, one help line; D-1140): they add no key and no requirement, the checker does not read them, and they do not change
 # `format_version` (D-1140 iii: on condition that every shipped and retest recipe gives the same check result; a test holds it). The help lines
 # are PROVISIONAL words (an agent's, BP-S11).
-# The places of a recipe say what they read with `from:` (D-1424 to D-1426, D-1452 to D-1455, D-1463, D-1470; study
+# The places of a recipe say what they read with `from:` (D-1424 to D-1426, D-1452, D-1453, D-1463, D-1515 (D-1455 is replaced by D-1515: a named T2 writes `from:`), D-1470; study
 # `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 2, 3 and 6): a joined table writes `from: [A, B]` in place of `ingredients`,
 # `tier2` and `tier3` of a table hold NAMED places (`named_t2`, `named_t3`), a plot writes `from:` in place of `target_dataset` and holds no steps.
-# `format_version` stays 1: D-0469 says there is no format 2; the line above says a key change changes it (a contradiction the build reports, not decides).
+# `format_version` stays 1 (D-1525, D-0469): there is no format 2.
 format_version: 1
 
 # the engine names (data_engine, plot_engine) are in utils/engines.py, one place for the checker and the libraries

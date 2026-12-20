@@ -67,6 +67,36 @@ def test_the_rule_reads_the_recipe_the_author_wrote_audit_steps_change_no_verdic
     assert key_drop.key_drop_problem(audit.recipe, "T1:A", ["sample_id"]) == key_drop.key_drop_problem(recipe, "T1:A", ["sample_id"])
 
 
+def test_a_drop_that_leaves_a_table_without_a_column_is_refused_at_the_place_later_and_together_with_the_drops_already_written():
+    """Such a table has no rows either and the engine does not fail (review 2 of 2026-12-20). MUTATIONS: `_nothing_left` returns None; `_written` stays empty (the last case)."""
+    table, plot = F.schema(["a", "b"]), F.plot("T")
+    last = "A table needs at least one column, so the last one cannot be dropped."
+    recipe = F.recipe({"T": table}, {}, {"P": {**plot, "mapping": {}}})
+    gate = key_drop.DropGate(recipe)
+    assert gate.plain_refusal("T1:T", ["a"]) is None and gate.plain_refusal("T1:T", ["b"]) is None
+    for said in (gate.plain_refusal("T1:T", ["a", "b"]), gate.later_use_problem("T1:T", ["a", "b"])):
+        assert said.startswith("Cannot drop 'a', 'b' at ") and "no column would be left there. " in said and said.endswith(last)
+
+    later = F.recipe({"T": F.schema(["a", "b"], [{"action": "polars_cast", "columns": ["a"], "dtype": "String"}])}, {}, {"P": {**plot, "mapping": {}}})
+    later["data_schemas"]["T"]["tier2"] = {"small": {"from": "T", "ui_label": "Small table", "steps": [{"action": "polars_drop", "columns": ["b"]}]}}
+    said = key_drop.DropGate(later).plain_refusal("T1:T", ["a"])
+    assert "no column would be left in Small table, which is built from it. " in said and said.endswith(last)
+
+    audit = start_audit(recipe, "1a2b3c4d")
+    add_step(audit, "T1:T", {"action": "polars_drop", "columns": ["a"]}, "why")
+    with pytest.raises(AuditCopyError, match="no column would be left there"):
+        add_step(audit, "T1:T", {"action": "polars_drop", "columns": ["b"]}, "why")
+
+
+def test_the_sentence_calls_a_step_by_its_label_where_the_app_gives_one():
+    """MUTATION: `plain_refusal` does not hand the label on."""
+    recipe = F.recipe({"T": F.schema(["a", "b"])}, {}, {"P": {**F.plot("T"), "mapping": {}}})
+    recipe["data_schemas"]["T"]["tier2"] = {"t2": {"from": "T", "ui_label": "Two", "steps": [{"action": "polars_cast", "columns": ["^a$"], "dtype": "String"}]}}
+    plans = setup(recipe, {"T": F.table(a=["x"], b=["y"])})[1]
+    assert "the step 'cast' (Two) chooses" in key_drop.DropGate(recipe, plans, action_labels={"polars_cast": "cast"}).plain_refusal("T1:T", ["a"])
+    assert "the step 'polars_cast' (Two) chooses" in key_drop.DropGate(recipe, plans).plain_refusal("T1:T", ["a"])
+
+
 def test_a_refused_step_changes_nothing_and_does_not_use_up_a_number():
     recipe, _ = F.chain()
     audit = start_audit(recipe, "1a2b3c4d")

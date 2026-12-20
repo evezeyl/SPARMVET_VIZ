@@ -25,6 +25,7 @@ from app.modules import plan_composer
 from app.modules.plan_composer import BUG_NOTICE, PlanComposerBug, compose, compose_candidate_plan_book, compose_plan_book, plan_book_for_the_gate
 from app.shared.build import ingredient_parts
 from app.tests.from_s5_world import FromWorld
+from utils import key_drop
 from utils.audit_copy import AuditCopyError, add_step, start_audit
 from utils.errors import RecipeLoadError
 from utils.lineage_records import BUILD_FAILS, Start
@@ -132,10 +133,14 @@ def test_a_candidate_plan_is_the_plan_of_the_recipe_with_one_more_step_and_chang
     assert end_of(cand, base.graph, "T1:T") == end_of(base.book, base.graph, "T1:T"), "a table beside is the same"
 
 
-def test_a_drop_of_a_column_a_later_filter_needs_fails_in_its_candidate_plan_and_the_walk_says_the_build_fails(world, original):
-    """j3 filters on `score`; dropping `score` at T breaks that filter. The engine's plan sees it (the readings do not see the column of a filter)."""
+def test_a_drop_of_a_column_a_later_filter_needs_is_refused_and_its_candidate_plan_shows_that_the_build_would_fail(world, original, monkeypatch):
+    """j3 filters on `score`; dropping `score` at T breaks that filter. The gate refuses the drop (D-0782 b, D-0927), so no candidate is made. A candidate made past that rule shows that the
+    refusal is right: the engine's plan fails at the filter, and the walk says so (`BUILD_FAILS`) beside its own reading."""
     base = compose(world.orch, "tiny", original)
     audit = start_audit(original.raw, "1a2b3c4d")
+    with pytest.raises(AuditCopyError, match="names 'score'"):
+        compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:T", drop("score"), base.book)
+    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)
     cand = compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:T", drop("score"), base.book)
     assert isinstance(cand.get("T2:j2", 1), PlanFailure) and "score" in cand.get("T2:j2", 1).sentence and isinstance(cand.get("T1:J", 1), Plan)
     levels = ("source", "T1", "T2", "T3")

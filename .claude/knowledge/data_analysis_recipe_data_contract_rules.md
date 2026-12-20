@@ -7,6 +7,8 @@
 > **HISTORICAL (superseded by data analysis recipe format 1, DEC23, 2026-11-13; this note 2026-11-18):** `output_fields` and `final_contract` are not keys of a data analysis recipe any more: the published columns of a join are its last `tier1` step (`polars_select` or `polars_drop`), and what a table publishes is its `input_fields` after its steps. Sections 1 (the second to fourth bullets), 4.1 and 4.2 (`output_fields` lines), 5.1, 5.2 and 5.4 (the inheritance protocol), 8.2 to 8.4 and 9 (the `output_fields` lines) describe the earlier format and are kept to explain why Blueprint resolves fields the way it does; they are not instructions. The navigator that resolved fields (`data_analysis_recipe_navigator.py`: sibling map, `ctx_map`, `resolve_fields_for_schema`) was removed with the old BLUEPRINT screen (BP-S21); the sections that name it, `_build_sibling_map`, `_do_load_component` or `server.py` describe removed code and are not instructions.
 >
 > **Also changed on 2026-11-17 (engine keys, D-0250, D-0252, D-0253):** a tier is its own key (`tier1`, `tier2`; there is no `wrangling` or join `steps` container) and a plot entry holds its content directly (there is no `spec:` and no `pre_plot_wrangling`); the sections below that name those keys were rewritten.
+>
+> **Changed with the `from:` form (2026-12-19; D-1424 to D-1426, D-1452, D-1454, D-1515):** a joined table lists what it reads in `from: [A, B]` (in place of `ingredients:`; the first is the base); `tier2:` and `tier3:` of a table hold named places, each with its `from:`; a plot reads one place with `from:` (in place of `target_dataset`) and holds no steps. The format reference is `.claude/design/recipe_format_spec.md`; the engine side is `.claude/design/data_engine.md`.
 
 ---
 
@@ -40,10 +42,10 @@ additional_datasets_schemas:  # Extra reference datasets (also Tier 0)
 metadata_schema:     # Singleton metadata source (Tier 0, special)
   ...
 
-joins:  # Joined datasets (Tier 1)
+joins:  # Joined tables: from: [<schema_id>, ...], tier1, and their named places under tier2 / tier3
   <assembly_id>: ...
 
-analysis_groups:     # Grouped plots (Tier 2/3)
+analysis_groups:     # Grouped plots: each reads one place with from: and only draws
   <group_name>:
     plots:
       <plot_id>: ...
@@ -71,7 +73,7 @@ The role `plot_wrangling` (the file named by `pre_plot_wrangling`) and the role 
 
 ### 4.1 Inline (monolithic data analysis recipe)
 
-All field declarations are embedded directly in the YAML:
+All field declarations are embedded directly in the YAML (HISTORICAL example of the form before format 1: `path`, `wrangling`, `output_fields`, `categorical` and `is_primary_key` are refused today; the current form is `.claude/design/recipe_format_spec.md` section 1):
 
 ```yaml
 data_schemas:
@@ -89,7 +91,7 @@ data_schemas:
 
 ### 4.2 File-linked (modular `!include` data analysis recipe)
 
-Fields live in separate YAML files, referenced via `!include`:
+Fields live in separate YAML files, referenced via `!include` (HISTORICAL example: `wrangling` and `output_fields` are refused today; a tier 1 file is `tier1: !include <file>`, a named place `tier2: {<name>: !include <file>}`):
 
 ```yaml
 data_schemas:
@@ -109,13 +111,13 @@ Each field slug maps to a metadata dict:
 ```yaml
 sample_id:
   original_name: Sample_ID   # column name in source file
-  type: categorical           # categorical | numeric | string | boolean | date
-  label: Sample ID            # human-readable label
-  is_primary_key: true        # optional — marks join key
+  type: String                # a Polars type name a text file can hold (String, Int64, Float64, Boolean, Date, Enum, ...)
+  ui_label: Sample ID         # the name of the column shown in the app
+  is_entity_id: true          # optional — marks the column that identifies the entity
 ```
 
 **Shorthand (partial):** `sample_id: {}` means "inherit from input_fields or keep as-is, no override".  
-**Legacy (deprecated):** `sample_id: categorical` (flat string) — triggers warning badge in Blueprint Architect.
+**Legacy (refused):** `sample_id: categorical` (flat string) — refused by the checker (FD06), and `categorical` itself is refused with "this was String" (FD02).
 
 ---
 
@@ -176,20 +178,20 @@ Result: UNION of {MLST.input_fields} ∪ {metadata_schema.output_fields}
 
 ### 5.3 For a `plot_spec` node
 
-- **Upstream Contract** (what enters the plot): resolve the `target_dataset` schema via the protocol above.
-- **Downstream Contract**: None. Plots are terminal — they produce a visual, not a data table.
-- `target_dataset` is a key of the plot entry itself (there is no `spec:` since 2026-11-17, D-0237); an entry in its own file holds the same keys:
+- **Upstream Contract** (what enters the plot): the columns of the place its `from:` names (a table, a named T2 or a named T3; D-1425).
+- **Downstream Contract**: None. Plots are terminal — they produce a visual, not a data table, and hold no data steps (D-1426).
+- `from` is a key of the plot entry itself (there is no `spec:` since 2026-11-17, D-0237); an entry in its own file holds the same keys:
   ```yaml
   mlst_bar:
     ui_label: MLST counts
-    target_dataset: MLST_with_metadata
+    from: MLST_with_metadata
     mapping:
       x: sequence_type
     layers:
-      - name: geom_bar
+      - name: plotnine_geom_bar
         params: {}
   ```
-  `_target_dataset_of(plot_entry)` in the navigator reads it.
+  `utils.recipe_tiers.plot_from(entry)` reads it.
 
 ### 5.4 Inheritance summary table
 
@@ -200,7 +202,7 @@ Result: UNION of {MLST.input_fields} ∪ {metadata_schema.output_fields}
 | `input_fields` + `wrangling` + `output_fields` | `input_fields` | `output_fields` |
 | Assembly, no `output_fields` | Ingredient list (accordion) | Union of all ingredient outputs |
 | Assembly + `final_contract` | Ingredient list | `final_contract` |
-| Plot spec | `target_dataset` output (backtracked) | "Terminal — no output" |
+| Plot spec | the place its `from:` names (backtracked) | "Terminal — no output" |
 
 ---
 
@@ -215,7 +217,7 @@ Result: UNION of {MLST.input_fields} ∪ {metadata_schema.output_fields}
 
 Canonical examples:
 - **Inline showcase:** `testing/recipes/3_test_no_joins.yaml` — 1 schema, no joins
-- **Modular showcase:** `testing/recipes/1_test_data_ST22_dummy.yaml` — 9 schemas, 9 assemblies, 9 plots (290 lines via `!include`)
+- **Modular showcase:** `testing/recipes/1_test_data_ST22_dummy.yaml` (via `!include`; counts not re-read)
 
 ### 6.1 Inline (monolithic)
 
@@ -246,7 +248,8 @@ testing/recipes/
       MLST_input_fields.yaml
       ...
     wrangling/
-      Summary_tier1.yaml               ← a tier file: `steps` (and an optional `data_engine`)
+      Summary_wrangling.yaml           ← a tier 1 file: `steps` (and an optional `data_engine`)
+      ResFinder_wrangling_tier2.yaml   ← a named place: the whole place (`ui_label`, `from`, `steps`)
       ...
     plots/
       MLST_counts_bar.yaml             ← the whole plot entry
@@ -261,7 +264,8 @@ testing/recipes/
 | Fragment role | Naming pattern | Example |
 |---|---|---|
 | `input_fields` | `{SchemaID}_input_fields.yaml` | `MLST_input_fields.yaml` |
-| tier of a schema (`tier1: !include ...`) | `{SchemaID}_tier1.yaml` (a name per tier; the rewrite tool writes `<name>_tier1.yaml` and `<name>_tier2.yaml`) | `MLST_tier1.yaml` |
+| tier 1 of a schema (`tier1: !include ...`) | `{SchemaID}_wrangling.yaml` or `{SchemaID}_wrangling_tier1.yaml` | `MLST_wrangling.yaml` |
+| a named place (`tier2: {<name>: !include ...}`) | a name of the author's choice; the file holds the whole place | `ResFinder_wrangling_tier2.yaml` |
 | tier of a join (`tier1: !include ...`) | a name of the author's choice, in `assembly/` | `Summary_phenotype_length_fragmentation_assembly.yaml` |
 | plot entry (`<plot_id>: !include ...`) | `{plot_id}.yaml` | `MLST_counts_bar.yaml` |
 
@@ -277,7 +281,7 @@ input_fields: !include '1_test_data_ST22_dummy/input_fields/MLST_input_fields.ya
 
 #### Auto-unnesting of wrapper keys
 
-`ConfigManager` strips a redundant top-level wrapper key only for `input_fields` and `source` (a file whose only key is `output_fields`, `wrangling`, `steps` or `spec` is NOT unwrapped; the strict loader and the data analysis recipe check refuse any wrapper key, F01). **Flat fragments (no wrapper) are the rule** (ADR-041): a tier file holds `steps` (and an optional `data_engine`), a plot file holds the whole plot entry.
+`ConfigManager` strips a redundant top-level wrapper key only for `input_fields` and `source` (a file whose only key is `output_fields`, `wrangling`, `steps` or `spec` is NOT unwrapped; the strict loader and the data analysis recipe check refuse any wrapper key, T13). **Flat fragments (no wrapper) are the rule** (ADR-041): a tier 1 file holds `steps` (and an optional `data_engine`), a named place file holds the whole place, a plot file holds the whole plot entry.
 
 - ctx_map stores rel_paths as keys: `ctx_map["1_test_data_ST22_dummy/wrangling/amr_data.yaml"] = {...}`
 - `inc_map` maps rel_path → absolute file path
@@ -319,9 +323,9 @@ ctx_map[key] = {
 
 ## 8. Known Edge Cases and Their Fixes
 
-### 8.1 `target_dataset` of a plot
+### 8.1 `from:` of a plot
 
-Written in the plot entry (inline or in its own file), never under `spec:` (removed 2026-11-17). A plot entry without it is refused by the checker (PS02).
+Written in the plot entry (inline or in its own file), never under `spec:` (removed 2026-11-17). A plot entry without it is refused by the checker (F01); the old `target_dataset` is refused with the new form (F02).
 
 ### 8.2 Assembly with no `output_fields` returns empty
 
@@ -335,7 +339,7 @@ These are syntactically present but semantically absent. The resolution code mus
 
 Both are valid. `_build_sibling_map` normalises them: `effective_out = out or con`. The role registered is always `"output_fields"` regardless of which key was used in YAML.
 
-### 8.5 Inline plot `target_dataset` scan timing in Mode B
+### 8.5 Inline plot `target_dataset` scan timing in Mode B (historical: the navigator is removed)
 
 In Mode B, the analysis_groups scan must run **unconditionally** (not only when `target is None`), because `mlst_bar` might also be found in `joins` (it won't, but the scan must not be gated on `target`).
 
@@ -349,24 +353,25 @@ In Mode B, the analysis_groups scan must run **unconditionally** (not only when 
       ▼
 [data_schemas.X]
   input_fields  ──► describes columns as they arrive from the file
-  tier1 / tier2 ──► transforms (may change column names, types, count)
+  tier1         ──► transforms (may change column names, types, count)
+  tier2 / tier3 ──► named places, each from: the table (T2) or a named T2 of it (T3)
   output_fields ──► describes columns after wrangling
                     (OPTIONAL: if absent, inherit from input_fields)
       │
       │  (+ other ingredients)
       ▼
 [joins.Y]
-  ingredients: [X, metadata_schema, ...]
-  step list        ──► joins, aggregations across ingredients
+  from: [X, metadata_schema, ...]   ──► the tables it reads; the first is the base
+  tier1 steps      ──► joins, aggregations across the tables of from:
   output_fields / final_contract
                 ──► OPTIONAL: if absent, union of all ingredient output_fields
       │
       ▼
 [analysis_groups.G.plots.P]
-  target_dataset: Y    ──► which join (or schema) feeds this plot
-  mapping.x / mapping.fill / ...  ──► column mapping (must exist in the target dataset)
-  layers[0].name: geom_bar / geom_point / ...  ──► primary geom (ADR-083)
-  tier3                ──► optional steps applied to this plot's table
+  from: Y (or a named T2 or named T3)  ──► the place this plot reads
+  mapping.x / mapping.fill / ...  ──► column mapping (must exist in that place)
+  layers[0].name: plotnine_geom_bar / plotnine_geom_point / ...  ──► primary geom (ADR-083)
+  (no steps: a plot only draws, D-1426)
       │
       ▼
 [VizFactory.render(df, data_analysis_recipe, plot_id)]
@@ -388,8 +393,8 @@ When implementing any feature that reads or displays field contracts:
 - [ ] Handle both inline (`{"inline": {...}}`) and file-linked (`str` rel_path) siblings
 - [ ] Fall through to `input_fields` when `output_fields` is absent or empty
 - [ ] For assembly with no output: recurse into ingredients (use `_resolve_fields_for_schema`)
-- [ ] For plot `target_dataset`: read it from the plot entry (`plot_id.target_dataset`; there is no `spec`)
-- [ ] For materialization: use `target_dataset` as `collection_id`, NOT `plot_id`
+- [ ] For what a plot reads: its `from:` (`utils.recipe_tiers.plot_from`; there is no `spec`)
+- [ ] For materialization: read the place the plot's `from:` names (`DataOrchestrator.materialize_plot_table`), NOT `plot_id`
 - [ ] For Mode A (file load): use `inc_map[rel_path]` to get absolute file path
 - [ ] For Mode B (inline): read directly from `raw_config` sections
 - [ ] An empty tier (`tier1: {steps: []}`) = identity, do not treat as error
@@ -404,7 +409,7 @@ When implementing any feature that reads or displays field contracts:
 
 When `collection_id` does NOT appear in `joins` but DOES exist as an ingredient (i.e. it was ingested and wrangled as a raw source), it is written directly to parquet without any assembly step.
 
-**Use case:** A plot's `target_dataset` points to a raw `data_schemas` entry (e.g. `amr_heatmap` → `ResFinder`).
+**Use case:** A plot or a named place reads a raw `data_schemas` entry (e.g. the named places of `ResFinder`, read by `amr_heatmap`).
 
 ```python
 if collection_spec is None and collection_id in ingredients:
@@ -415,37 +420,32 @@ if collection_spec is None and collection_id in ingredients:
 
 ### Path B — Named assembly
 
-`collection_id` found in `joins`. Uses the declared `ingredients` list in declaration order, runs the step list, sinks to parquet.
+`collection_id` found in `joins`. Uses the tables of its `from:` in the written order (`join_from`, `app/shared/build.py:350`), runs the steps of its tier 1, stores the table.
 
 ### Path C — Unknown id
 
-`collection_id` is neither a join nor a data schema of the recipe: `materialize_tier1` raises `DataAnalysisRecipeError`, naming the id and the known ones. No other table is built in its place. Such an id means a `target_dataset` that points to a collection the recipe does not have.
+`collection_id` is neither a join nor a data schema of the recipe: `materialize_tier1` raises `DataAnalysisRecipeError`, naming the id and the known ones. No other table is built in its place. Such an id means a `from:` that names a collection the recipe does not have (the checker refuses it first, F03).
 
 ---
 
 ## 12. DataAssembler Order-Dependency
 
-`DataAssembler.assemble()` treats `list(self.ingredients.keys())[0]` as the **base frame** for all joins. Order is therefore critical:
+`DataAssembler.assemble()` treats the first table it is given as the **base frame** for all joins. Order is therefore critical:
 
-- The first declared ingredient becomes the left side of every join
-- All other ingredients are joined onto it via the steps
-- Columns from later ingredients shadow same-named columns from earlier ones (Polars `how='left'` keeps left column)
+- The first table of `from:` becomes the left side of every join
+- All other tables are joined onto it via the steps
+- A column name in both tables that is not a join key is refused by the checker (J08, when the recipe graph is given), so no column is renamed silently
 
-**Rule:** The `ingredients:` list in an join data analysis recipe MUST declare the primary/base ingredient first. The orchestrator preserves declaration order by using an `OrderedDict`-equivalent comprehension:
+**Rule:** The `from:` list of a joined table names the base table first (D-1454). The build keeps the written order (`app/shared/build.py:350-357`):
 
 ```python
-ingredient_ids = [
-    item.get("dataset_id") if isinstance(item, dict) else item
-    for item in collection_spec.get("ingredients", [])
-]
-assembly_ingredients = {
-    ds_id: ingredients[ds_id]
-    for ds_id in ingredient_ids
-    if ds_id in ingredients
-}
+ingredient_ids = join_from(collection_spec)        # `from: [A, B]`, the first is the base (D-1454)
+assembly_ingredients = {ds_id: ingredients[ds_id] for ds_id in ingredient_ids}
 ```
 
-**Anti-pattern:** Passing all ingredients of the data analysis recipe in data analysis recipe iteration order to `DataAssembler`. The alphabetically-first or YAML-first schema becomes the base, which is almost certainly wrong.
+A name of `from:` that is not a data schema of the recipe raises the recipe error; nothing is dropped.
+
+**Anti-pattern:** Passing all tables of the data analysis recipe in data analysis recipe iteration order to `DataAssembler`. The alphabetically-first or YAML-first schema becomes the base, which is almost certainly wrong.
 
 ---
 

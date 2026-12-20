@@ -7,21 +7,31 @@ This directory contains standalone tests for investigating and verifying the log
 All data analysis recipes in this directory follow the **tiered structure**: a tier is its own key of the table (the key, an optional `data_engine`, then `steps`). When contributing new tests, write `tier1` and/or `tier2` that way (an outline; the real pairs in `data/` write every required key):
 
 ```yaml
-id: "example_test"
 data_schemas:
   test_dataset:
+    ui_label: "Test dataset"
     source:
-      type: "local_tsv"
-      path: "libs/transformer/tests/data/example_test.tsv"
-    # null_values, strip and input_fields are written as in the pairs of data/
+      type: local_tsv       # no path: the test file is listed in the example-data file (<recipe id>.data.yaml)
+    null_values: []
+    strip: false
+    input_fields:
+      old:
+        type: String
+        ui_label: old
     tier1:
       steps:
-        - action: "polars_rename"
-          mapping: { "old": "new" }
+        - action: polars_rename
+          mapping: { old: new }
     tier2:
-      steps:
-        - action: "polars_group_by"
-          # Aggregations go here
+      grouped:
+        ui_label: "Grouped"
+        from: test_dataset
+        steps:
+          - action: polars_group_by
+            by: [new]
+            maintain_order: true
+            named_aggs:
+              n: "pl.len()"
 ```
 
 ## Test Runners
