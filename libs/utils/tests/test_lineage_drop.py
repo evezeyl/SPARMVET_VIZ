@@ -523,9 +523,11 @@ def test_L029_the_walk_and_add_step_agree_on_every_place_of_every_fixture():
                 refused_with = str(error)
             # whether the gate raises is the thing compared (it may or may not), so no pytest.raises: the assert on the text is outside the except block
             gate_refuses = refused_with is not None
-            assert gate_refuses == (x.refusal is not None), (name, node, column, x.place, x.occurrences[0].name)
+            # the one rule (D-0782 b, D-0927): the gate refuses a key of a join (the walk's refusal) and a column that a later step or a plot reads (the walk's consequence of the reading)
+            walk_reads = {c.code for c in x.consequences if c.source == FROM_READING} & {PLOT_USES_COLUMN, STEP_NAMES_COLUMN}
+            assert gate_refuses == (x.refusal is not None or bool(walk_reads)), (name, node, column, x.place, x.occurrences[0].name)
             if gate_refuses:
-                assert "is read as a join key by" in refused_with, (name, x.place, refused_with)
+                assert "is read as a join key by" in refused_with or "A column that a later step or a plot reads cannot be dropped" in refused_with, (name, x.place, refused_with)
             compared += 1
     assert compared > 150
 
