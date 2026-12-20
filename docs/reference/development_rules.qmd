@@ -24,7 +24,7 @@ Some libraries also have an optional command-line report, `libs/{lib}/tests/{lib
 - **Enforcement:** Under no circumstances should a system path be hardcoded in a UI template YAML.
 
 ### Contact with developers (lead)
-- If something does not make sense, please report it on the project's [issues page](https://github.com/evezeyl/SPARMVET_VIZ/issues). How to contribute is described in [CONTRIBUTING.md](../../CONTRIBUTING.md).
+- If something does not make sense, please report it on the project's [issues page](https://github.com/evezeyl/SPARMVET_VIZ/issues). How to contribute is described in [CONTRIBUTING.md](https://github.com/evezeyl/SPARMVET_VIZ/blob/main/CONTRIBUTING.md).
 
 
 ### Separation of Concerns : "Clean Library" rules
