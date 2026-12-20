@@ -5,8 +5,8 @@ with the code of the element it sits in. Before this file the checker raised a P
 gate of the app turned that into one line that said nothing about the recipe. Each test below breaks one place and asserts the code AND that the
 check ends; the last test runs a seeded fuzz of shape corruptions of a shipped recipe.
 
-Mutation index (each seen failing): W1 the guard of `ingredients` is removed; W2 the guard of `join_steps` (right_ingredient); W3 the guard of
-`plot_content` (target and theme); W4 the guard of `sum_advices`; W5 the guard of `steps` (action in tier 2); W6 the guard of `check_engine_of`.
+Mutation index (each seen failing): W1 the guard of the ids in `from:` of a join is removed; W2 the guard of `join_steps` (right_ingredient); W3 the guard of
+`plot_content` (the `from:` and the theme); W4 the guard of `sum_advices`; W5 the guard of `steps` (action in tier 2); W6 the guard of `check_engine_of`.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_check_wrong_shapes.py -q
 """
@@ -60,9 +60,9 @@ def first_plot_path(raw):
 
 
 @pytest.mark.parametrize("shape", [[], {"a": 1}, [[1]], 7])
-def test_an_ingredient_whose_dataset_id_is_not_text_is_J04(raw, catalogs, shape):
+def test_a_table_of_the_from_of_a_join_that_is_not_text_is_J04(raw, catalogs, shape):
     """MUTATION W1."""
-    result = check(broken(raw, JOIN + ("ingredients", 0, "dataset_id"), shape), catalogs)
+    result = check(broken(raw, JOIN + ("from", 0), shape), catalogs)
     assert "J04" in result.codes()
     assert not result.ok
 
@@ -92,7 +92,8 @@ def test_a_step_whose_action_is_not_text_is_ST01_also_without_catalogs_and_in_ti
         result = check_recipe(broken(raw, schema, ["polars_filter"]), "build", catalogs=catalog)
         assert "ST01" in result.codes() and not result.ok
     mutated = copy.deepcopy(raw)
-    mutated["data_schemas"]["ResFinder"]["tier2"] = {"steps": [{"action": {"a": 1}}]}
+    first_named_t2 = next(iter(mutated["data_schemas"]["ResFinder"]["tier2"].values()))
+    first_named_t2["steps"] = [{"action": {"a": 1}}]
     assert "ST01" in check(mutated, catalogs).codes()
     result = check(broken(raw, JOIN_STEP + ("action",), ["polars_join"]), catalogs, True)
     assert "ST01" in result.codes()
@@ -105,11 +106,11 @@ def test_a_join_step_whose_how_is_not_text_ends_with_a_result_and_is_refused(raw
         assert not result.ok
 
 
-def test_a_plot_target_that_is_not_text_is_PS02(raw, catalogs):
-    """MUTATION W3."""
+def test_a_plot_from_that_is_not_text_is_F03(raw, catalogs):
+    """MUTATION W3. (PS02, the old `target_dataset`, is retired: a plot reads its `from:`, D-1425.)"""
     for shape in ([], ["ResFinder_with_metadata"], {"a": 1}, 7):
-        result = check(broken(raw, first_plot_path(raw) + ("target_dataset",), shape), catalogs)
-        assert "PS02" in result.codes() and not result.ok
+        result = check(broken(raw, first_plot_path(raw) + ("from",), shape), catalogs)
+        assert "F03" in result.codes() and not result.ok
 
 
 def test_a_theme_that_is_not_text_is_PS05(raw, catalogs):
@@ -138,18 +139,15 @@ def put_step(raw, place, step):
     elif place == "join_tier1":
         out["joins"]["ResFinder_with_metadata"]["tier1"]["steps"].insert(0, step)
     elif place == "tier2":
-        out["data_schemas"]["ResFinder"]["tier2"] = {"steps": [step]}
+        next(iter(out["data_schemas"]["ResFinder"]["tier2"].values()))["steps"].insert(0, step)      # the first named T2 of the table
     elif place == "metadata_tier1":
         out["metadata_schema"]["tier1"]["steps"].insert(0, step)
     else:
-        plot = out
-        for key in first_plot_path(out):
-            plot = plot[key]
-        plot.setdefault("tier3", {"steps": []})["steps"].insert(0, step)
+        next(iter(out["data_schemas"]["ResFinder"]["tier3"].values()))["steps"].insert(0, step)      # the first named T3 of the table (a plot holds no steps, D-1426)
     return out
 
 
-@pytest.mark.parametrize("place", ["table_tier1", "join_tier1", "tier2", "plot_tier3", "metadata_tier1"])
+@pytest.mark.parametrize("place", ["table_tier1", "join_tier1", "tier2", "tier3", "metadata_tier1"])
 @pytest.mark.parametrize("shape", NAME_SHAPES, ids=repr)
 @pytest.mark.parametrize("template", [CAST, CUM], ids=["cast", "cum_sum"])
 def test_a_cast_or_cumulative_sum_with_columns_that_are_not_text_is_refused(raw, catalogs, template, shape, place):
@@ -189,15 +187,15 @@ def test_the_values_of_a_filter_stay_a_list_of_any_kind(catalogs, value):
     assert not [p for p in problems if p.param == "value"], problems
 
 
-def test_a_plot_target_that_is_not_text_does_not_count_as_a_read_table(raw, catalogs):
-    """`plot_targets` (utils.recipe_tiers) kept the target as a set element."""
+def test_a_plot_from_that_is_not_text_does_not_count_as_a_read_table(raw, catalogs):
+    """`plot_table_of` (utils.recipe_tiers) gives no table for a `from:` that is not text."""
     from utils import recipe_tiers
     mutated = copy.deepcopy(raw)
     for group in mutated["analysis_groups"].values():
         for plot in group["plots"].values():
-            plot["target_dataset"] = ["ResFinder_with_metadata"]
-    assert recipe_tiers.plot_targets(mutated) == set()
-    assert "PS02" in check(mutated, catalogs).codes()
+            plot["from"] = ["ResFinder_with_metadata"]
+            assert recipe_tiers.plot_table_of(mutated, plot) is None
+    assert "F03" in check(mutated, catalogs).codes()
 
 
 def test_a_seeded_fuzz_of_300_shape_corruptions_never_raises(raw, catalogs):
