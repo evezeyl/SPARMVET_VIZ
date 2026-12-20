@@ -6,7 +6,7 @@ compares the first two (the third is a copy of the second, see the finding below
 tests of their own, because a difference between them is a finding, not an accident.
 
 Finding (2026-11-14, FILTER-UNIFY-1): `_apply_filter_rows` and the filter loop of `VizFactory.render` are two copies of
-the same code with the same silent behaviours (a missing column is skipped, a text value is coerced to the number of
+the same code with the same silent behaviours (a missing column was skipped, which the panel no longer does; a text value is coerced to the number of
 the column, a missing value is dropped with no choice). Whether they become `modif_filter` is a design decision.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_modif_filter_vs_home_filter.py -q
@@ -17,6 +17,7 @@ from polars.testing import assert_frame_equal
 
 import transformer.actions  # noqa: F401
 from app.modules.t3_audit_engine import _apply_filter_rows
+from utils.filter_values import FilterValueError
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 from utils.errors import TransformationError
 
@@ -54,10 +55,12 @@ def test_the_home_filter_gives_the_same_rows_as_modif_filter_with_na_remove(row)
     assert_frame_equal(home([row]), run({**row, "na": "remove"}))
 
 
-def test_home_skips_a_missing_column_but_modif_filter_fails():
-    """Difference by design: a filter built on one view may name a column another view lacks (issue #56)."""
+def test_home_and_modif_filter_both_refuse_a_missing_column():
+    """Since EXPLORATION-FILTER-MISSING-COLUMN (D-0050, ADR-104 point 1) the panel no longer skips a filter on a column the table lacks: both stop with a plain error
+    (the handlers remove such a filter with a notice before it gets here, `test_filter_missing_column.py`)."""
     row = {"column": "no_such", "op": "eq", "value": 1}
-    assert home([row]).height == FRAME.height
+    with pytest.raises(FilterValueError, match="no_such"):
+        home([row])
     with pytest.raises(TransformationError):
         run({**row, "na": "remove"})
 

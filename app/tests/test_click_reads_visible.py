@@ -1,4 +1,4 @@
-"""A click or a choice that cannot be read is told, not swallowed (VERIF-FIX-2, three of the four places of check 8 F4; the fourth, `inapplicable_filter_rows`, has no caller and waits for a decision;
+"""A click or a choice that cannot be read is told, not swallowed (VERIF-FIX-2, three of the four places of check 8 F4; the fourth, the skip of a filter on a missing column, was removed by EXPLORATION-FILTER-MISSING-COLUMN (`test_filter_missing_column.py`);
 D-0050 "No silent error that is the rule.").
 
 1. HOME: the "Reshuffle arrangement" click and the "Remove the pinned seed" click were read inside `try ... except Exception: return`.

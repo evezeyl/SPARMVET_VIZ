@@ -14,7 +14,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply
-# consumes: app/modules/t3_audit_engine.py (view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
+# consumes: app/modules/t3_audit_engine.py (stale_filter_rows, stale_filters_notice, rows_built_on, view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/design/spaces/HOME.md section 6
 # @end_deps
@@ -32,7 +32,7 @@ from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
     CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_widget_limits, range_line_text, ops_for_column,
     dialog_value, not_offered_line, between_ends, BetweenIncomplete, value_box_kind, value_choices, value_widget_for, dialog_rows_signature, dialog_schema_signature,
-    column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
+    column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, rows_built_on, stale_filter_rows, stale_filters_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
 )
 from app.modules.audit_view import AUDIT_ERRORS
 from utils.filter_values import UNIT_NS, FilterValueError, kind_of
@@ -219,6 +219,39 @@ def define_filter_audit_server(input, output, session, *,
             text = view_change_notice(previous, key, n_pending, n_applied)
             if text:
                 _notify(text, type="warning", duration=10)
+
+    # WHY (EXPLORATION-FILTER-MISSING-COLUMN, D-0050, ADR-104 point 1): the key of an Exploration view holds the recipe, the mode and the choice of table, not the
+    # columns or the data. New data (Data Import) or a recipe changed on disk can leave a filter on a table that no longer has its column, or has it with another type; the
+    # filter would then act on nothing while the badge still counted it. The effect follows the schema signal of the form (columns and types of the table shown, changed
+    # only when they really change, R3) and removes the staged and the applied rows that no longer fit, with ONE notice that names them (the same notifier and form as the
+    # change of view). New data with the same columns and types changes nothing. PROVISIONAL words. Exploration only: Audit mode keys the columns (cause 5 of the view key).
+    @reactive.Effect
+    def _drop_filters_on_missing_column():
+        if not bootloader.is_enabled("interactivity_enabled"):
+            return
+        _dialog_schema_signal.get()          # the dependency: runs when the columns or the types of the table shown change
+        if trial_alive is not None and trial_alive():
+            return                           # a step being tried keeps its condition; the trial itself says what it cannot do
+        with reactive.isolate():
+            if _in_audit():
+                return
+            lf, types, _disc = _dialog_table()
+            if lf is None or not types:
+                return                       # the table could not be read: the table's place says why; nothing is judged on a table that is not known
+            key = current_view_key()
+            gone = []
+            for rows in (_pending_filters, applied_filters):
+                held = list(rows.get())
+                stale = stale_filter_rows(rows_built_on(held, key), types)   # a row built on another view is the other effect's (the clearing)
+                if stale:
+                    drop = [row for row, _why in stale]
+                    kept = [row for row in held if not any(row is d for d in drop)]
+                    if len(kept) != len(held):                                # R3: write only a real change
+                        rows.set(kept)
+                    gone.extend(s for s in stale if not any(s[0] == g[0] for g in gone))
+            if gone:
+                _form_reset.set(_form_reset.get() + 1)
+                _notify(stale_filters_notice(gone), type="warning", duration=10)
 
     @output
     @render.ui

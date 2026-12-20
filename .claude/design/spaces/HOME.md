@@ -226,7 +226,7 @@ A filter can be made only on a column of the table viewed (D-0175, D-0196).
 
 One filter form, mounted once, in the left panel, in both modes (D-0893; built). In Exploration it makes exploration filters. In Audit mode the same form stages the condition of an audit step, which is tried in the step bar (section 11). Only the widgets are shared; the two uses behave differently.
 
-**The rows.** "+ Add" puts a row (column, operator, value) in the staged list; "Apply" (Exploration) makes the staged rows the applied list; a bin on a row removes it; "Reset" clears both. A staged row carries the key of the table it was built on (section 10).
+**The rows.** "+ Add" puts a row (column, operator, value) in the staged list; "Apply" (Exploration) makes the staged rows the applied list; a bin on a row removes it; "Reset" clears both. A staged row carries the key of the table it was built on (section 10). The key holds the recipe, the mode and the choice of table, not the columns: when the table behind the same view loses the column of a filter, or holds it with another type (new data, a recipe changed on disk), the staged and the applied filters that no longer fit are removed with one notice that names each filter and the reason (`_drop_filters_on_missing_column`; PROVISIONAL words); a filter whose value no longer exists stays (an empty table is a valid answer). The data preview never skips a filter: one that cannot run is told in the table's place (D-0050, ADR-104 point 1).
 
 **Operators by column type** (D-0061, D-0774, ADR-104 point 4; built). The list follows the column's type from the table schema; the value list comes from the whole column.
 
