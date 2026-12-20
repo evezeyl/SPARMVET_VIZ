@@ -66,6 +66,7 @@ from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row
 from test_lab.cleaning import ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem
 from test_lab.reading import Damage, HeaderItem, ShownStored, XlsWholeNumbers
 from utils import timestamps
+from utils.strict_yaml import load_no_shortcuts
 from utils import value_variants as vv
 
 RECORD_FIRST_LINE = "# NOT a data analysis recipe. Decisions of the TEST_LAB set check; read by TEST_LAB only."
@@ -393,7 +394,7 @@ def read_record(record) -> dict:
     if not text.startswith(RECORD_FIRST_LINE):
         raise AssistantError("This file is not a decision record of the TEST_LAB set check (its first line is not the record's).")
     try:
-        data = yaml.safe_load(text)
+        data = load_no_shortcuts(text)
     except yaml.YAMLError as exc:
         raise AssistantError(f"The decision record cannot be read: {exc}.") from exc
     if not isinstance(data, dict) or data.get("format") != RECORD_FORMAT:

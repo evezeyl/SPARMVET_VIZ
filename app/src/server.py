@@ -96,7 +96,8 @@ def server(input, output, session):
 
     def _new_orchestrator():
         return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-                                pipeline_data=bootloader.pipeline_data)
+                                pipeline_data=bootloader.pipeline_data, allowed_data_folders=bootloader.allowed_data_folders,
+                                import_offered=bootloader.is_enabled("data_ingestion_enabled"))
     orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
@@ -259,7 +260,7 @@ def server(input, output, session):
         from app.blueprint.screen import blueprint_server
         from app.blueprint.settings import BlueprintSettings
         from app.modules.name_budget import name_problem
-        blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
+        blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), data_folders=bootloader.allowed_data_folders, edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
                                                  name_check=name_problem, plot_engines=viz_factory, alerts=_blueprint_alert,
                                                  helper=HelperPanel.from_bootloader(bootloader)))      # the Claude helper's tab, None when the deployment does not offer it (BP-S20)
 

@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Mapping
 
 import yaml
+from utils.strict_yaml import load_no_shortcuts
 
 from app.modules import session_data
 from utils.table_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
@@ -93,7 +94,7 @@ class FlatCopy:
     @property
     def raw(self) -> dict:
         """The recipe dictionary of the copy (plain YAML: a flat copy has no `!include`)."""
-        return yaml.safe_load(self.text) or {}
+        return load_no_shortcuts(self.text) or {}
 
 
 def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:

@@ -45,6 +45,7 @@ from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
 from utils import timestamps
 from app.modules import session_register as sr
+from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
@@ -755,6 +756,7 @@ class SessionManager:
             raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
         replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
         steps = normalise_audit_steps(audit_steps or [])
+        refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
         ts = now_timestamp()
         _overrides = plot_overrides or {}
         audit = sr.current_audit(register)

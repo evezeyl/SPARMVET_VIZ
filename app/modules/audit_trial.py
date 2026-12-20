@@ -69,14 +69,14 @@ from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
+from app.modules.trial_guard import TRIAL_REASON
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
 
 # The folder (beside `audit_tables`, in the app folder) that holds the trials, one sub-folder per `PlaceTrial` (a token).
 TRIAL_FOLDER = FOLDERS["audit_trial"]
-# The reason a tried step carries inside the trial copy only (`add_step` refuses an empty one). Never written to a session or an export. PROVISIONAL words.
-TRIAL_REASON = "Trial: this step is being tried. It is not applied, not saved and not exported."
+# The reason a tried step carries inside the trial copy only (`add_step` refuses an empty one): one constant, in `trial_guard.py`, where the writers of a save, an export and the log refuse it.
 # The two tags of what a step reaches. PROVISIONAL words.
 TABLE_CHANGED = "table changed"
 NO_ROW_CHANGED = "no row changed"

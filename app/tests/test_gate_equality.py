@@ -49,6 +49,15 @@ def test_the_gate_says_what_it_said_before_the_move(golden):
     assert len(golden) >= 50
 
 
+def test_no_message_of_the_data_check_holds_the_absolute_root():
+    """A machine path in a message tells others the folder names of the user's computer: the data check names a data file the short way, from the project folder (D-1596).
+    Every recipe of the record, live: no sentence holds the absolute root of the project."""
+    made = baseline.build(ROOT)["recipes"]
+    text = json.dumps(made, ensure_ascii=False)
+    # the record writes the root as <ROOT> and a temporary place as <TMP>, so the test looks for those marks
+    assert "<ROOT>" not in text and str(ROOT) not in text and len(made) >= 50
+
+
 def test_the_record_holds_what_it_must(golden):
     """A record that only holds clean recipes would prove little: the faulty ones are refused in it, for the reason each was made for."""
     refused = {k for k, v in golden.items() if v["validate_home"]}

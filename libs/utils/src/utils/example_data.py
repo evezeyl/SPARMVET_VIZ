@@ -17,7 +17,7 @@ The file:
         comment: optional, where the file came from
 
 The path check (PA01, only the shape: not empty, no web address, D-1225) applies to every path listed here (D-1022: it moved to this file; a recipe that names a path is
-refused, S05, slice W5). There is no check that the file stays inside a project or a folder (D-1225). PROVISIONAL (Eve's additions of D-1225): `~` is the user's home folder; a
+refused, S05, slice W5). A file must lie in an allowed folder (D-1596, `utils.data_folders`: the project folder, the folders of the deployment's `locations`, the folder of the pipeline data file; the caller hands them in); one that does not is refused with a plain line (this replaces, in part, D-1225). PROVISIONAL (Eve's additions of D-1225): `~` is the user's home folder; a
 web address is refused for its table, the app does not download files.
 
 PROVISIONAL (the builder's, the owner has not seen them): the key `tables`, the per-table keys `path` and `comment`, every sentence below. A listed table the template does
@@ -25,7 +25,7 @@ not have, a path that fails its check, or a file that is not there is named and 
 
 # @deps
 # provides: constant:EXAMPLE_DATA_SUFFIX, function:example_data_file_of, function:is_example_data_file, class:ExampleEntry, class:ExampleData, function:read_example_data, function:example_data_text, function:rebased_text
-# consumes: libs/utils/src/utils/recipe_paths.py (shape_problems)
+# consumes: libs/utils/src/utils/recipe_paths.py (shape_problems), libs/utils/src/utils/data_folders.py (judge_data_path, refusal_line)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/pipeline_data.py (W6, the same kind of file), app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/move_data_paths.py, assets/scripts/check_recipe_ids.py, assets/scripts/gate_baseline.py (rebased_text)
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0967, D-0966)
 # @end_deps
@@ -39,7 +39,9 @@ from typing import Iterable, Optional, Union
 
 import yaml
 
+from utils.data_folders import default_data_folders, judge_data_path, refusal_line
 from utils.recipe_paths import shape_problems
+from utils.strict_yaml import load_no_shortcuts
 
 EXAMPLE_DATA_SUFFIX = ".data.yaml"      # D-1022: `<template id>.data.yaml`, next to the template
 
@@ -94,21 +96,24 @@ def _plain(value) -> str:
 
 
 def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Optional[Union[str, Path]] = None,
-                      what: str = "example-data file",
-                      none_offered: str = "no example data is offered") -> ExampleData:
+                      allowed: Optional[Iterable[Union[str, Path]]] = None, what: str = "example-data file",
+                      none_offered: str = "no example data is offered", import_offered: bool = False) -> ExampleData:
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
     does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder a relative path starts at (default: the folder of `file`,
-    that is the recipe's own folder, D-1148; a pipeline's file passes the project root); an absolute path and a `~` path ignore it (D-1225). Never raises for the content of the file: every problem is a
+    that is the recipe's own folder, D-1148; a pipeline's file passes the project root); an absolute path and a `~` path ignore it (D-1225).
+    `allowed`: the folders a listed data file may lie in, (D-1596; `utils.data_folders`; None: the project folder, that is the folder the app runs from): a file that ends outside them, after `..`
+    and links are followed, is refused with one plain line that names it. Only the caller widens this (the app builds the folders from the deployment); a list cannot. `import_offered`: this app has Data Import, so the refusal line may point to it (D-1596). Never raises for the content of the file: every problem is a
     plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
     D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)
+    allowed = default_data_folders() if allowed is None else tuple(allowed)
     base = file.parent if base is None else Path(base)
     wanted = list(tables) if tables is not None else None
     if not file.is_file():
         return ExampleData(recipe_id, file, False, unlisted=tuple(wanted or ()))
     name = file.name
     try:
-        raw = yaml.safe_load(file.read_text(encoding="utf-8"))
+        raw = load_no_shortcuts(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
                            problems=(f"The {what} {name} cannot be read ({type(exc).__name__}: {exc}); {none_offered}.",))
@@ -145,14 +150,21 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
             path = base / path
         real = os.path.realpath(path)
         here = os.path.realpath(os.getcwd())
+        if not judge_data_path(real, allowed):
+            # D-1596: the line names the path as the user wrote it (and where it really ends when that differs)
+            shown = text if os.path.normpath(os.path.join(os.fspath(base), os.path.expanduser(text))) == real else f"{text} (which ends at {real})"
+            entries[table] = ExampleEntry(table, text, None, comment, refusal_line(shown, import_offered=import_offered))
+            continue
         if ".." in Path(text).parts or path.is_absolute():
             # a message names the file the short way the app has always named it: from the folder the app runs from when the file is inside it, else without the `..` steps
-            # (the lexical form only when it is the file that was checked: no link in between)
             if real == here or real.startswith(here + os.sep):
                 path = Path(os.path.relpath(real, here))
             elif ".." in Path(text).parts:
-                shorter = os.path.normpath(path)
-                path = Path(shorter) if os.path.realpath(shorter) == real else Path(real)
+                path = Path(os.path.normpath(path))
+        # the judged path is the opened path: the short form is kept only when no link lies on it (a link changed between the check and the read could not have an effect);
+        # otherwise the entry holds `real`. The user still sees `text` as written.
+        if os.path.realpath(path) != os.path.abspath(path):
+            path = Path(real)
         # the record of the origin of a copy: from the folder the app runs from (the project root) when the file lies inside it, else the full path
         from_project = os.path.relpath(real, here) if real == here or real.startswith(here + os.sep) else real
         if not path.is_file():
@@ -198,7 +210,7 @@ def with_table_added(text: str, table: str, path_text: str, comment: Optional[st
     """The text of an example-data file with one more table listed (W5: a BLUEPRINT branch of a table reads the same file as its base, D-0967). The entry is appended
     under `tables` and every line of the file is kept as written (its comments too); when the text cannot be appended to (`tables` is not the last key), it is written
     again in the standard form. Raises ValueError when the table is already listed or the text is not an example-data file."""
-    raw = yaml.safe_load(text) or {}
+    raw = load_no_shortcuts(text) or {}
     if not isinstance(raw, dict) or not isinstance(raw.get("tables"), dict) or not raw.get("recipe_id"):
         raise ValueError("this is not an example-data file (it needs recipe_id and tables)")
     if table in raw["tables"]:
@@ -208,7 +220,7 @@ def with_table_added(text: str, table: str, path_text: str, comment: Optional[st
         entry.append("    " + yaml.safe_dump({"comment": str(comment)}, sort_keys=False, width=10_000).rstrip())
     appended = text.rstrip("\n") + "\n" + "\n".join(entry) + "\n"
     try:
-        parsed = yaml.safe_load(appended) or {}
+        parsed = load_no_shortcuts(appended) or {}
     except yaml.YAMLError:
         parsed = {}
     if isinstance(parsed, dict) and list((parsed.get("tables") or {})) == [*raw["tables"], table] and {k: v for k, v in parsed.items() if k != "tables"} == {k: v for k, v in raw.items() if k != "tables"}:

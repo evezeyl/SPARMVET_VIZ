@@ -25,6 +25,7 @@ Usage:
 import argparse
 import os
 import yaml
+from utils.strict_yaml import dump_plain
 from pathlib import Path
 
 
@@ -173,7 +174,7 @@ def main():
             print(f"[DRY RUN] Would create: {dest}")
         else:
             with open(dest, "w", encoding="utf-8") as f:
-                yaml.dump(data_analysis_recipe_data, f, default_flow_style=False)
+                f.write(dump_plain(data_analysis_recipe_data, default_flow_style=False))
             print(f"[CREATED] {dest}")
         created += 1
 

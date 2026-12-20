@@ -23,6 +23,7 @@ import yaml
 
 from app.modules.app_root import app_folder
 from utils.id_completion import IdReport, report_lines
+from utils.strict_yaml import dump_plain
 from utils.id_log import AUTOMATIC, CHECKS, LogOutcome, build_entry, entry_text, log_path, read_log, write_entry
 
 
@@ -101,5 +102,5 @@ def export_log_text(user_data: Path, session_id: str, recipe_id: str, run: IdChe
                                                "the person who uses these results must read it (D-0582)."), "entries": log["entries"]}
     if note:
         out["note"] = note
-    return yaml.safe_dump(out, sort_keys=False, allow_unicode=True)
+    return dump_plain(out, sort_keys=False, allow_unicode=True)
 

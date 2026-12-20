@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import yaml
+from utils.strict_yaml import load_no_shortcuts
 from datetime import date
 
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
@@ -177,7 +178,7 @@ def coerce_param(widget: str, multi: bool, text: Any) -> Any:
                 return text.strip()
     if widget in ("list", "mapping", "any"):
         try:
-            return yaml.safe_load(text)
+            return load_no_shortcuts(text)
         except yaml.YAMLError:
             return text
     return text.strip() if widget in ("string", "expression", "color", "column_or_literal") else text
@@ -221,9 +222,9 @@ class ScreenModel:
     def __init__(self, session: DraftSession, settings: BlueprintSettings) -> None:
         self.session = session
         self.settings = settings
-        self.check = CheckService(name_check=settings.name_check)
+        self.check = CheckService(name_check=settings.name_check, data_folders=session.data_folders)
         self.preview_service = PreviewService(session, plot_engines=settings.plot_engines)
-        self.reader = DraftTableReader(session.recipe_file)
+        self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.catalogs = checker_catalogs()
         self._cache: Dict[str, tuple] = {}
 
@@ -754,7 +755,7 @@ class ScreenModel:
         """The text of the example-data file with `table_id` listed at `path_text` (the other entries and their comments kept)."""
         listing = self.session.example_data_file
         recipe_id = self.session.recipe_id
-        found = read_example_data(listing, recipe_id) if listing.is_file() else None
+        found = read_example_data(listing, recipe_id, allowed=tuple(self.session.data_folders)) if listing.is_file() else None
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}
         if found is not None:

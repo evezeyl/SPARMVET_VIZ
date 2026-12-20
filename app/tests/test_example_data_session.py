@@ -226,6 +226,8 @@ def _boot(world):
     boot = Bootloader.__new__(Bootloader)
     boot._recipe_scan_cache, boot._data_status_cache, boot._copy_gate_cache = {}, {}, {}
     boot.deployment_config = {}
+    boot.flags = {}
+    boot.allowed_data_folders = (world.recipes.parent,)      # D-1596: what the bootloader builds from the deployment
     boot._all_data_analysis_recipes = {DEMO: str(template)}
     boot.available_data_analysis_recipes = {DEMO: str(template)}
     boot.get_location = lambda key: template.parent

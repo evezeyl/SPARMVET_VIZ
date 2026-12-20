@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 import yaml
+from utils.strict_yaml import dump_plain
 
 from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
@@ -38,7 +39,7 @@ def write_tiny(folder: Path, recipe: dict | None = None, name: str | None = None
     recipe = recipe if recipe is not None else tiny_recipe()
     path = Path(folder) / (name or f"{recipe['id']}.yaml")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    path.write_text(dump_plain(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     if data_path is not None:
         example_data_file_of(path).write_text(example_data_text(str(recipe.get("id")), {"A": Path(os.path.relpath(ROOT / data_path, path.parent.resolve())).as_posix()}), encoding="utf-8")
     return path
