@@ -16,9 +16,9 @@ outside quotes); the single field "Type a value" of a group (applied to every me
 words that `words.py` marks PROVISIONAL.
 
 # @deps
-# provides: class:PrepareModel, class:FileEntry, class:TableEntry, class:ItemView, class:Button, class:BulkView, class:AutoCount, class:InsideLine, class:FileRefused, class:ReadFailed, constant:NO_ID
-# consumes: libs/test_lab/src/test_lab/reading.py, cleaning.py, assistant.py, libs/utils/src/utils/value_variants.py, app/testlab/words.py
-# consumed_by: app/testlab/screen.py, app/tests/test_testlab_model.py, app/tests/test_testlab_screen_browser.py
+# provides: class:PrepareModel, class:FileEntry, class:TableEntry, class:ItemView, class:Button, class:BulkView, class:AutoCount, class:InsideLine, class:FileRefused, class:StaleItem, class:NeedsConfirm, class:ReadFailed, function:merge_check, function:merge_problem, constant:LIBRARY_REFUSALS, constant:NO_ID
+# consumes: libs/test_lab/src/test_lab/reading.py, cleaning.py, assistant.py, libs/utils/src/utils/value_variants.py, libs/utils/src/utils/portable_names.py, app/testlab/words.py
+# consumed_by: app/testlab/screen.py, app/tests/test_testlab_model.py, app/tests/test_testlab_fixes.py, app/tests/test_testlab_screen_browser.py
 # doc: .claude/design/spaces/TEST_LAB.md (sections 4, 5, 6), D-1175, D-1179, D-1180, D-1181, D-1189, D-1192, D-1193
 # @end_deps
 """

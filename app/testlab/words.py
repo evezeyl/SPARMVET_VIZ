@@ -5,9 +5,9 @@ approved text covers (a header item, a kind of item the table has no row for, th
 functions, no Shiny, so that a test reads the words without a browser.
 
 # @deps
-# provides: function:encoding_proposal, function:encoding_fails, function:latin1_warning, function:automatic_line, function:refusal, function:written, function:write_line
+# provides: function:encoding_proposal, function:encoding_fails, function:latin1_warning, function:automatic_line, function:refusal, function:written, function:write_line, function:merge_problem, function:similar_not_looked, the sentences, labels and buttons of model.py and screen.py
 # consumes: standard library
-# consumed_by: app/testlab/model.py, app/testlab/screen.py, app/tests/test_testlab_words.py
+# consumed_by: app/testlab/model.py, app/testlab/screen.py, app/tests/test_testlab_words.py, app/tests/test_testlab_fixes.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 4.3), D-1289
 # @end_deps
 """
