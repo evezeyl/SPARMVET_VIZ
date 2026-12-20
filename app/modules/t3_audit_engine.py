@@ -266,6 +266,11 @@ def value_choices(lf, column: str) -> dict:
         texts = lf.select(pl.col(column).drop_nulls().unique().sort().cast(pl.String)).collect()[column].to_list()
         return {t: t for t in texts}
     values = lf.select(pl.col(column).drop_nulls().unique()).collect()[column].to_list()
+    if kind == "float" and is_decimal(column_types(lf).get(column)):
+        # A Decimal column: label and value are the exact value as text (every digit of the scale, never a float); the order is that of
+        # the numbers, not of the texts. The filter reads the text back exactly (`filter_condition`).
+        texts = [format(v, "f") for v in sorted(values)]
+        return {t: t for t in texts}
     if kind == "float":
         values = [float(v) for v in values if not (isinstance(v, float) and math.isnan(v))]
     if kind in ("int", "float", "bool", "date"):
