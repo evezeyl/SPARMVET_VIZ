@@ -265,6 +265,17 @@ Add computed columns after the join (columns of the right table are available af
 **All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {Multiresistant: Multi-resistant}`) to give a computed column its display name.
 :::
 
+A column may be the exponent of a power, alone or with a minus sign in front (the usual qPCR formula). Write the column as `pl.col('name')`, not inside a calculation. A row with no value in the column gives no value in the result. Cast a whole-number exponent column to decimal numbers (`Float64`) first: with whole numbers a very large result can wrap around to a wrong number with no error, and the recipe check says so when it knows the column holds whole numbers.
+
+```yaml
+        - action: polars_cast
+          columns: [dCt]
+          dtype: Float64
+        - action: polars_with_columns
+          named_exprs:
+            fold_change: "2 ** -pl.col('dCt')"
+```
+
 ### Writing a join in BLUEPRINT
 
 A join is a step like the others. Choose the table on the map, click **Branch from here**, choose **New join**, give the join an id and the tables it joins. The form of the join step then sets the key columns and how the tables are joined. If the two key columns have different types, the check says so; nothing is cast for you.

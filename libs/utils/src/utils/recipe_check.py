@@ -47,7 +47,7 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unse
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import formula_problems
+from utils.formula_check import exponent_columns, formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -63,6 +63,9 @@ JOIN_KEEPS_COLUMNS = join_keys.JOIN_KEEPS_COLUMNS
 # Steps whose `maintain_order` says whether the order of the rows is fixed (ST13).
 _ORDER_STEPS = frozenset({action_names.SORT, action_names.UNIQUE, action_names.GROUP_BY, action_names.JOIN})
 
+# The declared types that hold whole numbers (ST17).
+WHOLE_NUMBER_TYPES = frozenset({"Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64"})
+
 _SUM_OF_COLUMN = re.compile(r"pl\.col\(\s*['\"]([^'\"]+)['\"]\s*\)\.sum\(\)")
 
 PROFILES = ("run", "build", "gallery", "audit")
@@ -75,6 +78,22 @@ AU05_FIX = "remove it: the app writes audit steps and info.audit_of, in the sess
 _RECIPE_ID = portable_names.IdForm()
 RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (Latin letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
+
+
+def _formula_texts(step: dict, schema: dict) -> List[Tuple[str, List[str]]]:
+    """(parameter, its formula texts) of a step: a parameter whose schema says `widget: expression` (one text) or `value_widget: expression` (the values of a mapping, the items of a list)."""
+    found: List[Tuple[str, List[str]]] = []
+    for name, definition in schema.get("params", {}).items():
+        value = step.get(name)
+        if value is None:
+            continue
+        if definition.get("widget") == "expression" and isinstance(value, str):
+            found.append((name, [value]))
+        elif definition.get("value_widget") == "expression" and definition.get("widget") == "mapping" and isinstance(value, dict):
+            found.append((name, [v for v in value.values() if isinstance(v, str)]))
+        elif definition.get("value_widget") == "expression" and definition.get("widget") == "list" and isinstance(value, list):
+            found.append((name, [v for v in value if isinstance(v, str)]))
+    return found
 
 
 def _declared_dtype(field: Any) -> Optional[Any]:
@@ -559,6 +578,7 @@ class _Check:
         tiers = self.tiers(schema, path, "S06", "schema", table_id)
         if isinstance(fields_, dict):
             self.sum_advices(tiers, fields_)
+            self.exponent_advices(tiers, fields_)
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(tiers, [(table_id, fields_)], joins=False)
 
@@ -893,6 +913,56 @@ class _Check:
                 return False  # the columns after this step are not known from the declarations
         return True
 
+    def exponent_advices(self, tiers: "_Tiers", fields: dict) -> None:
+        """ST17 (advice, never blocks): a formula that uses a column as exponent (`2 ** -pl.col('dCt')`) where the column is KNOWN to hold whole numbers.
+
+        With whole numbers a very large result can wrap around to a wrong number with no error; with decimal numbers it becomes infinite (decided 2026-12-20, item 284.1).
+        The type is known only as in ST15: the declared type of a column of this schema's `input_fields`, along each chain of places, a `polars_cast` followed, and
+        `polars_with_columns` making its own columns unknown; any other step that may change the columns ends the walk. When the type is not known, nothing is said.
+        """
+        actions = (self.catalogs or {}).get("actions") or {}
+        declared = {name: definition.get("type") for name, definition in fields.items() if isinstance(definition, dict)}
+        for chain, first in tiers.chains():
+            types = dict(declared)
+            for position, (_place, steps_path, steps) in enumerate(chain):
+                if not self._exponent_segment(steps, steps_path, types, position >= first, actions):
+                    break
+
+    def _exponent_segment(self, steps: list, steps_path: str, types: Dict[str, Any], report: bool, actions: dict) -> bool:
+        """One place of a chain for ST17; False when the columns after a step are not known (the walk of the chain stops)."""
+        for index, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                return False
+            name = step.get("action")
+            where = f"{steps_path}[{index}]"
+            if name == action_names.CAST:
+                columns, dtype = step.get("columns"), step.get("dtype")
+                if not isinstance(columns, list) or not isinstance(dtype, str):
+                    return False
+                for column in columns:
+                    if not isinstance(column, str):
+                        return False
+                    types[column] = dtype
+                continue
+            schema = actions.get(name) if isinstance(name, str) else None
+            if isinstance(schema, dict):
+                for param, texts in _formula_texts(step, schema):
+                    for text in texts:
+                        for column in exponent_columns(text):
+                            if report and types.get(column) in WHOLE_NUMBER_TYPES:
+                                self.add("ST17", f"{where}.{param}",
+                                         f"the exponent column {column!r} is declared {types[column]} (whole numbers): a very large result can wrap around to a wrong number with no error, "
+                                         "where decimal numbers give infinite.",
+                                         f"Suggestion: write a polars_cast step to Float64 (decimal numbers) for {column!r} before this step.",
+                                         "A")
+            if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
+                for made in step["named_exprs"]:
+                    types.pop(made, None)   # the type of a column made here is not known
+                continue
+            if not isinstance(name, str) or name not in JOIN_KEEPS_COLUMNS:
+                return False  # the columns after this step are not known from the declarations
+        return True
+
     def tie_advices(self, segment: Tuple[str, str, list]) -> None:
         """ST14 (advice, never blocks): every top_k or bottom_k step of one place. The checker cannot know whether ties exist in the data."""
         _place, steps_path, steps = segment
@@ -1022,18 +1092,7 @@ class _Check:
         test `app/tests/test_checker_reads_every_formula_place.py` fails for an action that evaluates a formula in
         a parameter the schema does not mark (D-0030).
         """
-        for name, definition in schema.get("params", {}).items():
-            value = step.get(name)
-            if value is None:
-                continue
-            if definition.get("widget") == "expression" and isinstance(value, str):
-                values = [value]
-            elif definition.get("value_widget") == "expression" and definition.get("widget") == "mapping" and isinstance(value, dict):
-                values = [v for v in value.values() if isinstance(v, str)]
-            elif definition.get("value_widget") == "expression" and definition.get("widget") == "list" and isinstance(value, list):
-                values = [v for v in value if isinstance(v, str)]
-            else:
-                continue
+        for name, values in _formula_texts(step, schema):
             for text in values:
                 for message in formula_problems(text):
                     what, fix = split_fix(message)
