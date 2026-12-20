@@ -319,7 +319,7 @@ def test_a_file_written_again_with_the_same_text_builds_nothing_again(run):
 # ---------------------------------------------------------------------------------------------------------------------
 
 def test_the_run_hands_the_plan_of_the_original_and_not_of_the_copy_to_the_check_of_the_copy(run):
-    copy = run.copy(drop_node("T1:T", "group"))
+    copy = run.copy(node("T1:T", value="s5"))
     given = []
     real = audit_run.integrity_errors
 
