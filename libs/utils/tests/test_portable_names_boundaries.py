@@ -216,3 +216,29 @@ def test_slug_problem_accepts_and_refuses_per_kind():
 @pytest.mark.xfail(strict=True, reason="is_portable_char('') is True: the empty text is `in` the string '_-' (portable_names.py line 54); an empty text is not a character")
 def test_the_empty_text_is_not_a_portable_character():
     assert pn.is_portable_char("") is False
+
+
+def test_a_fifth_different_odd_character_is_not_listed():
+    """The sentence of `id_problem` shows at most four of the characters that are not portable (the id is shown whole beside them)."""
+    msg = pn.id_problem("a b.c@d#e!f")
+    assert "' ' (U+0020), '.' (U+002E), '@' (U+0040), '#' (U+0023); an id may hold" in msg
+    assert "U+0021" not in msg.split("; an id may hold")[0].split("not portable: ")[1]
+
+
+def test_fold_key_puts_the_lower_case_text_in_nfc_again():
+    """D-1286 (module docstring): ids that differ only in capitals or in the Unicode form are one id. Lower-casing a capital J with a combining caron
+    gives a j with the caron, which has a one-piece form: the key must be that one-piece letter, as for the id written as one piece."""
+    assert pn.fold_key("J\u030c") == "\u01f0"
+    assert pn.collision_groups(["J\u030c", "\u01f0"]) == [("J\u030c", "\u01f0")]
+
+
+def test_a_letter_of_a_script_whose_name_starts_with_l_is_not_a_latin_letter():
+    """Docstring of `is_portable_letter`: Latin letters only. Lao and Lisu letters are letters, and their Unicode names start with L, but not with LATIN."""
+    assert not pn.is_portable_letter("\u0e81") and not pn.is_portable_letter("\ua4d0")
+    assert pn.id_problem("a\u0e81") is not None
+
+
+def test_a_symbol_with_latin_in_its_name_is_not_a_letter():
+    """Docstring of `is_portable_letter`: a symbol is not a letter. The Latin cross has LATIN in its Unicode name and is not a letter."""
+    assert not pn.is_portable_letter("\u271d")
+    assert pn.id_problem("a\u271d") is not None

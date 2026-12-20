@@ -148,3 +148,15 @@ def test_not_imported_sentence_singular_plural_and_empty():
     assert fs.not_imported_sentence([]) == ""
     assert fs.not_imported_sentence(["a"]) == "1 column of the file is not imported: a."
     assert fs.not_imported_sentence(["a", "b"]) == "2 columns of the file are not imported: a, b."
+
+
+def test_the_count_in_the_numbers_and_word_sentence_leaves_out_missing_values():
+    """Docstring of the module, rule 5 and 'missing values do not vote': the count is of the voting values only."""
+    got = fs.suggest_type(text("1", "NaN", None, "", "NA"), ["NA"])
+    assert got == fs.TypeSuggestion("String", "1 of 2 values are not plain numbers (for example 'NaN'), so the column is text")
+
+
+def test_a_column_of_words_only_is_text_with_no_reason():
+    """Docstring rule 5: the reason that names a value is given only when the column holds plain numbers AND something else."""
+    assert fs.suggest_type(text("a", "b")) == fs.TypeSuggestion("String")
+    assert fs.suggest_type(text("NaN")) == fs.TypeSuggestion("String")
