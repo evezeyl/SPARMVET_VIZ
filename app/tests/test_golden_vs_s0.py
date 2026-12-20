@@ -91,7 +91,9 @@ def test_the_counts_of_the_named_places(found):
         for tier, _, _ in named_place_index(raw).values():
             eq[0] += tier == "tier2"
             eq[1] += tier == "tier3"
-    assert eq == [9, 6]
+    # per recipe 3 named T2 (hits_by_gene_count, one_row_per_sample, plasmid_counts) and 3 named T3 (hits_no_hit_labelled, multiresistant_per_country, multiresistant_per_source);
+    # every one is compared with its hand-written counterpart (app/tests/equality/reference_1_test_data_ST22_dummy.py PLACES, test_recipe_equals_hand_written.py)
+    assert eq == [9, 9]
 
 
 def test_the_s0b_file_now_is_the_frozen_one_with_the_new_names(old):
