@@ -235,7 +235,7 @@ Do NOT call `reactive.invalidate()` directly or attempt to re-trigger individual
 
 ## 14. VizFactory Continuous Scale — Custom Break Logic
 
-To add a data analysis recipe-level break parameter to `scale_x_continuous` / `scale_y_continuous`, use `_resolve_continuous_spec(spec)` in `libs/viz_factory/src/viz_factory/scales/core.py`.
+To add a data analysis recipe-level break parameter to `modif_scale_x_continuous` / `modif_scale_y_continuous` (the changed components; the exact `plotnine_` ones have no such parameter), use `_resolve_continuous_spec(spec)` in `libs/viz_factory/src/viz_factory/scales/core.py`.
 
 Current supported param: `breaks_integer: true` → integer-only axis ticks via `MaxNLocator`.
 
@@ -249,7 +249,7 @@ def _integer_breaks(lims):
 Data analysis recipe usage (must be under `params:`, not at the layer's top level):
 ```yaml
 layers:
-  - name: scale_x_continuous
+  - name: modif_scale_x_continuous
     params:
       breaks_integer: true
 ```
@@ -441,11 +441,11 @@ analysis_groups:
 
 ### Scale injection (VizFactory._apply_palette)
 
-| Palette source | Scale injected |
+| Palette source | plotnine scale injected (an object of plotnine, not a recipe component; `plot_config_cascade.md` 5.2) |
 |---|---|
 | Deployment palette registry hit | `scale_fill_manual` / `scale_color_manual` (hex list) |
-| Viridis family name | `scale_fill_viridis_d` / `scale_color_viridis_d` |
+| Viridis family name | `scale_fill_cmap_d` / `scale_color_cmap_d` for a discrete column, `scale_*_cmap` for a numeric one (`viz_factory.py:499-513`) |
 | Other matplotlib name | `scale_fill_brewer` / `scale_color_brewer` |
 | Unknown name | WARNING listing valid deployment palette names |
 
-Guards: only injects for aesthetics in mapping; never overwrites existing `scale_fill_*`/`scale_color_*` layers.
+Guards: only injects for aesthetics in mapping; never overwrites an existing fill or colour scale layer of the recipe (family `scale`).
