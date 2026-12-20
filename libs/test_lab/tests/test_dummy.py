@@ -1,5 +1,7 @@
 """Tests of the dummy data tool (D-1352 to D-1355): shared ids across files, values picked from the file, linked columns, the record, the command."""
+import dataclasses
 import random
+import re
 from pathlib import Path
 
 import pytest
@@ -921,3 +923,75 @@ def test_command_names_the_option_in_the_refusal_and_the_way_out_runs(tmp_path, 
     assert main(base + ["--ids", "10", "--lines", "f0.tsv", "14"]) == 0                  # the way out it names
     assert main(base + ["--ids", "6"]) == 0
     assert len((out / "f1_dummy.tsv").read_text().splitlines()) == 7                      # header and 6 lines: no repeats
+
+
+# ---- the plan on the screen uses the typed seed ----------------------------------
+
+def _two_files_with_shared_ids(lines_a=10):
+    a_ids = [f"a{i}" for i in range(8)] + [f"c{i}" for i in range(12)]
+    b_ids = [f"b{i}" for i in range(8)] + [f"c{i}" for i in range(12)]
+    mk = lambda name, ids, **kw: table(name, ["id", "v"], [(i, "x") for i in ids], id_column="id", **kw)
+    return [mk("a.tsv", a_ids, lines=lines_a), mk("b.tsv", b_ids)]
+
+
+def _outcome(fn):
+    try:
+        return "ok", fn()
+    except DummyRefused as exc:
+        return "refused", str(exc)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_plan_with_the_typed_seed_refuses_like_generate(seed):
+    """The refusal of Generate is shown by the plan before Generate, with the same text."""
+    tables = _two_files_with_shared_ids()
+    kind_p, p = _outcome(lambda: plan(tables, seed=seed))
+    kind_g, g = _outcome(lambda: make_dummy(tables, seed))
+    assert kind_p == kind_g == "refused" and p == g
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_plan_with_the_typed_seed_is_the_plan_of_the_accepted_run(seed):
+    tables = _two_files_with_shared_ids(lines_a=None)
+    r = make_dummy(tables, seed)
+    p = plan(tables, seed=seed)
+    assert p == r.plan
+    assert all("up to" not in n for n in p.notes)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_ask_for_n_lines_followed_once_is_accepted_or_the_message_says_it_can_change(seed):
+    """The number in the refusal is one that is accepted; when none is (the ids of the run are picked again when the lines change), the message says the number can change."""
+    tables = _two_files_with_shared_ids()
+    with pytest.raises(DummyRefused) as exc:
+        make_dummy(tables, seed)
+    text = str(exc.value)
+    n = int(re.search(r"Ask for (\d+) lines", text).group(1))
+    followed = [dataclasses.replace(tables[0], lines=n), tables[1]]
+    kind, _ = _outcome(lambda: make_dummy(followed, seed))
+    assert kind == "ok" or "can change" in text
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_ask_for_n_lines_followed_once_is_accepted_when_the_files_share_most_ids(seed):
+    """16 of 20 ids in common: following the message ONCE reaches an accepted run."""
+    mk = lambda name, ids, **kw: table(name, ["id", "v"], [(i, "x") for i in ids], id_column="id", **kw)
+    a = [f"a{i}" for i in range(4)] + [f"c{i}" for i in range(16)]
+    b = [f"b{i}" for i in range(4)] + [f"c{i}" for i in range(16)]
+    tables = [mk("a.tsv", a, lines=10), mk("b.tsv", b)]
+    kind, text = _outcome(lambda: make_dummy(tables, seed))
+    if kind == "ok":
+        return
+    n = int(re.search(r"Ask for (\d+) lines", text).group(1))
+    assert _outcome(lambda: make_dummy([dataclasses.replace(tables[0], lines=n), tables[1]], seed))[0] == "ok"
+
+
+def test_parse_seed():
+    assert dummy.parse_seed(" 7 ") == 7 and dummy.parse_seed("-3") == -3
+    assert dummy.parse_seed("") is None and dummy.parse_seed(None) is None
+    assert dummy.parse_seed("x1") is None and dummy.parse_seed("1.5") is None and dummy.parse_seed("-") is None
+
+
+def test_wrong_seed_text_gives_the_plan_without_a_seed():
+    tables = _two_files_with_shared_ids(lines_a=None)
+    assert plan(tables, seed=dummy.parse_seed("abc")) == plan(tables)

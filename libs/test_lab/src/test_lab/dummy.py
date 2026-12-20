@@ -303,7 +303,25 @@ class _Run:
     exact: bool
 
 
-def _resolve(tables: Sequence[TableIn], n_ids: Optional[int], seed: Optional[int]) -> tuple[_Run, random.Random]:
+def parse_seed(text) -> Optional[int]:
+    """The seed typed on the screen as a whole number, or None when the text is empty or not a whole number (the plan is then drawn without a seed; Generate says what is wrong)."""
+    s = (text or "").strip()
+    return int(s) if s.lstrip("-").isdigit() else None
+
+
+def _accepted_lines(tables: Sequence[TableIn], t: TableIn, start: int, n_ids: Optional[int], seed: Optional[int]) -> Optional[int]:
+    """The first number of lines for `t`, from `start` downwards, with which the whole run is accepted (the subset changes with the lines asked, so the number in a refusal can change). None when there is none."""
+    for cand in range(start, 0, -1):
+        changed = [dataclasses.replace(x, lines=cand) if x is t else x for x in tables]
+        try:
+            _resolve(changed, n_ids, seed, suggest=False)
+        except DummyRefused:
+            continue
+        return cand
+    return None
+
+
+def _resolve(tables: Sequence[TableIn], n_ids: Optional[int], seed: Optional[int], suggest: bool = True) -> tuple[_Run, random.Random]:
     """The one place that sizes the id subset, picks it (with `seed`; the generator is returned in its state after the pick) and gives every file its lines.
 
     A file with one line per id gets as many lines as it has ids of the subset plus its lines with an empty id (no new repeat, D-1353); a number of lines asked for it
@@ -338,8 +356,17 @@ def _resolve(tables: Sequence[TableIn], n_ids: Optional[int], seed: Optional[int
             e = L.empty_in
             if t.lines is not None and t.lines != 0 and t.n_out > hi + e:
                 want = f"{hi + e}" if lo == hi else f"{lo + e} to {hi + e}"
+                tail = f"Ask for {want} lines for this file, or do not ask a number of lines for it."
+                if suggest and n_ids is None:
+                    found = _accepted_lines(tables, t, hi + e, n_ids, seed)
+                    if found is not None:
+                        tail = (f"Ask for {found} lines for this file (the ids of the run are picked again when the lines change; with {found} the run is accepted), "
+                                "or do not ask a number of lines for it.") if str(found) != want else f"Ask for {want} lines for this file, or do not ask a number of lines for it."
+                    else:
+                        tail = (f"Ask for {want} lines for this file, or do not ask a number of lines for it. The ids of the run are picked again when the lines change, "
+                                "so this number can change; the sure ways are no number of lines for this file, or a number of ids (--ids).")
                 raise DummyRefused(f"{t.name}: {t.n_out} lines were asked, but the ids of the run that are in this file are each on one line there, so it gets {want} lines "
-                                   f"(no new repeats). Ask for {want} lines for this file, or do not ask a number of lines for it.")
+                                   f"(no new repeats). " + tail)
             out[t.name] = dataclasses.replace(L, n_out=hi + e) if t.lines != 0 else L
         else:
             out[t.name] = L
