@@ -46,3 +46,10 @@ HANDOFF (mandatory): write <main checkout>/tmpAI/cline/HANDOFF_<task>.md with: (
 
 LAST CHAT MESSAGE to Eve: at most five plain lines: finished or not; the branch name; what she tells the coordinator (the task name and the branch).
 ---- to here ----
+
+## Credits
+
+Cline runs on promotional API credits: there is no automatic reload and no billing, and a run simply stops when the credits are used.
+Credits that are about to expire are used first.
+When Eve sets a stopping point, the coordinator starts no new task after it, so that the remaining credits are kept for later needs.
+Only Eve starts the use of Cline again.

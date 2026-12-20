@@ -55,6 +55,7 @@ book:
       - reference/ui_style_guide.qmd # CSS panel map, element selectors, style constraints
       - troubleshooting/index.qmd # Startup error catalog — one entry per DeploymentError slug (ADR-078)
       - deployment/deployment_guide.qmd # Deployment guide — deployment file, location keys, connector setup (ADR-048, ADR-074)
+      - deployment/security.qmd # Security: the two layers (inside the app; where it runs), what the operator decides (ADR-071)
       - deployment/portable_release.qmd # Testers: the portable demo (zip or uv), 3 steps, where the files are, update
       - deployment/dependencies.qmd # Register of every dependency (Python and not Python): purpose, version, pin, how each build provides it
       - deployment/container.qmd # Testers: the container image (Podman, Docker, Apptainer; Linux, macOS, Windows), what the app writes

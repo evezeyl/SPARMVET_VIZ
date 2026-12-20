@@ -235,8 +235,15 @@ def _later_line_records(entries, number, later, verb, *cited):
 
 
 # 6df6ce51 set the status of D-1386 to a value outside the four allowed; fixed in 94e8d4a9; skipped so that the walk
-# compares 94e8d4a9 with 6df6ce51~1. The set holds exactly this one commit (test_the_skipped_commits_are_only_the_known_bad_one).
-KNOWN_BAD_COMMITS = frozenset({"6df6ce51e474d790f1f2ceb0b91cb6840592cab3"})
+# compares 94e8d4a9 with 6df6ce51~1. Also (2026-12-20): df35bdbd7 added D-1624 and 1104656f4 added D-1625 with "taken by" `-` and
+# status OPEN, which the format refuses; the lines are corrected (NOT STATED, NOT-STATED) in the repair commit, history is not rewritten.
+# The set holds exactly these three commits (test_the_skipped_commits_are_only_the_known_bad_ones).
+KNOWN_BAD_COMMITS = frozenset({"6df6ce51e474d790f1f2ceb0b91cb6840592cab3",
+                               "df35bdbd752dfc5a52ebcbe88cdb9eb92b786230",
+                               "1104656f4f32750f5fc42a806cabb38bcafd443d",
+                               # merge commit of task/combined-11: its ledger holds the same refused D-1624 as df35bdbd7
+                               # (differs from the repaired version only in D-1624 and the count line, checked 2026-12-20)
+                               "89939f6a299e6996c01c1413aecd2e2f56982cfa"})
 
 
 def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
@@ -309,8 +316,11 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
         check_statuses(new_path)
 
 
-def test_the_skipped_commits_are_only_the_known_bad_one():
-    assert KNOWN_BAD_COMMITS == {"6df6ce51e474d790f1f2ceb0b91cb6840592cab3"}
+def test_the_skipped_commits_are_only_the_known_bad_ones():
+    assert KNOWN_BAD_COMMITS == {"6df6ce51e474d790f1f2ceb0b91cb6840592cab3",
+                                 "df35bdbd752dfc5a52ebcbe88cdb9eb92b786230",
+                                 "1104656f4f32750f5fc42a806cabb38bcafd443d",
+                                 "89939f6a299e6996c01c1413aecd2e2f56982cfa"}
 
 
 def test_every_version_of_the_ledger_in_git_follows_the_one_before_it(tmp_path):

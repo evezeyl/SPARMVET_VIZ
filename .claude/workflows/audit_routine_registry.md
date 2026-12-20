@@ -17,21 +17,21 @@
 
 | Routine | Frequency | Schedule | Status | Last Run | Next Run | Routine ID | Owner |
 |---------|-----------|----------|--------|----------|----------|---|---|
-| @deps block verification | Weekly | Sundays 23:00 | `[x] Active` | 2026-05-09 ✅ | 2026-05-11 | — | Local (systemd) |
-| ADR-011 cross-lib violation scan | Weekly | Sundays 23:00 | `[x] Active` | 2026-05-09 ✅ | 2026-05-11 | — | Local (systemd) |
-| Recipe check over every recipe (`check_recipe`, validate, data check, set check; replaces the assembler audit, issue #81) | Weekly | Wednesdays 22:00 | `[x] Active` | not run yet (the first run is the one of 2026-12-11 on `task/issue81`: PASS, 2 expected refusals) | next Wednesday | — | Local (systemd, paused) |
-| Task-to-code drift check | Weekly | Fridays 20:00 | `[x] Active` | 2026-05-09 ✅ | 2026-05-16 | — | Local (systemd) |
-| App features file consistency | On-demand | Manual trigger | `[x] Active` | 2026-05-09 ✅ | — | — | Local (manual) |
-| Phase ordering audit | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
-| Changelog completeness audit | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
-| Template flag completeness | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
-| CSS design token compliance | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
-| Hardcoded config/path violations | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
-| Documentation & README sync | On-demand | Manual trigger (or monthly) | `[ ] Planned` | — | — | — | Local (manual) |
+| @deps block verification | Weekly | Sundays 23:00 | `[x] Active` | 2026-12-19 ✅ PASS (18 files) | 2026-05-11 | — | Local (systemd) |
+| ADR-011 cross-lib violation scan | Weekly | Sundays 23:00 | `[x] Active` | 2026-12-19 ✅ PASS | 2026-05-11 | — | Local (systemd) |
+| Recipe check over every recipe (`check_recipe`, validate, data check, set check; replaces the assembler audit, issue #81) | Weekly | Wednesdays 22:00 | `[x] Active` | 2026-12-19 ✅ PASS (16 s) | next Wednesday | — | Local (systemd, paused) |
+| Task-to-code drift check | Weekly | Fridays 20:00 | `[x] Active` | 2026-12-19 ❌ FAIL: 10 stale paths in open tasks (triage) | 2026-05-16 | — | Local (systemd) |
+| App features file consistency | On-demand | Manual trigger | `[x] Active` | 2026-12-19 ✅ PASS (8 files, strict) | — | — | Local (manual) |
+| Phase ordering audit | Weekly | Thursdays 21:00 | `[x] Active` | 2026-12-19 ✅ PASS but empty: 0 phase headers (plan cleaned 2026-11-13) | 2026-11-19 | — | Local (systemd) |
+| Changelog completeness audit | Weekly | Thursdays 21:00 | `[x] Active` | 2026-12-19 ✅ PASS but empty: 0 completed phases found | 2026-11-19 | — | Local (systemd) |
+| Template flag completeness | Weekly | Thursdays 21:00 | `[x] Active` | 2026-12-19 ✅ PASS (8 templates) | 2026-11-19 | — | Local (systemd) |
+| CSS design token compliance | Weekly | Thursdays 21:00 | `[x] Active` | 2026-12-19 ❌ FAIL: 8 off-scale values in theme.css (triage) | 2026-11-19 | — | Local (systemd) |
+| Hardcoded config/path violations | Weekly | Thursdays 21:00 | `[x] Active` | 2026-12-19 ✅ PASS | 2026-11-19 | — | Local (systemd) |
+| Documentation & README sync | On-demand | Manual trigger (or monthly) | `[ ] Planned` | 2026-12-19 ❌ FAIL: 11 findings (2 broken documents links, 9 doc paths; run twice, same count) | — | — | Local (manual) |
 | Library test coverage | On-demand | Manual trigger (or pre-release) | `[x] Active` | 2026-05-09 ❌ | LIB-TESTS-BLUEPRINT-1, LIB-TESTS-VIZ-TIMEOUT-1 | 2026-05-09 | Local (manual) |
-| Package dependency health | On-demand | Manual trigger (or monthly) | `[x] Active` | 2026-05-09 ⚠️ | plotnine PATCH upgrade pending | 2026-05-09 | Local (manual) |
-| Parity mandate coverage | On-demand | Manual trigger (or after lib update) | `[x] Active` | 2026-05-09 ✅ | Fixed 2 stale → exclusions | 2026-05-09 | Local (manual) |
-| Palette registry validity | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
+| Package dependency health | On-demand | Manual trigger (or monthly) | `[x] Active` | 2026-12-19 ❌ FAIL: `pip check` cannot run, the venv has no pip | plotnine PATCH upgrade pending | 2026-05-09 | Local (manual) |
+| Parity mandate coverage | On-demand | Manual trigger (or after lib update) | `[x] Active` | 2026-12-19 ❌ the script reads 3 of 68 transformer actions (not the polars_, modif_ and step_ names): its PASS is not valid | Fixed 2 stale → exclusions | 2026-05-09 | Local (manual) |
+| Palette registry validity | Weekly | Thursdays 21:00 | `[x] Active` | 2026-12-19 ✅ PASS | 2026-11-19 | — | Local (systemd) |
 | **Semantic doc sync** (Agent §17) | On-demand | Manual trigger | `[x] Active` | 2026-05-21 ⚠️ — 4 STALE (generate_branch_plan sig, group_plot_manager returns, get_registered_tools return, Blueprint panel table). 3 fixed this session; DOC-BLUEPRINT-PANELS-1 deferred. | — | — | Agent (on-demand) |
 | **ADR behavioral compliance** (Agent §18) | On-demand | Manual trigger | `[x] Active` | 2026-11-06 ❌ then fixed the same day: ADR-045 render write in wrangle_studio.py (ADR-045-PLOTERR-1, guarded now by app/tests/test_render_purity.py); server.py 287 lines (ADR-045-SERVER-SIZE-1, dead code removed, 237 lines). ADR-053, ADR-011, ADR-071 PASS. | — | — | Agent (on-demand) |
 | **Three-source app features consistency** (Agent §19) | On-demand | Manual trigger | `[x] Active` | 2026-05-21 ✅ — all 8 app features files PASS runtime. 4 doc-gap warnings (wrangle_studio_enabled already in matrix; audit script updated for data_analysis_recipe_edit_enabled + blueprint_agent_enabled). | — | — | Agent (on-demand) |

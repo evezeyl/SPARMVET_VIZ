@@ -285,6 +285,7 @@ The app will validate the deployment at startup and log errors if required field
 - The deployment file may be version-controlled (it contains no secrets when correctly configured).
 - `user_data` (Location 4) contains user-generated artifacts. Ensure this directory is writable by the app process and accessible only to authorized users if running in a multi-user environment.
 - For IRIDA, the `local_cache` directory holds downloaded patient/sample data. Apply the same access controls as your IRIDA project.
+- For what the app protects itself and what the operator must protect (who may add recipes, the folders, the options), read [Security: the two layers](security.qmd).
 
 ---
 

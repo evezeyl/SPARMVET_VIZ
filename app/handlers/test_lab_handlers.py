@@ -680,7 +680,7 @@ def define_server(
         if error or not tables:
             return None, error
         try:
-            return dummy.plan(tables), None
+            return dummy.plan(tables, seed=dummy.parse_seed(input.tl_dummy_seed())), None
         except dummy.DummyRefused as exc:
             return None, str(exc)
 
@@ -717,8 +717,8 @@ def define_server(
         tables, error = _dummy_tables()
         if error or not tables:
             return {"error": error or "Upload the files first."}
-        seed_text = (input.tl_dummy_seed() or "").strip()
-        if not seed_text.lstrip("-").isdigit():
+        seed = dummy.parse_seed(input.tl_dummy_seed())
+        if seed is None:
             return {"error": "The seed must be a whole number."}
         try:
             known, ids_from = None, None
@@ -726,11 +726,11 @@ def define_server(
             if ids_file:
                 known, sha = dummy.read_id_map(Path(ids_file[0]["datapath"]))
                 ids_from = {"name": ids_file[0]["name"], "sha256": sha}
-            result = dummy.make_dummy(tables, int(seed_text), id_prefix=(input.tl_dummy_prefix() or dummy.DEFAULT_PREFIX), id_map=known)
+            result = dummy.make_dummy(tables, seed, id_prefix=(input.tl_dummy_prefix() or dummy.DEFAULT_PREFIX), id_map=known)
             files = dummy.output_files(result, tables, keep_id_map=bool(input.tl_dummy_keep_map()), ids_from=ids_from)
         except (dummy.DummyRefused, OSError) as exc:
             return {"error": str(exc)}
-        return {"files": files, "zip": dummy.zip_bytes(files), "seed": int(seed_text), "result": result}
+        return {"files": files, "zip": dummy.zip_bytes(files), "seed": seed, "result": result}
 
     @output
     @render.ui

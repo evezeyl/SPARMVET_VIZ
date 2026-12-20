@@ -258,13 +258,15 @@ The filter builder in the left sidebar adapts its widgets to the column type:
 
 | Op       | Symbol | Widget                | Polars semantics                       |
 |----------|--------|-----------------------|----------------------------------------|
-| `eq`     | `=`    | numeric input         | `col == value`                         |
-| `ne`     | `≠`    | numeric input         | `col != value`                         |
-| `gt`     | `>`    | numeric input         | `col > value`                          |
-| `ge`     | `≥`    | numeric input         | `col >= value`                         |
-| `lt`     | `<`    | numeric input         | `col < value`                          |
-| `le`     | `≤`    | numeric input         | `col <= value`                         |
-| `between`| `↔`    | two numeric inputs (min, max) + inclusivity radio | `col.is_between(lo, hi, closed=...)` |
+| `eq`     | `=`    | number box (`Decimal`: text box) | `col == value`                         |
+| `ne`     | `≠`    | number box (`Decimal`: text box) | `col != value`                         |
+| `gt`     | `>`    | number box (`Decimal`: text box) | `col > value`                          |
+| `ge`     | `≥`    | number box (`Decimal`: text box) | `col >= value`                         |
+| `lt`     | `<`    | number box (`Decimal`: text box) | `col < value`                          |
+| `le`     | `≤`    | number box (`Decimal`: text box) | `col <= value`                         |
+| `between`| `↔`    | two number boxes (`Decimal`: two text boxes) (min, max) + inclusivity radio | `col.is_between(lo, hi, closed=...)` |
+
+A **`Decimal`** column is typed as text, not in a number box, so that every digit you type reaches the filter: the text is read exactly and text that is no number is refused. For `in` and `not_in` the list shows each value of the column as written in the column (every digit of its scale), in the order of the numbers.
 
 The **`between`** operator says which ends of the range are included, with four choices:
 

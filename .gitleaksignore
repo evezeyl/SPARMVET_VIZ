@@ -1,0 +1,5 @@
+# False alarms: names of table keys in code, no secret (checked 2026-12-20).
+950c5bff4adb7f940c8bc2bce6920000c5bfb956:app/tests/test_place_keys.py:generic-api-key:90
+4f7adbb9b3a97bcd6f0be8427d17d408a985b3e3:app/shared/build.py:generic-api-key:218
+4f7adbb9b3a97bcd6f0be8427d17d408a985b3e3:app/shared/build.py:generic-api-key:219
+4f7adbb9b3a97bcd6f0be8427d17d408a985b3e3:app/shared/build.py:generic-api-key:220
