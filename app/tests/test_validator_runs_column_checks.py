@@ -67,8 +67,8 @@ def test_a_recipe_checked_without_the_columns_is_not_accepted(monkeypatch, tmp_p
 
 
 @pytest.mark.parametrize("name, change, code", [
-    ("an ingredient that is no table", lambda r: r["joins"]["AB"]["ingredients"].append({"dataset_id": "NOPE"}), "J04"),
-    ("a plot that reads no table", lambda r: r["analysis_groups"]["main"]["plots"]["p"].update(target_dataset="NOPE"), "PS02"),
+    ("a table of a from: that is no table", lambda r: r["joins"]["AB"]["from"].append("NOPE"), "F03"),
+    ("a plot that reads no table", lambda r: r["analysis_groups"]["main"]["plots"]["p"].update({"from": "NOPE"}), "F03"),
     ("a join step that names a table the join does not list",
      lambda r: r["joins"]["AB"]["tier1"]["steps"].append({**JOIN_STEP, "right_ingredient": "ZZ"}), "J05"),
 ])
