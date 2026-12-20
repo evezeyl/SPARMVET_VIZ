@@ -11,7 +11,7 @@ All pin a promise (the module text and the docstrings of `opening_signature`, `r
 - for every shipped recipe the tables the opening stores equal the tables of a fresh build in another folder by another orchestrator (no golden file).
 
 Mutation index (each seen failing, see the handoff): OP1 `collections_of` leaves out a table that holds a named place; OP2 the signature leaves the recipe hash out; OP3 the signature leaves the data hash
-out; OP4 the progress is not called for an item that failed; OP6 the sweep does not run; OP7 the sweep names a planned named T3; OP7b the sweep names every named T3; OP8 the notice of a change while a
+out; OP4 the progress is not called for an item that failed; OP5 a build reads every source of the recipe for every table; OP6 the sweep does not run; OP7 the sweep names a planned named T3; OP7b the sweep names every named T3; OP8 the notice of a change while a
 table is built is dropped; OP9 the check before the store of a named T3 reads every file of the recipe (not the files of its table); OP10 the plan has no named T2.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_opening_promises.py -q
