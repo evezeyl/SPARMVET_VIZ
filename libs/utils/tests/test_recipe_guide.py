@@ -186,3 +186,46 @@ def test_reading_and_checking_write_nothing(tmp_path):
     guide = rg.read_guide(rg.find_guide(recipe))
     rg.form_notices(guide.text), rg.version_notice(rg.guide_version(guide.text), "1")
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+# -- a guide is text from somebody else: no line of it may take long to read (RECIPE-GUIDE-FIXES M1) -----------------------------------------------------------------------------------------
+# Each case runs in its own process with a time limit, so that a pattern that takes minutes ends as a failed test, never as a hung run. The limit is generous (a loaded machine must give no false red);
+# the time before the fix was 27 s for 2000 blanks on one heading line, and the same line at 1 MB did not end.
+_HOSTILE = {
+    "blanks after a heading": 'text = "# a" + " " * 990_000 + "x\\n"',
+    "many blanks on many lines": 'text = ("# a" + " " * 40 + "x\\n") * 20_000',
+    "a quarter of a million headings": 'text = "# a\\n" * 250_000',
+    "headings with text, one title": 'text = "# a\\nxxxx\\n" * 110_000',
+    "headings, all different": 'text = "".join(f"# h{i}\\n" for i in range(110_000))',
+    "six levels, nested": 'text = "# a\\n## b\\n### c\\n#### d\\n##### e\\n###### f\\ntext\\n" * 22_000',
+    "only hashes": 'text = "#" * 1_000_000',
+    "hash, blank, hash": 'text = "# " * 500_000',
+    "fence lines": 'text = "```\\n" * 250_000',
+    "backticks": 'text = "`" * 1_000_000',
+    "the version line with blanks": 'text = "Written for recipe version" + " " * 990_000 + "x"',
+    "blanks, then more lines": 'text = (" " * 999 + "x\\n") * 1000',
+}
+
+
+@pytest.mark.parametrize("name", sorted(_HOSTILE))
+def test_a_hostile_guide_near_the_limit_is_read_in_a_few_seconds(name):
+    import subprocess
+    import sys
+    code = ("import time\nfrom utils import recipe_guide as rg\n" + _HOSTILE[name] + "\n"
+            "text = text[:rg.MAX_BYTES]\nstart = time.perf_counter()\n"
+            "guide = rg.guide_from_bytes('x', text.encode())\nrg.guide_version(text)\nnotices = rg.form_notices(text)\n"
+            "assert notices, 'a hostile text has something to tell'\nprint(time.perf_counter() - start)\n")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=10 + 5)      # 5 s of start-up on a loaded machine
+    assert done.returncode == 0, done.stderr[-500:]
+    assert float(done.stdout.strip()) < 10, f"{name}: {done.stdout.strip()} s"
+
+
+def test_the_headings_are_read_as_before_the_pattern_was_taken_out():
+    """The reading in code is the old pattern's reading: a title with blanks and closing hashes around it, a closing hash with no blank, an empty title, a line that is no heading."""
+    text = "# one #\n##  two  ##  \n###three\n####### seven\n#\n# \n#\tfour\n"
+    assert [(t, b) for t, b in rg._sections(text)] == [("one", "###three\n####### seven\n#"), ("two", "###three\n####### seven\n#"), ("", ""), ("four", "")]
+
+
+def test_a_section_ends_at_the_next_heading_of_the_same_or_a_higher_level():
+    text = "## a\nin a\n### b\nin b\n#### c\nin c\n### d\nin d\n## e\nin e\n# f\nin f\n"
+    assert dict(rg._sections(text)) == {"a": "in a\nin b\nin c\nin d", "b": "in b\nin c", "c": "in c", "d": "in d", "e": "in e", "f": "in f"}

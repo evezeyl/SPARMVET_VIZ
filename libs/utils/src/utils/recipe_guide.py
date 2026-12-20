@@ -50,7 +50,6 @@ HEADINGS = (                                        # D-1661; (the heading, whet
 )
 
 _VERSION = re.compile(r"^\s*written for recipe version\s*:?(.*)$", re.IGNORECASE)
-_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
 
 
@@ -152,8 +151,18 @@ def version_notice(guide: str, recipe: str) -> str:
     return "Neither this guide nor the recipe names a version, so the app cannot say whether they belong together."
 
 
+def _heading_of(line: str) -> Optional[Tuple[int, str]]:
+    """(level, title) when `line` is a heading: one to six `#`, a blank, then the title (blanks and closing `#` around it do not count), else None. Read in code, in one pass over the line: a pattern with
+    several blank-and-`#` parts takes cubic time on a line of many blanks, and a guide is text from somebody else."""
+    level = len(line) - len(line.lstrip("#"))
+    if not 1 <= level <= 6 or level == len(line) or not line[level].isspace():
+        return None
+    return level, line[level:].strip().rstrip("#").strip()
+
+
 def _sections(text: str) -> List[Tuple[str, str]]:
-    """(heading, the text under it up to the next heading of the same or a higher level) of every heading outside a code block."""
+    """(heading, the text under it up to the next heading of the same or a higher level) of every heading outside a code block. Linear in the size of the text: the end of each section is found once,
+    from the last heading backwards, and a line is skipped as a heading line by a set."""
     lines = text.splitlines()
     heads: List[Tuple[int, int, str]] = []
     fence = ""
@@ -162,13 +171,21 @@ def _sections(text: str) -> List[Tuple[str, str]]:
         if mark:
             fence = "" if fence and mark.group(1)[:3] == fence else fence or mark.group(1)[:3]
             continue
-        head = None if fence else _HEADING.match(line)
+        head = None if fence else _heading_of(line)
         if head:
-            heads.append((number, len(head.group(1)), head.group(2)))
+            heads.append((number, head[0], head[1]))
+    head_lines = {number for number, _, _ in heads}
+    ends = [len(lines)] * len(heads)
+    later: List[Tuple[int, int]] = []      # (level, line) of the headings after this one that could end a section, the nearest on top
+    for k in range(len(heads) - 1, -1, -1):
+        number, level, _ = heads[k]
+        while later and later[-1][0] > level:
+            later.pop()
+        ends[k] = later[-1][1] if later else len(lines)
+        later.append((level, number))
     out = []
-    for k, (number, level, title) in enumerate(heads):
-        end = next((n for n, deeper, _ in heads[k + 1:] if deeper <= level), len(lines))
-        body = [ln for n, ln in enumerate(lines[number + 1:end], number + 1) if not any(n == h[0] for h in heads)]
+    for (number, _, title), end in zip(heads, ends):
+        body = [lines[n] for n in range(number + 1, end) if n not in head_lines]
         out.append((title, "\n".join(body).strip()))
     return out
 
@@ -183,10 +200,10 @@ def form_notices(text: str) -> List[str]:
     notices = []
     if _plain(FIRST_SENTENCE) not in _plain(text):
         notices.append(f"The author left out the sentence every guide begins with: \"{FIRST_SENTENCE}\"")
-    found: Dict[str, str] = {}
+    found: Dict[str, List[str]] = {}
     for title, body in _sections(text):
-        found[_plain(title)] = found.get(_plain(title), "") + body
-    empty = [title for title, expected in HEADINGS if not found.get(_plain(title)) and (expected or _plain(title) in found)]
+        found.setdefault(_plain(title), []).append(body)
+    empty = [title for title, expected in HEADINGS if not any(found.get(_plain(title), ())) and (expected or _plain(title) in found)]
     if empty:
         notices.append("The author wrote nothing under: " + "; ".join(empty) + ".")
     return notices
