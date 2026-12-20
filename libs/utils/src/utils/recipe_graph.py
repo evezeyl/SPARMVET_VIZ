@@ -69,18 +69,18 @@ If deleted: nothing runs yet; the rebuild of those callers needs it.
 
 # @deps
 # provides: method:RecipeGraph.plot_from, method:RecipeGraph.plot_table, method:RecipeGraph.place_entry, function:build_graph, function:source_tables_of_plot, function:source_tables_of_table, function:key_candidates_for, function:key_candidate_sources, class:RecipeGraph, class:RecipeGraphError, class:GraphProblem, class:Node, class:ColumnInfo, method:RecipeGraph.declared_entity_keys
-# consumes: libs/utils/src/utils/recipe_tiers.py (named_places, join_from, plot_from, step_list, plot_steps_places, NAMED_KINDS, PLACE_KINDS, TIER_OF_KIND), libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_effects.py (effect_of, for the key candidates), libs/utils/src/utils/plot_text_check.py (facet_variables, facet_variable_problems, FACET_PARAMETERS)
+# consumes: libs/utils/src/utils/recipe_tiers.py (named_places, join_from, plot_from, step_list, plot_steps_places, NAMED_KINDS, PLACE_KINDS, TIER_OF_KIND), libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_effects.py (effect_of, for the key candidates), libs/utils/src/utils/plot_text_check.py (facet_variables, facet_variable_problems, FACET_PARAMETERS), libs/utils/src/utils/plan_book.py (plain_names)
 # consumed_by: libs/utils/tests/test_recipe_graph.py, libs/utils/tests/test_key_candidates.py (key_candidates_for), libs/utils/src/utils/lineage_walk.py (declared_entity_keys, key_family_of, lineage_forward, plot_columns), libs/utils/src/utils/declared_plans.py (column_info, parents), libs/utils/src/utils/key_drop.py (build_graph), app/tests/test_read_source.py (source_tables_of_plot: the source tables that feed a plot, for the Source view of HOME, D-0310)
 # doc: .claude/knowledge/architecture_decisions.md#adr-099, .claude/knowledge/architecture_decisions.md#adr-101, .claude/design/home_stage2_mechanism_spec.md (sections 1 to 3, P3), .claude/design/home_audit_steps.md (D1, 5a points 3, 8, 18), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 7.1)
 # @end_deps
 """
 import heapq
-import re
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from utils import action_names, join_keys, recipe_tiers, step_effects, ui_schema
 from utils.component_names import is_family
+from utils.plan_book import plain_names
 from utils.plot_text_check import FACET_PARAMETERS, facet_variable_problems, facet_variables
 
 ColumnsProvider = Callable[[str], Optional[Sequence[str]]]
@@ -132,22 +132,6 @@ class ColumnInfo:
     how: str
     reason: str = ""
     order_known: bool = False
-
-
-_PLAIN_NAME = re.compile(r"[^\s.()]+")
-
-
-def _is_plain_name(text: str) -> bool:
-    return bool(_PLAIN_NAME.fullmatch(text)) and not text.startswith("pl.")
-
-
-def _plain_names(value: Any) -> Optional[Tuple[str, ...]]:
-    """A list of plain column names, or None. `*` and a `^...$` pattern are selections by pattern, not names."""
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        return None
-    if any(item == "*" or (item.startswith("^") and item.endswith("$")) for item in value):
-        return None
-    return tuple(value)
 
 
 def _as_names(value: Any) -> List[str]:
@@ -366,15 +350,15 @@ class RecipeGraph:
             if action in join_keys.ROW_STEPS:
                 continue
             if action == action_names.SELECT:
-                chosen = _plain_names(step.get("exprs"))
+                chosen = plain_names(step.get("exprs"))
                 extra = sorted(str(key) for key in step if key != "exprs" and key not in ui_schema.STEP_KEYS)
-                if chosen is not None and not extra and all(_is_plain_name(name) for name in chosen):
+                if chosen is not None and not extra:
                     names, how, reason, ordered = chosen, "select", "", True
                     continue
                 why = (f"{where} ({action}): the step has the key(s) {extra}, which the engine does not expose" if extra else
                        f"{where} ({action}): `exprs` is not a list of plain column names")
             elif action == action_names.DROP and names is not None:
-                dropped = _plain_names(step.get("columns"))
+                dropped = plain_names(step.get("columns"))
                 if dropped is not None:
                     names, how = tuple(n for n in names if n not in set(dropped)), "drop"
                     continue

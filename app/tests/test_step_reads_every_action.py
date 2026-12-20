@@ -4,11 +4,20 @@ The names a step reads come from one place, `utils.step_effects.NAMED_READS` (wi
 Two things are proved here:
 
 1. the table is complete (headless, from the registry): every registered action is in `NAMED_READS` or `NO_NAMED_READS`; every parameter of an action's form that holds column names
-   (the widget `column_selector`, the `column` of the filter) is in its entry; every parameter that holds a formula or a mapping of formulas is in `FORMULA_PARAMS`; and nothing in the
-   tables names an action that is not registered. A new action, or a new column parameter, fails here until the rule knows it, or the action is listed as one that reads no column.
+   (the widget `column_selector`, the `column` of the filter) is in its entry; every parameter that holds a formula or a mapping of formulas is in `FORMULA_PARAMS`; every column parameter that
+   may be left out is in `ALL_COLUMNS_WHEN_ABSENT`, or is named here as one whose absence reads nothing; and nothing in the tables names an action that is not registered. A new action, or a new
+   column parameter, fails here until the rule knows it, or the action is listed as one that reads no column. What `join_keys.key_columns` and `READINGS` say of the same arguments is held equal.
 2. drop and run agree (the engine builds the world, `uncertain_drop_world`): for each action that reads a column by name, a drop of that column before the step is refused by the gate; and
-   for a fixed sample of (place, column) of the shipped recipes, a drop the gate accepts builds, and a drop the gate refuses is told with a reason (the run is the net for a formula,
-   the one limit that is named: `FORMULA_PARAMS`).
+   for a fixed sample of (place, column) of the shipped recipes, a drop the gate accepts builds, with no exception (a formula is read since the property test below was written).
+
+The property test, every action with and without its optional parameters and every column, is `app/tests/test_drop_is_judged_as_it_runs.py`.
+
+# @deps
+# provides: —
+# consumes: libs/utils/src/utils/step_effects.py, libs/utils/src/utils/join_keys.py (key_columns), app/shared/catalogues.py, app/tests/uncertain_drop_world.py
+# consumed_by: —
+# doc: .claude/knowledge/decision_ledger.md (D-0782, D-0927), .claude/design/spaces/HOME.md
+# @end_deps
 """
 import pytest
 
@@ -16,6 +25,7 @@ from app.shared.catalogues import action_schemas
 from app.tests.uncertain_drop_world import World, step_drop, tsv_frame
 from utils import step_effects as fx
 from utils.audit_copy import AuditCopyError
+from utils.join_keys import key_columns
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 SCHEMAS = action_schemas()
@@ -53,9 +63,44 @@ def test_every_parameter_that_holds_a_formula_is_named_as_one():
         assert set(params) <= set(SCHEMAS[action]["params"]), action
 
 
-def test_names_read_gives_plain_names_only_and_the_old_names_of_a_rename():
+ABSENT_READS_NOTHING = {        # (action, the parameter that may be left out): what its absence means; no column is read by it
+    ("polars_join", "on"): "the keys are then left_on and right_on", ("polars_join", "left_on"): "the keys are then `on`", ("polars_join", "right_on"): "the keys are then `on`",
+    ("polars_join_asof", "on"): "the key is then left_on and right_on", ("polars_join_asof", "left_on"): "the key is then `on`", ("polars_join_asof", "right_on"): "the key is then `on`",
+    ("polars_join_asof", "by"): "no groups", ("polars_join_asof", "by_left"): "no groups", ("polars_join_asof", "by_right"): "no groups",
+    ("polars_group_by_dynamic", "group_by"): "no groups", ("polars_rolling", "group_by"): "no groups",
+    ("polars_unpivot", "index"): "no column is kept beside the stacked ones", ("step_top_n_other", "count_distinct"): "the rows are counted",
+}
+
+
+def test_every_column_parameter_that_may_be_left_out_says_what_its_absence_reads():
+    optional = {(a, p) for a, schema in SCHEMAS.items() for p, v in schema["params"].items() if v.get("widget") in COLUMN_WIDGETS and not v.get("required")}
+    reads_all = {(a, p) for a, params in fx.ALL_COLUMNS_WHEN_ABSENT.items() for p in params}
+    assert not reads_all & set(ABSENT_READS_NOTHING)
+    assert optional == reads_all | set(ABSENT_READS_NOTHING), "a step that reads every column when a parameter is left out changes its result without an error when one is dropped: say which it is"
+
+
+def test_every_parameter_that_names_a_column_the_step_writes_is_known():
+    named = {p for schema in SCHEMAS.values() for p in schema["params"] if p.endswith("_column")}
+    assert named - set(fx.WRITE_PARAMS) == {"index_column"}, "a parameter called ..._column is written (WRITE_PARAMS) or read (index_column)"
+
+
+def test_the_keys_of_a_join_are_the_same_for_the_rule_of_the_keys_and_for_the_rule_of_a_drop():
+    for step_ in ({"action": "polars_join", "on": ["a", "b"]}, {"action": "polars_join", True: "a"}, {"action": "polars_join", "left_on": "a", "right_on": ["c"]},
+                  {"action": "polars_join_asof", "on": "a", "by": ["b"]}, {"action": "polars_join_asof", "left_on": "a", "right_on": "c", "by_left": ["b"], "by_right": ["d"]}):
+        left, right = key_columns(step_)
+        assert set(fx.names_read(step_)) == set(left) | set(right), step_
+
+
+def test_what_the_walk_reads_across_a_step_and_what_the_rule_of_a_drop_reads_are_the_same_arguments():
+    no_column = {"right_ingredient", "how", "suffix"}                # of a join: a table, a kind, a text
+    for action, params in fx.READINGS.items():
+        assert set(params) - no_column == set(fx.NAMED_READS.get(action, ())) | set(fx.FORMULA_PARAMS.get(action, ())), action
+
+
+def test_names_read_gives_the_names_and_no_pattern_and_the_old_names_of_a_rename():
     assert fx.names_read({"action": "modif_filter", "column": "x", "op": "eq", "value": 1}) == ("x",)
-    assert fx.names_read({"action": "polars_select", "exprs": ["a", "pl.col('b')", "^c.*$", "*"]}) == ("a",)
+    assert fx.names_read({"action": "polars_select", "exprs": ["a", "pl.col('b')", "^c.*$", "*"]}) == ("a", "pl.col('b')"), "a select takes names only: every text that is no pattern is one"
+    assert fx.names_read({"action": "polars_sort", "by": ["b b", "c.d", "e(f)"]}) == ("b b", "c.d", "e(f)")
     assert fx.names_read({"action": "polars_rename", "mapping": {"old": "new"}}) == ("old",)
     assert fx.names_read({"action": "polars_pivot", "on": ["v"], "index": ["i", "j"], "values": ["w"]}) == ("v", "i", "j", "w")
     assert fx.names_read({"action": "polars_with_columns", "named_exprs": {"z": "pl.col('a')"}}) == ()
@@ -164,23 +209,10 @@ def test_a_drop_of_a_column_the_step_does_not_name_is_accepted_and_builds(tmp_pa
 
 # ---------------------------------------------------------------------------------------------------------------- the shipped recipes: what the gate accepts, builds
 
-def formula_texts(raw) -> str:
-    """Every text in the arguments that hold formulas (`FORMULA_PARAMS`) of every step of the recipe: the one place where a column may be named and the gate does not read it (D-0356)."""
-    from utils.recipe_graph import build_graph
-    graph = build_graph(raw)
-    found = []
-    for nid in graph.nodes():
-        for one in graph.node(nid).steps:
-            if isinstance(one, dict):
-                for param in fx.FORMULA_PARAMS.get(one.get("action"), ()):
-                    found.append(repr(one.get(param)))
-    return "\n".join(found)
-
-
 @pytest.mark.parametrize("recipe_id, stride", [("1_test_data_ST22_dummy", 6), ("cgmlst_hamming", 3)])
-def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes_unless_a_formula_reads_the_column(tmp_path, recipe_id, stride):
+def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes(tmp_path, recipe_id, stride):
     """A fixed sample (every `stride`-th place and column in sorted order, and every second place of a column that some step names, at most 12) of the shipped recipe: each drop that `add_step` accepts is written as a step of the author and built by the
-    engine. It builds, or the column is named inside a formula of a step (the one limit, `FORMULA_PARAMS`), never otherwise."""
+    engine, and it builds."""
     from app.tests.test_uncertain_drop_engine import shipped
     from app.tests.uncertain_drop_world import author_version, build_all, with_author_step
     from utils.audit_copy import add_step, start_audit
@@ -190,7 +222,6 @@ def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes_unless_a_formula_
     targeted = [pc for pc in candidates if pc[1] in read_by_a_step][::2][:12]    # the places where a column a step names can be dropped: the case that the rule exists for
     sample = sorted(set(candidates[::stride]) | set(targeted))
     assert len(sample) >= 5, "the sample must hold places"
-    formulas = formula_texts(loaded.raw)
     accepted = 0
     for index, (place, column) in enumerate(sample):
         audit = start_audit(loaded.raw, "1a2b3c4d")
@@ -200,5 +231,5 @@ def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes_unless_a_formula_
             continue
         accepted += 1
         built = build_all(orch, recipe_id, author_version(loaded, with_author_step(loaded.raw, place, step_drop(column))), tmp_path / f"b{index}")
-        assert built.error is None or column in formulas, f"{place} {column}: the gate accepts the drop, the engine fails, and no formula names the column: {built.error}"
+        assert built.error is None, f"{place} {column}: the gate accepts the drop and the engine fails: {built.error}"
     assert accepted >= 3, "the sample must hold accepted drops, or it proves nothing"

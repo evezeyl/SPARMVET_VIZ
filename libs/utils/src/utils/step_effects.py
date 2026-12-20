@@ -33,15 +33,19 @@ kind (a word the engine does not have) is unread too: the walk gives such a line
 the sentence with YET in capitals, D-0454: `utils.lineage_sentences`). A join of a table with a table it already holds (a self-join, `join_keys.self_join`) is not followed YET either, whatever its
 kind; the walk decides that (it needs the node), not `effect_of`. As-of joins and joins on conditions are other actions: unread, as before.
 
-Pure: step dictionaries and plans in, small records out. No Polars, no file, no engine.
+THE RULE OF A DROP asks one more question: which columns does a step READ (`read_of`; D-0782 b, D-0927, D-0477). Its sources are the tables below and nothing else: the arguments that hold column names
+(`NAMED_READS`), the steps that read every column when an argument is absent (`ALL_COLUMNS_WHEN_ABSENT`) and the formulas (`FORMULA_PARAMS`, read by the one reader of formulas,
+`utils.formula_check.formula_reads`). This reading serves the drop only: the links the walk follows are still made from names alone (D-0356), so no line of a filter changes by it.
+
+Pure: step dictionaries and plans in, small records out. No file. The engine is asked one thing: which columns a formula reads (`formula_check`, loaded only then).
 
 Consumed by: libs/utils/src/utils/lineage_walk.py, libs/utils/tests/test_step_effects.py.
 If deleted: the walk cannot follow a column across a step.
 
 # @deps
-# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, function:names_read, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
-# consumes: libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/plan_book.py
-# consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/declared_plans.py, libs/utils/tests/test_step_effects.py, libs/utils/tests/test_lineage_walk_follow.py
+# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, constant:ALL_COLUMNS_WHEN_ABSENT, constant:WRITE_PARAMS, function:names_read, function:read_of, function:written_names, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
+# consumes: libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/plan_book.py (plain_names, is_pattern), libs/utils/src/utils/formula_check.py (formula_reads)
+# consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/declared_plans.py, libs/utils/tests/test_step_effects.py, libs/utils/tests/test_lineage_walk_follow.py, app/tests/test_step_reads_every_action.py, app/tests/test_drop_is_judged_as_it_runs.py
 # doc: .claude/knowledge/decision_ledger.md (D-0351, D-0353, D-0356, D-0357, D-0452, D-0454, D-0460, D-0486), .claude/design/home_audit_steps.md
 # @end_deps
 """
@@ -51,7 +55,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from utils import action_names, join_keys
-from utils.plan_book import Plan
+from utils.plan_book import Plan, is_pattern, plain_names
 
 # The closed list: action -> the arguments the walk may read from it (D-0351). One place.
 READINGS: Dict[str, Tuple[str, ...]] = {
@@ -108,7 +112,7 @@ NAMED_READS: Dict[str, Tuple[str, ...]] = {
     "polars_join": ("on", "left_on", "right_on"),
     "polars_join_asof": ("left_on", "right_on", "on", "by_left", "by_right", "by"),
     "polars_list_join": ("columns",),
-    "polars_list_slice": ("columns",),
+    "polars_list_slice": ("columns", "offset", "length"),        # a text in `offset` or `length` is a column name for the engine
     "polars_max_horizontal": ("exprs",),
     "polars_mean_horizontal": ("exprs",),
     "polars_min_horizontal": ("exprs",),
@@ -138,8 +142,7 @@ NO_NAMED_READS: Tuple[str, ...] = (
     "polars_median", "polars_min", "polars_null_count", "polars_quantile", "polars_remove", "polars_reverse", "polars_sample", "polars_slice", "polars_std", "polars_sum",
     "polars_tail", "polars_var", "polars_with_columns", "polars_with_row_index",
 )
-# The arguments that hold FORMULAS (text in which a column name may stand): the walk never reads a formula (D-0356), so a drop of a column used only inside one is not seen at Try;
-# the build of the audited table fails and says so (the net). Written so that the limit is a named fact, not an omission.
+# The arguments that hold FORMULAS (text in which a column name may stand). The rule of a drop reads the columns of a formula (`read_of`); the links of the walk never do (D-0356).
 FORMULA_PARAMS: Dict[str, Tuple[str, ...]] = {
     "modif_join_where": ("predicates",),
     "polars_group_by": ("named_aggs",),
@@ -150,21 +153,70 @@ FORMULA_PARAMS: Dict[str, Tuple[str, ...]] = {
 }
 
 
-def names_read(step: Any) -> Tuple[str, ...]:
-    """The plain column names a step names in the arguments of `NAMED_READS` (a string, a list of strings, the old names of a rename). A name that is an expression or a pattern is not a
-    name and is not returned (the build is the net). Nothing for a step that is not a mapping or whose action is not in the table."""
-    if not isinstance(step, Mapping):
-        return ()
+# The steps that read EVERY column of their table (of the types named; every type when none is named) when the argument is absent: removing a column changes the result of the step without an error.
+ALL_COLUMNS_WHEN_ABSENT: Dict[str, Dict[str, Tuple[str, ...]]] = {
+    "polars_unique": {"subset": ()},                              # the rows that are equal in every column
+    "polars_drop_nulls": {"subset": ()},                          # a null in any column
+    "polars_drop_nans": {"subset": ("Float",)},                   # a NaN in any column of decimal numbers
+    "polars_pivot": {"index": (), "values": ()},                  # every column that is not named is used as the row key, or as a value
+    "polars_unpivot": {"on": ()},                                 # every column that is not named is stacked
+    "polars_unnest": {"columns": ("Struct",)},                    # every struct column is opened
+}
+# The arguments that hold the name of a column a step WRITES, beside the keys of its formulas: the column is made anew there.
+WRITE_PARAMS: Tuple[str, ...] = ("target_column", "new_column")
+
+# How a step reads a column (`read_of`): it names it; it names it inside a formula; it reads every column; it reads the columns that a pattern or a type chooses, and this one is among them (in
+# these two cases it gives another result without the column, and no error); or a formula chooses its columns in a way that cannot be worked out here.
+READS_NAME, READS_FORMULA, READS_ALL, READS_CHOSEN, READS_UNKNOWN = "name", "formula", "all", "chosen", "unknown"
+
+
+def _named_texts(step: Mapping) -> List[str]:
+    """The texts of the arguments of `NAMED_READS` (a string, a list of strings, the old names of a rename), patterns included."""
     found: List[str] = []
     for param in NAMED_READS.get(step.get("action"), ()):
+        value = step.get(param, step.get(True) if param == "on" else None)         # an unquoted `on` is the key True (`join_keys`)
+        found.extend(v for v in ([value] if isinstance(value, str) else value if isinstance(value, (list, Mapping)) else []) if isinstance(v, str) and v)
+    return found
+
+
+def names_read(step: Any) -> Tuple[str, ...]:
+    """The plain column names a step names in the arguments of `NAMED_READS`. A pattern (`*`, `^...$`) is not a name and is not returned (`read_of` works it out). Nothing for a step that is not a
+    mapping or whose action is not in the table."""
+    return tuple(dict.fromkeys(n for n in _named_texts(step) if not is_pattern(n))) if isinstance(step, Mapping) else ()
+
+
+def written_names(step: Any) -> Tuple[str, ...]:
+    """The names of the columns a step writes anew: the keys of its named formulas and the arguments of `WRITE_PARAMS`."""
+    if not isinstance(step, Mapping):
+        return ()
+    formulas = [step.get(p) for p in FORMULA_PARAMS.get(step.get("action"), ())]
+    return tuple(k for f in formulas if isinstance(f, Mapping) for k in f if isinstance(k, str)) + tuple(step[p] for p in WRITE_PARAMS if isinstance(step.get(p), str))
+
+
+def read_of(step: Any, column: str, plan: Plan, moved: bool = False) -> Optional[str]:
+    """How `step` reads `column` of its table, whose columns are `plan`: one of the five `READS_...` words, or None when it does not read it.
+
+    `moved`: the column is still there with its values, as the last column of the table (a step before wrote it anew after a drop): only a step that depends on the order of the columns
+    then reads it. For a join, `plan` is the table after the step: the conditions of a join see the columns of both tables."""
+    from utils.formula_check import formula_reads                                  # loaded only when a drop is judged
+    if not isinstance(step, Mapping):
+        return None
+    action = step.get("action")
+    if not moved and column in names_read(step):
+        return READS_NAME
+    for param, types in ALL_COLUMNS_WHEN_ABSENT.get(action, {}).items():
+        kind = plan.type_of(column) or ""
+        if step.get(param) is None and (not types or not kind or kind.startswith(types)) and (not moved or action == "polars_unpivot"):
+            return READS_ALL                                                       # `moved`: only the stacked rows of an unpivot come in the order of the columns
+    answers: List[Tuple[str, Optional[bool]]] = []
+    if action not in (action_names.SELECT, action_names.DROP):                     # these two keep or remove what a pattern matches: without the column they match the others, unchanged
+        answers += [(READS_CHOSEN, formula_reads(f"pl.col({text!r})", column, plan.columns, moved)) for text in _named_texts(step) if is_pattern(text)]
+    for param in FORMULA_PARAMS.get(action, ()):
         value = step.get(param)
-        if isinstance(value, Mapping):
-            found.extend(k for k in value if isinstance(k, str) and k)
-            continue
-        for one in ([value] if isinstance(value, str) else value if isinstance(value, list) else []):
-            if _plain_names([one]) is not None:
-                found.append(one)
-    return tuple(dict.fromkeys(found))
+        for text in value.values() if isinstance(value, Mapping) else value if isinstance(value, list) else []:
+            by_name = formula_reads(text, column) is True and not moved            # named in the formula: it fails without the column; chosen by a pattern or a type: it does not
+            answers.append((READS_FORMULA, True) if by_name else (READS_CHOSEN, formula_reads(text, column, plan.columns, moved)))
+    return next((how for how, answer in answers if answer), READS_UNKNOWN if any(answer is None for _, answer in answers) else None)
 
 
 @dataclass(frozen=True)
@@ -199,17 +251,6 @@ class PredictedColumn:
     change: Optional[str] = None
 
 
-def _plain_names(value: Any) -> Optional[Tuple[str, ...]]:
-    """A list of plain column names, or None. A name that holds a space, a dot or a bracket is an expression, not a name; `*` and
-    a `^...$` pattern select by pattern."""
-    if not isinstance(value, list) or not value or not all(isinstance(v, str) and v for v in value):
-        return None
-    for v in value:
-        if v == "*" or (v.startswith("^") and v.endswith("$")) or any(ch in v for ch in " .()\t") or v.startswith("pl."):
-            return None
-    return tuple(value)
-
-
 def effect_of(step: Any) -> Effect:
     """Read one step. A step the list does not cover, or whose arguments cannot be read, is `unread` with the reason."""
     action = step.get("action") if isinstance(step, Mapping) else None
@@ -225,7 +266,7 @@ def effect_of(step: Any) -> Effect:
             return Effect(RENAME, action, pairs=tuple((k, v) for k, v in mapping.items()))
         return Effect(UNREAD, action, why="the rename mapping is not a plain mapping of names")
     if action in (action_names.DROP, action_names.SELECT):
-        names = _plain_names(step.get("columns" if action == action_names.DROP else "exprs"))
+        names = plain_names(step.get("columns" if action == action_names.DROP else "exprs")) or None
         if names is None:
             return Effect(UNREAD, action, why="the columns are not a list of plain column names")
         return Effect(DROP if action == action_names.DROP else SELECT, action, columns=names)
@@ -235,10 +276,10 @@ def effect_of(step: Any) -> Effect:
             return Effect(WRITES, action, written=tuple(named))
         return Effect(UNREAD, action, why="named_exprs is not a mapping of column names")
     if action == action_names.CAST:
-        names = _plain_names(step.get("columns"))
+        names = plain_names(step.get("columns"))
         return Effect(CAST, action, columns=names) if names else Effect(UNREAD, action, why="the columns are not a list of plain column names")
     if action == action_names.GROUP_BY:
-        by, aggs = _plain_names(step.get("by")), step.get("named_aggs", {})
+        by, aggs = plain_names(step.get("by")) or None, step.get("named_aggs", {})
         if by is None or "named_by" in step or not isinstance(aggs, Mapping) or not all(isinstance(k, str) and k for k in aggs):
             return Effect(UNREAD, action, why="the group columns or the named aggregates cannot be read as names")
         return Effect(GROUP, action, columns=by, written=tuple(aggs))

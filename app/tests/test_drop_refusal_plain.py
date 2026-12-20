@@ -55,15 +55,14 @@ def test_the_same_columns_are_refused_as_before_only_the_words_changed(world, pl
         assert (old is None) == (new is None), (place, column, old, new)
 
 
-def test_at_the_resfinder_table_six_of_seven_columns_are_refused_each_with_a_real_reason(world):
-    """The count of the walk: 1 join key, 5 columns a later step reads or a plot draws, 1 free column (the marker of the ids)."""
+def test_at_the_resfinder_table_every_column_is_refused_with_a_real_reason(world):
+    """The count of the walk: 1 join key, 6 columns a later step reads or a plot draws. The marker of the ids is one of them: a later formula names it (D-0927)."""
     place = "T1:ResFinder"
     found = {c: world.gate.plain_refusal(place, [c]) for c in columns_at(world, place)}
-    assert len(found) == 7
-    refused = {c: s for c, s in found.items() if s}
-    assert sorted(set(found) - set(refused)) == ["ResFinder_not_in_original_data"]
+    assert len(found) == 7 and all(found.values())
+    refused = found
     assert "key of a later join" in refused["sample_id"]
-    for column in ("gene", "predicted_phenotype", "identity", "overlap", "status"):
+    for column in ("gene", "predicted_phenotype", "identity", "overlap", "status", "ResFinder_not_in_original_data"):
         assert "read by a later step" in refused[column], (column, refused[column])
     assert "the plot AMR Heatmap" in refused["gene"] and "the plot Virulence Variants" in refused["status"], "a plot that draws the column is named by its name"
 
@@ -87,11 +86,11 @@ def test_the_table_and_tier_are_named_as_the_lineage_panel_names_them(world):
 def test_several_columns_are_named_each_with_its_reason(world):
     sentence = world.gate.plain_refusal("T1:ST22_Anchor", ["sample_id", "Selected_Virulence_Genes", "status"])
     assert sentence.startswith("Cannot drop 'sample_id', 'Selected_Virulence_Genes', 'status' at ST22 Anchor (Table, T1): ")
-    assert "'Selected_Virulence_Genes' is drawn by the plot Virulence Variants" in sentence and not NODE_ID.search(sentence)
+    assert "'status' is drawn by the plot Virulence Variants" in sentence and "'Selected_Virulence_Genes' is read by a later step (" in sentence and not NODE_ID.search(sentence)
 
 
 def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(world):
-    assert world.gate.plain_refusal("T1:ResFinder", ["ResFinder_not_in_original_data"]) is None
+    assert world.gate.plain_refusal("T1:ST22_Anchor", ["overlap"]) is None
     assert world.gate.plain_refusal("T1:ResFinder", "sample_id") is None
     assert world.gate.plain_refusal("T1:ResFinder", []) is None
     assert world.gate.plain_refusal("T1:no_such_table", ["x"]) is None

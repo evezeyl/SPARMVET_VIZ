@@ -108,7 +108,7 @@ The app removes by the key. Three ways of writing a recipe make the key hard to 
 
 ## What the app follows, and what it does not
 
-The app follows a column through the steps it can read. It reads the names the step writes, never the formula.
+The app follows a column through the steps it can read. It reads the names the step writes, never the formula. There is one exception: when you drop a column in HOME, the app also reads which columns the formulas of the later steps use, and refuses the drop when one of them uses the column.
 
 It follows these steps: `polars_rename`, `polars_join`, `polars_drop`, `polars_select`, `polars_with_columns` (the names it writes), `polars_cast` and `polars_group_by` (the group columns and the names of the aggregates). It also follows steps that only remove, reorder or pick rows and cannot change the columns: `modif_filter`, `polars_sort`, `polars_unique`, `polars_drop_nulls`, `polars_sample`, `polars_head`, `polars_tail`, `polars_slice`, `polars_limit`, `polars_gather_every`, `polars_remove`, `polars_top_k` and `polars_bottom_k`.
 
