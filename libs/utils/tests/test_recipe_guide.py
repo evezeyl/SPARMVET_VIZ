@@ -229,3 +229,26 @@ def test_the_headings_are_read_as_before_the_pattern_was_taken_out():
 def test_a_section_ends_at_the_next_heading_of_the_same_or_a_higher_level():
     text = "## a\nin a\n### b\nin b\n#### c\nin c\n### d\nin d\n## e\nin e\n# f\nin f\n"
     assert dict(rg._sections(text)) == {"a": "in a\nin b\nin c\nin d", "b": "in b\nin c", "c": "in c", "d": "in d", "e": "in e", "f": "in f"}
+
+
+def test_a_version_written_as_a_number_is_told_to_the_recipe_maker_and_1_1_is_not_1_10():
+    import yaml
+    raw = yaml.safe_load("info:\n  version: 1.10\n")
+    assert rg.version_of(raw) == "1.1" and rg.version_is_number(raw)
+    differs = rg.version_notice("1.10", rg.version_of(raw), rg.version_is_number(raw))
+    assert "version 1.10 of the recipe; the recipe is version 1.1" in differs, "the two labels are not made equal"
+    assert differs.endswith(rg.QUOTE_THE_VERSION) and "between quotes" in differs
+    assert rg.version_notice("1.1", "1.1", True) == "", "no notice, so no sentence"
+    quoted = yaml.safe_load("info:\n  version: '1.10'\n")
+    assert not rg.version_is_number(quoted) and rg.version_of(quoted) == "1.10"
+    assert rg.version_notice("1.10", "1.10", False) == "" and rg.QUOTE_THE_VERSION not in rg.version_notice("1.2", "1.10", False)
+    assert not rg.version_is_number({"info": {"version": True}}) and not rg.version_is_number({}) and not rg.version_is_number({"info": {"version": "2"}})
+
+
+def test_a_long_version_is_cut_where_it_is_told_and_the_file_is_not_changed():
+    long = "9" * 5000
+    for notice in (rg.version_notice(long, "1.8"), rg.version_notice("1.8", long), rg.version_notice(long, ""), rg.version_notice("", long)):
+        assert len(notice) < 600 and "9" * rg.VERSION_SHOWN + "..." in notice and "9" * (rg.VERSION_SHOWN + 1) not in notice
+    assert rg.version_notice("a\nb  c", "1") .count("\n") == 0 and "version a b c " in rg.version_notice("a\nb  c", "1")
+    assert rg.version_notice("1.8", "1.8") == "" and rg.version_notice(long, long) == "", "what is compared is the whole text"
+    assert rg.version_notice(long, long[:-1]) != "", "a label cut at 80 characters is still told as different"

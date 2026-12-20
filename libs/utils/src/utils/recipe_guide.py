@@ -17,7 +17,7 @@ followed), at most `MAX_BYTES` long (PROVISIONAL limit), in UTF-8. The page turn
 Pure: no Shiny, no engine.
 
 # @deps
-# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_notice, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/lineage_data.py (step_line), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
@@ -139,16 +139,40 @@ def guide_version(text: str) -> str:
     return found.group(1).strip().strip("*_`'\"").strip() if found else ""
 
 
-def version_notice(guide: str, recipe: str) -> str:
-    """The notice of HOME about the versions (D-1657, D-1663), "" when both name the same one. `guide`: `guide_version(...)`; `recipe`: `version_of(...)`. The labels are free text and are compared
-    as text: the app says that they differ, never which one is newer (D-1537). The steps are not compared (D-1657). PROVISIONAL words."""
+VERSION_SHOWN = 80      # PROVISIONAL: a version label longer than this is cut where it is told; the file keeps it whole
+
+
+def _cut(text: str) -> str:
+    """A version label as it is put in a sentence: one line, at most `VERSION_SHOWN` characters, the cut shown by "..." (a guide is text from somebody else and its first line may be a page long)."""
+    one = " ".join(text.split())
+    return one if len(one) <= VERSION_SHOWN else one[:VERSION_SHOWN] + "..."
+
+
+def version_is_number(raw: Any) -> bool:
+    """Whether the recipe writes `info.version` as a number (no quotes): YAML then reads `1.10` as 1.1 and `1.0` as 1.0, so the label the app sees may not be the one the writer typed."""
+    info = raw.get("info") if isinstance(raw, dict) else None
+    value = info.get("version") if isinstance(info, dict) else None
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+QUOTE_THE_VERSION = ("The recipe writes its version as a number: YAML reads `1.10` as 1.1, so the app may not see the label as it was typed. Write the version between quotes in the recipe "
+                     "(`version: \"1.10\"`) so that it is read as written.")      # S1; PROVISIONAL words
+
+
+def version_notice(guide: str, recipe: str, recipe_is_number: bool = False) -> str:
+    """The notice of HOME about the versions (D-1657, D-1663), "" when both name the same one. `guide`: `guide_version(...)`; `recipe`: `version_of(...)`; `recipe_is_number`: `version_is_number(...)`.
+    The labels are free text and are compared as text: the app says that they differ, never which one is newer (D-1537), and `1.1` and `1.10` are two labels (they are not made equal: that would hide a
+    real difference). When the recipe's version is a number, a sentence tells the recipe maker to write it between quotes. The labels are cut at `VERSION_SHOWN` characters where they are told. PROVISIONAL words."""
+    shown_guide, shown_recipe = _cut(guide), _cut(recipe)
     if guide and recipe:
-        return "" if guide == recipe else (f"This guide was written for version {guide} of the recipe; the recipe is version {recipe}. The guide may describe other steps or other limits: compare it with the steps read from the recipe, below.")
-    if guide:
-        return f"This guide was written for version {guide} of the recipe, but the recipe names no version, so the app cannot say whether they belong together."
-    if recipe:
-        return f"This guide does not name the version of the recipe it was written for (the recipe is version {recipe}), so the app cannot say whether they belong together."
-    return "Neither this guide nor the recipe names a version, so the app cannot say whether they belong together."
+        text = "" if guide == recipe else (f"This guide was written for version {shown_guide} of the recipe; the recipe is version {shown_recipe}. The guide may describe other steps or other limits: compare it with the steps read from the recipe, below.")
+    elif guide:
+        text = f"This guide was written for version {shown_guide} of the recipe, but the recipe names no version, so the app cannot say whether they belong together."
+    elif recipe:
+        text = f"This guide does not name the version of the recipe it was written for (the recipe is version {shown_recipe}), so the app cannot say whether they belong together."
+    else:
+        text = "Neither this guide nor the recipe names a version, so the app cannot say whether they belong together."
+    return f"{text} {QUOTE_THE_VERSION}" if text and recipe_is_number else text
 
 
 def _heading_of(line: str) -> Optional[Tuple[int, str]]:

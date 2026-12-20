@@ -11,7 +11,7 @@ Every sentence here is PROVISIONAL. No Shiny.
 
 # @deps
 # provides: class:GuideView, function:guide_view, function:guide_failed, function:readme_lines, function:report_guide_lines, function:page_view, function:status_line, constant:NO_GUIDE, constant:RECIPE_NOT_OPEN
-# consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_notice, form_notices, outline_of)
+# consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_is_number, version_notice, form_notices, outline_of)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/handlers/export_handlers.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_export.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/export_specification.md
 # @end_deps
@@ -53,7 +53,7 @@ def guide_view(orchestrator, recipe_id: str, run, raw: Any) -> GuideView:
     elif guide.problem:
         notices.append(guide.problem)
     else:
-        version = recipe_guide.version_notice(recipe_guide.guide_version(guide.text), recipe_guide.version_of(raw))
+        version = recipe_guide.version_notice(recipe_guide.guide_version(guide.text), recipe_guide.version_of(raw), recipe_guide.version_is_number(raw))
         notices += ([version] if version else []) + recipe_guide.form_notices(guide.text)
     outline: Tuple[recipe_guide.PlaceOutline, ...] = ()
     failed = ""
