@@ -8,8 +8,8 @@ Every case is a small recipe written to disk by `uncertain_drop_world.World` (no
   INTENDED   the table the user meant: the column is gone where it was dropped, every other column holds the same values;
   PLAIN      the build stops with an error that names the column and the step that needs it;
   MESSAGE    a different table than the one before, which the refusal sentence names before anything is written (a same-named column of a join);
-  SILENT     a different table with no word: the one class the gate cannot see (a formula is never read, D-0356). Pinned here as KNOWN OPEN BEHAVIOUR, not approved behaviour (the
-             catalogue study of the uncertainties decides what to do): it exists today for every drop the app CAN follow too (it is not new).
+  SILENT     a different table with no error: a formula that takes every column. The gate works out which columns such a formula takes and refuses the drop (D-0782 b, D-0927); what
+             the engine would have done is kept here as the reason why.
 
 | case                                                                    | place        | uncertain | what the engine does with the drop       | the drop           |
 |-------------------------------------------------------------------------|--------------|-----------|------------------------------------------|--------------------|
@@ -19,11 +19,11 @@ Every case is a small recipe written to disk by `uncertain_drop_world.World` (no
 | c1 reshape back to wide, the column is back, drop it                      | T2:T         | no        | INTENDED                                 | written            |
 | c2 the same column dropped before the reshape back                        | T1:T         | no        | PLAIN                                    | written, plain run |
 | c4 drop before an unpivot, a pivot after it (plot's own steps)            | T1:T         | yes       | PLAIN                                    | refused            |
-| d  a later formula, select, join on the column                            | T1:T         | no / yes  | PLAIN (the join: refused with the plan)  | written / refused  |
+| d  a later formula, select, join on the column                            | T1:T         | no / yes  | PLAIN (the join: refused with the plan)  | refused            |
 | e  the steps the walk does not read (unpivot, str_split, explode, fill, describe, pivot) | T1:T | yes | PLAIN or INTENDED, per step              | refused            |
-| f  the shipped recipes: 11 places only blind, 16 uncertain with the plan  | T1:*         | yes       | refused with the plan / 8 INTENDED / 8 PLAIN | refused        |
+| f  the shipped recipes: 11 places only blind, 17 uncertain with the plan  | T1:*         | yes       | refused with the plan / 8 INTENDED / 9 PLAIN | refused        |
 | h  a same-named column of a join that changes meaning                    | T1:T         | yes       | MESSAGE (the refusal names it)           | refused            |
-| i  a formula that takes every column (pl.all())                          | T1:T         | yes / no  | SILENT                                   | refused / written  |
+| i  a formula that takes every column (pl.all())                          | T1:T         | yes / no  | SILENT                                   | refused            |
 | g  every INTENDED case: the other columns hold the same values            |              |           | asserted in each                         |                    |
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_uncertain_drop_engine.py -q
@@ -232,17 +232,13 @@ def test_a_later_formula_or_select_that_needs_the_dropped_column_ends_as_a_plain
     for later, shown in (({"action": "polars_with_columns", "named_exprs": {"z": "pl.col('a') + pl.col('b')"}}, '"a"'),
                          ({"action": "polars_select", "exprs": ["sample_id", "a"]}, '"a"')):
         w = world(tmp_path / later["action"], {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [later]}, "B": {}}, {}, {"P": plot("T")})
-        if later["action"] == "polars_select":
-            with pytest.raises(AuditCopyError, match="A column that a later step or a plot reads cannot be dropped through the audit") as refused:
-                w.copy_with("T1:T", step_drop("a"))        # the decided rule (D-0782 b, D-0927): a step that names the column makes the gate refuse the drop
-            assert later["action"] in str(refused.value)
-        else:
-            w.copy_with("T1:T", step_drop("a"))            # a formula that reads it inside an expression text is not read by the gate: the run is the net
-        error = run_error(w, w.hand_made_audit("T1:T", step_drop("a")))      # a hand-made copy past the gate: the run itself refuses or ends as a plain error
-        if later["action"] == "polars_select":
-            assert "A column that a later step or a plot reads cannot be dropped through the audit" in str(error) and "\n" not in str(error)
-        else:
-            assert_plain(error, shown) and "tier 2 of the table 'T'" in str(error) and later["action"] in str(error)
+        with pytest.raises(AuditCopyError, match="A column that a later step or a plot reads cannot be dropped through the audit") as refused:
+            w.copy_with("T1:T", step_drop("a"))        # the decided rule (D-0782 b, D-0927): a step that names the column, also inside a formula, makes the gate refuse the drop
+        assert later["action"] in str(refused.value)
+        error = run_error(w, w.hand_made_audit("T1:T", step_drop("a")))      # a hand-made copy past the gate: the run itself refuses
+        assert "A column that a later step or a plot reads cannot be dropped through the audit" in str(error) and "\n" not in str(error)
+        stopped = w.drop_built("T1:T", "a").error                             # and the engine would have stopped, with a plain error
+        assert stopped and shown in stopped and "'T_t2'" in stopped and "Resolved plan" not in stopped, stopped
 
 
 def join_world(tmp_path, left_steps, key="k"):
@@ -381,15 +377,15 @@ def test_a_same_named_column_of_a_join_changes_meaning_after_the_drop_and_the_re
 TOTAL = with_columns(total="pl.sum_horizontal(pl.all().exclude('sample_id'))")
 
 
-def test_KNOWN_OPEN_BEHAVIOUR_a_formula_that_takes_every_column_computes_on_one_column_less_with_no_error_for_a_drop_the_app_can_follow(tmp_path):
-    """Case i, the class the gate cannot see: a formula is never read (D-0356). `pl.all()`, `pl.exclude(..)` and `pl.col(<type>)` take the columns that exist when the step runs,
-    so the total of three columns becomes the total of two, and nothing fails. It is true for a drop at ANY place whatever the walk knows (it is not new): the drop below is one
-    the app CAN follow, it is written, and the total changes with no error and no word. KNOWN OPEN BEHAVIOUR, NOT APPROVED: it is pinned here with its evidence for the catalogue study
-    of the uncertainties (D-0460); no warning is added for a drop the app can follow (not decided)."""
+def test_a_formula_that_takes_every_column_would_compute_on_one_column_less_with_no_error_so_the_drop_is_refused(tmp_path):
+    """Case i: `pl.all()`, `pl.exclude(..)` and `pl.col(<type>)` take the columns that exist when the step runs, so the total of three columns becomes the total of two, and nothing
+    fails. The gate works out on the engine's plan that the formula takes the column and refuses the drop (D-0782 b, D-0927); before, it was written and the total changed with no word."""
     certain = world(tmp_path / "certain", {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {}, {"P": plot("T")})
     assert not certain.facts("T1:T", "q2").uncertain and key_drop.key_drop_problem(certain.original.raw, "T1:T", ["q2"], certain.plans) is None
-    before, after = certain.original_built().tables["T2:T_t2"], certain.audit_built(certain.copy_with("T1:T", step_drop("q2"))).tables["T2:T_t2"]
-    assert before["total"].to_list() == [111, 222, 333] and after["total"].to_list() == [101, 202, 303], "a followed drop: the total changes, no error, no word (exists today)"
+    with pytest.raises(AuditCopyError, match="chooses its columns by a pattern or a type and this one is among them"):
+        certain.copy_with("T1:T", step_drop("q2"))
+    before, after = certain.original_built().tables["T2:T_t2"], certain.drop_built("T1:T", "q2").tables["T2:T_t2"]
+    assert before["total"].to_list() == [111, 222, 333] and after["total"].to_list() == [101, 202, 303], "what the refusal prevents: another total, no error"
 
 
 def test_a_formula_that_takes_every_column_after_a_drop_the_app_cannot_follow_is_refused_and_would_have_changed_the_same_way(tmp_path):
@@ -452,21 +448,22 @@ def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_t
         assert "read as a join key by" in text and f"the column {column!r} at {place}" in text and "Resolved plan" not in text and "\n" not in text, text
 
 
-# the sixteen places of `1_test_data_ST22_dummy` that stay unsure WITH the plan (the columns that flow into an unpivot the walk does not read; the two places of the metadata table are gone since it
+# the seventeen places of `1_test_data_ST22_dummy` that stay unsure WITH the plan (the columns that flow into an unpivot the walk does not read; `ST` at T1:Summary is one of them since the
+# walk follows a select that names a column with a space or a bracket; the two places of the metadata table are gone since it
 # is not an audit place, D-0632: they were one INTENDED and one PLAIN): eight drops are INTENDED (six vanish at
-# the unpivot and change nothing after it; two are the marker columns of the completion of the ids, which flow on to the tables the joins publish and are gone there, D-0613), eight are
+# the unpivot and change nothing after it; two are the marker columns of the completion of the ids, which flow on to the tables the joins publish and are gone there, D-0613), nine are
 # named by an unpivot or a later step and stop the build (PLAIN). The marker columns were not there before the completion of the ids: they are the three places added to the fifteen.
 INTENDED_UNPIVOT = {("T1:Summary_quality", c) for c in ("quality_module", "taxon", "genotype", "phenotype", "cge_phenotype", "plasmid")}
 MARKER_PLACES = {("T1:Summary_quality", "Summary_quality_not_in_original_data"), ("T1:Quast", "Quast_not_in_original_data")}   # the metadata's own marker place is gone: it is not a place (D-0632)
 INTENDED = INTENDED_UNPIVOT | MARKER_PLACES
 
 
-def test_the_sixteen_places_of_the_demo_recipe_that_stay_unsure_with_the_plan_are_all_refused_and_the_engine_would_give_eight_intended_tables_and_eight_plain_errors(tmp_path):
+def test_the_places_of_the_demo_recipe_that_stay_unsure_with_the_plan_are_all_refused_and_the_engine_would_give_eight_intended_tables_and_nine_plain_errors(tmp_path):
     """Case f, part 2, on the shipped demo recipe and its data, read only (the stored tables of each build are in `tmp_path`). Each place is refused by `add_step` with the plan; the engine's
     verdict on the drop, written as a step of the author in a copy of the recipe held in memory, is kept as a fact: six drops vanish at the unpivot and change nothing after it, two
-    are marker columns of the completion of the ids (gone from the tables that carry them, also from the table of a plot), eight are named by an unpivot or a later step and stop the build."""
+    are marker columns of the completion of the ids (gone from the tables that carry them, also from the table of a plot), nine are named by an unpivot or a later step and stop the build."""
     orch, loaded, book, places = uncertain_places(DEMO, with_plan=True)
-    assert len(places) == 16 and INTENDED <= set(places)
+    assert len(places) == 17 and INTENDED <= set(places)
     before = build_all(orch, DEMO, loaded, tmp_path / "orig")
     assert not before.error
     intended, plain = [], []
@@ -487,7 +484,7 @@ def test_the_sixteen_places_of_the_demo_recipe_that_stay_unsure_with_the_plan_ar
             assert not any(name.startswith("T3:") for name in changed), (place, column, changed)
         assert all(lost_and_rest(before.tables[name], after.tables[name]) == ({column}, set(), True) for name in changed), (place, column, changed)
         intended.append((place, column))
-    assert set(intended) == INTENDED and len(plain) == 8, (len(intended), len(plain))
+    assert set(intended) == INTENDED and len(plain) == 9, (len(intended), len(plain))
 
 
 def test_the_run_of_a_shipped_recipe_without_audit_steps_still_reuses_the_originals(tmp_path):
@@ -604,7 +601,7 @@ def only_figures_read(raw: dict, place: str) -> bool:
 
 
 def test_no_t1_or_t2_place_is_ever_offered_because_a_later_formula_may_read_the_column(tmp_path):
-    """The review's case on the demo recipe: `n50` at T1:Quast no longer offers T1:QA_population_zscore (a later formula reads it, never read by the app, D-0356), nor any place that something else than a figure reads."""
+    """The review's case on the demo recipe: `n50` at T1:Quast no longer offers T1:QA_population_zscore (a later formula reads it), nor any place that something else than a figure reads."""
     orch, loaded, book, found = uncertain_places(DEMO, with_plan=True)
     gate = key_drop.DropGate(loaded.raw, book)
     assert ("T1:Quast", "n50") in found
@@ -639,18 +636,22 @@ def test_every_way_out_of_every_refusal_of_the_demo_recipe_is_written_and_built_
 
 # ------------------------------------------------------------------------------------------------------------------- a plot broken by an audit step upstream (review 2, finding F1)
 
-SELECT_C = {"action": "polars_with_columns", "named_exprs": {"c2": "pl.col('c')"}}      # a formula: the gate does not read inside an expression text, so the drop can be written (D-0782 b, D-0927)
+SELECT_C = {"action": "polars_with_columns", "named_exprs": {"c2": "pl.col('c')"}}
 
 
 def assert_one_line_without_plan(text: str):
     assert "\n" not in text and "Resolved plan" not in text and "SCAN" not in text and "PROJECT" not in text and "Traceback" not in text, text
 
 
-def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_names_the_step_the_place_the_plot_and_the_column(tmp_path):
+def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_names_the_step_the_place_the_plot_and_the_column(tmp_path, monkeypatch):
     """The plot Q has its own tier 3 step that reads `c` in a formula; an audit step at T2:T_t2 drops `c`. The plot's table then fails when it is collected. The run says which audit step caused it, in
     one line, as it does for a table (before this round the plot passed only its own place, so the step was not found and the engine's text, with its plan, was raised).
+    The gate refuses this drop now (the formula is read, D-0927), so the rule is switched off here: the line of the run is what stands behind the gate.
     MUTATION RF1 (the plot passes only [T3:Q] again) fails here."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {}, {"Q": plot("T", tier3=[SELECT_C])})
+    with pytest.raises(AuditCopyError, match="uses 'c' in a formula"):
+        w.copy_with("T2:T_t2", step_drop("c"))
+    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)
     audit = w.copy_with("T2:T_t2", step_drop("c"))
     error = run_error(w, audit)
     text = str(error)

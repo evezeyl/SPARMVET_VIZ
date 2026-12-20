@@ -36,8 +36,8 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
-# consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/id_reconciliation/src/id_reconciliation/core.py, libs/viz_factory/tests/test_stat_function_names_drawn.py
+# provides: function:formula_problems, function:evaluate_formula, function:formula_reads, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
+# consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/step_effects.py (formula_reads), libs/utils/tests/test_formula_reads.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/id_reconciliation/src/id_reconciliation/core.py, libs/viz_factory/tests/test_stat_function_names_drawn.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
 """
@@ -45,10 +45,12 @@ import ast
 import inspect
 import re
 from functools import lru_cache
-from typing import Dict, List, Set
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import polars as pl
 from utils.fix_text import SUGGESTION
+from utils.plan_book import is_pattern
+from utils.polars_types import dtype_of_text
 
 MAX_LENGTH = 2000
 MAX_NODES = 400
@@ -612,6 +614,57 @@ def evaluate_formula(text):
         # Polars refused the arguments while the expression was being built; the check could not know it from the text.
         raise FormulaError(f"the formula {text.strip()!r} could not be built: {error}. Suggestion: check the arguments of each call "
                            "against the Polars documentation") from error
+
+
+# ---- which columns a formula reads ---------------------------------------------------------------------------------
+
+def formula_reads(text, column: str, columns: Optional[Sequence[Tuple[str, str]]] = None, moved: bool = False) -> Optional[bool]:
+    """Whether the formula `text` reads `column`: True, False, or None when that cannot be told. The one reader of the columns of a formula (the rule of a column drop asks it).
+
+    The formula is checked and built as the app builds it, and the expression itself says which columns it names (`pl.col('x')`, names with spaces, `.over('x')`, a bare name in
+    `pl.sum_horizontal('x', 'y')`). A formula that chooses its columns by a pattern, a type, an exclusion or a position (`pl.all()`, `pl.exclude('a')`, `'^b.*$'`, `pl.col(pl.Int64)`,
+    `pl.first()`) is worked out by the engine on `columns`, the (name, type) pairs of the table at the step: it reads the column when it becomes another expression without it.
+    Without `columns`, or with a type that cannot be read back, the answer for such a formula is None, never a guess.
+
+    `moved`: the question for a column that is still in the table, as its LAST column instead of at its place: True when the formula depends on the order of the columns there."""
+    try:
+        expression = evaluate_formula(text)
+        names = set(expression.meta.root_names()) | _names_in_col(text)
+        by_choice = expression.meta.has_multiple_outputs()
+    except Exception:  # noqa: BLE001 - a formula that is refused or cannot be built: the recipe check says so, here nothing can be told
+        return None
+    if column in names and not moved:
+        return True
+    if not by_choice:
+        return False
+    types = {name: dtype_of_text(dtype) for name, dtype in columns or ()}
+    if column not in types or None in types.values():
+        return None
+    rest = {name: dtype for name, dtype in types.items() if name != column}
+    as_is, changed = _resolved(expression, types), _resolved(expression, {**rest, column: types[column]} if moved else rest)
+    return None if as_is is None else as_is != changed
+
+
+def _names_in_col(text: str) -> Set[str]:
+    """The names written in a list, or as several names, in `pl.col([...])`: the engine keeps those as a selection, not as names. A pattern is not a name."""
+    found: Set[str] = set()
+    for node in ast.walk(ast.parse(text.strip(), mode="eval")):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "col" and _is_pl(node.func.value):
+            for argument in node.args:
+                found.update(c.value for c in ast.walk(argument) if isinstance(c, ast.Constant) and isinstance(c.value, str) and not is_pattern(c.value))
+    return found
+
+
+def _is_pl(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) and node.id == "pl"
+
+
+def _resolved(expression: pl.Expr, types: Dict[str, pl.DataType]) -> Optional[str]:
+    """The expression as the engine reads it on a table with these columns (no data), as text; None when the engine refuses it there."""
+    try:
+        return pl.LazyFrame(schema=types).select(expression).explain(optimized=False).rsplit("\n  DF [", 1)[0]
+    except Exception:  # noqa: BLE001 - the engine's refusal is the answer
+        return None
 
 
 # ---- the function string of a plot (`stat_function`) --------------------------------------------------------------

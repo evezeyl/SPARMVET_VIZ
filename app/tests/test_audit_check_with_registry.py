@@ -165,10 +165,14 @@ def test_the_declared_key_of_a_table_that_no_join_uses_is_not_refused_for_being_
 
 
 def test_a_drop_of_other_columns_is_allowed_and_a_drop_with_one_key_among_them_is_refused():
-    audit = start_audit(recipe(), AUD)
-    add_step(audit, "T1:B", {"action": "polars_drop", "columns": ["g", "w"]}, "why")
+    raw = recipe()
+    raw["data_schemas"]["B"]["input_fields"]["h"] = dict(raw["data_schemas"]["B"]["input_fields"]["g"])
+    audit = start_audit(raw, AUD)
+    add_step(audit, "T1:B", {"action": "polars_drop", "columns": ["g", "h"]}, "why")
     with pytest.raises(AuditCopyError, match="sample_id"):
         add_step(audit, "T1:B", {"action": "polars_drop", "columns": ["g", "sample_id"]}, "why")
+    with pytest.raises(AuditCopyError, match="names 'w'"):                       # a later filter reads `w` (D-0782 b, D-0927): one such column among others refuses the drop too
+        add_step(audit, "T1:B", {"action": "polars_drop", "columns": ["g", "w"]}, "why")
     assert audit.created == 1
 
 

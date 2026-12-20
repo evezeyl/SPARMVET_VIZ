@@ -142,8 +142,7 @@ def test_a_place_where_the_column_is_not_there_is_named_and_nothing_is_tried(wor
 # ---- a column a later step needs ----------------------------------------------------------------------------------------
 
 def test_a_column_a_later_step_reads_is_told_at_the_trial_as_a_plain_sentence_and_cannot_be_added(world, tmp_path):
-    """`predicted_phenotype` is read by later steps and by a plot: the rule does not refuse it (only a join key is refused), the engine says the step cannot run; the user sees a plain
-    sentence at Try (the same as for a condition) and there is nothing to add."""
+    """`predicted_phenotype` is read by later steps and by a plot: the trial refuses it (D-0782 b, D-0927); the user sees a plain sentence at Try and there is nothing to add."""
     audit, trial = fresh(world, tmp_path)
     result = trial.try_step(RECIPE_ID, [], [drop("T1:ResFinder", "predicted_phenotype")], world.plans)
     assert result.error and "predicted_phenotype" in result.error and result.effects == (), result
@@ -155,6 +154,7 @@ def test_a_column_a_later_step_reads_is_told_at_the_trial_as_a_plain_sentence_an
 # ---- a key a later join reads: refused by place, shown on the screen ------------------------------------------------------------
 
 RESFINDER = "T1:ResFinder"
+BRACKEN = "T1:Bracken"
 
 
 def _kept(columns, dropped):
@@ -162,20 +162,20 @@ def _kept(columns, dropped):
 
 
 def test_a_join_key_dropped_at_a_t1_place_is_refused_with_the_rule_sentence_and_the_next_drop_still_works(monkeypatch, world):
-    """MUTATION D2 fails here. The REAL rule and the REAL recipe and plan book of the demo; the lineage and the engine are the harness's stand-ins. `sample_id` of the ResFinder table is read as a join
-    key (it joins the metadata): the notice is the sentence of the rule, it ends "Nothing was tried.", no trial exists; the next click, on a column no join reads, is tried at the same place."""
-    columns = names_at(world, RESFINDER)
-    assert "sample_id" in columns and "status" in columns
-    harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, ["sample_id"]), columns=columns, shown=RESFINDER, plans=world.plans)
+    """MUTATION D2 fails here. The REAL rule and the REAL recipe and plan book of the demo; the lineage and the engine are the harness's stand-ins. `sample_id` of the Bracken table is read as a join
+    key (it joins the metadata): the notice is the sentence of the rule, it ends "Nothing was tried.", no trial exists; the next click, on a column nothing later reads, is tried at the same place."""
+    columns = names_at(world, BRACKEN)
+    assert "sample_id" in columns and "taxon_1" in columns
+    harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, ["sample_id"]), columns=columns, shown=BRACKEN, plans=world.plans)
     note = harness.notes[-1]
-    assert note.startswith("Cannot drop 'sample_id' at ResFinder (Table, T1): it is the key of a later join (")
+    assert note.startswith("Cannot drop 'sample_id' at Bracken (Table, T1): it is the key of a later join (")
     assert note.endswith("Nothing was tried.") and "T1:" not in note and "step " not in note, note
     assert _nodes_of(harness) == [] and harness.trial.tried == [], "nothing was tried: no trial, the engine never ran"
     from app.tests.test_trial_panel_dependencies import _flush
-    harness.live.set("preview_col_selector", _kept(columns, ["ResFinder_not_in_original_data"]))
+    harness.live.set("preview_col_selector", _kept(columns, ["taxon_1"]))
     harness.live.set("step_try", 2)
     _flush()
-    assert _nodes_of(harness) == [("ResFinder_not_in_original_data", RESFINDER)] and harness.notes[-1].startswith("The drop is tried"), "the refusal blocks no other step of the audit (D-0861): a column nothing later reads"
+    assert _nodes_of(harness) == [("taxon_1", BRACKEN)] and harness.notes[-1].startswith("The drop is tried"), "the refusal blocks no other step of the audit (D-0861): a column nothing later reads"
 
 
 def test_several_columns_next_to_a_join_key_are_refused_together_and_the_rule_decides_by_place_not_by_name(monkeypatch, world):
