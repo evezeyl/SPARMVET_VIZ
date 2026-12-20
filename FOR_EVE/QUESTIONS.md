@@ -851,7 +851,7 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 - 284.9.7 The name of the session in the export (D-0333): Your answer (Eve, 2026-12-20): a. Keep the session id and its name in the export (in the record file of the export).
 - 284.9.8 Numbers of samples in the right panel of HOME (D-0097, D-1277): Your answer (Eve, 2026-12-20): a. Show them at the place shown, as one line ("samples: 42 before, 40 after"), with the line about an incomplete removal; it informs and blocks nothing.
 - 284.9.9 Keeping track when old decisions leave the list (D-1573): Your answer (Eve, 2026-12-20): a, and the git message of each change still lists "removed D-xxxx, replaced by D-yyyy", so an old decision can be found again. A small list of retired numbers (old number, replaced by which number, date; no decision text), taught to the automatic check of the ledger.
-- 284.9.10 A decision that holds only in part (about 120 lines): Your answer: ______
+- 284.9.10 A decision that holds only in part (about 120 lines): Your answer (Eve, 2026-12-20): b. The old line is shortened and keeps its number; she says yes to the shortened texts as one list (the coordinator shows it to her), and the old text stays in git.
 - 284.9.11 Two kinds of text in the removal (D-1573): Your answer: ______
 - 284.9.12 The older architecture documents about Exploration and Audit (ADR-085, 086, 098, 099, 105; 040, 076, 082, 097): Your answer: ______
 
