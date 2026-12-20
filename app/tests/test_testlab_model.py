@@ -171,7 +171,7 @@ def test_a_file_without_an_id_column_needs_the_user_to_say_so(tmp_path):
         m.set_metadata("lookup.tsv")                      # the metadata has an id
 
 
-def test_two_files_that_would_be_written_under_one_name_are_refused_at_the_read(tmp_path):
+def test_two_files_that_would_be_written_under_one_name_are_refused_when_added(tmp_path):
     a = tmp_path / "mine" / "data.tsv"
     a.parent.mkdir()
     a.write_bytes(b"sample_id\tx\nS1\t1\n")
@@ -179,12 +179,9 @@ def test_two_files_that_would_be_written_under_one_name_are_refused_at_the_read(
     b.write_bytes(b"sample_id;x\nS1;1\n")
     m = _model(tmp_path)
     m.add_path(a)
-    m.add_path(b)
-    m.set_format("data.tsv", "utf-8", "\t")
-    m.set_format("data.csv", "utf-8", ";")
-    with pytest.raises(FileRefused, match="both be written as data.tsv"):
-        m.read_files()
-    assert m.tables() == ()
+    with pytest.raises(FileRefused, match="under one name"):
+        m.add_path(b)
+    assert [f.name for f in m.files] == ["data.tsv"]
 
 
 # ---------------------------------------------------------------------------------------------------- the check

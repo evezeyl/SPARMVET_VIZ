@@ -37,9 +37,13 @@ def encoding_proposal(file: str, encoding: str, line: int, line_text: str) -> st
             f"(proposed: {encoding_label(encoding)}). TEST_LAB saves the copy as UTF-8; your file is not changed.")
 
 
+def encoding_proposal_named(file: str, encoding: str) -> str:
+    """PROVISIONAL (no approved text for a file with no unusual byte): the same words as text 1, with what is true: the proposed encoding is named."""
+    return (f"{file} is saved as {encoding_label(encoding)} (proposed). Choose the encoding of this file. TEST_LAB saves the copy as UTF-8; your file is not changed.")
+
+
 def encoding_proposal_utf8(file: str) -> str:
-    """PROVISIONAL (no approved text for a file that already is UTF-8): the same words as text 1, with what is true."""
-    return (f"{file} is saved as UTF-8 (proposed). Choose the encoding of this file. TEST_LAB saves the copy as UTF-8; your file is not changed.")
+    return encoding_proposal_named(file, "utf-8")
 
 
 def encoding_fails(file: str, encoding: str, line: Optional[int]) -> str:
@@ -185,3 +189,342 @@ def header_item(header: str, table: str, line: int, trimmed: Optional[str], same
     if unusual:
         what.append("holds " + ", ".join(unusual))
     return f"Header `{header}` in {table} (line {line}) " + " and ".join(what or ["would change"]) + ". HOME matches headers exactly."
+
+
+# ---- the sentences of the model and the screen (moved here from `model.py` and `screen.py`: one place to read and to correct; all PROVISIONAL unless a text above says it is approved) ----
+# files
+FILES_LOCKED = "The files are checked. To change them, use \"Change the files\": your decisions are dropped then."
+NO_USABLE_NAME = "A file has no usable name."
+NO_FILES = "Add at least one file."
+READ_FIRST = "Read the files first."
+CHECK_FIRST = "Check the files first."
+NOTHING_WRITTEN = "Nothing is written (or something was decided since). Write the copies first."
+INSIDE_FIRST_NOTE = "Nothing has been read yet."
+CHECK_NOTE = "The set check finds what is automatic, what is inside values and what you decide."
+NO_FILES_NOTE = "Add the files you want to prepare. Your files are never changed: TEST_LAB works on its own copy and writes corrected copies you download."
+FILES_LOCKED_SCREEN = "The files are checked. Use \"Change the files\" (top) to change them: your decisions are dropped then."
+DROP_ASK = "Changing the files drops all your decisions. "
+DROP_YES = "Yes, drop them and change the files"
+KEEP_WORKING = "Keep working"
+CHANGE_FILES = "Change the files"
+REMOVE = "Remove"
+USE_PROPOSAL = "Use the proposal"
+READ_BUTTON = "Read the files"
+CHECK_BUTTON = "Check the files"
+FILE_BOX = "Add files (.tsv, .txt, .csv, .xlsx, .xlsm, .xls)"
+FILE_BUTTON = "Add files"
+FILE_PLACEHOLDER = "No file added"
+SHEETS_TO_READ = "Sheets to read: "
+STEP5_NOTE = "5 Check for HOME: not in this version"
+NO_ID_OPTION = "This table has no id column (a look-up table)"
+CHOOSE_ID = "Choose the id column"
+CHOOSE_ENCODING = "Choose the encoding"
+CHOOSE_SEPARATOR = "Choose the separator"
+ID_COLUMN = "Id column"
+METADATA_FILE = "this is the metadata file"
+STEP_BUTTON_AUTOMATIC = "Next: inside values"
+STEP_BUTTON_ITEMS = "Next: items to decide"
+STEP_BUTTON_WRITE = "Next: write"
+
+# result lines of the screen
+READ_DONE = "Read. Name the id column of each table, then check the files."
+CHECKED = "Checked. Nothing is written yet."
+FILES_CAN_CHANGE = "The files can be changed. Your decisions were dropped."
+FIXES_RECORDED = "Fixes of the characters inside values recorded."
+REMOVED = "Removed."
+DECIDED = "Decided."
+UNDONE = "Undone."
+RIGHT_EMPTY = "Decisions appear here after the files are checked."
+SAVE_CHOICES = "Save my choices so far"
+DOWNLOAD_COPIES = "Download the corrected copies (.zip)"
+WRITE_BUTTON = "Write the corrected copies"
+NEXT_ITEM = "Next item"
+PREVIOUS_ITEM = "Previous item"
+UNDO = "Undo"
+NO_ITEM_KINDS_PENDING = "No item is open. The fixes of the characters inside values are not accepted yet: see step 3."
+NOTHING_TO_DECIDE = "Nothing to decide: no item was found in these files."
+STATE_FIXED = "fixed"
+STATE_KEPT = "kept as written"
+TOP_SUMMARY_EMPTY = "Add your files. Nothing is written until every item is decided, and your files are never changed."
+BOM_ROW = "(an invisible marker at the start of the file)"
+
+# buttons and titles of the items
+TYPE_A_VALUE = "Type a value"
+TYPE_A_NAME = "Type a new name"
+TYPE_THE_RIGHT = "Type the right value"
+TITLE_SINGLE = "A single value to decide"
+TITLE_COLUMN = "A whole column"
+TITLE_REPEAT = "A repeated id"
+TITLE_HEADER = "A header"
+TITLE_SHOWN_STORED = "Shown and stored differ"
+TITLE_XLS = "An old .xls file"
+TITLE_DAMAGE = "Excel damage"
+TITLE_SIMILAR = "Similar spelling, a guess"
+TITLE_ITEM = "An item"
+XLS_NOTE = "If Excel showed `001`, save the file as .xlsx in Excel and add that file instead."
+BTN_KEEP = "Keep separate"
+BTN_TYPED_ALL = "Use the typed value for all"
+BTN_TYPED = "Use the typed value"
+BTN_ONE_LETTER = "Use the one-letter form"
+BTN_SPACE = "Use a space for the line break"
+BTN_LEAVE = "Leave as written"
+BTN_CORRECT = "Correct the text"
+BTN_CHANGE_DOT = "Change to a dot"
+BTN_KEEP_ALL_TWO = "Keep both"
+BTN_KEEP_ALL = "Keep all"
+BTN_TYPED_NAME = "Use the typed name"
+BTN_CLEAN_HEADER = "Use the cleaned header"
+BTN_KEEP_HEADER = "Keep as in the file"
+BTN_AS_STORED = "Keep the number as stored"
+BTN_NOT_SAME = "Not the same"
+BULK_USE = "Use the first suggestion of each item"
+BULK_KEEP = "Keep all of them separate"
+BULK_TITLE = "Apply to every item of this kind"
+
+
+def use_for_all(value: str) -> str:
+    return f"Use {value} for all"
+
+
+def change_to(value: str) -> str:
+    return f"Change to {value}"
+
+
+def keep_line(line: int) -> str:
+    return f"Keep line {line} only"
+
+
+def keep_shown(shown: str) -> str:
+    return f"Keep {shown}, as shown"
+
+
+def keep_stored(stored: str) -> str:
+    return f"Keep the number {stored}"
+
+
+def use_a_for_b(a: str, b: str) -> str:
+    return f"Use {a} for {b}"
+
+
+def rows_differ(columns: Sequence[str]) -> str:
+    return f" The rows differ in: {', '.join(columns)}."
+
+
+def would_use(first: str) -> str:
+    return f" Would use `{first}`."
+
+
+NO_SUGGESTION = " It has no suggestion."
+
+
+def bulk_line(number: int, sentence: str, tail: str) -> str:
+    return f"Item {number}: {sentence}{tail}"
+
+
+def bulk_done(count: int) -> str:
+    return f"Decided {count} items together."
+
+
+def unknown_choice(key: str) -> str:
+    return f"Unknown choice {key}."
+
+
+CANNOT_DECIDE = "This item cannot be decided here."
+
+
+def item_progress(decided: int, total: int, open_: int) -> str:
+    return f"{decided} of {total} decided. {open_} still open."
+
+
+def nothing_open(decisions: int) -> str:
+    return f"Nothing is open: {_n(decisions, 'decision')} made."
+
+
+def decisions_so_far(count: int) -> str:
+    return f"{_n(count, 'decision')} so far"
+
+
+def change_counts(changes: int, ids: int) -> str:
+    return f"{_n(changes, 'change')} in the change table, {_n(ids, 'id')} in the id change table."
+
+
+def added(count: int) -> str:
+    return f"Added {_n(count, 'file')}."
+
+
+def could_not_read(name: str, why: str) -> str:
+    return f"{name} could not be read: {why}"
+
+
+def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: int) -> str:
+    """The second line of the top bar once the files are checked (design 4.1)."""
+    return (f"{_n(files, 'file')} read. {auto_text} Inside values: {_n(kinds, 'kind')} offered (ticked). "
+            f"{_n(items_open, 'item')} still to decide, {_n(made, 'decision')} made. Nothing is written until every item is decided.")
+
+
+def encoding_line(encoding: str, separator: str) -> str:
+    return f"Encoding {encoding_label(encoding)}, separator {SEPARATOR_NAMES.get(separator, separator)}."
+
+
+def empty_sheets(names: Sequence[str]) -> str:
+    return f"Sheets with no cells, not read: {', '.join(names)}."
+
+
+def table_rows(label: str, rows: int) -> str:
+    return f"{label}: {_n(rows, 'row')}"
+
+
+# file refusals
+def not_a_format(name: str) -> str:
+    return f"{name} is not a format TEST_LAB reads: .tsv, .txt, .csv, .xlsx, .xlsm or .xls."
+
+
+def already_added(name: str) -> str:
+    return f"A file called {name} is already added. Two files cannot have one name here: rename one of them and add it again."
+
+
+def name_problem(name: str, problem: str) -> str:
+    return f"{name} cannot be added: {problem}. Rename the file and add it again."
+
+
+def record_name(name: str, copy: str) -> str:
+    return f"{name} would be written as {copy}, a name TEST_LAB uses for its record of what changed. Rename the file and add it again."
+
+
+def one_name(name: str, other: str, copy: str) -> str:
+    return (f"{name} and {other} would be written under one name ({copy}): a computer that does not tell capitals apart, or that stores letters in another form, would keep only one. "
+            f"Rename one of the files and add it again.")
+
+
+def no_sheet_with_cells(name: str) -> str:
+    return f"{name} has no sheet with cells in it."
+
+
+def no_ticked_sheet_cells(name: str) -> str:
+    return f"{name} has no sheet with cells among the ticked sheets."
+
+
+def no_such_sheet(name: str, sheet: str) -> str:
+    return f"{name} has no sheet {sheet} with cells in it."
+
+
+def no_such_file(name: str) -> str:
+    return f"There is no file {name} in the list."
+
+
+def not_a_kind(name: str, kind: str) -> str:
+    return f"{name} is not a {'text file' if kind == 'text' else 'workbook'}."
+
+
+def bad_encoding(name: str, labels: Sequence[str]) -> str:
+    return f"{name}: the encoding must be one of {', '.join(labels)}."
+
+
+def bad_separator(name: str) -> str:
+    return f"{name}: the separator must be a tab, a comma or a semicolon."
+
+
+def name_format_first(name: str) -> str:
+    return f"Name the encoding and the separator of {name}. Nothing is read until every file has them."
+
+
+def tick_a_sheet(name: str) -> str:
+    return f"Tick at least one sheet of {name}."
+
+
+def would_both(first: str, second: str, copy: str) -> str:
+    return f"{first} and {second} would both be written as {copy}. Rename one of the files and add it again."
+
+
+def no_table(label: str) -> str:
+    return f"There is no table {label}."
+
+
+def no_column(label: str, spelled: str) -> str:
+    return f"{label} has no column `{spelled}`."
+
+
+def name_id_first(label: str) -> str:
+    return f"Name the id column of {label} first: the metadata has one."
+
+
+def name_id_column(label: str) -> str:
+    return f"Name the id column of {label}, or say that it has none."
+
+
+# automatic counts
+def trim_label(n: int) -> str:
+    return _n(n, "space") + " at the ends of cells"
+
+
+def bom_label(n: int) -> str:
+    return _n(n, "invisible marker") + " at the start of the file"
+
+
+def empty_label(n: int) -> str:
+    return _n(n, "empty line")
+
+
+def excel_label(n: int) -> str:
+    return _n(n, "Excel cell") + " written as text"
+
+
+# decisions
+def decision_bulk(count: int, use: bool) -> str:
+    return f"Every item of one kind ({count}): " + ("use the first suggestion" if use else "keep separate")
+
+
+def decision_use(value: str, shown: str) -> str:
+    return f"Use `{value}` for {shown}"
+
+
+def decision_typed_many(pairs: Sequence[tuple], more: bool) -> str:
+    return "Typed value " + ", ".join(f"`{t}` for `{m}`" for m, t in pairs) + (", ..." if more else "")
+
+
+def decision_typed_one(value: str, shown: str) -> str:
+    return f"Typed value `{value}` for {shown}"
+
+
+CHOICE_WORDS = {"use": "Use", "type": "Typed value for", "keep": "Keep separate:", "leave": "Leave as written:", "convert": "Convert", "keep_all": "Keep all rows of",
+                "clean": "Clean the header", "rename": "Rename the header", "as_shown": "Keep as shown:", "as_stored": "Keep as stored:", "not_same": "Not the same:"}
+
+
+def keep_line_words(line: int) -> str:
+    return f"Keep line {line} only for"
+
+
+def undone_more(numbers: Sequence[int]) -> str:
+    return "Undone. Also undone, because it named values that are not there now: " + "; ".join(f"decision {n}" for n in numbers) + "."
+
+
+# the three things the review asked for
+def similar_not_looked(sentence: str) -> str:
+    """The library's sentence that the similar spellings were not looked for, with what it means for the user (PROVISIONAL, a question for Eve: it does not block Write)."""
+    return f"{sentence} So 'no item to decide' does not mean that there are no similar spellings: check them yourself."
+
+
+SIMILAR_RECORD_PREFIX = "Similar spellings: "
+
+
+def merge_problem(value: str, files: Sequence[str]) -> str:
+    """A typed value, or a suggestion, that is already the id of another sample (PROVISIONAL, a question for Eve): which id, in which files, and that the samples become ONE."""
+    listed = files[0] if len(files) == 1 else ", ".join(files[:-1]) + " and " + files[-1]
+    return (f"`{value}` is already an id in {listed}. Using it makes the samples you are changing and the sample that already has this id ONE sample in every file. "
+            f"Press the same button again to confirm, or type another value.")
+
+
+def merge_confirmed(number: int, value: str, files: Sequence[str]) -> str:
+    return f"decision {number}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one"
+
+STALE = "That is no longer open."
+STEP_NAMES = {"files": "1 Files", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items", "write": "6 Write"}
+PANEL_STEPS = "Steps"
+PANEL_DECISIONS = "Your decisions"
+FOLD = "Fold"
+STEP_NONE = " (none)"
+STEP_READY = " (ready)"
+
+
+def step_open(count: int) -> str:
+    return f" ({count} open)"

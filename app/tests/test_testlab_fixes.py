@@ -1,0 +1,260 @@
+"""The corrections after the review of the first TEST_LAB screen (task testlab-screen-fix), at the level of the model, no Shiny.
+
+What is asserted: a second press of an item that is already decided, gone or renumbered is ignored and loses nothing; "Apply to every item of this kind" decides exactly the items of
+its kind and Undo takes the whole press back; a similar-spelling check that was not made is said in the items, at Write and in the record; a typed value that is the id of another
+sample asks for a second press and is marked in the record; the names of the files are judged when they are added (the rules of `utils.portable_names`, no second rule here).
+Every file is invented in this test.
+
+# @deps
+# consumes: app/testlab/model.py, app/testlab/words.py, libs/test_lab (through the model), libs/utils (portable_names)
+# doc: .claude/design/spaces/TEST_LAB.md (section 16.3)
+# @end_deps
+"""
+import pytest
+
+from app.testlab import words
+from app.testlab.model import FileRefused, NeedsConfirm, PrepareModel, StaleItem
+
+CLOCK = lambda: "2026-01-01T00:00:00"
+
+
+def _two(tmp_path, a: bytes, b: bytes) -> PrepareModel:
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("a.tsv", a)
+    m.add("b.tsv", b)
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    m.set_id("a.tsv", "id")
+    m.set_id("b.tsv", "id")
+    m.check()
+    return m
+
+
+def _capitals(tmp_path) -> PrepareModel:
+    """Three groups that differ only by capitals (a bulk of one kind), plus similar-spelling guesses (other items), plus the id S002 in both files."""
+    return _two(tmp_path, b"id\tv\nS001\t1\nT001\t2\nU001\t3\nS002\t4\n", b"id\tw\ns001\t1\nt001\t2\nu001\t3\nS002\t4\n")
+
+
+def _titles(m):
+    return {m.run.item_number(i.id): m.item_view(i.id).title for i in m.run.open_items()}
+
+
+# ---------------------------------------------------------------------------------------------------- 1 a stale or double press
+def test_a_second_press_of_the_same_item_is_ignored_and_loses_nothing(tmp_path):
+    m = _capitals(tmp_path)
+    view = m.item_view()
+    m.press(view.item_id, "use:0")
+    before = [d.text for d in m.decisions()]
+    with pytest.raises(StaleItem):
+        m.press(view.item_id, "use:0")
+    assert [d.text for d in m.decisions()] == before and len(before) == 1
+
+
+def test_a_press_of_an_item_that_is_gone_or_never_was_is_stale_too(tmp_path):
+    m = _capitals(tmp_path)
+    with pytest.raises(StaleItem):
+        m.press("no-such-item", "keep")
+    assert m.item_view("no-such-item") is None
+    assert m.decisions() == ()
+
+
+def test_a_second_undo_and_a_second_bulk_press_are_stale_not_a_refusal_that_ends_anything(tmp_path):
+    m = _capitals(tmp_path)
+    view = m.item_view()
+    m.press(view.item_id, "keep")
+    number = m.decisions()[0].number
+    m.undo(number)
+    with pytest.raises(StaleItem):
+        m.undo(number)
+    m.press_bulk("capitals", "ids", True)
+    with pytest.raises(StaleItem):
+        m.press_bulk("capitals", "ids", True)
+
+
+def test_a_refusal_of_the_library_is_one_plain_line_not_a_library_error(tmp_path):
+    m = _capitals(tmp_path)
+    view = m.item_view()
+    with pytest.raises(FileRefused) as caught:
+        m.press(view.item_id, "type", typed="")
+    assert not isinstance(caught.value, StaleItem) and "empty" in str(caught.value)
+
+
+# ---------------------------------------------------------------------------------------------------- 5 press_bulk
+def test_apply_to_every_item_of_a_kind_decides_those_and_only_those_and_undo_takes_the_whole_press_back(tmp_path):
+    m = _capitals(tmp_path)
+    before = _titles(m)
+    capital_ids = {i.id for i in m.run.open_items() if m.item_view(i.id).title == "Only capitals differ"}
+    other_ids = {i.id for i in m.run.open_items()} - capital_ids
+    assert len(capital_ids) == 3 and other_ids, "the set must hold three of the kind and items of other kinds"
+    view = m.item_view()
+    assert view.bulk is not None and view.bulk.count == 3
+    assert "3" in m.press_bulk(view.bulk.kind, view.bulk.scope, True)
+    assert len(m.decisions()) == 1, "one press is one decision"
+    assert "use the first suggestion" in m.decisions()[0].text
+    entry = m.run.active_decisions()[0]
+    named = {item for item, _signature, _value in entry.bulk}
+    assert named == capital_ids, "the press names every item of the kind and no other"
+    assert "Only capitals differ" not in _titles(m).values()
+    m.undo(m.decisions()[0].number)
+    assert _titles(m) == before, "Undo takes the whole press back"
+    assert m.decisions() == ()
+
+
+def test_keep_separate_for_every_item_of_a_kind_decides_them_without_a_value(tmp_path):
+    m = _capitals(tmp_path)
+    view = m.item_view()
+    m.press_bulk(view.bulk.kind, view.bulk.scope, False)
+    assert all(t != "Only capitals differ" for t in _titles(m).values())
+    assert "keep separate" in m.decisions()[0].text
+
+
+def test_apply_to_every_item_asks_first_when_a_result_meets_the_id_of_another_sample(tmp_path, monkeypatch):
+    """The wiring of the bulk press to the merge check (the check itself is `merge_check`, tested below): the first press says it, the same press again decides and is marked in the record."""
+    import app.testlab.model as model_module
+    m = _capitals(tmp_path)
+    monkeypatch.setattr(model_module, "merge_check", lambda existing, own, new: [("S900", ["z.tsv"])])
+    view = m.item_view()
+    with pytest.raises(NeedsConfirm) as caught:
+        m.press_bulk(view.bulk.kind, view.bulk.scope, True)
+    assert "`S900`" in str(caught.value) and "z.tsv" in str(caught.value)
+    assert m.decisions() == ()
+    m.press_bulk(view.bulk.kind, view.bulk.scope, True)
+    assert len(m.decisions()) == 1 and "confirmed" in m.record_bytes().decode("utf-8")
+
+
+# ---------------------------------------------------------------------------------------------------- 2 similar spellings not looked for
+def _big(tmp_path) -> PrepareModel:
+    a = "id\tv\n" + "".join(f"A{n:05d}\t1\n" for n in range(1500)) + ""
+    b = "id\tw\n" + "".join(f"B{n:05d}\t1\n" for n in range(1500))
+    return _two(tmp_path, a.encode(), b.encode())
+
+
+def test_when_similar_spellings_were_not_looked_for_the_screen_and_the_record_say_so(tmp_path):
+    m = _big(tmp_path)
+    note = m.similar_note()
+    assert note and "not looked for" in note
+    assert note in m.summary(), "never '0 items' alone"
+    assert note in m.write_plan()
+    assert m.item_view() is None
+    m.write()
+    record = m.record_bytes().decode("utf-8")
+    assert "not looked for" in record
+    import zipfile, io
+    with zipfile.ZipFile(io.BytesIO(m.zip_bytes())) as zf:
+        assert "not looked for" in zf.read("decisions.yaml").decode("utf-8")
+        assert "not looked for" in zf.read("report.txt").decode("utf-8")
+    assert m.refusal() is None, "it does not block Write (provisional)"
+
+
+def test_a_small_set_says_nothing_about_a_skipped_check(tmp_path):
+    assert _capitals(tmp_path).similar_note() == ""
+
+
+# ---------------------------------------------------------------------------------------------------- 3 a typed value that is another sample
+def test_a_typed_value_that_is_an_existing_id_asks_before_it_counts_and_is_marked_in_the_record(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()                                    # S001 / s001
+    with pytest.raises(NeedsConfirm) as caught:
+        m.press(first.item_id, "type", typed="S002")
+    said = str(caught.value)
+    assert "`S002`" in said and "a.tsv" in said and "b.tsv" in said and "ONE" in said
+    assert m.decisions() == (), "nothing was decided by the first press"
+    m.press(first.item_id, "type", typed="S002")            # the second, same press confirms
+    assert len(m.decisions()) == 1
+    record = m.record_bytes().decode("utf-8")
+    assert "S002" in record and "confirmed" in record
+    m.undo(m.decisions()[0].number)
+    assert "confirmed" not in m.record_bytes().decode("utf-8"), "the mark goes with the decision"
+
+
+def test_another_press_between_the_two_cancels_the_confirmation(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()
+    with pytest.raises(NeedsConfirm):
+        m.press(first.item_id, "type", typed="S002")
+    m.go(1)
+    with pytest.raises(NeedsConfirm):
+        m.press(first.item_id, "type", typed="S002")
+
+
+def test_a_typed_value_that_is_a_new_id_needs_no_confirmation(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()
+    m.press(first.item_id, "type", typed="S900")
+    assert len(m.decisions()) == 1 and "confirmed" not in m.record_bytes().decode("utf-8")
+
+
+def test_a_typed_value_equal_to_one_of_the_items_own_ids_is_not_a_merge_with_another_sample(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()
+    m.press(first.item_id, "type", typed="S001")
+    assert len(m.decisions()) == 1
+
+
+def test_merge_check_is_pure(tmp_path):
+    from app.testlab.model import merge_check
+    assert merge_check({"a.tsv": {"A"}, "b.tsv": {"A", "B"}}, own=set(), new=["A", "C"]) == [("A", ["a.tsv", "b.tsv"])]
+
+
+def test_the_merge_check_names_the_files_and_covers_a_value_that_meets_an_id_outside_the_item():
+    from app.testlab.model import merge_problem
+    assert merge_problem({"a.tsv": {"S001", "S002"}, "b.tsv": {"S002"}, "c.tsv": {"X"}}, own={"S001"}, new=["S002"]).startswith("`S002` is already an id in a.tsv and b.tsv")
+    assert merge_problem({"a.tsv": {"S001"}}, own={"S001"}, new=["S001"]) == ""
+    assert merge_problem({"a.tsv": {"S001"}}, own={"S009"}, new=["S010"]) == ""
+
+
+# ---------------------------------------------------------------------------------------------------- 4 file names, judged when the file is added
+@pytest.mark.parametrize("name", ["CON.tsv", "nul.csv", "a:b.tsv", "a*?.tsv", 'q"x.tsv', "trailing .tsv"])
+def test_a_name_that_cannot_exist_on_windows_is_refused_when_added(tmp_path, name):
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    with pytest.raises(FileRefused):
+        m.add(name, b"id\tv\nS1\t1\n")
+    assert m.files == ()
+
+
+@pytest.mark.parametrize("name", ["changes.tsv", "id_changes.tsv", "CHANGES.TSV", "changes.csv"])
+def test_the_apps_own_names_are_refused_when_added_not_at_write(tmp_path, name):
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    with pytest.raises(FileRefused, match="record"):
+        m.add(name, b"id\tv\nS1\t1\n")
+    assert m.files == ()
+
+
+def test_two_names_that_differ_only_by_capitals_or_by_the_unicode_form_are_refused_when_added(tmp_path):
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("a.tsv", b"id\tv\nS1\t1\n")
+    with pytest.raises(FileRefused, match="one name"):
+        m.add("A.tsv", b"id\tv\nS1\t1\n")
+    m.add("caf\u00e9.tsv", b"id\tv\nS1\t1\n")
+    with pytest.raises(FileRefused, match="one name"):
+        m.add("cafe\u0301.tsv", b"id\tv\nS1\t1\n")
+    with pytest.raises(FileRefused, match="one name"):
+        m.add("a.csv", b"id,v\nS1,1\n")
+    assert [f.name for f in m.files] == ["a.tsv", "caf\u00e9.tsv"]
+
+
+def test_an_ordinary_name_with_a_space_or_a_nordic_letter_is_accepted(tmp_path):
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("my file.tsv", b"id\tv\nS1\t1\n")
+    m.add("pr\u00f8ve.tsv", b"id\tv\nS1\t1\n")
+    assert len(m.files) == 2
+
+
+def test_no_sentence_is_typed_in_the_model_or_the_screen():
+    """The sentences of a refusal, a button and a result line are in words.py (one place to read and to correct)."""
+    import ast
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "testlab"
+    bad = []
+    for name in ("model.py", "screen.py"):
+        tree = ast.parse((root / name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                func = node.func.id if isinstance(node.func, ast.Name) else (node.func.attr if isinstance(node.func, ast.Attribute) else "")
+                if func in ("FileRefused", "StaleItem", "NeedsConfirm", "Button", "say", "ReadFailed"):
+                    for arg in node.args[:2]:
+                        for part in ast.walk(arg):
+                            if isinstance(part, ast.Constant) and isinstance(part.value, str) and part.value.count(" ") >= 2:
+                                bad.append(f"{name}:{part.lineno}: {part.value[:50]}")
+    assert not bad, "\n".join(bad)

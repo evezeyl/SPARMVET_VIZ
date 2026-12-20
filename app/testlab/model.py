@@ -34,9 +34,10 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from test_lab import assistant, cleaning, reading
-from test_lab.assistant import AssistantError, Run, Source, WriteRefused, Written
+from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, WriteRefused, Written
 from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem, Table
 from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWholeNumbers
+from utils import portable_names as pn
 from utils import value_variants as vv
 
 from app.testlab import words
@@ -52,6 +53,18 @@ _ZIP_TIME = (2026, 1, 1, 0, 0, 0)         # a fixed time, so that the same copie
 
 class FileRefused(ValueError):
     """A request the screen refuses, with a plain sentence (`str(error)`)."""
+
+
+class StaleItem(FileRefused):
+    """A press or an Undo that names something that is no longer there (an item already decided, gone or renumbered by an earlier decision, a decision already undone): a second click, or a
+    page that was not yet redrawn. The screen ignores it quietly; nothing was changed."""
+
+
+class NeedsConfirm(FileRefused):
+    """The press is not made yet: the sentence says what it would do to ids that already exist, and the user presses the same button again to confirm (PROVISIONAL, a question for Eve)."""
+
+
+LIBRARY_REFUSALS = (AssistantError, CleaningInputError, ReadRefused)      # what the libraries raise for a request they refuse; the screen shows each as one plain line
 
 
 class ReadFailed(FileRefused):
@@ -196,6 +209,8 @@ class PrepareModel:
         self._current: str = ""                                               # the item in hand
         self._closed = False
         self._metadata = ""
+        self._confirm: Optional[tuple] = None                                  # the press that waits for its second press (NeedsConfirm)
+        self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files), ...) the user confirmed would join samples
 
     def close(self) -> None:
         """Remove the model's own folder (only that: the user's files were never here)."""
@@ -224,7 +239,7 @@ class PrepareModel:
 
     def _open(self) -> None:
         if self._run is not None:
-            raise FileRefused("The files are checked. To change them, use \"Change the files\": your decisions are dropped then.")
+            raise FileRefused(words.FILES_LOCKED)
 
     def add_path(self, path) -> FileEntry:
         """Add a file the user has on disk (a test, or a command line): its bytes are copied; the file is never written."""
@@ -237,11 +252,12 @@ class PrepareModel:
         name = Path(name).name
         suffix = Path(name).suffix.lower()
         if not name or name.startswith("."):
-            raise FileRefused("A file has no usable name.")
+            raise FileRefused(words.NO_USABLE_NAME)
         if suffix not in TEXT_SUFFIXES + EXCEL_SUFFIXES:
-            raise FileRefused(f"{name} is not a format TEST_LAB reads: .tsv, .txt, .csv, .xlsx, .xlsm or .xls.")
+            raise FileRefused(words.not_a_format(name))
         if name in self._files:
-            raise FileRefused(f"A file called {name} is already added. Two files cannot have one name here: rename one of them and add it again.")
+            raise FileRefused(words.already_added(name))
+        self._judge_name(name)
         path = self.scratch / "in" / name
         path.write_bytes(data)
         entry = FileEntry(name=name, path=path, kind="text" if suffix in TEXT_SUFFIXES else "excel")
@@ -256,9 +272,23 @@ class PrepareModel:
             entry.ticked = tuple(t.sheet for t in entry.workbook.tables)
             if not entry.workbook.tables:
                 path.unlink(missing_ok=True)
-                raise FileRefused(f"{name} has no sheet with cells in it.")
+                raise FileRefused(words.no_sheet_with_cells(name))
         self._files[name] = entry
         return entry
+
+    def _judge_name(self, name: str) -> None:
+        """The name of a file is judged when it is added (step 1), by the rules that exist: `utils.portable_names` (a name no system can hold, one that is too long, a name Windows reserves,
+        two names that are one under capitals or the Unicode form). The copy is written as `<name>.tsv`: it may not be a name of the record either."""
+        stem = Path(name).stem
+        problem = pn.id_problem(stem, kind="file name", free_text=True) or pn.name_length_problem(name)
+        if problem:
+            raise FileRefused(words.name_problem(name, problem))
+        copy = stem + ".tsv"
+        if pn.fold_key(copy) in {pn.fold_key(r) for r in RECORD_FILES}:
+            raise FileRefused(words.record_name(name, copy))
+        for other in self._files:
+            if pn.fold_key(Path(other).stem) == pn.fold_key(stem):
+                raise FileRefused(words.one_name(name, other, copy))
 
     def _propose(self, entry: FileEntry) -> None:
         """The encoding proposal of a text file (text 1) and the separator proposal; nothing is applied (D-1164)."""
@@ -267,12 +297,11 @@ class PrepareModel:
         entry.proposed_separator = proposed_separator(entry.path, proposal.encoding)
         line = proposal.finding.bad_byte.line if proposal.finding.bad_byte else None
         if proposal.finding.family == "UTF-8" or proposal.finding.bad_byte is None:
-            entry.proposal_text = words.encoding_proposal_utf8(entry.name) if proposal.encoding == "utf-8" else \
-                f"{entry.name} is saved as {words.encoding_label(proposal.encoding)} (proposed). Choose the encoding of this file. TEST_LAB saves the copy as UTF-8; your file is not changed."
+            entry.proposal_text = words.encoding_proposal_named(entry.name, proposal.encoding)
         else:
             text = proposal.finding.line_reading or ""
             entry.proposal_text = words.encoding_proposal(entry.name, proposal.encoding, line if line is not None else 0, text) if line is not None else \
-                words.encoding_proposal_utf8(entry.name).replace("saved as UTF-8 (proposed)", f"saved as {words.encoding_label(proposal.encoding)} (proposed)")
+                words.encoding_proposal_named(entry.name, proposal.encoding)
 
     def remove(self, name: str) -> None:
         self._open()
@@ -286,9 +315,9 @@ class PrepareModel:
         self._open()
         entry = self._entry(name, "text")
         if encoding not in ("",) + ENCODINGS:
-            raise FileRefused(f"{name}: the encoding must be one of {', '.join(words.encoding_label(e) for e in ENCODINGS)}.")
+            raise FileRefused(words.bad_encoding(name, [words.encoding_label(e) for e in ENCODINGS]))
         if separator not in ("",) + SEPARATORS:
-            raise FileRefused(f"{name}: the separator must be a tab, a comma or a semicolon.")
+            raise FileRefused(words.bad_separator(name))
         entry.encoding, entry.separator, entry.error = encoding, separator, ""
         entry.warning = ""
         self._invalidate_read()
@@ -304,16 +333,16 @@ class PrepareModel:
         known = [t.sheet for t in entry.workbook.tables]
         wrong = [s for s in sheets if s not in known]
         if wrong:
-            raise FileRefused(f"{name} has no sheet {wrong[0]} with cells in it.")
+            raise FileRefused(words.no_such_sheet(name, wrong[0]))
         entry.ticked = tuple(s for s in known if s in sheets)
         self._invalidate_read()
 
     def _entry(self, name: str, kind: Optional[str] = None) -> FileEntry:
         entry = self._files.get(name)
         if entry is None:
-            raise FileRefused(f"There is no file {name} in the list.")
+            raise FileRefused(words.no_such_file(name))
         if kind and entry.kind != kind:
-            raise FileRefused(f"{name} is not a {'text file' if kind == 'text' else 'workbook'}.")
+            raise FileRefused(words.not_a_kind(name, kind))
         return entry
 
     def _invalidate_read(self) -> None:
@@ -323,12 +352,12 @@ class PrepareModel:
     def ready_to_read(self) -> Optional[str]:
         """None when every file has what it needs to be read in full, else the sentence that says what is missing (design 4.2: nothing is read before that)."""
         if not self._files:
-            return "Add at least one file."
+            return words.NO_FILES
         for entry in self._files.values():
             if entry.kind == "text" and not (entry.encoding and entry.separator):
-                return f"Name the encoding and the separator of {entry.name}. Nothing is read until every file has them."
+                return words.name_format_first(entry.name)
             if entry.kind == "excel" and not entry.ticked:
-                return f"Tick at least one sheet of {entry.name}."
+                return words.tick_a_sheet(entry.name)
         return None
 
     def read_files(self) -> None:
@@ -350,7 +379,7 @@ class PrepareModel:
                     book = reading.read_workbook(entry.path, sheets=entry.ticked)
                     made[entry.name] = [TableEntry(f"{t.file} ({t.sheet})", t, sheet=t.sheet) for t in book.tables]
                     if not book.tables:
-                        raise ReadRefused(f"{entry.name} has no sheet with cells among the ticked sheets.")
+                        raise ReadRefused(words.no_ticked_sheet_cells(entry.name))
             except ReadRefused as error:
                 entry.error = words.encoding_fails(entry.name, entry.encoding, error.line) if (entry.kind == "text" and error.value is not None) else error.message
                 errors[entry.name] = entry.error
@@ -364,21 +393,21 @@ class PrepareModel:
             if copy in names:
                 for entry in self._files.values():
                     entry.tables = []
-                raise FileRefused(f"{names[copy]} and {t.label} would both be written as {copy}. Rename one of the files and add it again.")
+                raise FileRefused(words.would_both(names[copy], t.label, copy))
             names[copy] = t.label
 
     def _table(self, label: str) -> TableEntry:
         for t in self.tables():
             if t.label == label:
                 return t
-        raise FileRefused(f"There is no table {label}.")
+        raise FileRefused(words.no_table(label))
 
     def set_id(self, label: str, choice: str) -> None:
         """Name the id column of a table (a header of it) or `NO_ID` (a look-up table, D-1181: nothing is assumed)."""
         self._open()
         t = self._table(label)
         if choice != NO_ID and choice not in t.read.headers:
-            raise FileRefused(f"{label} has no column `{vv.spelled(choice)}`.")
+            raise FileRefused(words.no_column(label, vv.spelled(choice)))
         t.id_choice = choice
 
     def metadata_label(self) -> str:
@@ -390,15 +419,15 @@ class PrepareModel:
         if label:
             t = self._table(label)
             if t.id_choice in ("", NO_ID):
-                raise FileRefused(f"Name the id column of {label} first: the metadata has one.")
+                raise FileRefused(words.name_id_first(label))
         self._metadata = label
 
     def ready_to_check(self) -> Optional[str]:
         if not self.is_read:
-            return "Read the files first."
+            return words.READ_FIRST
         for t in self.tables():
             if not t.id_choice:
-                return f"Name the id column of {t.label}, or say that it has none."
+                return words.name_id_column(t.label)
         return None
 
     def check(self, what: str = "id") -> Run:
@@ -422,6 +451,8 @@ class PrepareModel:
             raise FileRefused(str(error)) from error
         self._written = None
         self._current = ""
+        self._confirm = None
+        self._merges = {}
         return self._run
 
     def unlock(self) -> None:
@@ -429,11 +460,13 @@ class PrepareModel:
         self._run = None
         self._written = None
         self._current = ""
+        self._confirm = None
+        self._merges = {}
 
     # ---- what the screen shows after the check -------------------------------------------------------------------------------
     def _need_run(self) -> Run:
         if self._run is None:
-            raise FileRefused("Check the files first.")
+            raise FileRefused(words.CHECK_FIRST)
         return self._run
 
     def automatic(self) -> tuple[AutoCount, ...]:
@@ -444,7 +477,7 @@ class PrepareModel:
             auto = s.table.auto
             label = s.table.label
             if auto.counts.bom:
-                bom.append((label, 1, "", "", "(an invisible marker at the start of the file)"))
+                bom.append((label, 1, "", "", words.BOM_ROW))
             for c in auto.changes:
                 row = (label, c.line, c.column or "", vv.spelled(c.before), vv.spelled(c.after))
                 if c.rule == reading.RULE_TRIM:
@@ -454,11 +487,11 @@ class PrepareModel:
                 else:
                     excel.append(row + (c.rule,))
         text = words.automatic_line(len(trim), len(bom), len(empty), len(excel))
-        out = [AutoCount("end_spaces", words._n(len(trim), "space") + " at the ends of cells", len(trim), tuple(trim)),
-               AutoCount("bom", words._n(len(bom), "invisible marker") + " at the start of the file", len(bom), tuple(bom)),
-               AutoCount("empty", words._n(len(empty), "empty line"), len(empty), tuple(empty))]
+        out = [AutoCount("end_spaces", words.trim_label(len(trim)), len(trim), tuple(trim)),
+               AutoCount("bom", words.bom_label(len(bom)), len(bom), tuple(bom)),
+               AutoCount("empty", words.empty_label(len(empty)), len(empty), tuple(empty))]
         if excel:
-            out.append(AutoCount("excel", words._n(len(excel), "Excel cell") + " written as text", len(excel), tuple(excel)))
+            out.append(AutoCount("excel", words.excel_label(len(excel)), len(excel), tuple(excel)))
         self._auto_text = text
         return tuple(out)
 
@@ -491,16 +524,22 @@ class PrepareModel:
             raise FileRefused(str(error)) from error
         return self._said_undone(entries[1:])
 
+    def similar_note(self) -> str:
+        """"" when the similar spellings were looked for; else the sentence that says they were not (too many ids to compare), so that "no item" is never read as "checked"."""
+        if self._run is None:
+            return ""
+        skipped = self._run.findings.similar.skipped
+        return words.similar_not_looked(skipped) if skipped else ""
+
     def summary(self) -> str:
         """The second line of the top bar (design 4.1)."""
         if self._run is None:
-            return "Add your files. Nothing is written until every item is decided, and your files are never changed."
+            return words.TOP_SUMMARY_EMPTY
         run = self._run
-        n = len(run.sources)
         count = run.open_count()
-        made = len(run.active_decisions())
-        return (f"{words._n(n, 'file')} read. {self.automatic_text()} Inside values: {words._n(len(run.panel), 'kind')} offered (ticked). "
-                f"{words._n(count.items_open, 'item')} still to decide, {words._n(made, 'decision')} made. Nothing is written until every item is decided.")
+        text = words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), count.items_open, len(run.active_decisions()))
+        note = self.similar_note()
+        return f"{text} {note}" if note else text
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:
@@ -523,13 +562,17 @@ class PrepareModel:
             return
         here = open_ids.index(self.current_item())
         self._current = open_ids[(here + step) % len(open_ids)]
+        self._confirm = None
 
     def item_view(self, item_id: Optional[str] = None) -> Optional[ItemView]:
         run = self._need_run()
         item_id = item_id or self.current_item()
         if not item_id:
             return None
-        item = run.item(item_id)
+        try:
+            item = run.item(item_id)
+        except AssistantError:
+            return None                                       # gone or renumbered by an earlier decision: nothing to show
         open_ids = [i.id for i in run.open_items()]
         payload = item.payload
         title, lines, buttons, typed_label, note = self._describe(run, item)
@@ -543,55 +586,55 @@ class PrepareModel:
         table = item.table or ""
         if isinstance(p, GroupItem):
             title = p.sentence.split(":")[0]
-            buttons = [Button(f"use:{i}", f"Use {vv.spelled(s.value)} for all") for i, s in enumerate(p.suggestions)]
-            buttons += [Button("keep", "Keep separate"), Button("type", "Use the typed value for all", "typed")]
-            return title, [p.sentence], buttons, "Type a value", ""
+            buttons = [Button(f"use:{i}", words.use_for_all(vv.spelled(s.value))) for i, s in enumerate(p.suggestions)]
+            buttons += [Button("keep", words.BTN_KEEP), Button("type", words.BTN_TYPED_ALL, "typed")]
+            return title, [p.sentence], buttons, words.TYPE_A_VALUE, ""
         if isinstance(p, SingleItem):
             where = _where(p.places)
             if p.kind == "unicode_form":
                 text = words.single_unicode_form(p.spelled, where, p.suggestion)
-                label = "Use the one-letter form"
+                label = words.BTN_ONE_LETTER
             else:
                 text = words.single_line_break(p.spelled, where)
-                label = "Use a space for the line break"
-            return "A single value to decide", [text], [Button("use", label), Button("type", "Use the typed value", "typed"), Button("leave", "Leave as written")], "Type a value", ""
+                label = words.BTN_SPACE
+            return words.TITLE_SINGLE, [text], [Button("use", label), Button("type", words.BTN_TYPED, "typed"), Button("leave", words.BTN_LEAVE)], words.TYPE_A_VALUE, ""
         if isinstance(p, ColumnItem):
             n = p.cell_count
             ex = p.values[0].value if p.values else ""
             if p.kind == "decimal_comma":
                 text = words.column_decimal_comma(p.column, p.table, n, ex) if p.convertible else words.column_decimal_comma_mixed(p.column, p.table, n, ex, p.others)
-                label = f"Change to {p.values[0].suggestion}" if p.values else "Change to a dot"
+                label = words.change_to(p.values[0].suggestion) if p.values else words.BTN_CHANGE_DOT
             else:
                 text = words.column_decoded_twice(p.column, p.table, n, ex, p.values[0].suggestion if p.values else "")
-                label = "Correct the text"
-            buttons = ([Button("convert", label)] if p.convertible else []) + [Button("leave", "Leave as written")]
-            return "A whole column", [text], buttons, "", ""
+                label = words.BTN_CORRECT
+            buttons = ([Button("convert", label)] if p.convertible else []) + [Button("leave", words.BTN_LEAVE)]
+            return words.TITLE_COLUMN, [text], buttons, "", ""
         if isinstance(p, Repeat):
             maker = "trim" in p.created_by
             text = (words.repeat_after_trim if maker else words.repeat_in_file)(p.value, p.table, p.lines, p.identical)
-            buttons = [Button(f"line:{ln}", f"Keep line {ln} only", "line") for ln in p.lines] + [Button("keep_all", "Keep both" if len(p.lines) == 2 else "Keep all")]
-            diff = f" The rows differ in: {', '.join(p.differing_columns)}." if p.differing_columns else ""
-            return "A repeated id", [text + diff], buttons, "", ""
+            buttons = [Button(f"line:{ln}", words.keep_line(ln), "line") for ln in p.lines] + [Button("keep_all", words.BTN_KEEP_ALL_TWO if len(p.lines) == 2 else words.BTN_KEEP_ALL)]
+            diff = words.rows_differ(p.differing_columns) if p.differing_columns else ""
+            return words.TITLE_REPEAT, [text + diff], buttons, "", ""
         if isinstance(p, HeaderItem):
             text = words.header_item(p.spelled, table, p.line, p.trimmed, [run_header_name(run, table, c) for c in p.same_as], p.unusual)
             if "same_after_trim" in p.kinds:
-                return "A header", [text], [Button("rename", "Use the typed name", "typed")], "Type a new name", ""
-            return "A header", [text], [Button("clean", "Use the cleaned header"), Button("keep", "Keep as in the file"), Button("rename", "Use the typed name", "typed")], "Type a new name", ""
+                return words.TITLE_HEADER, [text], [Button("rename", words.BTN_TYPED_NAME, "typed")], words.TYPE_A_NAME, ""
+            return words.TITLE_HEADER, [text], [Button("clean", words.BTN_CLEAN_HEADER), Button("keep", words.BTN_KEEP_HEADER), Button("rename", words.BTN_TYPED_NAME, "typed")], words.TYPE_A_NAME, ""
         if isinstance(p, ShownStored):
             cells = p.cells
             shown, stored = (cells[0][1], cells[0][2]) if cells else ("", "")
             text = words.shown_stored(p.header, table, len(cells), shown, stored)
-            return "Shown and stored differ", [text], [Button("as_shown", f"Keep {shown}, as shown"), Button("as_stored", f"Keep the number {stored}")], "", ""
+            return words.TITLE_SHOWN_STORED, [text], [Button("as_shown", words.keep_shown(shown)), Button("as_stored", words.keep_stored(stored))], "", ""
         if isinstance(p, XlsWholeNumbers):
-            return "An old .xls file", [words.xls_whole(p.header, table)], [Button("as_stored", "Keep the number as stored")], "", \
-                "If Excel showed `001`, save the file as .xlsx in Excel and add that file instead."
+            return words.TITLE_XLS, [words.xls_whole(p.header, table)], [Button("as_stored", words.BTN_AS_STORED)], "", words.XLS_NOTE
         if isinstance(p, Damage):
-            return "Excel damage", [words.damage(p.cell, table, p.line, p.kind)], [Button("type", "Use the typed value", "typed"), Button("leave", "Leave as written")], "Type the right value", ""
+            return words.TITLE_DAMAGE, [words.damage(p.cell, table, p.line, p.kind)], [Button("type", words.BTN_TYPED, "typed"), Button("leave", words.BTN_LEAVE)], words.TYPE_THE_RIGHT, ""
         if isinstance(p, SimilarPair):
             a, b = p.first, p.second
-            buttons = [Button("use:0", f"Use {vv.spelled(a.value)} for {vv.spelled(b.value)}"), Button("use:1", f"Use {vv.spelled(b.value)} for {vv.spelled(a.value)}"), Button("not_same", "Not the same")]
-            return "Similar spelling, a guess", [cleaning.similar_sentence(p)], buttons, "", ""
-        return "An item", [str(p)], [], "", ""
+            buttons = [Button("use:0", words.use_a_for_b(vv.spelled(a.value), vv.spelled(b.value))), Button("use:1", words.use_a_for_b(vv.spelled(b.value), vv.spelled(a.value))),
+                       Button("not_same", words.BTN_NOT_SAME)]
+            return words.TITLE_SIMILAR, [cleaning.similar_sentence(p)], buttons, "", ""
+        return words.TITLE_ITEM, [str(p)], [], "", ""
 
     def _bulk(self, run: Run, payload) -> Optional[BulkView]:
         if not isinstance(payload, GroupItem):
@@ -603,14 +646,57 @@ class PrepareModel:
         for i in same:
             g = i.payload
             first = vv.spelled(g.suggestions[0].value) if g.suggestions else None
-            lines.append(f"Item {run.item_number(i.id)}: {g.sentence}" + (f" Would use `{first}`." if first else " It has no suggestion."))
-        return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), "Use the first suggestion of each item", "Keep all of them separate")
+            lines.append(words.bulk_line(run.item_number(i.id), g.sentence, words.would_use(first) if first else words.NO_SUGGESTION))
+        return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), words.BULK_USE, words.BULK_KEEP)
+
+    # ---- an id that already exists (the review of the first screen) -----------------------------------------------------------------
+    @staticmethod
+    def _ids_now(run: Run) -> dict:
+        """The ids of every table as the copies would hold them now (earlier decisions applied): {label: set of ids}. The library has no public accessor for this; it reads the state
+        its own findings are made from (`Run._state`), nothing is changed."""
+        out = {}
+        for tab in run._state().tabs:
+            if tab.idcol >= 0:
+                out[tab.label] = {row[tab.idcol] for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row)}
+        return out
+
+    def _meets_ids(self, run: Run, payload, key: str, typed: str) -> list:
+        """The values this press would write as an id that is already the id of another sample: [(value, files), ...]; [] when none."""
+        if isinstance(payload, GroupItem) and payload.scope == "ids":
+            own = {m.value for m in payload.group.members}
+            if key.startswith("use:"):
+                new = [payload.suggestions[int(key[4:])].value]
+            elif key == "type":
+                new = [typed]
+            else:
+                return []
+        elif isinstance(payload, SingleItem) and payload.scope == "ids":
+            own = {payload.value}
+            new = [payload.suggestion] if key == "use" else ([typed] if key == "type" else [])
+        else:
+            return []
+        return merge_check(self._ids_now(run), own, new)
+
+    def _confirm_or_raise(self, signature: tuple, meets: list) -> None:
+        """The first press of something that meets an id of another sample is not made: it says which id, in which files, and waits for the same press again."""
+        if meets and self._confirm != signature:
+            self._confirm = signature
+            raise NeedsConfirm(" ".join(words.merge_problem(v, f) for v, f in meets))
+        self._confirm = None
 
     def press(self, item_id: str, key: str, typed: str = "") -> str:
-        """Decide an item with one of its buttons (`ItemView.buttons`); returns a plain sentence of what was decided. A refusal of the library is raised as `FileRefused` with its words."""
+        """Decide an item with one of its buttons (`ItemView.buttons`); returns a plain sentence of what was decided. A refusal of the library is raised as `FileRefused` with its words.
+        An item that is not open (decided already, gone, renumbered: a second click) raises `StaleItem` and changes nothing."""
         run = self._need_run()
+        if item_id not in {i.id for i in run.open_items()}:
+            raise StaleItem(words.STALE)
         item = run.item(item_id)
         p = item.payload
+        try:
+            meets = self._meets_ids(run, p, key, typed)
+        except (KeyError, IndexError, ValueError) as error:
+            raise FileRefused(words.unknown_choice(key)) from error
+        self._confirm_or_raise((item_id, key, typed), meets)
         try:
             if isinstance(p, GroupItem):
                 if key.startswith("use:"):
@@ -620,7 +706,7 @@ class PrepareModel:
                 elif key == "type":
                     run.decide(item_id, assistant.TYPE, values={m.value: typed for m in p.group.members})
                 else:
-                    raise FileRefused(f"Unknown choice {key}.")
+                    raise FileRefused(words.unknown_choice(key))
             elif isinstance(p, SingleItem):
                 {"use": lambda: run.decide(item_id, assistant.USE), "leave": lambda: run.decide(item_id, assistant.LEAVE),
                  "type": lambda: run.decide(item_id, assistant.TYPE, value=typed)}[key]()
@@ -648,21 +734,38 @@ class PrepareModel:
                 else:
                     run.decide(item_id, assistant.NOT_SAME)
             else:
-                raise FileRefused("This item cannot be decided here.")
+                raise FileRefused(words.CANNOT_DECIDE)
         except (AssistantError, KeyError, IndexError) as error:
-            raise FileRefused(str(error) if isinstance(error, AssistantError) else f"Unknown choice {key}.") from error
+            raise FileRefused(str(error) if isinstance(error, AssistantError) else words.unknown_choice(key)) from error
+        if meets:
+            made = [e for e in run.active_decisions() if e.item == item_id]
+            if made:
+                self._merges[made[-1].number] = tuple(meets)
         self._written = None
-        return "Decided."
+        return words.DECIDED
 
     def press_bulk(self, kind: str, scope: str, use: bool) -> str:
-        """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised."""
+        """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised. When no item of the kind is open
+        any more (a second click) it raises `StaleItem`."""
         run = self._need_run()
+        groups = [i.payload for i in run.open_items() if isinstance(i.payload, GroupItem) and i.payload.group.kind == kind and i.payload.scope == scope]
+        if not groups:
+            raise StaleItem(words.STALE)
+        meets = []
+        if use and scope == "ids":
+            existing = self._ids_now(run)
+            for g in groups:
+                if g.suggestions:
+                    meets += merge_check(existing, {m.value for m in g.group.members}, [g.suggestions[0].value])
+        self._confirm_or_raise(("bulk", kind, scope, use), meets)
         try:
             entry = run.decide_kind(kind, scope, assistant.USE if use else assistant.KEEP)
         except AssistantError as error:
             raise FileRefused(str(error)) from error
+        if meets:
+            self._merges[entry.number] = tuple(meets)
         self._written = None
-        return f"Decided {len(entry.bulk)} items together."
+        return words.bulk_done(len(entry.bulk))
 
     # ---- the decisions (the right panel) ---------------------------------------------------------------------------------------
     def decisions(self) -> tuple[DecisionView, ...]:
@@ -671,36 +774,40 @@ class PrepareModel:
         out = []
         for e in run.active_decisions():
             if e.action == "bulk":
-                text = f"Every item of one kind ({len(e.bulk)}): " + ("use the first suggestion" if e.choice == assistant.USE else "keep separate")
+                text = words.decision_bulk(len(e.bulk), e.choice == assistant.USE)
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:4]) + (", ..." if len(e.names) > 4 else "")
                 if e.choice == assistant.USE and e.value:
-                    text = f"Use `{vv.spelled(e.value)}` for {shown}"
+                    text = words.decision_use(vv.spelled(e.value), shown)
                 elif e.choice == assistant.TYPE and e.typed:
-                    text = "Typed value " + ", ".join(f"`{vv.spelled(t)}` for `{vv.spelled(m)}`" for m, t in e.typed[:3]) + (", ..." if len(e.typed) > 3 else "")
+                    text = words.decision_typed_many([(vv.spelled(m), vv.spelled(t)) for m, t in e.typed[:3]], len(e.typed) > 3)
                 elif e.choice == assistant.TYPE and e.value:
-                    text = f"Typed value `{vv.spelled(e.value)}` for {shown}"
+                    text = words.decision_typed_one(vv.spelled(e.value), shown)
                 else:
                     text = f"{_choice_words(e)} {shown}".strip()
             out.append(DecisionView(e.number, text))
         return tuple(out)
 
     def undo(self, number: int) -> str:
-        """Undo a decision. A later decision that named values only this one made is undone with it, and the sentence says so (D-1180)."""
+        """Undo a decision. A later decision that named values only this one made is undone with it, and the sentence says so (D-1180). A decision that is not in force (a second click)
+        raises `StaleItem`."""
         run = self._need_run()
+        if number not in {e.number for e in run.active_decisions()}:
+            raise StaleItem(words.STALE)
         try:
             entries = run.undo(number)
         except AssistantError as error:
             raise FileRefused(str(error)) from error
         self._written = None
         self._current = ""
+        self._confirm = None
         return self._said_undone(entries[1:])
 
     @staticmethod
     def _said_undone(more: Sequence) -> str:
         if not more:
-            return "Undone."
-        return "Undone. Also undone, because it named values that are not there now: " + "; ".join(f"decision {e.undoes}" for e in more) + "."
+            return words.UNDONE
+        return words.undone_more([e.undoes for e in more])
 
     # ---- write (step 6) ---------------------------------------------------------------------------------------------------------
     def refusal(self) -> Optional[str]:
@@ -713,14 +820,36 @@ class PrepareModel:
 
     def write_plan(self) -> str:
         run = self._need_run()
+        note = self.similar_note()
+        tail = f" {note}" if note else ""
         if self.refusal():
-            return words.write_line(len(run.sources), None, None)
+            return words.write_line(len(run.sources), None, None) + tail
         plan = self.scratch / "plan"
         if plan.exists():
             shutil.rmtree(plan)
-        counted = run.write(plan)          # a trial pass into the model's own folder, to give the true counts before the user writes
-        shutil.rmtree(plan, ignore_errors=True)
-        return words.write_line(len(run.sources), counted.changes, counted.id_changes)
+        try:
+            counted = run.write(plan)          # a trial pass into the model's own folder, to give the true counts before the user writes
+        except AssistantError:
+            return words.write_line(len(run.sources), None, None) + tail
+        finally:
+            shutil.rmtree(plan, ignore_errors=True)
+        return words.write_line(len(run.sources), counted.changes, counted.id_changes) + tail
+
+    def _notes(self) -> tuple:
+        """What the screen knows and the library's record does not: a value that the user confirmed would join samples (only decisions still in force), and that the similar spellings were
+        not looked for. Written as comment lines at the end of `decisions.yaml` (a comment is not read back) and as lines of `report.txt`."""
+        run = self._need_run()
+        active = {e.number for e in run.active_decisions()}
+        lines = [words.merge_confirmed(n, vv.spelled(v), f) for n, meets in sorted(self._merges.items()) if n in active for v, f in meets]
+        note = self.similar_note()
+        if note:
+            lines.append(words.SIMILAR_RECORD_PREFIX + note)
+        return tuple(lines)
+
+    def _annotated_record(self) -> str:
+        text = self._need_run().record_text()
+        notes = self._notes()
+        return text if not notes else text.rstrip("\n") + "\n" + "".join(f"# {n}\n" for n in notes)
 
     def write(self) -> str:
         """Write the corrected copies, the two change tables, the report and the decision record into a new folder of the model, and keep the zip of them. Refused while anything is
@@ -736,6 +865,11 @@ class PrepareModel:
             result = run.write(out)
         except WriteRefused as error:
             raise FileRefused(str(error)) from error
+        notes = self._notes()
+        if notes:
+            for name, tail in (("decisions.yaml", "".join(f"# {n}\n" for n in notes)), ("report.txt", "\n" + "\n".join(notes) + "\n")):
+                target = out / name
+                target.write_bytes(target.read_bytes().rstrip(b"\n") + b"\n" + tail.encode("utf-8"))
         data = self._zip(out)
         names = [n for n in result.files if n.endswith(".tsv") and n not in ("changes.tsv", "id_changes.tsv")]
         text = words.written(sorted(names))
@@ -762,18 +896,35 @@ class PrepareModel:
 
     def zip_bytes(self) -> bytes:
         if self.written() is None:
-            raise FileRefused("Nothing is written (or something was decided since). Write the copies first.")
+            raise FileRefused(words.NOTHING_WRITTEN)
         return self._written[2]
 
     def record_bytes(self) -> bytes:
         """"Save my choices so far": the decision record without the copies."""
-        return self._need_run().record_text().encode("utf-8")
+        return self._annotated_record().encode("utf-8")
 
 
 def _choice_words(e) -> str:
-    return {assistant.USE: "Use", assistant.TYPE: "Typed value for", assistant.KEEP: "Keep separate:", assistant.LEAVE: "Leave as written:", assistant.CONVERT: "Convert",
-            assistant.KEEP_LINE: f"Keep line {e.line} only for", assistant.KEEP_ALL: "Keep all rows of", assistant.CLEAN: "Clean the header", assistant.RENAME: "Rename the header",
-            assistant.AS_SHOWN: "Keep as shown:", assistant.AS_STORED: "Keep as stored:", assistant.NOT_SAME: "Not the same:"}.get(e.choice, e.choice or "")
+    if e.choice == assistant.KEEP_LINE:
+        return words.keep_line_words(e.line)
+    return words.CHOICE_WORDS.get(e.choice, e.choice or "")
+
+
+def merge_check(existing: dict, own, new) -> list:
+    """[(value, files)] for each value of `new` that is already an id in some table of `existing` ({file: set of ids}) and is not one of `own` (the ids of the item itself)."""
+    out = []
+    for value in new:
+        if value in own:
+            continue
+        files = [label for label, ids in existing.items() if value in ids]
+        if files:
+            out.append((value, files))
+    return out
+
+
+def merge_problem(existing: dict, own, new) -> str:
+    """The sentence for `merge_check`, or "" when nothing meets another id."""
+    return " ".join(words.merge_problem(v, f) for v, f in merge_check(existing, own, new))
 
 
 def run_header_name(run: Run, label: str, column: int) -> str:
