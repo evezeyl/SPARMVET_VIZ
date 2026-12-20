@@ -18,7 +18,7 @@ a decision that does not exist.
 Examples:
   ./.venv/bin/python assets/scripts/decision_ledger.py list
   ./.venv/bin/python assets/scripts/decision_ledger.py list --status PROVISIONAL
-  ./.venv/bin/python assets/scripts/decision_ledger.py check D-0001 D-0108
+  ./.venv/bin/python assets/scripts/decision_ledger.py check D-0002 D-9999
   ./.venv/bin/python assets/scripts/decision_ledger.py check --decided D-0002 D-0108   (the hook's rule: only lines she decided)
   ./.venv/bin/python assets/scripts/decision_ledger.py --ledger /path/to/other_ledger.md check D-0001
   ./.venv/bin/python assets/scripts/decision_ledger.py add --area "HOME" --decision "..." --source "channel block M1" --taken-by EVE --evidence "her words" --dry-run
@@ -41,7 +41,7 @@ The live ledger holds only decisions in force (Eve, D-1651, D-1653). A decision 
 work, leaves the ledger through the command `remove`, never by an edit by hand: its line is cut out of the ledger (git keeps it),
 and ONE short line is appended to the retired list `.claude/knowledge/decision_ledger_retired.md`, beside the ledger:
 
-  D-0172 | D-0792, D-1643 | 2026-12-20        (number | replaced by, or the word done | date; no decision text)
+  D-0172 | D-0792, D-1643 | 2026-12-20        (number | replaced by, or the word done | date [| note]; no decision text)
 
 A retired number is never used again (`add` takes the next number above the highest of both files). `check` accepts a retired number
 and names its replacement; `check --decided` refuses it (it is not in force); a number that is neither in the ledger nor retired is
@@ -49,8 +49,17 @@ MISSING. A decision that was replaced in full is found again with `git log -S "D
 (the commit message of the removal also lists it). `remove` holds the same lock as `add`, recomputes the counts, writes the retired file
 first and the ledger second, and each read back without error before it replaces the file.
 
+`remove` refuses, with one plain line that names the numbers, and writes nothing (a later agent uses it without the author):
+  - a replacer whose chain does not end at a line that is in the ledger, DECIDED and taken by EVE (a replacer that is itself
+    retired as done, a cycle, a number that is nowhere, a line that is only PROVISIONAL or RELAYED), also when removing this line
+    would break the chain of another retired number;
+  - `--done` on a line that other lines of the ledger file cite, unless `--citations-read REASON` says that those citations were read
+    and why they do not need the line; the retired entry then records who cites it and the reason (the optional fourth field);
+  - a date that is not a real date, or lies in the future.
+`retired_problems` applies the same rules to the whole retired list (the test of the ledger calls it).
+
   ./.venv/bin/python assets/scripts/decision_ledger.py remove D-0172 --replaced-by D-0792 D-1643 [--date YYYY-MM-DD] [--dry-run]
-  ./.venv/bin/python assets/scripts/decision_ledger.py remove D-0110 --done
+  ./.venv/bin/python assets/scripts/decision_ledger.py remove D-0110 --done [--citations-read "history only: ..."]
   ./.venv/bin/python assets/scripts/decision_ledger.py retired
 """
 import argparse
@@ -81,7 +90,7 @@ RETIRED_NAME = "decision_ledger_retired.md"
 RETIRED_LINE = re.compile(r"^D-\d{4} \| ")
 RETIRED_HEADER = """# Retired decision numbers (D-1651, D-1653)
 
-One line per number that left the live ledger `decision_ledger.md`: `number | replaced by (D-numbers, or the word done) | date`.
+One line per number that left the live ledger `decision_ledger.md`: `number | replaced by (D-numbers, or the word done) | date`, and a fourth field `note` when other lines cite the number and the person who removed it read them (who cites it, and why it is history only).
 No decision text is kept here: the text is in git history (`git log -S "D-0172 |" -- .claude/knowledge/decision_ledger.md`).
 A retired number is never used again. The lines are written by `assets/scripts/decision_ledger.py remove`, never by hand.
 
@@ -127,8 +136,8 @@ def read_retired(path: Path) -> dict:
     """Return {number: {"number", "replaced_by", "replacers", "date"}} for every line of the retired list; {} when the file does not exist.
 
     `replaced_by` is the text of the second field: the word `done` or a comma list of numbers (`replacers` holds them, empty for
-    done). Raises ValueError (naming the line) for a line that does not have three fields, a repeated number, a field that is
-    neither `done` nor a list of numbers, a replacer that is the number itself, or a date not written YYYY-MM-DD."""
+    done), `note` the optional fourth field ("" when there is none). Raises ValueError (naming the line) for a line that does not have three or four fields, a repeated number, a field that is
+    neither `done` nor a list of numbers, a replacer that is the number itself, a date that is not a real date written YYYY-MM-DD, or an empty note."""
     path = Path(path)
     if not path.exists():
         return {}
@@ -137,9 +146,12 @@ def read_retired(path: Path) -> dict:
         if not RETIRED_LINE.match(line):
             continue
         parts = [p.strip() for p in line.split(" | ")]
-        if len(parts) != 3:
-            raise ValueError(f"{path}:{lineno}: {len(parts)} fields, expected 3 (number | replaced by | date): {line[:80]}")
-        number, replaced_by, date = parts
+        if len(parts) not in (3, 4):
+            raise ValueError(f"{path}:{lineno}: {len(parts)} fields, expected 3 or 4 (number | replaced by | date [| note]): {line[:80]}")
+        number, replaced_by, date = parts[:3]
+        note = parts[3] if len(parts) == 4 else ""
+        if len(parts) == 4 and not note:
+            raise ValueError(f"{path}:{lineno}: the note of {number} is empty")
         if number in entries:
             raise ValueError(f"{path}:{lineno}: number {number} appears twice")
         if replaced_by == DONE:
@@ -150,10 +162,83 @@ def read_retired(path: Path) -> dict:
                 raise ValueError(f"{path}:{lineno}: 'replaced by' must be the word {DONE} or numbers such as D-0001, found '{replaced_by}'")
             if number in replacers:
                 raise ValueError(f"{path}:{lineno}: {number} is replaced by itself")
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-            raise ValueError(f"{path}:{lineno}: the date '{date}' is not written YYYY-MM-DD")
-        entries[number] = {"number": number, "replaced_by": replaced_by, "replacers": replacers, "date": date}
+        problem = date_problem(date)
+        if problem:
+            raise ValueError(f"{path}:{lineno}: {problem}")
+        entries[number] = {"number": number, "replaced_by": replaced_by, "replacers": replacers, "date": date, "note": note}
     return entries
+
+
+def date_problem(date: str, today: str = None) -> str:
+    """"" when `date` is a real date written YYYY-MM-DD and (when `today` is given) not later than `today`; else one plain sentence."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        return f"the date '{date}' is not written YYYY-MM-DD"
+    try:
+        real = datetime.date.fromisoformat(date)
+    except ValueError:
+        return f"the date '{date}' is not a real date"
+    if today is not None and real > datetime.date.fromisoformat(today):
+        return f"the date '{date}' lies in the future (today is {today})"
+    return ""
+
+
+def _by_eve_decided(entry: dict) -> bool:
+    return entry["taken_by"] == "EVE" and entry["status"] == "DECIDED"
+
+
+def chain_problem(replacer: str, entries: dict, retired: dict, gone=(), path=()) -> str:
+    """"" when the chain of `replacer` ends at lines that are in the ledger, DECIDED and taken by EVE; else one plain sentence.
+
+    A replacer in the ledger must itself be DECIDED by EVE. A retired replacer is followed to ITS replacers (all of them must
+    end well); a retired replacer that is `done` ends nowhere, a cycle ends nowhere, a number in neither file does not exist,
+    and a number in `gone` is the line that is being removed."""
+    if replacer in gone:
+        return f"{replacer} is the line that is being removed"
+    if replacer in entries:
+        e = entries[replacer]
+        if not _by_eve_decided(e):
+            return f"{replacer} is in the ledger but is {e['status']}, taken by {e['taken_by']}, not DECIDED by EVE"
+        return ""
+    if replacer in retired:
+        if replacer in path:
+            return "a cycle: " + " -> ".join(path + (replacer,))
+        if not retired[replacer]["replacers"]:
+            return f"{replacer} is retired as done: nothing replaces it"
+        for nxt in retired[replacer]["replacers"]:
+            problem = chain_problem(nxt, entries, retired, gone, path + (replacer,))
+            if problem:
+                return f"{replacer} is retired and its replacement fails: {problem}"
+        return ""
+    return f"{replacer} is in neither the ledger nor the retired list"
+
+
+def citers_in(entries: dict, number: str) -> list:
+    """The numbers of the decision lines (other than `number` itself) that name `number` in any field."""
+    pat = re.compile(re.escape(number) + r"(?!\d)")
+    return [n for n, e in entries.items() if n != number and any(pat.search(v) for k, v in e.items() if k != "number")]
+
+
+def retired_problems(entries: dict, retired: dict, today: str = None, gone=()) -> list:
+    """One plain sentence per fault of the retired list as a whole; [] when it is sound.
+
+    Faults: a replacer whose chain does not end at a line in force (`chain_problem`), a date that is not real or lies in the future
+    (when `today` is given), and a `done` record that a line of the ledger cites although its note does not name that line."""
+    problems = []
+    for number, r in sorted(retired.items()):
+        for replacer in r["replacers"]:
+            problem = chain_problem(replacer, entries, retired, gone, (number,))
+            if problem:
+                problems.append(f"{number} replaced by {replacer}: {problem}")
+        if today is not None:
+            problem = date_problem(r["date"], today)
+            if problem:
+                problems.append(f"{number}: {problem}")
+        if not r["replacers"]:
+            unread = [c for c in citers_in(entries, number) if c not in r.get("note", "")]
+            if unread:
+                problems.append(f"{number} is retired as done but {', '.join(unread)} cite it and its note does not name them "
+                                "(remove it again with --citations-read, or reword the citing line)")
+    return problems
 
 
 def cross_check(entries: dict, retired: dict) -> None:
@@ -307,12 +392,16 @@ def _write_locked(path: Path, fields: dict, today: str = None, retired_path: Pat
     return new_line, counts
 
 
-def build_removed_text(text: str, number: str, retired: dict, replacers=(), done: bool = False, date: str = None) -> tuple:
+def build_removed_text(text: str, number: str, retired: dict, replacers=(), done: bool = False, date: str = None,
+                       citations_read: str = None, today: str = None) -> tuple:
     """Return (new ledger text, the retired line, the new counts) for one decision that leaves the ledger.
 
     Raises ValueError (plain words) when the number is malformed, is not a decision line of the ledger, is already retired, when
     neither or both of `replacers` and `done` are given, when a replacer is malformed, is the number itself, or is in neither the
-    ledger nor the retired list; the caller writes nothing then."""
+    ledger nor the retired list, when a replacer's chain does not end at a line that is in the ledger and DECIDED by EVE (or removing
+    this line would break the chain of another retired number), when `done` is asked for a line that other lines cite and
+    `citations_read` (the reason why they do not need it) is missing, and for a date that is not real or lies in the future;
+    the caller writes nothing then. `citations_read` is recorded in the fourth field with the lines that cite the number."""
     if not NUMBER.fullmatch(number):
         raise ValueError(f"'{number}' is not a decision number such as D-0001")
     if bool(replacers) == bool(done):
@@ -323,7 +412,9 @@ def build_removed_text(text: str, number: str, retired: dict, replacers=(), done
     for i, line in enumerate(lines):
         if LINE.match(line):
             parts = line.split(" | ")
-            entries[parts[0]] = {"taken_by": parts[5].strip()}
+            if len(parts) != len(FIELDS):
+                raise ValueError(f"line {i + 1}: {len(parts)} fields, expected {len(FIELDS)}: {line[:80]}")
+            entries[parts[0]] = dict(zip(FIELDS, (p.strip() for p in parts)))
             if parts[0] == number:
                 index = i
     if number in retired:
@@ -337,17 +428,35 @@ def build_removed_text(text: str, number: str, retired: dict, replacers=(), done
             raise ValueError(f"{number} cannot be replaced by itself")
         if replacer not in entries and replacer not in retired:
             raise ValueError(f"{replacer} is in neither the ledger nor the retired list")
-    date = date or datetime.date.today().isoformat()
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-        raise ValueError(f"the date '{date}' is not written YYYY-MM-DD")
+    today = today or datetime.date.today().isoformat()
+    date = date or today
+    problem = date_problem(date, today)
+    if problem:
+        raise ValueError(problem)
+    if citations_read is not None and (not citations_read.strip() or " | " in citations_read or "\n" in citations_read):
+        raise ValueError("--citations-read needs a reason in plain words (not empty, no ' | ', one line)")
+    others = [l for i, l in enumerate(lines) if i != index and re.search(re.escape(number) + r"(?!\d)", l)]
+    cited_by = citers_in(entries, number)
+    n_text = len(others) - len(cited_by)
+    cite_text = ", ".join(cited_by) + (f"{' and ' if cited_by else ''}{n_text} other line{'s' if n_text != 1 else ''} of the ledger file" if n_text else "")
+    if done and others and citations_read is None:
+        raise ValueError(f"{number} is cited by {cite_text}: a record of finished work that others cite may not just leave. "
+                         "Read those lines, then say with --citations-read REASON why they do not need it (it is recorded)")
+    note = f"cited by {cite_text}; read: {citations_read.strip()}" if citations_read is not None and others else \
+           (f"read: {citations_read.strip()}" if citations_read is not None else "")
     del lines[index]
     del entries[number]
+    new_retired = {**retired, number: {"number": number, "replaced_by": DONE if done else ", ".join(replacers), "replacers": list(replacers),
+                                       "date": date, "note": note}}
+    problems = retired_problems(entries, new_retired, today)
+    if problems:
+        raise ValueError("the retired list would not be sound: " + "; ".join(problems))
     new_text = "\n".join(lines)
     if not TOTAL.search(new_text):
         raise ValueError("the header has no '**Total N: EVE a, AGENT b, NOT STATED c, REVIEW SESSION d.**' sentence")
     counts = _counts(entries)
     new_text = TOTAL.sub("**Total %d: EVE %d, AGENT %d, NOT STATED %d, REVIEW SESSION %d.**" % counts, new_text, count=1)
-    return new_text, " | ".join([number, DONE if done else ", ".join(replacers), date]), counts
+    return new_text, " | ".join([number, DONE if done else ", ".join(replacers), date] + ([note] if note else [])), counts
 
 
 def _retired_text(old_text: str, retired_line: str) -> str:
@@ -364,7 +473,7 @@ def _retired_text(old_text: str, retired_line: str) -> str:
 
 
 def remove_line(path: Path, number: str, replacers=(), done: bool = False, dry_run: bool = False, date: str = None,
-                retired_path: Path = None) -> tuple:
+                retired_path: Path = None, citations_read: str = None) -> tuple:
     """Take one decision out of the ledger at `path` and write it on the retired list; returns (the retired line, the new counts).
 
     The retired file is written first and the ledger second, each read back without error; a stop between the two leaves the
@@ -373,7 +482,7 @@ def remove_line(path: Path, number: str, replacers=(), done: bool = False, dry_r
     retired_path = Path(retired_path) if retired_path else retired_path_of(path)
     with (contextlib.nullcontext() if dry_run else ledger_lock(path)):
         retired = read_retired(retired_path)
-        new_text, retired_line, counts = build_removed_text(path.read_text(encoding="utf-8"), number, retired, replacers, done, date)
+        new_text, retired_line, counts = build_removed_text(path.read_text(encoding="utf-8"), number, retired, replacers, done, date, citations_read)
         old_retired = retired_path.read_text(encoding="utf-8") if retired_path.exists() else ""
         new_retired = _retired_text(old_retired, retired_line)
         if dry_run:
@@ -408,7 +517,9 @@ def main(argv=None) -> int:
     which = rem.add_mutually_exclusive_group(required=True)
     which.add_argument("--replaced-by", nargs="+", metavar="D-NNNN", help="the decisions that replace it in full")
     which.add_argument("--done", action="store_true", help="a record of finished work: nothing replaces it")
-    rem.add_argument("--date", help="YYYY-MM-DD (default: today)")
+    rem.add_argument("--date", help="YYYY-MM-DD, a real date, not in the future (default: today)")
+    rem.add_argument("--citations-read", metavar="REASON",
+                     help="the lines that cite the number were read; REASON says why they do not need it (required with --done when others cite it; recorded)")
     rem.add_argument("--dry-run", action="store_true", help="print the retired line and the new counts, write nothing")
     chk = sub.add_parser("check", help="exit 0 when every number is in the ledger or retired, else exit 1 and name the missing ones")
     chk.add_argument("numbers", nargs="+", help="numbers such as D-0001")
@@ -439,7 +550,7 @@ def main(argv=None) -> int:
         return 0
     if args.mode == "remove":
         try:
-            line, counts = remove_line(args.ledger, args.number, args.replaced_by or (), args.done, args.dry_run, args.date, args.retired_file)
+            line, counts = remove_line(args.ledger, args.number, args.replaced_by or (), args.done, args.dry_run, args.date, args.retired_file, args.citations_read)
         except (OSError, ValueError) as exc:
             print(f"ERROR: nothing written: {exc}", file=sys.stderr)
             return 2
@@ -474,7 +585,9 @@ def main(argv=None) -> int:
         if undecided:
             print("NOT DECIDED by Eve in " + str(args.ledger) + ": " + ", ".join(f"{n} ({s})" for n, s in undecided), file=sys.stderr)
             return 1
-    print("OK: " + ", ".join(args.numbers))
+    live = [n for n in args.numbers if n not in retired]
+    if live:
+        print("OK (in force): " + ", ".join(live))
     for n in gone:
         print(f"RETIRED (not in force): {n} replaced by {retired[n]['replaced_by']}")
     return 0
