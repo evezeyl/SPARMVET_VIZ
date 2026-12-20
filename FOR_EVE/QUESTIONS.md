@@ -830,7 +830,13 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 **284.5 Seeds of other exact components (follows D-1603, D-0056):**
 - 284.5.1 `plotnine_stat_summary` (resampled uncertainty bars) and any exact component with `position: jitter`. Your answer (Eve, 2026-12-20): a. Refuse them too when the recipe writes no seed; one rule for every random thing.
 - 284.5.2 A seed written once for the whole plot (`plot_defaults: random_state`): does it count as written for these exact components? Your answer (Eve, 2026-12-20): a. A seed written once in `plot_defaults` counts as written for these exact components; a layer can still write its own, which wins over the plot-wide one (verified in `viz_factory.py:81-88` and `recipe_format_spec.md` section 7.8).
-**284.6 The recipe readme, five choices (tmpAI/reports/recipe_readme_for_eve.md):** Your answer: ______
+**284.6 The recipe readme, five choices (tmpAI/reports/recipe_readme_for_eve.md):**
+- 284.6.0 Where the text lives (the study said inside the recipe file). Your answer (Eve, 2026-12-20): a separate file named `<recipe id>_readme.md` beside the recipe, like the example-data file (D-1022), so that it is found by the name alone and no special field is needed in the recipe; it is added to the session and to the export. READING, flagged: she proposed it as a question ("would it not be easy to associate?") and I recorded it as her choice. Open for the coordinator: check how the data file travels into the session, the template copy, the export, the import and Restore, and carry the readme the same way; rename of a recipe renames its readme; a recipe check advice for a readme without a recipe and a recipe without a readme; the staleness mark (the steps the text was written for) goes in a header of the readme file; the part the app writes (steps, row counts) is generated and never stored; Gallery bundles keep `example_meta.md`.
+- 284.6.1 Where it is read in HOME: Your answer: ______
+- 284.6.2 Recipe changed after the text was written: Your answer: ______
+- 284.6.3 Is the text required: Your answer: ______
+- 284.6.4 `why` and `comment`, one word or two: Your answer: ______
+- 284.6.5 Does the readme go into the export: Your answer: ______
 **284.7 Dropping a column when a formula reads it:** Your answer: ______
 **284.8 The sketch of the new TEST_LAB screen:** Your answer: ______
 **284.9 Twelve questions about old decisions (tmpAI/reports/decisions_in_force_part_read.md):** Your answer: ______
