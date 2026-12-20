@@ -21,7 +21,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 The `from:` form (FROM-KEYWORD-FORMAT, study `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 3 and 6): a joined
 table lists what it reads in `from:` (the first is the base, D-1454), a table's `tier2:` and `tier3:` hold named places (D-1452, D-1455,
 D-1470), and a plot reads one place by its `from:` and holds no steps (D-1425, D-1426). Codes F01 to F09 judge it, and F12 the place "steps for this plot", which only the audit writes (D-1612); the form before it is
-refused with F02 (old keys) and F06 (a plot that holds steps). F10 waits for question 264; F11 is a proposal and is not built.
+refused with F02 (old keys) and F06 (a plot that holds steps). F10 is built (D-1515: a source table writes no `from:`); F11 is a proposal and is not built.
 
 # @deps
 # provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:AU05_TEXT, constant:AU05_FIX
