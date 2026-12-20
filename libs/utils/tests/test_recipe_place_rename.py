@@ -233,13 +233,24 @@ def test_a_reader_in_a_file_that_two_places_read_asks_the_shared_file_question(t
 
 @pytest.mark.parametrize("new_id, word", [
     ("", "Give"), ("   ", "Give"), ("s_final", "already"), ("has space", "cannot be used"), ("1/2", "cannot be used"), ("s_clean", "already used"),
-    ("samples", "already used"), ("C", "already used"), ("S_CLEAN", "apart from capitals"), ("steps", "keeps"), ("x_audited", "end with"), ("audit_for_fin2", "audit"),
+    ("samples", "already used"), ("C", "already used"), ("S_CLEAN", "apart from capitals"), ("steps", "check F09"), ("x_audited", "check F09"), ("audit_for_fin2", "check AU05"),
 ])
 def test_a_name_that_is_empty_not_allowed_or_used_is_refused_and_nothing_is_written(rec, new_id, word):
     before = _tree(rec.parent)
     with pytest.raises(EditRefused) as error:
         rb.rename_place(_raw(rec), "T3:s_final", new_id)
     assert word in error.value.reason
+    assert _tree(rec.parent) == before
+
+
+def test_the_name_rules_are_the_checkers_not_a_second_copy(rec, monkeypatch):
+    """A word the checker's list of reserved place names gets is refused by the rename with no change in the rename code: the rule is read from the checker."""
+    assert rb.rename_place(_raw(rec), "T3:s_final", "brand_new") is not None
+    monkeypatch.setattr(recipe_tiers, "RESERVED_PLACE_NAMES", tuple(recipe_tiers.RESERVED_PLACE_NAMES) + ("brand_new",))
+    before = _tree(rec.parent)
+    with pytest.raises(EditRefused) as error:
+        rb.rename_place(_raw(rec), "T3:s_final", "brand_new")
+    assert "check F09" in error.value.reason
     assert _tree(rec.parent) == before
 
 

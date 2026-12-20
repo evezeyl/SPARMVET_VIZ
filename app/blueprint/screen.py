@@ -1238,8 +1238,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         def do(both: bool):
             result = m.rename_place(sel, new_id, change_shared=both)
             if isinstance(result, Done):
-                place_op.set("")
-                selected.set(m.key_after_rename(sel, new_id))
+                pick(m.key_after_rename(sel, new_id))   # the same path as a click: no form of the old selection stays open
             return result
         finish(do(False), do, kind="change")
 
@@ -1253,8 +1252,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             key = m.key_after_delete(sel)
             result = m.delete_place(sel, rewire=rewire, change_shared=both)
             if isinstance(result, Done):
-                place_op.set("")
-                selected.set(key)
+                pick(key)   # the same path as a click: no form of the old selection stays open
             return result
         finish(do(False), do, kind="change")
 

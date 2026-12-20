@@ -48,13 +48,15 @@ of a tier including a tier 1 whose table has named places (the plot then reads t
 from __future__ import annotations
 
 import copy
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
 from utils.portable_names import fold_key
-from utils.recipe_check import RECIPE_ID_FORM
-from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, RemoveKey, RenameKey, SetValue, read_text, same_recipe,
+from utils.fix_text import with_fix
+from utils.recipe_check import RECIPE_ID_FORM, check_recipe
+from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, RemoveKey, RenameKey, SetValue, apply_in_memory, read_text, same_recipe,
                                set_value)
 from utils.recipe_factory import Include, minimal_join, minimal_named_place, minimal_plot, recipe_text
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
@@ -121,9 +123,10 @@ def _taken_ids(raw: dict) -> List[str]:
     return _schemas(raw) + _joins(raw) + _named_ids(raw)
 
 
-def name_space_problem(raw: Any, new_id: Any, what: str) -> Optional[str]:
+def name_space_problem(raw: Any, new_id: Any, what: str, ignore: Optional[str] = None) -> Optional[str]:
     """None when `new_id` can be the id of a new table, join or named place; else one plain sentence (D-1463). An id that is no file name, or one that is already used
-    in the one name space, also when it differs only by capitals or the Unicode form (check N02), is refused: `from:` could not tell the two apart."""
+    in the one name space, also when it differs only by capitals or the Unicode form (check N02), is refused: `from:` could not tell the two apart. `ignore`: an id that does not count as
+    taken (the old id of a place that is being renamed)."""
     if not isinstance(new_id, str) or not new_id.strip():
         return f"Give the new {what} an id."
     if not RECIPE_ID_FORM.match(new_id):
@@ -131,6 +134,8 @@ def name_space_problem(raw: Any, new_id: Any, what: str) -> Optional[str]:
                 "letters, digits, underscore and hyphen only.")
     if isinstance(raw, dict):
         for taken in _taken_ids(raw):
+            if ignore is not None and taken == ignore:
+                continue
             if taken == new_id:
                 return f"The id '{new_id}' is already used in this recipe (a table, a join or a named place): choose another."
             if fold_key(taken) == fold_key(new_id):
@@ -585,32 +590,33 @@ def place_readers(raw: Any, place: str) -> List[PlaceReader]:
 
 
 def place_name_problem(raw: Any, old_id: str, new_id: Any, kind: str) -> Optional[str]:
-    """None when the named place `old_id` may be called `new_id`; else one plain sentence. The rule is the checker's: an id that is empty, not a file name (letters, digits, underscore,
-    hyphen), a reserved word (`steps`, `data_engine`), one that ends `_audited` or has the form of an audit place, or one already used in the ONE list of tables, joins and named places (the
-    same after capitals or the form of a letter too, D-1463). The place's own old id does not count as used (a change of capitals is a rename)."""
-    from utils import audit_place_id
+    """None when the named place `old_id` may get the id `new_id` by the quick checks; else one plain sentence: an empty id, the same id, one that is no file name or is already used in the ONE
+    list of tables, joins and named places (`name_space_problem`, the same after capitals or the form of a letter too, D-1463; the place's own old id does not count as used, so a change of
+    capitals is a rename). The reserved words, the endings and the form of an audit place are NOT judged here: `rename_place` asks the recipe checker itself (`_checker_refusal`)."""
     if not isinstance(new_id, str) or not new_id.strip():
         return f"Give the named {kind} a name (its id)."
     if new_id == old_id:
         return f"The id is already '{old_id}': give another."
-    if not RECIPE_ID_FORM.match(new_id):
-        return (f"The id '{new_id}' cannot be used: it is also the name of the file of the place, so it starts with a letter or a digit and has "
-                "letters, digits, underscore and hyphen only.")
-    if new_id in recipe_tiers.RESERVED_PLACE_NAMES:
-        return f"The id '{new_id}' is a word the recipe format keeps for another use: choose another."
-    if new_id.lower().endswith(recipe_tiers.RESERVED_PLACE_ENDINGS):
-        return f"The id '{new_id}' cannot be used: an id may not end with {', '.join(recipe_tiers.RESERVED_PLACE_ENDINGS)} (the exported file of another place would have its name)."
-    if audit_place_id.is_audit_place_id(new_id):
-        return f"The id '{new_id}' has the form the audit uses for its own places: choose another."
-    if isinstance(raw, dict):
-        for taken in _taken_ids(raw):
-            if taken == old_id:
-                continue
-            if taken == new_id:
-                return f"The id '{new_id}' is already used in this recipe (a table, a join or a named place): choose another."
-            if fold_key(taken) == fold_key(new_id):
-                return (f"The id '{new_id}' is the same as '{taken}' apart from capitals or the form of a letter: the ids of tables, joins and named places are one list, "
-                        "and `from:` could not tell them apart. Choose another.")
+    return name_space_problem(raw, new_id, f"named {kind}", ignore=old_id)
+
+
+_NAME_CODES = ("F09", "AU05", "N01", "N02")
+
+
+def _checker_refusal(raw: Any, edits: Sequence[Any]) -> Optional[str]:
+    """The line of the recipe checker (profile `build`) for a problem of the name rules (F09, AU05, N01, N02) that the edited recipe has and the recipe as it is has not; else None. The rule
+    is the checker's, never a second copy of it here."""
+    if not isinstance(raw, dict):
+        return None
+    before = Counter(p.code for p in check_recipe(raw, "build").problems if p.code in _NAME_CODES)
+    after = check_recipe(apply_in_memory(raw, edits), "build")
+    seen: Counter = Counter()
+    for problem in after.problems:
+        if problem.code not in _NAME_CODES:
+            continue
+        seen[problem.code] += 1
+        if seen[problem.code] > before[problem.code]:
+            return f"The id cannot be used: {with_fix(problem.message, problem.fix)} (check {problem.code})."
     return None
 
 
@@ -624,6 +630,9 @@ def rename_place(raw: Any, place: str, new_id: str) -> Compound:
     readers = place_readers(raw, place)
     edits: List[Any] = [SetValue(reader.from_path, new_id) for reader in readers]
     edits.append(RenameKey(entry_path, new_id))
+    problem = _checker_refusal(raw, edits)
+    if problem:
+        raise EditRefused(problem)
     who = f"; {len(readers)} place{'s' if len(readers) != 1 else ''} read it and now say '{new_id}': " + ", ".join(r.words for r in readers) if readers else "; nothing reads it"
     notes = ("The file the place is written in, if it has one, keeps its old name; the text of the recipe guide, if you wrote one, may still name the old id.",)
     return Compound(tuple(edits), f"rename named {kind} {old} to {new_id}{who}", notes)

@@ -44,7 +44,7 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: class:Compound, function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
@@ -988,6 +988,15 @@ def _text_edit(edit: Edit, text: str, inner: RecipePath) -> TextEdit:
     if isinstance(edit, MoveItem):
         return move_item(text, inner, edit.source, edit.target)
     raise EditRefused(f"{type(edit).__name__} is not an edit of a value")
+
+
+def apply_in_memory(raw: Any, edits: Sequence[Any]) -> Any:
+    """A copy of the resolved recipe `raw` with the plain edits (SetValue, AddKey, RemoveKey, RenameKey, InsertItem, RemoveItem, MoveItem) applied in order, in memory only: for a
+    check of what a change would give before anything is written. Nothing is read or written on disk."""
+    value = copy.deepcopy(raw)
+    for edit in edits:
+        value = _mutate(value, edit, tuple(edit.path))
+    return value
 
 
 def _mutate(value: Any, edit: Edit, path: RecipePath) -> Any:
