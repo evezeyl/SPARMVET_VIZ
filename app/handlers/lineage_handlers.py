@@ -32,6 +32,7 @@ from shiny import reactive, render, ui
 from app.modules.audit_places import effective_place
 from app.modules.audit_shown import request_to_show
 from utils.lineage_layout import view_data
+from app.modules.reader_fault import reader_fault_for
 from app.shared.notices import make_notifier
 from app.modules.orchestrator_helpers import accordion_open
 from app.modules.plan_composer import PlanComposerBug
@@ -69,6 +70,7 @@ def define_server(input, output, session, *,
       open_graph()            the recipe graph of the open recipe (`utils.recipe_graph`)
     """
     _notify = make_notifier(notification_log)
+    _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
 
     if lineage_calc is not None:
         _lineage = lineage_calc
@@ -173,7 +175,8 @@ def define_server(input, output, session, *,
         state = home_state.get()
         try:
             graph = open_graph() if open_graph is not None else None
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "lineage._send_marks", "the mark of a step written for one plot sits on the shared place, not on the place of its plot")
             graph = None
         seen: Dict[str, set] = {}
         for node in list(state.get("audit_pipeline", []) or []):

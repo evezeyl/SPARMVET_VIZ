@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:opening_problems_view, function:loaded_text, output:opening_problems_ui, function:define_server (HOME's opening of a recipe: build, store, draw once, progress; writes the shared shown_recipe), function:opening_waits, function:opening_cover_text, function:cover_ui, constant:COVER_ID (the cover of the screen while a recipe opens, HOME-WALK A), function:ProvenDrawings
-consumes: app/modules/id_check_run.py (run_id_checks: the checks of the ids and their log, at the opening; id_log_folder), app/modules/opening_build.py (build_plan, run_opening, opening_signature, progress_text), app/src/bootloader.py (data_status, available_data_analysis_recipes, data_analysis_recipe_gate_version), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/shared/build.py (inputs_changed_during_build_notice, draw_plot_proof: the proof that a plot draws, BP-S8c); notify (the Alerts notifier) and shown_recipe (a reactive.Value of server.py, read by recipe_gate_handlers) are handed in
+consumes: app/modules/id_check_run.py (run_id_checks: the checks of the ids and their log, at the opening; id_log_folder), app/modules/opening_build.py (build_plan, run_opening, opening_signature, progress_text), app/src/bootloader.py (data_status, available_data_analysis_recipes, data_analysis_recipe_gate_version), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/shared/build.py (inputs_changed_during_build_notice, draw_plot_proof: the proof that a plot draws, BP-S8c); reader_fault (app/modules/reader_fault.py), notify (the Alerts notifier) and shown_recipe (a reactive.Value of server.py, read by recipe_gate_handlers) are handed in
 consumed_by: app/handlers/home_theater.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/ui_implementation_contract.md#14, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -26,6 +26,7 @@ import threading
 from app.handlers.recipe_gate_handlers import view_data_status
 from shiny import reactive, render, ui
 
+from app.modules.reader_fault import TOLD_BY_THE_TABLE
 from app.modules.recipe_start import recipe_choice
 from utils.table_keys import load_data_analysis_recipe
 from app.shared.build import draw_plot_proof, inputs_changed_during_build_notice
@@ -104,12 +105,12 @@ def opening_waits(state: dict, available, recipe_id, signature) -> bool:
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, viz_factory, safe_input, view_keys, recipe_gate_version, opening_state,
-                  notify, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None, home_state=None, recipe_run_version=None):
+                  notify, reader_fault, proven: ProvenDrawings | None = None, shown_recipe=None, id_run_state=None, home_state=None, recipe_run_version=None):
     """Registers the effect that opens the recipe HOME shows.
 
     `view_keys`: HOME's calc of the keys of the open recipe (computed once per project state). `recipe_gate_version`: server.py's shared value, read by
     `active_cfg`; this effect reads it so that it runs again when the gate changed. `opening_state`: a
-    `reactive.Value({})` made by the caller and read by the theater; `notify(text, type=, duration=)`: the Alerts notifier. `shown_recipe`: the
+    `reactive.Value({})` made by the caller and read by the theater; `notify(text, type=, duration=)`: the Alerts notifier. `reader_fault`: HOME's teller of a fault of the app's own code (`app/modules/reader_fault.py`), shared with the readers so that one cause is one line. `shown_recipe`: the
     `reactive.Value` of the recipe HOME shows in this session (server.py); the effect writes the recipe it opens before it builds, so that the gate follower
     can name it on the first screen, when the selector value has not reached the server.
     `id_run_state`: the `reactive.Value` that holds what the checks of the ids found for the recipe HOME shows (read by `id_warning_handlers`, the red warning);
@@ -142,8 +143,11 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         try:
             keys = view_keys()
             loaded = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
-        except Exception:
-            return   # the theater shows the error of reading the recipe or its data; nothing is opened from it
+        except Exception as exc:
+            # the theater shows the error of reading the recipe or its data; nothing is opened from it. Any other fault is told, once per cause for the whole
+            # session (`reader_fault`: the one teller of HOME's readers, so the same cause met by a reader is not a second line; D-0050)
+            reader_fault(exc, "_open_recipe", "the recipe was not opened", TOLD_BY_THE_TABLE)
+            return
         signature = opening_signature(recipe_id, keys)
         with reactive.isolate():
             if shown_recipe is not None and shown_recipe.get() != recipe_id:   # idempotent guard (section 14, R3)

@@ -27,6 +27,7 @@ from app.src.bootloader import bootloader
 from app.modules.button_words import ADD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from app.modules.recipe_start import recipe_choice
 from app.modules.flush_now import after_flush_then_flush
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
     CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_widget_limits, range_line_text, ops_for_column,
@@ -169,6 +170,7 @@ def define_filter_audit_server(input, output, session, *,
 
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+    _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a table that cannot be built (the table shows why); any other fault is told (D-0050)
 
     def _clear_exploration_filters() -> tuple[int, int]:
         """The one reset of the exploration filters: empties the staged and the applied list, returns how many rows each held.
@@ -304,8 +306,9 @@ def define_filter_audit_server(input, output, session, *,
         lf = _active_frame()
         try:
             types = column_types(lf) if lf is not None else {}
-        except Exception:
+        except Exception as exc:
             _log.exception("filter dialog: the columns of the table could not be read")
+            _reader_fault(exc, "filter._dialog_table", "the filter form has no table and offers no column", TOLD_BY_THE_TABLE)
             return None, {}, set()
         return lf, types, _discrete_columns(spec)
 
@@ -533,7 +536,7 @@ def define_filter_audit_server(input, output, session, *,
                                        options={**options, "maxOptions": LIST_ON_DEMAND_FROM}),
                     ui.tags.small(list_note(len(labels)), class_="text-muted fst-italic d-block spv-text-meta", id="fb_value_note"),
                 )
-            except Exception:
+            except Exception:      # told: the line in the place of the list says so; the cause is in the log
                 _log.exception("filter dialog: the values of column %r could not be listed", col)
                 return ui.tags.small("The values of this column could not be listed.", class_="text-danger d-block")
         if widget == "bool":
@@ -544,8 +547,9 @@ def define_filter_audit_server(input, output, session, *,
             kind = widget.removesuffix("_range")
             try:
                 bounds = column_bounds(lf, col, dtype)
-            except Exception:
+            except Exception as exc:
                 _log.exception("filter dialog: the range of column %r could not be read", col)
+                _reader_fault(exc, "filter.filter_value_ui", "the range of the column is not offered in the filter form", TOLD_BY_THE_TABLE)
                 bounds = None
             lo, hi = bounds if bounds is not None else ({}, {})
             hint = control_hint(dtype)
@@ -702,8 +706,9 @@ def define_filter_audit_server(input, output, session, *,
             # The audit steps cannot run: the table and the plot show why. The dialog offers nothing until a step is removed.
             _log.warning("filter dialog: the audit steps cannot run; no table is offered")
             return None
-        except Exception:
+        except Exception as exc:
             _log.exception("filter dialog: the table the filter acts on could not be built")
+            _reader_fault(exc, "filter._active_frame", "the filter form has no table and offers no column", TOLD_BY_THE_TABLE)
             return None
         # DECIDED 2026-11-15 (Eve, S2-1 (a)): in Audit mode on T3 the dialog acts on the table after the plot's audited steps, so a column
         # that an earlier step dropped is not offered. One source: `_resolve_active_lf` is the table of the audit copy in Audit mode, the same
@@ -911,7 +916,8 @@ def define_filter_audit_server(input, output, session, *,
         def _remove():
             try:
                 _ = getattr(input, f"filter_remove_{idx}")()
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "filter._remove", "a click on Remove of a filter row could not be read, so the row stays")
                 return
             current = list(_pending_filters.get())
             if idx < len(current):
