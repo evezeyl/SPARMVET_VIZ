@@ -822,7 +822,7 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 
 **284.1 A column as the exponent in a recipe formula (`2 ** -dCt`; D-0064).** Your answer (Eve, 2026-12-20): a. Allow a column, or minus a column, as exponent. When the exponent column holds whole numbers the check says so in one line and tells the user to cast it to decimal numbers first. The limits on written-out numbers stay.
 **284.2 `.clinerules` (the rules file Cline reads) is out of date:** Your answer (Eve, 2026-12-20): a. Bring it up to date (worktree place, the memory-limited test runner, the worktree libraries, the handoff file place, and that Cline is used again).
-**284.3 BLUEPRINT and comma files (`.csv`):** Your answer: ______
+**284.3 BLUEPRINT and comma files (`.csv`):** Your answer (Eve, 2026-12-20): a. BLUEPRINT accepts only tab-delimited text, like HOME; the text says so and the refusal says to save it as tab-separated text. Her words: the extension does not really matter for her; what counts is that the file is tab-delimited. READING, flagged: the test should then be the content (the separator), not only the name; HOME refuses a `.csv` by its name today, so the coordinator checks how both judge it and tells her if the rule differs.
 **284.4 Three documentation page choices (risks page, data_lifecycle_theater page, a paragraph on the lead developer):** Your answer: ______
 **284.5 Other exact components that draw random numbers; a seed written once for the plot:** Your answer: ______
 **284.6 The recipe readme, five choices (tmpAI/reports/recipe_readme_for_eve.md):** Your answer: ______
