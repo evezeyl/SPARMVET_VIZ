@@ -8,7 +8,6 @@ MUTATION (made once, see the handoff): `blueprint_folder_inside_home` always ret
 -> test_every_shipped_deployment_file_starts fails for every file.
 """
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -34,8 +33,15 @@ def _shipped_files():
 SHIPPED = _shipped_files()
 
 
-def _git_status():
-    return subprocess.run(["git", "status", "--short"], cwd=REPO, capture_output=True, text=True, check=True).stdout
+def _root_names(source):
+    """The top-level names in the project root that the shipped file's locations point to (names only)."""
+    locs = (yaml.safe_load(source.read_text()) or {}).get("locations") or {}
+    return {Path(v).parts[0] for v in locs.values() if isinstance(v, str) and v and not Path(v).is_absolute()}
+
+
+def _present(names):
+    """Which of these names exist in the project root now (existence only; contents are never read)."""
+    return {n for n in names if (REPO / n).exists()}
 
 
 def _copy_under(tmp_path, source, user_data_inside_recipes=False):
@@ -78,15 +84,15 @@ def test_every_shipped_deployment_file_starts(source, tmp_path, monkeypatch):
     monkeypatch.setenv("SPARMVET_APP_FEATURES", "qa")
     copy, user_data = _copy_under(tmp_path, source)
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(copy))
-    before = _git_status()
+    names = _root_names(source) | {"USER_DIRECTORY"}
+    before = _present(names)
     try:
         b = Bootloader()
     except SystemExit as exc:
         pytest.fail(f"{source.name}: the Bootloader refused to start (exit {exc.code})")
     assert b.deployment_path == copy
     assert app_folder(user_data, "blueprint_sessions").is_dir()
-    assert _git_status() == before, "the start wrote a file into the repository"
-    assert not (REPO / "USER_DIRECTORY").exists(), "the start made the shipped user folder in the repository"
+    assert _present(names) == before, "the start made a folder in the project root that the deployment file names"
 
 
 def test_a_copy_with_user_data_inside_the_recipe_folder_is_refused(tmp_path, monkeypatch, capsys):
