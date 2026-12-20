@@ -44,7 +44,7 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 
 # @deps
 # provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try)
+# consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -72,6 +72,7 @@ from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold
 from app.modules.audit_log_use import entity_id_columns, record_added
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
+from app.shared.catalogues import action_schemas
 from app.shared.notices import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
@@ -325,7 +326,7 @@ def define_trial_server(input, output, session, *,
                 except NoPlaceError:
                     judged = []             # no place can take the step: the audit says so in a plain sentence when it is added
             try:
-                gate = key_drop.DropGate(raw, recipe_plans())
+                gate = key_drop.DropGate(raw, recipe_plans(), action_labels={name: schema["label"] for name, schema in action_schemas().items()})
             except PlanComposerBug:
                 return                                                  # the plain notice was shown by `recipe_plans` (an error of the app): nothing is tried
             for place in judged:

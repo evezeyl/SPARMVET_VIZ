@@ -173,6 +173,7 @@ CASES: Dict[str, Tuple[pl.DataFrame, dict]] = {
     "polars_cum_sum: target_column": (ROWS, s("polars_cum_sum", columns=["n"], target_column="m")),
     "polars_describe": (NUMBERS, s("polars_describe")),
     "polars_drop": (ROWS, s("polars_drop", columns=["n"])),
+    "polars_drop: one other column": (ROWS.select("id", "n"), s("polars_drop", columns=["n"])),         # the drop of `id` leaves a table with no column, so with no row: the engine says nothing
     "polars_drop_nans": (NANS, s("polars_drop_nans")),
     "polars_drop_nans: subset": (NANS, s("polars_drop_nans", subset=["f"])),
     "polars_drop_nulls": (HOLES, s("polars_drop_nulls")),
@@ -192,6 +193,7 @@ CASES: Dict[str, Tuple[pl.DataFrame, dict]] = {
     "polars_group_by_dynamic": (ROWS, s("polars_group_by_dynamic", index_column="day", every="1w", closed="left", named_aggs={"total": "pl.col('m').sum()"})),
     "polars_group_by_dynamic: group_by": (ROWS.sort("a", "day"), s("polars_group_by_dynamic", index_column="day", every="1w", closed="left", group_by=["a"], named_aggs={"k": "pl.len()"})),
     "polars_head": (ROWS, s("polars_head", n=2)),
+    "polars_head: one column": (ROWS.select("id"), s("polars_head", n=2)),
     "polars_interpolate": (ROWS, s("polars_interpolate", columns=["n"])),
     "polars_interpolate: target_column": (ROWS, s("polars_interpolate", columns=["n"], target_column="n_all")),
     "polars_last": (NUMBERS, s("polars_last")),

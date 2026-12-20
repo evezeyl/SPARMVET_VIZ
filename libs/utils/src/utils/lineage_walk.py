@@ -681,8 +681,8 @@ class LineageIndex:
         return sorted(found, key=lambda d: (self._order[d.in_node], d.ref.step if d.ref else 0))[0]
 
     # ------------------------------------------------------------------ a drop: by place (D-0358)
-    def _after_drop(self, start: Occ) -> Dict[Occ, _After]:
-        """Every column that a drop of `start` changes, with what is left of it there (`_After`), in data-flow order: the links of the walk forward, and three facts that the links do not hold,
+    def _after_drop(self, *starts: Occ) -> Dict[Occ, _After]:
+        """Every column that a drop of `starts` (one column, or several dropped together) changes, with what is left of it there (`_After`), in data-flow order: the links of the walk forward, and three facts that the links do not hold,
         because they are about a drop and not about the column (a filter follows the links alone):
 
         - a step that writes the column anew and does not read it (point 5 of the review of 2026-12-20) gives it back: after it only its place among the columns differs (`MOVED`);
@@ -698,7 +698,8 @@ class LineageIndex:
             lost = [a for a in both if a.left != MOVED] or both                      # reached as lost and as moved: lost
             found[occ] = _After(min(a.cost for a in lost), lost[0].left)
 
-        reach(start, 0, GONE)
+        for start in starts:
+            reach(start, 0, GONE)
         while heap:                                                                  # the links go forward only, so every column is complete when it is taken (graph order, then step)
             _key, occ = heapq.heappop(heap)
             nid, k, name = occ
@@ -779,6 +780,19 @@ class LineageIndex:
         if isinstance(plan, PlanFailure) or not plan.has(column):
             return []
         return self._reading_consequences(self._after_drop((end[0], end[1], column)))
+
+    def emptied_at(self, drops: Mapping[str, Sequence[str]]) -> Optional[str]:
+        """The first place (node id, graph order) that has no column left, at its end or after one of its steps, when all `drops` (node id -> the columns dropped at its end) are made together; None
+        when every table keeps one. A table without a column has no rows either, and the engine does not fail. A place whose columns are not known is not judged."""
+        ends = {nid: self.end(nid) for nid in drops if self.graph.has_node(nid)}
+        starts = [(nid, k, c) for nid, (_, k) in ends.items() for c in drops[nid] if isinstance(c, str) and self._has(nid, k, c)]
+        gone = {occ for occ, after in self._after_drop(*starts).items() if after.left == GONE}
+        for nid in sorted({occ[0] for occ in gone}, key=self._order.__getitem__):
+            for k in range(len(self.graph.node(nid).steps) + 1):
+                plan = self._plan[(nid, k)]
+                if isinstance(plan, Plan) and plan.names and all((nid, k, name) in gone for name in plan.names):
+                    return nid
+        return None
 
     def plot_places(self, node_id: str, column: str) -> List[Tuple[str, str]]:
         """The places built from the end of `node_id` that ONLY plots read, where the column still exists: `(node id, the name the column has there)`, by the CERTAIN links of the walk and with

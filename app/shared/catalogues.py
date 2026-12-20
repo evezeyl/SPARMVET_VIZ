@@ -15,7 +15,7 @@ If deleted: no recipe is checked (HOME lists no recipe).
 # @deps
 # provides: function:checker_catalogs, function:engine_tables, function:action_schemas, function:component_schemas
 # consumes: libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS, ACTION_ENGINES), libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS, COMPONENT_SCHEMAS, COMPONENT_ENGINES), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog), libs/utils/src/utils/step_migration.py (removed_action_catalog)
-# consumed_by: app/shared/gate.py, app/modules/data_analysis_recipe_validator.py, app/modules/gallery_examples.py, app/modules/help_registry.py, app/src/server.py, assets/scripts/create_data_analysis_recipe.py, app/tests/test_shared_catalogues.py
+# consumed_by: app/shared/gate.py, app/modules/data_analysis_recipe_validator.py, app/modules/gallery_examples.py, app/modules/help_registry.py, app/src/server.py, app/handlers/trial_handlers.py, assets/scripts/create_data_analysis_recipe.py, app/tests/test_shared_catalogues.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0238), .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.1, 1.5)
 # @end_deps
 """

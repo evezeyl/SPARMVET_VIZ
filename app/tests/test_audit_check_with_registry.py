@@ -156,7 +156,7 @@ def test_the_same_key_dropped_after_the_join_that_reads_it_is_allowed(place):
 def test_the_declared_key_of_a_table_that_no_join_uses_is_not_refused_for_being_declared_PROVISIONAL():
     """ADAPTED (D-0358, D-0297): D-0297 names JOIN keys, D-0358 says by place, so the declared key of a table is no reason to refuse (the walk records it as information)."""
     raw = recipe()
-    raw["data_schemas"]["C"] = minimal_schema({"cid": "String", "x": "Float64"}, entity_key="cid", label='C')
+    raw["data_schemas"]["C"] = minimal_schema({"cid": "String", "x": "Float64", "y": "Float64"}, entity_key="cid", label='C')
     assert "cid" not in join_keys.recipe_join_keys(raw)
     audit = start_audit(raw, AUD)
     add_step(audit, "T1:C", {"action": "polars_drop", "columns": ["cid"]}, "why")

@@ -203,7 +203,7 @@ def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64
     if gate is not None:
         later_use = later_use or (lambda place, columns: None)
         # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
-        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns),
+        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans, action_labels: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns),
                                                                                                          notes=lambda place, columns: tuple(notes)))
     w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: _NoPlaces(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
