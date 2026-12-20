@@ -14,7 +14,7 @@ Pure of Shiny.
 # @deps
 # provides: constant:RECIPE_CANNOT_OPEN
 # consumes: app/modules/recipe_copy.py (CopyError), libs/utils/src/utils/errors.py (DataAnalysisRecipeError), libs/utils/src/utils/recipe_graph.py (RecipeGraphError)
-# consumed_by: app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/tests/test_recipe_open_errors.py
+# consumed_by: app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/modules/recipe_guide_view.py, app/tests/test_recipe_open_errors.py
 # @end_deps
 """
 from __future__ import annotations

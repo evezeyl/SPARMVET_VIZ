@@ -11,7 +11,7 @@ Every sentence here is PROVISIONAL. No Shiny.
 
 # @deps
 # provides: class:GuideView, function:guide_view, function:readme_lines, function:report_guide_lines, function:page_view, function:status_line, constant:NO_GUIDE, constant:RECIPE_NOT_OPEN
-# consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_notice, form_notices, outline_of)
+# consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_notice, form_notices, outline_of)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/handlers/export_handlers.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_export.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/export_specification.md
 # @end_deps
@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Tuple
 
 from app.modules import recipe_copy
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from utils import recipe_guide
 
 NO_GUIDE = "The author of this recipe wrote no guide, so there is no text that explains it."
@@ -87,18 +88,12 @@ RECIPE_NOT_OPEN = "The guide cannot be shown while this recipe cannot be opened.
 def page_view(orchestrator, recipe_id: str) -> GuideView:
     """The guide page of the recipe chosen in HOME. Before a session exists (the question about the example data stands, W4b) it is the template and the guide beside it, read and nothing opened, so that
     the user can read about the recipe first; after that it is the copy the view runs."""
-    if orchestrator.example_offer(recipe_id):
-        try:
-            raw = recipe_copy.fresh_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id).raw
-        except recipe_copy.CopyError:
-            return GuideView(recipe_id, recipe_guide.guide_name(recipe_id), notices=(RECIPE_NOT_OPEN,))
-        return guide_view(orchestrator, recipe_id, None, raw)
     try:
-        run = orchestrator.recipe_run(recipe_id)
-    except recipe_copy.CopyError:
+        run = None if orchestrator.example_offer(recipe_id) else orchestrator.recipe_run(recipe_id)
+        copy = recipe_copy.FlatCopy(run.recipe_id, run.text) if run is not None else recipe_copy.fresh_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id)
+        return guide_view(orchestrator, recipe_id, run, copy.raw)
+    except RECIPE_CANNOT_OPEN:      # the button opens this page from an effect: an error here would end the user's session
         return GuideView(recipe_id, recipe_guide.guide_name(recipe_id), notices=(RECIPE_NOT_OPEN,))
-    raw = recipe_copy.FlatCopy(run.recipe_id, run.text).raw if run is not None else recipe_copy.fresh_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id).raw
-    return guide_view(orchestrator, recipe_id, run, raw)
 
 
 def status_line(view: GuideView) -> str:

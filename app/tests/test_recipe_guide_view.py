@@ -21,10 +21,12 @@ import pytest
 from app.handlers.recipe_guide_handlers import BUTTON_ID, guide_button_ui, guide_page_ui
 from app.modules import recipe_copy as rc
 from app.modules import recipe_guide_view as gv
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.tests.test_session_flat_copy import DEMO, ROOT, _template, _view
 from utils.recipe_guide import FIRST_SENTENCE, guide_name
+from utils.recipe_graph import RecipeGraphError
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 HOSTILE = """Written for recipe version: 1.8 <script>window.ran = 1</script>
@@ -110,6 +112,20 @@ def test_a_recipe_that_cannot_be_opened_says_where_the_reason_is(world, monkeypa
     clear_data_analysis_recipe_cache()
     offer = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir(), example_base=ROOT)
     assert gv.page_view(offer, DEMO).notices == (gv.RECIPE_NOT_OPEN,)
+
+
+def test_a_template_that_cannot_be_read_raises_nothing_in_a_view_with_no_sessions_either(world):
+    """The button opens the page from an effect: an error that leaves an effect ends the user's session."""
+    world.template.write_text("id: [", encoding="utf-8")
+    clear_data_analysis_recipe_cache()
+    assert gv.page_view(DataOrchestrator(world.recipes), DEMO).notices == (gv.RECIPE_NOT_OPEN,)
+
+
+@pytest.mark.parametrize("error", RECIPE_CANNOT_OPEN)
+def test_every_way_a_recipe_cannot_be_opened_gives_the_sentence(world, monkeypatch, error):
+    view = _view(world.recipes, world.manager)
+    monkeypatch.setattr(view, "recipe_run", lambda recipe_id: (_ for _ in ()).throw(error([] if error is RecipeGraphError else "gone")))
+    assert gv.page_view(view, DEMO).notices == (gv.RECIPE_NOT_OPEN,)
 
 
 def test_the_button_is_above_the_accordion_of_the_left_panel():
