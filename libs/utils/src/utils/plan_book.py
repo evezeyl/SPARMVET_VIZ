@@ -49,6 +49,9 @@ class Plan:
         return next((kind for n, kind in self.columns if n == name), None)
 
 
+CAUSE_RECIPE, CAUSE_LIMIT, CAUSE_OTHER = "recipe", "limit", "other"
+
+
 @dataclass(frozen=True)
 class PlanFailure:
     """The engine could not give the plan here. `sentence` is the engine's own sentence, carried as data and never reworded;
@@ -56,6 +59,7 @@ class PlanFailure:
     sentence: str
     node: Optional[str] = None
     step: Optional[int] = None
+    cause: str = "other"          # who is at fault: CAUSE_RECIPE (the engine failed on the recipe or its data), CAUSE_LIMIT (the app's own reading: names only, or no plan given), CAUSE_OTHER (a machine fault, a bug, anything not known as a fault of the recipe: never blamed on the recipe)
 
 
 class PlanBookIncomplete(KeyError):
@@ -81,7 +85,7 @@ class PlanBook:
             if isinstance(value, (Plan, PlanFailure)):
                 built[key] = value
             elif isinstance(value, str):
-                built[key] = PlanFailure(value, key[0], key[1])
+                built[key] = PlanFailure(value, key[0], key[1], CAUSE_RECIPE)
             else:
                 built[key] = Plan.of(value)  # type: ignore[arg-type]
         return PlanBook(built)

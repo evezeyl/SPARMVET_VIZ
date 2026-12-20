@@ -218,6 +218,23 @@ def test_the_trial_refuses_a_column_the_app_cannot_follow_with_the_real_sentence
     assert "T2:J" not in message and "step 1 of" not in message, "no node id and no step number in the words of the user (walk 2026-12-05, finding 7)"
 
 
+@pytest.mark.parametrize("cause, recipe_is_at_fault", [("recipe", True), ("limit", False), ("other", False)], ids=["engine_failed_on_the_recipe", "the_apps_own_reading_limit", "machine_or_bug"])
+def test_the_trial_of_a_drop_blames_the_recipe_only_when_the_engine_failed_on_the_recipe(monkeypatch, cause, recipe_is_at_fault):
+    """FROM-EXPORT-FIX R1 and R3, through the Try handler: a place that cannot be built is told as the recipe's fault in the words of the audit copy and the export (one function, `utils.recipe_fault`);
+    the app's own reading limit and a failure that is not known as the recipe's keep "cannot YET be followed" and never blame the recipe. MUTATION R1: `plain_refusal` without the fault sentence."""
+    from utils.lineage_records import DropFacts, PLAN_FAILED, Reason
+    monkeypatch.setattr(key_drop.DropGate, "facts", lambda self, place, column: DropFacts(place, column, (), (Reason(PLAN_FAILED, (("sentence", "column z not found"), ("node", "T2:u2"), ("cause", cause))),)))
+    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c != "year"])
+    assert _nodes_of(world) == [] and world.trial.tried == []
+    message = world.notes[-1]
+    assert message.endswith("Nothing was tried.")
+    if recipe_is_at_fault:
+        assert message.startswith("The recipe is at fault, not an audit step: the place T2:u2 cannot be built (column z not found).") and "cannot YET" not in message
+        assert "The drop of the column 'year' at T3:p1 cannot be judged because T2:u2 cannot be built" in message
+    else:
+        assert "The recipe is at fault" not in message and "cannot YET be followed to the end by the app" in message
+
+
 def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatch):
     from app.tests.test_trial_panel_dependencies import _TrialThatCounts, _flush, _world
     trial = _TrialThatCounts()

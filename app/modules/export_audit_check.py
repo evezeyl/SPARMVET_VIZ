@@ -13,7 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, Optional, Tuple
 
-from app.modules.audit_run import AuditRunError
+from app.modules.audit_run import AuditRunError, RecipeFault, steps_judged_through
+from utils.recipe_fault import recipe_fault_words
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.audit_copy import AuditCopyError, all_audit_steps
 from utils.recipe_graph import RecipeGraph
@@ -33,6 +34,9 @@ class StepFailure:
     reason: str = ""
     plots: List[str] = field(default_factory=list)
     found_after: Optional[str] = None      # the id of the step found first, when this one was found after it and judged without it (FROM-EXPORT-FIX point 2)
+    recipe_fault: bool = False             # the recipe (or its data) is at fault at this place, no audit step causes it; `blocks` are the audit steps that cannot be judged because of it
+    blocks: List[str] = field(default_factory=list)
+    words_told: str = ""                         # a recipe fault whose sentence was already made (the refusal of a drop that the recipe's fault makes impossible to judge): told as it is
 
 
 def is_step_fault(error: BaseException) -> bool:
@@ -66,13 +70,17 @@ def failure_of(error: BaseException, audit_recipe: dict, graph: RecipeGraph, plo
     reason = str(found.step.get("comment", "")) if found else str(getattr(error, "reason", None) or "")
     plots = plots_of_place(graph, place, plot_ids)
     own_plots = [p for p in getattr(error, "plots", None) or [] if p in list(plot_ids)]
+    fault_place = getattr(error, "recipe_fault_place", None)
+    if fault_place:
+        return StepFailure(step_id, fault_place, str(error), words, reason, own_plots or plots, recipe_fault=True, blocks=[step_id] if step_id else [], words_told=str(error))
     return StepFailure(step_id, place, str(error), words, reason, own_plots or plots, getattr(error, "found_after", None))
 
 
 def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callable[[], object]]], explain: Callable[[BaseException, Optional[str], Optional[str]], BaseException],
-                audit_recipe: dict, graph: RecipeGraph, plot_ids: List[str]) -> List[StepFailure]:
-    """Run every read `(label, node, plot, read)`; a failing one of the steps is explained by `explain(error, node, plot)` (it names the audit step that causes it) and collected, once per
-    step; a failure that is not a step's is raised. The place of an unnamed failure is the place read (a plot: the place its `from:` names)."""
+                audit_recipe: dict, graph: RecipeGraph, plot_ids: List[str], undrawn: Optional[dict] = None) -> List[StepFailure]:
+    """Run every read `(label, node, plot, read)`; a failing one of the steps is explained by `explain(error, node, plot)` (it names the audit step that causes it, or the place where the recipe
+    is at fault, `audit_run.RecipeFault`) and collected, once per step; a failure that is not a step's is raised. A fault of the recipe stops the export only when an audit step is written at
+    the faulty place or below it; else it is dropped, and a plot that reads it is put in `undrawn` (`{plot: the reason}`): it is not drawn, so it is not one of the plots the steps reach."""
     failures: List[StepFailure] = []
     seen = set()
     for _label, node, plot, read in reads:
@@ -83,6 +91,17 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
                 raise
             named = explain(error, node, plot)
             place = node or (graph.plot_from(plot) if plot else None)
+            if isinstance(named, RecipeFault):
+                item = StepFailure(None, named.fault_place, named.why, recipe_fault=True, blocks=named.blocks)
+                if not item.blocks:
+                    if plot is not None and undrawn is not None:
+                        undrawn[plot] = named.why
+                    continue
+                key = (None, item.place, item.message)
+                if key not in seen:
+                    seen.add(key)
+                    failures.append(item)
+                continue
             item = failure_of(named, audit_recipe, graph, plot_ids, place)
             for found in [item, *(failure_of(later, audit_recipe, graph, plot_ids, place) for later in getattr(named, "later", None) or [])]:
                 key = (found.step_id, found.place) if found.step_id else (None, found.place, found.message)
@@ -93,10 +112,14 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
 
 
 def blocked_audit_notice(failures: List[StepFailure]) -> str:
-    """Text of `EXPORT_NOT_CREATED.txt` when an audit step cannot run: for each step the step in words, its reason, its place, the plots it concerns and the engine's words, then what to do
-    (PROVISIONAL words)."""
-    lines = ["EXPORT NOT CREATED", "", "An audit step cannot run on its table, so nothing was exported.", ""]
-    for number, item in enumerate(failures, start=1):
+    """Text of `EXPORT_NOT_CREATED.txt` when an audit step cannot run or cannot be judged: for each audit step the step in words, its reason, its place, the plots it concerns and the
+    engine's words; for a fault of the recipe the place, the audit steps that cannot be judged because of it and where to correct it; then what to do (PROVISIONAL words)."""
+    steps = [f for f in failures if not f.recipe_fault]
+    faults = [f for f in failures if f.recipe_fault]
+    lines = ["EXPORT NOT CREATED", ""]
+    if steps:
+        lines += ["An audit step cannot run on its table, so nothing was exported.", ""]
+    for number, item in enumerate(steps, start=1):
         lines.append(f"Audit step {number}: {item.step_id or 'not named (see the engine words below)'}")
         if item.found_after:
             lines.append(f"  Found after step {item.found_after}: this step was judged without it, on the table as it was before that step.")
@@ -108,10 +131,15 @@ def blocked_audit_notice(failures: List[StepFailure]) -> str:
         lines.append(f"  The plots it concerns: {', '.join(item.plots) if item.plots else 'none found'}")
         lines.append(f"  The engine says: {item.message}")
         lines.append("")
-    if any(item.found_after for item in failures):
+    if any(item.found_after for item in steps):
         lines += ["Every step above fails by itself, on its own place. A step that is marked as found after another was judged without that other step: audit steps only filter rows and drop columns,",
                   "so the table it was judged on is the table as it was before the earlier step. The steps are listed in the order they were found.", ""]
+    if faults:
+        for item in faults:
+            lines.append(item.words_told or recipe_fault_words(item.place or "a place", item.blocks, item.message))
+            lines.append("")
     lines += ["What it means: the table, the plot and the recipe that the export writes would not agree, or the recipe would stop.",
-              "In a scientific export that must never happen silently, so nothing was exported.", "",
-              "What to do: remove the step named above from the audit list (right panel), check the plots, export again."]
+              "In a scientific export that must never happen silently, so nothing was exported.", ""]
+    if steps:
+        lines.append("What to do: remove the step named above from the audit list (right panel), check the plots, export again.")
     return "\n".join(lines)

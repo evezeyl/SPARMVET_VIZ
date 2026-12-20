@@ -73,7 +73,7 @@ from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, failure_of
 from app.modules.audit_run import AuditRunError, explain_failure
 from app.modules.plan_composer import compose_plan_book
-from utils.audit_copy import integrity_errors
+from utils.audit_copy import integrity_errors, integrity_refusal
 from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions
 from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
@@ -298,7 +298,7 @@ def build_export_provenance(
         except Exception:
             pass
 
-    # audit-steps hash (it covers the audit steps and the Reshuffle seed pins, D-1330) — the fourth verification leg (ADR-097 decision 3). Confirmed missing
+    # hash of the audit steps and Reshuffle seed pins (it covers the audit steps and the Reshuffle seed pins, D-1330) — the fourth verification leg (ADR-097 decision 3). Confirmed missing
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
     # here every export; T3 itself stays fully editable in the live session (§6d).
@@ -1150,7 +1150,7 @@ def define_export_server(input, output, session, *,
                 _audit_copy = audit_copy_for(_original.raw, _place_nodes_all, _plans)
                 _integrity = integrity_errors(_audit_copy.recipe, _original.raw, _plans)
                 if _integrity:
-                    raise AuditRunError("The audit copy is not the original plus audit steps, so it is not run: " + " ".join(_integrity))
+                    raise AuditRunError(integrity_refusal(_integrity))
                 _audit_loaded = loaded_from_resolved(_original, _audit_copy.recipe, _plans)
                 _audit_keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id, loaded=_audit_loaded)
                 _audit_graph = build_graph(_audit_copy.recipe)
@@ -1183,6 +1183,7 @@ def define_export_server(input, output, session, *,
         # PLOT-TABLE-ORDER-1: check before anything is written. If the audit steps cannot run (in their recorded order), the table, the plot and the exported recipe would differ or
         # fail: nothing is exported. The one read of the export builds the audit copy, which names the step and its place; one error is told, not one per plot.
         _failing: list[StepFailure] = list(_audit_failure)
+        _undrawn: dict = {}      # {plot: why} a plot that reads a place the recipe cannot build: not drawn, so not one of the plots the audit steps reach
         if not _failing and _audit_graph is not None:
             # every audited place the export writes and every audited plot table is read once; a failure of a step is named (step, reason, place, plots) by the audit run's own way of finding
             # the step, a failure of the machine or an unknown one is raised, never told as a fault of a step (`export_audit_check`)
@@ -1191,7 +1192,8 @@ def define_export_server(input, output, session, *,
             _failing = check_reads(
                 _reads,
                 lambda _error, _node, _plot: explain_failure(orchestrator, data_analysis_recipe_id, _audit_recipe, bootloader.get_app_folder("tables"), _audit_dir, _error, node=_node, plot=_plot),
-                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots])
+                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots], _undrawn)
+        audited_plots -= set(_undrawn)
         if _failing:
             with reactive.isolate():
                 _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_f.place or 'a place'}" for _f in _failing)
@@ -1450,6 +1452,8 @@ def define_export_server(input, output, session, *,
                 _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records)
+                for _fact in _step_facts:
+                    _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
@@ -1496,7 +1500,7 @@ def define_export_server(input, output, session, *,
             # way, bundle root (ADR-097, #45 corrected scope, Eve 2026-11-09): the single
             # shared, machine-comparable file both modes carry, so two bundles exported
             # SEPARATELY (Mode 1 today, Mode 2 next week) can be proven to match — or, if
-            # they differ, show exactly which field differs (recipe/data/audit-steps changed
+            # they differ, show exactly which field differs (recipe/data/audit steps and Reshuffle seed pins changed
             # vs. only engine_fingerprint/git_commit changed, i.e. a software update
             # explains a result difference, not a problem with the analysis). Comparison
             # is per-field, not a single collapsed code and not eyeball-only — #48's
@@ -1748,7 +1752,7 @@ def define_export_server(input, output, session, *,
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
                 f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
-                "> The full verification record — recipe/data/audit-steps/engine hashes, per-plot",
+                "> The full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
                 "> Every export is written the same way (it holds the whole session, data files",
                 "> included), so a copy from a separately exported bundle can be diffed against",
@@ -1835,6 +1839,7 @@ def define_export_server(input, output, session, *,
             if _place_records or _plot_seed_steps:
                 qmd_lines += ["### Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
+                              *([f"Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step): {_qp('; '.join(f'{_p} ({_why})' for _p, _why in sorted(_undrawn.items())))}.", ""] if _undrawn else []),
                               "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |",
                               "|--|--------|-------|---------------|-----|-----------|--------|-----|"]
                 for _i, (_r, _f) in enumerate(zip(_place_records, _step_facts), 1):
@@ -1941,7 +1946,7 @@ def define_export_server(input, output, session, *,
                 "---",
                 "",
                 "> Report generated by SPARMVET-VIZ.",
-                "> Full verification record — recipe/data/audit-steps/engine hashes, per-plot",
+                "> Full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, fingerprints of the output files — in `effective_run.yaml`.",
                 "> Decision hashes (wrangling steps): see `sparmvet_decision_hash` in each Parquet metadata block.",
             ]
@@ -2086,7 +2091,7 @@ def define_export_server(input, output, session, *,
                 "Reproducibility",
                 "-" * 40,
                 "See effective_run.yaml (included in this bundle) for the full verification",
-                "record: recipe/data/audit-steps/engine hashes, per-plot seeds, environment, and the",
+                "record: recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot seeds, environment, and the",
                 "fingerprint of every output file.",
                 "",
                 *([f"Plot warnings could not be read for: {', '.join(_warnings_unreadable)}", ""]
@@ -2105,6 +2110,8 @@ def define_export_server(input, output, session, *,
                 "Plots reached by audit steps (the steps are always applied to the plot and its data):",
                 *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
                    for _p in sorted(audited_plots)] or ["  none"]),
+                *(["", "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):",
+                   *[f"  {_p}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
                    *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],
@@ -2130,7 +2137,7 @@ def define_export_server(input, output, session, *,
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
                 audit_log_line,
-                "  effective_run.yaml — the full verification record: recipe/data/audit-steps/engine",
+                "  effective_run.yaml — the full verification record: recipe/data/audit steps and Reshuffle seed pins/engine",
                 "                     hashes, per-plot seeds, the engine of each tier and plot, the theme as",
                 "                     applied and the library versions (`engines`). Written the same way either way (ADR-097).",
                 "  lineage/          — lineage_graph.json (shared-node DAG, ADR-074)",
