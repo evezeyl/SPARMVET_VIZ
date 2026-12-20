@@ -49,7 +49,6 @@ EXCUSES = []
 EXCUSED = {(file, check) for file, checks, _, _ in EXCUSES for check in checks}
 REFUSALS_FILE = "EXPECTED_REFUSALS.yml"
 
-
 def rel(path: Path) -> str:
     return str(Path(path).resolve().relative_to(ROOT))
 
@@ -163,8 +162,10 @@ def excuse_verdict(errors, excused: bool):
 FOLDERS = recipe_folders()
 RECIPE_FILES = [p for folder in FOLDERS for p in find_data_analysis_recipes(folder)]
 CASES = [(p, check) for p in RECIPE_FILES for check in CHECKS if check != "data_check" or has_example_data(p)]      # a template with no example data names no data to check (D-1022)
+CASE_PARAMS = CASES
 REFUSALS = declared_refusals()
 GALLERY_RECIPES = sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
+GALLERY_PARAMS = GALLERY_RECIPES
 
 
 def _case_id(case):
@@ -191,7 +192,7 @@ def test_no_yaml_file_of_a_recipe_folder_is_empty_or_unreadable(folder):
     assert [m for m in messages if not m.startswith(excused)] == []
 
 
-@pytest.mark.parametrize("case", CASES, ids=_case_id)
+@pytest.mark.parametrize("case", CASE_PARAMS, ids=_case_id)
 def test_the_recipe_follows_the_spec(case):
     path, check = case
     errors = run_check(check, path)
@@ -206,7 +207,7 @@ def test_gallery_examples_pass_the_recipe_check():
     assert len(shipped.accepted) == len(GALLERY_RECIPES) >= 30
 
 
-@pytest.mark.parametrize("path", GALLERY_RECIPES, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path", GALLERY_PARAMS, ids=lambda p: p.parent.name)
 def test_each_gallery_example_has_no_error_in_the_gallery_profile(path):
     # the stem of a Gallery recipe is its folder's name, as `GalleryManager.check_examples` gives it
     result = check_recipe_file(path, "gallery", file_stem=path.parent.name, catalogs=checker_catalogs())
@@ -226,8 +227,8 @@ def gallery_errors(path: Path, check: str, work: Path):
     return run_check(check, _as_the_app_runs_it(path, work))
 
 
-@pytest.mark.parametrize("check", ("recipe_check", "validate", "data_check"))
-@pytest.mark.parametrize("path", GALLERY_RECIPES, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("path,check", [(p, c) for p in GALLERY_RECIPES for c in ("recipe_check", "validate", "data_check")],
+                         ids=lambda v: v.parent.name if isinstance(v, Path) else v)
 def test_each_gallery_example_follows_the_spec_as_the_app_runs_it(path, check, tmp_path):
     errors = gallery_errors(path, check, tmp_path)
     assert errors == [], f"{rel(path)}: {check}: " + "\n".join(errors)

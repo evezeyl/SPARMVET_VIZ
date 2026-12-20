@@ -6,8 +6,8 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_point
-    - name: guide_direction
+    - name: plotnine_geom_point
+    - name: step_guide_direction
       params:
         direction: horizontal
         target: color

@@ -32,7 +32,7 @@ def world(tmp_path_factory):
 def _readers(world):
     def boom(*_a):
         raise AssertionError("a source file is read through the source reader only")
-    return Readers(source=lambda t: pl.LazyFrame({"table": [t]}), tier1=boom, tier2=boom, plot=boom, audited_table=boom, audited_plot=boom)
+    return Readers(source=lambda t: pl.LazyFrame({"table": [t]}), place=boom, audited_place=boom, audited_plot=boom)
 
 
 def test_every_original_table_has_a_source_entry_the_metadata_s_included(world):
@@ -71,7 +71,7 @@ def test_a_source_file_is_never_a_place_for_a_step(world):
     assert "Nothing was tried" in TRY_REFUSAL
 
 
-@pytest.mark.parametrize("place", ["T1:ResFinder", "T3:amr_heatmap", None, ""])
+@pytest.mark.parametrize("place", ["T1:ResFinder", "T3:hits_no_hit_labelled", None, ""])
 def test_try_is_not_refused_for_a_table_or_a_plot_or_nothing(place):
     assert try_refusal(place) is None
 
@@ -86,7 +86,7 @@ def test_the_second_guard_refuses_any_id_that_is_not_a_place_for_a_step():
     assert step_place_refusal("DS:ResFinder") == TRY_REFUSAL
     assert step_place_refusal("FIG:amr_heatmap") == NOT_A_STEP_PLACE
     assert step_place_refusal("anything") == NOT_A_STEP_PLACE
-    for ok in ("T1:ResFinder", "T2:ResFinder", "T3:amr_heatmap", None, ""):
+    for ok in ("T1:ResFinder", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled", None, ""):
         assert step_place_refusal(ok) is None, ok
 
 

@@ -13,6 +13,7 @@ orchestrator and a real tiny recipe; the pure builder and the dispatcher's recor
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_engine_record.py -q
 """
+from utils.component_names import is_family
 import io
 import zipfile
 
@@ -61,7 +62,7 @@ def effective_run(tmp_path, monkeypatch, edit=None, steps_tier2=(), world_hook=N
 
 def add_plot(text: str, plot_id: str, extra: str = "") -> str:
     """A second plot `plot_id` in the group, reading the same join; `extra` is more lines of its entry."""
-    return text.rstrip("\n") + f"\n      {plot_id}:\n        ui_label: {plot_id}\n        target_dataset: C\n{extra}        mapping: {{x: group}}\n        layers:\n          - name: geom_bar\n            params: {{}}\n"
+    return text.rstrip("\n") + f"\n      {plot_id}:\n        ui_label: {plot_id}\n        from: C\n{extra}        mapping: {{x: group}}\n        layers:\n          - name: plotnine_geom_bar\n            params: {{}}\n"
 
 
 # --- what the real export writes ------------------------------------------------------------------------------------------------
@@ -71,14 +72,14 @@ def test_the_record_of_a_run_names_the_engine_of_each_tier_of_each_table_and_joi
     run = effective_run(tmp_path, monkeypatch)
     record = run["engines"]
     assert record["recipe_default"] == {"data_engine": "python-polars", "plot_engine": "python-plotnine"}
-    assert record["tables"]["C"] == {"kind": "join", "tier1": "python-polars", "tier2": NOT_RUN}
+    assert record["tables"]["C"] == {"kind": "join", "tier1": "python-polars"}          # a plot reads C itself: no named place on its way
     assert record["tables"]["T"] == {"kind": "table", "tier1": "python-polars"}          # the ingredient of the join: its tier 1 ran
     assert record["plots"]["p"]["plot_engine"] == "python-plotnine" and record["plots"]["p"]["drawn"] is True
 
 
 def test_the_tier2_engine_is_recorded_when_the_join_has_tier2_steps(tmp_path, monkeypatch):
     run = effective_run(tmp_path, monkeypatch, steps_tier2=[FILTER_A])
-    assert run["engines"]["tables"]["C"]["tier2"] == "python-polars"
+    assert run["engines"]["tables"]["C"]["places"] == {"C_t2": {"kind": "T2", "reads": "C", "engine": "python-polars"}}
 
 
 def test_the_versions_of_the_libraries_of_the_engines_used_are_recorded_as_installed(tmp_path, monkeypatch):
@@ -92,26 +93,26 @@ def test_the_versions_of_the_libraries_of_the_engines_used_are_recorded_as_insta
 def test_a_plot_with_its_own_engine_and_one_with_its_own_theme_are_recorded_as_such(tmp_path, monkeypatch):
     def edit(text):
         text = add_plot(text, "q", "        plot_engine: python-plotnine\n")
-        return text.replace("          - name: geom_bar\n            params: {}\n      q:",
-                            "          - name: geom_bar\n            params: {}\n          - name: theme_bw\n            params: {base_size: 14}\n      q:")
+        return text.replace("          - name: plotnine_geom_bar\n            params: {}\n      q:",
+                            "          - name: plotnine_geom_bar\n            params: {}\n          - name: modif_theme_bw\n            params: {base_size: 14}\n      q:")
     run = effective_run(tmp_path, monkeypatch, edit)
     plots = run["engines"]["plots"]
     assert plots["q"]["plot_engine"] == "python-plotnine"
-    assert {"component": "theme_bw", "params": {"base_size": 14}, "from": "the plot entry"} in plots["p"]["theme"]["components"]
+    assert {"component": "modif_theme_bw", "params": {"base_size": 14}, "from": "the plot entry"} in plots["p"]["theme"]["components"]
     assert plots["p"]["theme"]["plotnine_default"]["applies"] is False
-    assert plots["q"]["theme"]["components"] == [] or all(not c["component"].startswith("theme_") for c in plots["q"]["theme"]["components"])
+    assert plots["q"]["theme"]["components"] == [] or all(not is_family(c["component"], "theme") for c in plots["q"]["theme"]["components"])
 
 
 def test_a_plot_with_no_theme_records_the_default_of_plotnine_honestly(tmp_path, monkeypatch):
     run = effective_run(tmp_path, monkeypatch)
     theme = run["engines"]["plots"]["p"]["theme"]
     assert theme["plotnine_default"] == {"applies": True, "name": "theme_gray"}
-    assert [c for c in theme["components"] if c["component"].startswith("theme_")] == []
+    assert [c for c in theme["components"] if is_family(c["component"], "theme")] == []
 
 
 def test_a_plot_that_failed_is_recorded_without_a_theme_and_the_record_is_still_written(tmp_path, monkeypatch):
     def edit(text):
-        return text.rstrip("\n") + ("\n      bad:\n        ui_label: bad\n        target_dataset: C\n        mapping: {x: group}\n"
+        return text.rstrip("\n") + ("\n      bad:\n        ui_label: bad\n        from: C\n        mapping: {x: group}\n"
                                     "        layers:\n          - name: geom_not_a_component\n            params: {}\n")
     run = effective_run(tmp_path, monkeypatch, edit)
     plots = run["engines"]["plots"]
@@ -121,7 +122,7 @@ def test_a_plot_that_failed_is_recorded_without_a_theme_and_the_record_is_still_
 
 
 def test_a_plot_engine_the_app_has_no_library_for_is_recorded_as_written_and_not_drawn_and_has_no_versions(tmp_path, monkeypatch):
-    run = effective_run(tmp_path, monkeypatch, lambda text: text.replace("        target_dataset: C\n", "        plot_engine: r-ggplot2\n        target_dataset: C\n"))
+    run = effective_run(tmp_path, monkeypatch, lambda text: text.replace("        from: C\n", "        plot_engine: r-ggplot2\n        from: C\n"))
     record = run["engines"]
     assert record["plots"]["p"]["plot_engine"] == "r-ggplot2" and record["plots"]["p"]["drawn"] is False
     assert "r-ggplot2" not in record["library_versions"], "versions of an engine the app does not have are not invented"
@@ -142,49 +143,98 @@ def test_the_record_is_the_same_when_the_same_export_is_made_twice(tmp_path, mon
 # --- the pure builder -----------------------------------------------------------------------------------------------------------
 
 
+def _place(place_from, engine=None, steps=(FILTER_A,)):
+    return {"ui_label": "x", "from": place_from, **({"data_engine": engine} if engine else {}), "steps": list(steps)}
+
+
 RAW = {
     "data_engine": "python-polars", "plot_engine": "python-plotnine",
     "data_schemas": {"A": {"tier1": {"steps": []}}, "B": {"tier1": {"data_engine": "engine-x", "steps": []}}},
-    "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}], "tier1": {"steps": []},
-                    "tier2": {"data_engine": "engine-y", "steps": [FILTER_A]}}},
+    "joins": {"J": {"from": ["A", "B"], "tier1": {"steps": []},
+                    "tier2": {"j2": _place("J", "engine-y")},
+                    "tier3": {"j3": _place("j2", None), "j3_empty": _place("j2", "engine-z", steps=())}}},
 }
+DRAWN = {"plot_engine": "python-plotnine", "drawn": True, "theme": None}
 
 
-def test_the_engine_of_every_tier_is_the_one_the_orchestrator_chooses_the_entry_with():
-    """One source: the record never reads the recipe text a second time; it asks `tier_engine`, as `data_entry` does."""
-    plots = [("p", {"target_dataset": "J"})]
-    record = engine_record(RAW, plots, {"p": {"plot_engine": "python-plotnine", "drawn": True, "theme": None}})
-    assert record["tables"]["J"] == {"kind": "join", "tier1": engines.tier_engine(RAW, RAW["joins"]["J"], "tier1"),
-                                     "tier2": engines.tier_engine(RAW, RAW["joins"]["J"], "tier2")}
-    assert record["tables"]["B"]["tier1"] == "engine-x" == engines.tier_engine(RAW, RAW["data_schemas"]["B"], "tier1")
-    for table in ("A", "B"):
-        assert "tier2" not in record["tables"][table], "a join reads the tier 1 of its ingredients, their tier 2 did not run"
+def record_of(raw, plots, drawn=None):
+    """The record for plots `{plot id: from or entry}` written into the recipe's `analysis_groups`, as the export reads them (the entries come from the recipe)."""
+    entries = {pid: (value if isinstance(value, dict) else {"from": value}) for pid, value in plots.items()}
+    raw = {**raw, "analysis_groups": {"g": {"ui_label": "G", "plots": {pid: {"ui_label": pid, **entry} for pid, entry in entries.items()}}}}
+    found = {pid: raw["analysis_groups"]["g"]["plots"][pid] for pid in entries}
+    return engine_record(raw, list(found.items()), DRAWN_ALL(found) if drawn is None else drawn)
+
+
+def DRAWN_ALL(found):
+    return {pid: DRAWN for pid in found}
+
+
+def test_every_named_place_on_the_way_to_a_plot_has_its_engine_under_the_id_the_recipe_writes():
+    record = record_of(RAW, {"p": "j3"})
+    assert record["tables"]["J"] == {"kind": "join", "tier1": "python-polars", "places": {
+        "j2": {"kind": "T2", "reads": "J", "engine": "engine-y"},
+        "j3": {"kind": "T3", "reads": "j2", "engine": "python-polars"}}}      # j3 writes no engine: the recipe's; j2 writes its own
+    assert record["tables"]["B"] == {"kind": "table", "tier1": "engine-x"} and record["tables"]["A"]["tier1"] == "python-polars"
+    assert "tier3" not in record["plots"]["p"], "a plot holds no steps"
+
+
+def test_the_engine_of_every_place_is_the_one_the_build_chooses_the_entry_with():
+    """One source: the record never reads the recipe text a second time; it asks `place_engine`, as the build's `data_entry` does with the same place."""
+    record = record_of(RAW, {"p": "j3"})
+    j2 = RAW["joins"]["J"]["tier2"]["j2"]
+    assert record["tables"]["J"]["places"]["j2"]["engine"] == engines.place_engine(RAW, j2) == "engine-y"
+    j3 = RAW["joins"]["J"]["tier3"]["j3"]            # writes no engine: the recipe's
+    assert record["tables"]["J"]["places"]["j3"]["engine"] == engines.place_engine(RAW, j3) == data_entry(RAW, {"tier3": j3}, "tier3", where="x").engine
     assert data_entry(RAW, RAW["data_schemas"]["A"], "tier1", where="x").engine == record["tables"]["A"]["tier1"]
 
 
-def test_a_table_plotted_directly_records_both_its_tiers_and_is_not_overwritten_as_an_ingredient():
-    raw = {**RAW, "data_schemas": {"A": {"tier1": {"steps": []}, "tier2": {"steps": [FILTER_A]}}, "B": {"tier1": {"steps": []}}}}
-    plots = [("pa", {"target_dataset": "A"}), ("pj", {"target_dataset": "J"})]
-    drawn = {p: {"plot_engine": "python-plotnine", "drawn": True, "theme": None} for p, _ in plots}
-    assert engine_record(raw, plots, drawn)["tables"]["A"] == {"kind": "table", "tier1": "python-polars", "tier2": "python-polars"}
-    assert engine_record(raw, plots[::-1], drawn)["tables"]["A"] == {"kind": "table", "tier1": "python-polars", "tier2": "python-polars"}
+def test_a_place_with_no_steps_is_recorded_as_not_run_and_a_place_no_plot_reads_is_not_recorded():
+    record = record_of(RAW, {"p": "j3_empty"})
+    assert record["tables"]["J"]["places"]["j3_empty"]["engine"] == NOT_RUN
+    assert "j3" not in record["tables"]["J"]["places"]
+    assert "engine-z" not in record["library_versions"] and "engine-z" not in str(record["tables"])
+
+
+def test_the_place_the_audit_made_for_one_plot_is_recorded_like_any_other_place():
+    raw = {**RAW, "joins": {"J": {**RAW["joins"]["J"], "tier3": {**RAW["joins"]["J"]["tier3"], "audit_for_p": _place("j3", "engine-w")}}}}
+    record = record_of(raw, {"p": "audit_for_p"})
+    assert record["tables"]["J"]["places"]["audit_for_p"] == {"kind": "PS", "reads": "j3", "engine": "engine-w"}
+    assert set(record["tables"]["J"]["places"]) == {"j2", "j3", "audit_for_p"}
+
+
+def test_a_place_whose_only_steps_are_audit_steps_is_recorded_with_its_engine_and_not_as_not_run():
+    """The audit copy of a recipe puts the audit steps in the steps of the place (an `audit_` id, D-1280): the place then ran them, so the record names its engine. It was held by a test of the
+    deleted tier 3 reader. MUTATION E1: `engine_record` leaves a step with an audit id out when it asks whether the place has steps."""
+    audit_step = {**FILTER_A, "id": "audit_1a2b3c4d_1", "comment": "why"}
+    raw = {"data_engine": "python-polars", "plot_engine": "python-plotnine",
+           "data_schemas": {"A": {"tier1": {"steps": []}, "tier2": {"a2": _place("A", "engine-2", steps=(audit_step,)), "a_empty": _place("A", "engine-3", steps=())}}}}
+    record = record_of(raw, {"p": "a2", "q": "a_empty"})
+    assert record["tables"]["A"]["places"]["a2"] == {"kind": "T2", "reads": "A", "engine": "engine-2"}
+    assert record["tables"]["A"]["places"]["a_empty"]["engine"] == NOT_RUN
+
+
+def test_every_place_of_the_recipe_that_a_plot_reads_is_in_the_record_with_the_engine_written():
+    """The set check: a recipe with a named T2 and a named T3 that each set their own engine, one plot on each of the two places."""
+    raw = {"data_engine": "python-polars", "plot_engine": "python-plotnine",
+           "data_schemas": {"A": {"tier1": {"steps": []}, "tier2": {"a2": _place("A", "engine-2")}, "tier3": {"a3": _place("a2", "engine-3")}}}}
+    record = record_of(raw, {"p2": "a2", "p3": "a3"})
+    assert record["tables"]["A"]["places"] == {"a2": {"kind": "T2", "reads": "A", "engine": "engine-2"}, "a3": {"kind": "T3", "reads": "a2", "engine": "engine-3"}}
 
 
 def test_a_recipe_that_names_no_engine_records_none_never_a_default():
-    record = engine_record({"data_schemas": {"A": {"tier1": {"steps": []}}}}, [("p", {"target_dataset": "A"})],
-                           {"p": {"plot_engine": None, "drawn": False, "theme": None}})
+    raw = {"data_schemas": {"A": {"tier1": {"steps": []}}}}
+    record = record_of(raw, {"p": "A"}, {"p": {"plot_engine": None, "drawn": False, "theme": None}})
     assert record["recipe_default"] == {"data_engine": None, "plot_engine": None}
     assert record["tables"]["A"]["tier1"] is None and record["library_versions"] == {}
 
 
-def test_a_plot_with_no_target_reads_no_table_and_an_empty_export_has_an_empty_record():
+def test_a_plot_with_no_from_reads_no_table_and_an_empty_export_has_an_empty_record():
     assert engine_record(RAW, [], {})["tables"] == {} and engine_record(RAW, [], {})["plots"] == {}
-    record = engine_record(RAW, [("p", {})], {"p": {"plot_engine": "python-plotnine", "drawn": True, "theme": None}})
-    assert record["tables"] == {}
+    assert engine_record(RAW, [("p", {})], {"p": DRAWN})["tables"] == {}
 
 
 def test_a_plot_that_was_never_attempted_is_recorded_as_not_drawn_not_left_out():
-    record = engine_record(RAW, [("p", {"target_dataset": "J", "plot_engine": "engine-z"})], {})
+    record = record_of(RAW, {"p": {"from": "J", "plot_engine": "engine-z"}}, {})
     assert record["plots"]["p"] == {"plot_engine": "engine-z", "drawn": False, "theme": None,
                                     "not_drawn_because": "it was not attempted in this export"}
 
@@ -196,7 +246,7 @@ def test_the_failed_plot_record_holds_the_engine_as_written_and_the_first_line_o
 
 
 def test_the_versions_are_those_of_the_engines_that_appear_in_the_record_only():
-    record = engine_record(RAW, [("p", {"target_dataset": "J"})], {"p": {"plot_engine": "python-plotnine", "drawn": True, "theme": None}})
+    record = record_of(RAW, {"p": "j3"})
     assert set(record["library_versions"]) == {"python-polars", "python-plotnine"}      # engine-x and engine-y have no row: no invented versions
 
 
@@ -205,7 +255,7 @@ def test_the_versions_are_those_of_the_engines_that_appear_in_the_record_only():
 
 def test_the_dispatcher_records_the_engine_it_used_and_the_theme_of_the_plot_it_drew():
     import polars as pl
-    recipe = {"plot_engine": "python-plotnine", "plots": {"p": {"mapping": {"x": "x"}, "layers": [{"name": "geom_bar", "params": {}}]}}}
+    recipe = {"plot_engine": "python-plotnine", "plots": {"p": {"mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}
     dispatcher = PlotEngines()
     plot = dispatcher.render(pl.DataFrame({"x": ["a", "b"]}), recipe, "p")
     record = dispatcher.record_of(plot, recipe, "p")
@@ -230,8 +280,8 @@ def test_a_theme_that_cannot_be_read_from_a_drawn_plot_is_told_in_the_record_and
 
 
 def test_a_table_plotted_directly_records_the_engine_its_own_tier1_names_not_the_recipes():
-    record = engine_record(RAW, [("pb", {"target_dataset": "B"})], {"pb": {"plot_engine": "python-plotnine", "drawn": True, "theme": None}})
-    assert record["tables"]["B"] == {"kind": "table", "tier1": "engine-x", "tier2": NOT_RUN}
+    record = record_of(RAW, {"pb": "B"})
+    assert record["tables"]["B"] == {"kind": "table", "tier1": "engine-x"}
 
 
 def test_the_dispatcher_records_the_engine_of_the_plot_entry_not_the_recipes(monkeypatch):

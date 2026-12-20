@@ -143,6 +143,7 @@ The three required keys are: `data_analysis_recipes`,
 Paths may be absolute or relative to `project_root` (if set).
 Reference: `testing/deployments/local.yaml`.
 
+<!-- example: not a recipe -->
 ```yaml
 locations:
   data_analysis_recipes: testing/recipes
@@ -250,6 +251,7 @@ The audit (T3 sandbox) requires all three companions active simultaneously, and 
 - Set all three companions to `true`, **or**
 - Set `t3_sandbox_enabled: false` (disabling T3 entirely).
 
+<!-- example: not a recipe -->
 ```yaml
 features:
   t3_sandbox_enabled: true
@@ -272,13 +274,19 @@ on `blueprint_enabled`. ADR-077 prohibits silent suppression of this dependency.
 
 **Fix:** Open the template and reconcile the flags:
 
+Option A, disable the child:
+
+<!-- example: not a recipe -->
 ```yaml
-# Option A — disable the child
 features:
   blueprint_enabled: false
   data_analysis_recipe_edit_enabled: false   # was true — now matches parent
+```
 
-# Option B — enable the parent
+Option B, enable the parent:
+
+<!-- example: not a recipe -->
+```yaml
 features:
   blueprint_enabled: true
   data_analysis_recipe_edit_enabled: true
@@ -357,6 +365,7 @@ file is absent.
 
 Sidebar configs follow this minimal structure:
 
+<!-- example: not a recipe -->
 ```yaml
 visible: true
 panels:
@@ -389,6 +398,7 @@ resolved to a scalar string because the target file doesn't exist or is empty).
 
 **Fix:** Restructure the sidebar config so `panels:` is a YAML sequence:
 
+<!-- example: not a recipe -->
 ```yaml
 visible: true
 panels:
@@ -406,12 +416,18 @@ panels:
 
 **Fix:** Replace bare string entries with mapping entries:
 
+Wrong:
+
+<!-- example: not a recipe -->
 ```yaml
-# Wrong
 panels:
   - data_analysis_recipe_info
+```
 
-# Correct
+Correct:
+
+<!-- example: not a recipe -->
+```yaml
 panels:
   - type: data_analysis_recipe_info
 ```
@@ -426,6 +442,7 @@ panels:
 
 **Fix:** Add a `type:` key to the panel mapping:
 
+<!-- example: not a recipe -->
 ```yaml
 panels:
   - type: data_analysis_recipe_info    # required
@@ -494,6 +511,7 @@ Never add the token to `local.yaml` or any version-controlled file.
 
 **Fix:** Add the `irida:` block to your deployment file:
 
+<!-- example: not a recipe -->
 ```yaml
 irida:
   base_url: https://irida.example.org/api
@@ -531,14 +549,25 @@ python -c "import yaml; yaml.safe_load(open('<data_analysis_recipe_path>'))"
 
 The most common SPARMVET-specific cause is the YAML boolean trap:
 
-```yaml
-# Wrong — YAML parses bare 'on' as boolean True
-- action: polars_join
-  on: [sample_id]
+Wrong (YAML parses a bare `on` as the boolean `True`; the check refuses it, T07):
 
-# Correct — quote it
+<!-- example: refused T07 -->
+```yaml
 - action: polars_join
+  right_ingredient: Metadata
+  on: [sample_id]
+  how: left
+  maintain_order: left_right
+```
+
+Correct (quote it):
+
+```yaml
+- action: polars_join
+  right_ingredient: Metadata
   'on': [sample_id]
+  how: left
+  maintain_order: left_right
 ```
 
 **Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()` — ADR-041.
@@ -584,7 +613,7 @@ analysis_groups:
   MyGroup:
     ui_label: "My Analysis Group"
     plots:
-      my_plot: !include my_data_analysis_recipe/plots/my_plot.yaml   # the file holds the whole plot entry (ui_label, target_dataset, mapping, layers)
+      my_plot: !include my_data_analysis_recipe/plots/my_plot.yaml   # the file holds the whole plot entry (ui_label, from, mapping, layers)
 ```
 
 See `rules_data_analysis_recipe_structure.md §8` for the full specification.
@@ -667,7 +696,7 @@ When a new `DeploymentError` is authored anywhere in the codebase:
 
 1. Choose a slug: `<component>-<trigger>` in kebab-case.
 2. Add a row to the quick-reference table above.
-3. Add a `### \`<slug>\` {#<slug>}` section under the appropriate group.
+3. Add a ``### `<slug>` {#<slug>}`` section under the appropriate group.
 4. Optionally point the `reference:` field in the Python `DeploymentError(...)` call
    at the catalog anchor: `"docs/troubleshooting/index.qmd#<slug>"`.
 

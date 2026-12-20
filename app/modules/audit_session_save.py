@@ -47,7 +47,7 @@ def save_audit_session(state: dict, session_manager, notif_log: list | None = No
         session_manager.write_t3_ghost(
             session_id=session_id,
             audit_steps=state.get("audit_pipeline", []),
-            t3_plot_overrides=state.get("t3_plot_overrides", {}),
+            plot_overrides=state.get("plot_overrides", {}),
             notification_log=lines_of_space(notif_log or [], HOME_SPACE),      # D-1412: a session is HOME's
             recipe_sha256=state.get("data_analysis_recipe_sha256") or "",
             from_reshuffle=from_reshuffle,      # D-1337: the save of a Reshuffle replaces the newest save when that one is a Reshuffle's too

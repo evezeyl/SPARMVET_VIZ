@@ -16,5 +16,5 @@ plots:
       xend: xend
       yend: yend
     layers:
-    - name: geom_segment
+    - name: plotnine_geom_segment
       params: {}

@@ -14,6 +14,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_report_text
 import ast
 import html
 import os
+import signal
 import re
 import shutil
 import subprocess
@@ -142,14 +143,44 @@ needs_jupyter = pytest.mark.skipif(QUARTO is None or not _has_jupyter(),
                                    reason=f"no Quarto, or {JUPYTER_PYTHON} has no Jupyter, yaml and ipykernel: a cell cannot run here, so a marker cannot prove it")
 
 
+RENDER_TAG = "SPARMVET_TEST_RENDER"
+
+
+def _end_tagged(tag: str) -> None:
+    """Quarto's Jupyter server and kernel start in a session of their own, so the group kill misses them; every process that carries this render's tag in its environment is ended."""
+    needle = f"{RENDER_TAG}={tag}".encode()
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            if needle in (entry / "environ").read_bytes().split(b"\0"):
+                os.kill(int(entry.name), signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            continue
+
+
 def _render(name: str, qmd: str, *, execute: bool, timeout: int = 120, to: str = "html"):
     folder = WORK / f"{name}_{uuid.uuid4().hex[:8]}"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.qmd").write_text(qmd, encoding="utf-8")
     command = ["quarto", "render", str(folder / "report.qmd"), "--to", to] + ([] if execute else ["--no-execute"])
-    result = subprocess.run(command, capture_output=True, text=True, cwd=folder, timeout=timeout,
-                            env={**os.environ, "QUARTO_PYTHON": JUPYTER_PYTHON})
-    return folder, result
+    # An executing render starts a Jupyter server and a kernel (about 85 MB each) that outlive quarto; run in a group of its own and end the whole group, so that
+    # the 18 renders of the "made harmless" test do not leave 18 servers behind.
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=folder, start_new_session=True,
+                               env={**os.environ, "QUARTO_PYTHON": JUPYTER_PYTHON, RENDER_TAG: folder.name})
+    try:
+        out, err = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        raise
+    finally:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        _end_tagged(folder.name)
+    return folder, subprocess.CompletedProcess(command, process.returncode, out, err)
 
 
 def _text_of(page: Path) -> str:
@@ -358,7 +389,7 @@ def _unsafe_insertions(function: ast.FunctionDef, lo: int = 0, hi: int = 10 ** 9
     return found
 
 
-LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py)
+LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions)
 
 
 def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:
@@ -378,6 +409,10 @@ def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:
     if isinstance(expr, ast.IfExp):
         return _line_is_safe(expr.body, function, seen) and _line_is_safe(expr.orelse, function, seen)
     if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id in LINE_BUILDERS:
+        return True
+    if isinstance(expr, ast.Subscript) and isinstance(expr.value, ast.Name) and expr.value.id == "qmd_lines":       # a slice of lines that went through this same scan (the two parts of the report are put together from them)
+        return True
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr in LINE_BUILDERS:      # `_ep.report_...`: a function of export_places
         return True
     if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr == "join":
         arg = expr.args[0]

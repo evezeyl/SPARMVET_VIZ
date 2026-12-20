@@ -11,13 +11,13 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
-    - name: stat_function
+    - name: plotnine_geom_point
+    - name: modif_stat_function
       params:
         fun: 'lambda x: x * 2'
         xlim:
         - 1
         - 5
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 11

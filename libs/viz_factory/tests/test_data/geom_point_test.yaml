@@ -12,10 +12,10 @@ plots:
       y: y
       color: category
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 3
         alpha: 0.8
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

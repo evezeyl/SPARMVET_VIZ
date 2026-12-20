@@ -4,5 +4,5 @@ plots:
   plot1:
     mapping: {x: category, y: x, fill: category}
     layers:
-      - name: geom_col
-      - name: scale_fill_discrete
+      - name: plotnine_geom_col
+      - name: plotnine_scale_fill_discrete

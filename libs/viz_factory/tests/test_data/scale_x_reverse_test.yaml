@@ -11,10 +11,10 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_line
-    - name: scale_x_reverse
+    - name: plotnine_geom_line
+    - name: plotnine_scale_x_reverse
       params:
         name: Reverse X
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

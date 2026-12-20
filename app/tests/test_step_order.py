@@ -28,9 +28,9 @@ Not tested here (they depend on the unconfirmed stage-2 mechanism or on an open 
 TEST-ORDER-1): the audit compiler writing a step at T1 or T2 of a table (P5, API not confirmed), the series key of
 T3 (P4), a filter on a column that a step of the same node drops (order of a drop and a filter on the same column is
 not decided). The audit-step tests (from "(3) and (4)" on) run the mechanism that HOME and the export use since the third tier went
-through the audit copy (demo step 7): the steps are nodes written at the place `T3:<plot>`, the table of the plot is the table of the audit copy
-(`PlaceAudit`, run by the real engine), and the exported recipe is the original with the steps baked into the plot's own `tier3.steps`
-(`bake_place_steps`), re-run by the real engine. The old pure function on a frame (`audited_frame`) and the per-plot fork of a join are gone.
+through the audit copy (demo step 7): the steps are nodes written at the place the plot reads (`T2:n50_with_zscore`, a named tier 2; `T1:QA_L50_integer` for the integer plot), the table of the plot is the
+table of the audit copy (`PlaceAudit`, run by the real engine), and the exported recipe is the original with the steps written at that place after its own steps
+(`audit_copy_for`), re-run by the real engine. A plot holds no steps (D-1426).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_step_order.py -q
 """
@@ -61,8 +61,11 @@ RAW_DIR = ROOT / "testing" / "data" / RECIPE_ID
 
 ZSCORE = "QA_population_zscore"   # collection: T1 = sample_id, country, n50; T2 adds n50_zscore over all samples
 ZPLOT = "qa_population_zscore"
+ZT2 = "n50_with_zscore"        # the named tier 2 of the z-score join: the plot reads it, so a step "of the plot" is a step at this place
+ZPLACE = f"T2:{ZT2}"
 L50 = "QA_L50_integer"            # collection: sample_id, L50 as Int64; no tier-2 steps
 L50PLOT = "qa_l50_integer"
+PLACE_OF = {ZPLOT: ZPLACE, L50PLOT: f"T1:{L50}"}   # the place each plot reads
 
 
 # ── oracles from the raw files ────────────────────────────────────────────────
@@ -136,7 +139,7 @@ def variant(raw_config: dict, collection: str, *, tier1_extra=None, tier2=None) 
     if tier1_extra:
         join["tier1"]["steps"] = list(join["tier1"]["steps"]) + list(tier1_extra)
     if tier2 is not None:
-        join["tier2"] = {**join.get("tier2", {}), "steps": list(tier2)}
+        join["tier2"][ZT2] = {**join["tier2"][ZT2], "steps": list(tier2)}
     return cfg
 
 
@@ -152,7 +155,7 @@ def run(tmp_path_factory):
         keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
         anchor = folder / f"{collection}.parquet"
         tier1 = orchestrator.materialize_tier1(RECIPE_ID, collection, anchor, keys=keys).collect()
-        tier2 = orchestrator.materialize_tier2(RECIPE_ID, collection, anchor, keys=keys).collect()
+        tier2 = orchestrator.materialize_tier2(RECIPE_ID, ZT2, anchor, keys=keys).collect() if collection == ZSCORE else tier1
         return tier1, tier2, keys
     return _run
 
@@ -169,7 +172,7 @@ def run_plot(tmp_path_factory):
         copy_listing(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder / f"{RECIPE_ID}.data.yaml")      # W5: the files are listed in the example-data file, relative to the recipe's folder
         orchestrator = DataOrchestrator(folder, example_base=ROOT)
         keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
-        return orchestrator.materialize_tier3(RECIPE_ID, plot_id, folder, keys=keys).collect()
+        return orchestrator.materialize_plot_table(RECIPE_ID, plot_id, folder, keys=keys).collect()
     return _run_plot
 
 
@@ -185,7 +188,7 @@ class AuditWorld:
 
     def table(self, nodes, plot=ZPLOT):
         lazy = self.audit.plot_lazy(RECIPE_ID, plot, nodes, self.plans)
-        return (lazy if lazy is not None else self.orch.materialize_tier3(RECIPE_ID, plot, self.anchors)).collect()
+        return (lazy if lazy is not None else self.orch.materialize_plot_table(RECIPE_ID, plot, self.anchors)).collect()
 
 
 @pytest.fixture(scope="module")
@@ -232,7 +235,7 @@ def test_a_removal_at_tier1_runs_before_the_zscore_of_tier2(run, raw_config, rem
 
 def test_a_removal_at_the_end_of_tier2_runs_after_the_zscore(run, raw_config, original, removed, oracle_after):
     # Seen failing: putting the removal first in tier2 instead of last.
-    own_tier2 = raw_config["joins"][ZSCORE]["tier2"]["steps"]
+    own_tier2 = raw_config["joins"][ZSCORE]["tier2"][ZT2]["steps"]
     _, tier2, _ = run(variant(raw_config, ZSCORE, tier2=list(own_tier2) + [remove_samples([removed])]), ZSCORE)
     assert_z_equals(tier2, oracle_after, "the recipe's tier-2 z-score, then the removal")
 
@@ -243,7 +246,7 @@ def test_within_one_list_the_recorded_order_is_the_run_order(run, raw_config, re
 
     Seen failing: reversing the list in `variant` (the oracles then swap).
     """
-    own_tier2 = list(raw_config["joins"][ZSCORE]["tier2"]["steps"])
+    own_tier2 = list(raw_config["joins"][ZSCORE]["tier2"][ZT2]["steps"])
     assert len(own_tier2) == 1, "the canary's tier-2 is the z-score step alone (QA_population_zscore.yaml)"
     steps = [remove_samples([removed])] + own_tier2 if removal_first else own_tier2 + [remove_samples([removed])]
     _, tier2, _ = run(variant(raw_config, ZSCORE, tier2=steps), ZSCORE)
@@ -283,7 +286,7 @@ def test_row_local_steps_at_one_node_commute(run, raw_config, raw_samples, remov
     oracle check fails).
     """
     first, second = ROW_LOCAL_PAIRS[pair](removed, threshold)
-    own_tier2 = list(raw_config["joins"][ZSCORE]["tier2"]["steps"])
+    own_tier2 = list(raw_config["joins"][ZSCORE]["tier2"][ZT2]["steps"])
 
     def build(a, b):
         if node == "tier1":
@@ -309,7 +312,7 @@ def test_a_row_filter_and_a_population_step_at_one_node_do_not_commute(run, raw_
 
     Seen failing: replacing the z-score by a row-local step (the two orders then agree).
     """
-    zscore_step = raw_config["joins"][ZSCORE]["tier2"]["steps"][0]
+    zscore_step = raw_config["joins"][ZSCORE]["tier2"][ZT2]["steps"][0]
     _, ab, _ = run(variant(raw_config, ZSCORE, tier2=[remove_samples([removed]), zscore_step]), ZSCORE)
     _, ba, _ = run(variant(raw_config, ZSCORE, tier2=[zscore_step, remove_samples([removed])]), ZSCORE)
     assert ab["sample_id"].to_list() == ba["sample_id"].to_list(), "both orders keep the same samples"
@@ -337,7 +340,7 @@ def test_a_different_order_gives_a_different_key_even_when_the_data_is_equal(run
 
     Seen failing: hashing the step list as a set (sorted) in a copy of `tier2_key`: the keys then agree.
     """
-    own_tier2 = list(raw_config["joins"][ZSCORE]["tier2"]["steps"])
+    own_tier2 = list(raw_config["joins"][ZSCORE]["tier2"][ZT2]["steps"])
     a, b = remove_samples([removed]), n50_at_least(threshold)
     _, t2_ab, keys_ab = run(variant(raw_config, ZSCORE, tier2=own_tier2 + [a, b]), ZSCORE)
     _, t2_ba, keys_ba = run(variant(raw_config, ZSCORE, tier2=own_tier2 + [b, a]), ZSCORE)
@@ -354,16 +357,16 @@ def test_a_different_order_gives_a_different_key_even_when_the_data_is_equal(run
 
 def exclusion(node_id: str, sample_ids: list, plot: str = ZPLOT) -> dict:
     return {"id": node_id, "node_type": "exclusion_row", "params": {"column": "sample_id", "op": "not_in", "value": list(sample_ids)},
-            "reason": "test", "place": f"T3:{plot}"}
+            "reason": "test", "place": PLACE_OF[plot]}
 
 
 def filter_row(node_id: str, column: str, op: str, value, plot: str = ZPLOT) -> dict:
     return {"id": node_id, "node_type": "filter_row", "params": {"column": column, "op": op, "value": value}, "reason": "test",
-            "place": f"T3:{plot}"}
+            "place": PLACE_OF[plot]}
 
 
 def drop_column(node_id: str, column: str, plot: str = ZPLOT) -> dict:
-    return {"id": node_id, "node_type": "drop_column", "params": {"column": column}, "reason": "test", "place": f"T3:{plot}"}
+    return {"id": node_id, "node_type": "drop_column", "params": {"column": column}, "reason": "test", "place": PLACE_OF[plot]}
 
 
 def test_home_audit_step_runs_after_the_recipe_tier2(world, removed, oracle_after):
@@ -376,17 +379,19 @@ def test_home_audit_step_runs_after_the_recipe_tier2(world, removed, oracle_afte
 
 
 def test_the_export_writes_the_audit_steps_after_the_recipe_tier2_in_recorded_order(world, raw_config, removed, threshold):
-    """The exported recipe keeps the lineage order: the join's own tier 2 is not touched (no fork of the join), and the audit steps are the plot's own
-    `tier3.steps`, in the order they were recorded.
+    """The exported recipe keeps the lineage order: the audit steps are written at the named tier 2 the plot reads, after its own steps, in the order they were recorded;
+    the plot entry and the rest of the join stay as they were.
 
-    Seen failing: reversing the node list given to `bake_place_steps`.
+    Seen failing: reversing the node list given to `audit_copy_for`.
     """
     nodes = [exclusion("n1", [removed]), filter_row("n2", "n50", "ge", threshold)]
     exported = audit_copy_for(raw_config, nodes, world.plans).recipe
-    assert exported["joins"] == raw_config["joins"], "the join is not forked: the steps are the plot's own"
-    plot = exported["analysis_groups"]["QA Canaries"]["plots"][ZPLOT]
-    assert plot["target_dataset"] == ZSCORE
-    assert [(s["column"], s["op"]) for s in plot["tier3"]["steps"]] == [("sample_id", "not_in"), ("n50", "ge")], "not the recorded order"
+    own = raw_config["joins"][ZSCORE]["tier2"][ZT2]["steps"]
+    place = exported["joins"][ZSCORE]["tier2"][ZT2]
+    assert place["steps"][:len(own)] == own, "the author's own steps come first and are not touched"
+    assert [(s["column"], s["op"]) for s in place["steps"][len(own):]] == [("sample_id", "not_in"), ("n50", "ge")], "not the recorded order"
+    assert exported["joins"][ZSCORE]["tier1"] == raw_config["joins"][ZSCORE]["tier1"], "nothing is written above the place"
+    assert exported["analysis_groups"] == raw_config["analysis_groups"], "a plot holds no steps (D-1426): the plot entries are as they were"
 
 
 CONCORDANCE_CASES = {
@@ -394,15 +399,15 @@ CONCORDANCE_CASES = {
     "one-removal": lambda removed, thr: [exclusion("n1", [removed])],
     "removal-then-threshold": lambda removed, thr: [exclusion("n1", [removed]), filter_row("n2", "n50", "ge", thr)],
     "threshold-then-removal": lambda removed, thr: [filter_row("n2", "n50", "ge", thr), exclusion("n1", [removed])],
-    "drop-then-removal": lambda removed, thr: [drop_column("n3", "country"), exclusion("n1", [removed])],
-    "removal-then-drop": lambda removed, thr: [exclusion("n1", [removed]), drop_column("n3", "country")],
+    "drop-then-removal": lambda removed, thr: [drop_column("n3", "n50"), exclusion("n1", [removed])],
+    "removal-then-drop": lambda removed, thr: [exclusion("n1", [removed]), drop_column("n3", "n50")],
     "country-one-of": lambda removed, thr: [filter_row("n4", "country", "in", ["Norway", "France"])],
 }
 
 
 @pytest.mark.parametrize("case", sorted(CONCORDANCE_CASES))
 def test_the_exported_recipe_rerun_equals_the_audit_data(run_plot, world, raw_config, original, raw_samples, removed, threshold, case):
-    """(4): the exported recipe (the original with the steps baked into the plot's `tier3.steps`), written to a file and re-run from the raw data by the real
+    """(4): the exported recipe (the original with the steps written at the place the plot reads), written to a file and re-run from the raw data by the real
     engine, gives exactly the data HOME shows for the plot (the table of the audit copy).
 
     Seen failing: removing the last baked step from the plot of the exported recipe (every case with steps fails; "no-step" has none); and changing the
@@ -416,7 +421,7 @@ def test_the_exported_recipe_rerun_equals_the_audit_data(run_plot, world, raw_co
     home = plain(world.table(nodes))
 
     exported = audit_copy_for(raw_config, nodes, world.plans).recipe
-    assert ("tier3" in exported["analysis_groups"]["QA Canaries"]["plots"][ZPLOT]) == bool(nodes), "a plot with audit steps has them as its own tier 3, one without has none"
+    assert len(all_audit_steps(exported)) == len(nodes), "every audit step of the list is written once, at the place the plot reads"
     rerun = plain(run_plot(exported, ZPLOT))
     expected = _zscore(raw_samples)
     for node in nodes:
@@ -436,7 +441,7 @@ def test_the_exported_recipe_rerun_equals_the_audit_data(run_plot, world, raw_co
     assert rerun.columns == home.columns, f"{case}: columns differ: {rerun.columns} vs {home.columns}"
     assert rerun.equals(home), f"{case}: the re-run of the exported recipe differs from the audit data"
     if nodes:
-        assert home.height < tier2.height or "country" not in home.columns, f"{case}: the audit steps changed nothing"
+        assert home.height < tier2.height or "n50" not in home.columns, f"{case}: the audit steps changed nothing"
 
 
 @pytest.fixture(scope="module")
@@ -562,8 +567,8 @@ def test_a_drop_then_a_filter_on_one_column_is_an_error_in_the_table_the_plot_th
     texts = {str(ways[name]) for name in ("table", "plot", "bundle")}
     assert len(texts) == 1, "the three places say the same thing"
     text = texts.pop()
-    assert f"at T3:{ZPLOT}" in text and "n50" in text and "cannot be applied" in text, text
-    assert ways["table"].place == f"T3:{ZPLOT}" and ways["table"].step_id.endswith("_2"), "it names the second step (the filter) and its place"
+    assert f"at {ZPLACE}" in text and "n50" in text and "cannot be applied" in text, text
+    assert ways["table"].place == ZPLACE and ways["table"].step_id.endswith("_2"), "it names the second step (the filter) and its place"
     assert isinstance(ways["rerun"], BaseException) and "n50" in str(ways["rerun"]) and "not in the table" in str(ways["rerun"])
 
 
@@ -572,14 +577,14 @@ def test_an_audit_step_on_a_column_that_never_existed_names_the_step_and_the_col
     with pytest.raises(AuditRunError) as caught:
         world.table([filter_row("f", "no_such_column", "ge", 1)])
     text = str(caught.value)
-    assert f"at T3:{ZPLOT}" in text and "no_such_column" in text and caught.value.step_id.endswith("_1"), text
+    assert f"at {ZPLACE}" in text and "no_such_column" in text and caught.value.step_id.endswith("_1"), text
 
 
 def test_a_drop_of_a_column_that_an_earlier_step_dropped_is_an_error_too(world):
     """Case G of the evidence: the re-run stops on it, so the table must not ignore it (table = re-run)."""
     with pytest.raises(AuditRunError) as caught:
         world.table([drop_column("a", "n50"), drop_column("b", "n50")])
-    assert caught.value.step_id.endswith("_2") and caught.value.place == f"T3:{ZPLOT}"
+    assert caught.value.step_id.endswith("_2") and caught.value.place == ZPLACE
 
 
 def test_a_step_that_is_not_active_is_not_run_and_the_steps_that_are_keep_their_numbers_in_the_order_written(world, threshold):
@@ -611,7 +616,7 @@ def test_the_order_rule_is_in_the_audit_copy(world, raw_config):
     nodes = [filter_row("f", "n50", "ge", 1), drop_column("d", "n50"), exclusion("e", ["1"])]
     steps = all_audit_steps(audit_copy_for(world.loaded.raw, nodes, world.plans).recipe)
     assert [(s.place, s.step["action"], s.step.get("column") or s.step.get("columns")[0]) for s in steps] == [
-        (f"T3:{ZPLOT}", "modif_filter", "n50"), (f"T3:{ZPLOT}", "polars_drop", "n50"), (f"T3:{ZPLOT}", "modif_filter", "sample_id")]
+        (ZPLACE, "modif_filter", "n50"), (ZPLACE, "polars_drop", "n50"), (ZPLACE, "modif_filter", "sample_id")]
     assert [s.step_id.rsplit("_", 1)[1] for s in steps] == ["1", "2", "3"], "numbered in the order written"
 
 
@@ -622,7 +627,7 @@ def test_vizfactory_does_not_skip_a_filter_on_a_missing_column():
     from viz_factory import VizFactory
 
     frame = pl.LazyFrame({"x": [1, 2, 3, 4], "y": [1.0, 2.0, 3.0, 4.0]})
-    spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_point", "params": {}}],
+    spec = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_point", "params": {}}],
             "filters": [{"column": "n50", "op": "ge", "value": 3}]}
     with pytest.raises(VisualizationError, match=r"Plot 'p'.*'n50'.*Fix:"):
         VizFactory().render(frame, {"plots": {"p": spec}, "plot_defaults": {}}, "p")

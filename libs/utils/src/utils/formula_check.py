@@ -19,7 +19,7 @@ list kept by hand:
 - `pl.<dtype>` for the Polars dtypes, except `pl.Object`, `pl.Unknown` and `pl.Binary` (REFUSED_DTYPES, D-0230, D-0259);
 - constants, arithmetic, comparison and boolean operators, lists, tuples, dictionaries and subscripts.
 Refused: any other name, `lambda`, comprehensions, f-strings, starred arguments, conditional expressions, a string or
-list multiplied (memory), an exponent that is not a small constant (processor time).
+list multiplied (memory), an exponent that is not a small constant or one column alone (`pl.col('x')`, `-pl.col('x')`; processor time).
 
 `function_string_problems` (the `stat_function` string) accepts a function only as a call of a name that the module of its prefix has
 (`PLOT_FUNCTION_MODULES`, `PLOT_FUNCTION_NAMES`: `np.` and `numpy.` are numpy, `math.` is Python's `math`); the drawing builds
@@ -36,7 +36,7 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
+# provides: function:formula_problems, function:evaluate_formula, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
 # consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/id_reconciliation/src/id_reconciliation/core.py, libs/viz_factory/tests/test_stat_function_names_drawn.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
@@ -45,10 +45,11 @@ import ast
 import inspect
 import re
 from functools import lru_cache
-from typing import Dict, List, Set
+from typing import Dict, List, Optional, Set
 
 import polars as pl
 from utils.fix_text import SUGGESTION
+from utils.plan_book import is_pattern
 
 MAX_LENGTH = 2000
 MAX_NODES = 400
@@ -364,6 +365,35 @@ def _literal_exponent(node: ast.AST):
     return None
 
 
+def _is_pl(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) and node.id == "pl"
+
+
+def _column_exponent(node: ast.AST) -> Optional[str]:
+    """The column name of an exponent written as exactly `pl.col('<name>')` or minus that (D-0064, decided 2026-12-20: the qPCR formula `2 ** -pl.col('dCt')`); None for anything else.
+
+    Nothing wider: no calculation of columns, no list or several names, no pattern (`^a.*$`, `*`), no `pl.lit`, no keyword, no plus sign."""
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        node = node.operand
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "col" and _is_pl(node.func.value)):
+        return None
+    if node.keywords or len(node.args) != 1:
+        return None
+    name = node.args[0]
+    if isinstance(name, ast.Constant) and isinstance(name.value, str) and name.value and not is_pattern(name.value):
+        return name.value
+    return None
+
+
+def exponent_columns(text) -> List[str]:
+    """The columns that a formula uses as an exponent (`2 ** -pl.col('dCt')` gives ['dCt']), in order of appearance; empty for a formula that cannot be read."""
+    tree = _parse(text)
+    if isinstance(tree, list):
+        return []
+    found = [_column_exponent(n.right) for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow)]
+    return list(dict.fromkeys(name for name in found if name))
+
+
 class _Checker:
     """Walks the syntax tree; `kind` of an expression is 'module', 'expr', or a namespace name."""
 
@@ -516,8 +546,11 @@ class _Checker:
             self.refuse("<< is not allowed")
         if operator is ast.Pow:
             exponent = _literal_exponent(node.right)
-            if exponent is None or abs(exponent) > MAX_EXPONENT:
-                self.refuse(f"an exponent must be a number written out, from -{MAX_EXPONENT} to {MAX_EXPONENT} (for example 3, -3 or 0.5), not a column or a calculation")
+            if _column_exponent(node.right) is not None:
+                pass  # one column as exponent: computed by Polars per row (the limits below are for numbers written out)
+            elif exponent is None or abs(exponent) > MAX_EXPONENT:
+                self.refuse(f"an exponent must be a number written out, from -{MAX_EXPONENT} to {MAX_EXPONENT} (for example 3, -3 or 0.5), "
+                            "or one column written alone as pl.col('name') or -pl.col('name'), not a calculation or several columns")
             else:
                 try:
                     _constant_number(node)

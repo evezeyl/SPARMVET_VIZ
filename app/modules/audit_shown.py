@@ -35,6 +35,7 @@ from app.modules.audit_places import plots_below
 from app.modules.audit_place_view import AUDIT, SOURCE, TableFacts, Viewed, viewed
 from app.modules.source_view import BAND_LINE
 from utils.lineage_data import Lineage
+from utils.recipe_tiers import PLACE_KINDS
 from utils.recipe_graph import RecipeGraph
 
 CHOOSE_FIRST = "Choose a place in Path of the data first. Nothing was shown."
@@ -133,7 +134,7 @@ def table_shown_lines(name: str, plot_names: Sequence[str]) -> tuple:
     plots built from it. PROVISIONAL words, except the sentence of D-0808."""
     if not plot_names:
         return (NO_PLOT_WORDS,)
-    lines = [f"No figure: {name} is a table, not the Result data (T3) of a plot."]
+    lines = [f"No figure: {name} is a table. A figure is a plot."]
     n = len(plot_names)
     lines.append(f"{n} plot{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} built from it: {', '.join(plot_names)}.")
     lines.append("To see a figure, choose a plot in Path of the data and press Show.")
@@ -141,19 +142,19 @@ def table_shown_lines(name: str, plot_names: Sequence[str]) -> tuple:
 
 
 def table_shown_in_panel(shown_place: Optional[str]) -> str:
-    """The node of the table shown ("T1:<table>" or "T2:<table>"), or "" when a plot is shown or nothing is (Exploration, `audit_shown_place` None). The right panel (`audit_stack`) lists the
+    """The node of the table shown ("T1:<table>", "T2:<named T2>" or "T3:<named T3>"), or "" when a figure (a plot, `P:<plot>`) is shown or nothing is (Exploration, `audit_shown_place` None). The right panel (`audit_stack`) lists the
     steps of the TABLE then, not of a plot."""
     place = shown_place or ""
-    return place if place[:3] in ("T1:", "T2:") else ""
+    return place if place.partition(":")[0] in PLACE_KINDS else ""
 
 
 def plot_kept_above(graph: RecipeGraph, shown_place: Optional[str], held_plot: Optional[str]) -> Optional[str]:
     """The plot that stays above while a TABLE is shown (D-1423): the plot that was open (`held_plot`) when the table shown lies in its lineage (that plot is built from the table), else None
     (the plot area then says what the table's own plots are, or that there is none, as for every other choice). None when no plot is held, when a plot is shown, or when the plot is not in the
     recipe any more (a change of recipe)."""
-    if not held_plot or not shown_place or shown_place.startswith("T3:"):
+    if not held_plot or not shown_place or shown_place.startswith("P:"):
         return None
-    if not graph.has_node(f"T3:{held_plot}") or not graph.has_node(shown_place):
+    if not graph.has_node(f"P:{held_plot}") or not graph.has_node(shown_place):
         return None
     return held_plot if held_plot in plots_below(graph, [shown_place]) else None
 

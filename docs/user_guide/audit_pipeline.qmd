@@ -2,25 +2,26 @@
 title: "The Audit Pipeline: Making Your Adjustments Defensible"
 ---
 
-When you run your data through SPARMVET, there are tiers: **T1** (the data joined per your data
-analysis recipe, after the tier-1 steps), **T2** (the standard transformations every plot in your
-recipe shares) and **T3** (the table one plot is drawn from: T2 plus that plot's own steps of the
-recipe). The Home header gives you **two choices**:
+When you run your data through SPARMVET, a table goes through **places**. **T1** is the table as
+your data analysis recipe builds it from the data files. The recipe may also name a **T2** (a table
+made from T1 with steps of its own) and a **T3** (made from a T2, again with steps of its own); a
+table can have several of each. A **plot** only draws: it reads one place of the recipe, and no step
+is written at the figure. The Home header gives you **two choices**:
 
 - **Mode** (only when your setup switches the audit on): **Exploration** (look at the data; one
   plot, the Result; nothing is saved) or **Audit** (create audit steps; the plot becomes the
   audited plot).
 - **Table to view** (in **Exploration** only): **Source** (a source table as read from its file),
-  **T1**, **T2** or **T3**. In **Audit** mode this choice is not drawn: the table you see is the
+  **T1**, **T2: &lt;name&gt;** or **T3: &lt;name&gt;** for the named places on its path, or **T3** (the table the open plot is drawn from). In **Audit** mode this choice is not drawn: the table you see is the
   one you show from **Path of the data** (below), and it is the audited table where an audit step
-  changes it. With nothing shown, you see the Result data (T3) of the plot that was open in Exploration.
+  changes it. With nothing shown, you see the table the plot that was open in Exploration reads.
 - **One plot at a time in Audit mode.** In **Exploration** you move between the plots with the group tabs and the plot tabs. In **Audit** mode there are no tabs: the plot area shows the **one item you have shown**. Show a plot from **Path of the data** (its square, then **Show**) and you see that plot, the audited one, with the **Compare** switch above it. Show a table and the area says that a table is not a figure, names the plots built from it, and has no Compare. The right panel (**Pipeline Audit**) follows what you show: for a plot, the steps it is built from; for a table, the steps written at that table or above it. When you go back to **Exploration** its tabs come back on the tab you had.
 
 **Audit mode** is where you remove bad samples, drop unused columns, and filter to the rows you
 want to publish. The audit pipeline is what records every decision you commit in Audit mode so
 your final figures are reproducible and defensible. Every change you commit is captured as an
-**audit node** — a small record that says *what* you changed, *at which place* (a table or a
-plot's result data) it is written, and (mandatory) *why* you made the change. Together, the audit nodes form your audit trail.
+**audit node** — a small record that says *what* you changed, *at which place* (the T1 of a table, a
+T2 or a T3 of the recipe) it is written, and (mandatory) *why* you made the change. Together, the audit nodes form your audit trail.
 
 ## Original recipe and audit recipe (confirmed by Eve, 2026-11-15)
 
@@ -45,24 +46,30 @@ Every removal is named, dated, and justified. You take responsibility for the de
 
 There is **one way** to create an audit step, one step at a time (no staged list, no separate Apply button): **show** the table or the plot, **stage** the step, **Try** it, write the **reason**, then press **Confirm and add** at each place you have looked at.
 
-1. **Show an item.** In Audit mode choose a place in **Path of the data** and press **Show** (nothing else changes when you only choose). A table shows its table; a plot shows its Result data (T3). The condition is built on the table you see.
+1. **Show an item.** In Audit mode choose a place in **Path of the data** and press **Show** (nothing else changes when you only choose). A table or a named place shows its table; a plot shows its figure, and the table you see is the table the plot reads. The condition is built on the table you see.
 2. **Stage the step.**
    - A **condition**: in the **Filters** panel build a row (column, operator, value) and press "+ Add".
-   - A **column drop**: with the Result data (T3) of a plot shown, deselect the columns to drop in the column chooser above the data preview.
+   - A **column drop**: with a place shown (the T1 of a table, a T2 or a T3), deselect the columns to drop in the column chooser above the data preview.
 3. **Try it.** In the bar above the table, choose the kind of step ("Condition on rows" or "Drop columns") and press **Try**. Nothing is applied, saved or exported yet.
 4. **Reason, then add at each place.** Write the **reason** (required, once for the whole decision). At each place you have looked at, press **Confirm and add**: this records **User verified** with the time and your initials (advice only) and writes the step at that place.
 
 The right sidebar is the **audit panel**: it lists the steps you have **added** for the item shown (the plot shown, or the table shown and the tables above it), each with the place it was written at, whether the place was marked "User verified", its reason and a 🗑 bin. A step is never added without a reason: the button stays disabled and says why.
 
-To remove an added step, click the 🗑 next to it. It is removed **at that place only**: the other places where the same decision was written keep it until you remove it there too (the notice says which). The session is saved without it, the removal is marked in the audit log (it asks no reason), and the data reappears (audit steps only ever *remove* data; removing a step is the only "undo"). The panel shows one section for each tier of the item shown (Tier 1, Tier 2, and Tier 3 for a plot): the recipe's own steps of that tier, and your audit steps written at it in another colour.
+To remove an added step, click the 🗑 next to it. It is removed **at that place only**: the other places where the same decision was written keep it until you remove it there too (the notice says which). The session is saved without it, the removal is marked in the audit log (it asks no reason), and the data reappears (audit steps only ever *remove* data; removing a step is the only "undo"). The panel shows one section for each place on the path of the item shown ("Tier 1", then "T2: &lt;name&gt;" and "T3: &lt;name&gt;" where the recipe has them): the recipe's own steps of that place, and your audit steps written at it in another colour.
 
 ## Where the step is written: the places
 
-The scope of a step is the **place** (a table at its tier 1 or tier 2, or the Result data (T3) of a plot) that you choose in **Path of the data**, never a choice of plots. There is no "this plot only / all plots / all plots except" question any more. What the step reaches is shown to you, not chosen: every table and plot built from the place is built again from it (for example a step at the table *ResFinder* reaches the plots built from ResFinder), and the panel of the trial says so with a count and a list. A step wanted in several plots separately: choose the Result data (T3) of each of those plots as places and Try once, then add it at each place, one at a time. A step tried at several places is **one decision with one reason**, written one place at a time; each card has its own 🗑 and removes the step at its place only.
+A step is written at a **place** that you choose in **Path of the data**: the T1 of a table, or a T2 or a T3 that the recipe names. Never at a figure. **A step reaches every plot that reads that place or is built from it.** For example a step at the T1 of the table *ResFinder* reaches every plot built from ResFinder. The panel of the trial says so with a count and a list of the plots.
+
+**One plot or every plot.** When one place is shown and two or more plots are built from it, the bar has a control **This step reaches**: "Every plot that reads this table (N)" (the default) or "Only `<plot>`". A line under it says where the step is written and which plots it reaches, before you press Try. For "Only `<plot>`" the line says one of three things: the step is written at the place itself because only that plot reads it; or other plots read the place too, so the audit makes a new place for that plot (a T2 or a T3 that only it reads) and the plot reads it from then on; or the audit makes the place "steps for this plot" beside a T3 that other plots read. The other plots keep their table. The app never chooses for you: the default is every plot, and the line says what will happen. If only one plot is built from the place, there is no control and the line says so. A step for one plot only cannot be written at several places at once; choose one place.
+
+With a figure shown and no place chosen, **Try** is off and the line says "A step is written at a table, never at a figure." with the plot's table named; the button "Show the table this plot reads" takes you to it in one click.
+
+A step tried at several places is **one decision with one reason**, written one place at a time; each card has its own 🗑 and removes the step at its place only.
 
 ### Trying a step before you add it
 
-In Audit mode a bar called **Create an audit step** sits above the data preview. Its first line says which item is shown (and, when you chose other places, how many, with their names when you hover). Under it a switch says which kind of step you are making, one at a time: **Condition on rows** (the condition you built in the **Filters** panel on the left with "+ Add", written out in words in the bar) or **Drop columns** (the columns you deselected in the column chooser, named in the bar). The one button **Try** is off, with a short sentence that says why, until the step can be tried. It works on the item shown, also when a **table** is shown, and not only on the Result data (T3) of a plot (a drop only on the Result data of a plot). The answer opens under the button (you can fold it to see the table). Try tells you what the step would do and changes nothing: it is **not applied, not saved and not exported**.
+In Audit mode a bar called **Create an audit step** sits above the data preview. Its first line says which item is shown (and, when you chose other places, how many, with their names when you hover). Under it a switch says which kind of step you are making, one at a time: **Condition on rows** (the condition you built in the **Filters** panel on the left with "+ Add", written out in words in the bar) or **Drop columns** (the columns you deselected in the column chooser, named in the bar). The one button **Try** is off, with a short sentence that says why, until the step can be tried. It works on the place shown; a figure is never a place. The answer opens under the button (you can fold it to see the table). Try tells you what the step would do and changes nothing: it is **not applied, not saved and not exported**.
 
 - **Where it is tried.** At the place shown. If you chose other places in **Path of the data**, the place shown must be one of them (otherwise the app says "First clicked shown, N other places not shown. Select individually to show. Nothing was tried.", and tries nothing), and the step is then tried at **all** the places you chose. If the condition does not fit one of them (the column is not there, or has another type), the app names that place and tries nothing.
 - **What you see.** A small panel under the Filters buttons says, for each place, how many rows the step removes **there** ("removes no row" is said plainly: it may mean you chose the wrong place), and what is built from those places (a count and a list, each marked "table changed" or "no row changed"; this is information, not something to tick). Press **Show** beside a place or a reached item to look at it with the step tried. While the app counts, a line says so.
@@ -84,11 +91,11 @@ The flow reads from left to right: build the step and press **Try** on the left,
 
 ### Dropping columns
 
-With the Result data (T3) of a plot shown, deselect the columns to drop in the column chooser, then in the bar above the table choose **Drop columns** (the bar names the columns) and press **Try**. The panel of the trial says, for each place, "the step drops N columns of M here" (a drop changes the columns, not the rows, and the panel says so), then the reason and **Confirm and add** at each place work as for a condition. A column that a later join of your recipe still reads as a key is refused at its place with the join named; nothing is tried.
+With a place shown, deselect the columns to drop in the column chooser, then in the bar above the table choose **Drop columns** (the bar names the columns) and press **Try**. The panel of the trial says, for each place, "the step drops N columns of M here" (a drop changes the columns, not the rows, and the panel says so), then the reason and **Confirm and add** at each place work as for a condition. A column that a later join of your recipe still reads as a key is refused at its place with the join named; nothing is tried. So is a column that a later step or a plot reads: a step that names it, and a step that uses every column when it names none ("remove duplicates", "drop rows with missing values"), because removing the column would then change which rows are kept without any error. The app does not read what is written inside a formula, so it cannot see whether a formula reads the column: such a drop is accepted with a warning that names the later steps that hold a formula. The result can change or a step can fail, so look at the result of Try before you add the step; a step that is added can be removed again. A drop that is accepted can also come with a note, for example when two joined tables have a column of the same name: without the first one, the name holds the values of the second table. The panel also compares the tables built from the place with and without the step, and says where more than the column changed. When the place is read by several plots the refusal says so: "removes the column for every plot that reads that place (`<names>`), not for one plot only; the column stays in the tables and plots that do not read it."
 
 ### Choosing the place on the "Path of the data"
 
-In Audit mode, below the strip at the top of HOME, the panel **Path of the data** (open when you enter Audit mode) shows the tables and the plots of the recipe as a list and as a map of dots, with arrows from a table to what is built from it. Hover or focus a table to read what it is and what is built from it; click it (or press Enter) to choose it as the place of your step. Choose one place for each independent graph, or press **All original tables of this group**. What is built from the chosen place is marked. **Choosing only stages the place**: nothing on screen changes. The chosen places are listed under the bar ("Chosen places"), each with a button **Show**, and **Show selection** shows the first place you clicked. The place shown is marked with the word "shown", and a band above the data preview says what you are looking at: the table or the Result data (T3), original or audited, and how many other places are chosen and not shown. The data preview, its title, the column chooser and the filter form of the Filters panel all follow the place shown. A condition you are building in the Filters panel belongs to the table shown: it is kept when you show the same table again, and removed (with a notice) when you show another table. The places you chose are the places your step is **tried** at: build the condition on the table shown (the place shown must be one of the places chosen, else the app says so and tries nothing), press **Try**, and the step is tried at all of them. The switch **Around my selection** hides everything that is neither upstream nor downstream of your choice. A table that no plot reads is a place too: show it, build the filter in the Filters panel on its table, and add it the same way; the table changes and no figure does, and the audited table is in the export made in Audit mode.
+In Audit mode, below the strip at the top of HOME, the panel **Path of the data** (open when you enter Audit mode) shows the tables and the plots of the recipe as a list and as a map of dots, with arrows from a table to what is built from it. Hover or focus a table to read what it is and what is built from it; click it (or press Enter) to choose it as the place of your step. Choose one place for each independent graph, or press **All original tables of this group**. What is built from the chosen place is marked. **Choosing only stages the place**: nothing on screen changes. The chosen places are listed under the bar ("Chosen places"), each with a button **Show**, and **Show selection** shows the first place you clicked. The place shown is marked with the word "shown", and a band above the data preview says what you are looking at: the table or place, original or audited, and how many other places are chosen and not shown. The data preview, its title, the column chooser and the filter form of the Filters panel all follow the place shown. A condition you are building in the Filters panel belongs to the table shown: it is kept when you show the same table again, and removed (with a notice) when you show another table. The places you chose are the places your step is **tried** at: build the condition on the table shown (the place shown must be one of the places chosen, else the app says so and tries nothing), press **Try**, and the step is tried at all of them. The switch **Around my selection** hides everything that is neither upstream nor downstream of your choice. A table that no plot reads is a place too: show it, build the filter in the Filters panel on its table, and add it the same way; the table changes and no figure does, and the audited table is in the export made in Audit mode.
 
 - You choose **one place on a path**. A table and a table built from it cannot both be chosen in one step, and neither can a table and the plot built from it; the app says which two. The first tables of several *original* tables may be chosen together. Two separate steps at different places are fine: they are applied tier by tier (tier 1, then tier 2, then tier 3), and inside a tier in the order you added them.
 - A place where the column of your step is not there (or has another type) stops the trial and is named.
@@ -99,7 +106,7 @@ In Audit mode, below the strip at the top of HOME, the panel **Path of the data*
 The map and the list show the same items. Each meaning is said once, in the legend above the list (the wording on screen may change):
 
 - **The grey tag after a joined table** (for example `= FastP + meta + ResFinder + ... + APEC (full)`) lists the tables it is made of, in the order the recipe joins them. A kind in brackets, such as `(full)`, marks a join the app does not follow (anti, right, full, cross, as-of, a join on conditions, or a self-join): the app does not follow this join. Left, inner and semi joins have no mark (a key that appears more than once on the right can still add rows, and the app does not count that). Hover or choose the table to read the numbered steps, with the kind and the keys of each join. If the app cannot read the join steps of a table, it shows only the set of tables and says that the order and the kinds are not shown.
-- **Square**: a table (a source file, T1, T2 or the Result data T3). **Circle**: a figure (the picture of a plot).
+- **Square**: a table (a source file, a T1, a named T2 or a named T3). **Circle**: a figure (the picture of a plot).
 - **Grey**: can be viewed, cannot be edited (a source file, a figure).
 - **Teal**: an editable place. You can choose it, and the lineage can be followed from it.
 - **Red**: the lineage cannot be followed yet, because the table has a join kind the app does not follow yet. You can still write a row condition there. A drop of a column that the join may need is refused.
@@ -116,18 +123,20 @@ Hovering or focusing an item shows what it is and what is built from it. Hoverin
 #### What cannot be chosen, and why
 
 - A **source file** is read-only: it is shown with "Show", but no step is written at it.
-- A **figure** is a picture: it is not a place. Choose the Result data (T3) of the plot instead.
-- A **tier 2 table that no plot reads** is a result like any other table: it is shown and a step can be written there.
+- A **figure** is a picture: it is not a place. Choose the place the plot reads instead.
+- A **table or named place that no plot reads** is a place like any other: it is shown and a step can be written there.
 - The **metadata table** is not a place for an audit step (the recipe maker can tidy it in the recipe itself).
 - **Two places on one path** cannot be chosen together (a table and a table or plot built from it). The app says which two.
 
 A typical case: the app adds a line "missing in original table" for a sample that has no ResFinder result (its marker column `ResFinder_not_in_original_data` is true). To leave these lines out of every analysis built from ResFinder, filter on the marker at the **tier 1 of ResFinder**, with your reason. The plots that read those lines lose them; a plot that does not read them keeps its table and says so in its badge; a plot built from other tables is not touched.
 
-The audit card says where the step is written. **Compare** shows the original plot beside the audited one. In Audit mode the table you show (a table at T1 or T2, or the Result data (T3) of a plot) is the **audited** table where an audit step changes it: the badge says "Viewing: T1, audited". A table that no step changes shows the original, and the badge says "Viewing: T1, original" with "no audit step changes this table". **Source** (the file as read) is a choice of Exploration, and in Exploration mode every view shows the original. The 🗑 of the card removes the step and every table and plot is built again without it. In the export, the data file of each plot built from the table is the audited table, `audit_steps.yaml` lists the step with its place (`steps_by_place`), the README and the report say where it is written and why, and the session part of the bundle holds it in the saves of the session.
+The audit card says where the step is written. **Compare** shows the original plot beside the audited one. In Audit mode the table you show (a T1, a named T2 or a named T3) is the **audited** table where an audit step changes it: the badge says "Viewing: T1, audited". A table that no step changes shows the original, and the badge says "Viewing: T1, original" with "no audit step changes this table". **Source** (the file as read) is a choice of Exploration, and in Exploration mode every view shows the original. The 🗑 of the card removes the step and every table and plot is built again without it. In the export, the data file of each plot built from the table is the audited table, `audit_steps.yaml` lists the step with its place (`steps_by_place`), the README and the report say where it is written and why, and the session part of the bundle holds it in the saves of the session.
 
-### The table files of an export made in Audit mode
+### The table files of an export
 
-When you export while you are in **Audit** mode, every table that an audit step changes (the table of the place and every table built from it) comes **twice** in the bundle: the original, `T1_data.tsv`, and the audited one beside it, `T1_data_audited.tsv` (and `T2_data_audited.tsv` for a tier 2). The original is unchanged. A table that no step changes has only its original, and a step written at a plot changes no table, only that plot's `T3_data_<plot>.tsv`. The README and the report tell, for each table, which file is which and which steps made the difference. When you export in **Exploration** mode the table files are the originals only, whatever audit steps exist (the plots and the plot's T3 file are always audited); the README says so.
+When you export, whatever mode you are in, every table that an audit step changes (the place and every place built from it) comes **twice** in the bundle: the original, for example `T1.tsv`, and the audited one beside it, `T1_audited.tsv` (and `T2_<id>_audited.tsv`, `T3_<id>_audited.tsv` for a named place). The original is unchanged. A table that no step changes has only its original. A step meant for one plot only may be written at the place "steps for this plot"; its file is `PS_<id>_audited.tsv`, with no original. A plot has no table file of its own: the README and the report tell, for each plot, which place it reads and which file is its table. What every file of the zip is: [Understanding your export](understanding_your_export.qmd).
+
+**An export that could not be made.** If an audit step cannot run on its table, nothing is exported. You get a zip that holds only `EXPORT_NOT_CREATED.txt`. It lists every step that fails, each with the step in words, your reason, its place, the plots it concerns and the engine's own words. Remove the steps named from the audit list (the right panel), check the plots, and export again.
 
 ### The audit steps of an export are in the session
 
@@ -201,7 +210,7 @@ To make the rules concrete, these are the cases the design accommodates:
 
 **Case A — Bad sample, but keep it on the plot that justifies the removal.**
 Sample `S2` had poor quality. You want it gone from your analytical figures, *but* you want the QC contamination plot to still show S2's high contamination bar so your report can point to that plot as evidence.
-→ Choose the place that feeds your analytical plots (a table they are built from, or the Result data (T3) of each of those plots) and not the place that feeds the QC plot; build the exclusion (`sample_id` not in S2) on the table shown, Try, reason, Add. The QC plot reads other places and keeps S2.
+→ Choose the place that feeds your analytical plots (a table they are built from, or a T3 only they read) and not the place that feeds the QC plot, or write the step at a shared place and choose "Only `<plot>`" in "This step reaches"; build the exclusion (`sample_id` not in S2) on the table shown, Try, reason, Add. The QC plot reads other places and keeps S2.
 
 **Case B — Wrong sample, remove everywhere.**
 You discover S2 was mis-labelled or contaminated upstream. It shouldn't be in any plot.
@@ -209,7 +218,7 @@ You discover S2 was mis-labelled or contaminated upstream. It shouldn't be in an
 
 **Case C — Long-format value filter (not a sample-ID exclusion).**
 Your long-format table has rows like `(sample, gene, similarity)`. You want similarity ≥ 90.
-→ Build the filter on the `similarity` column, not on `sample`; write it at the Result data (T3) of that plot. No primary-key warning fires (similarity isn't a join key). If S2 ends up with no rows, the audit correctly says "filtered to similarity ≥ 90" rather than "excluded S2".
+→ Build the filter on the `similarity` column, not on `sample`; write it at the place that plot reads, with "Only `<plot>`" if other plots read that place too. No primary-key warning fires (similarity isn't a join key). If S2 ends up with no rows, the audit correctly says "filtered to similarity ≥ 90" rather than "excluded S2".
 
 ## Saving and restoring your work
 
@@ -235,7 +244,7 @@ A session file saved by an older version of the app is refused with a plain line
 
 ## The bottom line
 
-The audit pipeline is built around one principle: **every analytical decision should be defensible, traceable, and named**. T3 mode is where you turn raw data into the figures that tell your scientific story; the audit pipeline is the receipts file that proves you didn't fabricate or over-massage that story.
+The audit pipeline is built around one principle: **every analytical decision should be defensible, traceable, and named**. Audit mode is where you turn raw data into the figures that tell your scientific story; the audit pipeline is the receipts file that proves you didn't fabricate or over-massage that story.
 
 The cost is: filling in a reason every time you remove a sample or drop a column. The payoff is: when a reviewer asks "why did you exclude S2", you can hand them the exported report and the answer is right there, in your own words, with the timestamp.
 
@@ -257,7 +266,7 @@ The filter builder in the left sidebar adapts its widgets to the column type:
 | `le`     | `≤`    | number box (`Decimal`: text box) | `col <= value`                         |
 | `between`| `↔`    | two number boxes (`Decimal`: two text boxes) (min, max) + inclusivity radio | `col.is_between(lo, hi, closed=...)` |
 
-A **`Decimal`** column is typed as text, not in a number box, so that every digit you type reaches the filter: the text is read exactly and text that is no number is refused. For `in` and `not_in` the list shows each value of the column as written in the column (every digit of its scale), in the order of the numbers.
+A **`Decimal`** column is typed as text, not in a number box, so that every digit you type reaches the filter: the text is read exactly and text that is no number is refused. In a recipe step, write a long value of a `Decimal` column as text in quotes (`value: "0.100000000000000001"`): a YAML number keeps only about 16 digits, the text keeps every one, and the step you add to the audit pipeline holds exactly what you typed. A whole-number or `Float` column still takes a number only. For `in` and `not_in` the list shows each value of the column as written in the column (every digit of its scale), in the order of the numbers.
 
 The **`between`** operator says which ends of the range are included, with four choices:
 
@@ -279,7 +288,7 @@ The choice is carried to the audit step, the export and the report ("between 90 
 | `eq`      | `=`    | selectize multi-pick    | (auto-promoted to `in` when multiple values selected) |
 | `ne`      | `≠`    | selectize multi-pick    | (auto-promoted to `not_in` when multiple values selected) |
 
-Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
+Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `plotnine_scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
 
 ### Auto-promotion rules
 

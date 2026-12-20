@@ -59,7 +59,7 @@ def test_text_that_is_not_a_time_sorts_first_and_never_raises():
 def test_an_export_writes_the_form_in_every_file_that_holds_a_time(tmp_path, monkeypatch):
     moment = timestamps.now_iso()
     [node] = stamp_added([step("T1:T")], moment, "AB", ["T1:T"], {"T1:T": _Effect()})
-    members, _ = export(tmp_path, monkeypatch, [node], in_audit=True)
+    members, _ = export(tmp_path, monkeypatch, [node])
     readme = members["README.txt"].decode()
     stamp = re.search(r"Timestamp\s*:\s*(\S+)", readme).group(1)
     assert FORM.match(stamp), stamp

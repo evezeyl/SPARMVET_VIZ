@@ -75,7 +75,7 @@ def test_a_new_session_keeps_the_copy_of_its_template_and_points_to_it(tmp_path)
     assert record["copy_path"] == f"{DEMO}.yaml" and _template_copies(manager) == [folder / f"{DEMO}.yaml"]
     assert rc.read_kept(folder, record).text == copy.text
     assert sr.EVENT_RECIPE_COPY in [e["kind"] for e in register["events"]]
-    assert "recipe_snapshots" not in register and register["schema_version"] == 10
+    assert "recipe_snapshots" not in register and register["schema_version"] == 11
 
 
 def test_the_same_template_on_other_data_is_another_session_with_its_own_copy(tmp_path):

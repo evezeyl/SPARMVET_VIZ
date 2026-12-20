@@ -30,7 +30,7 @@ _STATE = {
     "data_batch_hash": "def456",
     "data_analysis_recipe_id": "test_recipe",
     "audit_pipeline": [],
-    "t3_plot_overrides": {},
+    "plot_overrides": {},
 }
 
 

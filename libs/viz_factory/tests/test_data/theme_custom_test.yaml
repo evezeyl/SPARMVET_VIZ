@@ -12,24 +12,24 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 5
-    - name: theme_minimal
-    - name: theme_custom
+    - name: modif_theme_minimal
+    - name: step_theme_custom
       params:
         axis_text_x:
-          name: element_text
+          name: modif_element_text
           params:
             color: red
             size: 14
             angle: 45
         panel_grid_major:
-          name: element_line
+          name: modif_element_line
           params:
             color: blue
             size: 1
         panel_background:
-          name: element_rect
+          name: modif_element_rect
           params:
             fill: lightgray

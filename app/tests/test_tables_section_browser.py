@@ -52,6 +52,9 @@ def _open_tables_panel(page: Page) -> None:
 
 
 def _pick(page: Page, table: str) -> None:
+    wait_shiny(page)
+    # the list must show the table of the open plot before a click is made on it: a mark still on its way would put the click back
+    page.wait_for_function("() => { const c = document.querySelector('#tables_pick input:checked'); return !!c; }", timeout=30_000)
     page.locator(f"#tables_pick input[value='{table}']").check(force=True)
     wait_shiny(page)
     expect(page.locator(f"#tables_pick input[value='{table}']")).to_be_checked()
@@ -88,10 +91,12 @@ def test_picking_an_unread_table_shows_the_empty_plot_area_its_data_and_an_open_
     expect(page.locator("#home_data_preview_title, .accordion-title:has-text('Data Preview')").first).to_contain_text(UNREAD.replace("_", " "), timeout=30_000)
     wait_shiny(page)
     assert _preview_headers(page), "the data of the picked table is shown below"
-    expect(page.locator("#data_view input[value='T3']")).to_be_enabled()      # D-1410, D-1420: not greyed; T3 shows T2 while the table has no T3 steps
+    # D-1410, D-1420: a table has a T3 only when steps are written at that place; with none, T3 equals T2 and there is NO empty entry (so none is offered, and none is greyed). The choices of a table
+    # picked with no plot are Source, T1 and the named T2 and T3 of the table (`place_path.table_choices`): the unread table has no named place.
+    values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+    assert values == ["SRC", "T1"], values
     expect(page.locator("#data_view input[value='T1']")).to_be_enabled()
     set_view(page, "T1")
-    set_view(page, "T2")
     assert _preview_headers(page)
 
 
@@ -191,3 +196,97 @@ def test_in_audit_mode_the_section_says_where_tables_are_chosen_and_the_metadata
     open_plot(page, "qc_reads_horizontal_barplot")
     expect(page.locator(".spv-no-plot-holder:visible")).to_have_count(0, timeout=30_000)
     assert _marked(page) == "QC_Reads_Anchor"
+
+
+@NEEDS_AUDIT
+def test_a_choice_that_is_not_offered_any_more_is_read_as_the_radio_shows_it_through_pick_tab_and_pick_again(ready: Page):
+    """The round trip of the data choice: pick a table and choose T2, pick the metadata, click a plot tab (the pick ends), pick again, click the tab again. After each step the radio
+    holds exactly ONE checked choice, the preview shows rows and no error row ('is not a place'); the data choice in force is the one the radio shows."""
+    page = ready
+
+    def consistent() -> None:
+        wait_shiny(page)
+        assert page.locator("#data_view input:checked").count() == 1, "the radio shows one choice"
+        assert _preview_headers(page), "the preview shows a table"
+        assert "is not a place" not in page.locator("#home_data_preview").inner_text()
+
+    def offered() -> list:
+        wait_shiny(page)
+        return page.locator("#data_view input").evaluate_all("els => els.map(e => e.value)")
+
+    # walk the list until a table offers a named T2 (the demo recipe has some), choose it, then pick a table that offers none
+    tables = page.locator("#tables_pick input").evaluate_all("els => els.map(e => e.value)")
+    carried = None
+    for table in tables:
+        if page.locator("#tables_pick input:checked").get_attribute("value") != table:
+            _pick(page, table)
+        here = [v for v in offered() if v.startswith("T2:")]
+        if carried is None and here:
+            carried = here[0]
+            page.locator(f"#data_view input[value='{carried}']").check(force=True)
+            consistent()
+        elif carried is not None and not here:
+            assert carried not in offered()
+            consistent()           # the carried choice is not offered here: the radio shows another, the rows are this table, no error row
+            break
+    assert carried is not None, "no table of the demo recipe offers a named T2: the test cannot run"
+    open_plot(page, "mlst_bar")
+    consistent()
+    open_plot(page, "qc_reads_horizontal_barplot")
+    consistent()
+    _pick(page, UNREAD)
+    consistent()
+
+
+@NEEDS_AUDIT
+def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_none_is_greyed(ready: Page):
+    """D-1410, D-1420: the data choice of a table picked with no plot is Source, T1 and every named T2 and named T3 of that table (`place_path.table_choices`), each one a place that can be
+    viewed. ResFinder holds the named T2 `hits_by_gene_count` and the named T3 `hits_no_hit_labelled`: all four are offered and enabled, and each shows a table."""
+    page = ready
+    _pick(page, READ_BY_OTHER)
+    wait_shiny(page)
+    values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+    assert values[:2] == ["SRC", "T1"] and set(values[2:]) == {"T2:hits_by_gene_count", "T3:hits_no_hit_labelled"} and len(values) == 4, values
+    for value in values:
+        expect(page.locator(f'#data_view input[value="{value}"]')).to_be_enabled()
+    for value in values[1:]:
+        set_view(page, value)
+        assert _preview_headers(page), value
+
+
+_COUNT_JS = """() => {
+  if (!window.__tp) { window.__tp = {n: 0};
+    $(document).on('shiny:inputchanged', e => { if (e.name === 'tables_pick') window.__tp.n++; });
+    $(document).on('shiny:message', e => { if (JSON.stringify(e.message || {}).includes('tables_pick')) window.__tp.n++; }); }
+  return window.__tp.n; }"""
+
+
+@NEEDS_AUDIT
+def test_a_click_in_the_list_right_after_a_plot_tab_does_not_start_an_endless_exchange(ready: Page):
+    """FLAKY-TABLES-SECTION: the app sent the mark of the open plot to the page, Shiny reports every such update back as a choice, and when it crossed a click of the user the two sides sent each
+    other the other value for ever (about 3 messages a second, the radio flipping, the plots drawn each time, the app growing by about 6 MB a second). The exchange must end by itself: the number
+    of messages stays the same for a while, and the radio, the data preview and the holder agree.
+    MUTATION (seen failing, then restored): `_mark_the_list` sends the mark without asking `tables_list.mark_to_send`."""
+    page = ready
+    open_plot(page, "qc_reads_horizontal_barplot")
+    expect(page.locator("#tables_pick input[value='QC_Reads_Anchor']")).to_be_checked(timeout=30_000)
+    group = page.evaluate("(v) => { const t = document.querySelector(`a.nav-link[data-value='${v}']`); const p = t && t.closest('.tab-pane'); return p ? p.getAttribute('data-value') : null; }", "subtab_mlst_bar")
+    page.locator(f"a.nav-link[data-value='{group}']").first.click()
+    wait_shiny(page)
+    page.evaluate(_COUNT_JS)
+    page.locator("a.nav-link[data-value='subtab_mlst_bar']").click()
+    page.locator(f"#tables_pick input[value='{UNREAD}']").click(force=True)          # no wait: the click crosses the answer to the tab
+    wait_shiny(page)
+    first = page.evaluate(_COUNT_JS)
+    settled = page.wait_for_function("""([n0]) => { const w = window.__tp; if (w.seen !== w.n) { w.seen = w.n; w.at = Date.now(); return false; } return Date.now() - w.at > 1500; }""", arg=[first], timeout=20_000, polling=250)
+    assert settled
+    last = page.evaluate(_COUNT_JS)
+    assert last < first + 6, f"the page and the app kept sending the mark to each other: {first} -> {last} messages"
+    chosen = _marked(page)
+    assert chosen in (UNREAD, "MLST_with_metadata"), chosen
+    holder = page.locator(".spv-no-plot-holder:visible")
+    if chosen == UNREAD:
+        expect(holder).to_be_visible(timeout=30_000)
+    else:
+        expect(holder).to_have_count(0, timeout=30_000)
+    open_plot(page, "qc_reads_horizontal_barplot")

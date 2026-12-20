@@ -47,6 +47,7 @@ The relational pipeline is **stable**. No 1:Many cross-joins were detected that 
 ## 📜 3. Mandatory Background Protocol
 
 Following the **Background Mandate (2026-04-17)**, all future script executions for data materialization or verification MUST use background execution flags:
+
 1. Use `run_command` with non-blocking logic.
 2. Monitor via `command_status`.
 3. Materialize audit traces to `tmp/` for forensic review.

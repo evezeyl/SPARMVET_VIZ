@@ -155,7 +155,7 @@ def define_filter_audit_server(input, output, session, *,
       _spec_discrete_axes(spec)  → (set, set)  — discrete x, discrete y columns
       _table_identity(spec, tier) → tuple | None — which stored table the dialog reads (`stored_table_identity`); None when no
                                     key says which rows it holds (the rows signal is then never equal)
-      audit_write_ok()           → bool — True when the item shown in Audit mode is the Result data (T3) of the plot OPEN (the form then reads the audited table); without it only the data choice counts
+      audit_write_ok()           → bool — True when the item shown in Audit mode is the table the OPEN plot reads (the form then reads the audited table); without it only the data choice counts
       trial_alive()              → bool — True while a step is being tried (`trial_handlers`): the staged condition is then the trial's condition, so a change of the item shown does NOT clear it
                                     (a trial may be looked at on every item it reaches); it is cleared, with the usual notice, when the trial ends and the table shown is another one
     """
@@ -163,7 +163,7 @@ def define_filter_audit_server(input, output, session, *,
     _in_audit = in_audit   # one function for HOME and these handlers: `home_theater._in_audit`
 
     def _audit_t3_shown() -> bool:
-        """True in Audit mode while the Result data (T3) of the open plot is shown: the table the form reads is then the AUDITED one (the applied steps are in it)."""
+        """True in Audit mode while the table the open plot reads is shown: the table the form reads is then the AUDITED one (the applied steps are in it)."""
         return _in_audit() and data_view.get() == "T3" and (audit_write_ok is None or audit_write_ok())
 
     from app.shared.notices import make_notifier

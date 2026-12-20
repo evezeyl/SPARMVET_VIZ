@@ -1,7 +1,7 @@
 """The picture a plot shows in its own place when its table or its drawing failed (D-0766: "the plot shows its own error in its place").
 
 @deps
-provides: function:readable_error, function:error_figure
+provides: function:readable_error, function:plot_error_line, function:error_figure
 consumes: libs/utils/src/utils/build_failure.py (engine_text_without_plan), libs/viz_factory/src/viz_factory/checked_plot.py (text_error_figure)
 consumed_by: app/handlers/home_theater.py (the plot handlers: the plot and the original pane of Compare)
 doc: .claude/knowledge/decision_ledger.md (D-0766), .claude/rules/rules_data_engine.md#1
@@ -24,6 +24,12 @@ def readable_error(error: Union[BaseException, str], limit: int = 700) -> str:
     if tip and str(tip) not in text:
         text = f"{text} {tip}".strip()
     return text
+
+
+def plot_error_line(raw_recipe: dict, plot_id: str, error: BaseException) -> str:
+    """The failure of the table of a plot as ONE plain line (the engine's sentence without its plan): what the data preview and the figure of the plot show, the same words in both."""
+    from app.modules.orchestrator import plot_read_error_text
+    return readable_error(plot_read_error_text(raw_recipe, plot_id, error))
 
 
 def error_figure(heading: str, text: str, size=(6.4, 4.8), color: str = "#d62828"):

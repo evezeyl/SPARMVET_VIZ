@@ -8,6 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_engine_keys
 """
 import copy
 import os
+import re
 import textwrap
 from pathlib import Path
 
@@ -82,9 +83,27 @@ def read(path):
     return Path(path).read_text(encoding="utf-8")
 
 
+def _is_next_formats_refusal(problem) -> bool:
+    """F02 and F06 are the refusals of the form that came AFTER the one this tool writes (`from:`, D-1452, D-1426): the tool writes `target_dataset`, `ingredients`, a `tier2` list of steps (F02) and
+    a `tier3` on a plot (F06), and the checker now names exactly these keys at exactly these places. Nothing else is let through: any other code, or F02 or F06 for another key, still fails the test that calls `errors`."""
+    # Exactly the paths the tool writes, nothing wider (a suffix match would also hide the same key at another place: measured on this file, the refusals hidden are exactly these five shapes).
+    return (problem.code, _SHAPE.sub("<id>", problem.path)) in _NEXT_FORM_REFUSALS
+
+
+_SHAPE = re.compile(r"(?<=^analysis_groups\.)[^.]+|(?<=\.plots\.)[^.]+|(?<=^data_schemas\.)[^.]+|(?<=^joins\.)[^.]+")
+_NEXT_FORM_REFUSALS = {
+    ("F02", "analysis_groups.<id>.plots.<id>.target_dataset"),
+    ("F06", "analysis_groups.<id>.plots.<id>.tier3"),
+    ("F02", "data_schemas.<id>.tier2"),
+    ("F02", "joins.<id>.ingredients"),
+    ("F02", "joins.<id>.tier2"),
+}
+
+
 def errors(path):
-    # errors only (severity E): an advice, such as S12 (D-1380), does not refuse a recipe
-    return [(p.code, p.path, p.message) for p in check_recipe_file(path).problems if p.severity == "E"]
+    """What the checker refuses in a rewritten recipe, except the refusal of the later `from:` form (see `_is_next_formats_refusal`).
+    Errors only (severity E): an advice, such as S12 (D-1380), does not refuse a recipe."""
+    return [(p.code, p.path, p.message) for p in check_recipe_file(path).problems if p.severity == "E" and not _is_next_formats_refusal(p)]
 
 
 def load(path):
@@ -95,6 +114,26 @@ def load(path):
 
     Loader.add_constructor("!include", lambda loader, node: load(path.parent / loader.construct_scalar(node)))
     return yaml.load(path.read_text(encoding="utf-8"), Loader=Loader)
+
+
+# -- what `errors` lets through ----------------------------------------------------------------------------------------------------
+
+def test_errors_lets_through_only_the_refusals_of_the_later_form_for_the_keys_the_tool_writes(tmp_path):
+    """`errors` hides the F02 and F06 refusals of the later `from:` form for the four keys this tool writes, and nothing else: an old key it did not write (`reads`), another code, and an
+    F02 at another path still fail the tests that call it. Edge cases: a clean rewrite gives nothing; a damaged recipe (a stray old key, a stray unknown key) shows its problem; an empty file is left as it is."""
+    clean = write(tmp_path / "clean" / "r.yaml", OLD)
+    run([clean])
+    assert errors(clean) == [], "a clean rewrite: the only refusals are those of the later form, and they are hidden"
+    stray = write(tmp_path / "stray" / "r.yaml", OLD)
+    run([stray])
+    stray.write_text(read(stray).replace("        target_dataset: A", "        reads: x\n        target_dataset: A"))
+    assert [(code, path) for code, path, _ in errors(stray)] == [("F02", "analysis_groups.g.plots.p.reads")], "an old key the tool did not write is not hidden"
+    unknown = write(tmp_path / "unknown" / "r.yaml", OLD)
+    run([unknown])
+    unknown.write_text(read(unknown).replace("        target_dataset: A", "        not_a_key: 1\n        target_dataset: A"))
+    assert errors(unknown), "an unknown key is not hidden"
+    nothing = write(tmp_path / "nothing" / "r.yaml", "")
+    assert not migrate([nothing], partial_theme=partial).texts, "nothing to do: an empty file gets no text written"
 
 
 # -- the independent expectation, at the level of the loaded data --------------------------------------------------------------------

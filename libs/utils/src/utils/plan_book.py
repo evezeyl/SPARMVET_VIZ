@@ -18,15 +18,27 @@ Consumed by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/step_eff
 If deleted: the walk has no input.
 
 # @deps
-# provides: class:Plan, class:PlanFailure, class:PlanBook, class:PlanBookIncomplete
-# consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/step_effects.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/key_drop.py, libs/utils/tests/lineage_oracle.py
+# provides: class:Plan, class:PlanFailure, class:PlanBook, class:PlanBookIncomplete, function:is_pattern, function:plain_names
+# consumed_by: libs/utils/src/utils/recipe_graph.py (plain_names), libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/step_effects.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/key_drop.py, libs/utils/tests/lineage_oracle.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0342), .claude/design/home_stage2_mechanism_spec.md
 # @end_deps
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, Union
+
+
+def is_pattern(name: str) -> bool:
+    """Whether the engine reads a text given as a column as a CHOICE of columns (`*`, or `^...$`) and not as one name. Every other text is one column name, with its spaces, dots and brackets."""
+    return name == "*" or (name.startswith("^") and name.endswith("$"))
+
+
+def plain_names(value: Any) -> Optional[Tuple[str, ...]]:
+    """A list of column names as a tuple, or None when the value is not a list of texts, holds an empty text, or holds a pattern. The one place that says what a list of plain names is."""
+    if not isinstance(value, list) or not all(isinstance(v, str) and v and not is_pattern(v) for v in value):
+        return None
+    return tuple(value)
 
 
 @dataclass(frozen=True)
@@ -49,6 +61,9 @@ class Plan:
         return next((kind for n, kind in self.columns if n == name), None)
 
 
+CAUSE_RECIPE, CAUSE_LIMIT, CAUSE_OTHER = "recipe", "limit", "other"
+
+
 @dataclass(frozen=True)
 class PlanFailure:
     """The engine could not give the plan here. `sentence` is the engine's own sentence, carried as data and never reworded;
@@ -56,6 +71,7 @@ class PlanFailure:
     sentence: str
     node: Optional[str] = None
     step: Optional[int] = None
+    cause: str = "other"          # who is at fault: CAUSE_RECIPE (the engine failed on the recipe or its data), CAUSE_LIMIT (the app's own reading: names only, or no plan given), CAUSE_OTHER (a machine fault, a bug, anything not known as a fault of the recipe: never blamed on the recipe)
 
 
 class PlanBookIncomplete(KeyError):
@@ -81,7 +97,7 @@ class PlanBook:
             if isinstance(value, (Plan, PlanFailure)):
                 built[key] = value
             elif isinstance(value, str):
-                built[key] = PlanFailure(value, key[0], key[1])
+                built[key] = PlanFailure(value, key[0], key[1], CAUSE_RECIPE)
             else:
                 built[key] = Plan.of(value)  # type: ignore[arg-type]
         return PlanBook(built)

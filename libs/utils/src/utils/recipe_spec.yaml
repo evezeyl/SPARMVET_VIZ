@@ -1,6 +1,7 @@
-# The recipe format as data (spec section 9, D3): the checker, the migration tool and the documentation read this file.
-# Cross-element rules, the registries and the engine names (utils/engines.py) stay in code. Changing a key, a requirement or the engine names changes
-# `format_version`; a new term of an open vocabulary (the gallery terms) does not.
+# The recipe format as data (spec section 9, D3): the checker, the older migration tools (recipe_migration, engine_keys_migration) and the documentation read this file.
+# The migration to the `from:` form (utils.from_migration, assets/scripts/migrate_from_keyword.py) does not: it reads a reviewed mapping file and the table of old component names.
+# Cross-element rules, the registries and the engine names (utils/engines.py) stay in code. Changing a key, a requirement or the engine names does NOT change
+# `format_version`: the format stays 1 (D-1525, D-0469); a new term of an open vocabulary (the gallery terms) does not either.
 # Format 1 was amended before its first release, on 2026-11-17, by decision of Eve (D-0236): the tiers are written as their own keys
 # with an optional `data_engine` and `steps` (D-0250), a plot entry holds its content directly with no `spec:` (D-0237, D-0252),
 # the one app-side name is `ui_label`, on the recipe's `info`, a table, a join, an input field, a group and a plot entry (D-0253, D-0409, D-0410, D-0468;
@@ -9,6 +10,10 @@
 # allowed values come from, one help line; D-1140): they add no key and no requirement, the checker does not read them, and they do not change
 # `format_version` (D-1140 iii: on condition that every shipped and retest recipe gives the same check result; a test holds it). The help lines
 # are PROVISIONAL words (an agent's, BP-S11).
+# The places of a recipe say what they read with `from:` (D-1424 to D-1426, D-1452, D-1453, D-1463, D-1515 (D-1455 is replaced by D-1515: a named T2 writes `from:`), D-1470; study
+# `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 2, 3 and 6): a joined table writes `from: [A, B]` in place of `ingredients`,
+# `tier2` and `tier3` of a table hold NAMED places (`named_t2`, `named_t3`), a plot writes `from:` in place of `target_dataset` and holds no steps.
+# `format_version` stays 1 (D-1525, D-0469): there is no format 2.
 format_version: 1
 
 # the engine names (data_engine, plot_engine) are in utils/engines.py, one place for the checker and the libraries
@@ -28,7 +33,7 @@ elements:
       entity: {kind: element, element: entity, help: "What one entity is (for example a sample) and which table lists them all"}
       additional_datasets_schemas: {kind: elements, element: schema, help: "Look-up tables (databases, references), by id; their ids are not completed"}
       metadata_schema: {kind: element, element: schema, help: "The metadata table: the table that describes the entities of the data tables"}
-      joins: {kind: elements, element: join, help: "The joined tables, each built from its ingredients, by id"}
+      joins: {kind: elements, element: join, help: "The joined tables, each built from the tables of its from, by id"}
       plot_defaults: {kind: element, element: plot_defaults, help: "What every plot of the recipe gets unless the plot says otherwise"}
   info:
     required: []
@@ -50,9 +55,10 @@ elements:
       population: {kind: choice, choices_from: recipe.tables_and_joins, help: "The table that lists every entity once"}
   schema:
     required: [ui_label, source, null_values, strip, input_fields, tier1]
-    optional: [description, comment, tier2, completion]
+    optional: [why, description, comment, tier2, tier3, completion]
     keys:
       ui_label: {kind: text, help: "The name of the table shown in the app"}
+      why: {kind: text, help: "One line: why this table exists; the lineage shows it"}
       source: {kind: element, element: source, help: "How the data file of the table is read"}
       null_values: {kind: text_list, help: "The words that mean a missing value in the file (empty: none)"}
       strip: {kind: bool, help: "Remove the spaces around each text value before the missing-value words are applied"}
@@ -60,7 +66,8 @@ elements:
       tier1: {kind: element, element: tier, help: "The steps of tier 1: the cleaning shared by everything built from this table"}
       description: {kind: long_text, help: "The grain of the table: what one row is"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
-      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run for this table, also when no plot reads it"}
+      tier2: {kind: elements, element: named_t2, help: "The named places of tier 2, by id: each reads the tier 1 of this table"}
+      tier3: {kind: elements, element: named_t3, help: "The named places of tier 3, by id: each reads a named place of tier 2 of this table"}
       completion: {kind: completion, help: "What a line the app adds for an entity this table lacks means for this table"}
   # W5 (D-0967, D-1000): a recipe names no data file; the source says only how the file is read. A `path` is refused (S05).
   source:
@@ -86,16 +93,41 @@ elements:
       null_values: {kind: text_list, help: "The words that mean a missing value in this column; they replace those of the table"}
       strip: {kind: bool, help: "Remove the spaces around each value of this column; it replaces the choice of the table"}
   join:
-    required: [ui_label, ingredients, tier1]
-    optional: [description, comment, labels, tier2]
+    required: [ui_label, from, tier1]
+    optional: [why, description, comment, labels, tier2, tier3]
     keys:
       ui_label: {kind: text, help: "The name of the joined table shown in the app"}
-      ingredients: {kind: ingredients, choices_from: recipe.tables, help: "The tables this one is made of; the first is the base the joins start from"}
+      from: {kind: table_list, choices_from: recipe.tables, help: "The tables this one reads, by id; the first is the base the joins start from"}
       tier1: {kind: element, element: tier, help: "The steps of tier 1: the joins, and the steps shared by everything built from this table"}
+      why: {kind: text, help: "One line: why this joined table exists; the lineage shows it"}
       description: {kind: long_text, help: "The grain of the joined table (what one row is) and the kind of each join"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
       labels: {kind: mapping, help: "Display names of columns: column name to the text shown"}
-      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run for this join, also when no plot reads it"}
+      tier2: {kind: elements, element: named_t2, help: "The named places of tier 2, by id: each reads the tier 1 of this joined table"}
+      tier3: {kind: elements, element: named_t3, help: "The named places of tier 3, by id: each reads a named place of tier 2 of this joined table"}
+  # A named place of tier 2 (D-1452, D-1515): written inside its table, under `tier2:`; its `from:` names the table it sits in (it reads the tier 1 of that table).
+  # `ui_label` is required (F07, D-1451), `steps` hold at least one step (F08, D-1419). `why` is PROVISIONAL as a key name (D-1424).
+  named_t2:
+    required: [ui_label, from, steps]
+    optional: [why, description, data_engine]
+    keys:
+      ui_label: {kind: text, help: "The readable name of the place, shown wherever a place is picked"}
+      from: {kind: choice, choices_from: recipe.tables_and_joins, help: "The table this place sits in: it reads the tier 1 of that table"}
+      steps: {kind: steps, help: "The steps of the place, in the order they run (at least one)"}
+      why: {kind: text, help: "One line: why this place exists; the lineage shows it"}
+      description: {kind: long_text, help: "What one row of this place is"}
+      data_engine: {kind: choice, choices_from: engines.data_engine, help: "The engine that runs the steps of this place, when it is not the one of the recipe"}
+  # A named place of tier 3 (D-1452, D-1470): written inside its table, under `tier3:`; its `from:` names a named place of tier 2 of the same table.
+  named_t3:
+    required: [ui_label, from, steps]
+    optional: [why, description, data_engine]
+    keys:
+      ui_label: {kind: text, help: "The readable name of the place, shown wherever a place is picked"}
+      from: {kind: choice, choices_from: recipe.places, help: "The named place of tier 2 of this table that this place reads"}
+      steps: {kind: steps, help: "The steps of the place, in the order they run (at least one)"}
+      why: {kind: text, help: "One line: why this place exists; the lineage shows it"}
+      description: {kind: long_text, help: "What one row of this place is"}
+      data_engine: {kind: choice, choices_from: engines.data_engine, help: "The engine that runs the steps of this place, when it is not the one of the recipe"}
   group:
     required: [ui_label, plots]
     optional: [description, comment]
@@ -105,22 +137,23 @@ elements:
       description: {kind: long_text, help: "The question the plots of the group answer"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
   # The plot entry holds its content directly (no `spec:`). Order where present: plot_engine first, ui_label,
-  # description, comment, taxonomy, the content (target_dataset, mapping, layers, theme, palette, ...), then tier3 (D-0237, D-0253).
-  # `target_dataset`, `mapping` and `layers` are required too; the checker reports their absence as PS02 and PS03.
+  # description, why, comment, taxonomy, from, the content (mapping, layers, theme, palette, ...) (D-0237, D-0253).
+  # `from` is required (F01, D-1425); a plot holds no steps (F06, D-1426). `mapping` and `layers` are required too (PS03).
   plot:
-    required: [ui_label]
-    optional: [plot_engine, description, comment, taxonomy, target_dataset, mapping, layers,
-               theme, facet_by, palette, labels, guides, filters, tier3]
+    required: [ui_label, from]
+    optional: [plot_engine, description, why, comment, taxonomy, mapping, layers,
+               theme, facet_by, palette, labels, guides, filters]
     # The keys of the entry that belong to the app, not to the plot content: the plot library takes the other keys of the
     # entry as the content of the plot and ignores these (it still refuses a key that is on neither list).
-    entry_keys: [plot_engine, ui_label, description, comment, taxonomy, tier3]
+    entry_keys: [plot_engine, ui_label, description, why, comment, taxonomy, from]
     keys:
       ui_label: {kind: text, help: "The name of the plot (its tab, the lists and the report)"}
+      from: {kind: choice, choices_from: recipe.places, help: "What the plot draws from: a table, a named place of tier 2 or a named place of tier 3"}
       plot_engine: {kind: choice, choices_from: engines.plot_engine, help: "The engine that draws this plot, when it is not the one of the recipe"}
       description: {kind: long_text, help: "What is drawn and what is counted"}
+      why: {kind: text, help: "One line: why this plot exists; the lineage shows it"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
       taxonomy: {kind: taxonomy, choices_from: gallery.terms, help: "The Gallery axes of the plot, one term per axis"}
-      target_dataset: {kind: choice, choices_from: recipe.tables_and_joins, help: "The table the plot is drawn from"}
       mapping: {kind: mapping, help: "Which column is drawn by which aesthetic (x, y, fill, ...)"}
       layers: {kind: element_list, element: layer, help: "The components of the plot, in order (at least one geom or stat)"}
       theme: {kind: choice, choices_from: catalogs.themes, help: "The theme of the plot"}
@@ -128,9 +161,8 @@ elements:
       palette: {kind: free, help: "The colours of the plot: the name of a palette"}
       labels: {kind: mapping, help: "Display names of columns in this plot: column name to the text shown"}
       guides: {kind: free, help: "The legends of the plot"}
-      filters: {kind: free, help: "Filters of a plot are written as steps of its tier3"}
-      tier3: {kind: element, element: tier, help: "The data steps for this plot only; steps shared by several plots belong in tier 1 or 2"}
-  # one tier of a table, of a join, or tier3 of a plot entry: the key of the tier holds this mapping (D-0250)
+      filters: {kind: free, help: "Filters of a plot are written as steps of a named place, and the plot reads that place with from"}
+  # tier 1 of a table or a join: the key `tier1` holds this mapping (D-0250); tier 2 and tier 3 hold named places (`named_t2`, `named_t3`)
   # An audit step (D-1280, ONE form) is a plain step in `steps`: it carries `id: audit_<8 hex>_<k>` and its reason in `comment`, so nothing is added to the keys of a tier or of
   # a step. The checker accepts the id only in an audit recipe (profile `audit`, or a recipe that names its original in `info.audit_of`). The keys `audit_steps` and
   # `audit_comment` of the removed two-list form are refused with a plain line (`utils.recipe_tiers.TWO_LIST_REMOVED`).
@@ -155,10 +187,15 @@ elements:
       name: {kind: choice, choices_from: catalogs.components, help: "The plot component"}
       params: {kind: params, help: "The arguments of the component, from its registry entry"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+  # the tiers of a table and of a joined table: `tier1` is a `tier`, `tier2` and `tier3` hold named places (see `named_places`); a plot has none (D-1426)
   tiers:
-    schema: [tier1, tier2]
-    join: [tier1, tier2]
-    plot: [tier3]
+    schema: [tier1, tier2, tier3]
+    join: [tier1, tier2, tier3]
+
+# the element of a named place, by the tier that holds it (D-1452)
+named_places:
+  tier2: named_t2
+  tier3: named_t3
 
 # The keys every step may carry besides the parameters of its action (`id` is the app's, on an audit step only; `utils.ui_schema.STEP_KEYS`).
 step_keys:
@@ -177,7 +214,7 @@ key_kinds:
   element: "a nested element of this file (`element`)"
   elements: "a mapping of ids, each an element of this file (`element`)"
   element_list: "a list, each item an element of this file (`element`)"
-  ingredients: "an ordered list of {dataset_id: <table id>} from `choices_from`; the first is the base"
+  table_list: "an ordered list of table ids from `choices_from`; the first is the base"
   steps: "an ordered list of steps; each step's action is a choice of the place, its parameters come from the action's registry entry"
   params: "the arguments of the component the layer names, from its registry entry"
   taxonomy: "one term per axis of gallery.axes, from gallery.terms"
@@ -193,6 +230,7 @@ choice_sources:
   polars_text_types: "the Polars types a text file can hold (utils.polars_types.text_dtype_names)"
   recipe.tables: "the ids of the tables of the recipe (data_schemas, additional_datasets_schemas, metadata_schema)"
   recipe.tables_and_joins: "the ids of the tables and of the joins of the recipe"
+  recipe.places: "the ids of the tables, the joined tables, the named places of tier 2 and the named places of tier 3 of the recipe (one name space, D-1463)"
   catalogs.themes: "the themes of the plot registry (the checker's catalogues)"
   catalogs.components: "the plot components of the plot registry (the checker's catalogues)"
   gallery.terms: "the terms of each axis (gallery.terms of this file)"
@@ -283,13 +321,25 @@ renamed:
 old_shapes:
   tool: assets/scripts/migrate_recipe_engine_keys.py
   schema:
-    wrangling: "write tier1 (and tier2) directly in the table, each as a mapping with steps: [...] (and an optional data_engine); there is no wrangling key now"
+    wrangling: "write tier1 directly in the table as a mapping with steps: [...] (and an optional data_engine), and its named places under tier2 and tier3; there is no wrangling key now"
   join:
-    steps: "write tier1 (and tier2) directly in the join, each as a mapping with steps: [...] (and an optional data_engine); there is no steps container now"
+    steps: "write tier1 directly in the join as a mapping with steps: [...] (and an optional data_engine), and its named places under tier2 and tier3; there is no steps container now"
   plot:
-    spec: "write the content of the plot (target_dataset, mapping, layers, theme, palette, ...) directly in the plot entry; there is no spec key now"
-    steps: "write tier3 directly in the plot entry as a mapping with steps: [...]; there is no steps container now"
+    spec: "write the content of the plot (mapping, layers, theme, palette, ...) and its from directly in the plot entry; there is no spec key now"
     title: "removed from the plot (D-0253): write the figure title in a labs layer (its title argument); the name used by the report is ui_label"
+
+# The keys of the form before `from:` (D-1424 to D-1426, D-1454; study from_keyword_2026-12 section 6, words PROVISIONAL): refused with the code and
+# what to write now. `{value}` is the value written, `{table}` the table the plot reads and `{named_place}` the kind of named place its steps belong in
+# (a named place of tier 3 when the table has a named place of tier 2, else a named place of tier 2, D-1470). No rewrite tool exists yet (slice S3).
+from_forms:
+  join:
+    ingredients: {code: F02, text: "`ingredients` is now `from:`", fix: "write from: [{value}], the table ids in the same order; the first is the base"}
+    reads: {code: F02, text: "`reads` is now `from:`", fix: "write from: [<the tables this one reads>]"}
+  plot:
+    target_dataset: {code: F02, text: "`target_dataset` is now `from:`", fix: "write from: {value}"}
+    reads: {code: F02, text: "`reads` is now `from:`", fix: "write from: {value}"}
+    tier3: {code: F06, text: "Plot {plot} holds data steps. A plot only draws (D-1426)", fix: "move them into {named_place} of {table} and set from: to it"}
+    steps: {code: F06, text: "Plot {plot} holds data steps. A plot only draws (D-1426)", fix: "move them into {named_place} of {table} and set from: to it"}
 
 # Tombstones of removed keys (rules_legacy_management.md section 2c): a key that did nothing was dead code and is removed from the
 # structure (D-0220); the checker refuses it with this text. "expires" is a distance, not a phase number: the removal task is made

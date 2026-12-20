@@ -25,7 +25,7 @@ def test_new_register_has_a_stable_id_not_made_from_content(tmp_path):
     b = sr.new_register("rec", "r" * 64, files)
     assert a["session_id"] != b["session_id"]              # same recipe, same data: two ids (never derived from content)
     assert sr.valid_session_id(a["session_id"]) and ":" not in a["session_id"]
-    assert a["schema_version"] == sr.SESSION_FORMAT_VERSION == 10
+    assert a["schema_version"] == sr.SESSION_FORMAT_VERSION == 11
     assert a["revision"] == 0 and a["audits"] == [] and a["current_audit"] is None
     assert [e["kind"] for e in a["events"]] == ["created"]
     assert a["main_data"]["files"]["summary"]["stored"] is False and a["last_used"]      # shaped for the store of a later slice: nothing is kept yet
@@ -86,7 +86,7 @@ def test_an_older_or_newer_format_is_refused_as_a_whole(tmp_path):
     reg = sr.new_register("rec", "r", _files(tmp_path))
     folder = tmp_path / reg["session_id"]
     folder.mkdir()
-    for version, word in ((9, "older"), (11, "newer"), (None, "older")):      # W4a: format 10 (D-1024); a format-9 session is older
+    for version, word in ((9, "older"), (12, "newer"), (None, "older")):      # the format is 11 now (D-1460); format 9 is older, 12 is newer
         data = {**reg, "schema_version": version}
         (folder / "session.json").write_text(json.dumps(data))
         with pytest.raises(sr.LegacySessionError, match=word):

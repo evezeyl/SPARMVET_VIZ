@@ -1,9 +1,9 @@
 # engine: python-polars (puts the installed polars version into every key of a stored table)
 """
 @deps
-provides: function:audit_steps_hash (D-1330), function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part, function:audit_operations
-consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (audit_steps_of, tier2_parts, tier3_parts, without_audit_steps, is_audit_step: the audit steps of a copy are the audit parts of a key, not its definition)
-consumed_by: app/modules/data_analysis_recipe_validator.py, app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_tier3_reader.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
+provides: function:audit_steps_hash (D-1330), function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:place_data_engine, function:place_key, function:tier3_key, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part, function:audit_operations
+consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (named_place_index, place_parts, plot_from, without_named_places, audit_steps_of, without_audit_steps, is_audit_step: the audit steps of a copy are the audit parts of a key, not its definition)
+consumed_by: app/modules/data_analysis_recipe_validator.py, app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
 doc: .claude/knowledge/architecture_decisions.md#adr-089, .claude/knowledge/architecture_decisions.md#adr-101, docs/foundations/reproducibility_hash_schema.qmd
 @end_deps
 Cache keys of the stored tables (ADR-089 as amended by ADR-101), headless, no Shiny.
@@ -12,23 +12,27 @@ The key of a stored table is a SERIES OF LABELLED PARTS joined with dots in exec
 Each part is 128 bits (32 hex characters); a part that is empty is left out:
 
     T1 key = E-<32> . rC-<32> . dC-<32> . [a1-<32>]
-    T2 key = <the T1 key it is computed from> . [s2-<32>] . [a2-<32>]    (no s2 part when the table has no tier-2 steps: the key of T2 IS the T1 key)
-    T3 key = <the T2 key of the plot's table> . [s3-<32>] . [a3-<32>]    (no s3 part when the plot has no tier-3 steps: the key of the plot IS the key of its table)
+    named T2 key = <the T1 key of its table> . [s2-<32>] . [a2-<32>]     (a place with no step holds no part: its key IS the key of the place it reads)
+    named T3 key = <the key of the named T2 it reads> . [s3-<32>] . [a3-<32>]
+    a plot has no key: it takes the key of the place its `from:` names (a table, a named T2 or a named T3, D-1425)
 
     E   the data engine(s) that build THIS table, with the versions of the engine libraries and the cache version
     rC  the definition of THIS table: its own and that of everything upstream of it (a join: its ingredients), from the recipe graph
     dC  the content of the data files THIS table reads (the source tables of the graph), not those of the whole recipe
-    s2  the tier-2 steps of the table and the data engine that runs them
-    s3  the tier-3 steps of a plot entry and the data engine that runs them (PROVISIONAL name of the label `s3`: ADR-101 names the part, not the spelling)
+    s2  the steps of ONE named T2 and the data engine that runs them (a table may hold several named T2s: one key each, from its own steps)
+    s3  the steps of ONE named T3 and the data engine that runs them (PROVISIONAL name of the label `s3`: ADR-101 names the part, not the spelling)
     a1 a2 a3  the AUDIT steps of a copy of the recipe (`utils.audit_copy`): the steps of a tier that carry an audit id (D-1280: they stand in `steps` like any step),
-        of the tier-1 list of the table and of everything upstream of it (a1), of the tier-2 list of the table (a2) and of the tier-3 list of the plot (a3), as the
+        of the tier-1 list of the table and of everything upstream of it (a1), of one named T2 (a2) and of one named T3 (a3), as the
         operations without their `id` and `comment` ("without reasons, dates or initials"), in list order; a2 and a3 also hold the engine that runs the tier. The audit
         steps are NOT part of rC, s2 and s3 (those hold the recipe's own steps only), so a copy with no audit step has exactly the keys of its original, and an
         audit step reaches the keys downstream of it the way an upstream definition does (a1 is the audit part of the whole lineage, like rC is its definition).
         No position is in a part: every audit step stands after every one of the recipe's own steps of its tier (ST16 refuses a file where one does not, D-1294). The part is left out when there is no audit step.
         PROVISIONAL: the spelling of the labels a1 a2 a3 is ADR-101's.
 
-A change in one table therefore moves the key of that table and of the tables built from it, and no other (the fail-safe is below).
+A change in one place therefore moves the key of that place and of the places built from it, and no other (D-1473; the fail-safe is below): a change of a table moves
+the table, its places and the joined tables that read it; a change of a named T2 moves it and the named T3s that read it, never a sibling named T2 and never a joined table
+(a join reads the Tier 1 of its tables, D-0344); a change of a named T3 moves only that T3. The named places are written inside their table but are NOT part of its
+definition (`table_definition_for_key`, `tier1_material`).
 The first part that differs between two keys says where two builds diverge.
 
 The engine rule (D-0240): a key holds the engine of what it stores, and nothing else. The ENGINE of a tier is its own
@@ -67,16 +71,16 @@ from typing import Any, Iterable, Mapping, Optional, Union
 from utils.audit_copy import audit_operation, integrity_errors
 from utils.errors import IngestionError, RecipeLoadError
 from utils.config_loader import ConfigManager
-from utils.engines import tier_engine
+from utils.engines import effective_engine, tier_engine
 from utils.id_completion import plan_material
 from utils.recipe_graph import RecipeGraphError, build_graph
 # The one reading of a collection's tier-2 list (issue #77); `tier2_steps` is used from here by the app.
-from utils.recipe_tiers import (  # noqa: F401 - tier2_steps and tier3_steps are part of this module's interface
-    is_audit_step,    METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, collection_body, plot_entries, plot_entry, tier2_parts, tier2_steps,
-    tier3_parts, tier3_steps, without_audit_steps, without_data_engines, without_tier2)
+from utils.recipe_tiers import (  # noqa: F401 - tier2_steps and tier3_steps stay until HOME and the export read the places (FROM-KEYWORD-FORMAT S5, S6)
+    NAMED_TIERS, PLOT_STEPS, is_audit_step, METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, named_place_index, place_kind, place_parts, plot_entries, plot_from, plot_steps_places,
+    tier2_steps, tier3_steps, without_audit_steps, without_data_engines, without_named_places)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
-ENGINE_CACHE_VERSION = "6"   # 6: a key per stored table, a series of labelled parts (ADR-101); 5: the engine of a tier is an argument of the key of that tier, the plot engine is in no table key (D-0240); 4: recipe format 1 (the published columns are a polars_select step, no final_contract; new actions and ingestion); 3: the key order of final_contract (issue #86); 2: deterministic row order (ADR-090)
+ENGINE_CACHE_VERSION = "7"   # 7: the `from:` form: a key per named T2 and per named T3, each from its own steps and the key of the place it reads, no tier 2 or tier 3 in the definition of a table (D-1473, D-1472); 6: a key per stored table, a series of labelled parts (ADR-101); 5: the engine of a tier is an argument of the key of that tier, the plot engine is in no table key (D-0240); 4: recipe format 1 (the published columns are a polars_select step, no final_contract; new actions and ingestion); 3: the key order of final_contract (issue #86); 2: deterministic row order (ADR-090)
 
 # Length of one part of a key, in hex characters (128 bits, ADR-101 point 2).
 KEY_PART_LENGTH = 32
@@ -109,11 +113,11 @@ def canonical_hash(obj: Any) -> str:
     return hash_text(json.dumps(obj, sort_keys=True, default=str, separators=(",", ":")))
 
 
-def audit_steps_hash(audit_pipeline: list | None, t3_plot_overrides: dict | None) -> str:
+def audit_steps_hash(audit_pipeline: list | None, plot_overrides: dict | None) -> str:
     """The ONE hash of the audit steps of a session (D-1330): the audit steps plus the Reshuffle seed pins, both as the session file stores them
-    (`audit_pipeline` and `t3_plot_overrides`, unfiltered). Save, export and restore all call this; no other code computes it.
+    (`audit_pipeline` and `plot_overrides`, unfiltered). Save, export and restore all call this; no other code computes it.
     The stored value of an old session stays valid because the content hashed is the one the save always hashed."""
-    return canonical_hash({"audit_pipeline": audit_pipeline or [], "t3_plot_overrides": t3_plot_overrides or {}})
+    return canonical_hash({"audit_pipeline": audit_pipeline or [], "plot_overrides": plot_overrides or {}})
 
 
 def key_part(label: str, *material: str) -> str:
@@ -167,11 +171,11 @@ def tier1_material(raw: dict) -> dict:
     """The resolved data analysis recipe without the downstream-only parts (fail-safe: unknown parts stay in).
 
     This is the COARSE definition of a table (the fallback when the graph cannot say what a table depends on).
-    The tier-2 list of every collection (a join's `tier2.steps`, a schema's `tier2.steps`) is downstream of
-    Tier 1: it goes into the `s2` part instead (`utils.recipe_tiers`, issue #77). The written data engines are
+    The named places of every collection (`tier2` and `tier3` of a table, a metadata or a joined table, with their `ui_label`, `why` and `data_engine`) are downstream of
+    Tier 1: each goes into the `s2` or `s3` part of its own key instead (D-1473, `utils.recipe_tiers.without_named_places`). The written data engines are
     left out too: their effect on Tier 1 is `tier1_engines`, an argument of the key (D-0240). The audit steps of a copy (the steps with an audit id) are left out as well:
     they are the audit part `a1` (`tier1_audit_part`), never the definition."""
-    return without_data_engines(without_tier2(without_audit_steps({k: v for k, v in raw.items() if k not in _DOWNSTREAM_TOP_LEVEL})))
+    return without_data_engines(without_named_places(without_audit_steps({k: v for k, v in raw.items() if k not in _DOWNSTREAM_TOP_LEVEL})))
 
 
 def tier1_engines(raw: dict) -> dict:
@@ -182,28 +186,25 @@ def tier1_engines(raw: dict) -> dict:
     return {cid: tier_engine(raw, body, "tier1") for cid, body in collection_bodies(raw).items()}
 
 
-def tier2_engine(raw: dict, collection_id: str):
-    """The effective data engine of the tier 2 of one collection: its own `data_engine`, else the recipe's."""
-    return tier_engine(raw, collection_body(raw, collection_id), "tier2")
-
-
-def tier3_engine(raw: dict, plot_id: str):
-    """The effective data engine of the tier 3 of one plot entry: its own `data_engine`, else the recipe's."""
-    return tier_engine(raw, plot_entry(raw, plot_id), "tier3")
+def place_data_engine(raw: dict, place_id: str):
+    """The effective data engine of one named place (a named T2 or a named T3): its own `data_engine`, else the recipe's (D-0219, D-0240). None when the recipe has no such
+    place (a table's tier 1 is `tier1_engines`)."""
+    held = named_place_index(raw).get(place_id)
+    return effective_engine("data_engine", held[2], raw) if held else None
 
 
 def table_definition_for_key(body: Any) -> Any:
     """What of the definition of one table or join enters the key of every table that is built from it.
 
-    Today: everything written under it, except its tier-2 list (it is the `s2` part of the T2 key, never of T1) and the data
-    engine written on its tier 1 (the effective engine is an argument of the key, D-0240), and the audit steps of its tier 1
+    Today: everything written under it, except its named places (`tier2` and `tier3`: each is the `s2` or `s3` part of its own key, never of T1 or of a joined table that
+    reads this table, D-1473) and the data engine written on its tier 1 (the effective engine is an argument of the key, D-0240), and the audit steps of its tier 1
     (the audit part `a1`, never the definition: a copy with no audit step has the keys of its original). The `labels` and descriptions of a table
     or join stay IN: this is the owner's open point (a label change rebuilds the table, which is safe and wasteful). To take labels
     out, remove them HERE and nowhere else; the property test of `app/tests/test_table_keys.py` then has to learn that they are
     not an input. It waits for the owner's decision."""
     if not isinstance(body, dict):
         return body
-    kept = {k: v for k, v in body.items() if k != "tier2"}
+    kept = {k: v for k, v in body.items() if k not in NAMED_TIERS}
     tier1 = kept.get("tier1")
     if isinstance(tier1, dict):
         kept["tier1"] = {k: (v if k != "steps" or not isinstance(v, list) else [step for step in v if not is_audit_step(step)])
@@ -325,41 +326,38 @@ def tier2_key(tier1_key_value: str, steps: list, engine) -> str:
     return f"{tier1_key_value}.{key_part('s2', canonical_hash(steps), canonical_hash(engine))}"
 
 
-def collection_tier2_key(raw: dict, collection_id: str, tier1_key_value: str) -> str:
-    """The key of the Tier 2 table of one collection under the Tier 1 key given. The one place that makes a tier-2 key from a recipe,
-    for the orchestrator, the keys object and the export record.
-
-    A collection with tier-2 steps: the Tier 1 key and the `s2` part. A collection with none: T2 IS T1, the empty part is left out and
-    the key is the Tier 1 key itself (ADR-101 point 2). Nothing is stored for it. (Before the tier-3 reader this returned an empty
-    string for that case and each caller read "" as "no key"; a caller that needs to know whether T2 has steps asks `tier2_steps`.)
-    The audit steps (the steps of the tier 2 with an audit id) are not in `s2`: they are the part `a2`, after it (and alone when the author wrote no tier-2 step)."""
-    plain, audit_steps = tier2_parts(raw, collection_id)
-    if not (plain or audit_steps):
-        return tier1_key_value
-    audit = audit_operations(collection_body(raw, collection_id), "tier2")
-    engine = tier2_engine(raw, collection_id)
-    key = tier2_key(tier1_key_value, plain, engine) if plain else tier1_key_value
-    return f"{key}.{audit_part('a2', audit, engine)}" if audit else key
-
-
 def tier3_key(tier2_key_value: str, steps: list, engine) -> str:
-    """The key of a plot's T3 table: the key of the Tier 2 table it is computed from, then the `s3` part (its steps and the data
-    engine that runs them). A series of labelled parts like the other tiers (ADR-101 point 2); the audit part `a3` follows it (`plot_tier3_key`)."""
+    """The key of a named T3's table: the key of the named T2 it is computed from, then the `s3` part (its steps and the data
+    engine that runs them). A series of labelled parts like the other tiers (ADR-101 point 2); the audit part `a3` follows it (`place_key`)."""
     return f"{tier2_key_value}.{key_part('s3', canonical_hash(steps), canonical_hash(engine))}"
 
 
-def plot_tier3_key(raw: dict, plot_id: str, tier2_key_value: str) -> str:
-    """The key of the table one plot reads, under the key of the Tier 2 table of its target. A plot with tier-3 steps: that key and
-    the `s3` part. A plot with none reads its table as it is: the empty part is left out, the key IS the key of its table, and
-    nothing is built or stored twice. The audit steps (the steps of the tier 3 with an audit id) are not in `s3`: they are the part `a3`, after it (and alone when the
-    plot has no tier-3 step of its own). The one place that makes a tier-3 key from a recipe."""
-    plain, audit_steps = tier3_parts(raw, plot_id)
+def place_key(raw: dict, place_id: str, parent_key: str) -> str:
+    """The key of one named place (D-1473), under `parent_key`, the key of the place it reads.
+
+    A named T2 reads the tier 1 of its table: `parent_key` is that Tier 1 key. A named T3 reads a named T2 of its table: `parent_key` is the key of that named T2.
+    The key is the parent key and the own part: `s2` for a named T2, `s3` for a named T3, from its own steps (comments included) and the data engine that runs them
+    (`place_data_engine`). A place "steps for this plot" reads a named T3 of its table: `parent_key` is the key of that named T3 and its own part is `ap` (its steps are audit steps; its own
+    label, so a step for every plot of the named T3, `a3`, and the same step for one plot never have the same key text). Nothing else of the place is in it: its id, `ui_label`, `why` and `description` are not (two places with the same steps and engine have the same key
+    and are stored under their own names, `tier2_path_for`, `tier3_path_for`).
+
+    The audit steps of the place (the steps with an audit id) are not in `s2` or `s3`: they are the part `a2` or `a3`, after it (and alone when the author wrote no step). A place
+    with no step at all (the app makes one so for an audit step, and the check refuses an author's, F08) holds no part: it equals the place it reads, so its key IS `parent_key`
+    (ADR-101 point 2). A name that is not a named place of the recipe raises `KeyError`."""
+    held = named_place_index(raw).get(place_id)
+    if held is None:
+        raise KeyError(f"The recipe has no named place '{place_id}'.")
+    tier = held[0]
+    own_label, audit_label = ("s2", "a2") if tier == "tier2" else ("s3", "a3")
+    if place_kind(raw, place_id) == PLOT_STEPS:
+        own_label, audit_label = "sp", "ap"      # `sp` only when a step is no audit step, which the checker refuses (F12): never the key of something else
+    plain, audit_steps = place_parts(raw, place_id)
     if not (plain or audit_steps):
-        return tier2_key_value
-    audit = audit_operations(plot_entry(raw, plot_id), "tier3")
-    engine = tier3_engine(raw, plot_id)
-    key = tier3_key(tier2_key_value, plain, engine) if plain else tier2_key_value
-    return f"{key}.{audit_part('a3', audit, engine)}" if audit else key
+        return parent_key
+    engine = place_data_engine(raw, place_id)
+    key = f"{parent_key}.{key_part(own_label, canonical_hash(plain), canonical_hash(engine))}" if plain else parent_key
+    audit = [audit_operation(step) for step in audit_steps if isinstance(step, dict)]
+    return f"{key}.{audit_part(audit_label, audit, engine)}" if audit else key
 
 
 def fileset_hash_of(pairs: Iterable[tuple[str, str]]) -> str:
@@ -471,15 +469,17 @@ class DataAnalysisRecipeKeys:
     """Everything the stored tables of one data analysis recipe depend on, computed once per session.
 
     The two identity hashes say whether the project state is the same (session, export key check); the key of each table decides
-    what to rebuild. `tier1_keys` holds the Tier 1 key of every table and join of the recipe (ADR-101)."""
+    what to rebuild. `tier1_keys` holds the Tier 1 key of every table and join of the recipe (ADR-101); `place_keys` the key of every named T2 and named T3
+    (D-1473: the key of what it reads plus its own part). A plot has no key of its own: `plot_key_of` is the key of the place its `from:` names."""
 
     data_analysis_recipe_sha256: str   # file-set hash (provenance, the register's record of the recipe)
     data_batch_hash: str   # content hash of ALL the source data files (identity)
     tier1_keys: dict = field(hash=False)   # {table or join id: the key of its Tier 1 table}
     coarse_tier1_key: str = ""   # the key of a table id the recipe does not name: the whole recipe and every file (fail-safe)
-    tier2_keys: dict = field(default_factory=dict, hash=False)   # {table or join id: the key of its Tier 2 table; the Tier 1 key when it has no tier-2 steps}
-    plot_keys: dict = field(default_factory=dict, hash=False)   # {plot id: the key of the table the plot reads; the Tier 2 key of its target when it has no tier-3 steps}
-    plot_targets: dict = field(default_factory=dict, hash=False)   # {plot id: its target table}, so that a plot whose table has no file says why it has no key
+    place_keys: dict = field(default_factory=dict, hash=False)   # {named T2 or named T3 id (one name space, D-1463): its key}
+    plot_keys: dict = field(default_factory=dict, hash=False)   # {plot id: the key of the place its `from:` names (a table: its Tier 1 key)}
+    place_tables: dict = field(default_factory=dict, hash=False)   # {named place id: the table it is written in}, so that a place whose table has no file says why it has no key
+    plot_froms: dict = field(default_factory=dict, hash=False)   # {plot id: the name its `from:` writes}, so that a plot whose place has no key says why
     without_file: dict = field(default_factory=dict, hash=False)   # W5 (D-0970): {table: the source tables it reads that have no file}: such a table has no key
 
     def tier1_key_of(self, table: str) -> str:
@@ -489,28 +489,36 @@ class DataAnalysisRecipeKeys:
             raise TableWithoutFile(table, self.without_file[table])
         return self.tier1_keys.get(table, self.coarse_tier1_key)
 
-    def tier2_key_of(self, table: str) -> str:
-        """The key of the Tier 2 table of one table: its Tier 1 key when it has no tier-2 steps (ADR-101 point 2). A table the recipe
-        does not name gets the coarse Tier 1 key; a table whose file is not there yet has none (`TableWithoutFile`)."""
-        if table in self.without_file:
-            raise TableWithoutFile(table, self.without_file[table])
-        return self.tier2_keys.get(table, self.coarse_tier1_key)
+    def place_key_of(self, place_id: str) -> str:
+        """The key of one named T2 or named T3: the key of what it reads and its own part (`place_key`). A place whose table has no file yet has none
+        (`TableWithoutFile`); a name that is no named place of the recipe has none: the answer is an error, never another place's key."""
+        try:
+            return self.place_keys[place_id]
+        except KeyError:
+            table = self.place_tables.get(place_id)
+            if table in self.without_file:
+                raise TableWithoutFile(table, self.without_file[table]) from None
+            raise KeyError(f"The recipe has no named place '{place_id}', so there is no key of its table.") from None
 
     def plot_key_of(self, plot_id: str) -> str:
-        """The key of the table a plot reads: the one way to ask. The key of the Tier 2 table of its target when the plot has no
-        tier-3 steps (the plot reads its table as it is), else that key and the `s3` part (ADR-101 point 2). A plot the recipe
-        does not name has no key: the answer is an error, never another plot's key."""
+        """The key of the table a plot reads: the one way to ask. The key of the place its `from:` names (a table: its Tier 1 key, a named T2 or a named T3: its key,
+        ADR-101 point 2). A plot the recipe does not name has no key: the answer is an error, never another plot's key."""
         try:
             return self.plot_keys[plot_id]
         except KeyError:
-            target = self.plot_targets.get(plot_id)
-            if target in self.without_file:
-                raise TableWithoutFile(target, self.without_file[target]) from None
+            source = self.plot_froms.get(plot_id)
+            table = self.place_tables.get(source, source)
+            if table in self.without_file:
+                raise TableWithoutFile(table, self.without_file[table]) from None
             raise KeyError(f"The recipe has no plot '{plot_id}', so there is no key of the table it reads.") from None
 
 
 def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: Mapping[str, str]) -> DataAnalysisRecipeKeys:
-    """The keys of a loaded recipe over the content hashes of its data files (`dataset_file_hashes`); no file gives an empty batch hash."""
+    """The keys of a loaded recipe over the content hashes of its data files (`dataset_file_hashes`); no file gives an empty batch hash.
+
+    The key of every place is made from the key of the place it reads (D-1473): a named T2 from the Tier 1 key of its table, a named T3 from the key of the named T2 its
+    `from:` names, a place "steps for this plot" from the key of the named T3 its `from:` names, a plot takes the key of the place its `from:` names. A place whose parent has no key, or whose `from:` names nothing a named T3 may read (the checker
+    refuses it, F05), is left out; `place_key_of` and `plot_key_of` say why."""
     tier1_keys: dict = {}
     without_file: dict = {}
     for table, parts in loaded.table_parts.items():
@@ -519,20 +527,35 @@ def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: M
         except TableWithoutFile as none:
             without_file[table] = none.datasets      # D-0970: no key for a table whose file is not there yet; asking it says why
 
-    tier2_keys = {table: collection_tier2_key(loaded.raw, table, key) for table, key in tier1_keys.items()}
     coarse = tier1_key(loaded.coarse_parts, file_hashes)
-    # a plot whose target the recipe does not name (or names none) is left out: its table has no key, and `plot_key_of` says so
-    plot_keys = {plot_id: plot_tier3_key(loaded.raw, plot_id, tier2_keys[entry["target_dataset"]])
-                 for plot_id, entry in plot_entries(loaded.raw).items() if entry.get("target_dataset") in tier2_keys}
+    raw = loaded.raw
+    index = named_place_index(raw)
+    place_keys: dict = {}
+    for place_id, (tier, table, _place) in index.items():           # the named T2s first: a named T3 reads one of them
+        if tier == "tier2" and table in tier1_keys:
+            place_keys[place_id] = place_key(raw, place_id, tier1_keys[table])
+    for place_id, (tier, table, place) in index.items():
+        parent = place.get("from")
+        if tier == "tier3" and isinstance(parent, str) and index.get(parent, ("", "", None))[:2] == ("tier2", table) and parent in place_keys:
+            place_keys[place_id] = place_key(raw, place_id, place_keys[parent])
+    for body in collection_bodies(raw).values():                    # then the places "steps for this plot": each reads a named T3 of its table
+        for place_id, parent in plot_steps_places(body).items():
+            if place_id not in place_keys and parent in place_keys:
+                place_keys[place_id] = place_key(raw, place_id, place_keys[parent])
+    plot_froms = {plot_id: plot_from(entry) for plot_id, entry in plot_entries(raw).items()}
+    # a plot whose `from:` names nothing, or a place that has no key, is left out: `plot_key_of` says why it has none
+    plot_keys = {plot_id: (tier1_keys[source] if source in tier1_keys else place_keys[source])
+                 for plot_id, source in plot_froms.items() if isinstance(source, str) and (source in tier1_keys or source in place_keys)}
     return DataAnalysisRecipeKeys(
         data_analysis_recipe_sha256=loaded.data_analysis_recipe_sha256,
         data_batch_hash=batch_hash_of(file_hashes) if file_hashes else "",
         tier1_keys=tier1_keys,
         coarse_tier1_key=coarse,
-        tier2_keys=tier2_keys,
+        place_keys=place_keys,
         plot_keys=plot_keys,
+        place_tables={place_id: table for place_id, (_tier, table, _place) in index.items()},
+        plot_froms=plot_froms,
         without_file=without_file,
-        plot_targets={plot_id: entry.get("target_dataset") for plot_id, entry in plot_entries(loaded.raw).items()},
     )
 
 

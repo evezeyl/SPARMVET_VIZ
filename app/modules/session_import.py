@@ -48,7 +48,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps
-from utils.strict_yaml import load_no_shortcuts
+from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
 
@@ -155,6 +155,27 @@ def _newest(saves: list[dict]) -> dict | None:
     """The newest save: `saves` come in the order of their file names, which carry the time to the microsecond, so a tie of `saved_at` (one second) goes to the later file."""
     ranked = max(enumerate(saves), key=lambda pair: (timestamps.sort_key(pair[1].get("saved_at") or ""), pair[0]), default=None)
     return ranked[1] if ranked else None
+
+
+def old_bundle_refusal(reason: str, commit: str | None = None) -> str:
+    """The ONE message that refuses an export bundle made by an older version of the app (D-1459, N6 point 4, IMPORT-OLD-BUNDLE-MESSAGE-1; PROVISIONAL words): the reason in one line,
+    then two lines that start with "Suggestion:". The app converts nothing. `commit` is the git commit of the app that made the bundle, when its run record names one."""
+    version = f" (the commit {commit})" if commit else " (its git commit is in effective_run.yaml of the bundle)"
+    return (f"{_REFUSED}: {reason}\n"
+            "Suggestion: ask the person responsible for the recipe (the contact in the bundle) for the updated recipe, and redo the audit steps in the app (they are in the bundle, audit_steps.yaml).\n"
+            f"Suggestion: or use the version of the app that made the bundle{version}.")
+
+
+def _bundle_commit(zf: zipfile.ZipFile, top: str | None) -> str | None:
+    """The git commit the run record of an old bundle names, or None (the record is missing, unreadable or has none): read only to say it, never to accept the bundle."""
+    if not top:
+        return None
+    try:
+        record = load_no_shortcuts(zf.read(f"{top}/{RUN_FILE}").decode("utf-8"))
+    except (KeyError, UnicodeDecodeError, yaml.YAMLError, ShortcutError):
+        return None
+    value = record.get("git_commit") if isinstance(record, dict) else None
+    return str(value) if value and str(value) != "unknown" else None
 
 
 def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, bytes]:
@@ -295,7 +316,8 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         layout = session_zip_layout(names)
         if layout is None:
             if any(_OLD_BUNDLE_FOLDER in n for n in names):
-                raise SessionImportRefused(f"{_REFUSED}: this zip was made by an older version of the app (it holds a reproducibility recipe, not a session). It cannot be imported.")
+                top = next((n.split("/")[0] for n in names if _OLD_BUNDLE_FOLDER in n), None)
+                raise SessionImportRefused(old_bundle_refusal("this zip was made by an older version of the app (it holds a reproducibility recipe, not a session). It cannot be imported.", _bundle_commit(zf, top)))
             if any(n.endswith("/assembly.json") for n in names):
                 raise LegacySessionError("The zip holds a session saved by an older version of the app and cannot be opened. Nothing was written.")
             if any("/audit_" in n and n.endswith(".json") for n in names):
@@ -319,6 +341,8 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                        or legacy_session_problem(data, f"Imported session file {name}")
                        or refused_audit_step_in_ghost(data, f"Imported session file {name}"))
             if problem:
+                if layout.kind == "bundle" and "older version" in problem:
+                    raise LegacySessionError(old_bundle_refusal("this export was saved by an older version of the app and cannot be opened.", _bundle_commit(zf, layout.top)))
                 raise LegacySessionError(problem)
         zipped = documents[register_name]
         saves = [documents[n] for n in save_names]

@@ -40,7 +40,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot
+from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot, show_the_plots_table
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.test_shiny_step_order import _confirm_and_apply, _press
@@ -71,9 +71,9 @@ def staged_app():
                             entity_key="sample_id", label='table')
     schema["description"] = "One row per sample."
     plots = {
-        GOOD_A: minimal_plot("table", {"x": "group"}, [{"name": "geom_bar", "params": {}}], label=LABELS[GOOD_A]),
-        BAD: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "geom_col", "params": {}}, {"name": "scale_y_log10", "params": {}}], label=LABELS[BAD]),
-        GOOD_B: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "geom_col", "params": {}}], label=LABELS[GOOD_B]),
+        GOOD_A: minimal_plot("table", {"x": "group"}, [{"name": "plotnine_geom_bar", "params": {}}], label=LABELS[GOOD_A]),
+        BAD: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "plotnine_geom_col", "params": {}}, {"name": "plotnine_scale_y_log10", "params": {}}], label=LABELS[BAD]),
+        GOOD_B: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "plotnine_geom_col", "params": {}}], label=LABELS[GOOD_B]),
     }
     for plot in plots.values():
         plot["description"] = "A plot of the staged table."
@@ -154,6 +154,7 @@ def _break_the_bad_plot(page: Page) -> None:
     _open_filters_panel(page)
     set_mode(page, "audit")
     set_view(page, "T3")
+    show_the_plots_table(page)   # D-1456: with a figure shown Try is off; the step is written at the table the plot reads
     _wait_for_fb_col_option(page, "value")
     page.locator("#fb_col").select_option("value")
     _wait_shiny(page)
@@ -217,13 +218,14 @@ def test_the_alerts_panel_holds_one_entry_however_often_the_plot_is_drawn(page: 
         _show_plot(page, BAD)
     found = _mentions_the_bad_plot(_alerts(page))
     assert len(found) == 1, found
-    assert "layer 2 (scale_y_log10)" in found[0] and "Fix:" in found[0], found
+    assert "layer 2 (plotnine_scale_y_log10)" in found[0] and "Fix:" in found[0], found
     assert "No current reactive context" not in _server_log()
 
 
 def test_the_original_pane_of_compare_still_draws_and_the_alert_stays_one(page: Page, staged_app):
     _open_home(page, staged_app)
     _break_the_bad_plot(page)
+    _show_plot(page, BAD)   # Compare is drawn only while a plot is shown (D-1456: the step was written at the table)
     set_compare(page, True)
     reference = _image_of(page, f"#plot_group_{BAD}_cmp_base")
     assert _nonblank(reference) and _red_pixels(reference) == 0, "the original (Result) pane of Compare draws: the opening drew that table"

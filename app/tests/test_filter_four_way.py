@@ -41,7 +41,7 @@ def bundle(rows):
 
 def plot(rows):
     """HOME's real path: the audit steps are applied to the frame, then the factory draws it."""
-    return home_plot_data(FRAME.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}]})["s"].to_list()
+    return home_plot_data(FRAME.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "plotnine_geom_col", "params": {}}]})["s"].to_list()
 
 
 def rerun(rows):

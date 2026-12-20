@@ -4,6 +4,6 @@ plots:
   plot1:
     mapping: {x: category, y: x, fill: category}
     layers:
-      - name: geom_col
-      - name: scale_fill_manual
+      - name: plotnine_geom_col
+      - name: plotnine_scale_fill_manual
         params: {values: {"A": "red", "B": "blue"}}

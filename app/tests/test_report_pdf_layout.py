@@ -19,8 +19,14 @@ import pytest
 from app.modules.program_run import run_group
 from app.modules.report_pdf_layout import REPORT_PDF_FILTER_NAME
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
-from app.tests.test_export_audited_tables import Wide, step
+from app.tests.test_export_unread_tables import Wide
 from app.tests.test_export_download_path import _download_function, _run
+
+def step(place, reason):
+    """A row filter on the column `group` of the export world `Wide`."""
+    from app.modules.session_manager import make_audit_step
+    return make_audit_step("filter_row", {"column": "group", "op": "eq", "value": "A", "dtype": "String", "na": "remove"}, reason=reason, place=place, started_from="subtab_p")
+
 
 LONG_HASH = "ab" * 64
 LONG_PATH = "/home/user/a_very_long_folder_name/another_long_folder_name/yet_another_long_folder_name/the_file_with_a_long_name_of_data.tsv"

@@ -43,7 +43,7 @@ def row(column="identity", op="lt", value=99.0, dtype="Float64", na="keep"):
 
 # -- where the tried step is written ------------------------------------------------------------------------------
 def test_with_nothing_chosen_the_place_is_the_one_shown(world):
-    assert trial_places("T3:amr_heatmap", [], world.graph, world.lineage) == (("T3:amr_heatmap",), "")
+    assert trial_places("T3:hits_no_hit_labelled", [], world.graph, world.lineage) == (("T3:hits_no_hit_labelled",), "")
     assert trial_places("T1:ResFinder", [], world.graph, world.lineage) == (("T1:ResFinder",), ""), "a TABLE shown is a place a step can be tried at (new in this slice)"
 
 
@@ -57,7 +57,7 @@ def test_a_selection_that_does_not_hold_the_place_shown_is_refused_in_the_words_
 
 
 def test_two_places_on_one_path_the_metadata_and_nothing_shown_are_refused_in_plain_words(world):
-    places, problem = trial_places("T1:ResFinder", ["T1:ResFinder", "T3:amr_heatmap"], world.graph, world.lineage)
+    places, problem = trial_places("T1:ResFinder", ["T1:ResFinder", "T3:hits_no_hit_labelled"], world.graph, world.lineage)
     assert places == () and "lies below" in problem and problem.endswith("Nothing was tried."), "at most one place on a path (D-0553)"
     metadata = world.lineage.metadata_table
     assert metadata
@@ -68,7 +68,7 @@ def test_two_places_on_one_path_the_metadata_and_nothing_shown_are_refused_in_pl
 
 # -- the condition must fit every place ----------------------------------------------------------------------------
 def test_a_condition_that_does_not_fit_a_place_chosen_is_named_and_nothing_is_tried(world):
-    # `identity` is in ResFinder and in the Result data (T3) of the plot; it is not in MLST
+    # `identity` is in ResFinder and in the table the plot reads; it is not in MLST
     problem = fit_problem([row()], ["T1:ResFinder", "T1:MLST"], world.lineage, lambda place: None, name_of(world))
     assert problem.startswith("The condition does not fit every place chosen.") and "MLST" in problem and "ResFinder: Table, T1" not in problem.split("MLST")[0].split("chosen.")[1]
     assert problem.endswith("Choose places where the column is, or build the condition on another table.")
@@ -194,6 +194,39 @@ def test_a_condition_is_never_used_on_a_table_other_than_the_one_it_was_built_on
     assert "built on another table" in BUILT_ELSEWHERE_LINE and "Nothing was" in BUILT_ELSEWHERE_LINE
 
 
+def test_the_try_handler_refuses_a_condition_built_on_another_table_and_tries_nothing(monkeypatch):
+    """The guard of the REAL handler (`trial_handlers._try`, the line `rows_built_elsewhere`): no path of a user in the browser reaches it any more (a figure is refused first, D-1456, and showing
+    another table clears the staged condition), so it is tested here, where the staged row and the view on screen can be set apart. MUTATION: remove the guard and the engine is asked."""
+    from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, staged_filter_row
+    from app.tests.test_trial_panel_dependencies import _TrialThatCounts, _flush, _peek, _world
+    from shiny import reactive
+    key_a, key_b = ("r", "audit", "T1", None, "A"), ("r", "audit", "T1", None, "B")
+    trial = _TrialThatCounts()
+    world = _world(monkeypatch, trial=trial, current_view_key=lambda: key_b)
+    with reactive.isolate():
+        world.pending.set([staged_filter_row("x", "eq", 1, "Int64", None, view=key_a)])
+    _flush()
+    world.live.set("step_try", 1)
+    _flush()
+    assert world.notes[-1] == BUILT_ELSEWHERE_LINE.format(done="tried")
+    assert trial.tried == [] and _peek(world.trial_state) is None, "nothing was tried and no trial exists"
+
+
+def test_the_try_handler_does_not_refuse_a_condition_built_on_the_table_shown(monkeypatch):
+    """The control of the test above: with the same row and the view it was built on, the guard stays quiet (the handler goes on to the other checks)."""
+    from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, staged_filter_row
+    from app.tests.test_trial_panel_dependencies import _TrialThatCounts, _flush, _world
+    from shiny import reactive
+    key_a = ("r", "audit", "T1", None, "A")
+    world = _world(monkeypatch, trial=_TrialThatCounts(), current_view_key=lambda: key_a)
+    with reactive.isolate():
+        world.pending.set([staged_filter_row("x", "eq", 1, "Int64", None, view=key_a)])
+    _flush()
+    world.live.set("step_try", 1)
+    _flush()
+    assert BUILT_ELSEWHERE_LINE.format(done="tried") not in world.notes
+
+
 # -- FLOW-3: a column drop is tried like a condition ---------------------------------------------------------------------
 def test_the_columns_to_drop_are_the_ones_the_chooser_does_not_select_in_the_order_of_the_table():
     names = ["a", "b", "c", "d"]
@@ -204,19 +237,19 @@ def test_the_columns_to_drop_are_the_ones_the_chooser_does_not_select_in_the_ord
 
 
 def test_one_decision_for_each_column_written_at_each_place_with_no_reason():
-    nodes = tried_drop_nodes(["identity", "sample_id", "identity"], ["T3:amr_heatmap", "T1:ResFinder"])
-    assert [(n["place"], n["params"]["column"]) for n in nodes] == [("T3:amr_heatmap", "identity"), ("T1:ResFinder", "identity"), ("T3:amr_heatmap", "sample_id"), ("T1:ResFinder", "sample_id")], "a column named twice is one decision"
+    nodes = tried_drop_nodes(["identity", "sample_id", "identity"], ["T3:hits_no_hit_labelled", "T1:ResFinder"])
+    assert [(n["place"], n["params"]["column"]) for n in nodes] == [("T3:hits_no_hit_labelled", "identity"), ("T1:ResFinder", "identity"), ("T3:hits_no_hit_labelled", "sample_id"), ("T1:ResFinder", "sample_id")], "a column named twice is one decision"
     assert nodes[0]["id"] == nodes[1]["id"] and nodes[2]["id"] == nodes[3]["id"] and nodes[0]["id"] != nodes[2]["id"]
     assert all(n["node_type"] == "drop_column" and n["reason"] == "" and "plot_scope" not in n for n in nodes)
 
 
 def test_a_drop_that_does_not_fit_a_place_names_the_place_and_the_columns_and_a_type_difference_is_no_problem(world):
     present = lambda place: [("identity", "Float64"), ("sample_id", "String")]
-    assert drop_fit_problem(["identity"], ["T3:amr_heatmap"], world.lineage, present, name_of(world)) == ""
+    assert drop_fit_problem(["identity"], ["T3:hits_no_hit_labelled"], world.lineage, present, name_of(world)) == ""
     assert drop_fit_problem(["identity"], ["T1:ResFinder"], world.lineage, lambda place: [("identity", "String")], name_of(world)) == "", "a column is dropped whatever it holds"
-    text = drop_fit_problem(["identity", "gone"], ["T1:ResFinder", "T3:amr_heatmap"], world.lineage, present, name_of(world))
+    text = drop_fit_problem(["identity", "gone"], ["T1:ResFinder", "T3:hits_no_hit_labelled"], world.lineage, present, name_of(world))
     assert "does not fit every place" in text and "gone is not in the table there" in text and "Nothing was tried" in text and "identity is not" not in text
-    unknown = drop_fit_problem(["identity"], ["T3:amr_heatmap"], world.lineage, lambda place: None, name_of(world))
+    unknown = drop_fit_problem(["identity"], ["T3:hits_no_hit_labelled"], world.lineage, lambda place: None, name_of(world))
     assert unknown == "" or "not known" in unknown, "without the audited columns the lineage's plan decides"
 
 
@@ -228,17 +261,17 @@ def test_the_drop_is_told_in_words_and_says_that_no_row_is_removed():
 # D-0758 (2026-11-29): ResFinder's identity and overlap now reach ST22_Anchor, so a drop of them at T1:ResFinder breaks the join; the drop is tried at a table whose columns no later step reads.
 def test_the_columns_a_drop_removes_are_the_engines_count_rows_are_unchanged_and_the_panel_says_columns_not_rows(world, tmp_path):
     trial = PlaceTrial(world.orch, PlaceAudit(world.orch, world.anchors, tmp_path / "audit_anchors"), tmp_path / TRIAL_FOLDER)
-    result = trial.try_step(RECIPE_ID, [], tried_drop_nodes(["proportion_1"], ["T1:Bracken"]), world.plans)
+    result = trial.try_step(RECIPE_ID, [], tried_drop_nodes(["taxon_1"], ["T1:Bracken"]), world.plans)
     assert result.error is None
     original = world.orch.materialize_tier1(RECIPE_ID, "Bracken", world.anchors / "Bracken.parquet").collect()
     effect = result.effects[0]
     assert effect.rows_before == effect.rows_after == original.height, "a drop removes no row"
     assert effect.columns_before == original.width and effect.columns_after == original.width - 1 and effect.columns_removed == 1
     assert effect.state == "table changed", "the columns differ, so the table is not the same one although the rows are"
-    model = panel_model(result, drop_condition_lines(["proportion_1"]), name_of(world), KIND_DROP)
+    model = panel_model(result, drop_condition_lines(["taxon_1"]), name_of(world), KIND_DROP)
     assert model.effects[0] == f"Bracken: Table, T1: the step drops 1 column of {original.width} here (table changed)."
     assert "removes" not in model.effects[0] and "row" not in model.effects[0], "MUTATION Y6: the words of a drop never speak of rows"
-    assert trial.trial_table("Bracken", "T1").collect_schema().names() == [c for c in original.columns if c != "proportion_1"], "the table shown with the trial lacks the column"
+    assert trial.trial_place("T1:Bracken").collect_schema().names() == [c for c in original.columns if c != "taxon_1"], "the table shown with the trial lacks the column"
     trial.discard()
 
 

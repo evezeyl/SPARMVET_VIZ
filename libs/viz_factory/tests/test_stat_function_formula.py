@@ -38,17 +38,17 @@ def test_the_component_refuses_any_text_with_the_one_message(fun):
 
 def test_drawing_through_the_factory_names_the_plot_and_the_layer():
     recipe = {"plots": {"curve": {"mapping": {"x": "x", "y": "y"}, "layers": [
-        {"name": "geom_point"}, {"name": "stat_function", "params": {"fun": "lambda x: x * 2"}}]}}}
+        {"name": "plotnine_geom_point"}, {"name": "modif_stat_function", "params": {"fun": "lambda x: x * 2"}}]}}}
     with pytest.raises(VisualizationError) as error:
         VizFactory().render(pl.DataFrame({"x": [1.0, 2.0], "y": [2.0, 4.0]}), recipe, "curve").draw(show=False)
     text = str(error.value)
-    assert text.startswith("Plot 'curve', layer 2 (stat_function): " + STAT_FUNCTION_TEXT_BLOCKED)
+    assert text.startswith("Plot 'curve', layer 2 (modif_stat_function): " + STAT_FUNCTION_TEXT_BLOCKED)
     assert STAT_FUNCTION_TEXT_SUGGESTION in text
 
 
 def test_the_component_found_by_name_is_refused_too():
     with pytest.raises(VisualizationError) as error:
-        get_component("stat_function")(base(), {"fun": "sin"})
+        get_component("modif_stat_function")(base(), {"fun": "sin"})
     assert STAT_FUNCTION_TEXT_BLOCKED in str(error.value)
 
 
@@ -81,16 +81,16 @@ def test_a_stat_function_without_a_function_is_not_blocked_here_plotnine_decides
 
 
 def test_the_registered_help_says_it_is_blocked_for_now():
-    schema = COMPONENT_SCHEMAS["stat_function"]
+    schema = COMPONENT_SCHEMAS["modif_stat_function"]
     assert "BLOCKED FOR NOW" in schema["description"] and "line layer" in schema["description"]
     assert "Blocked for now" in schema["yaml_example"]
 
 
 def test_a_geom_with_the_function_stat_and_a_text_fun_gives_the_plain_message_with_plot_and_layer():
     recipe = {"plots": {"curve": {"mapping": {"x": "x", "y": "y"}, "layers": [
-        {"name": "geom_point"}, {"name": "geom_line", "params": {"stat": "stat_function", "fun": "lambda x: x**2"}}]}}}
+        {"name": "plotnine_geom_point"}, {"name": "plotnine_geom_line", "params": {"stat": "stat_function", "fun": "lambda x: x**2"}}]}}}
     with pytest.raises(VisualizationError) as error:
         VizFactory().render(pl.DataFrame({"x": [1.0, 2.0], "y": [2.0, 4.0]}), recipe, "curve").draw(show=False)
     text = str(error.value)
-    assert text.startswith("Plot 'curve', layer 2 (geom_line): " + STAT_FUNCTION_TEXT_BLOCKED)
+    assert text.startswith("Plot 'curve', layer 2 (plotnine_geom_line): " + STAT_FUNCTION_TEXT_BLOCKED)
     assert STAT_FUNCTION_TEXT_SUGGESTION in text

@@ -276,7 +276,7 @@ def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
     for s in schemas.values():
         s["description"] = "One row per a."
     joins = {"J": minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["a"], "how": "left", "maintain_order": "left_right"}])} if joined else None
-    plot = minimal_plot("J" if joined else "A", {"x": "a"}, [{"name": "geom_bar", "params": {}}], label="P")
+    plot = minimal_plot("J" if joined else "A", {"x": "a"}, [{"name": "plotnine_geom_bar", "params": {}}], label="P")
     plot["description"] = "Count."
     recipe = minimal_recipe("late", label="Two", schemas=schemas, joins=joins, plots={"p": plot})
     recipe["info"]["description"] = "Two tables."

@@ -1,33 +1,19 @@
 ui_label: "Virulence Bar"
 description: "One bar per sample: the number of DIFFERENT virulence genes detected in the sample (VirulenceFinder) that are on the APEC/STEC list of the recipe. It counts genes, not table rows: the table behind the figure (ST22_Anchor) has one row per sample, virulence gene and AMR gene hit, so counting its rows would make a sample with more AMR hits look more virulent. The plot's own tier 3 makes one row per sample with the genes joined into one text (virulence_genes) and their number (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them is not in the table behind the figure."
 taxonomy: {"family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Intermediate"}
-target_dataset: ST22_Anchor
-tier3:
-  steps:
-  - action: polars_group_by
-    comment: "One row per sample: the number of different virulence genes and the genes themselves, joined into one text, in alphabetical order (Eve, 2026-12-01: the VirulenceFinder results carry no identity or overlap, so the genes of a sample are collected, not filtered by a hit quality)."
-    by: [sample_id]
-    maintain_order: true
-    named_aggs:
-      virulence_gene_count: pl.col('Selected_Virulence_Genes').drop_nulls().n_unique()
-      virulence_genes: "pl.col('Selected_Virulence_Genes').drop_nulls().unique().sort().str.join(', ')"
-  - action: polars_sort
-    comment: "The samples with most genes first; the sample id breaks a tie."
-    by: [virulence_gene_count, sample_id]
-    descending: [true, false]
-    maintain_order: true
+from: virulence_genes_per_sample
 layers:
-- name: theme_minimal
+- name: modif_theme_minimal
   params: {}
-- name: geom_col
+- name: plotnine_geom_col
   params:
     width: 0.7
-- name: labs
+- name: plotnine_labs
   params:
     title: Virulence genes per sample (APEC/STEC list)
     x: Sample Id
     y: Number of different virulence genes
-- name: element_text
+- name: modif_element_text
   params:
     target: axis_text_x
     angle: 90

@@ -77,7 +77,7 @@ analysis_groups:
         target_dataset: C
         mapping: {{x: sample_id}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
     return entry

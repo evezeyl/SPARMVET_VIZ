@@ -49,7 +49,7 @@ def test_a_source_file_shown_is_refused_for_both_kinds_before_anything_else(kind
 
 
 def test_a_drop_needs_an_item_shown_a_table_at_t1_or_t2_or_the_result_data_of_a_plot_and_a_deselected_column():
-    """D-0878: a drop is offered at a table place (T1, T2) as well as at the Result data (T3) of a plot; never with nothing shown. MUTATION D1 fails here (the prefixes go back to T3 only)."""
+    """D-0878: a drop is offered at a table place (T1, T2) as well as at the table a plot reads; never with nothing shown. MUTATION D1 fails here (the prefixes go back to T3 only)."""
     assert try_state(KIND_DROP, 0, None, COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ())
     assert try_state(KIND_DROP, 0, "", COLUMNS, ["gene"]) == (False, NEEDS_PLACE_FOR_DROP, ())
     assert try_state(KIND_DROP, 0, "DS:metadata_schema", COLUMNS, ["gene"]) == (False, TRY_REFUSAL, ()), "a source file is not an audit place (D-0842): its own sentence"
@@ -131,7 +131,7 @@ def test_the_kind_drop_reads_the_column_chooser_and_names_the_columns(monkeypatc
     assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_actions_ui"), "a table at T1 is a place for a drop (D-0878)"
     with reactive.isolate():
         w.place.set(None)
-    assert "Show a table (T1 or T2) or a plot" in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui"), "nothing shown: no drop, and the bar says why"
+    assert "Show a place (the tier 1 of a table, a named T2 or a named T3)" in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui"), "nothing shown: no drop, and the bar says why"
 
 
 def test_the_condition_part_names_the_staged_rows_or_says_how_to_build_one(monkeypatch):

@@ -33,10 +33,8 @@ def recipe(a_tier1=(), tier2=(), tier3=()):
     plot = next(iter(raw["analysis_groups"].values()))["plots"]["p"]
     plot["mapping"] = {"x": "v"}                                                        # the plot draws `v`, not the key
     raw["data_schemas"]["A"]["tier1"]["steps"] = list(a_tier1)
-    if tier2:
-        raw["joins"]["J"]["tier2"] = {"steps": list(tier2)}
-    if tier3:
-        plot["tier3"] = {"steps": list(tier3)}
+    raw["joins"]["J"]["tier2"]["J_t2"]["steps"] = list(tier2) + raw["joins"]["J"]["tier2"]["J_t2"]["steps"]      # the named T2 and the named T3 of the plot keep the one harmless step of the staged recipe
+    raw["joins"]["J"]["tier3"]["p_t3"]["steps"] = list(tier3) + raw["joins"]["J"]["tier3"]["p_t3"]["steps"]
     return raw
 
 
@@ -45,6 +43,8 @@ def apply(df, step):
         return df.drop(*step["columns"])
     if step["action"] == "polars_with_columns":
         return df.with_columns(**{name: eval(text, {"pl": pl}) for name, text in step["named_exprs"].items()})   # noqa: S307 - test formulas
+    if step["action"] == "modif_filter":
+        return df.filter(pl.col(step["column"]) >= step["value"])
     raise ValueError(step["action"])
 
 
@@ -55,17 +55,17 @@ def replay(raw):
         a = apply(a, step)
     joined = a.join(B, on="sample_id", how="left", maintain_order="left")
     t2 = joined
-    for step in (raw["joins"]["J"].get("tier2") or {}).get("steps", []):
+    for step in raw["joins"]["J"]["tier2"]["J_t2"]["steps"]:
         t2 = apply(t2, step)
     t3 = t2
-    for step in (next(iter(raw["analysis_groups"].values()))["plots"]["p"].get("tier3") or {}).get("steps", []):
+    for step in raw["joins"]["J"]["tier3"]["p_t3"]["steps"]:
         t3 = apply(t3, step)
-    return {"T1:J": joined, "T2:J": t2, "T3:p": t3}
+    return {"T1:J": joined, "T2:J_t2": t2, "T3:p_t3": t3}
 
 
 def test_the_recipe_without_any_drop_is_accepted_and_builds_the_reference_for_the_next_tests():
     raw = recipe()
-    assert check(raw, "run") == [] and set(replay(raw)) == {"T1:J", "T2:J", "T3:p"}
+    assert check(raw, "run") == [] and set(replay(raw)) == {"T1:J", "T2:J_t2", "T3:p_t3"}
 
 
 def test_1_own_tier3_steps_that_count_rows_and_then_drop_the_key_are_accepted_and_built():
@@ -73,7 +73,7 @@ def test_1_own_tier3_steps_that_count_rows_and_then_drop_the_key_are_accepted_an
     raw = recipe(tier3=[COUNT, DROP_KEY])
     assert check(raw, "run") == []
     built = replay(raw)
-    assert "sample_id" not in built["T3:p"].columns and "n" in built["T3:p"].columns
+    assert "sample_id" not in built["T3:p_t3"].columns and "n" in built["T3:p_t3"].columns
     assert "sample_id" in built["T1:J"].columns                                              # the join before it still had the key
 
 
@@ -81,7 +81,7 @@ def test_2_own_tier2_steps_that_drop_the_key_after_the_last_join_are_accepted_an
     raw = recipe(tier2=[DROP_KEY])
     assert check(raw, "run") == []
     built = replay(raw)
-    assert "sample_id" not in built["T2:J"].columns and "v" in built["T3:p"].columns
+    assert "sample_id" not in built["T2:J_t2"].columns and "v" in built["T3:p_t3"].columns
 
 
 def test_the_checker_never_refuses_an_authors_drop_of_a_key_in_the_run_profile_the_audit_codes_are_for_audit_steps():
@@ -105,7 +105,7 @@ def test_3_the_same_drop_as_an_audit_step_where_a_later_join_uses_the_key_is_ref
     assert audit.created == 0
 
 
-@pytest.mark.parametrize("place", ["T1:J", "T2:J", "T3:p"])
+@pytest.mark.parametrize("place", ["T1:J", "T2:J_t2", "T3:p_t3"])
 def test_4_the_same_drop_as_an_audit_step_where_no_later_join_uses_the_key_is_accepted(place):
     audit = start_audit(recipe(), "1a2b3c4d")
     add_step(audit, place, DROP_KEY, "no longer needed")
@@ -177,10 +177,10 @@ def users_in(roots) -> dict:
 
 def test_the_rule_is_asked_only_for_audit_steps_by_the_source():
     """No caller of `utils.key_drop` outside the audit paths, by any form of import (F3 of the review of 2026-11-20 saw only `key_drop.<attr>`): in `utils`, `audit_copy` (add_step,
-    integrity_errors) and the checker's `audit_step_rules` (an audit step of an audit recipe, ST08, was AU04; plus the annotation of `__init__`) only; in `app`, the trial of a column drop (`_try_drop`, inside
+    integrity_errors, integrity_refusal: the run's refusal of a hand-made copy) and the checker's `audit_step_rules` (an audit step of an audit recipe, ST08, was AU04; plus the annotation of `__init__`) only; in `app`, the trial of a column drop (`_try_drop`, inside
     `trial_handlers.define_trial_server`, FLOW-3: the drop at the places chosen) and the restore of stored audit steps. The author's steps never reach the rule: `_Check.steps` calls `audit_step_rules` only for a step that carries an audit id."""
     users = users_in([ROOT / "libs/utils/src/utils", ROOT / "app"])
-    assert users == {"audit_copy.py": {"_key_drop", "integrity_errors"}, "recipe_check.py": {"__init__", "audit_step_rules"},
+    assert users == {"audit_copy.py": {"_key_drop", "integrity_errors", "integrity_refusal"}, "recipe_check.py": {"__init__", "audit_step_rules"},
                      "session_manager.py": {"split_key_drops"}, "trial_handlers.py": {"_try_drop", "define_trial_server"}}, users
 
 

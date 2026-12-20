@@ -53,8 +53,13 @@ def df():
 
 
 def jl(**params):
-    """One jittered point layer."""
-    return {"name": "geom_point", "params": {"position": "jitter", **params}}
+    """One jittered point layer. The modified component brings its default seed; the exact `plotnine_geom_point` with
+    `position: jitter` is refused when no seed is written (D-1603, 2026-12-20), so a layer that writes none is a modified one."""
+    return {"name": "modif_geom_jitter", "params": dict(params)}
+
+
+def is_jitter(layer):
+    return layer["name"] == "modif_geom_jitter" or (layer.get("params") or {}).get("position") == "jitter"
 
 
 def jitter_layers(**params):
@@ -73,7 +78,7 @@ def explicit(layers, seeds):
     """The same layers with the given numbers written on the jitter layers (in order)."""
     out, it = copy.deepcopy(layers), iter(seeds)
     for layer in out:
-        if (layer.get("params") or {}).get("position") == "jitter":
+        if is_jitter(layer):
             layer["params"]["random_state"] = next(it)
     return out
 
@@ -91,8 +96,8 @@ CASES = {
     "both unnumbered": ([jl(), jl()], None, [DEFAULT, DEFAULT]),
     "audit pin over two numbers": ([jl(random_state=11), jl(random_state=22)], 777, [777, 777]),
     "audit pin over one numbered, one not": ([jl(random_state=11), jl()], 777, [777, 777]),
-    "sina": ([{"name": "geom_sina"}], None, [DEFAULT]),
-    "sina, recipe 5": ([{"name": "geom_sina", "params": {"random_state": 5}}], None, [5]),
+    "sina": ([{"name": "modif_geom_sina"}], None, [DEFAULT]),
+    "sina, recipe 5": ([{"name": "modif_geom_sina", "params": {"random_state": 5}}], None, [5]),
 }
 
 
@@ -100,15 +105,15 @@ def render_layers(layers, seeds):
     """The same layers with the given numbers written on the random layers (in order)."""
     out, it = copy.deepcopy(layers), iter(seeds)
     for layer in out:
-        if (layer.get("params") or {}).get("position") == "jitter" or layer["name"] == "geom_sina":
+        if is_jitter(layer) or layer["name"] == "geom_sina":
             layer.setdefault("params", {})["random_state"] = next(it)
     return out
 
 
 def all_places(df, layers, pin):
     """Run one plot through the places; return (pictures per place, the export's seeds)."""
-    home_state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
-    override = home_state["t3_plot_overrides"]["subtab_p"] if pin is not None else None
+    home_state = {"plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
+    override = home_state["plot_overrides"]["subtab_p"] if pin is not None else None
 
     home = positions(df, layers, seed_pin=override)          # the HOME handler's call
     reference = positions(df, layers)                                  # the comparison reference pane: no pin
@@ -135,7 +140,7 @@ def test_every_place_draws_the_picture_of_the_seeds_each_layer_must_get(df, case
 @pytest.mark.parametrize("case", list(CASES))
 def test_the_record_holds_the_seeds_that_were_really_used(case):
     layers, pin, expected = CASES[case]
-    home_state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
+    home_state = {"plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
     plan = export_seed_plan({"p": {"layers": layers}}, home_state, default=DEFAULT)
     per_layer = seeds_per_layer_record(plan)["p"]
     assert [r["seed"] for r in per_layer] == expected
@@ -163,7 +168,7 @@ def test_the_mixed_plot_the_unnumbered_layer_never_takes_the_other_layers_number
 def test_the_export_reads_the_pin_from_home_state_whatever_the_audit_trail_flag():
     """No flag is an argument of the export path: the pin in home_state is the seed (Reshuffle works without
     t3_sandbox_enabled)."""
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": 777, "alpha": 0.3}, "subtab_q": {"fill_color": "red"}}}
+    state = {"plot_overrides": {"subtab_p": {"random_state": 777, "alpha": 0.3}, "subtab_q": {"fill_color": "red"}}}
     plan = export_seed_plan({"p": {"layers": jitter_layers(random_state=123)}, "q": {"layers": jitter_layers()}},
                             state, default=DEFAULT)
     assert [(ls.seed, ls.source) for ls in plan["p"]] == [(777, "audit")]
@@ -187,7 +192,7 @@ def test_a_plot_without_a_seed_uses_the_default_and_records_it_as_default(df):
 
 
 def test_a_plot_with_no_random_layer_has_no_seed_and_no_record():
-    plan = export_plot_seeds({"p": {"layers": [{"name": "geom_bar"}]}}, {"p": 777}, default=DEFAULT)
+    plan = export_plot_seeds({"p": {"layers": [{"name": "plotnine_geom_bar"}]}}, {"p": 777}, default=DEFAULT)
     assert seeds_per_plot_record(plan) == {} and seeds_per_layer_record(plan) == {}
 
 
@@ -195,7 +200,7 @@ def test_the_record_covers_every_exported_random_plot():
     plots = {
         "a": {"layers": jitter_layers(random_state=1)},
         "b": {"layers": jitter_layers()},
-        "c": {"layers": [{"name": "geom_bar"}]},
+        "c": {"layers": [{"name": "plotnine_geom_bar"}]},
     }
     plan = export_plot_seeds(plots, {}, default=DEFAULT)
     assert seeds_per_plot_record(plan) == {"a": 1, "b": DEFAULT}
@@ -203,11 +208,11 @@ def test_the_record_covers_every_exported_random_plot():
 
 
 def test_the_record_per_layer_names_each_layer_its_seed_and_its_source():
-    layers = [{"name": "geom_bar"}, jl(random_state=11), jl()]
+    layers = [{"name": "plotnine_geom_bar"}, jl(random_state=11), jl()]
     plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
     assert seeds_per_layer_record(plan) == {"p": [
-        {"layer_index": 1, "layer": "geom_point", "seed": 11, "source": "recipe"},
-        {"layer_index": 2, "layer": "geom_point", "seed": DEFAULT, "source": "default"},
+        {"layer_index": 1, "layer": "modif_geom_jitter", "seed": 11, "source": "recipe"},
+        {"layer_index": 2, "layer": "modif_geom_jitter", "seed": DEFAULT, "source": "default"},
     ]}
     assert seeds_per_plot_record(plan) == {"p": [11, DEFAULT]}
     assert seed_sources_per_plot(plan) == {"p": "mixed"}
@@ -226,7 +231,7 @@ def test_the_bundle_plot_follows_an_audit_pin_when_the_audit_trail_is_off(df, re
     """With t3_sandbox_enabled off the export has no aesthetic overrides at all, but Reshuffle still
     pinned a seed in HOME: the exported plot must be the one the user saw."""
     pin = 777
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}}
+    state = {"plot_overrides": {"subtab_p": {"random_state": pin}}}
     home = positions(df, recipe_layers, seed_pin={"random_state": pin})
     plan = export_seed_plan({"p": {"layers": recipe_layers}}, state, default=DEFAULT)
     assert np.array_equal(positions(df, recipe_layers, **render_seed_args(plan["p"])), home)
@@ -247,7 +252,7 @@ def test_only_the_audit_seed_is_passed_to_the_render():
 # ---------------------------------------------------------------------------
 
 def test_a_pinned_plot_has_one_audit_step_that_says_the_seed_and_the_layers():
-    plan = export_plot_seeds({"p": {"layers": [jl(random_state=11), {"name": "geom_bar"}, jl()]},
+    plan = export_plot_seeds({"p": {"layers": [jl(random_state=11), {"name": "plotnine_geom_bar"}, jl()]},
                               "q": {"layers": jitter_layers(random_state=3)}}, {"p": 777}, default=DEFAULT)
     steps = seed_pin_steps(plan)
     assert list(steps) == ["p"], "a plot that is not pinned has no step"
@@ -303,7 +308,7 @@ def test_an_audit_pin_beats_the_recipe_default_in_the_export():
 # ---------------------------------------------------------------------------
 
 def in_use(layers, plot_defaults=None, pin=None):
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
+    state = {"plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
     return seed_in_use(layers, plot_defaults, state, "p", default=DEFAULT)
 
 
@@ -317,8 +322,8 @@ def in_use(layers, plot_defaults=None, pin=None):
     ("a pin", jitter_layers(), None, 9, False),
     ("a pin over a number", jitter_layers(random_state=5), None, 9, False),
     ("mixed: one layer with a number, one without", [jl(random_state=11), jl()], None, None, False),
-    ("no random layer", [{"name": "geom_bar"}], None, None, False),
-    ("stat sina", [{"name": "geom_point", "params": {"stat": "sina"}}], None, None, True),
+    ("no random layer", [{"name": "plotnine_geom_bar"}], None, None, False),
+    ("stat sina", [{"name": "plotnine_geom_point", "params": {"stat": "sina"}}], None, None, True),
 ])
 def test_reshuffle_is_offered_only_where_no_seed_is_written_anywhere(what, layers, plot_defaults, pin, offered):
     assert reshuffle_offered(in_use(layers, plot_defaults, pin)) is offered, what
@@ -339,14 +344,14 @@ def test_a_click_would_be_a_pin_that_hides_the_control_again():
     (jitter_layers(random_state=42), {"random_state": 5}, 7, "seed 7, pinned in the audit"),
     ([jl(random_state=11), jl()], None, None, "seeds 11 (written in the recipe), 0 (default)"),
     ([jl(random_state=11), jl()], {"random_state": 5}, None, "seeds 11 (written in the recipe), 5 (recipe default)"),
-    ([jl(random_state=3), {"name": "geom_bar"}, jl(random_state=3)], None, None, "seed 3, written in the recipe"),
+    ([jl(random_state=3), {"name": "plotnine_geom_bar"}, jl(random_state=3)], None, None, "seed 3, written in the recipe"),
 ])
 def test_the_seed_line_says_the_seed_and_where_it_comes_from(layers, plot_defaults, pin, text):
     assert seed_caption(in_use(layers, plot_defaults, pin)) == text
 
 
 def test_no_seed_line_for_a_plot_without_a_random_layer():
-    assert seed_caption(in_use([{"name": "geom_bar"}])) is None
+    assert seed_caption(in_use([{"name": "plotnine_geom_bar"}])) is None
 
 
 def test_a_pin_applies_to_every_random_layer_and_the_text_says_so():
@@ -377,7 +382,7 @@ def test_the_default_seed_is_the_number_zero_in_the_factory_and_in_the_export(df
 
 def test_a_pin_of_zero_beats_a_written_seed_in_every_place(df):
     layers = jitter_layers(random_state=5)
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": 0}}}
+    state = {"plot_overrides": {"subtab_p": {"random_state": 0}}}
     assert audit_pin_of(state, "p") == 0 and seed_pins_from_home_state(state, ["p"]) == {"p": 0}
     seeds = in_use(layers, pin=0)
     assert [(ls.seed, ls.source) for ls in seeds] == [(0, "audit")]
@@ -428,9 +433,9 @@ def test_a_recipe_default_of_zero_is_a_seed_in_every_place(df):
 # --- the bootstrapped summary layer is seeded and recorded like jitter (D-0278 point 1, D-0279 point 1) ---------------
 
 @pytest.mark.parametrize("layer", [
-    {"name": "stat_summary"},                                          # plotnine's default function is the bootstrap
-    {"name": "stat_summary", "params": {"fun_data": "mean_cl_boot"}},
-    {"name": "geom_pointrange", "params": {"stat": "summary"}},
+    {"name": "plotnine_stat_summary"},                                          # plotnine's default function is the bootstrap
+    {"name": "plotnine_stat_summary", "params": {"fun_data": "mean_cl_boot"}},
+    {"name": "plotnine_geom_pointrange", "params": {"stat": "summary"}},
 ])
 def test_a_bootstrapped_summary_layer_is_recorded_with_its_seed(layer):
     layers = [copy.deepcopy(layer)]
@@ -440,5 +445,5 @@ def test_a_bootstrapped_summary_layer_is_recorded_with_its_seed(layer):
 
 
 def test_a_non_random_summary_layer_has_no_seed_in_the_record():
-    layers = [{"name": "stat_summary", "params": {"fun_data": "mean_se"}}]
+    layers = [{"name": "plotnine_stat_summary", "params": {"fun_data": "mean_se"}}]
     assert seeds_per_layer_record(export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)) == {}

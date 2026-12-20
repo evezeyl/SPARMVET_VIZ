@@ -12,14 +12,14 @@ plots:
       y: y
       label: label
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         color: green
-    - name: geom_label
+    - name: plotnine_geom_label
       params:
         nudge_y: 2
         size: 8
         fill: white
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

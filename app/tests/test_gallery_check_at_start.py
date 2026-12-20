@@ -28,13 +28,13 @@ def _gallery(tmp_path: Path, *names: str) -> Path:
 
 def _add_broken(work: Path) -> None:
     shutil.copytree(work / "bar_simple", work / "bar_wrong")
-    text = (work / "bar_wrong" / RECIPE).read_text().replace("bar_simple", "bar_wrong").replace("name: geom_bar", "name: geom_barr")
+    text = (work / "bar_wrong" / RECIPE).read_text().replace("bar_simple", "bar_wrong").replace("name: plotnine_geom_bar", "name: geom_barr")
     (work / "bar_wrong" / RECIPE).write_text(text)
 
 
 def test_the_start_check_refuses_a_wrong_argument_and_a_wrong_theme(tmp_path):
     work = _gallery(tmp_path, "bar_simple")
-    for name, old, new in (("bar_colr", "{name: geom_bar, params: {}}", "{name: geom_bar, params: {colr: red}}"),
+    for name, old, new in (("bar_colr", "{name: plotnine_geom_bar, params: {}}", "{name: plotnine_geom_bar, params: {colr: red}}"),
                            ("bar_theme", "        layers:", "        theme: theme_nope\n        layers:")):
         shutil.copytree(work / "bar_simple", work / name)
         text = (work / name / RECIPE).read_text().replace("bar_simple", name)

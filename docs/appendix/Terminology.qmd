@@ -13,9 +13,9 @@ This document defines the authoritative nomenclature for the **SPARMVET_VIZ** pl
 ## Technical Components
 
 - **Anchor (Tier 1/2)**: The authoritative, materialized Parquet file representing the joined and cleaned data of one collection.
-- **Leaf (Tier 3)**: The table a plot reads: the Tier 2 table of its data, plus the plot's own `tier3` steps (audit steps are written there). A plot without such steps reads its Tier 2 table.
-- **Step list**: A serialized YAML sequence of transformation nodes (`steps:` of a join, or `tier1:` / `tier2:` of a data schema).
-- **Audit steps**: The steps a user sends to audit, each with a reason. A step is written at one place (Tier 1, 2 or 3 of a table or plot).
+- **Leaf (Tier 3)**: The place a plot reads, named in its `from:`: a table, a named Tier 2 place or a named Tier 3 place. A plot holds no steps.
+- **Step list**: A serialized YAML sequence of transformation nodes (`steps:` of `tier1` of a table or a join, or of one of its named places in `tier2` / `tier3`).
+- **Audit steps**: The steps a user sends to audit, each with a reason. A step is written at one place (Tier 1, or a named place of Tier 2 or 3 of a table), never in a plot.
 - **Bootloader (bootloader.py)**: The system initialization engine responsible for path authority, UI app features toggling, and discovery of the data analysis recipes.
 
 ## Configuration

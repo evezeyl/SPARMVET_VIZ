@@ -8,5 +8,5 @@ plots:
       x: x
       y: y
     layers:
-    - name: stat_sum
+    - name: plotnine_stat_sum
       params: {}

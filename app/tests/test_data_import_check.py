@@ -72,7 +72,7 @@ data_schemas:
         target_dataset: T
         mapping: {{x: country}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """
 

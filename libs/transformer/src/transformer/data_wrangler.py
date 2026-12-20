@@ -13,9 +13,19 @@ from typing import Dict, Any, List
 from transformer.registry import get_action_function
 from utils.step_migration import removed_action_catalog
 from utils.action_names import JOIN
-from utils.errors import TransformationError, DataAnalysisRecipeError
-from utils.recipe_tiers import OLD_AUDIT_LIST, TWO_LIST_REMOVED
+from utils.errors import TransformationError, DataAnalysisRecipeError, SPARMVET_Error
+from utils.recipe_tiers import NAMED_TIERS, OLD_AUDIT_LIST, TWO_LIST_REMOVED, named_places
 from utils.pipeline_error import PipelineError
+
+
+def _failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
+    """The plain sentence for a step that failed: which step and action, and what is wrong, with no name of an internal error class (an error of our own says what is wrong in its own text; any other
+    error is told as unexpected, with its kind in brackets, so that it can still be traced)."""
+    if isinstance(exc, SPARMVET_Error):
+        said = str(exc)
+        own = f"step {action_name}: "                      # the actions begin their sentence with this; the step is already named here
+        return f"step {step_number} ('{action_name}') failed: {said[len(own):] if said.startswith(own) else said}"
+    return f"step {step_number} ('{action_name}') failed with an unexpected error ({type(exc).__name__}): {exc}"
 
 
 class DataWrangler:
@@ -67,6 +77,11 @@ class DataWrangler:
                 tip=f"Write {tier}: {{steps: [...]}} (the list under steps). Rewrite tool: {tool}.")
         if OLD_AUDIT_LIST in held:
             raise DataAnalysisRecipeError(f"{tier} has the key {OLD_AUDIT_LIST}, which is not used any more.", tip=TWO_LIST_REMOVED)
+        if tier in NAMED_TIERS and named_places(body, tier):
+            # A table's tier 2 or tier 3 holds NAMED places (the `from:` form), read by the one reader of the form in utils; the engine runs one place at a time.
+            raise DataAnalysisRecipeError(
+                f"{tier} of this table holds named places ({', '.join(named_places(body, tier))}); the engine reads one place at a time.",
+                tip=f"Hand in one place as {{{tier}: {{data_engine?, steps}}}} (app.shared.build builds it from the place).")
         extra = sorted(k for k in held if k not in ("data_engine", "steps"))
         if extra:
             raise DataAnalysisRecipeError(
@@ -158,7 +173,7 @@ class DataWrangler:
             except Exception as exc:
                 pe = PipelineError(
                     component="DataWrangler",
-                    problem=f"Action '{action_name}' raised {type(exc).__name__}: {exc}",
+                    problem=_failed_step_words(step_idx, action_name, exc),
                     location=f"wrangling step {step_idx}: action='{action_name}'",
                     fix="Review the action parameters and the data state at this step.",
                     who="data_analysis_recipe_author",

@@ -3,7 +3,7 @@
 Three behaviours of `DataOrchestrator.materialize_tier1` used to hide a mistake of the recipe:
   - a collection id that is neither a join nor a schema was replaced by the FIRST join of the recipe;
   - a join step that named an ingredient the join does not hold was skipped with a console line;
-  - a join whose `ingredients` named no known schema was assembled from ALL the schemas of the recipe.
+  - a join whose `from:` named no known schema was assembled from ALL the schemas of the recipe.
 Each gave a table that looked right and was something else. They fail now and name the id.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_orchestrator_fails_loudly.py -q
@@ -54,7 +54,7 @@ def test_a_step_that_names_an_ingredient_the_join_does_not_hold_fails(tmp_path):
 def test_a_join_whose_ingredient_is_not_a_schema_fails_and_is_not_built_from_everything(tmp_path):
     world = World(tmp_path)
     entry = world.data_analysis_recipes_dir / "tiny.yaml"
-    entry.write_text(entry.read_text().replace("- dataset_id: T", "- dataset_id: Not_A_Schema"))
+    entry.write_text(entry.read_text().replace("from: [T]", "from: [Not_A_Schema]"))
     bump(entry)
     with pytest.raises(Exception, match="Not_A_Schema"):
         _build(world)
@@ -85,7 +85,6 @@ data_schemas:
       sample_id: {{original_name: sample_id, type: {left_type}, ui_label: Sample, is_entity_id: true}}
       group: {{original_name: group, type: Categorical, ui_label: Group}}
     tier1: {{steps: []}}
-    tier2: {{steps: []}}
   R:
     source: {{type: local_tsv, path: {world.data_dir / "R.tsv"}}}
     null_values: []
@@ -94,12 +93,9 @@ data_schemas:
       {right_key}: {{original_name: {right_key}, type: {right_type}, ui_label: Sample}}
       year: {{original_name: year, type: Int64, ui_label: Year}}
     tier1: {{steps: []}}
-    tier2: {{steps: []}}
 joins:
   C:
-    ingredients:
-      - dataset_id: T
-      - dataset_id: R
+    from: [T, R]
     tier1:
       steps:
         {extra_step}
@@ -108,18 +104,16 @@ joins:
           {on}
           how: left
           maintain_order: left_right
-    tier2:
-      steps: []
 analysis_groups:
   g:
     ui_label: G
     plots:
       p:
         ui_label: P
-        target_dataset: C
+        from: C
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
     list_data(entry, base=world.data_dir)      # W5 (D-0967): the files are listed in the example-data file

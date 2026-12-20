@@ -54,7 +54,7 @@ from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.test_shiny_step_order import N, _free_port, _red_pixels, _same_picture
 from app.tests.fresh_user_data import ONE_USER
 from utils.example_data import example_data_text
-from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
+from utils.recipe_factory import minimal_named_place, minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
 WORK = REPO / "tmpAI" / "browser_plot_tier3"
@@ -71,14 +71,19 @@ def _running(work: Path, with_broken: bool):
     (work / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label=Path("../t.tsv").stem)
     schema["description"] = "One row per sample."
+    # The table has one named T2 (`second`, every score from 1 on: the 30 rows) and the plots read named places (D-1425, D-1426: a plot holds no steps): `kept` reads the named T3 `kept_t3`
+    # (a filter, 15 rows), `full` reads the named T2 itself (30 rows), `broken` reads the named T3 `broken_t3` whose step fails on the values.
+    schema["tier2"] = {"second": minimal_named_place("T2", "t", [{"action": "modif_filter", "column": "score", "op": "ge", "value": 1, "na": "remove"}], "Second tier")}
+    named_t3 = {"kept_t3": ("Kept rows", [KEEP]), "broken_t3": ("Broken step", [CAST_NAMES])}
+    schema["tier3"] = {place: minimal_named_place("T3", "second", steps, label) for place, (label, steps) in named_t3.items() if place != "broken_t3" or with_broken}
     plots = {}
-    for plot_id, label, tier3, text in (
-            (KEPT, "kept plot", [KEEP], "The plot whose recipe keeps the scores from 16."),
-            (FULL, "full plot", None, "The same plot with no tier-3 steps."),
-            (BROKEN, "broken plot", [CAST_NAMES], "The same plot whose tier-3 step fails on the values.")):
+    for plot_id, label, reads, text in (
+            (KEPT, "kept plot", "kept_t3", "The plot whose named T3 keeps the scores from 16."),
+            (FULL, "full plot", "second", "The same plot reading the named T2, with no T3 steps."),
+            (BROKEN, "broken plot", "broken_t3", "The same plot whose named T3 step fails on the values.")):
         if plot_id == BROKEN and not with_broken:
             continue
-        plot = minimal_plot("t", {"x": "year"}, [{"name": "geom_bar", "params": {}}], label=label, tier3=tier3)
+        plot = minimal_plot(reads, {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}], label=label)
         plot["description"] = text
         plots[plot_id] = plot
     recipe = minimal_recipe("t", label="T", schemas={"t": schema}, plots=plots)
@@ -195,14 +200,16 @@ def _alerts(page: Page) -> list:
 
 def test_the_data_preview_of_each_plot_holds_the_rows_of_the_table_it_reads(page: Page, staged_app):
     _start(page, staged_app)
-    _data_view(page, "T3")
     _plot_tab(page, KEPT)
+    _data_view(page, "T3")                               # the plot reads the named T3 `kept_t3`: the one named T3 on its path
     _rows(page, N - THRESHOLD + 1)                       # T3 of the plot with tier-3 steps: the 15 kept rows
     _plot_tab(page, FULL)
+    _data_view(page, "T3")                               # the plot reads the named T2: T3 is that place (T3 = T2)
     _rows(page, N)                                       # the plot without: the 30 rows
     _data_view(page, "T2")
     _rows(page, N)                                       # T2: the stored Tier 2, 30 rows
     _plot_tab(page, KEPT)
+    _data_view(page, "T2")
     _rows(page, N)
     assert not [a for a in _alerts(page) if "error" in a.lower()], "no error for the plots that can be read"
 
@@ -233,13 +240,15 @@ def test_every_plot_is_drawn_from_its_own_table_in_exploration_in_audit_mode_and
     assert np.asarray(left[KEPT]).shape == np.asarray(left[FULL]).shape
 
 
-def test_a_tier3_step_that_fails_on_the_values_keeps_the_recipe_listed_and_the_report_names_the_plot_and_the_step(page: Page, broken_app):
-    """D-0766 (it replaces the refusal of D-0327 at the opening): a plot that cannot be drawn may be a problem of the data, so the recipe stays in the list and
-    HOME shows it; the report names the plot and the step, and the other plots open. MUTATION: an opening that rejects the recipe again removes it from the
+def test_a_tier3_step_that_fails_on_the_values_keeps_the_recipe_listed_and_the_report_names_the_place_and_the_step(page: Page, broken_app):
+    """D-0766 (it replaces the refusal of D-0327 at the opening): a table or a plot that cannot be built may be a problem of the data, so the recipe stays in the list and
+    HOME shows it; the report names the place and the step, and the other plots open. MUTATION: an opening that rejects the recipe again removes it from the
     selector and this fails."""
     _open_app(page, broken_app)
-    toast = page.locator(".shiny-notification").filter(has_text=f"'{BROKEN}'")
-    expect(toast).to_have_count(1, timeout=240_000)                      # the report names the plot ...
+    # The plot `broken` reads the named T3 `broken_t3`, and that place is what fails: the report names the place and its table (D-0766: "the plot or the table"); the plot is told
+    # as not checked because of it (`opening_build._not_checked_lines`).
+    toast = page.locator(".shiny-notification").filter(has_text="'broken_t3'")
+    expect(toast).to_have_count(1, timeout=240_000)                      # the report names the failing place ...
     expect(toast).to_contain_text("step 1", timeout=10_000)              # ... and the step
     expect(toast).to_contain_text("problem of the data file")            # and says it may be the data, not the recipe
     options = page.evaluate("() => Array.from(document.querySelectorAll('#data_analysis_recipe_id option')).map(o => o.value)")

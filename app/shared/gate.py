@@ -17,7 +17,7 @@ If deleted: HOME lists no recipe (no verdict) and no recipe data is checked.
 
 # @deps
 # provides: class:DataAnalysisRecipeProblem, const:REQUIRED_COVERAGE, const:SHOWN_ADVICES, class:DataCheck, class:TableReader, type:NameCheck, function:graph_of, function:checker_problems, function:checker_advices, function:home_advice_entries, function:validate_advice_entries, function:validate_data_analysis_recipe, function:engine_load_problems, function:check_data, function:zero_rows_warning, function:count_steps_written, function:unread_steps_problem
-# consumes: app/shared/catalogues.py (checker_catalogs), libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (tier3_steps), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids_refusal), libs/utils/src/utils/config_loader.py (ConfigManager), libs/utils/src/utils/table_keys.py (load_error_text), libs/transformer/src/transformer/data_wrangler.py (tier_steps)
+# consumes: app/shared/catalogues.py (checker_catalogs), libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (named_places), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids_refusal), libs/utils/src/utils/config_loader.py (ConfigManager), libs/utils/src/utils/table_keys.py (load_error_text), libs/transformer/src/transformer/data_wrangler.py (tier_steps)
 # consumed_by: app/src/bootloader.py, app/modules/home_data_check.py, app/modules/data_analysis_recipe_validator.py, app/modules/session_import.py, app/handlers/recipe_gate_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_gate_equality.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/decision_ledger.md (D-1137, D-0760, D-0763, D-0773, D-1117), .claude/knowledge/architecture_decisions.md#ADR-107
 # @end_deps
@@ -35,7 +35,7 @@ from utils.fix_text import with_fix
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_refusal
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
-from utils.recipe_tiers import tier3_steps
+from utils.recipe_tiers import NAMED_TIERS, named_places
 from utils.table_keys import load_error_text
 
 from app.shared.catalogues import checker_catalogs
@@ -50,7 +50,7 @@ NameCheck = Callable[[dict, str], Optional[tuple[str, str]]]
 REQUIRED_COVERAGE = frozenset({"structure", "actions", "components", "engines", "columns"})
 # Advices that tell the author what a choice does to the result (a float join key, a join of a table with itself, a position step after an unfixed row order).
 # The other advices (missing descriptions and the like) are for the author's own review and stay out of HOME's panel.
-SHOWN_ADVICES = frozenset({"J12", "J13", "ST13", "ST14", "ST15", "E06", "S12"})   # E06 (D-1347): the app chose another marker name than the one written
+SHOWN_ADVICES = frozenset({"J12", "J13", "ST13", "ST14", "ST15", "ST17", "E06", "S12"})   # E06 (D-1347): the app chose another marker name than the one written
 
 # Sections whose entries (dataset id -> spec) may carry tier1 and tier2 (D-0250).
 _SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")
@@ -270,28 +270,27 @@ def engine_load_problems(path: Union[str, Path], *, name_check: Optional[NameChe
     read = 0
     block_problems = False
     for location, body in _tiered_bodies(raw):
-        seen: set[str] = set()
-        for tier in ("tier1", "tier2"):
-            try:
-                read += len(DataWrangler.tier_steps(body, tier))
-            except Exception as exc:
-                message = str(exc)
-                block_problems = True
-                # the same message for both tiers (an old container): report it once
-                if message in seen:
-                    continue
-                seen.add(message)
-                problems.append(DataAnalysisRecipeProblem(name, f"{location}.{tier}", message, getattr(exc, "tip", None)))
-    # The tier-3 steps of the plots: read by the one lookup `DataOrchestrator.materialize_tier3` uses (`utils.recipe_tiers.tier3_steps`),
-    # per plot entry as the groups write them (a plot id written twice is then counted twice as written and once as read: refused).
+        try:
+            read += len(DataWrangler.tier_steps(body, "tier1"))
+        except Exception as exc:
+            block_problems = True
+            problems.append(DataAnalysisRecipeProblem(name, f"{location}.tier1", str(exc), getattr(exc, "tip", None)))
+        # The named places written inside the table (D-1452): each is read as the build reads it (`app.shared.build`: the place's data_engine and steps only).
+        for tier in NAMED_TIERS:
+            for place_id, place in named_places(body, tier).items():
+                held = {tier: {key: place[key] for key in ("data_engine", "steps") if key in place}}
+                try:
+                    read += len(DataWrangler.tier_steps(held, tier))
+                except Exception as exc:
+                    block_problems = True
+                    problems.append(DataAnalysisRecipeProblem(name, f"{location}.{tier}.{place_id}", str(exc), getattr(exc, "tip", None)))
+    # A plot holds no steps (D-1426): it reads the place its `from:` names, so a step list written in a plot entry is read by nothing and the count below refuses it.
     plot_written = 0
     for group in (raw.get("analysis_groups") or {}).values() if isinstance(raw.get("analysis_groups"), dict) else []:
         plots = group.get("plots") if isinstance(group, dict) else None
         for plot_id, entry in (plots or {}).items() if isinstance(plots, dict) else []:
-            if not isinstance(entry, dict):
-                continue
-            plot_written += count_steps_written(entry)
-            read += len(tier3_steps(raw, plot_id))
+            if isinstance(entry, dict):
+                plot_written += count_steps_written(entry)
     if not block_problems:
         # Written: everything in the recipe except `analysis_groups` and `plots` (ConfigManager keeps a flat copy of the plot entries
         # under `plots`: counting it would count every plot step twice) plus the whole of each plot entry, so that a step list the
@@ -397,8 +396,8 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 problems.append(DataAnalysisRecipeProblem(name, location, text, way_out, kind="wrong_file", table=ds_id,
                                                           file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
-        # written in the table, apart from its tier 2 (run when a plot reads the table), must have been among them (D-0050).
-        written = count_steps_written({key: value for key, value in spec.items() if key != "tier2"})
+        # written in the table, apart from its named places (tier 2 and tier 3, run when a plot reads them, D-1452), must have been among them (D-0050).
+        written = count_steps_written({key: value for key, value in spec.items() if key not in ("tier2", "tier3")})
         unread = unread_steps_problem(name, location, written, len(DataWrangler.tier_steps(spec, "tier1")))
         if unread is not None:
             problems.append(unread)

@@ -12,7 +12,7 @@ from app.handlers.export_handlers import blocked_export_notice, changed_since_vi
 from app.tests.audit_nodes import audited_lf as audited_frame, filter_nodes
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import FILTER_A, FILTER_B
-from app.tests.test_tier2_store import Tier2World
+from app.tests.test_tier2_store import PLACE, Tier2World
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +35,7 @@ def keys(w):
 
 
 def base(w):
-    return w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys(w))
+    return w.orch.materialize_tier2("tiny", PLACE, w.anchor, keys=keys(w))
 
 
 def ids(lf):
@@ -93,7 +93,8 @@ def test_my_view_builds_on_tier2_when_there_are_tier2_steps(world):
 
 def test_my_view_builds_on_tier1_when_there_are_no_tier2_steps(world):
     world.write_data_analysis_recipe(steps_tier2=[])
-    assert ids(audited_frame(base(world), [])) == ["s1", "s2", "s3"]
+    tier1 = world.orch.materialize_tier1("tiny", "C", world.anchor, keys=keys(world))      # no named T2 is written: the plot reads the table
+    assert ids(audited_frame(tier1, [])) == ["s1", "s2", "s3"]
 
 
 def test_my_view_applies_column_drops_and_refuses_unknown_ones(world):
@@ -150,7 +151,7 @@ def test_the_audited_removal_really_removes_the_rows_from_the_data(world):
 def test_an_export_whose_audit_steps_cannot_run_is_refused_with_the_reason(world):
     """PLOT-TABLE-ORDER-1: the text of EXPORT_NOT_CREATED.txt gives the reason the audit copy names (the step, its place, the engine's words)
     and the plot whose table showed it; the steps themselves refuse to run on the table (the filter on a column the drop removed)."""
-    from app.handlers.export_handlers import blocked_audit_notice
+    from app.modules.export_audit_check import StepFailure, blocked_audit_notice
     from app.modules.audit_run import AuditRunError
 
     nodes = filter_nodes([{"column": "sample_id", "op": "ne", "value": "s2", "dtype": "Utf8"}], ["group"])
@@ -158,6 +159,6 @@ def test_an_export_whose_audit_steps_cannot_run_is_refused_with_the_reason(world
     with pytest.raises(Exception, match="group"):
         audited_frame(base(world), nodes).collect()
     error = AuditRunError("The audit step audit_1a2b3c4d_3 at T3:the_plot cannot be applied: column 'group' is not in the table", "audit_1a2b3c4d_3", "T3:the_plot")
-    text = blocked_audit_notice([("the_plot", error)])
-    assert text.startswith("EXPORT NOT CREATED") and "'the_plot'" in text
+    text = blocked_audit_notice([StepFailure(error.step_id, error.place, str(error), plots=["the_plot"])])
+    assert text.startswith("EXPORT NOT CREATED") and "The plots it concerns: the_plot" in text
     assert "audit_1a2b3c4d_3" in text and "T3:the_plot" in text and "group" in text and "nothing was exported" in text

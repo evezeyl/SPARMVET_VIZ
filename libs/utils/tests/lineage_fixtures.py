@@ -10,6 +10,7 @@ FX-TIERS  the structure kitchen of DESIGN.md 3.1: a source with tier 2 steps rea
 """
 from __future__ import annotations
 
+import copy
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import polars as pl
@@ -67,30 +68,86 @@ def unpivot(on: Sequence[str], index: Sequence[str]) -> dict:
     return {"action": "polars_unpivot", "on": list(on), "index": list(index), "variable_name": "variable", "value_name": "value"}
 
 
-def schema(columns: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None, keys: Sequence[str] = ()) -> dict:
+def t2_id(table_id: str) -> str:
+    """The id of the named T2 the builders write for a table (`tier2=` of `schema` and `join`): one name space for tables, named places and plots (D-1463), so the id is not the table's."""
+    return f"{table_id}_t2"
+
+
+def t3_id(plot_id: str) -> str:
+    """The id of the named T3 the builders write for a plot that holds its own steps (`tier3=` of `plot`): a plot only draws (D-1426), so its own steps stand in a named T3 it reads."""
+    return f"{plot_id}_t3"
+
+
+_OWN = "_tier2_steps"       # the steps asked with `tier2=` before the table's id is known; `recipe` writes the named T2 under `t2_id`
+_OWN_PLOT = "_tier3_steps"  # the steps asked with `tier3=` before the plot is placed; `recipe` writes the named T3 under `t3_id`
+
+
+def schema(columns: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None, keys: Sequence[str] = (), **extra: Any) -> dict:
+    """A source table in the `from:` form. `tier2` (a list of steps, maybe empty) becomes the named T2 `t2_id(<table id>)` when `recipe` places the table."""
     fields = {c: ({"type": "String", "is_entity_id": True} if c in keys else {"type": "String"}) for c in columns}
-    body: dict = {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": fields, "tier1": {"steps": list(tier1)}}
+    body: dict = {"source": {"type": "local_tsv"}, "input_fields": fields, "tier1": {"steps": list(tier1)}, **extra}
     if tier2 is not None:
-        body["tier2"] = {"steps": list(tier2)}
+        body[_OWN] = list(tier2)
     return body
 
 
-def join(ingredients: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None) -> dict:
-    body: dict = {"ingredients": [{"dataset_id": i} for i in ingredients], "tier1": {"steps": list(tier1)}}
+def join(ingredients: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None, **extra: Any) -> dict:
+    """A joined table: `from:` lists the tables, the first is the one the others are joined onto (D-1454)."""
+    body: dict = {"from": list(ingredients), "tier1": {"steps": list(tier1)}, **extra}
     if tier2 is not None:
-        body["tier2"] = {"steps": list(tier2)}
+        body[_OWN] = list(tier2)
     return body
 
 
-def plot(target: str, tier3: Optional[Sequence[dict]] = None) -> dict:
-    entry: dict = {"target_dataset": target, "mapping": {"x": "sample_id"}, "layers": [{"name": "geom_col"}]}
+def plot(target: str, tier3: Optional[Sequence[dict]] = None, **extra: Any) -> dict:
+    """A plot that reads `target` (a table id). `tier3` (own steps) makes `recipe` write a named T3 `t3_id(<plot id>)` after the table's named T2 and read it."""
+    entry: dict = {"from": target, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}], **extra}
     if tier3 is not None:
-        entry["tier3"] = {"steps": list(tier3)}
+        entry[_OWN_PLOT] = list(tier3)
     return entry
 
 
+def _place_plot(tables: Dict[str, dict], pid: str, entry: dict) -> None:
+    """Point a plot at the last place of its table (see `recipe`); writes the named T2 or T3 into the table's body in `tables`."""
+    target = entry["from"]
+    entry.setdefault("ui_label", pid)
+    steps = entry.pop(_OWN_PLOT, None)
+    body = tables[target]
+    if steps is not None:
+        body.setdefault("tier2", {}).setdefault(t2_id(target), {"ui_label": f"{target} second tier", "from": target, "steps": []})
+        body.setdefault("tier3", {})[t3_id(pid)] = {"ui_label": f"{pid} own steps", "from": t2_id(target), "steps": steps}
+        entry["from"] = t3_id(pid)
+    elif "tier2" in body:
+        entry["from"] = t2_id(target)
+
+
+def add_plot(recipe: Recipe, pid: str, entry: dict, group: str = "g") -> None:
+    """Add a plot (built with `plot`) to a finished recipe, placed like the plots of `recipe`: on the last place of its table, with a named T3 for its own steps."""
+    tables = {**recipe["data_schemas"], **(recipe.get("joins") or {})}
+    entry = copy.deepcopy(entry)
+    _place_plot(tables, pid, entry)
+    recipe["analysis_groups"][group]["plots"][pid] = entry
+
+
 def recipe(schemas: Dict[str, dict], joins: Optional[Dict[str, dict]] = None, plots: Optional[Dict[str, dict]] = None) -> Recipe:
-    return {"data_schemas": dict(schemas), "joins": dict(joins or {}), "analysis_groups": {"g": {"plots": dict(plots or {})}}}
+    """The recipe in the `from:` form (the one place that writes it): the named T2 of a table that asked for `tier2=`, the named T3 of a plot that asked for `tier3=` (after the T2 of its
+    table, an empty one when the table has none: no named T3 without a named T2, D-1470), and each plot's `from:` on the last place of its table. A table's `ui_label` is its id."""
+    schemas = {sid: copy.deepcopy(body) for sid, body in schemas.items()}
+    joins = {jid: copy.deepcopy(body) for jid, body in (joins or {}).items()}
+    plots = {pid: copy.deepcopy(entry) for pid, entry in (plots or {}).items()}
+    tables = {**schemas, **joins}
+    for tid, body in tables.items():
+        if _OWN in body:
+            body["tier2"] = {t2_id(tid): {"ui_label": f"{tid} second tier", "from": tid, "steps": body.pop(_OWN)}}
+    for pid, entry in plots.items():
+        _place_plot(tables, pid, entry)
+    return {"data_schemas": schemas, "joins": joins, "analysis_groups": {"g": {"ui_label": "G", "plots": plots}}}
+
+
+def set_tier2(recipe: Recipe, table_id: str, steps: Sequence[dict]) -> None:
+    """Write (or replace) the named T2 `t2_id(table_id)` of a table of a finished recipe with these steps; a plot that read the table's tier 1 is not moved (`recipe` places plots once)."""
+    section = next(s for s in ("data_schemas", "additional_datasets_schemas", "joins") if table_id in (recipe.get(s) or {}))
+    recipe[section][table_id].setdefault("tier2", {})[t2_id(table_id)] = {"ui_label": f"{table_id} second tier", "from": table_id, "steps": list(steps)}
 
 
 def table(**columns: List[Any]) -> pl.DataFrame:

@@ -31,6 +31,7 @@ from app.blueprint.problem_form import form_node
 from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.name_budget import name_problem
 from app.shared import gate
+from app.tests.blueprint_recipe_fixture import CLEAN, recipe_text, write_source
 from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_loader import load_recipe
 
@@ -210,17 +211,21 @@ def test_the_path_is_split_into_keys_and_indexes():
 
 def _recipe():
     return {"id": "r", "data_engine": "polars", "plot_engine": "plotnine", "info": {"ui_label": "R"},
-            "data_schemas": {"Summary": {"input_fields": {"a": {"type": "String"}}, "tier1": {"steps": [{"action": "x"}, {"action": "y"}, {"action": "z", "column": "a"}]}}},
-            "joins": {"j": {"ingredients": [{"dataset_id": "Summary"}, {"dataset_id": "Nope"}], "tier1": {"steps": []}}},
-            "analysis_groups": {"g": {"plots": {"p": {"target_dataset": "j", "layers": [{"name": "geom_point"}], "tier3": {"steps": []}}}}}}
+            "data_schemas": {"Summary": {"input_fields": {"a": {"type": "String"}}, "tier1": {"steps": [{"action": "x"}, {"action": "y"}, {"action": "z", "column": "a"}]},
+                                         "tier2": {"s2": {"from": "Summary", "steps": [{"action": "x"}]}}}},
+            "joins": {"j": {"from": ["Summary", "Nope"], "tier1": {"steps": []}}},
+            "analysis_groups": {"g": {"plots": {"p": {"from": "j", "layers": [{"name": "plotnine_geom_point"}]}}}}}
 
 
 @pytest.mark.parametrize("path, element, node_path, field, item, missing", [
-    ("joins.j.ingredients[2]", "join", ("joins", "j"), "ingredients", 1, False),
+    ("joins.j.from[2]", "join", ("joins", "j"), "from", 1, False),
     ("data_schemas.Summary.tier1.steps[3].column", "step", ("data_schemas", "Summary", "tier1", "steps", 2), "column", None, False),
     ("data_schemas.Summary.input_fields.a.type", "field", ("data_schemas", "Summary", "input_fields", "a"), "type", None, False),
     ("analysis_groups.g.plots.p.layers[1]", "layer", ("analysis_groups", "g", "plots", "p", "layers", 0), None, None, False),
-    ("analysis_groups.g.plots.p.tier3.steps", "tier", ("analysis_groups", "g", "plots", "p", "tier3"), "steps", None, False),
+    ("data_schemas.Summary.tier2.s2.steps[1]", "step", ("data_schemas", "Summary", "tier2", "s2", "steps", 0), None, None, False),      # a step of a named place
+    ("data_schemas.Summary.tier2.s2.ui_label", "named_t2", ("data_schemas", "Summary", "tier2", "s2"), "ui_label", None, True),        # the label of a named place that is not written
+    ("data_schemas.Summary.tier2.nope.steps", "schema", ("data_schemas", "Summary"), "tier2", None, True),                         # a named place nobody wrote
+    ("analysis_groups.g.plots.p.from", "plot", ("analysis_groups", "g", "plots", "p"), "from", None, False),
     ("info.contact", "info", ("info",), "contact", None, True),                       # a key that is not there: the parent with the field marked
     ("data_schemas.Summary.tier1.steps[9]", "tier", ("data_schemas", "Summary", "tier1"), "steps", None, True),       # an index past the end
     ("joins.nope.ingredients", "top", (), "joins", None, True),                       # an id nobody wrote
@@ -267,13 +272,14 @@ def test_every_problem_path_opens_a_form_node_that_exists(cases, service):
 
 # --- the reader of the draft's example data -----------------------------------------------------------------------------------------------------------------
 
+PLAIN = dict(CLEAN, t2=[], c2=[], p3=[])      # no named place: the plot reads the joined table
+
+
 def _draft(tmp_path, listing: str | None = None, data: dict | None = None):
+    """A draft recipe `d` in the form with `from:` and no data listed (its example-data file only when `listing` is given)."""
     folder = tmp_path / "recipe"
     folder.mkdir()
-    shutil.copy(ROOT / "testing/recipes/3_test_no_joins.yaml", folder / "d.yaml")
-    shutil.copytree(ROOT / "testing/recipes/1_test_data_ST22_dummy", folder / "1_test_data_ST22_dummy") if (ROOT / "testing/recipes/1_test_data_ST22_dummy").is_dir() else None
-    text = (folder / "d.yaml").read_text(encoding="utf-8").replace("id: 3_test_no_joins", "id: d")
-    (folder / "d.yaml").write_text(text, encoding="utf-8")
+    (folder / "d.yaml").write_text(recipe_text(**PLAIN).replace("id: messy", "id: d", 1), encoding="utf-8")
     if listing is not None:
         (folder / "d.data.yaml").write_text(listing, encoding="utf-8")
     return folder / "d.yaml"
@@ -313,11 +319,12 @@ def test_the_reader_raises_its_own_plain_error(tmp_path):
 
 
 def test_the_draft_reader_reads_the_files_of_the_example_data_like_home(tmp_path, service):
-    """With the real data of a shipped recipe listed (paths relative to the recipe's folder, D-1148) the draft passes the same data check as HOME."""
-    path = ROOT / "testing/recipes/3_test_no_joins.yaml"
+    """With the data of a draft listed (paths relative to the recipe's folder, D-1148) the draft passes the same data check as HOME."""
+    path = write_source(tmp_path / "src", PLAIN, recipe_id="d")
     verdict = service.home_would_say(path)
     assert not verdict.refused and verdict.data_problems == ()
     reader = DraftTableReader(path)
     table = _table_ids(path)[0]
     assert reader.entries()[table].usable
-    assert reader.prepare_ingredient(table, load_recipe(path)[0]["data_schemas"][table], "3_test_no_joins", load_recipe(path)[0]).collect().height > 0
+    raw = load_recipe(path)[0]
+    assert reader.prepare_ingredient(table, raw["data_schemas"][table], "d", raw).collect().height > 0

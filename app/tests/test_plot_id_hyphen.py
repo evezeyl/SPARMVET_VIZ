@@ -78,7 +78,7 @@ def test_a_hyphenated_plot_id_goes_through_build_and_export_with_its_file_names(
     for rid in ("tiny", "other"):
         members = export(world, monkeypatch, rid)
         assert f"C/plots/{PLOT}.png" in members, sorted(members)
-        rows = pl.read_csv(io.BytesIO(members[f"C/T3_data_{PLOT}.tsv"]), separator="\t", infer_schema_length=0)["sample_id"].to_list()
+        rows = pl.read_csv(io.BytesIO(members[f"C/T3_p_t3.tsv"]), separator="\t", infer_schema_length=0)["sample_id"].to_list()
         assert rows == base.OWN_ROWS[rid], rid
 
 
@@ -92,7 +92,7 @@ def test_table_ids_a_dash_b_and_a_underscore_b(tmp_path):
     from utils import id_completion
     for tid in recipe["data_schemas"]:
         recipe["data_schemas"][tid]["completion"]["marker"] = id_completion.default_marker(tid)
-    recipe["joins"]["C"]["ingredients"] = [{"dataset_id": "a-b"}]
+    recipe["joins"]["C"]["from"] = ["a-b"]
     result = recipe_check.check_recipe(recipe, file_stem="tiny")
     e06 = [p.message for p in result.problems if p.code == "E06"]
     print("TABLE-ID-PAIR:", e06)

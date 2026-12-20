@@ -268,7 +268,7 @@ def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, pla
     """Why the app cannot apply this audit step, in a few words, or None when it can.
 
     `type_key` is `node_type` in a session file and in the audit list and `action` in the `audit_steps.yaml` of a bundle, where the
-    parameters sit in the step itself (`flat`). `place_required`: a step of a session file must say where it is written (`T1:<table>`, `T2:<table>` or `T3:<plot>`):
+    parameters sit in the step itself (`flat`). `place_required`: a step of a session file must say where it is written (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>` or `PS:<steps for this plot>`):
     every audit step is written at a place, none in a per-plot list.
     """
     if not isinstance(step, dict):
@@ -279,7 +279,7 @@ def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, pla
     if kind not in KNOWN_AUDIT_STEP_TYPES:
         return f"it has the type {kind!r}, which this app does not know, so it cannot be applied"
     if place_required and not str(step.get("place") or "").partition(":")[2]:
-        return "it does not say where it is written (a table or a plot, as T1:<table>, T2:<table> or T3:<plot>), so it cannot be applied"
+        return "it does not say where it is written (write T1:<table>, T2:<named T2>, T3:<named T3> or PS:<steps for this plot>), so it cannot be applied"
     params = step if flat else (step.get("params") or {})
     missing = [k for k in _STEP_NEEDS.get(kind, ()) if params.get(k) is None or params.get(k) == ""]
     if missing:

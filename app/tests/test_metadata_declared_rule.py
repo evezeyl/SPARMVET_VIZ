@@ -57,7 +57,7 @@ def test_figshare_declares_its_metadata_as_the_metadata_and_joins_it_left_from_t
     raw = load_data_analysis_recipe(ROOT / "testing/recipes/figshare_integration.yaml").raw
     assert "fg_metadata" not in raw["data_schemas"] and "metadata_schema" in raw and set(raw["data_schemas"]) == {"fg_phenotypes", "fg_genotypes"}
     steps = raw["joins"]["figshare_triple_join"]["tier1"]["steps"]
-    assert [i["dataset_id"] for i in raw["joins"]["figshare_triple_join"]["ingredients"]][0] != "metadata_schema"
+    assert raw["joins"]["figshare_triple_join"]["from"][0] != "metadata_schema"
     assert [(s["right_ingredient"], s["how"]) for s in steps] == [("fg_genotypes", "left"), ("metadata_schema", "left")]
 
 

@@ -30,6 +30,7 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "trial_left_switch_ui",
     "home_col_selector_ui",
     "step_bar_ui",
+    "step_reach_ui",
     "lineage_panel_ui",
     "session_management_ui",
     "filter_form_ui",

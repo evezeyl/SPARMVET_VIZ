@@ -127,7 +127,7 @@ def test_the_flat_copy_gives_the_same_table_keys_and_rebuilds_nothing(world):
     hashes = dataset_file_hashes(plain.get_source_files(DEMO))
     keys_template = data_analysis_recipe_keys(load_data_analysis_recipe(world.template), hashes)
     keys_copy = data_analysis_recipe_keys(load_data_analysis_recipe(view.recipe_file(DEMO)), hashes)
-    assert keys_template.tier1_keys == keys_copy.tier1_keys and keys_template.tier2_keys == keys_copy.tier2_keys and keys_template.plot_keys == keys_copy.plot_keys
+    assert keys_template.tier1_keys == keys_copy.tier1_keys and keys_template.place_keys == keys_copy.place_keys and keys_template.plot_keys == keys_copy.plot_keys
     stored = world.anchors / f"{DEMO}@{TABLE}.parquet"
     built = _rows(plain, world.anchors)
     stamp = stored.stat().st_mtime_ns
@@ -141,7 +141,7 @@ def test_the_flat_copy_gives_the_same_table_keys_and_rebuilds_nothing(world):
 def test_a_session_opened_from_a_template_that_is_then_edited_keeps_its_rows_and_plot(world):
     first = _view(world.recipes, world.manager)
     register = _sync(first, world.manager)
-    assert register["schema_version"] == sr.SESSION_FORMAT_VERSION == 10
+    assert register["schema_version"] == sr.SESSION_FORMAT_VERSION == 11
     record = sr.copy_record(register)
     assert record and record["stored"] and register["data_analysis_recipe_sha256"] == record["sha256"] == first.recipe_run(DEMO).sha256
     rows_before = _rows(first, world.anchors)

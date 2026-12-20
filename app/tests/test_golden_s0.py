@@ -1,7 +1,7 @@
 """S0 of the `from:` keyword study: the golden values that the later slices must reproduce exactly.
 
 `app/tests/golden/baseline.json` (testing/recipes) and `app/tests/golden/from_s0_golden.json` (the retest and equality recipes and the 34 Gallery
-bundles) hold, per plot, the table it reads today (own T3, else T2, else T1: place, rows, columns, sha256 with the row order), every T1 and T2 table
+bundles) hold, per plot, the table it reads today (the place its `from:` names: place, rows, columns, sha256 with the row order), every T1 and T2 table
 and the decoded pixels of every Gallery picture. This test rebuilds them and fails when one value moves. When a value is meant to move (a decision of
 Eve), regenerate and say why in the commit:
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --out app/tests/golden/baseline.json
@@ -135,12 +135,12 @@ def test_a_missing_gallery_bundle_is_a_difference(expected_s0):
 
 def test_a_changed_row_order_in_the_engine_is_seen(expected_s0, monkeypatch):
     """Break the code once: the table every plot reads comes back in reverse row order; the comparison must see it."""
-    original = DataOrchestrator.materialize_tier3
+    original = DataOrchestrator.materialize_plot_table
 
     def reversed_rows(self, *args, **kwargs):
         return original(self, *args, **kwargs).reverse()
 
-    monkeypatch.setattr(DataOrchestrator, "materialize_tier3", reversed_rows)
+    monkeypatch.setattr(DataOrchestrator, "materialize_plot_table", reversed_rows)
     monkeypatch.chdir(ROOT)
     found = gb.build_sets([Path(SETS[0])], None)
     broken = gb.differences_sets({"versions": expected_s0["versions"], "polars": expected_s0["polars"],

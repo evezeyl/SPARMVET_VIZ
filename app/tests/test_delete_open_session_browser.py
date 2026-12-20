@@ -72,7 +72,7 @@ def _start_on_a_session_with_a_step(page: Page, url: str, tmp_path):
     page.evaluate(_RECORD_NOTICES)
     (register,) = registers_of_recipe(sm.root, DEMO)
     sid = register["session_id"]
-    step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T3:mlst_bar")
+    step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T2:samples_with_era")
     sm.write_t3_ghost(sid, [step], {}, recipe_sha256=register["data_analysis_recipe_sha256"])
     set_mode(page, "audit")      # the Pipeline Audit panel of the right is open in Audit mode: what it shows after the delete is part of the test
     expect(page.locator("#audit_nodes_header_ui")).to_contain_text(f"Data analysis recipe: {DEMO}", timeout=30_000)

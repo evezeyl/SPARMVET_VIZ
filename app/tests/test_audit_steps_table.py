@@ -28,11 +28,17 @@ from app.modules.audit_add import stamp_added
 from app.modules.audit_run import removed_ids
 from app.modules.audit_steps_table import NO_LOG, NOT_REMEASURED_NOTE, readme_line, samples_removed_words, step_facts
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
-from app.tests.test_export_audited_tables import Wide, step
+from app.tests.test_export_unread_tables import Wide
 from app.tests.test_export_download_path import _download_function, _run
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 SESSION = "s_20261214T090000_abcdef"
+
+
+def step(place, reason="keep group A"):
+    """A row filter on the column `group` of the export world `Wide` (T, read by the join C, plotted by p)."""
+    from app.modules.session_manager import make_audit_step
+    return make_audit_step("filter_row", {"column": "group", "op": "eq", "value": "A", "dtype": "String", "na": "remove"}, reason=reason, place=place, started_from="subtab_p")
 
 
 @pytest.fixture(autouse=True)

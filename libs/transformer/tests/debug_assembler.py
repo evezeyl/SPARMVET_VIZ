@@ -29,7 +29,7 @@ try:
     from transformer.data_assembler import DataAssembler
     from transformer.anchor import write_anchor
     from utils.id_completion import complete_table, participants, read_ids, union_of
-    from utils.recipe_tiers import plot_entries
+    from utils.recipe_tiers import join_from, named_place_index, plot_entries, plot_from, step_list
 except ImportError as e:
     print(
         f"❌  ERROR: [Layer 2 Runner] Core imports failed. Check .venv install. {e}")
@@ -114,15 +114,9 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
     for assembly_id, assembly_info in assemblies.items():
         print(f"\n[ASSEMBLY: {assembly_id}]")
 
-        # a) Build ordered ingredient dict from assembly's ingredients list
-        ingredients_list = assembly_info.get("ingredients", [])
-        ingredient_ids = [
-            item.get("dataset_id") if isinstance(item, dict) else item
-            for item in ingredients_list
-            if (item.get("dataset_id") if isinstance(item, dict) else item)
-        ]
+        # a) The tables of the join, in the order of its `from:` (the first is the base, D-1454)
         # a join that names a schema the recipe does not have fails here (KeyError names it), as in the orchestrator
-        assembly_ingredients = {ds_id: ingredients[ds_id] for ds_id in ingredient_ids}
+        assembly_ingredients = {ds_id: ingredients[ds_id] for ds_id in join_from(assembly_info)}
 
         # b) Execute Assembly (Layer 2: Relational step list)
         # tier_steps reads the tiers of the join the same way as the orchestrator
@@ -139,13 +133,10 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
 
         assembler = DataAssembler(assembly_ingredients, recipe_id=Path(data_analysis_recipe_path).stem, join_id=assembly_id)
         consolidated_lf = assembler.assemble(filtered_steps)
-        # the Tier 1 result, before the tier-2 steps and the contract
+        # the Tier 1 result (its last step is the published columns)
         # the same call as the orchestrator: a refused `validate` of a join is explained in plain words (join_diagnosis)
         write_anchor(consolidated_lf, intermediate_parquet, decision_hash="debug_assembler", join_checks=assembler.join_checks)
-        tier2 = DataWrangler.tier_steps(assembly_info, "tier2")
-        if tier2:
-            print(f"  └── 🌿 Tier 2: {len(tier2)} steps.")
-            consolidated_lf = DataWrangler().run(consolidated_lf, tier2)
+        # the named T2 and T3 places of the join are separate tables (D-1452): they are written in step 6, not applied here
 
         # d) Collect and persist the contracted result for downstream use.
         # - Parquet: consumed by debug_gallery.py (viz rendering audit)
@@ -171,24 +162,37 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
         print(f"  └── ✅ Final: {len(df.columns)} columns, {len(df)} rows.")
 
 
-    # 6. Source tables that a plot reads directly (its target_dataset is a data_schema, not a join): the gallery looks for
-    #    their contracted file under the join's name (debug_gallery.resolve_data). What the plot reads is the table after its
-    #    tier 1 (above) and its tier 2; a plot's own tier 3 is not applied here. A join with the same name is written in step 5.
-    direct = []
+    # 6. What the plots read besides a joined table (a plot reads one place, `from:`, and holds no steps, D-1425, D-1426): a source table is written as its tier 1, a named
+    #    T2 or T3 as the table its steps give, under the name of the place (debug_gallery.resolve_data looks for `EVE_contracted_<name>`). A name written in step 5 is not written again.
+    places = named_place_index(data_analysis_recipe)
+    built: Dict[str, pl.LazyFrame] = {}
+
+    def place_table(name: str) -> pl.LazyFrame:
+        """The table of a source table or of a named place: a named T2 reads the tier 1 of its table, a named T3 the named T2 it names (`from:`)."""
+        if name in built:
+            return built[name]
+        if name in places:
+            _, table, place = places[name]
+            source = place.get("from")
+            base = assembly_results_cache[table] if table in assembly_results_cache else ingredients[table]
+            if source != table:
+                base = place_table(source)
+            built[name] = DataWrangler().run(base, step_list({"p": place}, "p"))
+        else:
+            built[name] = assembly_results_cache[name] if name in assembly_results_cache else ingredients[name]
+        return built[name]
+
+    wanted = []
     for plot_id, entry in plot_entries(data_analysis_recipe).items():
-        target = entry.get("target_dataset") if isinstance(entry, dict) else None
-        if target and target in all_schemas and target not in assemblies and target not in direct:
-            direct.append(target)
+        target = plot_from(entry)
+        if isinstance(target, str) and target not in assemblies and target not in wanted and (target in all_schemas or target in places):
+            wanted.append(target)
     out_root.mkdir(parents=True, exist_ok=True)
-    for table in direct:
-        table_lf = ingredients[table]
-        tier2 = DataWrangler.tier_steps(all_schemas[table], "tier2")
-        if tier2:
-            table_lf = DataWrangler().run(table_lf, tier2)
-        df = table_lf.collect()
-        df.write_parquet(out_root / f"EVE_contracted_{table}.parquet")
-        df.write_csv(out_root / f"EVE_contracted_{table}.tsv", separator="\t")
-        print(f"\n[SOURCE TABLE: {table}] (read directly by a plot): {df.height} rows, {len(df.columns)} columns")
+    for name in wanted:
+        df = place_table(name).collect()
+        df.write_parquet(out_root / f"EVE_contracted_{name}.parquet")
+        df.write_csv(out_root / f"EVE_contracted_{name}.tsv", separator="\t")
+        print(f"\n[PLOT TABLE: {name}] (read by a plot): {df.height} rows, {len(df.columns)} columns")
 
     print(f"\n[{'='*60}]")
     print(f" ✅ ALL ASSEMBLY STEPS COMPLETE.")

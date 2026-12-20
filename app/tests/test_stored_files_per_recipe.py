@@ -25,7 +25,7 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.opening_build import run_opening
 from app.modules.orchestrator import DataOrchestrator
-from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema, write_recipe
+from utils.recipe_factory import minimal_join, minimal_named_place, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 
 KEEP = {"action": "modif_filter", "column": "v", "op": "ge", "value": 0, "na": "remove"}
 SMALL = {"action": "modif_filter", "column": "v", "op": "lt", "value": 100, "na": "remove"}
@@ -52,14 +52,17 @@ class Two:
         (self.data / "r2.tsv").write_text("sample_id\tv\ns7\t7\ns8\t800\n")
         for rid, plot_id, step in zip(self.ids, plot_ids, steps):
             schema = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label=Path(str(self.data / f"{rid}.tsv")).stem)
-            plot = minimal_plot("A", {"x": "sample_id"}, tier3=list(step))
-            write_recipe(self.recipes / f"{rid}.yaml", minimal_recipe(rid, schemas={"A": schema}, plots={plot_id: plot}), data={"A": f"../data/{rid}.tsv"})
+            t2 = {"J_t2": minimal_named_place("T2", "J", [KEEP], "Second")}
+            t3 = {f"{plot_id}_t3": minimal_named_place("T3", "J_t2", list(step), "Steps of the plot")}
+            join = minimal_join(["A"], [], label="A", tier2=t2, tier3=t3)
+            plot = minimal_plot(f"{plot_id}_t3", {"x": "sample_id"})
+            write_recipe(self.recipes / f"{rid}.yaml", minimal_recipe(rid, schemas={"A": schema}, joins={"J": join}, plots={plot_id: plot}), data={"A": f"../data/{rid}.tsv"})
         self.orch = DataOrchestrator(self.recipes, example_base=root)
 
     def table(self, rid: str, plot_id: str = "p"):
         with contextlib.redirect_stdout(io.StringIO()):
             keys = self.orch.compute_data_analysis_recipe_keys(rid)
-            lf = self.orch.materialize_tier3(rid, plot_id, self.anchors, keys=keys)
+            lf = self.orch.materialize_plot_table(rid, plot_id, self.anchors, keys=keys)
         return lf.collect()
 
     def opening(self, rid: str):
@@ -119,7 +122,7 @@ def test_the_clean_up_at_the_opening_of_one_recipe_leaves_the_stored_files_of_th
 def test_the_helper_names_every_stored_file_with_the_recipe_id(tmp_path):
     from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
     t1 = tier1_path_for(tmp_path, "r1", "A")
-    assert t1.name == "r1@A.parquet" and tier2_path_for(t1).name == "r1@A__T2.parquet" and tier3_path_for(tmp_path, "r1", "A", "p").name == "r1@A__T3_p.parquet"
+    assert t1.name == "r1@A.parquet" and tier2_path_for(t1, "c_t2").name == "r1@A__T2_c_t2.parquet" and tier3_path_for(tmp_path, "r1", "A", "p_t3").name == "r1@A__T3_p_t3.parquet"
     assert tier1_path_for(tmp_path, "r2", "A") != t1, "the same table id of two recipes is two files"
 
 
@@ -134,7 +137,7 @@ def test_every_file_a_build_stores_is_named_with_its_recipe_and_nothing_else_is_
     two = Two(tmp_path)
     two.opening("r1")
     two.opening("r2")
-    assert two.files() and all(name.split("@")[0] in two.ids and "@A" in name for name in two.files()), two.files()
+    assert two.files() and all(name.split("@")[0] in two.ids and "@J" in name for name in two.files()), two.files()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -160,7 +163,7 @@ def test_the_opening_removes_the_stored_tables_of_the_older_naming_and_keeps_eve
     assert result.ok and sorted(result.unnamed) == ["A.parquet", "A__T2.parquet", "A__T3_p.parquet"]
     assert not any(path.exists() for path in old)
     assert (two.anchors / "not_ours.parquet").exists() and (two.anchors / "notes.txt").exists()
-    assert {"r1@A.parquet", "r1@A__T3_p.parquet"} <= set(two.files())
+    assert {"r1@J.parquet", "r1@J__T3_p_t3.parquet"} <= set(two.files())
     again = two.opening("r1")
     assert again.unnamed == [], "a second opening finds none"
     assert two.table("r1")["sample_id"].to_list() == R1_ROWS
@@ -203,7 +206,9 @@ def test_an_audit_copy_and_its_recipe_never_share_a_stored_file_and_the_original
     assert run.built_tables, "the step changes the table, so the copy builds its own"
     audit_names = sorted(p.name for p in audit_dir.glob("*.parquet"))
     assert audit_names and all(name.startswith("r1@") for name in audit_names), audit_names
-    assert {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in two.anchors.glob("*.parquet")} == originals, "the recipes' own stored files are byte-identical"
+    after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in two.anchors.glob("*.parquet")}
+    assert {n: h for n, h in after.items() if n in originals} == originals, "the recipes' own stored files are byte-identical"
+    assert all(n.startswith("r1@") for n in set(after) - set(originals)), "a table the run reads from the original (the source table the step sits on) is stored under the original's own name, never mixed"
     assert two.table("r2")["sample_id"].to_list() == R2_ROWS
 
 
@@ -216,10 +221,10 @@ def test_the_audit_copies_of_two_recipes_with_the_same_table_id_share_one_audit_
     names = sorted(p.name for p in audit_dir.glob("*.parquet"))
     assert any(n.startswith("r1@") for n in names) and any(n.startswith("r2@") for n in names), names
     import polars as pl
-    assert pl.read_parquet(run1.tables["A"].t1_path)["sample_id"].to_list() == ["s1", "s2"]
-    assert pl.read_parquet(run2.tables["A"].t1_path)["sample_id"].to_list() == ["s7"]
+    assert pl.read_parquet(run1.places["T1:A"].path)["sample_id"].to_list() == ["s1", "s2"]
+    assert pl.read_parquet(run2.places["T1:A"].path)["sample_id"].to_list() == ["s7"]
     run1_again = _audit(two, "r1", audit_dir)                          # the second recipe's run did not remove the first one's files
-    assert run1_again.built_tables == [] or all(t.t1 != "built" for t in run1_again.tables.values())
+    assert run1_again.built_tables == []
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -228,7 +233,7 @@ def test_the_audit_copies_of_two_recipes_with_the_same_table_id_share_one_audit_
 
 
 def test_the_same_audit_step_at_the_shared_plot_id_of_two_recipes_gives_each_recipe_its_own_audited_plot_table(tmp_path):
-    """HOME keeps ONE `PlaceAudit` with one audit folder for every recipe (`home_theater.py`, `get_app_folder("audit_tables")`). The same step (same id, same place `T3:p`)
+    """HOME keeps ONE `PlaceAudit` with one audit folder for every recipe (`home_theater.py`, `get_app_folder("audit_tables")`). The same step (same id, same place `T3:p_t3`)
     in two recipes that both have a plot `p` gives each recipe its own audited table, in turn and again: the memo of the run is keyed by the recipe too (MUTATION P1: the recipe id
     left out of the signature of `PlaceAudit.run_of` makes the second recipe read the first one's run)."""
     from app.modules.audit_view import PlaceAudit
@@ -237,7 +242,7 @@ def test_the_same_audit_step_at_the_shared_plot_id_of_two_recipes_gives_each_rec
     two.opening("r1")
     two.opening("r2")
     audit = PlaceAudit(two.orch, two.anchors, tmp_path / "audit_tables")
-    node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "s1", "dtype": "String", "na": "keep"}, reason="resequenced", place="T3:p",
+    node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "s1", "dtype": "String", "na": "keep"}, reason="resequenced", place="T3:p_t3",
                            started_from="subtab_p")
     with contextlib.redirect_stdout(io.StringIO()):
         for _ in range(2):

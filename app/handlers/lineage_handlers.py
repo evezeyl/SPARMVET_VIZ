@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from shiny import reactive, render, ui
 
+from app.modules.audit_places import effective_place
 from app.modules.audit_shown import request_to_show
 from utils.lineage_layout import view_data
 from app.shared.notices import make_notifier
@@ -169,9 +170,14 @@ def define_server(input, output, session, *,
         if home_state is None or not in_audit():
             return
         state = home_state.get()
+        try:
+            graph = open_graph() if open_graph is not None else None
+        except Exception:
+            graph = None
         seen: Dict[str, set] = {}
         for node in list(state.get("audit_pipeline", []) or []):
-            place = node.get("place") or ""
+            # a step for ONE plot is marked on the place the audit made for it (the place its plot reads), never on the shared place it started from (D-1514, D-1612)
+            place = effective_place(graph, node) if graph is not None else node.get("place") or ""
             if place:
                 seen.setdefault(place, set()).add(node.get("id"))
         await session.send_custom_message("lineage_marks", {place: len(ids) for place, ids in seen.items()})

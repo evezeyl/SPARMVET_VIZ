@@ -71,7 +71,7 @@ def test_the_form_is_kept_when_there_were_no_filters_to_clear(page: Page, shiny_
     _choose_column_firmly(page, "sample_id")
     _choose_operator(page, "in")
     picked = _pick_a_value(page)
-    set_view(page, "T2")
+    set_view(page, "T1")          # the plot of the opening tab reads the tier 1 of its table: its choices are Source, T1 and `T3` (= T1); there is no named T2 on its path
     set_view(page, "T3")
     assert _form_state(page)["items"] == [picked] and _form_state(page)["col"] == "sample_id"
 

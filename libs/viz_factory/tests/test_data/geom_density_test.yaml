@@ -11,10 +11,10 @@ plots:
       x: value
       fill: group
     layers:
-    - name: geom_density
+    - name: plotnine_geom_density
       params:
         alpha: 0.5
         show_legend: false
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

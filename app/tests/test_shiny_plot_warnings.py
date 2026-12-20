@@ -54,7 +54,7 @@ def staged_app():
     schema = minimal_schema({"sample_id": "String", "group": "String", "value": "Float64"},
                             entity_key="sample_id", label='table')
     schema["description"] = "One row per sample."
-    plots = {PLOT: minimal_plot("table", {"x": "group", "fill": "group"}, [{"name": "geom_bar", "params": {}}], label=LABELS[PLOT])}
+    plots = {PLOT: minimal_plot("table", {"x": "group", "fill": "group"}, [{"name": "plotnine_geom_bar", "params": {}}], label=LABELS[PLOT])}
     for plot in plots.values():
         plot["description"] = "A plot of the staged table."
     recipe = minimal_recipe("staged", label="Staged", schemas={"table": schema}, plots=plots)

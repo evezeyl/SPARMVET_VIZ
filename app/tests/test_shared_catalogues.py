@@ -10,6 +10,7 @@
 # doc: .claude/knowledge/decision_ledger.md (D-1137)
 # @end_deps
 """
+from utils.component_names import is_family
 import ast
 from pathlib import Path
 
@@ -44,7 +45,7 @@ def test_the_catalogues_are_the_registries():
     assert catalogs["components"] == set(PLOT_COMPONENTS) and component_schemas() == COMPONENT_SCHEMAS
     assert catalogs["component_schemas"] == {name: COMPONENT_SCHEMAS[name] for name in PLOT_COMPONENTS}
     assert catalogs["component_kinds"] == {name: COMPONENT_SCHEMAS[name]["plotnine"] for name in PLOT_COMPONENTS}
-    assert catalogs["themes"] == {name for name in PLOT_COMPONENTS if name.startswith("theme_")}
+    assert catalogs["themes"] == {name for name in PLOT_COMPONENTS if is_family(name, "theme")}
     assert catalogs["old_action_names"] == removed_action_catalog()
     assert engine_tables() == {"action_engines": ACTION_ENGINES, "component_engines": COMPONENT_ENGINES}
     assert catalogs["action_engines"] == ACTION_ENGINES and catalogs["component_engines"] == COMPONENT_ENGINES

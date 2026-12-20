@@ -28,8 +28,8 @@ def test_the_graph_builds_over_every_shipped_recipe_and_every_plot_reaches_a_sou
     assert raw, f"{path} loads as no recipe"
     graph = build_graph(raw)
     for plot_id in graph.plots():
-        assert graph.source_tables(f"T3:{plot_id}"), f"plot {plot_id} reaches no source table"
-        assert graph.plot_target(plot_id) in graph.collections()
+        assert graph.source_tables(f"P:{plot_id}"), f"plot {plot_id} reaches no source table"
+        assert graph.plot_table(plot_id) in graph.collections()
     position = {n: i for i, n in enumerate(graph.nodes())}
     assert all(position[a] < position[b] for a, b in graph.edges())
     for column_node in graph.nodes():

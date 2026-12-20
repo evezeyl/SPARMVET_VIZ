@@ -83,7 +83,9 @@ STEP_NAMES_COLUMN = "step_names_column"        # a later step names the column i
 PLOT_USES_COLUMN = "plot_uses_column"          # a plot draws the column (its mapping, facet or filter): whether it still draws depends on what the name means after the drop (a same-named column of a join is drawn instead)
 CLASH_NO_LONGER = "clash_no_longer"            # the dropped column was the one a join's suffix kept the other table's same-named column apart from: that column now keeps its own name there
 BUILD_FAILS = "build_fails"                    # the candidate plan fails here (the engine's sentence is a parameter) where the recipe as it is builds
-CONSEQUENCE_CODES = (STEP_NAMES_COLUMN, PLOT_USES_COLUMN, CLASH_NO_LONGER, BUILD_FAILS)
+STEP_READS_SET = "step_reads_set"              # a later step reads a set of columns that holds the column (every column when an argument is absent, or a pattern that takes it): it gives another result, with no error
+FORMULA_NOT_READ = "formula_not_read"          # a later step holds a formula, which the app does not read (D-0356): whether it uses the column is not known (the drop is accepted with a warning that names the step, D-0927)
+CONSEQUENCE_CODES = (STEP_NAMES_COLUMN, PLOT_USES_COLUMN, CLASH_NO_LONGER, BUILD_FAILS, STEP_READS_SET, FORMULA_NOT_READ)
 FROM_READING, FROM_PLAN = "reading", "plan"
 
 # Why a walk holds no line and no note (never a silent empty result, D-0195).
@@ -265,7 +267,7 @@ class Reach:
 
 @dataclass(frozen=True)
 class Line:
-    """One place where a step can be written, exactly the text `add_step` takes in `place` (`T1:<table>`, `T2:<table>`, `T3:<plot>`).
+    """One place where a step can be written, exactly the text `add_step` takes in `place` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`).
 
     `covers`: the nodes collapsed into the place (an empty tier is not a place). `occurrences`: the column there (a list). `state`: `tick`
     (the column is the same one, proved by the plan and the readings) or `grey` (cannot be decided; `reason` says why). `scope_group`: the

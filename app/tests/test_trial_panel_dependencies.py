@@ -31,10 +31,19 @@ class _Trial:
         self.discards += 1
 
 
+
+class _NoPlaces:
+    """A graph stand-in that has no place: the readers block of the panel is then empty, the test is about what the panel depends on."""
+    def has_node(self, node):
+        return False
+
+
 def _world(monkeypatch, trial=None, save_session=None, committed=None, extra_inputs=(), **overrides):
     found, notes = {}, []
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
     monkeypatch.setattr(ui, "notification_show", lambda message, **k: notes.append(str(message)))
+    _flush(1)                        # an effect that the world of an earlier test left waiting runs now: its notice ("the trial ended") is not one of this world
+    notes.clear()
     live = LiveInput()
     for name in ("step_try", "step_kind", "trial_discard", "preview_col_selector", "lineage_chosen", "trial_show", "leave_pending_yes", "leave_pending_no", *extra_inputs):
         live.set(name, None)
@@ -188,14 +197,15 @@ class _TrialThatCounts(_Trial):
         return TrialResult(("sig",), tuple(PlaceEffect(n["place"], n["place"], 10, 10, "table changed", 3, 2) for n in tried[:1]))
 
 
-def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None):
+def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None, notes=(), formulas=()):
     trial = _TrialThatCounts()
     monkeypatch.setattr(trial_handlers, "trial_places", lambda shown_place, chosen, graph, lineage: places)
     if gate is not None:
         later_use = later_use or (lambda place, columns: None)
         # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
-        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns)))
-    w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: object(), lineage_calc=lambda: (object(), ""),
+        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans, action_labels: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns),
+                                                                                                         notes=lambda place, columns: tuple(notes), formula_steps=formulas if callable(formulas) else lambda place, columns: tuple(formulas)))
+    w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: _NoPlaces(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
     _flush()
     return w
@@ -225,11 +235,11 @@ def test_nothing_deselected_or_nothing_shown_tries_nothing_and_says_why(monkeypa
     assert _peek(w.trial_state) is None and w.trial.tried == [] and "No column is deselected" in w.notes[-1]
     w2 = _drop_world(monkeypatch, shown=None)
     _try_drop(w2, ["length"])
-    assert _peek(w2.trial_state) is None and w2.trial.tried == [] and "Show a table (T1 or T2) or a plot" in w2.notes[-1] and w2.notes[-1].endswith("Nothing was tried.")
+    assert _peek(w2.trial_state) is None and w2.trial.tried == [] and "Show a place (the tier 1 of a table" in w2.notes[-1] and w2.notes[-1].endswith("Nothing was tried.")
 
 
 def test_a_table_at_t1_or_t2_is_a_place_for_a_drop_as_a_plots_result_data_is(monkeypatch):
-    """D-0878: the drop is tried at the table shown (T1 or T2) as at a plot's Result data; the place of the trial is the place shown."""
+    """D-0878: the drop is tried at the table shown (T1 or T2) as at a the table the plot reads; the place of the trial is the place shown."""
     for place in ("T1:ResFinder", "T2:ResFinder"):
         w = _drop_world(monkeypatch, shown=place, places=((place,), ""))
         _try_drop(w, ["length"])
@@ -263,6 +273,59 @@ def test_a_key_that_a_later_join_reads_is_refused_at_try_with_the_sentence_of_th
     assert "read as a key by the join J" in w.notes[-1] and "Nothing was tried" in w.notes[-1]
     _try_drop(w, ["identity"])                                   # the other column is not a key: tried
     assert _peek(w.trial_state) is not None and asked[-1] == ("T3:p", ["length"])
+
+
+def test_what_the_gate_knows_about_an_accepted_drop_is_shown_in_the_panel_and_kept_when_a_place_is_added(monkeypatch):
+    """D-0477, D-0927. MUTATION N1: `_try_drop` does not hand the notes on: the record has none and the panel says nothing."""
+    from utils.key_drop import drop_warning
+    w = _drop_world(monkeypatch, gate=lambda place, columns: None, notes=("Without 'x', 'x' holds the values of the table B.",))
+    _try_drop(w, ["length"])
+    assert _peek(w.trial_state).notes == ("Without 'x', 'x' holds the values of the table B.", drop_warning([])), "the note of the gate, then the one warning"
+    assert "holds the values of the table B." in _html(w)
+
+
+NONE_FOUND = "No later step with a formula was found."
+
+
+def _the_warning(w):
+    assert len(w.trial.tried) == 1 and _peek(w.trial_state) is not None, "the drop is tried"
+    return _peek(w.trial_state).notes[-1]
+
+
+def test_the_warning_says_that_no_step_with_a_formula_was_found_only_when_every_place_was_judged(monkeypatch):
+    """The normal case says it. Without the recipe, or at a place the gate could not judge, nothing was checked and the sentence is left out; a step found at another place is named all the same.
+    MUTATION: `_try_drop` hands an empty list on when nothing was judged."""
+    from utils.key_drop import drop_warning
+    accepts = lambda place, columns: None  # noqa: E731 - the gate that refuses nothing
+    two = (("T3:p", "T3:q"), "")
+    normal = _drop_world(monkeypatch, gate=accepts)
+    _try_drop(normal, ["length"])
+    assert NONE_FOUND in _the_warning(normal) and _the_warning(normal) == drop_warning([])
+    for case in (dict(gate=None), dict(gate=accepts, formulas=lambda place, columns: None), dict(gate=accepts, places=two, formulas=lambda place, columns: () if place == "T3:p" else None)):
+        w = _drop_world(monkeypatch, **case)
+        _try_drop(w, ["length"])
+        assert NONE_FOUND not in _the_warning(w) and _the_warning(w) == drop_warning(None), case
+    w = _drop_world(monkeypatch, gate=accepts, places=two, formulas=lambda place, columns: ("'x' (Y)",) if place == "T3:p" else None)
+    _try_drop(w, ["length"])
+    assert "This later step holds a formula: 'x' (Y)." in _the_warning(w)
+
+
+def test_the_warning_claims_nothing_about_later_steps_when_no_place_can_take_the_step_for_one_plot(monkeypatch):
+    """The step is for one plot and no place can be made for it: the gate is asked nothing. MUTATION: as above."""
+    from utils.key_drop import drop_warning
+    from utils.step_for_one_plot import NoPlaceError
+    asked = []
+
+    def no_place(raw, plot):
+        raise NoPlaceError("no place")
+    reach = trial_handlers.step_reach
+    for name, answer in (("effective_choice", "p"), ("choice_problem", ""), ("plot_of_choice", "p"), ("recipe_after", {}), ("plan_for", SimpleNamespace(problem="", sentence=""))):
+        monkeypatch.setattr(reach, name, lambda *a, _answer=answer, **k: _answer)
+    monkeypatch.setattr(_NoPlaces, "plot_from", lambda self, plot: "T3:p", raising=False)
+    monkeypatch.setattr(trial_handlers, "with_place_for_one_plot", no_place)
+    w = _drop_world(monkeypatch, gate=lambda place, columns: asked.append(place))
+    _try_drop(w, ["length"])
+    assert asked == [] and NONE_FOUND not in _the_warning(w) and _the_warning(w) == drop_warning(None)
 
 
 def test_the_fold_out_says_which_kind_of_step_the_open_trial_is(monkeypatch):
@@ -327,8 +390,9 @@ def test_showing_another_item_keeps_the_staged_condition_and_the_trial_and_a_cha
 
 
 def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_followed_drop_carries_the_warning(monkeypatch):
-    """D-0781, D-0782 point b. MUTATION U2 (the handler does not ask `later_use_problem`) fails the first half; MUTATION U3 (no `DROP_WARNING` for a drop) the second."""
-    from app.modules.audit_try import DROP_WARNING
+    """D-0781, D-0782 point b. MUTATION U2 (the handler does not ask `later_use_problem`) fails the first half; MUTATION U3 (`_try_drop` does not hand `drop_warning` on, or not its steps) the second."""
+    from app.modules.audit_try import DROP_COMPARED
+    from utils.key_drop import drop_warning
     asked = []
 
     def later(place, columns):
@@ -338,10 +402,12 @@ def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_follow
     _try_drop(w, ["length"])                                            # identity is deselected: it is the column to drop
     assert asked == [("T3:p", ["identity"])] and _peek(w.trial_state) is None and w.trial.tried == []
     assert w.notes[-1] == "Cannot drop the column identity at T3:p: the plot 'p' draws 'identity'. Choose another place. Nothing was tried."
-    w2 = _drop_world(monkeypatch, gate=lambda place, columns: None, later_use=later)
+    w2 = _drop_world(monkeypatch, gate=lambda place, columns: None, later_use=later, formulas=("'compute a column' (Two)",))
     _try_drop(w2, ["identity"])                                         # length is the column to drop: nothing reads it
     assert _peek(w2.trial_state) is not None
-    assert DROP_WARNING in _html(w2), "the allowed drop shows the warning that it can break what the app cannot read"
+    record, warning = _peek(w2.trial_state), drop_warning(["'compute a column' (Two)"])
+    assert record.notes == (warning,) and "This later step holds a formula: 'compute a column' (Two)." in warning
+    assert warning.split(":")[0] in _html(w2) and DROP_COMPARED.split(":")[0] in _html(w2), "the allowed drop shows the warning that it can break what the app does not read"
     w3 = _world(monkeypatch)
     _set(w3, _record(w3))
-    assert DROP_WARNING not in _html(w3), "a condition carries no drop warning"
+    assert warning.split(":")[0] not in _html(w3) and DROP_COMPARED.split(":")[0] not in _html(w3), "a condition carries no drop warning"

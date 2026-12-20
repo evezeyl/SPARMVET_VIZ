@@ -16,5 +16,5 @@ plots:
       ymin: ymin
       ymax: ymax
     layers:
-    - name: geom_linerange
+    - name: plotnine_geom_linerange
       params: {}

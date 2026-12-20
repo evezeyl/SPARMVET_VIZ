@@ -268,3 +268,50 @@ def test_min_items_declaration_is_checked():
         assert any("min_items" in p for p in schema_declaration_problems(schema)), bad
     scalar = {"params": {"c": {"widget": "string", "min_items": 1}}}
     assert any("min_items" in p for p in schema_declaration_problems(scalar))
+
+
+# ---- a missing required parameter names the choices; `together` (ST11) ----------------------------------------------------------
+
+def test_a_missing_required_enum_names_its_options_in_the_fix():
+    step = good()
+    del step["how"]
+    assert step_problems("x", step, SCHEMA)[0].fix == "add how: one of left, inner"
+
+
+def test_a_missing_required_bool_says_true_or_false_and_a_plain_parameter_only_its_name():
+    schema = {"params": {"order": {"widget": "bool", "required": True}, "note": {"widget": "string", "required": True}}}
+    fixes = {p.param: p.fix for p in step_problems("x", {"action": "x"}, schema)}
+    assert fixes == {"order": "add order: true or false", "note": "add note"}
+
+
+TOGETHER = {
+    "params": {"left_on": {"widget": "string", "required": False}, "right_on": {"widget": "string", "required": False}, "how": {"widget": "string", "required": False}},
+    "rules": [{"together": ["left_on", "right_on"]}],
+}
+
+
+def test_together_is_silent_when_none_or_all_of_the_parameters_are_written():
+    assert step_problems("f", {"action": "f"}, TOGETHER) == []
+    assert step_problems("f", {"action": "f", "how": "left"}, TOGETHER) == []
+    assert step_problems("f", {"action": "f", "left_on": "a", "right_on": "b"}, TOGETHER) == []
+
+
+def test_together_names_the_one_that_is_missing_when_only_one_is_written():
+    problems = step_problems("f", {"action": "f", "left_on": "a"}, TOGETHER)
+    assert codes(problems) == ["ST11"] and problems[0].param == "right_on"
+    assert problems[0].message == "left_on and right_on go together, but only left_on was written"
+    assert problems[0].fix == "write right_on as well, or write none of left_on, right_on"
+    assert [p.param for p in step_problems("f", {"action": "f", "right_on": "b"}, TOGETHER)] == ["left_on"]
+
+
+def test_together_counts_an_empty_value_as_not_written():
+    assert step_problems("f", {"action": "f", "left_on": None, "right_on": None}, TOGETHER) == []
+    assert codes(step_problems("f", {"action": "f", "left_on": "a", "right_on": None}, TOGETHER)) == ["ST11"]
+
+
+def test_a_together_rule_is_a_known_form_and_needs_two_declared_parameters():
+    assert schema_declaration_problems(TOGETHER) == []
+    one = {"params": {"a": {"widget": "string", "required": False}}, "rules": [{"together": ["a"]}]}
+    assert any("at least two" in p for p in schema_declaration_problems(one))
+    ghost = {"params": {"a": {"widget": "string", "required": False}}, "rules": [{"together": ["a", "ghost"]}]}
+    assert any("ghost" in p for p in schema_declaration_problems(ghost))

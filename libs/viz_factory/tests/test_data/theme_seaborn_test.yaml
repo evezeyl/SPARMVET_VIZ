@@ -9,5 +9,5 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
-    - name: theme_seaborn
+    - name: plotnine_geom_point
+    - name: modif_theme_seaborn

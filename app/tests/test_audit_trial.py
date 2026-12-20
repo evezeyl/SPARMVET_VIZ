@@ -8,7 +8,7 @@ result, keyed, with no second calculation; a tried step is never taken for an ap
 - The tried steps are appended LAST in their place's list; the same signature is the same trial; a changed condition, places or applied list is another one and the old trial's folder is emptied.
 - The placeholder reason exists only in the trial copy: no file of the original, the audit or the trial folder holds it, nor the list that is returned to be stored.
 - Applying: refuses when anything changed since the trial, moves a stored table only when the key in its footer is the key now wanted (never by name), empties the trial folder, returns the list to store
-  with `applied_at` set now; after it `PlaceAudit.run_of` builds nothing and every table and every Result data (T3) equals a computation from scratch in empty folders.
+  with `applied_at` set now; after it `PlaceAudit.run_of` builds nothing and every table and every table a plot reads equals a computation from scratch in empty folders.
 - Errors show at the trial, as a plain sentence, not after Apply; the export's "committed at" is the moment of applying.
 
 Mutation index (each seen failing, see the report of the builder): MUTATION T1 the move by key removed (files move by name); MUTATION T2 the signature ignores the applied list; MUTATION T3 the trial shares
@@ -74,29 +74,30 @@ def hashes(folder: Path):
 
 
 def frames_of(run):
-    return {t: {k: v.to_dict(as_series=False) for k, v in tiers.items()} for t, tiers in run.audited_frames().items()}
+    return {node: frame.to_dict(as_series=False) for node, frame in run.audited_place_frames().items()}
 
 
 def compare_with_scratch(world, tmp_path, audit, stored):
-    """Every table (tier 1 and tier 2) and every plot's Result data (T3) of the audit run of `stored` equals a computation from scratch in empty folders (its own original's folder too).
+    """Every table (tier 1 and tier 2) and every table a plot reads of the audit run of `stored` equals a computation from scratch in empty folders (its own original's folder too).
     Returns (tables compared, plots compared)."""
     run = audit.run_of(RECIPE_ID, stored, world.plans)
     scratch = PlaceAudit(world.orch, tmp_path / "scratch_anchors", tmp_path / "scratch_audit").run_of(RECIPE_ID, stored, world.plans)
     tables = plots = 0
-    for table in run.tables:
-        for tier in ("T1", "T2"):
-            mine = run.audited_table_lazy(table, tier)
-            theirs = scratch.audited_table_lazy(table, tier)
-            mine = run.original_table_lazy(table, tier) if mine is None else mine
-            theirs = scratch.original_table_lazy(table, tier) if theirs is None else theirs
-            assert mine.collect().equals(theirs.collect()), f"{table} {tier} differs from a computation from scratch"
-            tables += 1
+    for node in run.context.graph.nodes():
+        if run.context.graph.node(node).kind not in recipe_tiers.PLACE_KINDS:
+            continue
+        mine = run.place_lazy(node)
+        theirs = scratch.place_lazy(node)
+        mine = run.original_place_lazy(node) if mine is None else mine
+        theirs = scratch.original_place_lazy(node) if theirs is None else theirs
+        assert mine.collect().equals(theirs.collect()), f"{node} differs from a computation from scratch"
+        tables += 1
     for plot in run.plots:
         mine = run.plot_table(plot)
         theirs = scratch.plot_table(plot)
         mine = run.original_plot_lazy(plot) if mine is None else mine
         theirs = scratch.original_plot_lazy(plot) if theirs is None else theirs
-        assert mine.collect().equals(theirs.collect()), f"the Result data (T3) of {plot} differs from a computation from scratch"
+        assert mine.collect().equals(theirs.collect()), f"the table the plot reads of {plot} differs from a computation from scratch"
         plots += 1
     shutil.rmtree(tmp_path / "scratch_anchors", ignore_errors=True)
     shutil.rmtree(tmp_path / "scratch_audit", ignore_errors=True)
@@ -118,8 +119,8 @@ def test_with_a_trial_open_everything_the_export_reads_is_byte_for_byte_what_it_
     assert result.error is None and any(trial.trial_dir.rglob("*.parquet"))
     assert hashes(audit.audit_dir) == audit_files and hashes(world.anchors) == original_files
     assert audit.run_of(RECIPE_ID, applied, world.plans) is run and frames_of(run) == frames
-    assert audit.table_lazy(RECIPE_ID, "MLST", "T1", applied, world.plans) is None        # the audited reader does not see the tried table
-    assert all(not Path(t.t1_path).is_relative_to(trial.trial_dir) for t in run.tables.values())
+    assert audit.place_lazy(RECIPE_ID, "T1:MLST", applied, world.plans) is None        # the audited reader does not see the tried table
+    assert all(not Path(p.path).is_relative_to(trial.trial_dir) for p in run.places.values() if p.path is not None)
     assert not trial.trial_dir.resolve().is_relative_to(audit.audit_dir.resolve()) and not audit.audit_dir.resolve().is_relative_to(trial.trial_dir.resolve())
     export = audit.run_of(RECIPE_ID, applied, world.plans)        # what an export made now reads
     assert frames_of(export) == frames
@@ -158,9 +159,10 @@ def test_the_trial_says_the_rows_before_and_after_at_each_place_and_what_the_ste
     assert "T1:MLST" not in reached                                               # a table beside the place is not reached
     below = set(world.graph.below("T1:ResFinder"))
     assert set(reached) <= below
-    assert "T3:amr_heatmap" in reached and reached["T3:amr_heatmap"].kind == "plot"
+    assert "T3:hits_no_hit_labelled" in reached and reached["T3:hits_no_hit_labelled"].kind == "table"
+    assert "P:amr_heatmap" in reached and reached["P:amr_heatmap"].kind == "plot"
     assert all(item.state in (TABLE_CHANGED, NO_ROW_CHANGED) for item in result.reaches)
-    assert {n for n, i in reached.items() if i.kind == "plot" and i.state == TABLE_CHANGED} == set(f"T3:{p}" for p in trial._stored.run.affected_plots)
+    assert {n for n, i in reached.items() if i.kind == "plot" and i.state == TABLE_CHANGED} == set(f"P:{p}" for p in trial._stored.run.affected_plots)
     assert not any(item.node.startswith("T2:") and not world.graph.node(item.node).steps for item in result.reaches)    # a tier 2 with no steps is its tier 1: one line
 
 
@@ -170,21 +172,21 @@ def test_a_step_that_removes_nothing_is_told_as_no_row_changed_and_still_applies
     result = trial.try_step(RECIPE_ID, [], tried, world.plans)
     assert result.effects[0].rows_removed == 0 and result.effects[0].state == NO_ROW_CHANGED
     assert all(item.state == NO_ROW_CHANGED for item in result.reaches)
-    assert trial.trial_table("ResFinder", "T1") is None and trial.trial_plot("amr_heatmap") is None       # the audited or the original answer stands
+    assert trial.trial_place("T1:ResFinder") is None and trial.trial_plot("amr_heatmap") is None       # the audited or the original answer stands
     stored = trial.apply_trial(RECIPE_ID, [], tried, "kept for the record", world.plans)
     assert audit.run_of(RECIPE_ID, stored, world.plans).built_tables == []
 
 
 def test_a_step_at_a_plots_result_data_and_a_step_at_two_independent_graphs_are_told_per_place(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
-    at_plot = trial.try_step(RECIPE_ID, [], [step("T3:amr_heatmap", column="identity", op="ge", value=0.0, na="remove")], world.plans)
-    assert at_plot.error is None and at_plot.reaches == () and at_plot.effects[0].rows_removed > 0
-    assert not any(trial.trial_dir.rglob("*.parquet"))                          # a step at a plot builds no table: only the Result data differs
+    at_plot = trial.try_step(RECIPE_ID, [], [step("T3:hits_no_hit_labelled", column="identity", op="ge", value=0.0, na="remove")], world.plans)
+    assert at_plot.error is None and [i.node for i in at_plot.reaches] == ["P:amr_heatmap"] and at_plot.effects[0].rows_removed > 0
+    assert not any(trial.trial_dir.rglob("*.parquet"))                          # a step at a named T3 builds no stored table: only the data the plot reads differs
     decision = "decision-with-two-places"
     two = [step("T1:ResFinder", value=world.victim, node_id=decision), step("T1:Bracken", value=world.victim, node_id=decision)]
     both = trial.try_step(RECIPE_ID, [], two, world.plans)
     assert both.error is None and [e.place for e in both.effects] == ["T1:ResFinder", "T1:Bracken"] and all(e.rows_before > 0 for e in both.effects)
-    assert "T1:MLST" not in {i.node for i in both.reaches} and "T3:amr_heatmap" in {i.node for i in both.reaches} and "T3:qc_reads_horizontal_barplot" in {i.node for i in both.reaches}
+    assert "T1:MLST" not in {i.node for i in both.reaches} and "P:amr_heatmap" in {i.node for i in both.reaches} and "P:qc_reads_horizontal_barplot" in {i.node for i in both.reaches}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -220,13 +222,13 @@ def test_the_tried_step_is_appended_last_in_its_places_list_and_the_order_change
     audit_2, trial_2 = fresh(world, tmp_path / "two")
     trial_1.try_step(RECIPE_ID, [a], [b], world.plans)
     trial_2.try_step(RECIPE_ID, [dict(b, reason="r")], [dict(a, reason="")], world.plans)                  # the other order
-    key_1 = trial_1._stored.run.tables["ResFinder"].t1_key_audit
-    key_2 = trial_2._stored.run.tables["ResFinder"].t1_key_audit
+    key_1 = trial_1._stored.run.places["T1:ResFinder"].key_audit
+    key_2 = trial_2._stored.run.places["T1:ResFinder"].key_audit
     assert key_1 != key_2
     assert trial_1._stored.signature != trial_2._stored.signature
     stored = trial_1.apply_trial(RECIPE_ID, [a], [b], "second step", world.plans)
     assert [n["id"] for n in stored] == [a["id"], b["id"]]                                           # the tried step is last
-    assert audit_1.run_of(RECIPE_ID, stored, world.plans).tables["ResFinder"].t1_key_audit == key_1    # the key of the trial is the key of the applied list
+    assert audit_1.run_of(RECIPE_ID, stored, world.plans).places["T1:ResFinder"].key_audit == key_1    # the key of the trial is the key of the applied list
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -261,13 +263,13 @@ def test_the_placeholder_reason_is_in_no_file_no_session_no_export_and_the_calle
 
 CASES = {
     "at a tier 1": lambda w: ([], [step("T1:ResFinder", value=w.victim)]),
-    "at a tier 2": lambda w: ([], [step("T2:ResFinder", value=w.victim)]),
-    "at a plots Result data (T3)": lambda w: ([], [step("T3:amr_heatmap", column="identity", op="ge", value=0.0, na="remove")]),
+    "at a tier 2": lambda w: ([], [step("T2:hits_by_gene_count", value=w.victim)]),
+    "at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", column="identity", op="ge", value=0.0, na="remove")]),
     "at two places of two independent graphs": lambda w: ([], [step("T1:ResFinder", value=w.victim, node_id="two-graphs"), step("T1:Bracken", value=w.victim, node_id="two-graphs")]),
     # the drop is at T1:Bracken: ResFinder's identity and overlap are read by ST22_Anchor since D-0758, so a drop there would break the join
-    "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "proportion_1"})]),
-    "a column drop at a plots Result data (T3)": lambda w: ([], [step("T3:amr_heatmap", node_type="drop_column", params={"column": "identity"})]),
-    "after two applied steps": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0]), applied_step("T2:ResFinder", value=w.ids[1])], [step("T1:MLST", value=w.ids[2])]),
+    "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "taxon_1"})]),
+    "a column drop at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", node_type="drop_column", params={"column": "identity"})]),
+    "after two applied steps": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0]), applied_step("T2:hits_by_gene_count", value=w.ids[1])], [step("T1:MLST", value=w.ids[2])]),
     "after an applied step at the same place": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0])], [step("T1:ResFinder", value=w.ids[1])]),
 }
 
@@ -348,7 +350,7 @@ def test_a_stored_table_moves_only_when_its_key_is_the_key_now_wanted_never_by_n
     stored = trial.apply_trial(RECIPE_ID, [], tried, "kept", world.plans)
     assert not (tier1_path_for(audit.audit_dir, RECIPE_ID, "ResFinder")).exists()                                  # the planted file did not move
     run = audit.run_of(RECIPE_ID, stored, world.plans)
-    assert "ResFinder T1" in run.built_tables                                                    # the planted file was not served: the table was built again
+    assert "T1:ResFinder" in run.built_tables                                                    # the planted file was not served: the table was built again
     compare_with_scratch(world, tmp_path, audit, stored)
 
 
@@ -366,7 +368,7 @@ def test_a_step_that_cannot_run_is_told_at_the_trial_as_a_plain_sentence_with_no
     assert result.error and "T1:ResFinder" in result.error and "cannot be applied" in result.error, what
     assert result.effects == () and result.reaches == ()
     assert not trial.trial_dir.exists() and not audit.audit_dir.exists()
-    assert trial.trial_table("ResFinder", "T1") is None and trial.trial_plot("amr_heatmap") is None
+    assert trial.trial_place("T1:ResFinder") is None and trial.trial_plot("amr_heatmap") is None
     assert trial.try_step(RECIPE_ID, [], tried, world.plans) is result                           # the same trial: not run again
     with pytest.raises(TrialRefused) as refused:
         trial.apply_trial(RECIPE_ID, [], tried, "a reason", world.plans)
@@ -405,7 +407,7 @@ def test_discard_and_apply_and_a_failed_trial_leave_no_trial_folder(world, tmp_p
     trial.try_step(RECIPE_ID, [], tried, world.plans)
     assert trial.trial_dir.exists()
     trial.discard()
-    assert not trial.trial_dir.exists() and trial.trial_table("MLST", "T1") is None
+    assert not trial.trial_dir.exists() and trial.trial_place("T1:MLST") is None
     trial.discard()                                                                                     # idempotent
     trial.try_step(RECIPE_ID, [], tried, world.plans)
     trial.apply_trial(RECIPE_ID, [], tried, "r", world.plans)
@@ -420,12 +422,9 @@ def test_discard_and_apply_and_a_failed_trial_leave_no_trial_folder(world, tmp_p
 def readers_of(world, audit, trial, nodes):
     return Readers(
         source=lambda t: world.orch.read_source(RECIPE_ID, t),
-        tier1=lambda t: world.orch.materialize_tier1(RECIPE_ID, t, tier1_path_for(world.anchors, RECIPE_ID, t)),
-        tier2=lambda t: world.orch.materialize_tier2(RECIPE_ID, t, tier1_path_for(world.anchors, RECIPE_ID, t)),
-        plot=lambda p: world.orch.materialize_tier3(RECIPE_ID, p, world.anchors),
-        audited_table=lambda t, tier: audit.table_lazy(RECIPE_ID, t, tier, nodes, world.plans),
-        audited_plot=lambda p: audit.plot_lazy(RECIPE_ID, p, nodes, world.plans),
-        committed_steps=len(nodes), trial_table=trial.trial_table, trial_plot=trial.trial_plot)
+        place=world.original_place,
+        audited_place=lambda node: audit.place_lazy(RECIPE_ID, node, nodes, world.plans),
+        committed_steps=len(nodes), trial_place=trial.trial_place)
 
 
 def test_table_for_answers_trial_where_the_tried_step_changes_and_audited_or_original_elsewhere(world, tmp_path):
@@ -445,23 +444,22 @@ def test_table_for_answers_trial_where_the_tried_step_changes_and_audited_or_ori
     trial.try_step(RECIPE_ID, applied, tried, world.plans)
     state, frame = shown("T1:ResFinder")
     assert state == "trial" and frame.collect().height == trial._stored.result.effects[0].rows_after
-    assert shown("T3:amr_heatmap")[0] == "trial"                                                     # a plot built from the place
+    assert shown("T3:hits_no_hit_labelled")[0] == "trial"                                                     # a plot built from the place
     assert shown("T1:MLST")[0] == "audited"                                                          # the applied step, not the tried one
     assert shown("T1:Bracken")[0] == "original"                                                      # beside both
-    assert shown("T3:virulence_variants")[0] == "trial"                                              # a plot built from the place, through ST22_Anchor (its rows are the AMR hits)
-    assert shown("T3:virulence_bar")[0] == "audited"                                                 # also through ST22_Anchor, but it counts virulence genes per sample: the TRIED AMR step does not change its table, so it is not the trial (Lane R, 2026-12-01); the applied MLST step reaches it
-    assert shown("T3:qc_reads_horizontal_barplot")[0] == "original"                                  # a plot the tried step does not reach
+    assert shown("P:virulence_variants")[0] == "trial"                                              # a plot built from the place, through ST22_Anchor (its rows are the AMR hits)
+    assert shown("P:virulence_bar")[0] == "audited"                                                 # also through ST22_Anchor, but it counts virulence genes per sample: the TRIED AMR step does not change its table, so it is not the trial (Lane R, 2026-12-01); the applied MLST step reaches it
+    assert shown("P:qc_reads_horizontal_barplot")[0] == "original"                                  # a plot the tried step does not reach
     trial.discard()
     assert shown("T1:ResFinder")[0] == "original" and shown("T1:MLST")[0] == "audited"
-    assert trial.trial_table("Nonexistent", "T1") is None and trial.trial_plot("nonexistent") is None
+    assert trial.trial_place("T1:Nonexistent") is None and trial.trial_plot("nonexistent") is None
 
 
-def test_a_tier_2_view_of_a_table_with_no_tier_2_steps_is_its_tier_1_trial(world, tmp_path):
+def test_the_trial_of_a_step_at_a_tier_1_is_the_table_the_trial_reader_gives_there(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
     trial.try_step(RECIPE_ID, [], [step("T1:MLST", value=world.ids[1])], world.plans)
-    t1 = trial.trial_table("MLST", "T1")
-    t2 = trial.trial_table("MLST", "T2")
-    assert t1 is not None and t2 is not None and t1.collect().equals(t2.collect())
+    t1 = trial.trial_place("T1:MLST")
+    assert t1 is not None and t1.collect().height < world.original_place("T1:MLST").collect().height
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -547,7 +545,7 @@ def assert_a_reader_of_the_old_list_sees_only_the_old_list(world, tmp_path, audi
     """The reader of the list that is still the stored one computes the same as from scratch, nothing of the tried step is on disk and the trial folder is gone."""
     assert not trial.trial_dir.exists()
     run = audit.run_of(RECIPE_ID, applied, world.plans)
-    wanted = {k for t in run.tables.values() for k in (t.t1_key_audit, t.t2_key_audit)}
+    wanted = {p.key_audit for p in run.places.values()}
     for name, keys in footer_keys(audit.audit_dir).items():
         assert keys <= wanted, f"{name} holds the key of a step that was never applied"
     compare_with_scratch(world, tmp_path, audit, applied)
@@ -590,14 +588,14 @@ def test_a_move_that_fails_halfway_leaves_no_mix_the_old_list_is_computed_again_
 
 def test_a_held_run_never_shows_the_tried_step_after_a_failed_apply(world, tmp_path, monkeypatch):
     audit, trial, a, held, tried = prepared(world, tmp_path)
-    expected = held.audited_table_lazy("ResFinder", "T1").collect()
+    expected = held.place_lazy("T1:ResFinder").collect()
     fake, _ = failing_second_replace(os.replace)
     monkeypatch.setattr(audit_trial_module, "os", fake)
     with pytest.raises(TrialRefused):
         trial.apply_trial(RECIPE_ID, [a], tried, "second", world.plans)
     monkeypatch.undo()
     try:
-        seen = held.audited_table_lazy("ResFinder", "T1").collect()
+        seen = held.place_lazy("T1:ResFinder").collect()
     except (OSError, Exception):                                                       # the file is gone: an error, never another table
         return
     assert seen.equals(expected)
@@ -637,7 +635,7 @@ def test_rows_before_at_a_place_is_the_audited_state_not_the_original_and_an_ide
     audit, trial = fresh(world, tmp_path)
     original = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect().height
     first = applied_step("T1:ResFinder", value=world.ids[0])
-    audited = audit.run_of(RECIPE_ID, [first], world.plans).audited_table_lazy("ResFinder", "T1").collect().height
+    audited = audit.run_of(RECIPE_ID, [first], world.plans).place_lazy("T1:ResFinder").collect().height
     assert audited < original
     result = trial.try_step(RECIPE_ID, [first], [step("T1:ResFinder", value=world.ids[1])], world.plans)
     effect = result.effects[0]
@@ -645,7 +643,7 @@ def test_rows_before_at_a_place_is_the_audited_state_not_the_original_and_an_ide
     same = trial.try_step(RECIPE_ID, [first], [step("T1:ResFinder", value=world.ids[0])], world.plans)      # the same condition, another id
     assert same.error is None and same.effects[0].state == NO_ROW_CHANGED and same.effects[0].rows_removed == 0 and same.effects[0].rows_before == audited
     assert same.reaches and all(item.state == NO_ROW_CHANGED for item in same.reaches)
-    assert trial.trial_table("ResFinder", "T1") is None and trial.trial_plot("amr_heatmap") is None
+    assert trial.trial_place("T1:ResFinder") is None and trial.trial_plot("amr_heatmap") is None
 
 
 # -- clean_trials
@@ -737,16 +735,16 @@ def test_a_trial_whose_folder_was_emptied_by_someone_else_is_no_trial(world, tmp
     audit, trial = fresh(world, tmp_path)
     tried = [step("T1:ResFinder", value=world.victim)]
     first = trial.try_step(RECIPE_ID, [], tried, world.plans)
-    assert trial.trial_table("ResFinder", "T1") is not None
+    assert trial.trial_place("T1:ResFinder") is not None
     clean_trials(trial.trial_root, trial.token)                                  # the owner did not call discard()
-    assert trial.trial_table("ResFinder", "T1") is None and trial.trial_plot("amr_heatmap") is None
+    assert trial.trial_place("T1:ResFinder") is None and trial.trial_plot("amr_heatmap") is None
     with pytest.raises(TrialRefused) as refused:
         trial.apply_trial(RECIPE_ID, [], tried, "a reason", world.plans)
     assert "Try the step again" in str(refused.value)
     trial.try_step(RECIPE_ID, [], tried, world.plans)
     clean_trials(trial.trial_root, trial.token)
     again = trial.try_step(RECIPE_ID, [], tried, world.plans)                    # the same signature: computed again, not the stored result with no files
-    assert again is not first and trial.trial_table("ResFinder", "T1").collect().height == again.effects[0].rows_after
+    assert again is not first and trial.trial_place("T1:ResFinder").collect().height == again.effects[0].rows_after
     assert trial.apply_trial(RECIPE_ID, [], tried, "a reason", world.plans)
 
 
@@ -755,7 +753,7 @@ def test_a_trial_one_file_of_which_was_removed_is_no_trial_either(world, tmp_pat
     tried = [step("T1:MLST", value=world.ids[1])]
     trial.try_step(RECIPE_ID, [], tried, world.plans)
     (tier1_path_for(trial.trial_dir, RECIPE_ID, "MLST")).unlink()
-    assert trial.trial_table("MLST", "T1") is None
+    assert trial.trial_place("T1:MLST") is None
     with pytest.raises(TrialRefused):
         trial.apply_trial(RECIPE_ID, [], tried, "r", world.plans)
 
@@ -790,7 +788,7 @@ def test_a_decision_is_written_one_place_at_a_time_and_the_trial_of_the_rest_is_
     final = trial.apply_trial(RECIPE_ID, stored, [both[1]], "one reason", world.plans, only=[both[1]])
     assert [(n["id"], n["place"]) for n in final] == [("d", "T1:ResFinder"), ("d", "T1:MLST")]
     tables, plots = compare_with_scratch(world, tmp_path, audit, final)
-    assert tables > 0 and plots > 0, "every table and Result data equals a computation from scratch"
+    assert tables > 0 and plots > 0, "every table and every table a plot reads equals a computation from scratch"
 
 
 def test_only_must_be_nodes_of_the_trial_and_nothing_is_moved_when_it_is_not(world, tmp_path):

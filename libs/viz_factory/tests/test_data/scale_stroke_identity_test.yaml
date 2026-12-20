@@ -9,7 +9,7 @@ plots:
       y: y
       stroke: x
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         alpha: 0.5
-    - name: scale_stroke_identity
+    - name: plotnine_scale_stroke_identity

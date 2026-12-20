@@ -30,7 +30,7 @@ def _plots():
             raw = ConfigManager(str(folder / f"{data_analysis_recipe}.yaml")).raw_config
             for group in raw.get("analysis_groups", {}).values():
                 for plot_id, entry in group.get("plots", {}).items():
-                    yield pytest.param(folder, data_analysis_recipe, plot_id, entry["target_dataset"], id=f"{data_analysis_recipe}-{plot_id}")
+                    yield pytest.param(folder, data_analysis_recipe, plot_id, entry["from"], id=f"{data_analysis_recipe}-{plot_id}")
 
 
 @pytest.fixture(scope="module")
@@ -50,8 +50,8 @@ def test_plot_renders(anchors, folder, data_analysis_recipe, plot_id, target):
     keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe)
     anchors_dir = anchors / f"{data_analysis_recipe}_{plot_id}"
     anchors_dir.mkdir(exist_ok=True)
-    orchestrator.materialize_tier3(data_analysis_recipe, plot_id, anchors_dir, keys=keys).collect()
-    lf = orchestrator.materialize_tier3(data_analysis_recipe, plot_id, anchors_dir, keys=keys)
+    orchestrator.materialize_plot_table(data_analysis_recipe, plot_id, anchors_dir, keys=keys).collect()
+    lf = orchestrator.materialize_plot_table(data_analysis_recipe, plot_id, anchors_dir, keys=keys)
     assert lf.head(1).collect().height == 1, f"{target} has no rows"
     plot = VizFactory().render(lf, raw, plot_id)
     plot.draw()

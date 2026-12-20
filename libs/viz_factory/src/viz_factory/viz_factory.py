@@ -4,10 +4,12 @@ import polars as pl
 from plotnine import ggplot, aes
 from typing import Dict, Any, List
 # Explicit imports to ensure registration occurs
+from viz_factory.old_names import OLD_COMPONENT_NAMES, old_name_refusal
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
-from utils.random_layers import is_random_layer, is_seed_value, position_of
+from utils.component_names import plotnine_name_of
+from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
@@ -62,6 +64,7 @@ def _generator(seed):
     return np.random.RandomState(int(seed))
 
 
+# plotnine objects the factory seeds by name (the component is `modif_<name>`; D-0056, ADR-090)
 JITTER_COMPONENTS = ("geom_jitter", "position_jitter", "position_jitterdodge")
 
 
@@ -81,7 +84,7 @@ def _seed_random_components(layer_name: str, params: dict, random_state) -> dict
         params["position"] = position_jitter(random_state=_generator(params.pop("random_state", random_state)))
     elif position == "position_jitterdodge":
         params["position"] = position_jitterdodge(random_state=_generator(params.pop("random_state", random_state)))
-    elif layer_name in JITTER_COMPONENTS and not (layer_name == "geom_jitter" and "position" in params):
+    elif plotnine_name_of(layer_name) in JITTER_COMPONENTS and not (plotnine_name_of(layer_name) == "geom_jitter" and "position" in params):
         params["random_state"] = _generator(params.get("random_state", random_state))
     elif is_random_layer(layer_name, params):
         # sina and a bootstrapped summary: the seed is a parameter of the stat
@@ -89,11 +92,15 @@ def _seed_random_components(layer_name: str, params: dict, random_state) -> dict
     return params
 
 
-def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str) -> None:
+def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str, recipe_seed_written: bool = False) -> None:
     """Raise when a random layer writes a `random_state` that is not a number: null, the word random, other text
-    (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"). A layer that writes nothing
-    takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
+    (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"), and when an exact random layer writes no seed at all
+    (D-1603). A `modif_` layer that writes nothing takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
     not a layer and is not refused. `where` is how an error names the layer (`layer 2 (geom_point)`)."""
+    unseeded = unseeded_exact(layer_name, params, recipe_seed_written)
+    if unseeded:   # D-1603: an exact random component writes its seed (on the layer, or once in plot_defaults); no factory default is given to it
+        raise plot_failure(plot_id, unseeded[0], unseeded[1], layer=where,
+                           evidence={"random_state": params.get("random_state")}, reference="rules_viz_factory.md section 8")
     if "random_state" in params and is_random_layer(layer_name, params):
         _refuse_non_number(where, params["random_state"], plot_id)
 
@@ -102,8 +109,8 @@ def _refuse_non_number(where: str, written, plot_id: str) -> None:
     """The one error form of the plot layer (`errors.plot_failure`): what, which plot and layer, and the fix."""
     if not is_seed_value(written):
         raise plot_failure(
-            plot_id, f"random_state is {written!r}, but a seed is a number",
-            "write a number: random_state: 0 (any whole number; another number gives another arrangement, the same "
+            plot_id, f"random_state is {written!r}, but a seed is {SEED_WORDS}",
+            "write a number: random_state: 0 (any whole number from 0 to 4294967295; another number gives another arrangement, the same "
             "number gives the same one)",
             layer=where, evidence={"random_state": written}, reference="rules_viz_factory.md section 8")
 
@@ -194,8 +201,8 @@ class VizFactory:
         set by compute_optimisation_layer (plot_config_resolver.py).
 
         seed_pin : dict | None
-            The seed pin of this plot (`random_state`, the Reshuffle). Supplied by home_theater from
-            home_state['t3_plot_overrides'][plot_id]. No other key is read: the recipe decides the colours (D-1304).
+            The seed pin of this plot (`random_state`, the Reshuffle). Supplied by the app from the audit pin of
+            the plot (`app.modules.plot_seeds.render_seed_args`). No other key is read: the recipe decides the colours (D-1304).
         """
         _refuse_plot_engine_not_built(data_analysis_recipe, plot_id)
 
@@ -349,16 +356,21 @@ class VizFactory:
             where = layer_label(tier, number, str(layer_name))
 
             if not layer_name:
-                raise plot_failure(plot_id, "a layer has no name", "write name: geom_point (or another component) for every layer",
+                raise plot_failure(plot_id, "a layer has no name", "write name: plotnine_geom_point (or another component) for every layer",
                                    layer=where)
             if layer_name not in BATCHED_COMPONENTS:
-                _refuse_unseeded_layer(layer_name, layer_params, plot_id, where)
+                _refuse_unseeded_layer(layer_name, layer_params, plot_id, where, "random_state" in plot_defaults)
                 layer_params = _seed_random_components(layer_name, layer_params, recipe_seed)
             try:
                 component_func = get_component(layer_name)
             except ValueError as exc:
                 all_registered = list(__import__("viz_factory.registry", fromlist=["PLOT_COMPONENTS"]).PLOT_COMPONENTS.keys())
                 matches = difflib.get_close_matches(layer_name, all_registered, n=1, cutoff=0.6)
+                renamed = old_name_refusal(layer_name)
+                if renamed is not None:   # the old name of a renamed component: the new name, from the table (D-0091), not from similarity
+                    raise plot_failure(plot_id, renamed[0], renamed[1].removeprefix("Suggestion: ").rstrip(".").capitalize(),
+                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES[layer_name]},
+                                       reference="rules_viz_factory.md §1") from exc
                 raise plot_failure(
                     plot_id, f"'{layer_name}' is not a registered plot component",
                     f"write {matches[0]}" if matches else "write the name of a registered component (see libs/viz_factory/README.md)",

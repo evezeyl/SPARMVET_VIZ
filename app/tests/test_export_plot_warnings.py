@@ -119,7 +119,7 @@ def test_the_real_missing_font_warning_of_the_library_reaches_the_bundle(tmp_pat
         assert "            params: {}\n" in text
         recipe.write_text(text.replace(
             "            params: {}\n",
-            "            params: {}\n          - name: theme_bw\n            params: {base_family: NoSuchFontFamilyXyz}\n", 1))
+            "            params: {}\n          - name: modif_theme_bw\n            params: {base_family: NoSuchFontFamilyXyz}\n", 1))
         clear_data_analysis_recipe_cache()
     _z, run, readme = _export(tmp_path, monkeypatch, {}, recipe_edit=ask_for_a_missing_font)
     rows = run["plot_warnings"].get("p")

@@ -59,7 +59,7 @@ def test_the_builder_of_home_hands_over_the_recipe_default_and_the_dispatcher_le
     from utils.plot_render_recipe import plot_render_recipe
     assert len(home_calls_the_one_builder("app/handlers/home_theater.py")) == 2, \
         "HOME builds the plot dictionary in two places (plot and comparison) through plot_render_recipe; update this test"
-    spec = {"plot_engine": "python-stand-in", "target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar"}], "ui_label": "P"}
+    spec = {"plot_engine": "python-stand-in", "from": "A", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}], "ui_label": "P"}
     frame = pl.DataFrame({"x": ["a", "b", "a"]})
     Stand_in.calls = []
     recipe = plot_render_recipe({"plot_engine": "python-plotnine", "plot_defaults": {}}, "p", copy.deepcopy(spec))
@@ -73,7 +73,7 @@ def test_the_export_draws_a_plot_with_the_engine_its_entry_names_not_the_recipes
     world = World(tmp_path)
     recipe_file = world.data_analysis_recipes_dir / "tiny.yaml"
     text = recipe_file.read_text()
-    changed = text.replace("        target_dataset: C\n", "        plot_engine: python-stand-in\n        target_dataset: C\n")
+    changed = text.replace("        from: C\n", "        plot_engine: python-stand-in\n        from: C\n")
     assert changed != text, "the edit changed nothing: the test would prove nothing"
     recipe_file.write_text(changed)
     clear_data_analysis_recipe_cache()

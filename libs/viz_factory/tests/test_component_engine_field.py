@@ -76,8 +76,8 @@ def test_an_engine_written_empty_cannot_be_registered(scratch_registry):
 
 def test_a_refused_schema_leaves_no_engine_behind(scratch_registry):
     with pytest.raises(ComponentParameterError):
-        registry.register_plot_component("scratch_bad_schema", ui_schema={"plotnine": "exact", "params": {}})(lambda p, spec: p)
-    assert "scratch_bad_schema" not in registry.COMPONENT_ENGINES
+        registry.register_plot_component("plotnine_scratch_bad_schema", ui_schema={"plotnine": "exact", "params": {}})(lambda p, spec: p)
+    assert "plotnine_scratch_bad_schema" not in registry.COMPONENT_ENGINES
 
 
 # -- the entry file -------------------------------------------------------------------------------------------------------------

@@ -40,7 +40,7 @@ def close_figures():
     plt.close("all")
 
 
-POINT = {"name": "geom_point", "params": {}}
+POINT = {"name": "plotnine_geom_point", "params": {}}
 
 
 def test_mapping_values_with_underscores_get_titles_with_spaces_for_every_titled_aesthetic():
@@ -63,7 +63,7 @@ def test_a_plot_without_labs_shows_the_titles_with_spaces_on_the_axes_and_the_le
 
 def test_a_title_the_author_writes_wins_over_the_default_and_the_other_default_stays():
     fig, _ = figure({"x": "species_name", "y": "mean_resistance"},
-                    [POINT, {"name": "labs", "params": {"x": "Species"}}])
+                    [POINT, {"name": "plotnine_labs", "params": {"x": "Species"}}])
     found = texts(fig)
     assert "Species" in found and "mean resistance" in found
     assert "species name" not in found and "species_name" not in found
@@ -71,8 +71,8 @@ def test_a_title_the_author_writes_wins_over_the_default_and_the_other_default_s
 
 def test_xlab_and_a_scale_name_also_win_over_the_default():
     fig, _ = figure({"x": "species_name", "y": "mean_resistance"},
-                    [POINT, {"name": "xlab", "params": {"label": "Organism"}},
-                     {"name": "scale_y_continuous", "params": {"name": "Resistant (%)"}}])
+                    [POINT, {"name": "modif_xlab", "params": {"label": "Organism"}},
+                     {"name": "modif_scale_y_continuous", "params": {"name": "Resistant (%)"}}])
     found = texts(fig)
     assert "Organism" in found and "Resistant (%)" in found
     assert "species name" not in found and "mean resistance" not in found
@@ -80,7 +80,7 @@ def test_xlab_and_a_scale_name_also_win_over_the_default():
 
 def test_tick_values_legend_entries_and_facet_labels_keep_their_underscores():
     fig, _ = figure({"x": "species_name", "y": "mean_resistance", "color": "drug_class"},
-                    [POINT, {"name": "facet_wrap", "params": {"facets": "drug_class"}}])
+                    [POINT, {"name": "plotnine_facet_wrap", "params": {"facets": "drug_class"}}])
     found = texts(fig)
     assert "e_coli" in found and "k_pneumoniae" in found      # the ticks of the x axis
     assert "beta_lactam" in found and "macrolide_x" in found   # the facet strips and the legend entries

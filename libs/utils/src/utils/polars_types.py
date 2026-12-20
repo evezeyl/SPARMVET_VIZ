@@ -6,14 +6,14 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, constant:PARAMETER_KEYS
-# consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_polars_types.py
+# provides: function:text_dtype_names, function:dtype_with_parameters, function:columns_taken, constant:PARAMETER_KEYS
+# consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
 """
 import io
 from functools import lru_cache
-from typing import Dict, Tuple
+from typing import Dict, Sequence, Tuple
 
 import polars as pl
 
@@ -67,3 +67,11 @@ def dtype_with_parameters(name: str, field: dict):
     if name == "Datetime":
         return pl.Datetime(field.get("time_unit", "us"), field.get("time_zone"))
     return cls()
+
+
+def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:
+    """The names of a table that a text such as `*` or `^n.*$`, written where a step lists its columns, takes: the engine's own answer, in the order of the table; none when the engine refuses the text."""
+    try:
+        return tuple(pl.LazyFrame(schema={name: pl.Null for name in names}).select(pl.col(pattern)).collect_schema().names())
+    except Exception:  # noqa: BLE001 - not a pattern the engine knows: the step itself fails on it, with or without the column
+        return ()

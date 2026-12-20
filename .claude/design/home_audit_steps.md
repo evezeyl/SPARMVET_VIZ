@@ -1,6 +1,6 @@
 # HOME: audit steps and audit mode
 
-> **HISTORICAL, see `.claude/design/home_audit_what_is_true_now.md` (2026-11-26).** This is a dated record. Where it speaks of plots as the scope of a step ("This plot only / All plots / All plots except", per-plot stacks, a propagation dialog), of "My view", of "the plot's table" or "plot data", or of an audit that is written only at T3, the page "what is true now" and the ledger lines D-0662 to D-0667 win; nothing below is edited.
+> **HISTORICAL, see `.claude/design/home_audit_what_is_true_now.md` (2026-11-26).** This is a dated record. Where it speaks of plots as the scope of a step ("This plot only / All plots / All plots except", per-plot stacks, a propagation dialog), of "My view", of "the plot's table" or "plot data", or of an audit that is written only at T3, the page "what is true now" and the ledger lines D-0662 to D-0667 win; nothing below is edited. Since the `from:` format (D-1426, D-1428) a plot holds no steps and has no tier 3 of its own: a plot reads a place (a T1, a named T2 or a named T3), a step is written at a place, and a step for one plot only is written at "steps for this plot" (D-1612). Read `spaces/HOME.md` for the place model now.
 
 **Read `home_audit_reading_guide.md` first (the map, the questions to decide, the status of the diagrams).**
 **Status:** 2026-11-11, version 4, after the full consistency review with Eve (history: git commits 5b59a4a, e5ae922,
@@ -424,7 +424,7 @@ HOME test plan items). Checked list, to re-verify before the code starts.
 `ui_reachability_map`, `functionality_dependency_map`, `app_features_capability_matrix`,
 `app_features_scoping_guide`, `export_specification`, `design_t3_export_threading`, `reproducible_export_design`),
 `app/src/help/home.md` (and the help of the audit filters), `app/README.md`, a new page "Before you audit", user guide (`system_transparency`, `audit_pipeline`, `reproducible_plots`,
-`understanding_your_export`), `docs/appendix/FAQ.qmd`, `docs/appendix/data_lifecycle_theater.qmd`,
+`understanding_your_export`), `docs/appendix/FAQ.qmd`, (the page docs/appendix/data_lifecycle_theater.qmd is deleted, 2026-12-20),
 `docs/workflows/ui_app_features.qmd`, `docs/user_guide/glossary_and_feedback.qmd` (add data schema, join, table; there is no
 definition of collection or table in the documentation today), `docs/appendix/Standards_yaml.qmd` and
 `docs/foundations/data_contracts_adr.qmd` (`is_primary_key`: today "informational" and "unique identifier"; the

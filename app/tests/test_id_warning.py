@@ -195,7 +195,7 @@ def test_the_opening_writes_what_the_id_checks_found_once_per_opening_and_again_
     from shiny import reactive
     import app.handlers.opening_handlers as handlers
     from app.tests.test_opening_handler import Opening
-    from app.tests.test_tier3_reader import Tier3World
+    from app.tests.plot_table_world import Tier3World
     calls = []
     canned = object()
     monkeypatch.setattr(handlers, "run_id_checks", lambda *a, **k: calls.append(a) or canned)
@@ -221,7 +221,7 @@ def test_the_opening_writes_what_the_id_checks_found_once_per_opening_and_again_
 def test_the_opening_without_a_warning_slot_still_runs_the_checks_and_does_not_fail(tmp_path, monkeypatch):
     import app.handlers.opening_handlers as handlers
     from app.tests.test_opening_handler import Opening
-    from app.tests.test_tier3_reader import Tier3World
+    from app.tests.plot_table_world import Tier3World
     calls = []
     monkeypatch.setattr(handlers, "run_id_checks", lambda *a, **k: calls.append(a) or None)
     opening = Opening(Tier3World(tmp_path), monkeypatch)
@@ -263,7 +263,7 @@ def test_the_title_of_the_warning_is_true_when_the_only_finding_is_the_log():
 def _opened_with_a_session(tmp_path, monkeypatch, home):
     from shiny import reactive
     from app.tests.test_opening_handler import Opening
-    from app.tests.test_tier3_reader import Tier3World
+    from app.tests.plot_table_world import Tier3World
     world_ = Tier3World(tmp_path)
     state = reactive.Value(None)
     home_state = reactive.Value(home)

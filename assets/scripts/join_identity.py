@@ -4,11 +4,11 @@
 Records, for every shipped data analysis template (the folders below) and every Gallery example, what must NOT move when the data
 paths leave the recipes and go to the example-data files (`<template id>.data.yaml`, D-1022):
 
-- the joins: for every join, its ingredients in order and its join steps (action, right table, keys, kind);
+- the joins: for every join, its `from:` tables in order and its join steps (action, right table, keys, kind);
 - which tables read the same file: the groups of tables whose data files have the same content (D-0969: by the content, never the path);
 - the rows: the Tier 1 and Tier 2 table of every table and join, and the table of every plot (rows, ordered columns and types, a content
   hash; the record of `golden_baseline.py`);
-- the keys of the stored tables, split into their labelled parts (`E`, `rC`, `dC`, `s2`, `s3`, `a1`...).
+- the keys of the stored tables (the Tier 1 key of each table, the key of each named T2 and T3, the key of the place each plot reads), split into their labelled parts (`E`, `rC`, `dC`, `s2`, `s3`, `a1`...).
 
 The baseline was recorded on `dev` at 37a19997, BEFORE slice W5, when the recipes still named their files (`source.path`). The check
 after W5 compares everything except the part `rC` of a key (the definition of a table: it holds the recipe text of the table, and the
@@ -16,6 +16,13 @@ text changed: its `source` lost its `path`) and the part `E` (the engine version
 holds "NOFILE" is refused (D-0970). Every table must have a file, so the baseline holds none.
 
 The baseline was made with commit 6eebaadd, whose script read `source.path`; that version does not run on dev (it builds `DataOrchestrator(folder)` without the data folder), so regenerate the baseline only with a script of the new form.
+
+The golden was regenerated for the `from:` format (FROM-FINISH, 2026-12-20) and compared with the one of `dev`: the Gallery record is equal; the groups of tables
+that read one file and the list of tables with a file are equal in all 9 templates; the rows, ordered columns, types and hash of every plot (33) and of every
+table of tier 1 that exists in both are equal; the joins differ only in the key (`ingredients` is now `from`); the old tier 2 records of tables are now records of
+the named tier 2 places, each with the same hash as the old record it replaces (11 of 13; `one_row_per_sample` and `plasmid_counts` are steps that were written
+in the plots and are now named places, the plots keep their hash); the part `E` and `rC` of the keys differ by design (versions, recipe text) and the keys are
+now listed by place (`places`) instead of by plot.
 
 The content hash depends on the Polars version (recorded): regenerate when Polars changes and say why in the commit.
 
@@ -60,7 +67,7 @@ def template_ids(folder: Path) -> list[str]:
 
 
 def joins_of(raw: dict) -> dict:
-    """{join: {"ingredients": [...], "steps": [the join steps, only the keys that decide the join]}}."""
+    """{join: {"from": [the tables of the join, in order], "steps": [the join steps, only the keys that decide the join]}}."""
     out = {}
     for name, body in (raw.get("joins") or {}).items():
         steps = ((body or {}).get("tier1") or {}).get("steps") or []
@@ -69,7 +76,7 @@ def joins_of(raw: dict) -> dict:
             if isinstance(step, dict) and step.get("action") in JOIN_ACTIONS:
                 kept.append({k: step.get(k) for k in ("action", "right_ingredient", "on", "left_on", "right_on", "how", "by", "strategy", "predicates")
                              if step.get(k) is not None})
-        out[name] = {"ingredients": list((body or {}).get("ingredients") or []), "steps": kept}
+        out[name] = {"from": list((body or {}).get("from") or []), "steps": kept}
     return out
 
 
@@ -92,9 +99,9 @@ def key_parts(key: str) -> dict:
 
 def keys_record(keys) -> dict:
     return {"tier1": {t: key_parts(k) for t, k in sorted(keys.tier1_keys.items())},
-            "tier2": {t: key_parts(k) for t, k in sorted(keys.tier2_keys.items())},
+            "places": {t: key_parts(k) for t, k in sorted(keys.place_keys.items())},
             "plots": {p: key_parts(k) for p, k in sorted(keys.plot_keys.items())},
-            "raw": sorted(list(keys.tier1_keys.values()) + list(keys.tier2_keys.values()) + list(keys.plot_keys.values()))}
+            "raw": sorted(list(keys.tier1_keys.values()) + list(keys.place_keys.values()) + list(keys.plot_keys.values()))}
 
 
 def template_record(recipe_id: str, folder: Path) -> dict:
@@ -173,7 +180,7 @@ def differences(expected: dict, found: dict) -> list[str]:
             if ek != gk:
                 out.append(f"{name}: keys: {ek.get('error', 'built')} -> {gk.get('error', 'built')}")
         else:
-            for tier in ("tier1", "tier2", "plots"):
+            for tier in ("tier1", "places", "plots"):
                 for table in sorted(set(ek.get(tier, {})) | set(gk.get(tier, {}))):
                     a, b = ek.get(tier, {}).get(table), gk.get(tier, {}).get(table)
                     if a is None or b is None or _without(a) != _without(b):

@@ -38,41 +38,41 @@ def test_L015_a_rename_in_the_middle_of_a_tier_is_followed_both_ways():
     recipe = F.recipe({"A": F.schema(["sample_id", "country", "lab"], [F.keep("lab", "ne", "Z"), F.rename(country="origin"), F.keep("lab", "ne", "Y")])}, {}, {"P": F.plot("A")})
     tables = {"A": F.table(sample_id=["S1"], country=["NO"], lab=["X"])}
     forward = run(recipe, tables, "DS:A", "country")
-    assert names(forward) == [("T1:A", "origin"), ("T3:P", "origin")] and ticked(forward) == places(forward)
-    backward = run(recipe, tables, "T3:P", "origin", levels=ALL)
-    assert names(backward) == [("DS:A", "country"), ("T1:A", "origin"), ("T3:P", "origin")]
+    assert names(forward) == [("T1:A", "origin"), ("P:P", "origin")] and ticked(forward) == places(forward)
+    backward = run(recipe, tables, "P:P", "origin", levels=ALL)
+    assert names(backward) == [("DS:A", "country"), ("T1:A", "origin"), ("P:P", "origin")]
     hop = line(backward, "T1:A").occurrences[0].steps[0]
     assert (hop.step.node, hop.step.step, hop.name_before, hop.name_after, hop.how) == ("T1:A", 2, "country", "origin", "renamed")
 
 
 def test_L017_a_clash_resolved_by_the_default_suffix_then_renamed_is_one_column_named_as_in_each_table():
     recipe, tables = F.followed()[4][1:]
-    walk = run(recipe, tables, "T3:P", "val_b")
-    assert names(walk) == [("T1:B", "val"), ("T1:J", "val_b"), ("T3:P", "val_b")] and ticked(walk) == places(walk)
-    assert [h.name_after for h in line(walk, "T3:P").occurrences[0].steps] == ["val_right", "val_b"]       # the suffix, then the author's rename: both in the way
-    left = run(recipe, tables, "T3:P", "val")
-    assert names(left) == [("T1:A", "val"), ("T1:J", "val"), ("T3:P", "val")]                              # A's val: B's is another column
+    walk = run(recipe, tables, "P:P", "val_b")
+    assert names(walk) == [("T1:B", "val"), ("T1:J", "val_b"), ("P:P", "val_b")] and ticked(walk) == places(walk)
+    assert [h.name_after for h in line(walk, "P:P").occurrences[0].steps] == ["val_right", "val_b"]       # the suffix, then the author's rename: both in the way
+    left = run(recipe, tables, "P:P", "val")
+    assert names(left) == [("T1:A", "val"), ("T1:J", "val"), ("P:P", "val")]                              # A's val: B's is another column
 
 
 def test_L020_names_are_compared_exactly_a_case_only_difference_is_another_column():
     recipe = F.recipe({"A": F.schema(["sample_id", "Country"]), "B": F.schema(["sample_id", "country"])}, {}, {"Pa": F.plot("A"), "Pb": F.plot("B")})
     tables = {"A": F.table(sample_id=["S1"], Country=["NO"]), "B": F.table(sample_id=["S1"], country=["SE"])}
-    assert names(run(recipe, tables, "T3:Pa", "Country")) == [("T1:A", "Country"), ("T3:Pa", "Country")]
-    assert names(run(recipe, tables, "T3:Pb", "country")) == [("T1:B", "country"), ("T3:Pb", "country")]
+    assert names(run(recipe, tables, "P:Pa", "Country")) == [("T1:A", "Country"), ("P:Pa", "Country")]
+    assert names(run(recipe, tables, "P:Pb", "country")) == [("T1:B", "country"), ("P:Pb", "country")]
 
 
 def test_L021_a_key_renamed_after_the_join_is_followed_back_to_the_key_of_the_other_table():
     recipe = F.recipe({"A": F.schema(["sample_id"], keys=["sample_id"]), "B": F.schema(["isolate", "lab"])},
                       {"J": F.join(["A", "B"], [F.join_step("B", on=("sample_id", "isolate"))], [F.rename(sample_id="id")])}, {"P": F.plot("J"), "Pb": F.plot("B")})
     tables = {"A": F.table(sample_id=["S1"]), "B": F.table(isolate=["S1"], lab=["X"])}
-    walk = run(recipe, tables, "T3:P", "id")
-    assert names(walk) == [("T1:A", "sample_id"), ("T1:B", "isolate"), ("T1:J", "sample_id"), ("T2:J", "id"), ("T3:P", "id"), ("T3:Pb", "isolate")] and ticked(walk) == places(walk)
+    walk = run(recipe, tables, "P:P", "id")
+    assert names(walk) == [("T1:A", "sample_id"), ("T1:B", "isolate"), ("T1:J", "sample_id"), ("T2:J_t2", "id"), ("P:P", "id"), ("P:Pb", "isolate")] and ticked(walk) == places(walk)
 
 
 def test_L023_the_suffix_the_step_gives_is_the_suffix_followed_not_a_fixed_one():
     recipe, tables = F.followed()[3][1:]
     walk = run(recipe, tables, "T1:J", "val_b")
-    assert names(walk) == [("T1:B", "val"), ("T1:J", "val_b"), ("T2:J", "val_b"), ("T3:P", "val_b"), ("T3:Pb", "val")] and ticked(walk) == places(walk)
+    assert names(walk) == [("T1:B", "val"), ("T1:J", "val_b"), ("T2:J_t2", "val_b"), ("P:P", "val_b"), ("P:Pb", "val")] and ticked(walk) == places(walk)
     default_suffix = copy.deepcopy(recipe)
     default_suffix["joins"]["J"]["tier1"]["steps"][0].pop("suffix")                                       # the same recipe with the default suffix: `val_b` no longer exists
     with pytest.raises(ColumnNotFound):
@@ -82,8 +82,8 @@ def test_L023_the_suffix_the_step_gives_is_the_suffix_followed_not_a_fixed_one()
 def test_L019_the_swap_of_three_names_in_one_step_is_followed_by_the_mapping():
     recipe = F.recipe({"A": F.schema(["a", "b", "c"], [F.rename(a="b", b="c", c="a")])}, {}, {"P": F.plot("A")})
     tables = {"A": F.table(a=["x"], b=["y"], c=["z"])}
-    assert names(run(recipe, tables, "DS:A", "a")) == [("T1:A", "b"), ("T3:P", "b")]
-    assert names(run(recipe, tables, "DS:A", "c")) == [("T1:A", "a"), ("T3:P", "a")]
+    assert names(run(recipe, tables, "DS:A", "a")) == [("T1:A", "b"), ("P:P", "b")]
+    assert names(run(recipe, tables, "DS:A", "c")) == [("T1:A", "a"), ("P:P", "a")]
     replay = O.replay(recipe, tables).end("T1:A")
     assert replay["b"].to_list() == ["x"] and replay["a"].to_list() == ["z"]                               # the oracle agrees: the old `a` is the new `b`
 
@@ -92,9 +92,9 @@ def test_a_reading_the_plan_contradicts_is_grey_with_both_facts_never_followed()
     recipe = F.recipe({"A": F.schema(["a", "b"], [F.rename(a="c")])}, {}, {"P": F.plot("A")})
     both = [("a", "Int64"), ("b", "Int64")]
     graph = setup(recipe, {"A": F.table(a=[1], b=[2])})[0]
-    plans = PlanBook.of({("DS:A", 0): both, ("T1:A", 0): both, ("T1:A", 1): both, ("T2:A", 0): both, ("T3:P", 0): both})      # the rename did not happen, says the plan
+    plans = PlanBook.of({("DS:A", 0): both, ("T1:A", 0): both, ("T1:A", 1): both, ("T2:A_t2", 0): both, ("P:P", 0): both})      # the rename did not happen, says the plan
     walk = LineageIndex(graph, plans).walk(Start("DS:A", "a"), levels=TIERS)
-    assert [(x.place, x.state) for x in walk.lines] == [("T1:A", "grey"), ("T3:P", "grey")] and all(x.reason.code == READING_DISAGREES for x in walk.lines)
+    assert [(x.place, x.state) for x in walk.lines] == [("T1:A", "grey"), ("P:P", "grey")] and all(x.reason.code == READING_DISAGREES for x in walk.lines)
     problem = line(walk, "T1:A").reason.get("problem")
     assert "['c']" in problem and "['a']" in problem                                                      # the reading expected `c`; the plan has `a` instead
 
@@ -103,16 +103,16 @@ def test_a_join_of_another_kind_is_not_followed_and_says_why_D_0452():
     recipe = F.recipe({"A": F.schema(["sample_id", "val"]), "B": F.schema(["isolate", "lab"])},
                       {"J": F.join(["A", "B"], [F.join_step("B", on=("sample_id", "isolate"), how="right")])}, {"P": F.plot("J")})
     tables = {"A": F.table(sample_id=["S1"], val=["a"]), "B": F.table(isolate=["S1"], lab=["X"])}
-    walk = run(recipe, tables, "T3:P", "lab")
-    assert [(x.place, x.state) for x in walk.lines] == [("T1:B", "grey"), ("T1:J", "tick"), ("T3:P", "tick")]     # the start is after the join: only the table before it is in doubt
+    walk = run(recipe, tables, "P:P", "lab")
+    assert [(x.place, x.state) for x in walk.lines] == [("T1:B", "grey"), ("T1:J", "tick"), ("P:P", "tick")]     # the start is after the join: only the table before it is in doubt
     assert line(walk, "T1:B").reason.code == JOIN_NOT_YET_FOLLOWED and line(walk, "T1:B").reason.get("kind") == "right"      # before D-0452 the reason was step_not_read
 
 
 def test_a_table_joined_with_itself_is_not_followed_YET_D_0452():
     """Before D-0452 this was `several_columns` (the column exists twice: PROVISIONAL); the join of a table with itself is now a join the app cannot YET follow: the table before it is red."""
     recipe = F.recipe({"A": F.schema(["sample_id", "val"], keys=["sample_id"])}, {"J": F.join(["A", "A"], [F.join_step("A")])}, {"P": F.plot("J")})
-    walk = run(recipe, {"A": F.table(sample_id=["S1"], val=["a"])}, "T3:P", "val")
-    assert line(walk, "T3:P").state == "tick" and line(walk, "T1:J").state == "tick"
+    walk = run(recipe, {"A": F.table(sample_id=["S1"], val=["a"])}, "P:P", "val")
+    assert line(walk, "P:P").state == "tick" and line(walk, "T1:J").state == "tick"
     assert line(walk, "T1:A").state == "grey" and line(walk, "T1:A").reason.code == JOIN_NOT_YET_FOLLOWED and line(walk, "T1:A").reason.get("self_join") is True
 
 
@@ -122,23 +122,23 @@ def test_L036_a_cast_on_one_path_only_is_offered_with_the_type_before_and_after(
     recipe = F.recipe({"A": F.schema(["sample_id", "year"], keys=["sample_id"]), "B": F.schema(["sample_id", "lab"], keys=["sample_id"])},
                       {"J": F.join(["A", "B"], [F.join_step("B")], [F.cast(["year"], "String")])}, {"Pc": F.plot("J"), "Pi": F.plot("A")})
     tables = {"A": F.table(sample_id=["S1", "S2"], year=[2022, 2023]), "B": F.table(sample_id=["S1", "S2"], lab=["X", "Y"])}
-    walk = run(recipe, tables, "T3:Pi", "year")
-    assert places(walk) == ["T1:A", "T1:J", "T2:J", "T3:Pc", "T3:Pi"] and ticked(walk) == places(walk)
-    assert [(x.place, x.occurrences[0].type) for x in walk.lines] == [("T1:A", "Int64"), ("T1:J", "Int64"), ("T2:J", "String"), ("T3:Pc", "String"), ("T3:Pi", "Int64")]
+    walk = run(recipe, tables, "P:Pi", "year")
+    assert places(walk) == ["T1:A", "T1:J", "T2:J_t2", "P:Pc", "P:Pi"] and ticked(walk) == places(walk)
+    assert [(x.place, x.occurrences[0].type) for x in walk.lines] == [("T1:A", "Int64"), ("T1:J", "Int64"), ("T2:J_t2", "String"), ("P:Pc", "String"), ("P:Pi", "Int64")]
     assert [n.code for n in line(walk, "T1:A").notes] == [] and [n.code for n in line(walk, "T1:J").notes] == []
-    for place in ("T2:J", "T3:Pc"):
+    for place in ("T2:J_t2", "P:Pc"):
         note = line(walk, place).notes[0]
-        assert note.code == NOTE_ANOTHER_TYPE and (dict(note.params)["type_before"], dict(note.params)["type_after"], dict(note.params)["node"]) == ("Int64", "String", "T2:J")
+        assert note.code == NOTE_ANOTHER_TYPE and (dict(note.params)["type_before"], dict(note.params)["type_after"], dict(note.params)["node"]) == ("Int64", "String", "T2:J_t2")
     assert walk.start_type == "Int64"
 
 
 def test_L039_a_round_trip_through_another_type_is_one_column_two_notes():
     recipe = F.recipe({"A": F.schema(["sample_id", "country"], [F.cast(["country"], "Categorical")], [F.cast(["country"], "String")], keys=["sample_id"])}, {}, {"P": F.plot("A")})
     tables = {"A": F.table(sample_id=["S1"], country=["NO"])}
-    walk = run(recipe, tables, "T3:P", "country")
-    assert [(x.place, x.occurrences[0].type, x.state) for x in walk.lines] == [("T1:A", "Categorical", "tick"), ("T2:A", "String", "tick"), ("T3:P", "String", "tick")]
+    walk = run(recipe, tables, "P:P", "country")
+    assert [(x.place, x.occurrences[0].type, x.state) for x in walk.lines] == [("T1:A", "Categorical", "tick"), ("T2:A_t2", "String", "tick"), ("P:P", "String", "tick")]
     assert [n.code for n in line(walk, "T1:A").notes] == [NOTE_ANOTHER_TYPE] and dict(line(walk, "T1:A").notes[0].params)["direction"] == "backward"
-    assert line(walk, "T2:A").notes == () and line(walk, "T3:P").notes == ()
+    assert line(walk, "T2:A_t2").notes == () and line(walk, "P:P").notes == ()
 
 
 def test_a_cast_to_the_type_the_column_has_gives_the_hop_and_no_note_PROVISIONAL():
@@ -150,8 +150,8 @@ def test_a_cast_to_the_type_the_column_has_gives_the_hop_and_no_note_PROVISIONAL
 
 def test_L030_a_compute_step_that_writes_a_new_name_is_a_new_column_and_the_named_one_is_recomputed():
     recipe, tables = F.chain(a_steps=[F.keep("val", "gt", 0.0), F.with_columns(era="pl.col('year') > 2022", year="pl.col('year') + 1")])
-    new = run(recipe, tables, "T3:P2", "era")
-    assert names(new) == [("T1:A", "era"), ("T1:J", "era"), ("T3:P1", "era"), ("T3:P2", "era")] and line(new, "T1:A").occurrences[0].how == "created"
+    new = run(recipe, tables, "P:P2", "era")
+    assert names(new) == [("T1:A", "era"), ("T1:J", "era"), ("P:P1", "era"), ("P:P2", "era")] and line(new, "T1:A").occurrences[0].how == "created"
     assert line(new, "T1:A").occurrences[0].sources == ()                                                    # a column made by the step has no source column
     old = run(recipe, tables, "DS:A", "year")
     assert [n.code for n in line(old, "T1:A").notes] == [NOTE_RECOMPUTED] and "era" not in [o.name for x in old.lines for o in x.occurrences]
@@ -159,10 +159,10 @@ def test_L030_a_compute_step_that_writes_a_new_name_is_a_new_column_and_the_name
 
 def test_L031_the_aggregate_that_changes_its_name_is_a_new_column_and_the_old_one_is_gone():
     recipe, tables = F.chain(a_steps=[F.keep("val", "gt", 0.0), F.group_by(["sample_id", "year"], val_mean="pl.col('val').mean()")])
-    mean = run(recipe, tables, "T3:P1", "val_mean")
-    assert names(mean) == [("T1:A", "val_mean"), ("T1:J", "val_mean"), ("T3:P1", "val_mean"), ("T3:P2", "val_mean")] and line(mean, "T1:A").occurrences[0].how == "created"
+    mean = run(recipe, tables, "P:P1", "val_mean")
+    assert names(mean) == [("T1:A", "val_mean"), ("T1:J", "val_mean"), ("P:P1", "val_mean"), ("P:P2", "val_mean")] and line(mean, "T1:A").occurrences[0].how == "created"
     old = run(recipe, tables, "DS:A", "val")
-    assert old.lines == () and {g.place for g in old.gone} == {"T1:A", "T1:J", "T3:P1", "T3:P2"}            # `val` is not a group column and not an aggregate: gone (the filter step before it is above)
+    assert old.lines == () and {g.place for g in old.gone} == {"T1:A", "T1:J", "P:P1", "P:P2"}            # `val` is not a group column and not an aggregate: gone (the filter step before it is above)
     assert {g.removed_by.action for g in old.gone} == {"polars_group_by"}
 
 
@@ -172,7 +172,7 @@ def test_L031_a_group_key_keeps_its_name_and_says_the_rows_are_groups_after_the_
     assert ticked(before) == places(before)
     note = line(before, "T1:J").notes[0]
     assert note.code == NOTE_ONE_ROW_PER_GROUP and (dict(note.params)["node"], dict(note.params)["step"], dict(note.params)["direction"]) == ("T1:A", 2, "forward")
-    after = run(recipe, tables, "T3:P1", "sample_id", levels=ALL)                                           # from after the step, back: the line before it holds rows, not groups
+    after = run(recipe, tables, "P:P1", "sample_id", levels=ALL)                                           # from after the step, back: the line before it holds rows, not groups
     assert dict(line(after, "DS:A").notes[0].params)["direction"] == "backward" and line(after, "DS:A").notes[0].code == NOTE_ONE_ROW_PER_GROUP
 
 
@@ -297,11 +297,11 @@ def test_no_line_is_grey_for_a_change_the_walk_reads_on_every_fixture_of_this_st
 
 def test_a_table_no_plot_reads_that_keeps_the_column_is_a_line_and_one_that_lost_it_is_a_note_D_0451():
     kept, tables = F.tiers()
-    walk = run(kept, tables, "T3:Pd", "sample_id")
+    walk = run(kept, tables, "P:Pd", "sample_id")
     assert [(x.place, x.no_plot_reads) for x in walk.lines if x.no_plot_reads] == [("T1:JU", True)] and "T1:JU" not in {g.place for g in walk.gone}      # JU keeps sample_id
     dropped = copy.deepcopy(kept)
     dropped["joins"]["JU"]["tier1"]["steps"].append(F.select("gene", "year"))                                  # JU no longer holds sample_id (and nothing reads JU)
-    gone = run(dropped, tables, "T3:Pd", "sample_id")
+    gone = run(dropped, tables, "P:Pd", "sample_id")
     assert "T1:JU" not in [x.place for x in gone.lines] and [g.place for g in gone.gone] == ["T1:JU"] and gone.gone[0].removed_by.action == "polars_select"
 
 
@@ -310,10 +310,10 @@ def test_a_start_that_selects_no_place_says_so_with_the_levels_where_the_column_
     walk = run(recipe, tables, "T1:U", "junk", levels=("T3",))                                              # U is read by no plot: nothing at the plot level
     assert (walk.lines, walk.gone) == ((), ())
     reason = walk.nothing
-    assert reason.code == NO_PLACE_AT_THE_LEVELS and reason.get("levels") == ("T3",) and reason.get("held_at_levels") == ("source", "T1", "T2")
+    assert reason.code == NO_PLACE_AT_THE_LEVELS and reason.get("levels") == ("T3",) and reason.get("held_at_levels") == ("source", "T1")
     anywhere = run(recipe, tables, "T1:U", "junk", levels=("T1",))
     assert anywhere.nothing is None and [(x.place, x.no_plot_reads, x.is_start) for x in anywhere.lines] == [("T1:U", True, True)]      # the place the user looks at is a line, not silence (D-0451)
-    full = run(recipe, tables, "T3:Pd", "sample_id")
+    full = run(recipe, tables, "P:Pd", "sample_id")
     assert full.nothing is None and full.lines
     assert full.within("lineage").nothing is None or full.within("lineage").lines == ()
 
@@ -322,7 +322,7 @@ def test_the_levels_where_the_column_exists_do_not_depend_on_the_levels_chosen()
     recipe, tables = F.tiers()
     graph, plans = setup(recipe, tables)
     index = LineageIndex(graph, plans)
-    held = {levels: index.walk(Start("T3:Ps", "country"), levels=levels).held_at_levels for levels in (("T1",), ("T3",), ALL)}
+    held = {levels: index.walk(Start("P:Ps", "country"), levels=levels).held_at_levels for levels in (("T1",), ("T3",), ALL)}
     assert len(set(held.values())) == 1 and set(held[ALL]) >= {"T1", "T2", "T3", "source"}
 
 
@@ -349,10 +349,10 @@ def test_the_reach_iterates_prints_and_lists_in_sorted_order_whatever_the_hash_s
 
 def test_a_source_line_next_to_a_tier_1_without_steps_says_which_line_it_duplicates_PROVISIONAL():
     recipe, tables = F.tiers()
-    walk = run(recipe, tables, "T3:Pe", "gene", levels=ALL)                                                  # E has no steps at tier 1
+    walk = run(recipe, tables, "P:Pe", "gene", levels=ALL)                                                  # E has no steps at tier 1
     source = line(walk, "DS:E")
     assert source.state == "grey" and source.reason.code == NO_STEP_LIST and source.duplicates == "T1:E" and line(walk, "T1:E").duplicates is None
-    steps = run(recipe, tables, "T3:Ps", "country", levels=ALL)                                              # S has a step at tier 1: its source is another table
+    steps = run(recipe, tables, "P:Ps", "country", levels=ALL)                                              # S has a step at tier 1: its source is another table
     assert line(steps, "DS:S").duplicates is None and line(steps, "DS:S").reason.code == NO_STEP_LIST
 
 
@@ -373,7 +373,7 @@ def test_the_how_of_an_occurrence_is_the_strongest_kind_of_hop_on_the_path_in_ei
         walk = run(recipe, {"A": F.table(sample_id=ids, year=["2022", "2023"])}, "DS:A", "year")
         occ = line(walk, "T1:A").occurrences[0]
         assert occ.name == name and len(occ.steps) == 2 and occ.how == expected, label
-        assert line(walk, "T3:P").occurrences[0].how == expected, label            # the plot that reads the table sees the same path
+        assert line(walk, "P:P").occurrences[0].how == expected, label            # the plot that reads the table sees the same path
 
 
 def test_the_aggregated_note_and_the_unread_step_note_say_the_walk_does_not_know_where_the_values_come_from():
@@ -388,5 +388,5 @@ def test_the_aggregated_note_and_the_unread_step_note_say_the_walk_does_not_know
     from utils.lineage_records import NOTE_UNREAD_STEP_PASSED
     notes = [n for x in passed.lines for n in x.notes]
     assert notes and all(n.code == NOTE_UNREAD_STEP_PASSED and dict(n.params)["knows_source_of_values"] is False for n in notes)
-    other = run(unread, {"A": F.table(sample_id=["S1"], val=[1.0])}, "T3:P", "val")      # a start after the step crosses nothing: no note, no flag
+    other = run(unread, {"A": F.table(sample_id=["S1"], val=[1.0])}, "P:P", "val")      # a start after the step crosses nothing: no note, no flag
     assert [n for x in other.lines for n in x.notes] == []

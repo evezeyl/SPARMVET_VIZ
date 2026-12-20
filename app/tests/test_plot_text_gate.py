@@ -28,14 +28,14 @@ def problems(tmp_path, layers=None, mapping=None):
 
 
 @pytest.mark.parametrize("layer", [
-    {"name": "geom_smooth", "params": {"method": "lm", "formula": "y ~ I(" + CODE + ")"}},
-    {"name": "stat_smooth", "params": {"method": "lm", "formula": "y ~ " + CODE}},
-    {"name": "facet_wrap", "params": {"facets": CODE}},
-    {"name": "facet_grid", "params": {"rows": "a", "cols": CODE}},
-    {"name": "stat_function", "params": {"fun": CODE}},
+    {"name": "plotnine_geom_smooth", "params": {"method": "lm", "formula": "y ~ I(" + CODE + ")"}},
+    {"name": "plotnine_stat_smooth", "params": {"method": "lm", "formula": "y ~ " + CODE}},
+    {"name": "plotnine_facet_wrap", "params": {"facets": CODE}},
+    {"name": "modif_facet_grid", "params": {"rows": "a", "cols": CODE}},
+    {"name": "modif_stat_function", "params": {"fun": CODE}},
 ])
 def test_a_plot_text_that_runs_code_is_refused_with_ps06(tmp_path, layer):
-    found = problems(tmp_path, layers=[{"name": "geom_point"}, layer])
+    found = problems(tmp_path, layers=[{"name": "plotnine_geom_point"}, layer])
     assert [p for p in found if "[PS06]" in p.problem], [str(p) for p in found]
     assert all("Suggestion:" in p.tip for p in found if "[PS06]" in p.problem)
 
@@ -46,6 +46,6 @@ def test_a_facet_by_in_the_mapping_is_refused_with_ps06(tmp_path):
 
 
 def test_what_a_scientist_writes_is_not_refused(tmp_path):
-    layers = [{"name": "geom_point"}, {"name": "geom_smooth", "params": {"method": "lm", "formula": "y ~ x + I(x**2)"}},
-              {"name": "facet_wrap", "params": {"facets": "~ a"}}]
+    layers = [{"name": "plotnine_geom_point"}, {"name": "plotnine_geom_smooth", "params": {"method": "lm", "formula": "y ~ x + I(x**2)"}},
+              {"name": "plotnine_facet_wrap", "params": {"facets": "~ a"}}]
     assert [p for p in problems(tmp_path, layers=layers) if "[PS06]" in p.problem] == []

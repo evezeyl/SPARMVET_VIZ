@@ -12,7 +12,7 @@ plots:
       y: y
       size: x
     layers:
-    - name: geom_point
-    - name: scale_size
+    - name: plotnine_geom_point
+    - name: modif_scale_size
       params:
         range: [1, 8]

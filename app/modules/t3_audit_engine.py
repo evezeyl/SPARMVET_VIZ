@@ -14,7 +14,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:range_line_text, function:number_widget_limits, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:inapplicable_filter_rows, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
-# consumes: polars, app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/filter_words.py, libs/utils/src/utils/na_choice.py
+# consumes: polars, app/shared/build.py (TIER1_KEY_META), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/filter_words.py, libs/utils/src/utils/na_choice.py
 # consumed_by: app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/tests/test_filter_dialog_values.py, app/tests/test_filter_four_way_pickers.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_filter_value_kept.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-051
 # @end_deps
@@ -28,7 +28,7 @@ from decimal import Decimal
 import polars as pl
 
 from utils import action_names
-from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
+from app.shared.build import TIER1_KEY_META
 from utils.filter_values import (
     UNIT_NS, FilterValueError, duration_ns, filter_condition, is_decimal, kind_of, read_filter_value, type_words, unit_and_zone,
 )
@@ -64,26 +64,22 @@ def filters_cleared_notice(n_pending: int, n_applied: int) -> str | None:
     )
 
 
-def viewed_table(data_view: str, target_dataset, plot_id, plot_has_steps: bool) -> tuple | None:
-    """Which table the data choice shows, for the plot open (D-0505, D-0506: a filter belongs to the table, not to the plot).
+def viewed_table(data_view: str, place: str | None) -> str | None:
+    """Which table the data choice shows, as the id of its node in the recipe graph (D-0505, D-0506: a filter belongs to the table, not to the plot).
 
-    "SRC": None (a source table is named by the `source_table` of the key, whatever plot is open). "T1" and "T2": the plot's target table
-    (T2 equals T1 when the target has no tier-2 steps, but the data choice stays a part of the key, so a change between them still clears,
-    D-0311). PROVISIONAL (the builder's choice, not a decision of the owner): T1 and T2 of a table without tier-2 steps are the same
-    table, yet the filters are cleared on a change between them, because D-0311 says "when the viewed tier changes". Alternative: keep them, by a
-    literal reading of D-0506 (the filter belongs to the table). "T3": the target table, plus the plot's own id only when the recipe writes tier-3 steps for it: such a plot reads another table than
-    its neighbours on the same target, a plot without them reads the table as it is, so two such plots share the table.
-    """
+    "SRC": None (a source table is named by the `source_table` of the key, whatever plot is open). Every other choice: the node of the place it shows (`T1:<table>`, `T2:<named T2>`,
+    `T3:<named T3>`; the choice `T3` that equals a place is that place), so two plots that read one place share the key and a plot that reads another place has another one (the `from:` form,
+    D-1466: a plot owns no table). The data choice stays a part of the key (`view_key`), so a change between two choices that show the same table still clears the filters (D-0311, PROVISIONAL,
+    as before). None when no place can be named."""
     if data_view == "SRC":
         return None
-    own = plot_id if data_view == "T3" and plot_has_steps else None
-    return (target_dataset, own)
+    return place
 
 
 def view_key(recipe_id, mode: str, data_view: str, source_table, table) -> tuple:
-    """What the table on screen is made of (D-0311, D-0178, D-0506): the recipe, the mode (exploration or audit), the data choice (SRC, T1, T2,
-    T3), the source table (only meaningful for SRC; None otherwise) and the table the open plot reads (`viewed_table`; not the plot itself:
-    two plots on one table share the key). An exploration filter is built on this table: when any of them changes, the filters are cleared."""
+    """What the table on screen is made of (D-0311, D-0178, D-0506): the recipe, the mode (exploration or audit), the data choice (SRC, T1, T2:<id>,
+    T3:<id>, T3), the source table (only meaningful for SRC; None otherwise) and the node of the table shown (`viewed_table`; not the plot itself:
+    two plots that read one place share the key). An exploration filter is built on this table: when any of them changes, the filters are cleared."""
     return (recipe_id, mode, data_view, source_table if data_view == "SRC" else None, table)
 
 
@@ -843,37 +839,25 @@ def stored_key(path, meta_key: str) -> str | None:
     return footer.get(meta_key) or None
 
 
-def stored_table_identity(tier: str, collection: str | None, recipe_id: str, view_key: str, tier1_path,
-                          unstored_builds: int, plot_key: str | None = None, table_key: str | None = None) -> tuple | None:
+def stored_table_identity(collection: str | None, recipe_id: str, view_key: str, tier1_path,
+                          unstored_builds: int, place_path=None, place_meta: str | None = None) -> tuple | None:
     """Which stored table the dialog reads, as a value that is equal for two reads of the same table and different when the
     table can have other rows; None when nothing says which rows the table holds (the signature is then never equal).
 
-    The dialog reads the stored Tier 1 table of the plot's collection ("T1") or its stored Tier 2 table ("T2" and "T3"; the Tier 1 table
-    when the collection has no tier-2 steps, so T1 and T2 without tier-2 steps are the same table). The Source view reads no stored table
-    (`source_table_identity`).
-    The identity holds: the collection and the recipe, the Tier 1 key the open view holds (`DataAnalysisRecipeKeys`), the key written
-    in the footer of the stored files the rows come from (read now, from the files, not computed: a file rewritten at the same path
-    under another key, for example after an edit of a tier-2 step, which the Tier 1 key does not see because tier-2 steps are not
-    part of it), and `unstored_builds`, how many tables were built and returned without being stored since the app started (their
-    rows are in memory and no file carries a key for them). A collection that is not named, or a Tier 1 file with no key, gives None.
-    The Tier 2 file is read when the view is T2 or T3 and the file exists: without tier-2 steps it does not exist (the orchestrator
-    removes it), and the rows are those of the Tier 1 file.
-
-    In "T3" the base is the table the plot reads: the stored Tier 2 plus the plot's own tier-3 steps of the recipe. That table
-    is not stored (nothing carries its key in a file), so the caller gives its key (`plot_key`, `DataAnalysisRecipeKeys.plot_key_of`) and
-    the key of the stored Tier 2 table it starts from (`table_key`, `DataAnalysisRecipeKeys.tier2_key_of`). The plot's key is part of the
-    identity in "T3" only when it differs from `table_key`, that is when the plot has tier-3 steps: a plot without them reads the stored
-    table as it is, so its identity in "T3" is exactly its identity in "T2" (a change of view between them does not change the table).
-    In "T1" and "T2" the plot's key is never part of it (they read stored files).
-    """
+    The dialog reads the stored Tier 1 table of a table (`tier1_path`), or the stored table of a named T2 or a named T3 of it (`place_path`, with the footer key
+    `place_meta`: `TIER2_KEY_META` or `TIER3_KEY_META`). A place with no steps stores nothing (it equals the place before it): its file is not there, and the rows are those of what it
+    reads, so the identity is that of the Tier 1 file as before (D-1470). The Source view reads no stored table (`source_table_identity`).
+    The identity holds: the table and the recipe, the key written in the footer of the Tier 1 file and of the place's file (read now, from the files, not computed: a file rewritten at the
+    same path under another key, for example after an edit of a step, is seen), and `unstored_builds`, how many tables were built and returned without being stored since the app
+    started (their rows are in memory and no file carries a key for them). A table that is not named, or a Tier 1 file with no key, gives None. The key of a named T3 file holds the key of
+    the named T2 it reads (D-1473), so one footer says what the whole chain was built from."""
     if not collection:
         return None
     t1 = stored_key(tier1_path, TIER1_KEY_META)
     if t1 is None:
         return None
-    t2 = stored_key(tier2_path_for(tier1_path), TIER2_KEY_META) if tier in ("T2", "T3") else None
-    own_key = plot_key if tier == "T3" and plot_key != table_key else None
-    return (collection, recipe_id, view_key, t1, t2, unstored_builds, own_key)
+    own = stored_key(place_path, place_meta) if place_path is not None and place_meta else None
+    return (collection, recipe_id, view_key, t1, own, unstored_builds)
 
 
 def source_table_identity(recipe_id: str, table_id: str, recipe_sha256: str, data_batch_hash: str) -> tuple:

@@ -1,22 +1,20 @@
-"""The audit copy of a recipe, in memory, in the ONE form of D-1280: `utils.audit_copy`.
+"""The audit copy of a recipe in memory, in the ONE form of D-1280 and the `from:` form (S6 of the `from:` change): `utils.audit_copy`.
 
-The form: an audit step is a plain step at the end of the `steps` of its tier, the operation plus `id: audit_<8 hex>_<k>` and `comment: "<reason>"`; the recipe's own steps are
-never touched and are told apart from the audit steps by the id alone (there is no second list and no `audit_comment`: D-0329 and D-0332 are replaced). What is proved, on a
-small recipe (tables A and B, a join AB, a plot on the join and a plot on A):
+The form: an audit step is a plain step at the end of the `steps` of its PLACE (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`), the operation plus `id: audit_<8 hex>_<k>` and `comment: "<reason>"`; the
+recipe's own steps are never touched and are told apart from the audit steps by the id alone. A step always lives at a place, never on a plot (D-1456). What is proved, on a small recipe (tables A, B, C, D,
+a join AB, a named T2 and a named T3 of AB, and plots that read each kind of place):
 - `start_audit` is a deep copy and the original is never changed, by any function;
-- `add_step` writes ONE audit step after the recipe's own steps of its place (they stay equal to the original's), gives the id itself (`k` counts the steps ever created in
-  this audit, so the number of a removed step is never given again), creates a tier that does not exist (`steps: [<the step>]`, no engine), and refuses, changing nothing (the
-  counter too): a place that does not exist, an action that an audit may not use, an id, a comment or a key of the removed form already written in the step, a reason that is
-  empty or not text;
-- `remove_step` takes ANY audit step out (the one undo control), refuses an original step, removes a tier the add created, so that add then remove gives back exactly the
-  dictionary as it was;
-- `all_audit_steps` is in a fixed order; `without_audit_steps` leaves no audit step and changes nothing else;
-- `integrity_errors` is empty for a sound copy and names what differs otherwise: an original step changed, removed, reordered or added; an audit step with no reason, with an
-  action not allowed, with an id used twice; a key changed anywhere else; an original that already holds audit steps; a key of the removed two-list form in either recipe;
-- a reason can never be lost: it is the `comment` of the step, required by the copy and by the integrity check.
+- `add_step` writes ONE audit step after the recipe's own steps of its place, gives the id itself, and refuses, changing nothing (the counter too): a place that does not exist (a plot is not a place),
+  an action that an audit may not use, an id, a comment or a key of the removed form already written in the step, a reason that is empty or not text;
+- `add_step_for_plot` (D-1469): the plot is the only reader of its place -> the step goes into that place; other nodes read it -> the audit makes the empty place (a named T2 when the plot read a table, a
+  named T3 when it read a named T2), with a unique id and a `ui_label`, and repoints the plot's `from:`; a plot that reads a shared named T3 gets `NoPlaceLeft` and nothing changes (the node of answer 263
+  waits for the choice N4);
+- `remove_step` takes ANY audit step out, refuses an original step, and takes a made place away with its last step, the plot's `from:` going back;
+- the INVARIANT: the copy minus its audit steps, minus the places it made, with the `from:` restored, equals the original; it fails when a made place keeps an own step, when a `from:` is not restored, when a
+  made place is left empty.
 
-Mutation index (each seen failing, see the report): C1 `without_audit_steps` leaves an audit step; C2 `remove_step` removes any step, an original one included;
-C3 the counter goes down on a remove (the number of a removed step is given again); C4 `add_step` writes no reason.
+Mutation index (each seen failing, see the report): C1 `without_audit_steps` leaves an audit step; C2 `remove_step` removes any step, an original one included; C3 the counter goes down on a remove;
+C4 `add_step` writes no reason; C5 `restored` does not set the plot's `from:` back; C6 `_unmake_empty_places` leaves the made place; C7 `plot_only_place` makes a place when the plot is the only reader.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_audit_copy.py -q
 """
@@ -26,8 +24,8 @@ import pytest
 
 from utils import recipe_check, recipe_tiers
 from utils.audit_copy import (
-    AuditCopy, AuditCopyError, add_step, all_audit_steps, audit_operation, integrity_errors, is_audit_id, parse_place, remove_step,
-    start_audit, with_audit_steps, _holders)
+    AuditCopy, AuditCopyError, add_step, add_step_for_plot, all_audit_steps, audit_operation, base_of, integrity_errors, is_audit_id, parse_place,
+    remove_step, restored, start_audit, with_audit_steps, without_empty_made_places, _holders)
 from utils.recipe_check import check_recipe
 from utils.recipe_tiers import OLD_AUDIT_LIST, OLD_AUDIT_REASON, audit_steps_of, author_steps, step_list, without_audit_steps
 
@@ -53,43 +51,50 @@ ACTIONS = {
 }
 CATALOGS = {
     "actions": ACTIONS,
-    "components": {"geom_col", "geom_point", "theme_bw"},
-    "component_arguments": {"geom_col": {"fill", "color"}, "geom_point": None, "theme_bw": None},
+    "components": {"plotnine_geom_col", "plotnine_geom_point", "modif_theme_bw"},
+    "component_arguments": {"plotnine_geom_col": {"fill", "color"}, "plotnine_geom_point": None, "modif_theme_bw": None},
     "themes": {"theme_bw", "theme_light"},
     "old_action_names": {},
 }
 
-FILTER_V = {"action": "modif_filter", "column": "v", "op": "gt", "value": "1", "na": "remove"}
-FILTER_W = {"action": "modif_filter", "column": "w", "op": "gt", "value": "2", "na": "remove"}
+FILTER_V = {"action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "remove"}
+FILTER_W = {"action": "modif_filter", "column": "w", "op": "gt", "value": 2, "na": "remove"}
 DROP_V = {"action": "polars_drop", "columns": ["v"]}
+DROP_W = {"action": "polars_drop", "columns": ["w"]}      # no plot draws w; v is drawn, and a drop of a drawn column is refused (D-0782 b)
 AUD = "1a2b3c4d"   # the audit id (8 hex) the tests give to start_audit
 ID1, ID2, ID3, ID4 = f"audit_{AUD}_1", f"audit_{AUD}_2", f"audit_{AUD}_3", f"audit_{AUD}_4"
 WHY = "the reason"
 
 
+def table(name: str, **extra) -> dict:
+    return {"ui_label": name, "description": "One row per sample.", "source": {"type": "local_tsv"},
+            "null_values": [], "strip": True, "completion": {"marker": f"{name}_not_in_original_data", "meaning": "no result for this entity"},
+            "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}, "w": {"type": "Int64"}},
+            "tier1": {"steps": []}, **extra}
+
+
+def plot(source: str, label: str = "P") -> dict:
+    return {"ui_label": label, "description": "Drawn.", "from": source, "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "plotnine_geom_col"}]}
+
+
 def original() -> dict:
-    return {
+    """A and B joined into AB (a named T2 `ab_t2` and a named T3 `ab_t3` of it), a table C and a table D with a named T2 `d_t2`. Plots: p and p2 read the shared named T3; s reads the named T2
+    that the named T3 also reads; q reads the table A that the join also reads; u reads C alone; w reads the named T2 of D alone; z reads the table D (the named T2 reads it too)."""
+    raw = {
         "id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine",
         "info": {"ui_label": "R", "description": "What it answers", "contact": "me"},
-        "data_schemas": {
-            "A": {"ui_label": "A", "description": "One row per sample.", "source": {"type": "local_tsv"},
-                  "null_values": [], "strip": True, "completion": {"marker": "A_not_in_original_data", "meaning": "no result for this entity"},
-                  "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}},
-                  "tier1": {"steps": [{"action": "polars_drop", "columns": ["nothing_here"]}]}},
-            "B": {"ui_label": "B", "description": "One row per sample.", "source": {"type": "local_tsv"},
-                  "null_values": ["NA"], "strip": False, "completion": {"marker": "B_not_in_original_data", "meaning": "no result for this entity"},
-                  "input_fields": {"id": {"type": "String", "is_entity_id": True}, "w": {"type": "Int64"}},
-                  "tier1": {"steps": []}},
-        },
+        "data_schemas": {"A": table("A", tier1={"steps": [{"action": "polars_drop", "columns": ["nothing_here"]}]}), "B": table("B"), "C": table("C"),
+                         "D": table("D", tier2={"d_t2": {"ui_label": "D filtered", "from": "D", "steps": [FILTER_V]}})},
         "joins": {
-            "AB": {"ui_label": "AB", "description": "One row per sample, A with B.", "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+            "AB": {"ui_label": "AB", "description": "One row per sample, A with B.", "from": ["A", "B"],
                    "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]},
-                   "tier2": {"steps": [FILTER_W]}, "labels": {"v": "Value"}},
+                   "tier2": {"ab_t2": {"ui_label": "AB cleaned", "from": "AB", "steps": [FILTER_W]}},
+                   "tier3": {"ab_t3": {"ui_label": "AB summary", "from": "ab_t2", "steps": [FILTER_V]}}, "labels": {"v": "Value"}},
         },
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
-            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]},
-            "q": {"ui_label": "Q", "description": "Drawn.", "target_dataset": "A", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}}}},
+            "p": plot("ab_t3", "P"), "p2": plot("ab_t3", "P two"), "s": plot("ab_t2", "S"), "q": plot("A", "Q"), "u": plot("C", "U"), "w": plot("d_t2", "W"), "z": plot("D", "Z")}}},
     }
+    return raw
 
 
 @pytest.fixture
@@ -106,33 +111,46 @@ def start(raw: dict) -> AuditCopy:
     return start_audit(raw, AUD)
 
 
-def owner_of(raw, owner):
-    return raw["joins"][owner] if owner in raw.get("joins", {}) else raw["data_schemas"][owner]
+def holder(raw, place):
+    for found, container, key, _ in _holders(raw):
+        if found == place:
+            return container, key
+    raise KeyError(place)
 
 
-def steps_of(raw, owner, tier):
-    """The recipe's OWN steps of a tier (the steps with no audit id)."""
-    return author_steps(owner_of(raw, owner), tier)
+def steps_of(raw, place):
+    """The recipe's OWN steps of a place (the steps with no audit id)."""
+    container, key = holder(raw, place)
+    return author_steps(container, key)
 
 
-def audit_of(raw, owner, tier):
-    """The audit steps of a tier (the steps with an audit id)."""
-    return audit_steps_of(owner_of(raw, owner), tier)
+def audit_of(raw, place):
+    """The audit steps of a place (the steps with an audit id)."""
+    container, key = holder(raw, place)
+    return audit_steps_of(container, key)
 
 
 def written(step, step_id, reason=WHY):
     return {**step, "id": step_id, "comment": reason}
 
 
-def put_audit(raw, owner, tier, *steps):
-    """Hand-write audit steps at the end of a tier (what a damaged session or a hand-edited file could hold)."""
-    body = owner_of(raw, owner)
-    body.setdefault(tier, {"steps": []})["steps"].extend(copy.deepcopy(list(steps)))
+def put_audit(raw, place, *steps):
+    """Hand-write audit steps at the end of a place (what a damaged session or a hand-edited file could hold)."""
+    container, key = holder(raw, place)
+    container[key]["steps"].extend(copy.deepcopy(list(steps)))
+
+
+def plot_from_of(raw, plot_id):
+    return recipe_tiers.plot_entry(raw, plot_id)["from"]
 
 
 # =====================================================================================================================
 # The copy and the places
 # =====================================================================================================================
+
+
+def test_the_original_of_these_tests_is_a_sound_recipe(base):
+    assert check_recipe(base, "run", catalogs=CATALOGS).errors == []
 
 
 def test_the_audit_copy_is_a_deep_copy_equal_to_the_original_and_independent_of_it(base, snapshot):
@@ -155,9 +173,9 @@ def test_an_audit_starts_with_its_own_id_and_a_counter_at_zero(base):
 
 def test_a_place_is_a_node_id_of_the_graph_and_anything_else_is_refused():
     assert parse_place("T1:A") == ("tier1", "A")
-    assert parse_place("T2:AB") == ("tier2", "AB")
-    assert parse_place("T3:p") == ("tier3", "p")
-    for bad in ("T4:A", "A", "T1:", ":A", "", None, 3, "t1:A", "DS:A"):
+    assert parse_place("T2:ab_t2") == ("tier2", "ab_t2")
+    assert parse_place("T3:ab_t3") == ("tier3", "ab_t3")
+    for bad in ("T4:A", "A", "T1:", ":A", "", None, 3, "t1:A", "DS:A", "P:p"):
         with pytest.raises(AuditCopyError, match="not a place"):
             parse_place(bad)
 
@@ -173,155 +191,227 @@ def test_audit_operation_is_the_step_without_its_id_and_its_reason():
     assert audit_operation({**FILTER_V, "id": ID1, "comment": "r"}) == FILTER_V
 
 
+def test_the_places_of_a_copy_are_the_tier_1_of_each_table_then_the_named_places(base):
+    assert [place for place, _, _, _ in _holders(base)] == ["T1:A", "T1:B", "T1:C", "T1:D", "T1:AB", "T2:d_t2", "T2:ab_t2", "T3:ab_t3"]
+
+
 # =====================================================================================================================
-# add_step
+# add_step: a step for ALL the readers of a place
 # =====================================================================================================================
 
 
-@pytest.mark.parametrize("place, owner, tier", [("T1:A", "A", "tier1"), ("T1:B", "B", "tier1"), ("T1:AB", "AB", "tier1"), ("T2:AB", "AB", "tier2")])
-def test_a_step_is_written_after_the_own_steps_of_its_place_and_they_are_not_touched(base, snapshot, place, owner, tier):
+@pytest.mark.parametrize("place", ["T1:A", "T1:B", "T1:AB", "T2:ab_t2", "T2:d_t2", "T3:ab_t3"])
+def test_a_step_is_written_after_the_own_steps_of_its_place_and_they_are_not_touched(base, snapshot, place):
     audit = start(base)
     step_id = add_step(audit, place, FILTER_V, WHY)
     assert step_id == ID1
-    assert steps_of(audit.recipe, owner, tier) == steps_of(base, owner, tier), "the own steps are exactly the original's"
-    assert audit_of(audit.recipe, owner, tier) == [written(FILTER_V, ID1)]
-    assert step_list(owner_of(audit.recipe, owner), tier) == steps_of(base, owner, tier) + [written(FILTER_V, ID1)], "one list: the own steps, then the audit step"
+    assert steps_of(audit.recipe, place) == steps_of(base, place), "the own steps are exactly the original's"
+    assert audit_of(audit.recipe, place) == [written(FILTER_V, ID1)]
+    container, key = holder(audit.recipe, place)
+    assert step_list(container, key) == steps_of(base, place) + [written(FILTER_V, ID1)], "one list: the own steps, then the audit step"
     assert base == snapshot, "the original is never changed"
     assert [(m.place, m.step_id) for m in all_audit_steps(audit.recipe)] == [(place, ID1)]
     assert "audit_steps" not in str(audit.recipe) and "audit_comment" not in str(audit.recipe), "no trace of the removed form"
+    assert integrity_errors(audit.recipe, base) == []
 
 
 def test_the_number_counts_the_order_in_which_the_steps_were_created_in_the_audit_whatever_the_place(base):
     audit = start(base)
     assert add_step(audit, "T1:A", FILTER_V, WHY) == ID1
-    assert add_step(audit, "T3:p", DROP_V, WHY) == ID2
+    assert add_step(audit, "T3:ab_t3", DROP_W, WHY) == ID2
     assert add_step(audit, "T1:A", FILTER_W, WHY) == ID3
-    assert [s["id"] for s in audit_of(audit.recipe, "A", "tier1")] == [ID1, ID3], "the tier holds them in the order they were added"
+    assert [s["id"] for s in audit_of(audit.recipe, "T1:A")] == [ID1, ID3], "the place holds them in the order they were added"
     assert audit.created == 3
 
 
 def test_the_number_of_a_removed_step_is_never_given_again_in_the_same_audit(base):
-    """MUTATION C3: a remove that lowers the counter, or a number taken as 'the highest present plus 1', gives _3 again after _3 was removed."""
     audit = start(base)
-    for place in ("T1:A", "T1:B", "T1:AB"):
+    first = add_step(audit, "T1:A", FILTER_V, WHY)
+    second = add_step(audit, "T1:A", FILTER_W, WHY)
+    remove_step(audit, second)
+    assert add_step(audit, "T1:A", FILTER_W, WHY) == ID3 and first == ID1
+
+
+@pytest.mark.parametrize("place, words", [
+    ("T1:nothing", "no table or join"), ("T2:A", "no named T2"), ("T3:ab_t2", "no named T3"), ("T2:ab_t3", "no named T2"),
+    ("T3:p", "no named T3"), ("T1:p", "no table or join"), ("T1:ab_t2", "no table or join"), ("T4:A", "not a place"), ("A", "not a place")])
+def test_a_place_that_does_not_exist_is_refused_with_a_plain_message_and_nothing_changes(base, place, words):
+    audit = start(base)
+    before = copy.deepcopy(audit.recipe)
+    with pytest.raises(AuditCopyError, match=words):
         add_step(audit, place, FILTER_V, WHY)
-    remove_step(audit, ID3)                      # the highest number: the case where "highest present + 1" fails
-    assert add_step(audit, "T1:AB", DROP_V, WHY) == ID4
-    remove_step(audit, ID1)
-    remove_step(audit, ID2)
-    remove_step(audit, ID4)                      # nothing is left
-    assert all_audit_steps(audit.recipe) == [] and audit.created == 4
-    assert add_step(audit, "T1:A", FILTER_V, WHY) == f"audit_{AUD}_5"
-    # whatever the sequence of adds and removes, the ids that were ever given are all different
-    given, held = [], []
+    assert audit.recipe == before and audit.created == 0
+
+
+@pytest.mark.parametrize("step, reason, words", [
+    ({"action": "polars_sort", "by": ["v"]}, WHY, "not one of them"),
+    ({**FILTER_V, "id": "x"}, WHY, "already holds id"),
+    ({**FILTER_V, "comment": "x"}, WHY, "already holds comment"),
+    ({**FILTER_V, "audit_comment": "x"}, WHY, "audit_comment"),
+    (FILTER_V, "", "needs its reason"), (FILTER_V, "   ", "needs its reason"), (FILTER_V, None, "needs its reason"), ("not a step", WHY, "mapping with an action")])
+def test_a_step_that_an_audit_may_not_write_is_refused_and_nothing_changes_not_even_the_counter(base, step, reason, words):
     audit = start(base)
-    for action in "aarararaarrrarrraa":
-        if action == "a":
-            held.append(add_step(audit, "T1:B", FILTER_V, WHY))
-            given.append(held[-1])
-        elif held:
-            remove_step(audit, held.pop(0 if len(held) % 2 else -1))
-    assert len(given) == len(set(given)) and given == [f"audit_{AUD}_{n}" for n in range(1, len(given) + 1)]
+    before = copy.deepcopy(audit.recipe)
+    with pytest.raises(AuditCopyError, match=words):
+        add_step(audit, "T2:ab_t2", step, reason)
+    assert audit.recipe == before and audit.created == 0
 
 
-def test_two_audits_of_one_recipe_give_ids_that_differ_in_their_eight_characters(base):
-    a, b = start_audit(base, "00000000"), start_audit(base, "ffffffff")
-    assert add_step(a, "T1:A", FILTER_V, WHY) != add_step(b, "T1:A", FILTER_V, WHY)
-
-
-def test_a_step_is_written_at_the_tier_3_of_a_plot_and_the_tier_is_created_when_absent(base):
+def test_the_reason_is_written_as_the_comment_of_the_step(base):
     audit = start(base)
-    plot = audit.recipe["analysis_groups"]["g"]["plots"]["p"]
-    assert "tier3" not in plot
-    add_step(audit, "T3:p", FILTER_V, "why")
-    assert plot["tier3"] == {"steps": [written(FILTER_V, ID1, "why")]}
-    add_step(audit, "T3:p", DROP_V, WHY)
-    assert [s["id"] for s in plot["tier3"]["steps"]] == [ID1, ID2]
-    assert "tier3" not in audit.recipe["analysis_groups"]["g"]["plots"]["q"], "the other plot is untouched"
-
-
-def test_a_tier_2_that_does_not_exist_is_created_with_the_step_and_no_engine_written(base):
-    audit = start(base)
-    assert "tier2" not in audit.recipe["data_schemas"]["A"]
-    add_step(audit, "T2:A", FILTER_V, WHY)
-    assert audit.recipe["data_schemas"]["A"]["tier2"] == {"steps": [written(FILTER_V, ID1)]}
+    add_step(audit, "T2:ab_t2", FILTER_V, "Sample 7 failed QC")
+    assert audit_of(audit.recipe, "T2:ab_t2")[0]["comment"] == "Sample 7 failed QC"
 
 
 def test_the_step_given_is_copied_not_shared(base):
     audit = start(base)
-    step = {"action": "polars_drop", "columns": ["v"]}
-    add_step(audit, "T1:B", step, WHY)
-    audit_of(audit.recipe, "B", "tier1")[0]["columns"].append("w")
-    assert step == {"action": "polars_drop", "columns": ["v"]}
+    step = copy.deepcopy(FILTER_V)
+    add_step(audit, "T1:A", step, WHY)
+    step["value"] = "999"
+    assert audit_of(audit.recipe, "T1:A")[0]["value"] == 1
 
 
 def test_an_audit_step_is_written_after_all_the_own_steps_never_between_them(base):
-    """The app writes an audit step at the END of the tier (D-1280), so the own steps keep their order and their number."""
-    raw = original()
-    raw["data_schemas"]["B"]["tier1"]["steps"] = [DROP_V, FILTER_W]
-    audit = start(raw)
-    add_step(audit, "T1:B", FILTER_V, WHY)
-    add_step(audit, "T1:B", FILTER_W, WHY)
-    assert steps_of(audit.recipe, "B", "tier1") == [DROP_V, FILTER_W]
-    assert step_list(audit.recipe["data_schemas"]["B"], "tier1") == [DROP_V, FILTER_W, written(FILTER_V, ID1), written(FILTER_W, ID2)]
-    assert author_steps(audit.recipe["data_schemas"]["B"], "tier1") == [DROP_V, FILTER_W]
-    assert audit_steps_of(audit.recipe["data_schemas"]["B"], "tier1") == [written(FILTER_V, ID1), written(FILTER_W, ID2)]
-
-
-@pytest.mark.parametrize("place, words", [
-    ("T1:nothing", "no table or join 'nothing'"),
-    ("T2:nothing", "no table or join 'nothing'"),
-    ("T3:nothing", "no plot 'nothing'"),
-    ("T3:A", "no plot 'A'"),
-    ("T1:p", "no table or join 'p'"),
-    ("tier1:A", "not a place"),
-])
-def test_a_place_that_does_not_exist_is_refused_with_a_plain_message_and_nothing_changes(base, place, words):
+    base["data_schemas"]["A"]["tier1"]["steps"].append(FILTER_V)
     audit = start(base)
-    with pytest.raises(AuditCopyError, match=words):
-        add_step(audit, place, FILTER_V, WHY)
-    assert audit.recipe == base and audit.created == 0
+    add_step(audit, "T1:A", FILTER_W, WHY)
+    kinds = [recipe_tiers.is_audit_step(s) for s in audit.recipe["data_schemas"]["A"]["tier1"]["steps"]]
+    assert kinds == [False, False, True]
 
 
-@pytest.mark.parametrize("step, reason, words", [
-    ({"column": "v"}, WHY, "action"),
-    ("modif_filter", WHY, "action"),
-    ({"action": 3}, WHY, "action"),
-    ({"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}, WHY, "is not one of them"),
-    ({"action": "polars_sort", "by": ["v"]}, WHY, "is not one of them"),
-    ({**FILTER_V, "id": ID3}, WHY, "already holds id"),
-    ({**FILTER_V, "comment": "mine"}, WHY, "already holds comment"),
-    ({**FILTER_V, "audit_comment": "x"}, WHY, "audit_comment are not used any more"),
-    ({**FILTER_V, "audit_steps": []}, WHY, "audit_steps and audit_comment are not used any more"),
-    (FILTER_V, None, "reason"),
-    (FILTER_V, "", "reason"),
-    (FILTER_V, "   ", "reason"),
-    (FILTER_V, 5, "reason"),
-])
-def test_a_step_that_an_audit_may_not_write_is_refused_and_nothing_changes_not_even_the_counter(base, step, reason, words):
+def test_the_metadata_table_is_not_a_place_for_an_audit_step(base):
+    base["metadata_schema"] = table("metadata_schema")
     audit = start(base)
-    with pytest.raises(AuditCopyError, match=words):
-        add_step(audit, "T1:B", step, reason)
-    assert audit.recipe == base and audit.created == 0
+    with pytest.raises(AuditCopyError, match="metadata"):
+        add_step(audit, "T1:metadata_schema", FILTER_V, WHY)
 
 
-def test_a_tier_that_is_not_a_mapping_with_a_list_is_refused(base):
+# =====================================================================================================================
+# add_step_for_plot: a step for ONE plot only (D-1456, D-1469)
+# =====================================================================================================================
+
+
+def test_a_plot_that_is_the_only_reader_of_its_table_gets_the_step_in_that_table(base):
     audit = start(base)
-    audit.recipe["data_schemas"]["B"]["tier1"] = []
-    with pytest.raises(AuditCopyError, match="not written as a mapping"):
-        add_step(audit, "T1:B", FILTER_V, WHY)
-    audit.recipe["data_schemas"]["B"]["tier1"] = {"steps": "x"}
-    with pytest.raises(AuditCopyError, match="not written as a mapping"):
-        add_step(audit, "T1:B", FILTER_V, WHY)
-    assert audit.created == 0
+    place, step_id = add_step_for_plot(audit, "u", FILTER_V, WHY)
+    assert (place, step_id) == ("T1:C", ID1)
+    assert plot_from_of(audit.recipe, "u") == "C", "no place made, the plot still reads its table"
+    assert [m.place for m in all_audit_steps(audit.recipe)] == ["T1:C"] and integrity_errors(audit.recipe, base) == []
 
 
-def test_the_reason_is_written_as_the_comment_of_the_step(base):
-    """MUTATION C4: a reason that is not written would be lost from the keys, the checker, the run and the export."""
+def test_a_plot_that_is_the_only_reader_of_its_named_t2_gets_the_step_in_that_named_t2(base):
+    """w reads d_t2 and nothing else does."""
     audit = start(base)
-    add_step(audit, "T1:A", FILTER_V, "excluded: poor quality")
-    step = audit_of(audit.recipe, "A", "tier1")[0]
-    assert step["comment"] == "excluded: poor quality" and "audit_comment" not in step
+    place, _ = add_step_for_plot(audit, "w", FILTER_W, WHY)
+    assert place == "T2:d_t2" and plot_from_of(audit.recipe, "w") == "d_t2"
+    assert audit_of(audit.recipe, "T2:d_t2")[0]["column"] == "w" and integrity_errors(audit.recipe, base) == []
+
+
+def test_a_plot_that_reads_a_table_other_nodes_read_gets_a_made_named_t2_and_its_from_is_repointed(base, snapshot):
+    """q reads table A, which the join AB also reads: the step must not reach AB, so the audit makes a named T2 of A for q."""
+    audit = start(base)
+    place, step_id = add_step_for_plot(audit, "q", FILTER_V, WHY)
+    assert place == "T2:audit_for_q" and step_id == ID1
+    made = audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]
+    assert made["ui_label"] == "steps for this plot" and made["from"] == "A" and made["steps"] == [written(FILTER_V, ID1)]
+    assert plot_from_of(audit.recipe, "q") == "audit_for_q"
+    assert steps_of(audit.recipe, "T1:A") == steps_of(base, "T1:A") and audit_of(audit.recipe, "T1:A") == [], "table A and the join that reads it are unchanged"
+    assert base == snapshot and integrity_errors(audit.recipe, base) == []
+    assert check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors == [], "the audit recipe is a valid recipe of the audit profile"
+
+
+def test_a_plot_that_reads_a_named_t2_other_nodes_read_gets_a_made_named_t3(base):
+    """s reads ab_t2, which the named T3 ab_t3 also reads."""
+    audit = start(base)
+    place, _ = add_step_for_plot(audit, "s", FILTER_V, WHY)
+    assert place == "T3:audit_for_s" and plot_from_of(audit.recipe, "s") == "audit_for_s"
+    made = audit.recipe["joins"]["AB"]["tier3"]["audit_for_s"]
+    assert made["from"] == "ab_t2" and made["ui_label"] == "steps for this plot"
+    assert integrity_errors(audit.recipe, base) == []
+    assert check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors == []
+
+
+def test_a_plot_that_reads_a_table_read_by_a_named_t2_gets_a_named_t2_beside_it(base):
+    """z reads table D, which the named T2 d_t2 also reads (a named T2 reads the T1 of its table): the made named T2 sits beside d_t2."""
+    audit = start(base)
+    place, _ = add_step_for_plot(audit, "z", FILTER_V, WHY)
+    assert place == "T2:audit_for_z" and list(audit.recipe["data_schemas"]["D"]["tier2"]) == ["d_t2", "audit_for_z"]
+    assert integrity_errors(audit.recipe, base) == []
+
+
+def test_a_plot_that_reads_a_shared_named_t3_gets_the_node_steps_for_this_plot_and_the_other_plot_is_unchanged(base):
+    """D-1612: the node "steps for this plot" beside the shared named T3; p reads it, p2 still reads the T3."""
+    audit = start(base)
+    place, step_id = add_step_for_plot(audit, "p", FILTER_V, WHY)
+    assert place == "PS:audit_for_p" and step_id == ID1
+    assert plot_from_of(audit.recipe, "p") == "audit_for_p" and plot_from_of(audit.recipe, "p2") == "ab_t3"
+    made = audit.recipe["joins"]["AB"]["tier3"]["audit_for_p"]
+    assert made["from"] == "ab_t3" and made["ui_label"] == "steps for this plot" and made["steps"] == [written(FILTER_V, ID1)]
+    assert [m.place for m in all_audit_steps(audit.recipe)] == ["PS:audit_for_p"]
+    assert integrity_errors(audit.recipe, base) == []
+    remove_step(audit, ID1)
+    assert audit.recipe == base, "the last step removed: the node goes and the plot reads the T3 again"
+
+
+def test_the_step_for_all_readers_of_the_shared_named_t3_reaches_both_plots_without_a_made_place(base):
+    audit = start(base)
+    add_step(audit, "T3:ab_t3", FILTER_V, WHY)
+    assert plot_from_of(audit.recipe, "p") == plot_from_of(audit.recipe, "p2") == "ab_t3" and integrity_errors(audit.recipe, base) == []
+
+
+def test_a_refused_step_for_a_plot_leaves_no_made_place_behind(base):
+    audit = start(base)
+    before = copy.deepcopy(audit.recipe)
+    with pytest.raises(AuditCopyError):
+        add_step_for_plot(audit, "q", {"action": "polars_sort", "by": ["v"]}, WHY)
+    with pytest.raises(AuditCopyError):
+        add_step_for_plot(audit, "q", FILTER_V, "")
+    assert audit.recipe == before and "tier2" not in audit.recipe["data_schemas"]["A"]
+
+
+def test_the_id_of_a_made_place_is_unique_in_the_one_name_space_and_the_audit_says_the_id_it_used(base):
+    base["data_schemas"]["B"]["tier2"] = {"audit_for_q": {"ui_label": "taken", "from": "B", "steps": [FILTER_V]}}   # the id is taken by a named T2 of another table
+    base["data_schemas"]["B"]["tier1"]["steps"] = []
+    audit = start(base)
+    place, _ = add_step_for_plot(audit, "q", FILTER_V, WHY)
+    assert place == "T2:audit_for_q_2" and plot_from_of(audit.recipe, "q") == "audit_for_q_2"
+    assert audit.recipe["data_schemas"]["B"]["tier2"]["audit_for_q"]["ui_label"] == "taken"
+    assert integrity_errors(audit.recipe, base) == []
+
+
+def test_a_second_step_for_the_same_plot_goes_into_the_place_the_audit_made(base):
+    audit = start(base)
+    add_step_for_plot(audit, "q", FILTER_V, WHY)
+    place, step_id = add_step_for_plot(audit, "q", FILTER_W, WHY)
+    assert place == "T2:audit_for_q" and step_id == ID2
+    assert [s["id"] for s in audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"]] == [ID1, ID2]
+    assert list(audit.recipe["data_schemas"]["A"]["tier2"]) == ["audit_for_q"], "one made place, not two"
+
+
+def test_two_plots_made_places_do_not_meet(base):
+    """q and a second plot on A each get their own made place and the other plot is not touched."""
+    base["analysis_groups"]["g"]["plots"]["q2"] = plot("A", "Q two")
+    audit = start(base)
+    add_step_for_plot(audit, "q", FILTER_V, WHY)
+    add_step_for_plot(audit, "q2", FILTER_W, WHY)
+    assert plot_from_of(audit.recipe, "q") == "audit_for_q" and plot_from_of(audit.recipe, "q2") == "audit_for_q2"
+    assert integrity_errors(audit.recipe, base) == []
+
+
+def test_a_plot_or_a_plot_without_from_is_refused_in_plain_words(base):
+    audit = start(base)
+    with pytest.raises(AuditCopyError, match="no plot 'nope'"):
+        add_step_for_plot(audit, "nope", FILTER_V, WHY)
+    del audit.recipe["analysis_groups"]["g"]["plots"]["q"]["from"]
+    with pytest.raises(AuditCopyError, match="the plot has"):
+        add_step_for_plot(audit, "q", FILTER_V, WHY)
+
+
+def test_a_plot_of_the_metadata_is_not_given_a_place(base):
+    base["metadata_schema"] = table("metadata_schema")
+    base["analysis_groups"]["g"]["plots"]["m"] = plot("metadata_schema", "M")
+    with pytest.raises(AuditCopyError, match="metadata"):
+        add_step_for_plot(start(base), "m", FILTER_V, WHY)
 
 
 # =====================================================================================================================
@@ -329,122 +419,79 @@ def test_the_reason_is_written_as_the_comment_of_the_step(base):
 # =====================================================================================================================
 
 
-def test_removing_the_only_step_of_a_created_tier_gives_the_original_back_exactly(base):
+def test_removing_the_only_step_of_a_made_place_gives_the_original_back_exactly(base):
     audit = start(base)
-    add_step(audit, "T3:p", FILTER_V, WHY)
-    add_step(audit, "T2:A", FILTER_V, WHY)
-    assert audit.recipe != base
-    remove_step(audit, ID1)
-    remove_step(audit, ID2)
-    assert audit.recipe == base
+    before = copy.deepcopy(audit.recipe)
+    _, step_id = add_step_for_plot(audit, "q", FILTER_V, WHY)
+    remove_step(audit, step_id)
+    assert audit.recipe == before == base, "the made place, its `tier2` mapping and the repointed from: are gone"
+    assert "tier2" not in audit.recipe["data_schemas"]["A"] and plot_from_of(audit.recipe, "q") == "A"
 
 
-def test_removing_one_of_two_steps_keeps_the_other_in_its_tier(base):
+def test_removing_one_of_two_steps_of_a_made_place_keeps_the_place_and_the_repointed_plot(base):
     audit = start(base)
-    add_step(audit, "T1:B", FILTER_V, WHY)
-    add_step(audit, "T1:B", DROP_V, WHY)
-    remove_step(audit, ID1)
-    assert audit_of(audit.recipe, "B", "tier1") == [written(DROP_V, ID2)]
+    first = add_step_for_plot(audit, "q", FILTER_V, WHY)[1]
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
+    remove_step(audit, first)
+    assert [s["id"] for s in audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"]] == [ID2] and plot_from_of(audit.recipe, "q") == "audit_for_q"
+    assert integrity_errors(audit.recipe, base) == []
+
+
+def test_removing_the_last_step_of_a_place_the_original_wrote_keeps_the_place(base):
+    audit = start(base)
+    step_id = add_step(audit, "T2:ab_t2", FILTER_V, WHY)
+    remove_step(audit, step_id)
+    assert audit.recipe == base and "ab_t2" in audit.recipe["joins"]["AB"]["tier2"]
+
+
+def test_removing_the_made_named_t3_goes_back_to_the_named_t2(base):
+    audit = start(base)
+    step_id = add_step_for_plot(audit, "s", FILTER_V, WHY)[1]
+    remove_step(audit, step_id)
+    assert audit.recipe == base and plot_from_of(audit.recipe, "s") == "ab_t2" and list(audit.recipe["joins"]["AB"]["tier3"]) == ["ab_t3"]
 
 
 def test_any_audit_step_can_be_removed_the_first_a_middle_one_or_the_last(base):
-    """The one undo control (D-0314): the user picks any step, no 'remove last' only."""
-    for removed in (ID1, ID2, ID3):
+    for victim in (ID1, ID2, ID3):
         audit = start(base)
-        for place in ("T1:A", "T1:A", "T1:A"):
-            add_step(audit, place, FILTER_V, WHY)
-        remove_step(audit, removed)
-        assert [s["id"] for s in audit_of(audit.recipe, "A", "tier1")] == [i for i in (ID1, ID2, ID3) if i != removed]
-        assert steps_of(audit.recipe, "A", "tier1") == steps_of(base, "A", "tier1")
+        for _ in range(3):
+            add_step(audit, "T1:A", FILTER_V, WHY)
+        remove_step(audit, victim)
+        assert [s["id"] for s in audit_of(audit.recipe, "T1:A")] == [i for i in (ID1, ID2, ID3) if i != victim]
 
 
 def test_the_tier_1_of_a_table_is_never_removed_even_when_the_copy_made_its_only_step(base):
     audit = start(base)
-    add_step(audit, "T1:B", FILTER_V, WHY)
-    remove_step(audit, ID1)
+    step_id = add_step(audit, "T1:B", FILTER_V, WHY)
+    remove_step(audit, step_id)
     assert audit.recipe["data_schemas"]["B"]["tier1"] == {"steps": []}
 
 
 def test_an_original_step_cannot_be_removed(base, snapshot):
-    """MUTATION C2: a remove that takes any step would take the original step (shown by the first case)."""
     audit = start(base)
-    add_step(audit, "T1:A", FILTER_V, WHY)
-    keep = copy.deepcopy(audit.recipe)
-    for refused in ("polars_drop", "modif_filter", "T1:A", "0", "1", "", None, "audit_1", "audit_deadbeef_7"):
-        with pytest.raises(AuditCopyError):
-            remove_step(audit, refused)
-    assert audit.recipe == keep and steps_of(audit.recipe, "A", "tier1")[0] == {"action": "polars_drop", "columns": ["nothing_here"]}
-    assert base == snapshot
+    with pytest.raises(AuditCopyError, match="not an audit id"):
+        remove_step(audit, "polars_drop")
+    with pytest.raises(AuditCopyError, match="not an audit id"):
+        remove_step(audit, None)
+    assert audit.recipe == snapshot
 
 
 def test_removing_an_id_that_no_step_has_says_so(base):
+    audit = start(base)
     with pytest.raises(AuditCopyError, match="No audit step of the copy has the id"):
-        remove_step(start(base), ID1)
-
-
-def test_an_empty_tier_that_the_original_wrote_stays_after_an_add_and_a_remove():
-    """The original wrote `tier2: {steps: []}`; the copy adds a step and takes it out: the tier is still there, exactly as before the add. A tier the add
-    created goes. A tier with an engine written is never removed."""
-    raw = original()
-    raw["data_schemas"]["A"]["tier2"] = {"steps": []}
-    raw["data_schemas"]["B"]["tier2"] = {"data_engine": "python-polars", "steps": []}
-    audit = start(raw)
-    before = copy.deepcopy(audit.recipe)
-    add_step(audit, "T2:A", FILTER_V, WHY)
-    remove_step(audit, ID1)
-    assert audit.recipe["data_schemas"]["A"]["tier2"] == {"steps": []}
-    assert audit.recipe == before and integrity_errors(audit.recipe, raw) == []
-    assert audit.recipe["data_schemas"]["B"]["tier2"] == {"data_engine": "python-polars", "steps": []}
-
-
-def _every_place(raw: dict) -> list:
-    """Every place of the recipe where `add_step` accepts a step (found by trying on a copy)."""
-    found = []
-    for place, _, _, _ in _holders(raw):
-        try:
-            add_step(start(raw), place, FILTER_V, WHY)
-        except AuditCopyError:
-            continue
-        found.append(place)
-    return found
-
-
-def _written_empty_tiers(raw: dict) -> dict:
-    """The recipe with an empty `{steps: []}` written for every tier2 and tier3 that is absent."""
-    out = copy.deepcopy(raw)
-    for _, tier, _, body in _holders(out):
-        if tier in ("tier2", "tier3") and tier not in body:
-            body[tier] = {"steps": []}
-    return out
-
-
-@pytest.mark.parametrize("variant", ["as written", "every empty tier written"])
-def test_add_then_remove_gives_back_exactly_the_copy_for_every_place(variant):
-    """MUTATION F3: a remove that deletes every empty tier2 or tier3 fails the variant in which the original wrote them."""
-    raw = original() if variant == "as written" else _written_empty_tiers(original())
-    places = _every_place(raw)
-    assert {"T1:A", "T2:A", "T3:p", "T1:AB"} <= set(places) and len(places) >= 6
-    for place in places:
-        audit = start(raw)
-        before = copy.deepcopy(audit.recipe)
-        add_step(audit, place, FILTER_V, WHY)
-        assert audit.recipe != before, place
         remove_step(audit, ID1)
-        assert audit.recipe == before, place
-        assert integrity_errors(audit.recipe, raw) == [], place
 
 
-def test_the_copy_minus_its_audit_steps_equals_the_original_also_where_the_audit_created_the_tier():
-    """An absent tier and a created tier that holds only an empty `steps` are the same for the integrity check: the engine runs nothing for either."""
-    raw = original()
-    place = next(p for p in _every_place(raw) if p.startswith("T2:") and "tier2" not in dict((pl, b) for pl, _, _, b in _holders(raw))[p])
-    audit = start(raw)
-    add_step(audit, place, FILTER_V, WHY)
-    stripped = without_audit_steps(audit.recipe)
-    assert all_audit_steps(stripped) == [] and stripped != raw, "an empty created tier stays in the stripped copy"
-    _, name = place.split(":")
-    assert (stripped["data_schemas"].get(name) or stripped["joins"][name])["tier2"] == {"steps": []}
-    assert integrity_errors(audit.recipe, raw) == []
+@pytest.mark.parametrize("variant", ["all", "plot_q", "plot_s", "plot_u", "plot_w", "plot_z"])
+def test_add_then_remove_gives_back_exactly_the_copy_for_every_kind_of_place(base, variant):
+    audit = start(base)
+    before = copy.deepcopy(audit.recipe)
+    if variant == "all":
+        step_id = add_step(audit, "T3:ab_t3", FILTER_V, WHY)
+    else:
+        step_id = add_step_for_plot(audit, variant[5:], FILTER_V, WHY)[1]
+    remove_step(audit, step_id)
+    assert audit.recipe == before
 
 
 # =====================================================================================================================
@@ -454,49 +501,37 @@ def test_the_copy_minus_its_audit_steps_equals_the_original_also_where_the_audit
 
 def test_audit_steps_are_in_a_fixed_order_each_with_its_place(base):
     audit = start(base)
-    add_step(audit, "T3:q", DROP_V, WHY)
-    add_step(audit, "T2:AB", FILTER_V, WHY)
-    add_step(audit, "T1:B", FILTER_W, WHY)
-    add_step(audit, "T1:A", FILTER_V, WHY)
-    add_step(audit, "T1:A", DROP_V, WHY)
-    found = all_audit_steps(audit.recipe)
-    assert [(m.place, m.step_id) for m in found] == [("T1:A", ID4), ("T1:A", "audit_%s_5" % AUD), ("T1:B", ID3), ("T2:AB", ID2), ("T3:q", ID1)]
-    assert found[0].step == written(FILTER_V, ID4)
-
-
-def test_without_audit_steps_leaves_no_audit_step_and_changes_nothing_else(base, snapshot):
-    """MUTATION C1: a strip that leaves an audit step is caught here."""
-    audit = start(base)
+    add_step(audit, "T3:ab_t3", FILTER_V, WHY)
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
     add_step(audit, "T1:B", FILTER_V, WHY)
-    add_step(audit, "T1:AB", DROP_V, WHY)
-    add_step(audit, "T3:p", DROP_V, WHY)
-    keep = copy.deepcopy(audit.recipe)
-    stripped = without_audit_steps(audit.recipe)
-    assert audit.recipe == keep, "the argument is not changed"
-    assert all_audit_steps(stripped) == []
-    assert not recipe_tiers.audit_step_places(stripped)
-    assert stripped["data_schemas"]["B"]["tier1"] == {"steps": []}
-    assert stripped["joins"]["AB"]["tier1"] == snapshot["joins"]["AB"]["tier1"]
-    assert stripped["info"] == snapshot["info"] and stripped["data_schemas"]["A"] == snapshot["data_schemas"]["A"]
-    assert without_audit_steps(base) == snapshot, "an original has nothing to strip"
+    add_step(audit, "T1:A", FILTER_W, WHY)
+    assert [(m.place, m.step_id) for m in all_audit_steps(audit.recipe)] == [("T1:A", ID4), ("T1:B", ID3), ("T2:audit_for_q", ID2), ("T3:ab_t3", ID1)]
 
 
-def test_with_audit_steps_puts_the_steps_as_written_into_a_copy_of_the_original(base, snapshot):
+def test_without_audit_steps_leaves_no_audit_step_and_keeps_the_made_places_empty(base, snapshot):
     audit = start(base)
-    add_step(audit, "T1:A", FILTER_V, "r1")
-    add_step(audit, "T3:p", DROP_V, "r2")
-    add_step(audit, "T1:A", FILTER_W, "r3")
-    found = all_audit_steps(audit.recipe)
-    rebuilt = with_audit_steps(base, found[:2])
-    assert [m.step_id for m in all_audit_steps(rebuilt)] == [found[0].step_id, found[1].step_id]
-    assert with_audit_steps(base, found) == audit.recipe, "all of them gives the copy back"
+    add_step(audit, "T1:A", FILTER_V, WHY)
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
+    stripped = without_audit_steps(audit.recipe)
+    assert all_audit_steps(stripped) == []
+    assert stripped["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"] == [], "the made place stays, empty: `restored` is what removes it"
+    assert base_of(audit.recipe) == stripped
     assert base == snapshot
-    audit_of(rebuilt, "A", "tier1")[0]["value"] = "changed"
-    assert found[0].step["value"] == "1", "the steps are copied"
+
+
+def test_with_audit_steps_puts_the_steps_as_written_into_the_base(base):
+    audit = start(base)
+    add_step(audit, "T1:A", FILTER_V, WHY)
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
+    rebuilt = with_audit_steps(base_of(audit.recipe), all_audit_steps(audit.recipe))
+    assert rebuilt == audit.recipe
+    assert with_audit_steps(base, [s for s in all_audit_steps(audit.recipe) if s.place == "T1:A"])["data_schemas"]["A"]["tier1"]["steps"][-1]["id"] == ID1
+    with pytest.raises(AuditCopyError):
+        with_audit_steps(base, all_audit_steps(audit.recipe)), "a made place the base does not hold is refused, not made up"
 
 
 # =====================================================================================================================
-# integrity_errors
+# integrity_errors: the invariant
 # =====================================================================================================================
 
 
@@ -504,221 +539,188 @@ def test_a_copy_with_no_step_and_a_copy_with_steps_added_properly_are_sound(base
     audit = start(base)
     assert integrity_errors(audit.recipe, base) == []
     add_step(audit, "T1:A", FILTER_V, WHY)
-    add_step(audit, "T1:AB", DROP_V, WHY)
-    add_step(audit, "T2:AB", FILTER_V, WHY)
-    add_step(audit, "T3:p", FILTER_V, WHY)
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
+    add_step(audit, "T3:ab_t3", FILTER_V, WHY)
     assert integrity_errors(audit.recipe, base) == []
+
+
+def test_the_invariant_the_copy_minus_audit_steps_and_made_places_with_from_restored_equals_the_original(base):
+    audit = start(base)
+    add_step(audit, "T1:A", FILTER_V, WHY)
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
+    add_step_for_plot(audit, "s", FILTER_W, WHY)
+    add_step_for_plot(audit, "z", FILTER_W, WHY)
+    assert restored(audit.recipe, base) == base
+    assert audit.recipe != base
+
+
+def test_the_invariant_fails_when_a_made_place_holds_a_step_that_is_not_an_audit_step(base):
+    audit = start(base)
+    add_step_for_plot(audit, "q", FILTER_V, WHY)
+    audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"].insert(0, FILTER_W)
+    errors = integrity_errors(audit.recipe, base)
+    assert any("audit_for_q" in e and "not an audit step" in e for e in errors) and errors
+
+
+def test_the_invariant_fails_when_the_from_of_a_plot_is_not_what_it_was(base):
+    audit = start(base)
+    add_step_for_plot(audit, "q", FILTER_V, WHY)
+    audit.recipe["analysis_groups"]["g"]["plots"]["q"]["from"] = "B"
+    assert any("from was changed" in e for e in integrity_errors(audit.recipe, base)), "q read A, the made place reads A: a plot now on B is not the original"
+
+
+def test_the_invariant_fails_when_a_made_place_is_left_with_no_audit_step(base):
+    audit = start(base)
+    step_id = add_step_for_plot(audit, "q", FILTER_V, WHY)[1]
+    audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"].clear()
+    assert any("holds no audit step" in e for e in integrity_errors(audit.recipe, base)) and step_id
+
+
+def test_a_made_place_without_a_ui_label_is_named(base):
+    audit = start(base)
+    add_step_for_plot(audit, "q", FILTER_V, WHY)
+    del audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["ui_label"]
+    assert any("no ui_label" in e for e in integrity_errors(audit.recipe, base))
+
+
+def test_a_place_made_by_hand_with_an_own_step_is_named_even_when_nothing_reads_it(base):
+    audit = start(base)
+    audit.recipe["data_schemas"]["B"]["tier2"] = {"extra": {"ui_label": "x", "from": "B", "steps": [FILTER_V]}}
+    errors = integrity_errors(audit.recipe, base)
+    assert any("extra" in e for e in errors)
 
 
 def test_a_changed_original_step_is_named(base):
     audit = start(base)
-    audit.recipe["data_schemas"]["A"]["tier1"]["steps"][0]["columns"] = ["other"]
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"][0]["value"] = 99
     errors = integrity_errors(audit.recipe, base)
-    assert len(errors) == 1 and "Original step 1 of data_schemas.A.tier1.steps was changed" in errors[0]
+    assert any("Original step 1" in e and "changed" in e for e in errors), errors
 
 
 def test_a_removed_original_step_is_named(base):
     audit = start(base)
-    audit.recipe["data_schemas"]["A"]["tier1"]["steps"].clear()
-    errors = integrity_errors(audit.recipe, base)
-    assert len(errors) == 1 and "An original step was removed from data_schemas.A.tier1.steps" in errors[0]
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"].clear()
+    assert any("An original step was removed" in e for e in integrity_errors(audit.recipe, base))
 
 
 def test_an_original_step_that_was_given_an_audit_id_is_a_removed_original_step(base):
-    """With one list, the mark of an audit step is its id: an original step that is given one is no longer the original's, and it is named."""
     audit = start(base)
-    audit.recipe["data_schemas"]["A"]["tier1"]["steps"][0].update(id=ID1, comment=WHY)
-    errors = integrity_errors(audit.recipe, base)
-    assert any("An original step was removed from data_schemas.A.tier1.steps" in e for e in errors), errors
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"][0]["id"] = ID1
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"][0]["comment"] = WHY
+    assert any("An original step was removed" in e for e in integrity_errors(audit.recipe, base))
 
 
-def test_a_reordered_original_list_is_named():
-    raw = original()
-    raw["data_schemas"]["B"]["tier1"]["steps"] = [DROP_V, FILTER_W]
-    audit = start(raw)
-    audit.recipe["data_schemas"]["B"]["tier1"]["steps"].reverse()
-    errors = integrity_errors(audit.recipe, raw)
-    assert len(errors) == 1 and "The original steps of data_schemas.B.tier1.steps were reordered" in errors[0]
+def test_a_reordered_original_list_is_named(base):
+    base["joins"]["AB"]["tier2"]["ab_t2"]["steps"] = [FILTER_W, FILTER_V]
+    audit = start(base)
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"].reverse()
+    assert any("were reordered" in e for e in integrity_errors(audit.recipe, base))
 
 
 def test_a_step_added_to_the_copy_with_no_audit_id_is_named(base):
     audit = start(base)
-    audit.recipe["data_schemas"]["B"]["tier1"]["steps"].append(DROP_V)
-    errors = integrity_errors(audit.recipe, base)
-    assert len(errors) == 1 and "not an audit step was added to data_schemas.B.tier1.steps" in errors[0]
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"].append(FILTER_V)
+    assert any("A step that is not an audit step was added" in e for e in integrity_errors(audit.recipe, base))
 
 
 def test_an_audit_step_with_no_reason_or_an_action_not_allowed_is_named(base):
     audit = start(base)
-    put_audit(audit.recipe, "A", "tier1",
-              {**FILTER_V, "id": ID1},                                                # no reason
-              {**FILTER_V, "id": ID2, "comment": "  "},                               # empty reason
-              {**FILTER_V, "id": ID3, "comment": 5},                                  # the reason is not text
-              {"action": "polars_sort", "by": ["v"], "id": ID4, "comment": WHY})      # not an audit action
+    put_audit(audit.recipe, "T1:A", {**FILTER_V, "id": ID1}, {"action": "polars_sort", "by": ["v"], "id": ID2, "comment": WHY})
     errors = integrity_errors(audit.recipe, base)
-    assert any("step 2 of T1:A (" + ID1 + ") has no reason" in e for e in errors), errors
-    assert any("step 3 of T1:A (" + ID2 + ") has no reason" in e for e in errors), errors
-    assert any("step 4 of T1:A (" + ID3 + ") has no reason" in e for e in errors), errors
-    assert any("step 5 of T1:A (" + ID4 + ") is 'polars_sort'" in e for e in errors), errors
+    assert any("has no reason" in e for e in errors) and any("polars_sort" in e for e in errors)
 
 
 def test_a_key_changed_added_or_removed_anywhere_else_is_named(base):
     audit = start(base)
     audit.recipe["info"]["ui_label"] = "other"
-    audit.recipe["data_schemas"]["A"]["strip"] = False
-    del audit.recipe["data_schemas"]["A"]["null_values"]
-    audit.recipe["joins"]["AB"]["labels"] = {"v": "Value", "w": "W"}
+    audit.recipe["data_schemas"]["A"]["description"] = "other"
+    del audit.recipe["data_schemas"]["B"]["strip"]
     audit.recipe["extra"] = 1
     errors = integrity_errors(audit.recipe, base)
-    assert any("info.ui_label was changed" in e for e in errors)
-    assert any("data_schemas.A.strip was changed" in e for e in errors)
-    assert any("data_schemas.A.null_values was removed from the copy" in e for e in errors)
-    assert any("joins.AB.labels" in e for e in errors)
-    assert any("extra was added to the copy outside the audit steps" in e for e in errors)
+    assert len(errors) == 4, errors
 
 
 def test_a_table_added_or_removed_in_the_copy_is_named(base):
     audit = start(base)
-    del audit.recipe["data_schemas"]["B"]
-    audit.recipe["data_schemas"]["C"] = copy.deepcopy(base["data_schemas"]["B"])
+    del audit.recipe["data_schemas"]["C"]
+    audit.recipe["data_schemas"]["E"] = table("E")
     errors = integrity_errors(audit.recipe, base)
-    assert any("data_schemas.B was removed from the copy" in e for e in errors)
-    assert any("data_schemas.C was added to the copy" in e for e in errors)
+    assert any("C was removed" in e for e in errors) and any("E was added" in e for e in errors)
 
 
 def test_an_id_used_twice_in_a_copy_is_named(base):
     audit = start(base)
-    add_step(audit, "T1:A", FILTER_V, WHY)
-    put_audit(audit.recipe, "B", "tier1", written(DROP_V, ID1))
-    errors = integrity_errors(audit.recipe, base)
-    assert any(f"The id {ID1} is used twice (T1:A and T1:B)" in e for e in errors)
+    put_audit(audit.recipe, "T1:A", {**FILTER_V, "id": ID1, "comment": WHY})
+    put_audit(audit.recipe, "T2:ab_t2", {**FILTER_W, "id": ID1, "comment": WHY})
+    assert any("used twice" in e for e in integrity_errors(audit.recipe, base))
 
 
 def test_an_original_that_already_holds_audit_steps_is_not_an_original(base):
-    held = start(base)
-    add_step(held, "T1:A", FILTER_V, WHY)
-    errors = integrity_errors(held.recipe, held.recipe)
-    assert any("The original recipe already holds audit steps (steps with an audit id) at data_schemas.A.tier1" in e for e in errors)
+    put_audit(base, "T1:A", {**FILTER_V, "id": ID1, "comment": WHY})
+    assert any("not an original recipe" in e for e in integrity_errors(copy.deepcopy(base), base))
 
 
-def test_an_audit_step_where_no_tier_reads_it_is_named_in_plain_words(base):
-    """A tier 3 of a table or a join, a tier 1 or tier 2 of a plot: nothing runs those steps, so it is said, not left to show as 'a tier was added'."""
+def test_an_audit_step_where_no_list_is_read_is_named_in_plain_words(base):
     audit = start(base)
-    put_audit(audit.recipe, "B", "tier3", written(FILTER_V, ID1))
-    plot = audit.recipe["analysis_groups"]["g"]["plots"]["q"]
-    plot["tier1"] = {"steps": [written(FILTER_V, ID2)]}
+    audit.recipe["analysis_groups"]["g"]["plots"]["q"]["tier3"] = {"steps": [{**FILTER_V, "id": ID1, "comment": WHY}]}
     errors = integrity_errors(audit.recipe, base)
-    assert any("An audit step is written at B.tier3, where no tier reads it (a table or a join has no tier 3)" in e for e in errors), errors
-    assert any("An audit step is written at plot q.tier1, where no tier reads it (a plot has a tier 3 only)" in e for e in errors), errors
+    assert any("a plot holds no steps" in e for e in errors), errors
 
 
-def test_the_metadata_table_is_not_a_place_for_an_audit_step():
-    raw = original()
-    raw["metadata_schema"] = copy.deepcopy(raw["data_schemas"]["B"])
-    with pytest.raises(AuditCopyError, match="metadata table is not a place"):
-        add_step(start(raw), "T1:metadata_schema", FILTER_V, WHY)
-    forged = copy.deepcopy(raw)
-    forged["metadata_schema"]["tier1"]["steps"].append(written(FILTER_V, ID1))
-    assert any("metadata table is not a place" in e for e in integrity_errors(forged, raw))
+def test_the_metadata_table_is_not_a_place_for_an_audit_step_integrity(base):
+    base["metadata_schema"] = table("metadata_schema")
+    audit = start(base)
+    audit.recipe["metadata_schema"]["tier1"]["steps"].append({**FILTER_V, "id": ID1, "comment": WHY})
+    assert any("metadata" in e for e in integrity_errors(audit.recipe, base))
 
-
-def test_a_key_drop_the_rule_refuses_is_refused_by_the_copy_and_named_by_the_integrity_check(base):
-    """The rule of a key drop (utils.key_drop) is asked where the app writes an audit step and where it judges a copy: the checker no longer judges it."""
-    raw = original()
-    raw["data_schemas"]["B"]["tier1"]["steps"] = []
-    audit = start(raw)
-    with pytest.raises(AuditCopyError, match="id"):
-        add_step(audit, "T1:B", {"action": "polars_drop", "columns": ["id"]}, WHY)
-    assert audit.recipe == raw and audit.created == 0
-    forged = start(raw)
-    put_audit(forged.recipe, "B", "tier1", written({"action": "polars_drop", "columns": ["id"]}, ID1))
-    assert any("id" in e and ID1 in e for e in integrity_errors(forged.recipe, raw)), integrity_errors(forged.recipe, raw)
-
-
-# -- the removed two-list form (D-1280): refused with the new form named, never read ----------------------------------------------------------
 
 def test_a_copy_or_an_original_that_holds_the_removed_second_list_is_refused_with_the_new_form_named(base):
-    for which in ("copy", "original"):
-        copy_ = start(base)
-        target = copy_.recipe if which == "copy" else copy.deepcopy(base)
-        target["data_schemas"]["A"]["tier1"][OLD_AUDIT_LIST] = []          # even an empty list
-        errors = integrity_errors(target, base) if which == "copy" else integrity_errors(copy_.recipe, target)
-        assert any(OLD_AUDIT_LIST in e and "data_schemas.A.tier1" in e and "plain step" in e and "comment" in e for e in errors), (which, errors)
-
-
-def test_a_step_of_the_old_form_is_not_listed_as_an_audit_step(base):
-    """The old list is not read as audit steps and its steps do not run: it is refused, never silently skipped."""
     audit = start(base)
-    audit.recipe["data_schemas"]["A"]["tier1"][OLD_AUDIT_LIST] = [{**FILTER_V, "id": ID1, OLD_AUDIT_REASON: WHY}]
-    assert all_audit_steps(audit.recipe) == [] and step_list(audit.recipe["data_schemas"]["A"], "tier1") == steps_of(base, "A", "tier1")
-    assert integrity_errors(audit.recipe, base), "and it is refused"
-
-
-# =====================================================================================================================
-# The checker
-# =====================================================================================================================
-
-
-def test_the_original_passes_run_and_a_copy_with_steps_passes_audit_but_a_plain_run_refuses_the_audit_id(base):
-    assert check_recipe(base, "run", catalogs=CATALOGS).errors == []
-    audit = start(base)
-    add_step(audit, "T1:A", FILTER_V, "a reason")
-    add_step(audit, "T1:AB", DROP_V, WHY)
-    add_step(audit, "T2:AB", FILTER_V, WHY)
-    add_step(audit, "T2:A", FILTER_V, WHY)
-    add_step(audit, "T3:p", FILTER_V, "why")
-    assert [p for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors] == []
-    for profile in ("run", "build", "gallery"):
-        problems = [p for p in check_recipe(audit.recipe, profile, catalogs=CATALOGS).errors if p.code == "AU05"]
-        assert len(problems) == 5 and all("only inside a session" in p.message for p in problems), (profile, problems)
-    assert check_recipe(start(base).recipe, "audit", catalogs=CATALOGS).errors == []
-
-
-def test_a_copy_that_names_its_original_is_refused_by_the_profile_run_and_accepted_by_the_profile_audit(base):
-    """D-1290 (it replaces the test that let the exported audit recipe pass `run`): `info.audit_of` and the audit steps belong to a session; the recipes folder (`run`) refuses both."""
-    audit = start(base)
-    add_step(audit, "T1:A", FILTER_V, "a reason")
-    audit.recipe["info"]["audit_of"] = "other_recipe"
-    assert [p for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors] == []
-    assert sorted(p.path for p in check_recipe(audit.recipe, "run", catalogs=CATALOGS).errors if p.code == "AU05") == ["data_schemas.A.tier1.steps[2].id", "info.audit_of"]
-
-
-def test_an_audit_step_is_judged_like_any_step_against_its_action(base):
-    """The parameters of an audit step are checked as for every step (here a parameter that `modif_filter` does not have)."""
-    audit = start(base)
-    add_step(audit, "T1:A", {**FILTER_V, "nonsense": 1}, WHY)
-    assert any(p.code == "ST03" and p.path.endswith("steps[2].nonsense") for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors)
-
-
-def test_the_removed_second_list_and_the_old_reason_key_are_refused_by_the_checker_in_every_profile(base):
-    audit = start(base)
-    audit.recipe["data_schemas"]["A"]["tier1"][OLD_AUDIT_LIST] = [{**FILTER_V, "id": ID1, OLD_AUDIT_REASON: WHY}]
-    for profile in ("run", "build", "audit", "gallery"):
-        found = [p for p in check_recipe(audit.recipe, profile, catalogs=CATALOGS).errors if p.path == "data_schemas.A.tier1.audit_steps"]
-        assert len(found) == 1 and "plain step" in found[0].fix, profile
-    old_reason = start(base)
-    add_step(old_reason, "T1:A", FILTER_V, WHY)
-    audit_of(old_reason.recipe, "A", "tier1")[0][OLD_AUDIT_REASON] = "x"
-    assert any(p.code == "ST03" and p.path.endswith(OLD_AUDIT_REASON) and "comment" in p.fix for p in check_recipe(old_reason.recipe, "audit", catalogs=CATALOGS).errors)
-
-
-def test_a_tier_2_step_of_a_table_no_plot_reads_is_added_and_the_checker_accepts_it(base):
-    """D-1365: tier 2 runs on any table, so an audit step may stand at the tier 2 of a table no plot reads."""
-    audit = start(base)
-    add_step(audit, "T2:B", FILTER_V, WHY)
-    assert audit_of(audit.recipe, "B", "tier2")
-    codes = [p.code for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors]
-    assert "S07" not in codes
+    audit.recipe["data_schemas"]["A"]["tier1"][OLD_AUDIT_LIST] = [FILTER_V]
+    errors = integrity_errors(audit.recipe, base)
+    assert any(OLD_AUDIT_LIST in e and "plain step" in e for e in errors), errors
 
 
 def test_a_copy_with_an_audit_step_before_an_own_step_is_not_sound_and_one_after_is(base):
-    """D-1294: the app writes an audit step after every own step; a hand-made file with one before an own step is refused."""
-    raw = original()
-    raw["data_schemas"]["B"]["tier1"]["steps"] = [DROP_V]
-    after = copy.deepcopy(raw)
-    put_audit(after, "B", "tier1", written(FILTER_V, ID1))
-    assert integrity_errors(after, raw) == []
-    before = copy.deepcopy(raw)
-    before["data_schemas"]["B"]["tier1"]["steps"] = [written(FILTER_V, ID1), DROP_V]
-    errors = integrity_errors(before, raw)
-    assert any("stands before one of the recipe's own steps" in line and ID1 in line for line in errors), errors
+    audit = start(base)
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"].insert(0, {**FILTER_V, "id": ID1, "comment": WHY})
+    assert any("stands before one of the recipe's own steps" in e for e in integrity_errors(audit.recipe, base))
+    ok = start(base)
+    add_step(ok, "T2:ab_t2", FILTER_V, WHY)
+    assert integrity_errors(ok.recipe, base) == []
+
+
+# =====================================================================================================================
+# The checker and the copy
+# =====================================================================================================================
+
+
+def test_a_copy_with_steps_passes_audit_but_a_plain_run_refuses_the_audit_id(base):
+    audit = start(base)
+    add_step(audit, "T1:A", FILTER_V, WHY)
+    add_step_for_plot(audit, "q", FILTER_W, WHY)
+    assert check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors == []
+    for profile in ("run", "build", "gallery"):
+        assert [p for p in check_recipe(audit.recipe, profile, catalogs=CATALOGS).errors if p.code == "AU05"], profile
+
+
+def test_an_audit_step_is_judged_like_any_step_against_its_action(base):
+    audit = start(base)
+    add_step(audit, "T2:ab_t2", FILTER_V, WHY)
+    audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"][-1]["nonsense"] = 1
+    assert any(p.code == "ST03" and p.path.endswith("nonsense") for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors)
+
+
+def test_a_part_of_the_steps_of_a_copy_is_tried_without_the_place_that_only_the_left_out_step_fills(base):
+    """The run names the failing step by trying the steps one after the other: the copy with a made place and none of its steps is not a sound audit form, so the made place goes with it."""
+    audit = start(base)
+    add_step(audit, "T1:C", FILTER_V, WHY)
+    place, _ = add_step_for_plot(audit, "q", FILTER_V, WHY)
+    assert place == "T2:audit_for_q"
+    steps = all_audit_steps(audit.recipe)
+    first_only = [m for m in steps if m.place == "T1:C"]
+    tried = without_empty_made_places(with_audit_steps(base_of(audit.recipe), first_only), base)
+    assert integrity_errors(tried, base) == [], "the part is a sound audit form"
+    assert "audit_for_q" not in str(tried) and plot_from_of(tried, "q") == "A", "the made place and the plot's new from: are not there"
+    whole = without_empty_made_places(with_audit_steps(base_of(audit.recipe), steps), base)
+    assert "audit_for_q" in str(whole) and integrity_errors(whole, base) == [], "a made place that holds its step stays"

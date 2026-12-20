@@ -23,6 +23,7 @@ from typing import Any, Dict
 import plotnine
 import pytest
 from plotnine import ggplot, geom_point, theme_bw
+from utils.component_names import PREFIX_OF_FIELD, plotnine_name_of
 
 import viz_factory  # noqa: F401  (importing it registers the components)
 from viz_factory.plot_config_resolver import FACTORY_NAMED_COMPONENTS
@@ -35,7 +36,7 @@ SENTENCE = {"modified": "Differs from plotnine:", "own": "Not in plotnine:"}
 
 def derive_kind(func, name: str) -> str:
     """exact / modified / own, read from the code of the component function `func` registered under `name`."""
-    plotnine_object = getattr(plotnine, name, None)
+    plotnine_object = getattr(plotnine, plotnine_name_of(name), None)
     if plotnine_object is None:
         return "own"
     if name in FACTORY_NAMED_COMPONENTS:
@@ -126,7 +127,7 @@ def test_a_pass_through_under_a_name_of_another_plotnine_object_is_modified():
 # -- the registry ------------------------------------------------------------------------------------
 
 def test_every_registered_component_has_a_schema():
-    assert len(PLOT_COMPONENTS) >= 191
+    assert len(PLOT_COMPONENTS) >= 260
     assert sorted(set(PLOT_COMPONENTS) - set(COMPONENT_SCHEMAS)) == []
 
 
@@ -169,27 +170,27 @@ def test_an_exact_component_wraps_the_plotnine_object_of_its_own_name():
         if schema[FIELD] != "exact":
             continue
         wraps = schema.get("wraps") or []
-        if not wraps or wraps[0]["lib"] != "plotnine" or getattr(plotnine, wraps[0]["attr_path"][0], None) is not getattr(plotnine, name):
+        if not wraps or wraps[0]["lib"] != "plotnine" or getattr(plotnine, wraps[0]["attr_path"][0], None) is not getattr(plotnine, plotnine_name_of(name)):
             wrong.append(name)
     assert wrong == []
 
 
 def test_an_own_component_is_not_a_plotnine_name():
-    assert [n for n in PLOT_COMPONENTS if COMPONENT_SCHEMAS[n][FIELD] == "own" and hasattr(plotnine, n)] == []
+    assert [n for n in PLOT_COMPONENTS if COMPONENT_SCHEMAS[n][FIELD] == "own" and hasattr(plotnine, plotnine_name_of(n))] == []
 
 
 def test_the_registry_check_can_fail():
-    saved = COMPONENT_SCHEMAS["geom_point"].pop(FIELD)
+    saved = COMPONENT_SCHEMAS["plotnine_geom_point"].pop(FIELD)
     try:
-        assert [n for n in PLOT_COMPONENTS if COMPONENT_SCHEMAS[n].get(FIELD) not in VALUES] == ["geom_point"]
+        assert [n for n in PLOT_COMPONENTS if COMPONENT_SCHEMAS[n].get(FIELD) not in VALUES] == ["plotnine_geom_point"]
     finally:
-        COMPONENT_SCHEMAS["geom_point"][FIELD] = saved
+        COMPONENT_SCHEMAS["plotnine_geom_point"][FIELD] = saved
 
 
 def test_facet_wrap_is_exact_and_leaves_the_recipe_parameters_alone():
-    assert COMPONENT_SCHEMAS["facet_wrap"][FIELD] == "exact"
+    assert COMPONENT_SCHEMAS["plotnine_facet_wrap"][FIELD] == "exact"
     spec = {"facets": "g"}
-    PLOT_COMPONENTS["facet_wrap"](ggplot(), spec)
+    PLOT_COMPONENTS["plotnine_facet_wrap"](ggplot(), spec)
     assert spec == {"facets": "g"}
 
 
@@ -229,11 +230,11 @@ def test_an_exact_component_declares_only_parameters_plotnine_accepts():
 def test_a_component_the_factory_names_specially_is_never_exact():
     assert FACTORY_NAMED_COMPONENTS <= set(PLOT_COMPONENTS)
     assert [n for n in FACTORY_NAMED_COMPONENTS if COMPONENT_SCHEMAS[n][FIELD] == "exact"] == []
-    assert derive_kind(PLOT_COMPONENTS["geom_jitter"], "geom_jitter") == "modified"
+    assert derive_kind(PLOT_COMPONENTS["modif_geom_jitter"], "modif_geom_jitter") == "modified"
 
 
 def test_viridis_c_refuses_option_together_with_cmap_name_and_keeps_each_alone():
-    for name in ("scale_color_viridis_c", "scale_fill_viridis_c", "scale_color_viridis_d", "scale_fill_viridis_d"):
+    for name in ("step_scale_color_viridis_c", "step_scale_fill_viridis_c", "step_scale_color_viridis_d", "step_scale_fill_viridis_d"):
         with pytest.raises(ValueError, match="not both"):
             PLOT_COMPONENTS[name](ggplot(), {"cmap_name": "magma", "option": "plasma"})
         PLOT_COMPONENTS[name](ggplot(), {"option": "plasma"})
@@ -241,6 +242,43 @@ def test_viridis_c_refuses_option_together_with_cmap_name_and_keeps_each_alone()
 
 
 def test_the_tuple_sentence_of_alpha_and_size_scales_names_only_range():
-    for name in ("scale_alpha", "scale_size", "scale_size_area"):
+    for name in ("modif_scale_alpha", "modif_scale_size", "modif_scale_size_area"):
         description = COMPONENT_SCHEMAS[name]["description"]
         assert "`h`, `c`" not in description and "`range`" in description
+
+
+# -- the prefix of the name says the same as the field (D-0091, D-0092) ---------------------------------
+
+def test_the_prefix_of_every_name_agrees_with_its_field():
+    wrong = {n: (COMPONENT_SCHEMAS[n][FIELD], PREFIX_OF_FIELD[COMPONENT_SCHEMAS[n][FIELD]]) for n in PLOT_COMPONENTS
+             if not n.startswith(PREFIX_OF_FIELD[COMPONENT_SCHEMAS[n][FIELD]])}
+    assert wrong == {}
+
+
+def test_a_name_whose_prefix_disagrees_with_its_field_is_refused_at_registration():
+    from viz_factory.registry import register_plot_component
+    for name, kind in (("modif_geom_point", "exact"), ("plotnine_geom_point_x", "modified"), ("geom_point_x", "exact"), ("step_geom_point_x", "exact")):
+        schema = {"label": "x", "category": "distribution", "context": ["plot"], "tags": [], "wraps": [], "plotnine": kind,
+                  "allow_extra_params": True, "params": {}, "description": "Differs from plotnine: x" * 3, "yaml_example": "layers: []"}
+        with pytest.raises(ValueError, match="prefix|start with"):
+            register_plot_component(name, ui_schema=schema)(lambda p, spec: p)
+    assert not [n for n in ("modif_geom_point_x", "plotnine_geom_point_x", "geom_point_x", "step_geom_point_x") if n in PLOT_COMPONENTS]
+
+
+def test_every_modif_component_that_can_be_added_to_a_plot_has_its_exact_neighbour():
+    """A modif_ component whose plotnine object can be added to a plot has `plotnine_<name>` next to it (D-0091, D-0210).
+
+    Left out, each with its reason: an element, a position and a guide object are plotnine objects, but plotnine does not add them to a
+    plot with `+`; they are the typed value in their slot, written with `name` and `params` (D-0254, D-0277), so no `plotnine_`
+    component is registered for them (15). The one below waits for its own decision (D-0275); the jitter and sina twins exist since D-1603."""
+    no_twin_yet = {"modif_stat_function"}
+    missing = []
+    for name, schema in COMPONENT_SCHEMAS.items():
+        if schema[FIELD] != "modified" or name in no_twin_yet:
+            continue
+        pn = plotnine_name_of(name)
+        if pn.startswith(("element_", "position_", "guide_")):
+            continue
+        if "plotnine_" + pn not in PLOT_COMPONENTS:
+            missing.append(name)
+    assert missing == []

@@ -6,7 +6,7 @@ and the upload reports. Before, each built the sentence itself: HOME joined prob
 checker wrote without a final period read "...the result is empty Suggestion: remove the step", and J13 (which wrote its own
 period) read ".. Suggestion:". The one function is `utils.fix_text.with_fix`; no reader builds the sentence.
 
-This file tests the string each reader shows, for every advice code the app shows (`SHOWN_ADVICES`: J12, J13, ST13, ST14, ST15, E06, S12),
+This file tests the string each reader shows, for every advice code the app shows (`SHOWN_ADVICES`: J12, J13, ST13, ST14, ST15, ST17, E06, S12),
 on real recipes with the real catalogs: one period, then a space, then "Suggestion:"; never ".." and never no period. The
 command line is tested for every code of the checker in `libs/utils/tests/test_with_fix_one_period.py`.
 
@@ -26,7 +26,7 @@ from app.tests.tiny_recipe import tiny_recipe, write_tiny
 from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
-JOIN_ANTI = {"AA": {"ui_label": "AA", "description": "A with itself.", "ingredients": [{"dataset_id": "A"}],
+JOIN_ANTI = {"AA": {"ui_label": "AA", "description": "A with itself.", "from": ["A"],
                     "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "A", "on": ["a"], "how": "anti", "maintain_order": "left_right"}]}}}
 
 
@@ -49,9 +49,10 @@ RECIPES = {
     "ST13": tiny(steps=[{"action": "polars_sort", "by": ["a"], "maintain_order": False}, {"action": "polars_head", "n": 2}]),
     "ST14": tiny(steps=[{"action": "polars_top_k", "k": 2, "by": ["a"]}]),
     "ST15": tiny(steps=[{"action": "polars_sum"}], fields={"n": {"type": "Int32"}}),
+    "ST17": tiny(steps=[{"action": "polars_with_columns", "named_exprs": {"p": "2 ** -pl.col('n')"}}], fields={"n": {"type": "Int64"}}),
 }
 RECIPES["S12"] = tiny(joins=JOIN_ANTI)
-RECIPES["S12"]["data_schemas"]["A"]["tier2"] = {"steps": [{"action": "polars_head", "n": 2}]}
+RECIPES["S12"]["data_schemas"]["A"]["tier2"] = {"a_t2": {"from": "A", "steps": [{"action": "polars_head", "n": 2}]}}
 RECIPES["E06"] = tiny()
 RECIPES["E06"]["data_schemas"]["A"]["input_fields"]["a"]["is_entity_id"] = True
 RECIPES["E06"]["entity"] = {"noun": "sample", "plural": "samples", "population": "A"}

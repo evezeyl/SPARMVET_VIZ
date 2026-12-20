@@ -11,7 +11,9 @@ You help one person write a data analysis recipe (a YAML file that says how tabl
 ## Good practice
 - Use only the keys, actions and plot components listed below. Write each step in full: `- action: <name>` and its parameters.
 - Change only what the request needs. Keep the person's names and comments.
-- One step does one thing. Put it where it belongs: tier 1 cleans one table or one join, tier 2 summarises after it, tier 3 prepares one plot.
+- One step does one thing. Put it where it belongs: tier 1 cleans one table or one join; a named tier 2 sits in its table or join and summarises after it; a named tier 3 reads one named tier 2 and prepares one result; a plot only draws and writes `from:`, never steps.
+- Say where a table comes from with `from:`. A joined table writes `from: [A, B]` (source tables, the base first); a named tier 2 writes `from:` with the table it sits in; a named tier 3 writes `from:` with a named tier 2 of the same table; a plot writes `from:` with a table or a named place. A source table writes `source:` and no `from:`. Every named place needs a `ui_label` and at least one step.
+- One name space: the ids of tables, joins and named places must differ. Plot ids are separate.
 - Keep the declared column types; a type change is a visible step of its own.
 - When the check reports a problem, fix that problem first and name its code.
 

@@ -13,7 +13,7 @@ from app.tests.test_advice_one_sentence import JOIN_ANTI, tiny
 from app.tests.tiny_recipe import write_tiny
 from utils import recipe_tiers
 
-HEAD = {"steps": [{"action": "polars_head", "n": 2}]}
+HEAD = {"A_t2": {"ui_label": "A head", "from": "A", "steps": [{"action": "polars_head", "n": 2}]}}      # a named T2 of the table A (the from: form)
 LINE = "This step changes table A's own result. Joins that use table A read its T1, so they will not see it."
 
 
@@ -62,9 +62,10 @@ def test_a_tier2_of_the_join_itself_gives_no_line(tmp_path):
 def test_blueprints_form_and_homes_check_say_the_same_words(tmp_path):
     from app.blueprint.screen_model import ScreenModel, Selection
     recipe = tiny(joins=JOIN_ANTI)
+    recipe["data_schemas"]["A"]["tier2"] = copy.deepcopy(HEAD)
     stub = type("Stub", (), {"raw": lambda self: recipe})()
-    tier2 = Selection("k", "tier", "Tier 2", None, (), ident="A", holder="schema", tier="tier2")
-    assert ScreenModel.tier_words(stub, tier2) == [LINE]
-    lonely = {"data_schemas": {"A": {}}, "joins": {}}
+    tier2 = Selection("k", "tier", "Tier 2", None, (), ident="A_t2", holder="named_t2", tier="tier2")      # a named T2 of the table A (the from: form)
+    assert LINE in ScreenModel.tier_words(stub, tier2)
+    lonely = {"data_schemas": {"A": {"tier2": copy.deepcopy(HEAD)}}, "joins": {}}
     stub2 = type("Stub", (), {"raw": lambda self: lonely})()
-    assert ScreenModel.tier_words(stub2, tier2) == []
+    assert LINE not in ScreenModel.tier_words(stub2, tier2)

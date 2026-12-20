@@ -1,6 +1,6 @@
 """ES-0b ONE-STEPS-HASH (D-1330): one definition of the hash of a session's audit steps, used by save, export and restore.
 
-The hash covers `audit_pipeline` and `t3_plot_overrides` (the Reshuffle seed pins) as the session file stores them.
+The hash covers `audit_pipeline` and `plot_overrides` (the Reshuffle seed pins) as the session file stores them.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ def _export_hash(steps, overrides) -> str:
         now=datetime.datetime(2026, 12, 13, 12, 0, 0), data_analysis_recipe_id="tiny", safe_name="eve", app_features="qa",
         preset="web", dpi=300, all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64,
         data_sha="d" * 64, bootloader=SimpleNamespace(available_data_analysis_recipes={}), stage_keys=None,
-        audit_pipeline=steps, t3_plot_overrides=overrides,
+        audit_pipeline=steps, plot_overrides=overrides,
     )["audit_steps_sha256"]
 
 
@@ -43,7 +43,7 @@ def test_save_export_and_restore_compute_the_same_value(sm, tmp_path):
     sid = seed_session(sm, tmp_path / "d")
     sm.write_t3_ghost(sid, [a_step()], OVERRIDES)
     ghost = sm.list_t3_ghosts(sid)[0]
-    stored_steps, stored_overrides = ghost["audit_pipeline"], ghost["t3_plot_overrides"]
+    stored_steps, stored_overrides = ghost["audit_pipeline"], ghost["plot_overrides"]
     restore_value = audit_steps_hash(stored_steps, stored_overrides)      # what Restore recomputes from the file
     assert ghost["audit_steps_sha256"] == restore_value
     assert _export_hash(stored_steps, stored_overrides) == restore_value
@@ -68,7 +68,7 @@ def test_an_audit_step_change_changes_the_hash():
 def test_a_session_saved_with_the_old_code_has_no_mismatch():
     """The value the save wrote before D-1330, computed here by hand (sorted keys, compact separators), must equal the one function."""
     steps = [{"node_type": "filter_row", "params": {"column": "year"}, "place": "T3:p1", "active": True}]
-    old = hashlib.sha256(json.dumps({"audit_pipeline": steps, "t3_plot_overrides": OVERRIDES}, sort_keys=True, default=str,
+    old = hashlib.sha256(json.dumps({"audit_pipeline": steps, "plot_overrides": OVERRIDES}, sort_keys=True, default=str,
                                     separators=(",", ":")).encode("utf-8")).hexdigest()
     assert audit_steps_hash(steps, OVERRIDES) == old
     assert audit_steps_hash(None, None) == audit_steps_hash([], {})
@@ -106,7 +106,7 @@ def test_no_second_definition_of_the_steps_hash_exists():
                 offenders.append(f"{p}:{node.lineno} def {node.name}")
             if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "canonical_hash":
                 for arg in node.args:
-                    if isinstance(arg, ast.Dict) and any(isinstance(k, ast.Constant) and k.value in {"audit_pipeline", "plot_seeds", "t3_plot_overrides"} for k in arg.keys):
+                    if isinstance(arg, ast.Dict) and any(isinstance(k, ast.Constant) and k.value in {"audit_pipeline", "plot_seeds", "plot_overrides"} for k in arg.keys):
                         offenders.append(f"{p}:{node.lineno} canonical_hash of the audit content")
     assert offenders == []
 

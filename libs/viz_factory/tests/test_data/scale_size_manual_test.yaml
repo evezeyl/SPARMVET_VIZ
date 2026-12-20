@@ -12,8 +12,8 @@ plots:
       y: y
       size: category
     layers:
-    - name: geom_point
-    - name: scale_size_manual
+    - name: plotnine_geom_point
+    - name: plotnine_scale_size_manual
       params:
         values:
           'A': 2

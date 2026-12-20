@@ -26,7 +26,7 @@ Think of your data as a tree:
 ## Data analysis recipe Template (Copy-Paste)
 
 ### Template A: Both Tiers (Advanced Plot)
-Use this when you need to reshape data (e.g., splitting multiple gene hits) before plotting. `tier2` is applied to any schema, plotted or not; a table that no plot reads is a result and is viewed at its tier 2. A join reads the tier 1 of its ingredients.
+Use this when you need to reshape data (e.g., splitting multiple gene hits) before plotting. A named place under `tier2` is applied to any table, plotted or not; a plot names the place it reads in `from:`. A join reads the tier 1 of the tables of its `from:`.
 
 ```yaml
 tier1: # Relational Anchor (The Trunk): a key of the schema, then `steps`
@@ -34,18 +34,21 @@ tier1: # Relational Anchor (The Trunk): a key of the schema, then `steps`
     - action: polars_rename
       mapping: { raw_id: Sample_ID }
 
-tier2: # Plot Preparation (The Branch)
-  steps:
-    - action: polars_str_split
-      columns: [virulence_raw]
-      by: ","
-    - action: polars_explode
-      columns: [virulence_raw]
-    - action: polars_group_by
-      by: [Sample_ID, species]
-      maintain_order: true
-      named_aggs:
-        gene_count: "pl.col('gene').count()"
+tier2: # Plot Preparation (The Branch): named places, each with an id
+  gene_counts:
+    ui_label: "Gene counts per sample"
+    from: amr_data               # the table the place sits in
+    steps:
+      - action: polars_str_split
+        columns: [virulence_raw]
+        by: ","
+      - action: polars_explode
+        columns: [virulence_raw]
+      - action: polars_group_by
+        by: [Sample_ID, species]
+        maintain_order: true
+        named_aggs:
+          gene_count: "pl.col('gene').count()"
 ```
 
 ### Template B: Tier 1 Only, a join (Simple Table/Plot)
@@ -55,7 +58,7 @@ Use this when the data is already in the correct format after the join. The join
 joins:
   Combined:
     ui_label: Combined table
-    ingredients: [{dataset_id: amr_data}, {dataset_id: sample_metadata}]
+    from: [amr_data, sample_metadata]
     tier1:
       steps:
         - action: polars_join
@@ -65,7 +68,7 @@ joins:
           maintain_order: left_right
         - action: polars_select
           exprs: [sample_id, gene, Country]
-    # tier2: omitted (Identity Logic)
+    # tier2: omitted (a plot reads the table itself with `from: Combined`)
 ```
 
 ## Why this matters

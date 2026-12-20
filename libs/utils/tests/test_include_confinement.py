@@ -22,7 +22,7 @@ analysis_groups:
         ui_label: P
         target_dataset: s
         mapping: {x: a}
-        layers: [{name: geom_point}]
+        layers: [{name: plotnine_geom_point}]
 data_schemas:
   s:
     source: {type: local_tsv, path: a.tsv}

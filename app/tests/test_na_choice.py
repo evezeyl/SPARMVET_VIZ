@@ -27,7 +27,7 @@ def by_home(lf, row):
 
 
 def by_plot(lf, row):
-    return home_plot_data(lf, [row], {"mapping": {"x": "s"}, "layers": [{"name": "geom_bar", "params": {}}]})["s"].to_list()
+    return home_plot_data(lf, [row], {"mapping": {"x": "s"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]})["s"].to_list()
 
 
 def by_export(lf, row):
@@ -134,8 +134,8 @@ def _write_old_ghost(root, sm):
     steps = [OLD_NODE]
     ghost = {"session_id": "k_k", "data_analysis_recipe_id": "r", "data_analysis_recipe_sha256": "a", "main_data_hash": "b",
              "saved_at": "2026-11-01T10:00:00", "schema_version": SESSION_FORMAT_VERSION,
-             "audit_pipeline": steps, "t3_plot_overrides": {},
-             "notification_log": [], "audit_steps_sha256": canonical_hash({"audit_pipeline": steps, "t3_plot_overrides": {}})}
+             "audit_pipeline": steps, "plot_overrides": {},
+             "notification_log": [], "audit_steps_sha256": canonical_hash({"audit_pipeline": steps, "plot_overrides": {}})}
     write_raw_save(sm, "k_k", ghost, "audit_20261101T100000000000.json")
 
 
@@ -262,7 +262,7 @@ def test_the_table_in_home_and_the_rerun_of_the_exported_recipe_give_the_rows_wr
     (step,) = translate_t3_node({"node_type": "filter_row", "params": row})
     world.write_data_analysis_recipe(steps_tier2=[step])
     keys = world.orch.compute_data_analysis_recipe_keys("tiny")
-    rerun = world.orch.materialize_tier2("tiny", "C", world.anchor, keys=keys).collect()
+    rerun = world.orch.materialize_tier2("tiny", "C_t2", world.anchor, keys=keys).collect()
     assert sorted(rerun["sample_id"].to_list()) == want
 
 

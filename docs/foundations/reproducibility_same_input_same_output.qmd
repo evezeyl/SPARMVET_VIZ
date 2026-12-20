@@ -32,13 +32,13 @@ Real example (2026-11-05, data analysis recipe `1_test_data_ST22_dummy`): two bu
 
 ### 2. Random scatter (jitter)
 
-Jitter moves points by a small random amount so they do not overlap. Without a seed the amount is different on **every render**: the same data gives a different picture each time. It reaches a plot in five ways: `position: jitter` or `position: jitterdodge` on a geometry, `geom_jitter`, and the layers `position_jitter` and `position_jitterdodge`.
+Jitter moves points by a small random amount so they do not overlap. Without a seed the amount would be different on **every render**, so SPARMVET never draws it that way: a `modif_` layer takes the default seed 0, and an exact `plotnine_` layer with no seed written is refused. It reaches a plot in five ways: `position: jitter` or `position: jitterdodge` on a geometry, `modif_geom_jitter`, and the layers `modif_position_jitter` and `modif_position_jitterdodge`.
 
 ## What the engine does
 
 - Every action that could reorder rows follows the rule in the table above, and has a test that states the rule on data large enough to show a random order.
-- Every random component uses a **fixed default seed** (`DEFAULT_RANDOM_STATE = 0`).
-- A number the recipe writes on a random layer always holds; a layer that writes none uses the factory's seed 0 in every place (HOME, the comparison panes, the gallery, Blueprint, the export and its re-run); a seed fixed by an audit step wins over both (`resolve_layer_seeds`, ADR-104, Eve 2026-11-15). HOME draws no seed. Which layers are random is one rule, `utils.random_layers`, shared with the recipe checker; every registered component is drawn twice in `libs/viz_factory/tests/test_every_component_randomness.py`.
+- Every `modif_` random component uses a **fixed default seed** (`DEFAULT_RANDOM_STATE = 0`); an exact one uses the seed the recipe writes.
+- A number the recipe writes on a random layer always holds; a `modif_` layer that writes none uses the factory's seed 0 in every place (HOME, the comparison panes, the gallery, Blueprint, the export and its re-run), and an exact `plotnine_` random layer that writes none is refused (write it on the layer or once in `plot_defaults`); a seed fixed by an audit step wins over both (`resolve_layer_seeds`, ADR-104, Eve 2026-11-15). HOME draws no seed. Which layers are random is one rule, `utils.random_layers`, shared with the recipe checker; every registered component is drawn twice in `libs/viz_factory/tests/test_every_component_randomness.py`.
 - `ENGINE_CACHE_VERSION` was raised, so anchors built before the rules existed are rebuilt (ADR-089).
 
 ## How to control it
@@ -50,8 +50,8 @@ Jitter moves points by a small random amount so they do not overlap. Without a s
 
 ```yaml
 layers:
-  - name: geom_point
-  - name: position_jitter
+  - name: plotnine_geom_point
+  - name: modif_position_jitter
     params:
       random_state: 123      # another number gives another arrangement
 ```

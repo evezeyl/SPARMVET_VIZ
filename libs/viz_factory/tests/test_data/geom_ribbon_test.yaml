@@ -16,5 +16,5 @@ plots:
       ymin: ymin
       ymax: ymax
     layers:
-    - name: geom_ribbon
+    - name: plotnine_geom_ribbon
       params: {}

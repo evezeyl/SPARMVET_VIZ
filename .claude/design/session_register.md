@@ -86,11 +86,11 @@ The intake is scratch. It is removed when the page ends. At app start only folde
 
 ### 3.1 Fields
 
-The register is JSON, format number **10** (D-1024). Field names and the form of the id are PROVISIONAL.
+The register is JSON, format number **11** (`SESSION_FORMAT_VERSION`, `app/modules/session_register.py:40`). Field names and the form of the id are PROVISIONAL.
 
 | Field | Meaning | Source |
 |---|---|---|
-| `schema_version` | format number, 10 | D-1024, D-0312 |
+| `schema_version` | format number, 11 | D-1024, D-0312, D-1459 |
 | `session_id` | the stable id; also the folder name | D-0716 |
 | `revision` | +1 at every write; a write on a stale revision is refused; writes are atomic | PROVISIONAL |
 | `created_at`, `last_used` | times, local with the UTC offset | D-0928 |
@@ -121,6 +121,7 @@ The register is JSON, format number **10** (D-1024). Field names and the form of
 | 8 | D-0823 | saves renamed `audit_<time>.json` |
 | 9 | D-0978, W2 | one flat copy of the template (`recipe_copy`) |
 | 10 | D-1024, W4a | sandbox folder with its copies; `copy_path` relative |
+| 11 | D-1459, D-1460 | the `from:` form of the recipe; an audit step sits at a place (`T1:<table>`, `T2:<id>`, `T3:<id>`, and for one plot only the step carries `for_plot`); the seed pin of a plot is `plot_overrides`; no machine path is written. A session of format 10 is refused with one plain line |
 
 An older file is refused as a whole, listed with a Delete button, and never converted. The user deletes it (D-0312, D-0962, D-0945). Sessions made before W4a were deleted by an agent at the merge (D-1024). A file with no format number or a higher one is refused the same way.
 
@@ -354,7 +355,7 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
 - The ids (rules line 358): `app/modules/metadata_update.check_id_set`, `data_import_result_ui`, `orchestrator.ids_as_read`, `task/session-s7`
 - Optional fields of a node (FLOW-2, 2026-11-27; PROVISIONAL names) (rules line 542): `2026-12-01T09:57:10+01:00`, `libs/utils/src/utils/timestamps.py`
 - stable id (rules line 562): `SessionManager.compute_session_key`, `recipe hash[:12] + ":" + data hash[:12]`, `{app folder}/sessions/<session_id>/session.json`
-- The register holds (format number 10 since W4a, D-1024: the sandbox fo (rules line 566): `audits/<audit id>/t3_<timestamp>.json`, `saved_at`
+- The register holds (format number 10 since W4a, D-1024; 11 since the `from:` change: the sandbox fo (rules line 566): `audits/<audit id>/t3_<timestamp>.json`, `saved_at`
 - Every file carries the format number and every reader compares it: a f (rules line 568): `SessionManager.root`
 - HOME keeps home_state["session_id"]: the session the view is on. _sync (rules line 572): `SessionManager.ensure_register`, `audit_session_save.save_audit_session`, `home_state["session_id"]`
 - The recipes HOME lists are templates. Choosing one lists its sessions (rules line 576): `recipe_copy.copy_path`

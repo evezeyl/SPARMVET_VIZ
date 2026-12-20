@@ -59,7 +59,7 @@ def run(tmp_path, monkeypatch):
 @pytest.mark.parametrize("change,word", [
     ({"view": "T1"}, "data you view"),
     ({"mode": "audit"}, "Audit mode"),
-    ({"subtab": "subtab_p_steps"}, "another table"),    # J with its own tier-3 steps: not the table of p_join
+    ({"subtab": "subtab_p_steps"}, "data you view"),    # p_steps reads its own named T3: the choice that shows the table of p_join is another choice (the first cause named is the data choice)
     ({"subtab": "subtab_p_table"}, "another table"),    # T
 ])
 def test_a_change_of_the_view_clears_the_staged_and_the_applied_filters_and_says_so(run, change, word):
@@ -88,7 +88,7 @@ def test_a_plot_on_the_same_table_keeps_the_staged_and_the_applied_filters_and_s
 
 
 def test_on_t2_a_plot_with_its_own_tier_3_steps_still_shares_the_table_of_its_neighbour(run):
-    run.home.set(view="T2")
+    run.home.set(view="T2:j_t2")      # the choice names the place it shows; p_steps reads a named T3 built from that same named T2
     run.step()
     run.stage()
     run.home.set(subtab="subtab_p_steps")

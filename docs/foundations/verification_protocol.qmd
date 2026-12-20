@@ -4,6 +4,7 @@ This protocol is MANDATORY for any Polars transformation (Wrangling) or Plotnine
 
 ## 1. The Contract (Pre-Implementation)
 Before writing core logic, the Developer MUST:
+
 1. **Generate Test Data:** Create a specific subset TSV in `libs/transformer/tests/data/{{ACTION_NAME}}_test.tsv`.
 2. **Draft Test Data Analysis Recipe:** Create a minimal YAML file `libs/transformer/tests/data/{{ACTION_NAME}}_data_analysis_recipe.yaml` describing the expected transformation.
 3. **Contract Halt:** STOP and wait for `@confirm_contract` review.

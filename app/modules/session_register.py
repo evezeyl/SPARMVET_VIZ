@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/session_import.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0312)
@@ -33,11 +33,11 @@ from utils.timestamps import now_iso, sort_key
 from utils.id_completion import METADATA_ID
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
-# refused as a whole and nothing is converted; a refused session is deleted by the user (D-0962). Number 10 (D-1024, slice W4a): a session is a sandbox, its folder holds its own
+# refused as a whole and nothing is converted; a refused session is deleted by the user (D-0962). Number 11 (the `from:` change, slice S6): the recipe is written in the `from:` form (a plot reads a place through `from:`; named T2 and T3 places stand in `tier2:` and `tier3:`), the seed pin of a plot is `plot_overrides`, an audit step sits at a place (`T1:<table>`, `T2:<id>`, `T3:<id>`) and no machine path is written any more (D-1460); a session or a bundle of number 10 is refused with one plain line (D-1459). Number 10 (D-1024, slice W4a): a session is a sandbox, its folder holds its own
 # copy of its template as one file named by the template id and its own copy of every data file it was given; the register names each copy by a path relative to the folder (`copy_path`,
 # D-1036); the shared store `data_hashed/` and its `store_path` are gone (D-1034). Number 9 (D-0978, slice W2): the session works on ONE flat copy of its template, made
 # once when the template is imported (`recipe_copy`, D-0975); the multi-file snapshots of S6 (`recipe_snapshots`) and the record of a recipe that changed under a session are gone. Number 8: the save of the audit steps is `audits/<id>/audit_<time>.json` (D-0823; a save named `t3_<time>.json` is of an older format and is refused), each step written at a place records its mark, its initials and the places its decision was tried at; number 7: a session is a register with a stable id (S1); number 6 kept the steps in one flat list `audit_pipeline`.
-SESSION_FORMAT_VERSION = 10
+SESSION_FORMAT_VERSION = 11
 REGISTER_FILE = "session.json"
 AUDITS_DIR = "audits"
 _ID_RE = re.compile(r"[A-Za-z0-9_]+")
@@ -69,6 +69,30 @@ class RegisterFolderMismatch(LegacySessionError):
 
 class StaleRegister(RuntimeError):
     """A write was made on a register that changed on disk after it was read (another tab or another process wrote it)."""
+
+
+def portable_path(text) -> str | None:
+    """The path as it may be WRITTEN into a register, a bundle or a report (D-1460): a path from the project root or from a session folder stays; an absolute path (a machine path),
+    a web address or an empty value is never written: None."""
+    value = str(text or "").strip()
+    if not value or value.startswith(("/", "\\", "~")) or re.match(r"^[A-Za-z]:[\\/]", value) or "://" in value:
+        return None
+    return value
+
+
+def recipe_file_words(path, project_root=None) -> str:
+    """The recipe file as the bundle's README and report may NAME it (D-1460, FROM-EXPORT-FIX point 5): its path from the project root when the file lies in the project, else its file name only.
+    The absolute path of a file on this computer is never written. An empty value gives `n/a`."""
+    text = str(path or "").strip()
+    if not text:
+        return "n/a"
+    candidate = Path(text)
+    if project_root:
+        try:
+            return candidate.resolve().relative_to(Path(project_root).resolve()).as_posix()
+        except (ValueError, OSError):
+            pass
+    return candidate.name or "n/a"
 
 
 def session_format_problem(data, where: str) -> str | None:
@@ -151,7 +175,7 @@ def describe_files(files: Mapping, *, source: str | None = None, intake: Mapping
         noted = (intake or {}).get(table) or {}
         taken = bool(noted) and bool(sha) and noted.get("sha256") == sha
         rec: dict = {"original_name": (noted.get("original_name") if taken else None) or Path(str(entry.get("path") or "")).name,
-                     "original_path": (noted.get("original_path") if taken else (str(entry.get("path")) if entry.get("path") else None)),
+                     "original_path": portable_path(noted.get("original_path") if taken else entry.get("path")),
                      "date": None, "size": None, "sha256": sha, "source": (noted.get("source") if taken else None) or source, "recorded_at": now}
         if taken and noted.get("copy_path"):
             rec["copy_path"] = noted["copy_path"]
@@ -195,10 +219,10 @@ def last_change(register: dict, latest_save_at: str = "") -> tuple[str, str]:
 
 
 def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None, table_files: Mapping | None = None) -> dict:
-    out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
+    out = {"id": version_id, "added": now, **{k: (portable_path(record.get(k)) if k == "original_path" else record.get(k)) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
            "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)
     if table_files:      # D-1056: each of those tables keeps the path (and name) its own file was listed under, though they share one copy
-        out["table_files"] = {t: {k: (table_files[t] or {}).get(k) for k in ("original_name", "original_path", "source")} for t in (tables or []) if t in table_files}
+        out["table_files"] = {t: {k: (portable_path((table_files[t] or {}).get(k)) if k == "original_path" else (table_files[t] or {}).get(k)) for k in ("original_name", "original_path", "source")} for t in (tables or []) if t in table_files}
     if record.get("copy_path"):
         out["copy_path"] = record["copy_path"]      # W4a: the copy the session holds of this version, relative to its folder (`session_data`, D-1036 points 1 and 2)
     return out

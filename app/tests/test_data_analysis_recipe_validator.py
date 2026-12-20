@@ -34,8 +34,9 @@ def test_data_analysis_recipe_has_no_step_problems(path):
 # action and plot component registries); a recipe it refuses is not handed to the engine. Each problem carries the
 # permanent code of the check, the place in the recipe and the fix.
 
-JOIN = {"ui_label": "J", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}}
+JOIN = {"ui_label": "J", "from": ["A"], "tier1": {"steps": []}}
 SORT = {"action": "polars_sort", "by": ["a"], "maintain_order": True}
+J2 = {"ui_label": "J2", "from": "J", "steps": [SORT]}      # a named T2 of the join J (D-1452)
 
 
 def _problems(tmp_path, change, name=None):
@@ -49,7 +50,7 @@ def test_tiny_recipe_is_valid(tmp_path):
 
 
 def test_tiered_steps_are_valid(tmp_path):
-    assert _problems(tmp_path, lambda r: r.update(joins={"J": dict(JOIN, tier1={"steps": [SORT]}, tier2={"steps": []})})) == []
+    assert _problems(tmp_path, lambda r: r.update(joins={"J": dict(JOIN, tier1={"steps": [SORT]}, tier2={"j2": J2})})) == []
 
 
 def test_a_join_tier_written_as_a_list_is_reported_once_with_the_place_the_code_and_the_fix(tmp_path):
@@ -81,9 +82,9 @@ def test_all_problems_are_reported_not_only_the_first(tmp_path):
 def test_a_join_step_in_tier2_is_reported(tmp_path):
     step = {"action": "polars_join", "right_ingredient": "A", "on": ["a"], "how": "left", "maintain_order": "left_right"}
     def change(r):
-        r.update(joins={"J": dict(JOIN, tier1={"steps": []}, tier2={"steps": [step]})})
-        # a plot reads the join, so its tier 2 is applied and J14 stays silent: only the step itself is wrong
-        r["analysis_groups"]["g"]["plots"]["p_j"] = dict(r["analysis_groups"]["g"]["plots"]["p"], target_dataset="J")
+        r.update(joins={"J": dict(JOIN, tier1={"steps": []}, tier2={"j2": dict(J2, steps=[step])})})
+        # a plot reads the named T2, so its steps are applied and J14 stays silent: only the step itself is wrong
+        r["analysis_groups"]["g"]["plots"]["p_j"] = dict(r["analysis_groups"]["g"]["plots"]["p"], **{"from": "j2"})
     problems = _problems(tmp_path, change)
     assert len(problems) == 1 and "only allowed in tier1" in problems[0].problem
 
@@ -189,7 +190,7 @@ def _plot_spec(recipe):
 
 def test_a_wrong_layer_parameter_is_refused_with_ps04(tmp_path):
     def change(recipe):
-        _plot_spec(recipe)["layers"] = [{"name": "geom_point", "params": {"colr": "red"}}]
+        _plot_spec(recipe)["layers"] = [{"name": "plotnine_geom_point", "params": {"colr": "red"}}]
     problems = _problems(tmp_path, change)
     assert len(problems) == 1 and "PS04" in str(problems[0]) and "colr" in problems[0].problem
 

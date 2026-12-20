@@ -200,7 +200,7 @@ def describe(recipe: Any, column: str, *, plans: Optional[PlanBook] = None, plac
 
     `recipe`: the resolved recipe (a dictionary); its audit steps, if it is an audit copy, are not read (the plan is the original's: an audit step never changes which table
     holds the key). `plans`: the engine's plan book of that recipe (`app/modules/plan_composer.py`); without it the plan the recipe declares is used (names only, the types are
-    the empty text, a table behind a step the walk does not read is `unsure`; PROVISIONAL P6). `place`: where the user stands (`T1:<table>`, `T2:<table>` or `T3:<plot>`) when the
+    the empty text, a table behind a step the walk does not read is `unsure`; PROVISIONAL P6). `place`: where the user stands (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`) when the
     column's name is the one THERE; without it the column is judged by its name (PROVISIONAL P2). A plan book that lacks a place raises `PlanBookIncomplete`: a bug of the caller."""
     graph, error = _drawn(recipe)
     if graph is None:

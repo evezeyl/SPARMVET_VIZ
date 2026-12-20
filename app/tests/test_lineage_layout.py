@@ -80,9 +80,9 @@ def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(w
     lin, data = world
     ids = [n["id"] for n in data["nodes"]]
     lineage_ids = [i for i in ids if not i.startswith(("DS:", "FIG:"))]
-    assert len(lineage_ids) == 56 and lineage_ids == [n.id for n in lin.nodes]   # 51 until RECIPES-CONSOLIDATE-ST22 (2026-11-29): -1 Detailed_summary, +3 tables (PlasmidFinder, its join, the look-up AMR_phenotype_reference), +3 plots
-    n_plots = sum(n.kind == "T3" for n in lin.nodes)
-    assert len(ids) == len(set(ids)) == 56 + len(lin.sources) + n_plots, "the lineage nodes, a source file for each original table but the metadata and a figure for each plot"
+    assert len(lineage_ids) == 62 and lineage_ids == [n.id for n in lin.nodes]   # 29 tables of tier 1 (the metadata not counted), 9 named tier 2, 4 named tier 3, 20 plots
+    n_plots = sum(n.kind == "P" for n in lin.nodes)
+    assert len(ids) == len(set(ids)) == 62 + len(lin.sources), "the lineage nodes (a figure is a node of its own, the plot) and a source file for each original table but the metadata"
     assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == len(ids), "every node is in the list once, under its independent graph"
     pos = {i: tuple(p) for i, p in data["layouts"][""].items()}
     assert set(pos) == set(ids) and _no_shared_position(pos)
@@ -99,10 +99,10 @@ def test_the_words_of_the_nodes(world):
     assert sum(n["meta"] for n in data["nodes"]) == 12 and by["T1:ST22_Anchor"]["line"].endswith("[+ meta]") and "[+ meta]" not in by["T1:ResFinder"]["line"]
     leaves = sorted(n["name"] for n in data["nodes"] if n["no_plot"])
     assert leaves == sorted(["Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"])
-    n_synthetic = len(lin.sources) + sum(n.kind == "T3" for n in lin.nodes)
-    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 56, "viewonly": n_synthetic}, "every lineage node of the demo is a place (green); the source files and the figures are grey; none is red"
-    plot = next(n for n in data["nodes"] if n["kind"] == "T3")
-    assert plot["choosable"] and plot["built_from"] == [f"FIG:{plot['name']}"] and plot["line"].endswith(": Result data, T3") and plot["shape"] == "square"
+    n_viewonly = len(lin.sources) + sum(n.kind == "P" for n in lin.nodes)
+    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 62 - sum(n.kind == "P" for n in lin.nodes), "viewonly": n_viewonly}, "every table of the demo is a place (green); the source files and the figures are grey; none is red"
+    plot = next(n for n in data["nodes"] if n["kind"] == "P")
+    assert not plot["choosable"] and plot["built_from"] == [] and plot["line"].endswith(": Figure") and plot["shape"] == "circle", "a figure is read-only and never a place (D-1456)"
     assert all(n["line"] and n["detail"] and n["shown"] for n in data["nodes"])
 
 
@@ -135,14 +135,18 @@ def test_around_my_selection_keeps_the_lineage_back_and_forward_and_has_its_own_
     assert place in keep and set(lin.reach[place].built_from) <= set(keep)
     assert keep == [n.id for n in lin.nodes if n.id in set(keep)], "graph order"
     shown = next(n for n in data["nodes"] if n["id"] == place)["around"]
-    assert "DS:ResFinder" in shown and f"FIG:amr_heatmap" in shown, "around a place the source file back of it and the figures of the plots built from it are kept"
+    assert "DS:ResFinder" in shown and "P:amr_heatmap" in shown, "around a place the source file back of it and the figures of the plots built from it are kept"
     # the parents of every shown node (except the place's own parents, none here) are shown: ancestors are complete
-    for plot in [n for n in lin.nodes if n.kind == "T3"]:
-        keep_plot = set(around_ids(lin, plot.id))
-        assert plot.id in keep_plot
-        for p, c in lin.edges:
-            if c in keep_plot and (c == plot.id or c in set(lin.reach[plot.id].built_from) | {plot.id}):
-                assert p in keep_plot, (plot.id, p, c)
+    for table in [n for n in lin.nodes if n.kind != "P" and n.choosable]:
+        keep_table = set(around_ids(lin, table.id))
+        assert table.id in keep_table
+        back_of = {table.id}
+        grew = True
+        while grew:                                                    # every ancestor of the place is kept
+            more = {p for p, c in lin.edges if c in back_of} - back_of
+            back_of |= more
+            grew = bool(more)
+        assert back_of <= keep_table, (table.id, sorted(back_of - keep_table))
     sub = data["layouts"][place]
     assert {i for i in sub if not i.startswith(("DS:", "FIG:"))} == set(keep) and set(sub) == set(shown) and len(sub) < len(data["nodes"]) and _no_shared_position({k: tuple(v) for k, v in sub.items()})
     assert data["sizes"][place][0] <= data["sizes"][""][0]
@@ -183,30 +187,30 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
         kinds = {(n["kind"], n["table_kind"]) for n in members}
         pure_original = all(k in (("T1", "original"), ("result", "original")) for k in kinds)
         if all(k == ("source", "source") for k in kinds):
-            assert h["text"] == "Source files"
+            assert h["text"] == "As received"
         elif pure_original:
-            assert h["text"] == "Original tables"
+            assert h["text"] == "App start (T1)"
         else:
             assert h["text"].startswith("Level "), "a column that holds anything but the tier 1 of original tables is not given a tier name"
         assert "Tier" not in h["text"] and "Plot" not in h["text"]
         assert "not a tier" in h["title"]
-    assert heads[0]["text"] == "Source files" and heads[1]["text"] == "Original tables" and heads[2]["text"] == "Level 2"
+    assert heads[0]["text"] == "As received" and heads[1]["text"] == "App start (T1)" and heads[2]["text"] == "Level 2"
     mixed = next(h for h in heads if h["text"] == "Level 2")["title"]
-    assert "Result data of plots (T3)" in mixed and "T1 of joined tables" in mixed and "T2 of original tables" in mixed, "what the column really holds is listed"
+    assert "figures of plots" in mixed and "T1 of joined tables" in mixed and "named T2 of original tables" in mixed and "result tables" in mixed, "what the column really holds is listed"
     assert any(len({(n["kind"], n["table_kind"]) for n in ms}) > 1 for ms in columns.values()), "the demo does have a mixed column (the reason for the wording)"
 
 
 def test_the_headings_of_a_layout_around_a_place_are_true_for_that_layout(world):
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
-    for place in ("T1:ResFinder", "T3:amr_heatmap"):
+    for place in ("T1:ResFinder", "T3:hits_no_hit_labelled"):
         pos = data["layouts"][place]
         for h in data["heads"][place]:
             members = [by[i] for i, p in pos.items() if p[0] == h["x"]]
             kinds = {(n["kind"], n["table_kind"]) for n in members}
-            if h["text"] == "Source files":
+            if h["text"] == "As received":
                 assert all(k == ("source", "source") for k in kinds)
-            elif h["text"] == "Original tables":
+            elif h["text"] == "App start (T1)":
                 assert all(k in (("T1", "original"), ("result", "original")) for k in kinds)
             else:
                 assert h["text"].startswith("Level ")
@@ -216,8 +220,8 @@ def test_a_small_recipe_without_a_join_has_two_columns(world):
     book = None
     bare = lineage_of(load_data_analysis_recipe(RECIPES / "3_test_no_joins.yaml").raw, book)
     data = view_data(bare)
-    assert [h["text"] for h in data["heads"][""]][:2] == ["Source files", "Original tables"]
-    assert len(data["heads"][""]) in (3, 4) and "Result data of a plot (T3)" in data["heads"][""][2]["title"]
+    assert [h["text"] for h in data["heads"][""]][:2] == ["As received", "App start (T1)"]
+    assert len(data["heads"][""]) in (3, 4) and "figure of a plot" in data["heads"][""][2]["title"]
 
 
 def test_column_headings_of_no_dot_are_none():
@@ -265,17 +269,22 @@ def test_the_tag_no_plot_says_it_once(world):
 
 # ---------------------------------------------------------------- the names of a line (the owner's item 9, 2026-11-26)
 
-def test_a_line_is_a_plain_name_the_word_table_or_plot_data_and_a_short_tier_tag(world):
+def test_a_line_is_a_plain_name_the_word_table_or_figure_and_a_short_tier_tag(world):
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
     assert by["T1:Summary_phenotype_length_fragmentation"]["line"] == "Summary phenotype length fragmentation: Table, T1"
-    assert by["T3:amr_heatmap"]["line"] == "AMR Heatmap: Result data, T3"
+    assert by["P:amr_heatmap"]["line"] == "AMR Heatmap: Figure"
     assert by["T1:ST22_Anchor"]["line"] == "ST22 Anchor: Table, T1 [+ meta]"
-    t2 = next(n for n in data["nodes"] if n["kind"] == "T2")
-    assert t2["line"].endswith(": Table, T2")
+    t2 = by["T2:hits_by_gene_count"]
+    assert t2["line"] == 'T2: Resistance gene hits with the gene count of their sample, most genes first (of ResFinder)', "a named place says its tier, its label and the table it is of"
+    assert by["T3:hits_no_hit_labelled"]["line"].startswith("T3: ") and by["T3:hits_no_hit_labelled"]["line"].endswith("(of ResFinder)")
     for n in data["nodes"]:
-        assert n["line"].startswith(n["shown"] + ": ") and "table after its tier" not in n["line"] and "(tier" not in n["line"]
-        assert n["line"].split(": ")[1].split(" [")[0] in ("Table, T1", "Table, T2", "Result data, T3", "Source file", "Figure")
+        assert "table after its tier" not in n["line"] and "(tier" not in n["line"]
+        if n["kind"] in ("T2", "T3"):
+            assert n["line"].startswith(n["kind"] + ": ") and n["line"].endswith(")") and n["shown"] in n["line"]
+        else:
+            assert n["line"].startswith(n["shown"] + ": ")
+            assert n["line"].split(": ")[1].split(" [")[0] in ("Table, T1", "As received", "Figure")
 
 
 def test_the_name_without_a_label_is_the_id_with_spaces_and_the_same_name_is_in_the_text_area(world):
@@ -283,10 +292,10 @@ def test_the_name_without_a_label_is_the_id_with_spaces_and_the_same_name_is_in_
     by = {n["id"]: n for n in data["nodes"]}
     node = by["T1:Summary_phenotype_length_fragmentation"]
     assert node["detail"][0] == node["line"], "the text area opens with the same text as the list"
-    plot = by["T3:amr_heatmap"]
+    plot = by["P:amr_heatmap"]
     text = "\n".join(by["T1:ResFinder"]["detail"])
     assert "AMR Heatmap (plot)" in text and "amr_heatmap" not in text.replace("Id in the recipe", "")
-    assert plot["detail"][0] == plot["line"] and "it reads table ResFinder" in "\n".join(plot["detail"])
+    assert plot["detail"][0] == plot["line"] and "it reads Gene hits" in "\n".join(plot["detail"])
 
 
 def test_two_different_tables_with_the_same_label_are_told_apart_by_their_id_and_only_those():
@@ -336,7 +345,7 @@ def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
     for n in data["nodes"]:
         if n["table_kind"] != "joined":
             assert n["made_of"] == "", "only a joined table says what it is made of"
-    assert by["T1:ResFinder"]["made_of"] == "" and by["T3:amr_heatmap"]["made_of"] == ""
+    assert by["T1:ResFinder"]["made_of"] == "" and by["P:amr_heatmap"]["made_of"] == ""
 
 
 def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_inner_join(world):
@@ -433,35 +442,36 @@ def test_the_tag_in_the_list_line_dot_and_text_area_is_one_text(world):
 
 # ---------------------------------------------------------------- the source files and the figures: viewable, never a place (Eve, 2026-12-01; wording PROVISIONAL)
 
-def test_every_original_table_but_the_metadata_has_a_source_file_node_at_the_start_and_every_plot_a_figure_node_after_its_data(world):
+def test_every_original_table_but_the_metadata_has_a_source_file_node_at_the_start_and_every_plot_is_a_figure_after_its_data(world):
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
     pos = data["layouts"][""]
     sources = [n for n in data["nodes"] if n["kind"] == "source"]
     assert [n["id"] for n in sources] == [ds for ds, _t1, _shown in lin.sources] and len(sources) == sum(n.table_kind == "original" for n in lin.nodes if n.kind in ("T1", "result"))
-    assert "DS:metadata_schema" not in by and by["DS:ResFinder"]["line"] == "ResFinder: Source file"
+    assert "DS:metadata_schema" not in by and by["DS:ResFinder"]["line"] == "ResFinder: As received"
     assert {by["DS:Summary"]["id"], by["DS:Summary_quality"]["id"]} <= set(by), "two tables that read one file each have their own source dot"
     assert min(p[0] for p in pos.values()) == pos["DS:ResFinder"][0] and all(pos[n["id"]][0] == pos["DS:ResFinder"][0] for n in sources), "the source files are the first column"
     for n in sources:
         assert [e for e in data["edges"] if e[0] == n["id"]] == [[n["id"], "T1:" + n["name"]]]
-        assert n["shape"] == "square" and n["cls"] == "viewonly" and not n["choosable"] and n["viewable"] and n["show_place"] == n["id"] and n["tag"] == "source file, read-only"
-    figures = [n for n in data["nodes"] if n["kind"] == "figure"]
-    assert len(figures) == sum(n.kind == "T3" for n in lin.nodes)
+        assert n["shape"] == "square" and n["cls"] == "viewonly" and not n["choosable"] and n["viewable"] and n["show_place"] == n["id"] and n["tag"] == "As received, read-only"
+    figures = [n for n in data["nodes"] if n["kind"] == "P"]
+    assert len(figures) == sum(n.kind == "P" for n in lin.nodes) == 20
     for f in figures:
-        assert [e for e in data["edges"] if e[1] == f["id"]] == [["T3:" + f["name"], f["id"]]] and pos[f["id"]][0] > pos["T3:" + f["name"]][0]
-        assert f["shape"] == "circle" and f["cls"] == "viewonly" and not f["choosable"] and f["viewable"] and f["show_place"] == "T3:" + f["name"] and f["tag"] == "figure, read-only"
-        assert f["id"] in by["T3:" + f["name"]]["around"] and f["id"] in by["T3:" + f["name"]]["built_from"] and f["reason"] and "Cannot be chosen" in "\n".join(f["detail"])
-    assert all(n["shape"] == "square" for n in data["nodes"] if n["kind"] not in ("figure",)), "every table is a square"
+        parents = [e[0] for e in data["edges"] if e[1] == f["id"]]
+        assert len(parents) == 1 and pos[f["id"]][0] > pos[parents[0]][0], "a plot reads one place and sits after it (D-1425)"
+        assert f["shape"] == "circle" and f["cls"] == "viewonly" and not f["choosable"] and f["viewable"] and f["show_place"] == f["id"] and f["tag"] == "figure, read-only"
+        assert f["id"] in by[parents[0]]["built_from"] and f["reason"] and "Cannot be chosen" in "\n".join(f["detail"])
+    assert all(n["shape"] == "square" for n in data["nodes"] if n["kind"] != "P"), "every table is a square"
 
 
 def test_a_figure_and_a_source_file_can_never_be_a_place():
     from utils.recipe_graph import build_graph
     raw = load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml").raw
     graph = build_graph(raw)
-    plot = next(i for i in graph.nodes() if i.startswith("T3:"))[3:]
-    assert not any(i.startswith(("FIG:", "DS:")) for i in graph.places())
-    assert graph.chosen_places_problem([f"FIG:{plot}"]) and graph.chosen_places_problem(["DS:ResFinder"]) and graph.chosen_places_problem(["DS:metadata_schema"])
-    assert graph.chosen_places_problem([f"T3:{plot}"]) is None
+    plot = next(i for i in graph.nodes() if i.startswith("P:"))[2:]
+    assert not any(i.startswith(("P:", "DS:")) for i in graph.places())
+    assert graph.chosen_places_problem([f"P:{plot}"]) and graph.chosen_places_problem(["DS:ResFinder"]) and graph.chosen_places_problem(["DS:metadata_schema"])
+    assert graph.chosen_places_problem(["T3:hits_no_hit_labelled"]) is None, "a named tier 3 is a place, the plot is not"
 
 
 def test_a_place_of_an_unfollowed_join_is_red_and_says_so_in_words():

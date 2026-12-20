@@ -7,5 +7,5 @@ plots:
     mapping:
       x: x
     layers:
-    - name: geom_freqpoly
+    - name: plotnine_geom_freqpoly
       params: {}

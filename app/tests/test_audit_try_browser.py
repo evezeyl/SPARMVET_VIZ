@@ -47,6 +47,8 @@ RECIPE = "1_test_data_ST22_dummy"
 PLOT = "amr_heatmap"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
+HEATMAP_PLACE = "T3:hits_no_hit_labelled"          # the place the plot `amr_heatmap` reads (its `from:`): a figure is never a place for a step (D-1456)
+HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'   # the trial panel says a place as `T3: <label> (of <table>)`
 PANEL = ".spv-trial-panel"
 TRIAL_WORDS = "TRIAL: Nothing applied, saved, nor exported."
 
@@ -60,10 +62,10 @@ def world(tmp_path_factory):
 def tables(world):
     """Everything the test compares with, computed here with polars from the engine's own tables (never typed in)."""
     orch, anchors = world.orch, world.anchors
-    plot = orch.materialize_tier3(RECIPE, PLOT, anchors).collect()
+    plot = orch.materialize_plot_table(RECIPE, PLOT, anchors).collect()
     resfinder = orch.materialize_tier1(RECIPE, "ResFinder", anchors / "ResFinder.parquet").collect()
     quality = orch.materialize_tier1(RECIPE, "Quality_metrics", anchors / "Quality_metrics.parquet").collect()
-    mlst_bar = orch.materialize_tier3(RECIPE, "mlst_bar", anchors).collect()
+    mlst_bar = orch.materialize_plot_table(RECIPE, "mlst_bar", anchors).collect()
     identity = plot["identity"].drop_nulls()
     threshold = float(identity.unique().sort()[len(identity.unique()) // 2])
     kept_plot = plot.filter(pl.col("identity") < threshold).height
@@ -148,6 +150,11 @@ def enter_audit(page: Page) -> None:
     wait_shiny(page)
     expect(page.locator(AREA)).to_contain_text("Plot shown: AMR Heatmap", timeout=30_000)
 
+
+def enter_audit_at_the_plots_place(page: Page) -> None:
+    """Enter Audit mode and show the place the open plot reads (its `from:`): with only the figure shown the button Try is off, because a figure is never a place for a step (D-1456)."""
+    enter_audit(page)
+    show_place(page, HEATMAP_PLACE, keep_chosen=False)
 
 def build_condition(page: Page, column: str, op: str, value: float) -> None:
     _choose_column_firmly(page, column)
@@ -234,6 +241,7 @@ def wait_figure(page: Page, accept, message: str, timeout_s: float = 45.0) -> No
 def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_discard_puts_everything_back(ready: Page, tables):
     page = ready
     enter_audit(page)
+    show_place(page, HEATMAP_PLACE, keep_chosen=False)       # the table the open plot reads: Try is off while only its figure is shown (D-1456)
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     before_figure = figure(page)
     build_condition(page, "identity", "lt", tables["threshold"])
@@ -244,7 +252,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(panel).to_contain_text(TRIAL_WORDS)
     removed = tables["plot"].height - tables["kept_plot"]
     expect(panel).to_contain_text("Try is a test. To apply, press Add.")             # D-0837
-    expect(panel).to_contain_text(f"AMR Heatmap: Result data, T3: the step removes {removed} rows of {tables['plot'].height} here")
+    expect(panel).to_contain_text(f"{HEATMAP_WORDS}: the step removes {removed} rows of {tables['plot'].height} here")
     expect(page.locator("#trial_entry_ui")).to_contain_text("Confirm and add")                  # D-0778, D-0782: the reason and "Confirm and add" at each place are in the right panel
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)                       # the preview shows the trial: the rows the independent count says
     expect(page.locator("#shown_band_ui")).to_contain_text(TRIAL_WORDS)
@@ -253,7 +261,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(page.locator("#home_data_preview_badge")).to_contain_text("TRIAL, not applied")
     expect(page.locator(AREA)).to_contain_text(TRIAL_WORDS)                            # beside the plot's title
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("TRIAL, not applied")
-    wait_figure(page, lambda h: h != before_figure, "the figure is drawn from the trial: it is another picture")   # a step at the Result data (T3) of a plot stores no table
+    wait_figure(page, lambda h: h != before_figure, "the figure is drawn from the trial: it is another picture")   # a step at the table a plot reads stores no table
     page.locator("#trial_discard").click()
     wait_shiny(page)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
@@ -312,7 +320,7 @@ def test_try_at_a_table_shown_and_the_trial_followed_to_the_plots_it_reaches_and
 @NEEDS_AUDIT
 def test_a_step_that_removes_nothing_says_so_and_the_item_is_not_shown_as_a_trial(ready: Page, tables):
     page = ready
-    enter_audit(page)
+    enter_audit_at_the_plots_place(page)
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     build_condition(page, "identity", "ne", -1.0)                                       # no identity is -1, and `!=` keeps the rows with no value: no row goes
     press_try(page)
@@ -365,8 +373,8 @@ def test_a_place_where_the_condition_does_not_fit_is_named_and_nothing_is_tried(
 @NEEDS_AUDIT
 def test_a_selection_that_does_not_hold_the_place_shown_asks_to_show_it_first(ready: Page, tables):
     page = ready
-    enter_audit(page)
-    _line(page, "T1:MLST").click()                                            # chosen, not shown: the place shown is the plot's Result data
+    enter_audit_at_the_plots_place(page)
+    _line(page, "T1:MLST").click()                                            # chosen, not shown: the place shown is the one the plot reads
     wait_shiny(page)
     close_notices(page)
     build_condition(page, "identity", "lt", tables["threshold"])
@@ -379,9 +387,11 @@ def test_a_selection_that_does_not_hold_the_place_shown_asks_to_show_it_first(re
 @NEEDS_AUDIT
 def test_compare_beside_a_trial_says_which_pane_is_which_and_has_a_switch_for_the_original(ready: Page, tables):
     page = ready
-    enter_audit(page)
+    enter_audit_at_the_plots_place(page)
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
+    expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
+    show_plot(page, PLOT)                    # Compare belongs to a plot: the switch is drawn only while a plot is open (slice 3b)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     set_compare(page, True)
     area = page.locator(AREA)
@@ -404,7 +414,7 @@ def test_compare_beside_a_trial_says_which_pane_is_which_and_has_a_switch_for_th
 @NEEDS_AUDIT
 def test_a_trial_ends_with_one_notice_when_the_condition_changes(ready: Page, tables):
     page = ready
-    enter_audit(page)
+    enter_audit_at_the_plots_place(page)
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
@@ -424,7 +434,7 @@ def test_a_trial_ends_with_one_notice_when_the_condition_changes(ready: Page, ta
 @NEEDS_AUDIT
 def test_a_trial_ends_when_the_places_chosen_change(ready: Page, tables):
     page = ready
-    enter_audit(page)
+    enter_audit_at_the_plots_place(page)
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
@@ -459,7 +469,7 @@ def test_a_trial_ends_when_audit_mode_is_left_and_its_folder_is_emptied(ready: P
 @NEEDS_AUDIT
 def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(ready: Page, tables):
     page = ready
-    enter_audit(page)
+    enter_audit_at_the_plots_place(page)
     build_condition(page, "identity", "lt", tables["threshold"])
     audit_files, session_files = listing(app_dir("audit_tables")), listing(app_dir("sessions"))
     registers_before = register_texts()
@@ -480,9 +490,10 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     for n in names:
         if n.endswith((".txt", ".qmd", ".yaml", ".md")):
             assert "TRIAL" not in z.read(n).decode(errors="ignore"), f"{n} mentions the trial"
-    plot_file = next(n for n in names if n.endswith(f"/T3_data_{PLOT}.tsv"))
-    assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the data file of the plot is the original table: the trial is not in it"
-    table_file = next(n for n in names if n.endswith("/ResFinder/T1_data.tsv"))
+    assert not any("T3_data_" in n for n in names), "a plot has no file of its own (S6)"
+    plot_file = next(n for n in names if n.endswith(f"/{HEATMAP_PLACE.replace(':', '_')}.tsv"))      # the file of the place the plot reads
+    assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the file of the plot's place is the original table: the trial is not in it"
+    table_file = next(n for n in names if n.endswith("/ResFinder/T1.tsv"))
     assert len(z.read(table_file).decode().strip().splitlines()) - 1 == tables["resfinder"].height, "the table file is the original table"
     assert listing(app_dir("audit_tables")) == audit_files, "the audit folder is byte for byte what it was"
     # An export is a use of the session: the register records it (an "export" event, `revision` and `last_used` move). That is allowed and named here;
@@ -525,9 +536,12 @@ def test_without_the_audit_there_is_no_try(page: Page, shiny_app: ShinyAppProc):
 
 
 @NEEDS_AUDIT
-def test_a_condition_built_on_one_table_is_never_tried_at_another(ready: Page, tables):
-    """FLOW-1 review: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again: refused with one plain
-    line, no new trial, no step. The condition belongs to the table it was built on."""
+def test_a_figure_shown_keeps_the_staged_condition_and_a_try_sent_by_hand_is_refused_as_not_a_place(ready: Page, tables):
+    """FLOW-1 review, as D-1456 leaves it: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again by hand (the button is off): refused with one
+    plain line ("is not a place where an audit step can be written"), no new trial, no step written.
+    The guard "this condition was built on another table than the one shown" (`BUILT_ELSEWHERE_LINE`, `trial_handlers._try`) is NOT reached here: the refusal of a figure comes first, and showing another TABLE
+    clears the staged condition (test_audit_shown_browser), so it has no path of a user left in the browser (it stays as a defence against a race). It is tested on the real handler in
+    app/tests/test_audit_try.py::test_the_try_handler_refuses_a_condition_built_on_another_table_and_tries_nothing."""
     page = ready
     enter_audit(page)
     show_place(page, "T1:ResFinder", keep_chosen=False)
@@ -541,10 +555,10 @@ def test_a_condition_built_on_one_table_is_never_tried_at_another(ready: Page, t
     expect(page.locator(AREA)).to_contain_text("Plot shown: AMR Heatmap", timeout=30_000)
     assert page.locator("#filter_remove_0").count() == 1, "the trial keeps the staged condition (the premise of the trace)"
     close_notices(page)
-    expect(page.locator("#step_try")).to_be_visible(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try")).to_be_disabled(timeout=15_000)       # a figure is shown: the button is off (D-1456), so no click can reach the guard
+    page.evaluate("Shiny.setInputValue('step_try', Date.now(), {priority: 'event'})")      # a click sent by hand reaches the server guard: the condition belongs to another table than the one shown
     wait_shiny(page)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("built on another table", timeout=15_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("is not a place where an audit step can be written", timeout=15_000)
     assert "Nothing was tried" in notices(page)
     assert page.locator("[id^='t3_delete_']").count() == 0, "no step was written"
     page.locator("#trial_discard").click()

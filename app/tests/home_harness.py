@@ -1,7 +1,7 @@
 """home_harness.py - the real `home_theater.define_server`, run headless with every part a fake except the recipe, the orchestrator and the keys.
 
 # @deps
-# consumes: app/handlers/home_theater.py (define_server; its `shown_item` through the kwargs of the lineage handlers), app/tests/test_tier3_reader.py (Tier3World)
+# consumes: app/handlers/home_theater.py (define_server; its `shown_item` through the kwargs of the lineage handlers), app/tests/plot_table_world.py (Tier3World)
 # consumed_by: app/tests/test_home_reads_the_plots_table.py, app/tests/test_home_view_choices.py, app/tests/test_left_sidebar_redraw_wiring.py
 # @end_deps
 
@@ -23,7 +23,7 @@ from app.modules.app_root import app_folder
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.listed_data import list_data
-from app.tests.test_tier3_reader import Tier3World
+from app.tests.plot_table_world import Tier3World
 
 DATA_T = "sample_id\tgroup\tscore\ns1\tA\t1\ns2\tA\t2\ns3\tB\t3\ns4\tB\t4\ns5\tB\t5\n"
 DATA_M = "sample_id\tsite\ns1\tx\ns2\tx\ns3\ty\ns4\ty\ns5\ty\n"
@@ -67,38 +67,40 @@ data_schemas:
     tier1: {{steps: []}}
 joins:
   J:
-    ingredients:
-      - dataset_id: T
-      - dataset_id: M
+    from: [T, M]
     tier1: {{steps: [{json.dumps({"action": "polars_join", "right_ingredient": "M", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"})}]}}
-    tier2: {{steps: [{json.dumps({"action": "modif_filter", "column": "score", "op": "ge", "value": 2, "na": "remove"})}]}}
+    tier2:
+      j_t2: {{ui_label: J second tier, from: J, steps: [{json.dumps({"action": "modif_filter", "column": "score", "op": "ge", "value": 2, "na": "remove"})}]}}
+    tier3:
+      p_steps_t3:
+        ui_label: Own steps of p_steps
+        from: j_t2
+        steps: {json.dumps([{"action": "modif_filter", "column": "score", "op": "ge", "value": 3, "na": "remove"},
+                            {"action": "polars_drop", "columns": ["site"]}])}
 analysis_groups:
   g:
     ui_label: G
     plots:
       p_table:
         ui_label: On a table
-        target_dataset: T
+        from: T
         mapping: {{x: group}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
       p_jitter:
         ui_label: With a random layer
-        target_dataset: J
+        from: j_t2
         mapping: {{x: group, y: score}}
-        layers: [{{name: geom_point, params: {{position: jitter}}}}]
+        layers: [{{name: plotnine_geom_point, params: {{position: jitter}}}}]
       p_join:
         ui_label: On a join
-        target_dataset: J
+        from: j_t2
         mapping: {{x: group}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
       p_steps:
         ui_label: With steps
-        target_dataset: J
+        from: p_steps_t3
         mapping: {{x: sample_id}}
-        layers: [{{name: geom_bar, params: {{}}}}]
-        tier3:
-          steps: {json.dumps([{"action": "modif_filter", "column": "score", "op": "ge", "value": 3, "na": "remove"},
-                              {"action": "polars_drop", "columns": ["site"]}])}
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
 """)
         list_data(self.data_analysis_recipes_dir / "tiny.yaml", base=self.data_dir)      # W5 (D-0967): the recipe names no data file
         clear_data_analysis_recipe_cache()
@@ -168,6 +170,7 @@ class Home:
         factory.render.side_effect = draw
         self._output = output
         self.bootloader = bootloader
+        self.open_recipe = {}          # the handle HOME publishes to the audit panel (`audit_stack`): its graph, recipe and check
         home_theater.define_server(
             input_ if input_ is not None else mock.MagicMock(), output, mock.MagicMock(),
             bootloader=bootloader, dev_studio=mock.MagicMock(),
@@ -176,7 +179,7 @@ class Home:
             active_cfg=lambda: self.cfg, active_collection_id=lambda: "J",
             safe_input=lambda i, k, d: self.inputs.get(k, recipe if k == "data_analysis_recipe_id" else d),
             active_home_subtab=self.subtab, home_mode=self.mode, data_view=self.view, source_table=self.source,
-            home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]))
+            home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]), open_recipe=self.open_recipe)
         self.filters_applied = self.readers["applied_filters"]
         self.filters_pending = self.readers["_pending_filters"]
         self._open_exploration_tab(subtab)

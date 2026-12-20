@@ -184,7 +184,7 @@ def test_left_on_and_right_on_of_unequal_length_fail_and_name_the_lists():
 
 def test_left_on_without_right_on_fails_in_the_check_and_says_so():
     # What the engine does today without the check: Polars raises ValueError ("'left_on' requires corresponding
-    # 'right_on'"), which the assembler wraps as "raised an unexpected error: ValueError" (verified by running).
+    # 'right_on'"), which the assembler wraps as "failed with an unexpected error (ValueError)" (verified by running).
     _fails_with(_left(pl.String), _right(pl.String), _join(left_on=["sample_id"]), "left_on", "right_on", "same number")
 
 

@@ -303,7 +303,7 @@ def _counts_sentence(found: Mapping[str, Any], counts: Mapping[str, Any], table:
 
 
 def recipe_join_keys(raw: Any) -> List[str]:
-    """The union of every join-key column of every join step of `joins.*.tier1` and `joins.*.tier2` (the steps they run), sorted (the rule of ADR-049,
+    """The union of every join-key column of every join step of `joins.*.tier1` and of every named T2 and T3 of a joined table (the steps they run), sorted (the rule of ADR-049,
     12g.2: true keys such as `sample_id` and accessory keys of long tables such as `gene_id`). Only a join step names join keys: the `on` of an unpivot
     or a group step names columns that are not keys. The HOME audit asks the same question through `app.modules.session_manager.extract_primary_keys`; a test
     holds the two equal on every shipped recipe (that file is not edited here, so the walk is written once more, on the same `key_columns` and
@@ -313,7 +313,11 @@ def recipe_join_keys(raw: Any) -> List[str]:
     for join in joins.values() if isinstance(joins, dict) else []:
         if not isinstance(join, dict):
             continue
-        for step in recipe_tiers.step_list(join, "tier1") + recipe_tiers.step_list(join, "tier2"):
+        steps = list(recipe_tiers.step_list(join, "tier1"))
+        for tier in recipe_tiers.NAMED_TIERS:                     # a join step may be written in a named T2 or T3 of the joined table (the old single `tier2` is refused, F02)
+            for place in recipe_tiers.named_places(join, tier).values():
+                steps += recipe_tiers.step_list({"place": place}, "place")
+        for step in steps:
             if isinstance(step, dict) and step.get("action") in JOIN_ACTIONS:
                 left, right = key_columns(step)
                 keys.update(left)

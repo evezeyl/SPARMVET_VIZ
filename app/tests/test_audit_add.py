@@ -35,7 +35,7 @@ def node(place, node_id="d1", value=90):
     return make_audit_step("filter_row", {"column": "identity", "op": "lt", "value": value, "na": "remove"}, reason="why", place=place, node_id=node_id)
 
 
-PLACES = ["T1:ResFinder", "T2:ResFinder", "T3:amr_heatmap"]
+PLACES = ["T1:ResFinder", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled"]
 EFFECT = SimpleNamespace(rows_before=100, rows_after=60, columns_before=5, columns_after=5)
 
 
@@ -101,16 +101,16 @@ def test_the_card_line_says_the_mark_with_its_time_and_initials_and_is_silent_fo
 
 # -- pending places, derived from the applied list -------------------------------------------------------------------------------------------------
 def test_pending_places_are_intended_minus_written_and_are_never_stored():
-    applied = [node("T1:ResFinder", "d1"), node("T3:amr_heatmap", "other")]
+    applied = [node("T1:ResFinder", "d1"), node("T3:hits_no_hit_labelled", "other")]
     assert written_places(applied, ["d1"]) == ("T1:ResFinder",)
-    assert pending_places(PLACES, applied, ["d1"]) == ("T2:ResFinder", "T3:amr_heatmap"), "another decision's node at a place does not write this decision there"
+    assert pending_places(PLACES, applied, ["d1"]) == ("T2:hits_by_gene_count", "T3:hits_no_hit_labelled"), "another decision's node at a place does not write this decision there"
     assert pending_places(PLACES, [], ["d1"]) == tuple(PLACES)
     assert pending_places(PLACES, [node(p, "d1") for p in PLACES], ["d1"]) == ()
     assert pending_places([], applied, ["d1"]) == ()
 
 
 def test_two_staged_rows_are_two_decisions_and_a_place_is_written_when_either_is():
-    assert decision_ids([node("T1:ResFinder", "d1"), node("T2:ResFinder", "d1"), node("T1:ResFinder", "d2")]) == ("d1", "d2")
+    assert decision_ids([node("T1:ResFinder", "d1"), node("T2:hits_by_gene_count", "d1"), node("T1:ResFinder", "d2")]) == ("d1", "d2")
 
 
 def test_the_counter_names_the_pending_places_and_says_nothing_is_written_there():
@@ -145,12 +145,12 @@ def test_the_export_records_carry_the_mark_the_places_and_the_counts_only_for_a_
 
 
 def test_a_decision_written_at_some_places_is_partial_and_the_sentence_says_which_are_not_written(graph):
-    added = stamp_added([node("T1:ResFinder", "d1")], "t", "AB", PLACES, {"T1:ResFinder": EFFECT}) + stamp_added([node("T2:ResFinder", "d1")], "t", "AB", PLACES, {})
+    added = stamp_added([node("T1:ResFinder", "d1")], "t", "AB", PLACES, {"T1:ResFinder": EFFECT}) + stamp_added([node("T2:hits_by_gene_count", "d1")], "t", "AB", PLACES, {})
     records = place_step_records(graph, added)
     [d] = decisions(records)
-    assert d["written"] == ["T1:ResFinder", "T2:ResFinder"] and d["not_written"] == ["T3:amr_heatmap"] and d["partial"] is True
+    assert d["written"] == ["T1:ResFinder", "T2:hits_by_gene_count"] and d["not_written"] == ["T3:hits_no_hit_labelled"] and d["partial"] is True
     [sentence] = coverage_sentences(records, place_words)
-    assert "written at 2 of 3 places" in sentence and "100 rows before, 60 after" in sentence and "NOT written at: Plot amr_heatmap (tier 3)" in sentence and "PARTIAL DECISION" in sentence
+    assert "written at 2 of 3 places" in sentence and "100 rows before, 60 after" in sentence and "NOT written at: Place hits_no_hit_labelled (tier 3)" in sentence and "PARTIAL DECISION" in sentence
     assert "identity" in sentence
 
 
@@ -166,7 +166,7 @@ def test_a_complete_decision_is_not_partial_and_an_old_step_is_never_called_part
 def test_removing_a_place_of_a_decision_makes_it_partial_without_a_word_from_the_user(graph):
     added = stamp_added([node(p, "d1") for p in PLACES], "t", "", PLACES, {})
     [d] = decisions(place_step_records(graph, added[:2]))        # the bin removed the T3 place
-    assert d["partial"] is True and d["not_written"] == ["T3:amr_heatmap"]
+    assert d["partial"] is True and d["not_written"] == ["T3:hits_no_hit_labelled"]
 
 
 def test_two_decisions_make_two_sentences_in_the_order_added(graph):
@@ -180,12 +180,12 @@ def test_two_decisions_make_two_sentences_in_the_order_added(graph):
 def test_the_removal_notice_says_which_other_places_keep_the_step():
     words = lambda p: f"<{p}>"
     removed = node("T1:ResFinder", "d1")
-    remaining = [node("T2:ResFinder", "d1"), node("T3:amr_heatmap", "d1"), node("T1:ResFinder", "other")]
+    remaining = [node("T2:hits_by_gene_count", "d1"), node("T3:hits_no_hit_labelled", "d1"), node("T1:ResFinder", "other")]
     text = removal_notice(removed, remaining, words)
-    assert "<T1:ResFinder>" in text and "<T2:ResFinder>, <T3:amr_heatmap>" in text and "keep this step" in text and "other" not in text
+    assert "<T1:ResFinder>" in text and "<T2:hits_by_gene_count>, <T3:hits_no_hit_labelled>" in text and "keep this step" in text and "other" not in text
     assert removal_notice(removed, [], words) == "Step removed at <T1:ResFinder>."
-    one = removal_notice(removed, [node("T2:ResFinder", "d1")], words)
-    assert "<T2:ResFinder> keeps this step until you remove it there" in one, "one place: the verb agrees"
+    one = removal_notice(removed, [node("T2:hits_by_gene_count", "d1")], words)
+    assert "<T2:hits_by_gene_count> keeps this step until you remove it there" in one, "one place: the verb agrees"
 
 
 def test_the_optional_note_of_a_place_is_stamped_only_when_it_has_text_and_shown_as_a_card_line():

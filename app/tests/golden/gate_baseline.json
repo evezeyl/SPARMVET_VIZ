@@ -3600,11 +3600,11 @@
      "file": null,
      "in_session": false,
      "kind": null,
-     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
-     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[F01] plot qc_reads_horizontal_barplot does not say what it reads",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "name one"
+     "tip": "add from: <a table, a named T2 or a named T3>"
     },
     {
      "file": null,
@@ -3642,11 +3642,11 @@
      "file": null,
      "in_session": false,
      "kind": null,
-     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
-     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[F01] plot qc_reads_horizontal_barplot does not say what it reads",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "name one"
+     "tip": "add from: <a table, a named T2 or a named T3>"
     },
     {
      "file": null,
@@ -3684,11 +3684,11 @@
      "file": null,
      "in_session": false,
      "kind": null,
-     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
-     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[F01] plot qc_reads_horizontal_barplot does not say what it reads",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "name one"
+     "tip": "add from: <a table, a named T2 or a named T3>"
     },
     {
      "file": null,
@@ -3813,11 +3813,11 @@
      "file": null,
      "in_session": false,
      "kind": null,
-     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
-     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[F01] plot qc_reads_horizontal_barplot does not say what it reads",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "name one"
+     "tip": "add from: <a table, a named T2 or a named T3>"
     },
     {
      "file": null,
@@ -3867,11 +3867,11 @@
      "file": null,
      "in_session": false,
      "kind": null,
-     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
-     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[F01] plot qc_reads_horizontal_barplot does not say what it reads",
      "recipe": "v_missing_include.yaml",
      "table": null,
-     "tip": "name one"
+     "tip": "add from: <a table, a named T2 or a named T3>"
     },
     {
      "file": null,

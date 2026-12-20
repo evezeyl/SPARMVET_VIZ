@@ -204,8 +204,13 @@ def reference_table(name: str, files: dict[str, Path], null_values: list[str], c
     raise KeyError(name)
 
 
+# table -> the id of its named T2 in the recipe (tier2: hits_by_gene_count, wrangling/ResFinder_wrangling_tier2.yaml). The other tables have no named T2 that this file
+# writes by hand (the named T2 of the two joins is a step of the plot tables below).
+NAMED_T2 = {"ResFinder": "hits_by_gene_count"}
+
+
 def reference_table_t2(name: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
-    """The tier 2: ResFinder has a tier 2 (sorted, with total_gene_count); every other table is its tier 1."""
+    """The named T2 `hits_by_gene_count` of ResFinder (sorted, with total_gene_count); only the tables of `NAMED_T2` have one."""
     if name == "ResFinder":
         return schema_table(name, files, null_values, complete, tier=2)
     return reference_table(name, files, null_values, complete)
@@ -279,6 +284,56 @@ def sample_counts_table(plot_id: str, table: pl.DataFrame) -> pl.DataFrame:
         schema = {"country": pl.String, "country_n": pl.UInt32, "plasmid_name": pl.String, "n_samples": pl.UInt32, "country_label": pl.String}
         return pl.DataFrame(out, schema=schema, orient="row")
     raise KeyError(plot_id)
+
+
+# ---- the named places that are tables of their own (T2_data_<place>.tsv in the export) -----------------------------------------------------
+# place id -> (the table it is written in, its tier: 2 or 3). Written from the steps of the recipe, in plain Polars.
+PLACES = {
+    "hits_by_gene_count": ("ResFinder", 2),
+    "hits_no_hit_labelled": ("ResFinder", 3),
+    "one_row_per_sample": ("ResFinder_with_metadata", 2),
+    "multiresistant_per_country": ("ResFinder_with_metadata", 3),
+    "multiresistant_per_source": ("ResFinder_with_metadata", 3),
+    "plasmid_counts": ("PlasmidFinder_with_metadata", 2),
+}
+
+
+def one_row_per_sample(table: pl.DataFrame) -> pl.DataFrame:
+    """recipe place `one_row_per_sample`: ONE row per sample, the first line of the sample, in the order of the table (the flag is the same on every line of a sample)."""
+    return table.unique(subset=["sample_id"], keep="first", maintain_order=True)
+
+
+def plasmid_counts(table: pl.DataFrame) -> pl.DataFrame:
+    """recipe place `plasmid_counts`: a missing plasmid name is "no plasmid hit", a missing country "no country"; for each country the number of its samples (a missing sample id counts
+    as one sample); for each country and plasmid type the number of samples that have it; the title of the panel "<country> (<n> samples)"; sorted by country, then plasmid type."""
+    filled = table.with_columns(pl.col("plasmid_name").fill_null("no plasmid hit"), pl.col("country").fill_null("no country"))
+    sizes = filled.group_by("country").agg(pl.col("sample_id").n_unique().alias("country_n"))
+    counted = (filled.join(sizes, on="country", how="left")
+               .group_by(["country", "country_n", "plasmid_name"]).agg(pl.col("sample_id").n_unique().alias("n_samples"))
+               .with_columns((pl.col("country") + " (" + pl.col("country_n").cast(pl.String) + " samples)").alias("country_label"))
+               .sort(["country", "plasmid_name"]))
+    return counted
+
+
+def hits_no_hit_labelled(hits_by_gene_count: pl.DataFrame) -> pl.DataFrame:
+    """recipe place `hits_no_hit_labelled`: the gene hits with an empty gene shown as "no hit" (for the heatmap)."""
+    return hits_by_gene_count.with_columns(pl.col("gene").fill_null("no hit"))
+
+
+def reference_place(place: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
+    """One named place of the recipe by id (the places of `PLACES`)."""
+    table, _tier = PLACES[place]
+    if place == "hits_by_gene_count":
+        return reference_table_t2(table, files, null_values, complete)
+    if place == "hits_no_hit_labelled":
+        return hits_no_hit_labelled(reference_table_t2(table, files, null_values, complete))
+    base = reference_table(table, files, null_values, complete)
+    if place == "one_row_per_sample":
+        return one_row_per_sample(base)
+    if place == "plasmid_counts":
+        return plasmid_counts(base)
+    plot_id = {"multiresistant_per_country": "multi_resistance_by_country", "multiresistant_per_source": "multi_resistance_by_source"}[place]
+    return sample_counts_table(plot_id, base)
 
 
 CAPTION = ("All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\n"

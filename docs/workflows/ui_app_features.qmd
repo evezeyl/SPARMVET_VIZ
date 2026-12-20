@@ -189,6 +189,7 @@ blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: it
 
 When `blueprint_agent_enabled: true`, the app features file must also declare a `blueprint_agent:` block specifying the backend and connection details:
 
+<!-- example: not a recipe -->
 ```yaml
 blueprint_agent:
   backend: claude_cli          # claude_cli | claude_api | disabled
@@ -245,6 +246,7 @@ config/app_features/
 
 The example below is the shipped file `config/app_features/developer.yaml`, unchanged. Which flags need which (the cascades) is in `.claude/rules/rules_app_features_flags.md`.
 
+<!-- example: not a recipe -->
 ```yaml
 # UI App features: Developer Mode
 ui_label: "Workflow Developer"
@@ -324,6 +326,7 @@ workspaces:
 
 The file is loaded at startup by `Bootloader.get_theme_css_path()`, which reads `branding.theme_css` of the deployment file, and injected into the page head via `ui.tags.style()`. To customise styling for a deployment, create a new CSS file with only the differences and point `branding.theme_css` at it — no Python changes are needed.
 
+<!-- example: not a recipe -->
 ```yaml
 # config/deployment/<deployment>.yaml (as in testing/deployments/web-demo.yaml)
 branding:
@@ -399,6 +402,7 @@ Each app features file declares its sidebar layout per user workspace (Home, Blu
 
 ## Structure in the app features file
 
+<!-- example: not a recipe -->
 ```yaml
 workspaces:
   home:
@@ -459,6 +463,7 @@ config/ui/sidebars/
 
 Reference them in the app features file with `!include`:
 
+<!-- example: not a recipe -->
 ```yaml
 workspaces:
   home:

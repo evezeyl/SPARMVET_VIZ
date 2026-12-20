@@ -21,6 +21,7 @@ import yaml
 matplotlib.use("Agg")
 
 import viz_factory  # noqa: F401  (registers the components)
+from utils.component_names import is_family, plotnine_name_of
 from matplotlib import pyplot as plt
 from viz_factory.registry import COMPONENT_SCHEMAS
 from viz_factory.viz_factory import VizFactory, draw_checked
@@ -41,7 +42,8 @@ TABLE = pl.DataFrame({
 NOT_JUDGED = {}      # geom_smooth's loess needs scikit-misc, a declared dependency since 2026-12-19
 # components whose own example fails today: the defect, found by this test
 KNOWN_DEFECTS = {
-    "guide_label": "calls guide_legend(labels=...), which plotnine refuses",
+    "plotnine_scale_size_datetime": "plotnine's own scale_size_datetime fails on a date-time column (ValueError: object of too small depth)",
+    "step_guide_label": "calls guide_legend(labels=...), which plotnine refuses",
 }
 
 
@@ -51,9 +53,10 @@ def layers_of(name):
 
 def shape_of(name, layers):
     """(extra first layer or None, mapping) that give the example a table it can draw."""
-    names = [layer["name"] for layer in layers]
-    geom = next((n for n in names if n.startswith(("geom_", "stat_"))), None)
-    base = None if geom else "geom_point"
+    name = plotnine_name_of(name)   # the shape depends on the plotnine object, never on the prefix of the component name
+    names = [plotnine_name_of(layer["name"]) for layer in layers]
+    geom = next((n for n in names if is_family(n, "geom", "stat")), None)
+    base = None if geom else "plotnine_geom_point"
     mapping = {"x": "x", "y": "y"}
     focus = geom or name
     if focus in ("geom_bar", "stat_count") or name.startswith("position_") and focus in ("geom_bar", "stat_count"):
@@ -86,16 +89,17 @@ def shape_of(name, layers):
         mapping = {"x": "g", "y": "v", "fill": "g"}
     if name == "position_nudge":
         mapping = {"x": "x", "y": "y", "label": "lab"}
-    continuous = ("continuous", "gradient", "distiller", "viridis_c", "_cmap", "cmap")
+    continuous = ("continuous", "gradient", "distiller", "viridis_c", "_cmap", "cmap", "desaturate", "radius")
     if name.startswith("scale_"):
-        kind = name.split("_")[1]
+        kind = {"colour": "color"}.get(name.split("_")[1], name.split("_")[1])
         if name.endswith("_identity"):
             column = {"color": "colr", "fill": "colr", "alpha": "s", "size": "s", "shape": "shp", "linetype": "lt", "stroke": "s"}[kind]
             mapping = {**mapping, ("colour" if kind == "color" else kind): column}
         elif kind in ("color", "fill", "alpha", "size", "stroke", "shape", "linetype"):
             wants_continuous = any(word in name for word in continuous) and not name.endswith("_d") and "discrete" not in name
             wants_continuous = wants_continuous or name in ("scale_alpha", "scale_size", "scale_size_area", "scale_stroke_continuous")
-            column = "v" if wants_continuous else "g"
+            wants_continuous = wants_continuous or name == "scale_stroke"
+            column = "dtm" if name.endswith("_datetime") else "v" if wants_continuous else "g"
             mapping = {**mapping, kind: column}
         elif name.startswith(("scale_x_", "scale_y_")):
             axis = name[6]
@@ -113,7 +117,7 @@ def recipe_of(name):
     layers = layers_of(name)
     base, mapping = shape_of(name, layers)
     layers = ([{"name": base}] if base else []) + layers
-    return {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": layers}}}
+    return {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}
 
 
 def _draw(name):

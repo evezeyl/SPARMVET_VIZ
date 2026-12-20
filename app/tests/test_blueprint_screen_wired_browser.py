@@ -11,6 +11,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # @end_deps
 """
 import re
+import pytest
 from pathlib import Path
 
 from playwright.sync_api import Page, expect

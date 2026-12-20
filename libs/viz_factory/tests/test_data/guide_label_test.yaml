@@ -6,8 +6,8 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_point
-    - name: guide_label
+    - name: plotnine_geom_point
+    - name: step_guide_label
       params:
         label_position: bottom
         target: color

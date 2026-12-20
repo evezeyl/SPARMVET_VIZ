@@ -66,7 +66,7 @@ def test_real_read_only_gallery_with_a_failing_example_in_the_old_index(tmp_path
     shutil.copytree(SHIPPED / "bar_simple", work / "bar_simple")
     rebuild_gallery_index(work)
     shutil.copytree(work / "bar_simple", work / "bar_wrong")
-    text = (work / "bar_wrong" / RECIPE).read_text().replace("bar_simple", "bar_wrong").replace("name: geom_bar", "name: geom_barr")
+    text = (work / "bar_wrong" / RECIPE).read_text().replace("bar_simple", "bar_wrong").replace("name: plotnine_geom_bar", "name: geom_barr")
     (work / "bar_wrong" / RECIPE).write_text(text)
     # the old index lists bar_wrong, as an index written before the example broke would
     index = json.loads((work / "gallery_index.json").read_text())

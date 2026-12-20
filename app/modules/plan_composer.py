@@ -3,13 +3,13 @@
 
 D-0325: "the list of places where a column exists is found by asking the engine for the plan of every place (names and types), in HOME and in the audit". This
 module is that question. It returns the plan book (`utils.plan_book.PlanBook`) the lineage walk reads: for every node of the recipe graph (a source table,
-the tier 1, the tier 2 of a table or a join, the tier 3 of a plot) and every k, the columns (name, engine type) after k steps.
+the tier 1, the tier 2 of a table or a join, a named T3) and every k, the columns (name, engine type) after k steps.
 
 HOW IT IS MADE. The build composes a table from lazy frames and then stores it; it never needed the composition apart from the storing. The pieces that choose and
 run it are functions of `app/shared/build.py` (`ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`) and the build calls
 the same ones: this module calls them and reads `collect_schema()` of the lazy frame after each step. No table is collected, no file is written, no key is made
 (only a pivot, a sample or a describe read rows while the plan is made, and a few checks of the assembler read some, as in the build). So "the plan equals the
-real run" is true because there is one code, and a standing test (`app/tests/test_plan_composer.py`) compares it with the tables really built on every shipped
+real run" is true because there is one code, and a standing test (`app/tests/test_plan_composer_places.py`, `app/tests/test_plan_composer_audit.py`) compares it with the tables really built on every shipped
 recipe. The order of the places comes from `opening_build.plan_places`; the sources and the tables that are not stored (a table that only a join reads, a tier 2
 nobody has steps for) are composed where a later place needs them, memoised, so each place is composed once.
 
@@ -26,13 +26,13 @@ TWO CHOICES OF THE BUILDER (PROVISIONAL, not decided):
 Pure: no Shiny, no write. It reads the data files the way the build does (`app.shared.build.ingredient_parts`, with the file of each table this view reads:
 `DataOrchestrator.locator`).
 
-Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer.py.
+Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py.
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
 # consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
-# consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
+# consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
 """
@@ -44,11 +44,12 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils.build_failure import step_failure_error
-from app.modules.opening_build import TIER1, TIER2, TIER3, plan_places
+from app.modules.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import audit_copy, recipe_tiers
-from utils.plan_book import Plan, PlanBook, PlanFailure
+from app.shared.failure_kind import RECIPE, failure_kind
+from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, Plan, PlanBook, PlanFailure
 from utils.errors import RecipeLoadError
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
@@ -87,10 +88,12 @@ def _plan_of(lf: Any) -> Plan:
 
 
 def _failure(error: BaseException, node: str, step: Optional[int]) -> PlanFailure:
-    """The engine's sentence as data: the plain error of the build when it is one (it names the table, tier and step), else the error's text."""
+    """The engine's sentence as data: the plain error of the build when it is one (it names the table, tier and step), else the error's text. The cause is decided HERE, once: a kind
+    `failure_kind` knows as a fault of the recipe or its data is CAUSE_RECIPE; a failure of the machine and anything else (a bug of the app) is CAUSE_OTHER, never blamed on the recipe."""
     text = str(error).strip()
     tip = getattr(error, "tip", None)
-    return PlanFailure(f"{text} ({tip})" if tip and str(tip) not in text else text, node, step)
+    cause = CAUSE_RECIPE if failure_kind(error) == RECIPE else CAUSE_OTHER
+    return PlanFailure(f"{text} ({tip})" if tip and str(tip) not in text else text, node, step, cause)
 
 
 @dataclass(frozen=True)
@@ -146,8 +149,10 @@ class _Composer:
 
     def _definition(self, raw: dict, graph: RecipeGraph, nid: str) -> Any:
         node = graph.node(nid)
-        if node.kind == "T3":
+        if node.kind == "P":
             return node.kind, recipe_tiers.plot_entry(raw, node.name)
+        if node.kind in recipe_tiers.NAMED_KINDS:
+            return node.kind, node.name, recipe_tiers.collection_body(raw, node.table)    # a named place is written inside its table: the body holds its steps, engine and `from:`
         return node.kind, recipe_tiers.collection_body(raw, node.name)
 
     def _take(self, nid: str) -> bool:
@@ -182,8 +187,10 @@ class _Composer:
                 self._tier1_join(node)
             elif node.kind == "T2":
                 self._tier2(node)
-            else:
+            elif node.kind in ("T3", recipe_tiers.PLOT_STEPS):
                 self._tier3(node)
+            else:
+                self._figure(node)
         except Exception as error:   # a fault of the recipe or its data that no step of the code above owned: still a value of the book
             self._fail_from(nid, 0, _failure(error, nid, None))
         for k in range(len(node.steps) + 1):
@@ -208,7 +215,7 @@ class _Composer:
 
     def _steps_agree(self, node: Any, steps: list) -> Optional[PlanFailure]:
         if len(steps) != len(node.steps):
-            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None)
+            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None, CAUSE_LIMIT)
         return None
 
     def _tier1_schema(self, node: Any) -> None:
@@ -242,9 +249,8 @@ class _Composer:
     def _tier1_join(self, node: Any) -> None:
         nid = node.id
         spec = self.raw.get("joins", {}).get(node.name)   # as the build reads it (`_materialize_tier1`)
-        ingredient_ids = [i.get("dataset_id") if isinstance(i, dict) else i for i in (spec or {}).get("ingredients", []) if (i.get("dataset_id") if isinstance(i, dict) else i)]
         ingredients: Dict[str, Any] = {}
-        for ds_id in dict.fromkeys(ingredient_ids):
+        for ds_id in dict.fromkeys(recipe_tiers.join_from(spec)):
             if ds_id not in self.schemas:
                 continue
             end = self.end(f"T1:{ds_id}")
@@ -281,7 +287,7 @@ class _Composer:
 
     def _tier2(self, node: Any) -> None:
         nid = node.id
-        before = self.end(f"T1:{node.name}")
+        before = self.end(f"T1:{node.table}")
         if isinstance(before, PlanFailure):
             self._fail_from(nid, 0, before)
             return
@@ -291,12 +297,12 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        self._steps(node, engine, self.frames[f"T1:{node.name}"], steps, f"The tier 2 of the table '{node.name}'")
+        self._steps(node, engine, self.frames[f"T1:{node.table}"], steps, f"The tier 2 '{node.name}' of the table '{node.table}'")
 
     def _tier3(self, node: Any) -> None:
         nid = node.id
-        target = self.graph.plot_target(node.name)
-        before = self.end(f"T2:{target}")
+        read = self.graph.parents(nid)[0]                      # the named T2 it reads (`from:`, D-1470); the named T3 for the steps for one plot (D-1612)
+        before = self.end(read)
         if isinstance(before, PlanFailure):
             self._fail_from(nid, 0, before)
             return
@@ -306,7 +312,7 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        lf = self.frames[f"T2:{target}"]
+        lf = self.frames[read]
         done = 0
         frames = tier3_frames(engine.wrangler(), lf, steps, self.recipe_id, node.name)
         try:
@@ -316,6 +322,17 @@ class _Composer:
             self._fail_from(nid, done + 1, _failure(error, nid, done + 1))
             return
         self._finish(nid, self.entries[(nid, len(steps))], lf)
+
+    def _figure(self, node: Any) -> None:
+        """A figure (`P:<plot>`) holds no step (D-1426): its plan is the plan of the place its `from:` names."""
+        nid = node.id
+        read = self.graph.parents(nid)[0]
+        before = self.end(read)
+        if isinstance(before, PlanFailure):
+            self._fail_from(nid, 0, before)
+            return
+        self.entries[(nid, 0)] = before
+        self._finish(nid, before, self.frames.get(read))
 
 
 # What a composition reads from the recipe as a whole: the engines the tiers fall back to (a table's own tier may name its own, that is part of its body).
@@ -328,7 +345,9 @@ def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: 
     `graph` is the graph of the same recipe when the caller has it (the walk needs it too); else it is built from `loaded.raw` (and `RecipeGraphError` goes up when
     the recipe cannot be drawn). `reuse`: the composition of a recipe that differs only in some places (the audit as it is now, for a candidate with one more step): the places
     that are the same by definition and read only such places are taken from it and not planned again (so the source files they read are not read again). Nothing is built, stored
-    or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised for a fault of the recipe or its data."""
+    or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised for a fault of the recipe or its data.
+
+    A `reuse` base is valid only for the same data files: a changed file is not seen (nothing in the app uses `reuse` today)."""
     graph = graph or build_graph(loaded.raw)
     composer = _Composer(orchestrator, recipe_id, loaded, graph, reuse)
     try:
@@ -352,8 +371,8 @@ def composition_order(raw: dict, graph: RecipeGraph) -> List[str]:
     is complete. What a place reads is composed before it, once."""
     order: List[str] = []
     for kind, ident, _ in plan_places(raw):
-        nid = {TIER1: f"T1:{ident}", TIER2: f"T2:{ident}", TIER3: f"T3:{ident}"}.get(kind)
-        if nid and graph.has_node(nid) and nid not in order:
+        nid = f"P:{ident}" if kind == PLOT else f"T1:{ident}" if kind == TIER1 else recipe_tiers.place_node(raw, ident)
+        if graph.has_node(nid) and nid not in order:
             order.append(nid)
     return order + [nid for nid in graph.nodes() if nid not in order]
 

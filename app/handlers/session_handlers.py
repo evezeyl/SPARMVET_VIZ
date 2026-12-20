@@ -63,7 +63,7 @@ def view_after_delete(state: dict, deleted_ids) -> dict | None:
     sid = (state or {}).get("session_id")
     if not sid or sid not in set(deleted_ids or ()):
         return None
-    return {**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "t3_plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None}
+    return {**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None}
 
 
 DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the view."      # PROVISIONAL words
@@ -1158,7 +1158,7 @@ def define_session_server(input, output, session, *,
             new_state = {
                 **state,
                 "audit_pipeline": steps,
-                "t3_plot_overrides": latest.get("t3_plot_overrides", {}),
+                "plot_overrides": latest.get("plot_overrides", {}),
                 "session_id": session_id,                    # saves go on in the session that was restored
                 "t3_ghost_file": latest.get("file", ""),
                 "t3_ghost_saved_at": latest.get("saved_at", ""),

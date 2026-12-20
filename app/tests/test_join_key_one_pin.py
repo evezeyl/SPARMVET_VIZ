@@ -103,16 +103,16 @@ def _checker_says(left_cols, right_cols, left_keys, right_keys, form, self_join)
     else:
         step["left_on"], step["right_on"] = left_keys, right_keys
     schemas = {"A": schema("A", left_cols)}
-    ingredients = [{"dataset_id": "A"}]
+    from_tables = ["A"]
     if not self_join:
         schemas["B"] = schema("B", right_cols)
-        ingredients.append({"dataset_id": "B"})
+        from_tables.append("B")
     raw = {"id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine",
            "info": {"ui_label": "R", "description": "What it answers", "contact": "me"},
            "data_schemas": schemas,
-           "joins": {"AB": {"ui_label": "AB", "description": "d", "ingredients": ingredients, "tier1": {"steps": [step]}, "labels": {}}},
+           "joins": {"AB": {"ui_label": "AB", "description": "d", "from": from_tables, "tier1": {"steps": [step]}, "labels": {}}},
            "analysis_groups": {"g": {"ui_label": "G", "description": "Q.", "plots": {"p": {"ui_label": "P", "description": "D.",
-               "target_dataset": "AB", "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}]}}}}}
+               "from": "AB", "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}]}}}}}
     problems = check_recipe(raw, "run").problems
     return [{"code": p.code, "message": p.message, "fix": p.fix} for p in problems if p.code in {"J09", "J10", "J11"}]
 

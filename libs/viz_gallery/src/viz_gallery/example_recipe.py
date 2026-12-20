@@ -32,6 +32,8 @@ from utils.strict_yaml import PlainDumper
 from viz_gallery.taxonomy import first_geom
 
 SCHEMA_ID = "example"
+TIER2_ID = "example_prepared"      # PROVISIONAL ids of the named places an example may hold (D-1465: names are Eve's)
+TIER3_ID = "example_plot_steps"
 GROUP_ID = "example"
 DATA_FILE = "example_data.tsv"
 _LINE_WIDTH = 110
@@ -100,7 +102,7 @@ def example_recipe(*, example_id: str, label: str, fields: Dict[str, dict], taxo
 
     The recipe names no data file (W5, D-0967): the data of an example is its bundle's own `example_data.tsv` (rules_gallery_standards.md section 1),
     which the Gallery reads by that rule. `taxonomy` holds the five typed axes; `geom` is not written (it is read from the layers). The steps of the example
-    go where the format puts them: `tier1` and `tier2` in the schema, `tier3` on the plot entry, each as a mapping with `steps`.
+    go where the format puts them: `tier1` as a mapping with `steps`, `tier2` and `tier3` as named places inside the schema, the plot's `from:` naming the last place.
     """
     typed = spec()["gallery"]["axes"]
     info: Dict[str, Any] = {"ui_label": label}
@@ -122,21 +124,24 @@ def example_recipe(*, example_id: str, label: str, fields: Dict[str, dict], taxo
         "input_fields": {column: dict(definition) for column, definition in fields.items()},
         "tier1": {"steps": list(tier1 or [])},
     })
+    if tier3 and not tier2:
+        raise ValueError("an example with tier 3 steps needs tier 2 steps: a named T3 reads a named T2 (D-1470)")
     if tier2:
-        schema["tier2"] = {"steps": list(tier2)}
+        # a named T2 writes `from: <its table>` (D-1452, answer 264); the id and the label are PROVISIONAL (the author of an example is not asked for a name yet)
+        schema["tier2"] = {TIER2_ID: {"ui_label": "Example data, prepared", "from": SCHEMA_ID, "steps": list(tier2)}}
+    if tier3:
+        schema["tier3"] = {TIER3_ID: {"ui_label": "Example data, prepared for the plot", "from": TIER2_ID, "steps": list(tier3)}}
     # The plot entry holds the content of the plot directly (no `spec:`, D-0237); the app-side keys come first, then the
     # content, then the tier-3 steps (D-0253, D-0250).
     plot: Dict[str, Any] = {"ui_label": label}
     if plot_description:
         plot["description"] = plot_description
     plot["taxonomy"] = {axis: taxonomy[axis] for axis in typed if axis in taxonomy}
-    plot["target_dataset"] = SCHEMA_ID
+    plot["from"] = TIER3_ID if tier3 else (TIER2_ID if tier2 else SCHEMA_ID)
     for key in ("mapping", "layers"):
         if key in plot_spec:
             plot[key] = plot_spec[key]
     plot.update({key: value for key, value in plot_spec.items() if key not in plot})
-    if tier3:
-        plot["tier3"] = {"steps": list(tier3)}
     return {
         "id": example_id,
         "spec_version": spec()["format_version"],
@@ -181,9 +186,8 @@ def _layout(recipe: dict) -> dict:
             laid["description"] = _Folded(laid["description"])
         laid["source"] = _OneLine(laid["source"])
         laid["input_fields"] = {column: _OneLine(definition) for column, definition in laid["input_fields"].items()}
-        for tier in ("tier1", "tier2"):
-            if tier in laid and not laid[tier]["steps"]:
-                laid[tier] = _OneLine(laid[tier])
+        if "tier1" in laid and not laid["tier1"]["steps"]:      # tier 2 and tier 3 hold named places, written as blocks
+            laid["tier1"] = _OneLine(laid["tier1"])
         schemas[sid] = laid
     out["data_schemas"] = schemas
     groups = {}

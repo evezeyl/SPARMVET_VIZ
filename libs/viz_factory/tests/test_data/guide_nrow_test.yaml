@@ -12,14 +12,14 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: guide_nrow
+    - name: step_guide_nrow
       params:
         mapping: color
         nrow: 1
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         legend_position: bottom
         base_size: 14

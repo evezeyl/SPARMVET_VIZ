@@ -52,7 +52,7 @@ BASE = textwrap.dedent("""\
               description: Total reads, one bar per sample.
               mapping: {x: sample_id}
               layers:
-                - name: geom_bar
+                - name: plotnine_geom_bar
                   params: {}
     """)
 
@@ -140,7 +140,7 @@ def test_the_taxonomy_keys_of_a_spec_move_to_the_plot_entry(tmp_path):
 
 
 def test_a_spec_in_a_fragment_is_cleaned_in_the_fragment_and_the_entry_gets_the_keys(tmp_path):
-    (tmp_path / "p.yaml").write_text("spec:\n  target_dataset: Big_Join   # the join\n  family: Ranking\n  mapping: {x: sample_id}\n  layers:\n    - name: geom_bar\n      params: {}\n")
+    (tmp_path / "p.yaml").write_text("spec:\n  target_dataset: Big_Join   # the join\n  family: Ranking\n  mapping: {x: sample_id}\n  layers:\n    - name: plotnine_geom_bar\n      params: {}\n")
     text = BASE[:BASE.index("        spec:")] + "        spec: !include p.yaml\n"
     path = write(tmp_path, text)
     migrate_strict_form(path, apply=True)

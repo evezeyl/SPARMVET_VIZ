@@ -35,13 +35,13 @@ rp = _load_script()
 
 PLOT = """      {name}:
         ui_label: {name}
-        target_dataset: C
+        from: C
         theme: {theme}
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
-          - name: labs
+          - name: plotnine_labs
             params: {{title: {title}}}
 """
 
@@ -57,7 +57,7 @@ class Project:
         self.data.parent.mkdir()
         self.data.write_text("sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n")
         self.stored = root / "stored"
-        self.write_recipe({"p": ("Hello", "theme_gray")})
+        self.write_recipe({"p": ("Hello", "plotnine_theme_gray")})
 
     def write_recipe(self, plots: dict, layer: str = "geom_bar") -> None:
         body = "".join(PLOT.format(name=n, title=t, theme=th) for n, (t, th) in plots.items()).replace("geom_bar", layer)
@@ -80,10 +80,8 @@ data_schemas:
 joins:
   C:
     ui_label: C
-    ingredients:
-      - dataset_id: T
+    from: [T]
     tier1: {{steps: []}}
-    tier2: {{steps: []}}
 analysis_groups:
   g:
     ui_label: G
@@ -122,7 +120,7 @@ def test_an_unchanged_recipe_passes_and_is_recorded_by_recipe_group_plot(project
 
 def test_a_changed_figure_title_is_detected(project, capsys):
     project.write()
-    project.write_recipe({"p": ("Another title", "theme_gray")})
+    project.write_recipe({"p": ("Another title", "plotnine_theme_gray")})
     assert project.check() == 1
     out = capsys.readouterr().out
     assert "different" in out and "tiny::g::p" in out and "pixels differ" in out
@@ -131,16 +129,16 @@ def test_a_changed_figure_title_is_detected(project, capsys):
 
 def test_a_changed_theme_is_detected(project, capsys):
     project.write()
-    project.write_recipe({"p": ("Hello", "theme_bw")})
+    project.write_recipe({"p": ("Hello", "plotnine_theme_bw")})
     assert project.check() == 1
     assert "different" in capsys.readouterr().out
 
 
 def test_a_plot_missing_from_the_new_run_is_reported(project, capsys):
-    project.write_recipe({"p": ("Hello", "theme_gray"), "q": ("Second", "theme_gray")})
+    project.write_recipe({"p": ("Hello", "plotnine_theme_gray"), "q": ("Second", "plotnine_theme_gray")})
     project.write()
     assert {p["plot"] for p in project.manifest()["plots"]} == {"p", "q"}
-    project.write_recipe({"p": ("Hello", "theme_gray")})
+    project.write_recipe({"p": ("Hello", "plotnine_theme_gray")})
     assert project.check() == 1
     out = capsys.readouterr().out
     assert "missing" in out and "tiny::g::q" in out
@@ -148,14 +146,14 @@ def test_a_plot_missing_from_the_new_run_is_reported(project, capsys):
 
 def test_a_new_plot_is_reported(project, capsys):
     project.write()
-    project.write_recipe({"p": ("Hello", "theme_gray"), "q": ("Second", "theme_gray")})
+    project.write_recipe({"p": ("Hello", "plotnine_theme_gray"), "q": ("Second", "plotnine_theme_gray")})
     assert project.check() == 1
     assert "new" in capsys.readouterr().out
 
 
 def test_a_recipe_that_no_longer_loads_makes_the_check_fail(project, capsys):
     project.write()
-    project.write_recipe({"p": ("Hello", "theme_gray")}, layer="geom_not_registered")
+    project.write_recipe({"p": ("Hello", "plotnine_theme_gray")}, layer="geom_not_registered")
     assert project.check() == 1
     out = capsys.readouterr().out
     assert "error-changed" in out and "tiny::g::p" in out

@@ -5,7 +5,7 @@ wrangling:
   tier1: []
 output_fields: []
 theme:
-  name: theme_minimal
+  name: modif_theme_minimal
   params:
     base_size: 11
     base_family: sans

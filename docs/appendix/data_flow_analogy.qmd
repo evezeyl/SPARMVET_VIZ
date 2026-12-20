@@ -17,11 +17,11 @@ Imagine the lifecycle of your data as a growing tree.
 *   **Visibility**: This is the "Truth." It is the tidy data that could be used for any analysis.
 *   **In YAML**: All these foundational steps live under the `tier1` key.
 
-### Tier 2: The Branches (Plot-Specific Views)
+### Tier 2: The Branches (Named Views)
 *   **The Goal**: From the sturdy trunk, we grow specific "branches" for different visualizations. 
 *   **Actions**: Reshaping from wide to long, summarizing/averaging data, or filtering to focus on specific bacterial species.
 *   **Visibility**: Each branch is optimized for a specific plot type. A heatmap needs a different data shape than a bar chart.
-*   **In YAML**: These specific reshaping steps live under the `tier2` key.
+*   **In YAML**: These specific reshaping steps live in a named place under the `tier2` key of the table. A plot names the place it reads with `from:`.
 
 ---
 
@@ -31,6 +31,7 @@ Think of the `DataWrangler` as a professional chef preparing a complex meal.
 
 ### Tier 1: Preparation (Mise en Place)
 Before any cooking starts, the chef must prepare the ingredients:
+
 *   Wash the vegetables (**Drop Nulls**)
 *   Peel and chop them into standard sizes (**Rename/Sanitize**)
 *   Put matched ingredients together on the same tray (**Join**)
@@ -38,6 +39,7 @@ Before any cooking starts, the chef must prepare the ingredients:
 
 ### Tier 2: Cooking for the Order (The Branch)
 Now an order comes in for a specific dish (a Plot):
+
 *   For the **AMR Heatmap**: The chef takes the chopped veggies and grills them together (**Summarize/Pivoting**).
 *   For the **QC Bar Chart**: The chef takes the same veggies but puts them in a blender (**Reshaping/Filtering**).
 *   **Result**: The specific "dish" ready to be served to the `VizFactory` (The Artist).
@@ -52,12 +54,24 @@ Individual data contracts (`.yaml`) are structured to reflect these stages:
 tier1:
   steps:
     - action: polars_rename   # Foundational
+      mapping: {old_name: new_name}
     # joins have their own tier1 (polars_join, ...), written the same way
 tier2:
-  steps:
-    - action: polars_group_by # Specific to this visual
-    - action: polars_pivot    # Specific to this visual
+  counts_per_species:         # a named place: its id
+    ui_label: "Counts per species"
+    from: my_table            # the table it sits in
+    steps:
+      - action: polars_group_by # Specific to this visual
+        by: [species, source]
+        maintain_order: true
+        named_aggs:
+          n: "pl.len()"
+      - action: polars_pivot    # Specific to this visual
+        'on': [source]
+        index: [species]
+        values: [n]
+        aggregate_function: first
 ```
 
 > [!TIP]
-> **The Identity Logic**: If you don't need any special cooking (Tier 2), the chef simply serves the prepared ingredients exactly as they are. In your data analysis recipe, `tier2` is optional—if omitted, SPARMVET effectively treats the Trunk as the Branch.
+> **The Identity Logic**: If you don't need any special cooking (Tier 2), the chef simply serves the prepared ingredients exactly as they are. In your data analysis recipe, `tier2` is optional—if omitted, a plot reads the table itself (the Trunk) with `from:`.

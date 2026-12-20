@@ -34,7 +34,7 @@ from utils import engines
 from utils.engines import DataEngineEntry, PlotEngineEntry
 from utils.errors import DataAnalysisRecipeError, IngestionError, VisualizationError
 from utils.recipe_check import check_recipe
-from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
+from utils.recipe_factory import minimal_join, minimal_named_place, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
 WORDS = "no library for this engine in this app"
@@ -91,7 +91,7 @@ def test_the_gate_needs_the_engine_coverage_and_a_recipe_checked_without_it_is_n
 def recipe(**changes):
     raw = minimal_recipe("r", schemas={"A": minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id",
                                                          tier1=[{"action": "polars_head", "n": 5}], label='a')},
-                         plots={"p": minimal_plot("A", {"x": "v"}, [{"name": "geom_point"}])})
+                         plots={"p": minimal_plot("A", {"x": "v"}, [{"name": "plotnine_geom_point"}])})
     for key, value in changes.items():
         raw[key] = value
     return raw
@@ -136,7 +136,7 @@ def test_an_engine_name_the_app_has_no_library_for_is_refused_with_the_decided_w
 def test_an_engine_written_on_one_tier_only_is_refused_there_and_not_on_the_other_tier():
     raw = recipe()
     raw["data_schemas"]["A"]["tier1"]["data_engine"] = "python-pandas"
-    raw["data_schemas"]["A"]["tier2"] = {"steps": []}
+    raw["data_schemas"]["A"]["tier2"] = {"a_t2": minimal_named_place("T2", "A", [{"action": "polars_head", "n": 3}], "A t2")}
     problems = found(raw, "T06")
     assert [p.path for p in problems] == ["data_schemas.A.tier1.data_engine"]
 
@@ -149,12 +149,13 @@ def test_a_plot_with_its_own_unknown_engine_is_refused_at_the_plot():
     assert WORDS in problems[0].message and "python-plotnine" in problems[0].message
 
 
-def test_tier_3_of_a_plot_refuses_an_engine_the_app_has_no_library_for():
-    # PROVISIONAL (not decided): the rule for a tier 3 engine that the app HAS a library for but the audit cannot write
+def test_a_named_t3_refuses_an_engine_the_app_has_no_library_for():
+    # PROVISIONAL (not decided): the rule for a named T3 engine that the app HAS a library for but the audit cannot write
     # (the audit writes Polars steps) is not stated in the ledger; with one data engine the case cannot occur, and nothing is built for it.
     raw = recipe()
-    raw["analysis_groups"]["main"]["plots"]["p"]["tier3"] = {"data_engine": "python-pandas", "steps": []}
-    assert [p.path for p in found(raw, "T06")] == ["analysis_groups.main.plots.p.tier3.data_engine"]
+    raw["data_schemas"]["A"]["tier2"] = {"a_t2": minimal_named_place("T2", "A", [{"action": "polars_head", "n": 3}], "A t2")}
+    raw["data_schemas"]["A"]["tier3"] = {"a_t3": {**minimal_named_place("T3", "a_t2", [{"action": "polars_head", "n": 2}], "A t3"), "data_engine": "python-pandas"}}
+    assert [p.path for p in found(raw, "T06")] == ["data_schemas.A.tier3.a_t3.data_engine"]
 
 
 def test_a_recipe_with_no_engine_line_is_refused_for_both_and_given_no_default():
@@ -204,7 +205,8 @@ class World:
             (self.data / f"{name}.tsv").write_text("sample_id\tv\ns1\t1\ns2\t2\ns3\t3\n")
         head1 = [{"action": "polars_head", "n": 2}]
         schemas = {name: minimal_schema({"sample_id": "String", "v": "Int64"}, entity_key="sample_id",
-                                       tier1=head1, tier2=head1, label=Path(str(self.data / f"{name}.tsv")).stem) for name in ("A", "B")}
+                                       tier1=head1, tier2={f"{name}_t2": minimal_named_place("T2", name, head1, f"{name} t2")},
+                                       label=Path(str(self.data / f"{name}.tsv")).stem) for name in ("A", "B")}
         raw = minimal_recipe("w", schemas=schemas, joins={"AB": minimal_join(["A", "B"], [])},
                              plots={"pa": minimal_plot("A", {"x": "v"}), "pb": minimal_plot("B", {"x": "v"})})
         for key in drop:
@@ -222,7 +224,7 @@ class World:
 
     def tier2(self, name):
         self.orchestrator.materialize_tier1("w", name, self.anchors / f"{name}.parquet")
-        return self.orchestrator.materialize_tier2("w", name, self.anchors / f"{name}.parquet").collect()
+        return self.orchestrator.materialize_tier2("w", f"{name}_t2", self.anchors / f"{name}.parquet").collect()
 
 
 def test_without_any_override_every_tier_is_run_by_the_engine_of_the_recipe(tmp_path):
@@ -242,7 +244,7 @@ def test_the_engine_written_on_a_tier_selects_the_code_of_that_tier_only(tmp_pat
 def test_the_tier_2_engine_is_its_own_and_a_tier_1_engine_does_not_reach_it(tmp_path, stand_in):
     def edit(raw):
         raw["data_schemas"]["A"]["tier1"]["data_engine"] = "python-standin"
-        raw["data_schemas"]["B"]["tier2"]["data_engine"] = "python-standin"
+        raw["data_schemas"]["B"]["tier2"]["B_t2"]["data_engine"] = "python-standin"
     world = World(tmp_path, edit)
     a2, b2 = world.tier2("A"), world.tier2("B")
     # A: tier 1 was run by the stand-in, which wrote the marker; tier 2 (the recipe's engine) kept the column and ran its head
@@ -297,12 +299,12 @@ def test_a_table_whose_tier_names_an_engine_the_app_has_no_library_for_is_not_bu
 
 def test_a_tier_2_that_names_an_engine_the_app_has_no_library_for_is_refused_also_when_it_has_no_steps(tmp_path):
     def edit(raw):
-        raw["data_schemas"]["A"]["tier2"] = {"data_engine": "python-pandas", "steps": []}
+        raw["data_schemas"]["A"]["tier2"]["A_t2"].update(data_engine="python-pandas", steps=[])
     world = World(tmp_path, edit)
     world.orchestrator.materialize_tier1("w", "A", world.anchors / "A.parquet")
     with pytest.raises(DataAnalysisRecipeError) as caught:
-        world.orchestrator.materialize_tier2("w", "A", world.anchors / "A.parquet")
-    assert "tier2 of 'A'" in str(caught.value) and WORDS in str(caught.value)
+        world.orchestrator.materialize_tier2("w", "A_t2", world.anchors / "A.parquet")
+    assert "A_t2" in str(caught.value) and WORDS in str(caught.value)
 
 
 def test_a_recipe_that_writes_no_data_engine_is_refused_when_a_tier_is_built_and_gets_no_default(tmp_path):
@@ -353,7 +355,7 @@ TABLE = pl.DataFrame({"x": ["a", "b", "a"]})
 
 
 def plot_recipe(**plots):
-    base = {"target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar"}], "ui_label": "P"}
+    base = {"from": "A", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}], "ui_label": "P"}
     return {"plot_engine": "python-plotnine", "plot_defaults": {}, "plots": {pid: {**base, **own} for pid, own in plots.items()}}
 
 

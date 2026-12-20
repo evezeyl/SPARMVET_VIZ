@@ -61,7 +61,7 @@ def write_session_part(zf: zipfile.ZipFile, folder: Path, session_id: str, *, id
 
 
 def _steps_of_save(save: Mapping[str, Any]) -> str:
-    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {})
+    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("plot_overrides") or {})
 
 
 def steps_check(session_manager, session_id: str, view_steps: list, view_overrides: Mapping[str, Any] | None) -> tuple[str, str]:
@@ -101,6 +101,7 @@ def build_temporary_session(scratch: Path, orchestrator, recipe_id: str, steps: 
     from pathlib import Path as _P
     from app.modules import recipe_copy
     from app.modules.session_data import session_intake
+    from app.modules.session_register import portable_path
     from app.modules.session_manager import SessionManager, data_source_of, files_now, normalise_audit_steps
 
     manager = SessionManager(_P(scratch))
@@ -111,7 +112,7 @@ def build_temporary_session(scratch: Path, orchestrator, recipe_id: str, steps: 
     intake = session_intake(orchestrator.session_files(recipe_id))
     for table, entry in files.items():      # a table read at its usual place has no intake entry: the copy is taken from the file read now
         if table not in intake:
-            intake[table] = {"sha256": entry["sha256"], "original_name": _P(entry["path"]).name, "source": source, "original_path": entry["path"], "path": entry["path"]}
+            intake[table] = {"sha256": entry["sha256"], "original_name": _P(entry["path"]).name, "source": source, "original_path": portable_path(entry["path"]), "path": entry["path"]}
     run = orchestrator.recipe_run(recipe_id)
     copy = run if run is not None else recipe_copy.import_template(_P(orchestrator.recipe_file(recipe_id)), recipe_id)
     register = manager.ensure_register(recipe_id, files, copy=copy, source=source, intake=intake)

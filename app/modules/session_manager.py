@@ -73,7 +73,7 @@ class AuditStep(TypedDict, total=False):
     active: bool                # legacy soft-delete flag — Phase 22-I switched to hard delete
     primary_key_warning: bool   # True when authoring touched a join key (ADR-049, §12g.5)
     gallery_source: dict        # optional: {gallery_id, gallery_yaml_hash}
-    place: str                  # where the step is written: `T1:<table>`, `T2:<table>` or `T3:<plot>` (the three tiers are one mechanism): it IS the scope of the step
+    place: str                  # where the step is written: `T1:<table>`, `T2:<named T2>` or `T3:<named T3>` (the three tiers are one mechanism): it IS the scope of the step
     started_from: str           # the plot sub-tab the user was on when sending the step
 
 
@@ -89,7 +89,7 @@ def make_audit_step(
 ) -> AuditStep:
     """Create a new AuditStep.
 
-    An audit step carries `place` (`T1:<table>`, `T2:<table>` or `T3:<plot>`: where it is written, HOME audit) and `started_from` (the plot sub-tab the
+    An audit step carries `place` (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`: where it is written, HOME audit) and `started_from` (the plot sub-tab the
     user sent it from); the place is the scope of the step (FLOW-3, D-0665: there is no `plot_scope` field any more).
 
     Parameters
@@ -150,29 +150,70 @@ def extract_primary_keys(data_analysis_recipe_raw_config: dict) -> list[str]:
 
 
 def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tuple[list[dict], list[dict]]:
-    """Separate the stored `drop_column` steps that the rule of a key drop refuses AT THEIR PLACE from the rest of the stored audit steps.
+    """Separate the stored `drop_column` steps that the rule of a key drop, or the rule of a later use (a later step or a plot reads the column, D-0782 b), refuses AT THEIR PLACE from the rest of the stored audit steps.
 
     WHY: the audit refuses to drop a column that a join step later reads as a key, by place (D-0358, which modulates D-0297; `utils.key_drop`), but a session saved
     before that rule, or written by hand, can hold such a step, and Restore puts stored steps straight into the view. Every stored step carries its `place`
-    (`T1:<table>`, `T2:<table>` or `T3:<plot>`) and is judged THERE: a key that a join reads later is refused and not restored; at the tier 3 of a plot nothing is built from it, so the
+    (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`) and is judged THERE: a key that a join reads later is refused and not restored; at the tier 3 of a plot nothing is built from it, so the
     rule finds nothing to refuse and the step is kept (the question is still asked). Returns `(kept, refused)`: `kept` is a copy of
     `steps` without the refused steps (every other step, in its order); `refused` lists them, one entry per step copy
     as `{"place", "id", "column", "reason", "problem"}` (`reason` is what the user wrote, `problem` the sentence of the rule). Without a recipe nothing is judged. The
     argument is not changed. `plans`: the engine's plan book of the open recipe (`app/modules/plan_composer.py`); without it the rule reads only the names the recipe declares and
     a drop it cannot follow is refused too, with the sentence "The app cannot YET follow ..." (D-0460, `utils.key_drop`); a key that a join reads behind a step it cannot read is named as a key only when the plan is there.
     """
-    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) else None
+    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
-        problem = gate.problem(place, [column]) if gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str) else None
+        is_drop = gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str)
+        if is_drop and node.get("for_plot"):
+            # "only this plot": Try judges it at the place the audit writes it at (made for that plot), not at the stored place; the copy does the same, so ITS verdict is the only one
+            # asked (the key rule at the stored place would be stricter than Try and lose a step the user could write)
+            problem = _copy_refusal(node, recipe_raw, plans, whole=True)
+        else:
+            problem = gate.problem(place, [column]) if is_drop else None
+            if is_drop and not problem:
+                problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem})
+            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
+    for item in refused:
+        if item["for_plot"] and not any(n.get("for_plot") == item["for_plot"] for n in kept):      # another kept step for the same plot still makes the place: its steps work      # another kept step for the same plot still makes the place: its steps work
+            item["dependents"] = _written_at_the_place_of(item["for_plot"], kept)
     return kept, refused
+
+
+def _written_at_the_place_of(plot: str, kept: list[dict]) -> list[dict]:
+    """The kept steps written at the place the audit makes for the steps of ONE plot (`audit_for_<plot>`, D-1514): they need the step "this plot only" that makes it, so when that step is not
+    restored they cannot be applied. One entry per step as `{"id", "place", "words", "reason"}`; `words` is the step as a sentence part (what it does, on which column)."""
+    from utils.audit_place_id import audit_place_id, is_place_id_of_plot
+    found = []
+    for node in kept:
+        name = ((node.get("place") or "").partition(":")[2]) if isinstance(node, dict) else ""
+        if name and is_place_id_of_plot(name, plot, {audit_place_id(plot)}):
+            column = (node.get("params") or {}).get("column", "?")
+            kind = {"filter_row": "a row filter on", "exclusion_row": "a row exclusion on", "drop_column": "dropping the column"}.get(node.get("node_type"), "a step on")
+            found.append({"id": node.get("id", ""), "place": node.get("place") or "", "words": f"{kind} {column}", "reason": node.get("reason", "")})
+    return found
+
+
+def _copy_refusal(node: dict, recipe_raw: dict, plans: Any, whole: bool = False) -> str | None:
+    """The sentence of the later-use rule (D-0782 b) for one stored drop, or None. It is asked of the SAME function that writes a step into the audit copy (`audit_places.audit_copy_for`:
+    `add_step`, or `add_step_for_plot` for a step "only for this plot"), so there is no second copy of the rule and a step the copy would refuse is the one told here.
+    PROVISIONAL (the coordinator's choice until Eve answers): a stored drop that the rule refuses is split off like a key drop."""
+    from app.modules.audit_places import audit_copy_for
+    from utils.audit_copy import AuditCopyError
+    try:
+        audit_copy_for(recipe_raw, [node], plans)
+    except AuditCopyError as error:
+        cause = error.__cause__
+        return str(cause) if cause is not None and (whole or "Cannot drop" in str(cause)) else None
+    except Exception:
+        return None      # any other defect of a stored step is the business of the run, as before
+    return None
 
 
 def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
@@ -193,7 +234,14 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
         why = f", your reason was: \"{entry['reason']}\"" if entry["reason"] else ""
         parts.append(f"dropping the column {entry['column']} (written at {', '.join(entry['places'])}{why}): {entry['problem']}")
     n = len(by_decision)
-    what = f"{n} step(s) of the saved session were not restored: {' '.join(parts)} The other {restored_ids} step(s) were restored"
+    waiting: dict[tuple, dict] = {}      # the steps that need a step not restored: kept (card and bin), but they cannot be applied
+    for item in refused:
+        for dependent in item.get("dependents") or []:
+            waiting.setdefault((dependent["id"], dependent["place"]), dependent)
+    if waiting:
+        names = "; ".join(f"{d['words']} (your reason was: \"{d['reason']}\")" if d["reason"] else d["words"] for d in waiting.values())
+        parts.append(f"{len(waiting)} step(s) written at the place that step made need it and cannot be applied until you remove them with the bin: {names}.")
+    what = f"{n} step(s) of the saved session were not restored: {' '.join(parts)} The other {max(restored_ids - len({d['id'] for d in waiting.values()}), 0)} step(s) were restored"
     return notice(what, "use a row filter or row exclusion instead; the saved file is not changed")
 
 
@@ -300,7 +348,7 @@ def steps_hash_of_save(save: dict | None) -> str:
     """THE checksum of the audit steps of a save (D-1330, D-1325): `utils.table_keys.audit_steps_hash` of the steps and the Reshuffle seed pins as the save stores them; the checksum of no
     steps when there is no save. The duplicate rule of the import and the session list ask it, and no other place spells the rule."""
     save = save or {}
-    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {})
+    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("plot_overrides") or {})
 
 
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
@@ -312,7 +360,7 @@ def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> 
     from utils.error_notice import notice
     name = register.get("label") or register.get("session_id") or "this session"
     stored = save.get("audit_steps_sha256") or ""
-    if stored and audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {}) == stored:
+    if stored and audit_steps_hash(save.get("audit_pipeline") or [], save.get("plot_overrides") or {}) == stored:
         return None
     when = str(save.get("saved_at") or "")[:16].replace("T", " ") or "an unknown time"
     what = ("does not record a checksum of its audit steps" if not stored
@@ -731,7 +779,7 @@ class SessionManager:
         self,
         session_id: str,
         audit_steps: list[dict] | None = None,
-        t3_plot_overrides: dict | None = None,
+        plot_overrides: dict | None = None,
         notification_log: list | None = None,
         *,
         recipe_sha256: str = "",
@@ -758,7 +806,7 @@ class SessionManager:
         steps = normalise_audit_steps(audit_steps or [])
         refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
         ts = now_timestamp()
-        _overrides = t3_plot_overrides or {}
+        _overrides = plot_overrides or {}
         audit = sr.current_audit(register)
         audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
         rel = f"{sr.AUDITS_DIR}/{audit_id}/audit_{ts}.json"
@@ -776,7 +824,7 @@ class SessionManager:
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,
             "audit_pipeline": steps,
-            "t3_plot_overrides": _overrides,
+            "plot_overrides": _overrides,
             "notification_log": notification_log or [],
             # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d, D-1330): a fingerprint of this save's own audit content, by the one function `utils.table_keys.audit_steps_hash`
             # that export and restore call too, so a save, an export and a restore of the same session agree.
@@ -858,7 +906,7 @@ class SessionManager:
                 "versions": data.get("versions"),      # W1: the software the save was made with (None in a save made before W1)
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
-                "t3_plot_overrides": data.get("t3_plot_overrides", {}),
+                "plot_overrides": data.get("plot_overrides", {}),
                 "notification_log": data.get("notification_log") or [],
                 # "" means "nothing to check", not a mismatch (see the self-consistency check in session_handlers.py::_restore_session).
                 "audit_steps_sha256": data.get("audit_steps_sha256", ""),

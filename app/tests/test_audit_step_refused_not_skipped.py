@@ -27,24 +27,24 @@ import yaml
 from app.tests.register_seed import write_raw_save
 from app.modules.session_manager import SESSION_FORMAT_VERSION, LegacySessionError, SessionManager
 from app.modules.audit_places import audit_copy_for, place_nodes
-from app.tests.test_audit_places import small
+from app.tests.from_s5_recipes import raw as small
 from utils.t3_translator import UntranslatableNode
 from utils.audit_copy import AuditCopyError, all_audit_steps
 
 REMOVED = "developer_" + "raw_yaml"
 FRAME = pl.LazyFrame({"x": [1, 2, 3, 4], "y": ["a", "b", "c", "d"]})
 
-GOOD_FILTER = {"id": "f1", "node_type": "filter_row", "params": {"column": "id", "op": "ge", "value": 2}, "reason": "keep high", "place": "T3:P"}
+GOOD_FILTER = {"id": "f1", "node_type": "filter_row", "params": {"column": "id", "op": "ge", "value": 2}, "reason": "keep high", "place": "T3:t3a"}
 BAD_STEPS = {
-    "an unknown type": {"id": "u", "node_type": "mystery_step", "params": {"column": "x"}, "reason": "r", "place": "T3:P"},
-    "a name like the removed one": {"id": "s", "node_type": REMOVED + "2", "params": {}, "reason": "r", "place": "T3:P"},
-    "a filter without a column": {"id": "n", "node_type": "filter_row", "params": {"op": "ge", "value": 2}, "reason": "r", "place": "T3:P"},
-    "a filter without an operator": {"id": "o", "node_type": "filter_row", "params": {"column": "x", "value": 2}, "reason": "r", "place": "T3:P"},
-    "a filter without a value": {"id": "v", "node_type": "filter_row", "params": {"column": "x", "op": "ge"}, "reason": "r", "place": "T3:P"},
-    "an exclusion without a value": {"id": "e", "node_type": "exclusion_row", "params": {"column": "x", "op": "not_in"}, "reason": "r", "place": "T3:P"},
-    "a drop without a column": {"id": "d", "node_type": "drop_column", "params": {}, "reason": "r", "place": "T3:P"},
-    "a removed colour step": {"id": "c", "node_type": "aesthetic_override", "params": {"alpha": 0.5}, "reason": "r", "place": "T3:P"},
-    "a step without a type": {"id": "t", "params": {"column": "x"}, "reason": "r", "place": "T3:P"},
+    "an unknown type": {"id": "u", "node_type": "mystery_step", "params": {"column": "x"}, "reason": "r", "place": "T3:t3a"},
+    "a name like the removed one": {"id": "s", "node_type": REMOVED + "2", "params": {}, "reason": "r", "place": "T3:t3a"},
+    "a filter without a column": {"id": "n", "node_type": "filter_row", "params": {"op": "ge", "value": 2}, "reason": "r", "place": "T3:t3a"},
+    "a filter without an operator": {"id": "o", "node_type": "filter_row", "params": {"column": "x", "value": 2}, "reason": "r", "place": "T3:t3a"},
+    "a filter without a value": {"id": "v", "node_type": "filter_row", "params": {"column": "x", "op": "ge"}, "reason": "r", "place": "T3:t3a"},
+    "an exclusion without a value": {"id": "e", "node_type": "exclusion_row", "params": {"column": "x", "op": "not_in"}, "reason": "r", "place": "T3:t3a"},
+    "a drop without a column": {"id": "d", "node_type": "drop_column", "params": {}, "reason": "r", "place": "T3:t3a"},
+    "a removed colour step": {"id": "c", "node_type": "aesthetic_override", "params": {"alpha": 0.5}, "reason": "r", "place": "T3:t3a"},
+    "a step without a type": {"id": "t", "params": {"column": "x"}, "reason": "r", "place": "T3:t3a"},
 }
 
 
@@ -56,7 +56,7 @@ def test_the_audit_list_refuses_a_step_it_cannot_apply(name):
         audit_copy_for(small(), [GOOD_FILTER, BAD_STEPS[name]])
     text = str(caught.value)
     if isinstance(caught.value, AuditCopyError):
-        assert "The audit step 2" in text and "at Plot P (tier 3)" in text and "is refused" in text, text
+        assert "The audit step 2" in text and "at Place t3a (tier 3)" in text and "is refused" in text, text
         assert "Fix:" in text and "new session" in text, "the user is told what to do in the app"
     else:
         assert "not translatable" in text, text
@@ -72,7 +72,7 @@ def test_the_message_says_what_is_missing():
 
 
 def test_a_value_of_zero_or_false_is_a_value():
-    step = {"id": "z", "node_type": "filter_row", "params": {"column": "id", "op": "ge", "value": 0}, "reason": "r", "place": "T3:P"}
+    step = {"id": "z", "node_type": "filter_row", "params": {"column": "id", "op": "ge", "value": 0}, "reason": "r", "place": "T3:t3a"}
     (written,) = all_audit_steps(audit_copy_for(small(), [step]).recipe)
     assert written.step["value"] == 0
 

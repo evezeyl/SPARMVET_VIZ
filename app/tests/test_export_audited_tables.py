@@ -1,21 +1,22 @@
-"""The audited table files of an export made in Audit mode (owner, 2026-11-24; PROVISIONAL form) and the audit steps of the three tiers in one export.
+"""The audited table files of an export, one pair per place (D-1516, D-1612, D-1614, D-1622) and the audit steps of the three tiers in one export.
 
-The real download generator is run headless (as `test_export_download_path.py` runs it) on the recipe of `test_export_unread_tables.Wide`: the sources T (read by the join C,
-plotted by `p`), U (read by nothing), V (read by the join D) and D (a join no plot reads). The audit steps are nodes written at a place, handed to the export the way HOME hands
-them (`audit_export_harness.audit_kwargs`: the same `PlaceAudit`).
+The real download generator is run headless (as `test_export_download_path.py` runs it) on the staged recipe of `plot_table_world.Tier3World`: the source T, the join C that reads it,
+its named T2 `c_t2` (one step of its own), the named T3 `p_steps_t3` (two steps of its own) read by the plot `p_steps`, and the plot `p_plain`, which reads `c_t2`. The audit steps are
+nodes written at a place, handed to the export the way HOME hands them (`audit_export_harness.audit_kwargs`: the same `PlaceAudit`).
 
 What is proved:
-- an export made in Audit mode writes, for every table an audit step changes (the table of the place and every table built from it), the audited table at each tier beside the
-  original: `T1_data_audited.tsv` beside `T1_data.tsv`, `T2_data_audited.tsv`; the original file is the file of an export with no audit step, byte for byte;
-- a table beside the place has no audited file (U, V and D for a step at T1 of T); a step at the tier 3 of a plot changes no table, so no audited table file;
+- an audit step at a place gives, for every place it changes (the place and every place built from it), the audited file beside the original: `T1_audited.tsv` beside `T1.tsv`,
+  `T2_<id>_audited.tsv`, `T3_<id>_audited.tsv`; the original file is the file of an export with no audit step, byte for byte;
+- a place beside the one the step is written at has no audited file; a step at the named T3 of one plot changes no place before it;
+- a step for ONE plot makes a place of its own (a new named T3 when the place before is shared, the node "steps for this plot" `PS_<id>` when a named T3 is shared by two plots) and the
+  export writes its audited file; the plot beside it is unchanged, and nothing of the step is left out of the bundle (D-1612, D-1614);
 - the audited file equals the audited table the audit copy gives (the table HOME's plot reads): same rows, same columns;
-- an export made in Exploration mode keeps today's table files: the originals only, whatever audit steps exist; the plots and the T3 file of the plot are audited in both modes;
-- README.txt and report.qmd say, in one sentence per table, which file is which and which steps made the difference; and say it when no audited file exists and why;
-- the steps of the three tiers together (T1 of T, T2 of C, T3 of p): the exported T3 file of the plot equals the table HOME reads in Audit mode, and the steps are listed in
-  audit_steps.yaml with their places.
+- the audited files do not depend on a mode (D-1622): the export has no mode, and `test_export_unchanged_by_the_view.py` holds the same work exported from the three views;
+- README.txt and report.qmd say which file is which and which steps made the difference;
+- the steps of the three tiers together are listed in audit_steps.yaml with their places, and no audit recipe is written (D-1311).
 
-Mutation index (each seen failing): MUTATION A1 `_write_audited` writes nothing (the audited files are missing); MUTATION A2 `in_audit` is ignored (an export made in Exploration mode writes them);
-MUTATION A3 `AuditRun.audited_frames` lists every table (a table beside the place gets an audited file).
+Mutation index (each seen failing): MUTATION A1 `_write_audited` writes nothing (the audited files are missing); MUTATION A3 `AuditRun.audited_place_frames` lists every place (a place beside the
+step gets an audited file); MUTATION A4 `audited_nodes` uses a kind list without `PS` (the one-plot node has no file).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_audited_tables.py -q
 """
@@ -24,14 +25,23 @@ import zipfile
 
 import polars as pl
 import pytest
-from app.tests.listed_data import copy_listing
 
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
+from app.tests.plot_table_world import KEEP_FROM_2, Tier3World
 from app.tests.test_export_download_path import _download_function, _run
-from app.tests.test_export_unread_tables import Wide
+
+OTHER_PLOT = """      p_other:
+        ui_label: Beside
+        description: A second plot on the named T3 of p_steps, so that the named T3 is shared.
+        from: p_steps_t3
+        mapping: {x: sample_id}
+        layers:
+          - name: plotnine_geom_bar
+            params: {}
+"""
 
 
 @pytest.fixture(autouse=True)
@@ -41,17 +51,31 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def step(place, column="group", op="eq", value="A", reason="keep group A"):
-    return make_audit_step("filter_row", {"column": column, "op": op, "value": value, "dtype": "Categorical", "na": "remove"}, reason=reason,
-                           place=place, started_from="subtab_p")
+def step(place, column="score", op="ge", value=3, reason="keep the higher scores", for_plot=None):
+    node = make_audit_step("filter_row", {"column": column, "op": op, "value": value, "dtype": "Int64", "na": "remove"}, reason=reason, place=place, started_from="subtab_p_plain")
+    if for_plot:
+        node["for_plot"] = for_plot
+    return node
 
 
-def export(root, monkeypatch, nodes, in_audit):
+def world_of(root, shared_t3=False):
+    world = Tier3World(root, tier2=(KEEP_FROM_2,))
+    if shared_t3:
+        recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+        recipe.write_text(recipe.read_text() + OTHER_PLOT)
+        clear_data_analysis_recipe_cache()
+    return world
+
+
+def export(root, monkeypatch, nodes, shared_t3=False, refused=False):
     """The bundle of one export of a fresh world: `{name without the folder of the export: bytes}` and the world."""
-    world = Wide(root)
+    world = world_of(root, shared_t3)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes, in_audit=in_audit)))
+    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))
     archive = zipfile.ZipFile(io.BytesIO(yielded[0]))
+    if refused:
+        assert "EXPORT_NOT_CREATED.txt" in archive.namelist(), archive.namelist()
+        return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, world
     assert "EXPORT_NOT_CREATED.txt" not in archive.namelist(), archive.namelist()
     return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, world
 
@@ -64,115 +88,226 @@ def audited_names(members):
     return sorted(n for n in members if n.endswith("_audited.tsv"))
 
 
-def test_in_audit_mode_a_table_an_audit_step_changes_has_its_audited_file_beside_its_original(tmp_path, monkeypatch):
-    plain, _ = export(tmp_path / "plain", monkeypatch, [], in_audit=True)
-    members, world = export(tmp_path / "audit", monkeypatch, [step("T1:T")], in_audit=True)
+def home_table(world, nodes, plot):
+    audit = PlaceAudit(world.orch, world.root / "user" / "anchors", world.root / "user" / "audit_anchors")
+    lazy = audit.plot_lazy("tiny", plot, nodes)
+    return None if lazy is None else lazy.collect()      # None: no audit step reaches the plot, it is drawn from the original
+
+
+def test_a_step_at_a_table_gives_the_audited_file_of_every_place_it_changes_beside_its_original(tmp_path, monkeypatch):
+    plain, _ = export(tmp_path / "plain", monkeypatch, [])
+    members, _ = export(tmp_path / "audit", monkeypatch, [step("T1:T", op="ne", value=4, reason="s4 failed")])
     assert audited_names(plain) == [], "no step, no audited file"
-    assert audited_names(members) == ["C/T1_data_audited.tsv", "T/T1_data_audited.tsv"], "the table of the place and the table built from it"
-    for table in ("T", "C"):
-        original, audited = tsv(members, f"{table}/T1_data.tsv"), tsv(members, f"{table}/T1_data_audited.tsv")
-        assert original.height > audited.height > 0, table
-        assert set(audited["group"]) == {"A"} and set(original["group"]) > {"A"}
+    assert audited_names(members) == ["C/T1_audited.tsv", "C/T2_c_t2_audited.tsv", "C/T3_p_steps_t3_audited.tsv", "T/T1_audited.tsv"], "the place and every place built from it"
+    for name in ("T/T1", "C/T1", "C/T2_c_t2", "C/T3_p_steps_t3"):
+        original, audited = tsv(members, f"{name}.tsv"), tsv(members, f"{name}_audited.tsv")
+        assert original.height > audited.height > 0, name
+        assert "s4" in original["sample_id"].to_list() and "s4" not in audited["sample_id"].to_list()
         assert audited.columns == original.columns
-        assert members[f"{table}/T1_data.tsv"] == plain[f"{table}/T1_data.tsv"], "the original file is what an export with no audit step writes"
+        assert members[f"{name}.tsv"] == plain[f"{name}.tsv"], "the original file is what an export with no audit step writes"
 
 
-def test_a_table_beside_the_place_has_no_audited_file(tmp_path, monkeypatch):
-    members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)
-    for beside in ("U", "V", "D"):
-        assert f"{beside}/T1_data.tsv" in members and f"{beside}/T1_data_audited.tsv" not in members, beside
+def test_a_step_at_a_named_t2_changes_that_place_and_what_is_built_from_it_and_not_the_tier_1(tmp_path, monkeypatch):
+    members, _ = export(tmp_path, monkeypatch, [step("T2:c_t2", value=4)])
+    assert audited_names(members) == ["C/T2_c_t2_audited.tsv", "C/T3_p_steps_t3_audited.tsv"], "tier 1 of C is the original's: no audited tier 1"
+    assert "C/T1_audited.tsv" not in members["README.txt"].decode()
+
+
+def test_a_step_at_the_named_t3_of_a_plot_changes_no_place_before_it(tmp_path, monkeypatch):
+    members, _ = export(tmp_path, monkeypatch, [step("T3:p_steps_t3", value=4)])
+    assert audited_names(members) == ["C/T3_p_steps_t3_audited.tsv"]
+    assert tsv(members, "C/T3_p_steps_t3_audited.tsv").height < tsv(members, "C/T3_p_steps_t3.tsv").height
 
 
 def test_the_audited_file_equals_the_audited_table_the_audit_copy_gives_for_the_plot(tmp_path, monkeypatch):
-    nodes = [step("T1:T")]
-    members, world = export(tmp_path, monkeypatch, nodes, in_audit=True)
-    audit = PlaceAudit(world.orch, world.root / "user" / "anchors", world.root / "user" / "audit_anchors")
-    home = audit.plot_lazy("tiny", "p", nodes).collect()                      # the table HOME's plot reads in Audit mode (p reads C, which has no tier 2)
-    exported = tsv(members, "C/T1_data_audited.tsv")
-    assert exported.columns == home.columns
-    assert exported["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list()
-    assert exported.equals(tsv(members, "C/T3_data_p.tsv")), "the plot is drawn from the audited table: its T3 file is the same rows"
+    nodes = [step("T1:T", op="ne", value=4)]
+    members, world = export(tmp_path, monkeypatch, nodes)
+    for plot, name in (("p_steps", "C/T3_p_steps_t3_audited.tsv"), ("p_plain", "C/T2_c_t2_audited.tsv")):
+        home = home_table(world, nodes, plot)                      # the table HOME's plot reads in Audit mode
+        exported = tsv(members, name)
+        assert exported.columns == home.columns, plot
+        assert exported["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list(), plot
 
 
-def test_in_exploration_mode_the_table_files_stay_the_originals_whatever_audit_steps_exist(tmp_path, monkeypatch):
-    plain, _ = export(tmp_path / "plain", monkeypatch, [], in_audit=False)
-    members, _ = export(tmp_path / "expl", monkeypatch, [step("T1:T")], in_audit=False)
-    assert audited_names(members) == []
-    for table in ("T", "C", "U", "V", "D"):
-        assert members[f"{table}/T1_data.tsv"] == plain[f"{table}/T1_data.tsv"], table
-    assert "C/T3_data_p.tsv" in members and tsv(members, "C/T3_data_p.tsv").height < tsv(members, "C/T1_data.tsv").height, "the plot and its T3 file are audited in both modes"
-    readme = members["README.txt"].decode()
-    assert "Exploration mode, where the table files are not audited" in readme
-
-
-def test_a_step_at_the_tier3_of_a_plot_changes_no_table_so_no_audited_table_file(tmp_path, monkeypatch):
-    members, _ = export(tmp_path, monkeypatch, [step("T3:p")], in_audit=True)
-    assert audited_names(members) == []
-    assert "no audit step changes a table here" in members["README.txt"].decode()
-    assert tsv(members, "C/T3_data_p.tsv").height < tsv(members, "C/T1_data.tsv").height
-
-
-def test_a_step_at_the_tier2_of_a_table_gives_an_audited_tier2_and_an_unchanged_tier1(tmp_path, monkeypatch):
-    members, _ = export(tmp_path, monkeypatch, [step("T2:C")], in_audit=True)
-    assert audited_names(members) == ["C/T2_data_audited.tsv"], "tier 1 of C is the original's: no audited tier 1"
-    readme = members["README.txt"].decode()
-    assert "the original tier 2 of this table is its tier 1 (C/T1_data.tsv" in readme, "the recipe has no tier-2 step for C: its tier 2 is its tier 1"
-
-
-def test_readme_and_report_say_which_file_is_which_and_which_steps_made_the_difference(tmp_path, monkeypatch):
-    node = step("T1:T")
-    members, _ = export(tmp_path, monkeypatch, [node], in_audit=True)
-    readme = members["README.txt"].decode()
-    assert "This export was made in Audit mode" in readme
-    assert "T/T1_data_audited.tsv is the T1 table of 'T' with the audit steps applied; T/T1_data.tsv is the original" in readme
-    assert f"{node['id']} (at Table T (tier 1))" in readme and "C/T1_data_audited.tsv is the T1 table of 'C'" in readme
-    report = members["report.qmd"].decode()
-    assert "come twice, the original and the audited one" in report and "T/T1_data_audited.tsv" in report
-    assert "[Audited raw data (T1)](C/T1_data_audited.tsv)" in report
-    assert "Audit mode" in readme and "audited_files" not in readme
-
-
-def test_the_steps_of_the_three_tiers_in_one_export_the_t3_file_equals_the_table_home_reads(tmp_path, monkeypatch):
-    nodes = [step("T1:T", column="group", value="A"), step("T2:C", column="sample_id", op="ne", value="s1", reason="s1 failed"), step("T3:p", column="sample_id", op="ne", value="s2", reason="s2 failed")]
-    members, world = export(tmp_path, monkeypatch, nodes, in_audit=True)
-    audit = PlaceAudit(world.orch, world.root / "user" / "anchors", world.root / "user" / "audit_anchors")
-    home = audit.plot_lazy("tiny", "p", nodes).collect()
-    exported = tsv(members, "C/T3_data_p.tsv")
-    assert exported["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list() and exported.columns == home.columns
-    original = tsv(members, "C/T1_data.tsv")
-    assert exported.height < original.height and "s1" not in exported["sample_id"].to_list() and "s2" not in exported["sample_id"].to_list()
+# -------------------------------------------------------------------------------------- a step for ONE plot (D-1612, D-1614)
+def test_a_step_for_one_plot_of_a_shared_place_makes_a_place_of_its_own_and_the_plot_beside_it_is_unchanged(tmp_path, monkeypatch):
+    """p_plain reads the named T2 `c_t2`, which the named T3 of p_steps also reads: a step for p_plain only is written at a place of its own (a new named T3)."""
     import yaml
+    reason = "this plot only, drop the low scores"
+    node = step("T2:c_t2", value=4, reason=reason, for_plot="p_plain")
+    members, world = export(tmp_path, monkeypatch, [node])
+    made = [n for n in audited_names(members) if "audit_for_p_plain" in n]
+    assert len(made) == 1, audited_names(members)
+    audited, original = tsv(members, made[0]), tsv(members, "C/T2_c_t2.tsv")
+    assert 0 < audited.height < original.height, "the plot's own table is the original with the step applied"
+    assert audited_names(members) == made, "the places p_steps reads are not audited: the plot beside it is unchanged"
+    home = home_table(world, [node], "p_plain")
+    assert audited["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list() and audited.columns == home.columns
+    (entry,) = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
+    assert entry["id"] == node["id"] and entry["reason"] == reason
+    assert reason in members["report.qmd"].decode() and reason in members["README.txt"].decode()
+    assert made[0] in members["README.txt"].decode()
+
+
+def test_a_step_for_one_plot_of_a_shared_named_t3_makes_the_node_steps_for_this_plot_and_exports_its_pair(tmp_path, monkeypatch):
+    """MUTATION A4 (a kind list without PS in `audited_nodes`) fails here: the step would be in no file, the science would be hidden."""
+    import yaml
+    reason = "p_steps only, drop the lowest"
+    node = step("T3:p_steps_t3", value=4, reason=reason, for_plot="p_steps")
+    members, world = export(tmp_path, monkeypatch, [node], shared_t3=True)
+    ps = [n for n in audited_names(members) if "/PS_" in n]
+    assert len(ps) == 1 and ps[0].startswith("C/PS_audit_for_p_steps"), audited_names(members)
+    audited, original = tsv(members, ps[0]), tsv(members, "C/T3_p_steps_t3.tsv")
+    assert 0 < audited.height < original.height
+    assert audited_names(members) == ps, "the named T3 and the plot beside it (p_other) are unchanged: no other audited file"
+    assert "C/PS_audit_for_p_steps.tsv" not in members, "the node made by the audit has no original"
+    home = home_table(world, [node], "p_steps")
+    assert audited["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list()
+    assert home_table(world, [node], "p_other") is None, "no audit step reaches p_other: it still reads the unchanged named T3"
+    (entry,) = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
+    assert entry["id"] == node["id"] and entry["reason"] == reason
+    assert reason in members["report.qmd"].decode() and reason in members["README.txt"].decode()
+    assert "place for one plot" in members["README.txt"].decode()
+
+
+# -------------------------------------------------------------------------------------- the words
+def test_readme_and_report_say_which_file_is_which_and_which_steps_made_the_difference(tmp_path, monkeypatch):
+    node = step("T1:T", op="ne", value=4, reason="s4 failed")
+    members, _ = export(tmp_path, monkeypatch, [node])
+    readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
+    for text in (readme, report):
+        assert "T/T1_audited.tsv" in text and "s4 failed" in text
+    assert "T/T1.tsv" in readme and "audited_files" not in readme and "Exploration mode" not in readme
+
+
+def test_the_steps_of_the_three_tiers_in_one_export_are_listed_with_their_places(tmp_path, monkeypatch):
+    import yaml
+    nodes = [step("T1:T", column="score", op="ge", value=2, reason="s1 failed"), step("T2:c_t2", column="score", op="le", value=4, reason="s5 failed"),
+             step("T3:p_steps_t3", column="score", op="ne", value=3, reason="s3 failed")]
+    members, world = export(tmp_path, monkeypatch, nodes)
+    home = home_table(world, nodes, "p_steps")
+    exported = tsv(members, "C/T3_p_steps_t3_audited.tsv")
+    assert exported["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list() and exported.columns == home.columns
+    assert exported["sample_id"].to_list() == ["s4"], "the recipe keeps scores from 3 up (s3, s4, s5); the steps remove s1 (tier 1, no effect), s5 (tier 2) and s3 (tier 3)"
     record = yaml.safe_load(members["audit_steps.yaml"])
     assert [(r["id"], r["written_at"]) for r in record["steps_by_place"]] == [(n["id"], n["place"]) for n in nodes]
-    assert audited_names(members) == ["C/T1_data_audited.tsv", "C/T2_data_audited.tsv", "T/T1_data_audited.tsv"]
-    assert tsv(members, "C/T2_data_audited.tsv").height == tsv(members, "C/T1_data_audited.tsv").height - 1, "the step at tier 2 of C removes s1 there and no more"
+    assert audited_names(members) == ["C/T1_audited.tsv", "C/T2_c_t2_audited.tsv", "C/T3_p_steps_t3_audited.tsv", "T/T1_audited.tsv"]
 
 
 # -------------------------------------------------------------------------------------- no audit recipe in the bundle (D-1311)
-def test_an_export_made_in_audit_mode_holds_no_audit_recipe_and_its_steps_are_in_the_session_part(tmp_path, monkeypatch):
-    """D-1311: the export stops writing `audit_recipe/`; the steps are the saved audit steps of the session part (D-1317) and `audit_steps.yaml`."""
+def test_an_export_holds_no_audit_recipe_and_its_steps_are_in_the_session_part(tmp_path, monkeypatch):
+    """D-1311: the export writes no `audit_recipe/`; the steps are the saved audit steps of the session part (D-1317) and `audit_steps.yaml`."""
     import json
-    nodes = [step("T1:T", column="group", value="A", reason="keep group A"), step("T2:C", column="sample_id", op="ne", value="s1", reason="s1 failed"),
-             step("T3:p", column="sample_id", op="ne", value="s2", reason="s2 failed")]
-    members, _world = export(tmp_path / "audit", monkeypatch, nodes, in_audit=True)
+    nodes = [step("T1:T", reason="keep the high scores"), step("T2:c_t2", column="score", op="le", value=4, reason="s5 failed")]
+    members, _world = export(tmp_path / "audit", monkeypatch, nodes)
     assert not any(n.startswith("audit_recipe/") for n in members)
     saves = [n for n in members if n.startswith("session/") and "/audits/" in n and n.endswith(".json")]
     assert saves, "the session part holds a save of the audit steps"
     text = members[sorted(saves)[-1]].decode()
     saved_reasons = {step_["reason"] for step_ in json.loads(text)["audit_pipeline"]} if "audit_pipeline" in json.loads(text) else set()
-    assert {"keep group A", "s1 failed", "s2 failed"} <= saved_reasons or all(n["id"] in text for n in nodes)
+    assert {"keep the high scores", "s5 failed"} <= saved_reasons or all(n["id"] in text for n in nodes)
 
 
 def test_the_readme_and_the_report_do_not_speak_of_an_audit_recipe_file(tmp_path, monkeypatch):
-    members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)
+    members, _ = export(tmp_path, monkeypatch, [step("T1:T")])
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
     for text in (readme, report):
         assert "audit_recipe/" not in text and "put the file in the recipes folder" not in text
     assert "session/" in readme.split("Contents:")[1]
 
 
-def test_no_audit_recipe_in_an_export_with_no_step_or_made_in_exploration_mode(tmp_path, monkeypatch):
-    for label, nodes, in_audit in (("nostep", [], True), ("expl", [step("T1:T")], False)):
-        members, _ = export(tmp_path / label, monkeypatch, nodes, in_audit=in_audit)
-        assert not any(n.startswith("audit_recipe/") for n in members), label
-        assert "audit_recipe" not in members["README.txt"].decode().replace("audit_recipe_", ""), label
+def test_no_audit_recipe_in_an_export_with_no_step(tmp_path, monkeypatch):
+    members, _ = export(tmp_path / "nostep", monkeypatch, [])
+    assert not any(n.startswith("audit_recipe/") for n in members)
+    assert "audit_recipe" not in members["README.txt"].decode().replace("audit_recipe_", "")
+
+
+# -------------------------------------------------------------------------------------- a column drop for ONE plot, alone or beside a filter (review of S6, blocker 1)
+def drop(place, column="score", reason="the score is not shown", for_plot=None):
+    node = make_audit_step("drop_column", {"column": column}, reason=reason, place=place, started_from="subtab_p_plain")
+    if for_plot:
+        node["for_plot"] = for_plot
+    return node
+
+
+def test_a_column_drop_for_one_plot_alone_gives_the_made_place_without_the_column_and_leaves_the_plot_beside_it(tmp_path, monkeypatch):
+    """A drop for `p_plain` only, at the named T2 that the named T3 of `p_steps` also reads. Before the fix the key-drop check read the plan book of the ORIGINAL recipe, which has no
+    entry for the place the audit has just made: PlanBookIncomplete crashed the export."""
+    node = drop("T2:c_t2", for_plot="p_plain")
+    members, world = export(tmp_path, monkeypatch, [node])
+    made = [n for n in audited_names(members) if "audit_for_p_plain" in n]
+    assert len(made) == 1 and audited_names(members) == made, audited_names(members)
+    assert "score" not in tsv(members, made[0]).columns and "score" in tsv(members, "C/T2_c_t2.tsv").columns
+    assert "the score is not shown" in members["audit_steps.yaml"].decode()
+    home = home_table(world, [node], "p_plain")
+    assert tsv(members, made[0]).columns == home.columns
+    assert home_table(world, [node], "p_steps") is None, "no step reaches the plot beside it"
+
+
+def test_a_filter_and_a_column_drop_for_one_plot_together_both_reach_the_plot_and_not_the_plot_beside_it(tmp_path, monkeypatch):
+    nodes = [step("T2:c_t2", value=4, reason="drop low scores for p_plain", for_plot="p_plain"), drop("T2:c_t2", for_plot="p_plain")]
+    members, world = export(tmp_path, monkeypatch, nodes)
+    made = [n for n in audited_names(members) if "audit_for_p_plain" in n]
+    assert len(made) == 1 and audited_names(members) == made, audited_names(members)
+    audited = tsv(members, made[0])
+    assert "score" not in audited.columns and audited.height < tsv(members, "C/T2_c_t2.tsv").height
+    text = members["audit_steps.yaml"].decode()
+    assert "drop low scores for p_plain" in text and "the score is not shown" in text
+    assert audited["sample_id"].to_list() == home_table(world, nodes, "p_plain")["sample_id"].cast(pl.String).to_list()
+
+
+def test_a_column_drop_for_one_plot_of_a_shared_named_t3_makes_the_steps_node_and_the_other_plot_keeps_its_table(tmp_path, monkeypatch):
+    nodes = [drop("T3:p_steps_t3", column="score", reason="the score is not shown", for_plot="p_steps")]
+    members, _ = export(tmp_path, monkeypatch, nodes, shared_t3=True)
+    assert audited_names(members) == ["C/PS_audit_for_p_steps_audited.tsv"]
+    assert "score" not in tsv(members, "C/PS_audit_for_p_steps_audited.tsv").columns
+    assert "score" in tsv(members, "C/T3_p_steps_t3.tsv").columns
+
+
+
+def test_a_column_drop_for_one_plot_of_the_column_that_plot_draws_is_refused_by_the_export_too(tmp_path, monkeypatch):
+    """p_steps draws sample_id: the same rule as for all plots (D-0782 b). The export of a copy that holds such a drop refuses it."""
+    nodes = [drop("T3:p_steps_t3", column="sample_id", reason="the id is not shown", for_plot="p_steps")]
+    members, _ = export(tmp_path, monkeypatch, nodes, shared_t3=True, refused=True)
+    said = members["EXPORT_NOT_CREATED.txt"].decode()
+    assert "sample_id" in said and "p_steps" in said, said
+
+
+def _export_recording_the_drawn_tables(root, monkeypatch, nodes, *, world=None, notes=None):
+    """The real export, with the rows each plot is drawn from recorded: `(members, drawn)`, `drawn[plot_id]` the sorted `sample_id` of the table handed to the plot engine."""
+    from app.shared.engines import PlotEngines
+
+    world = world or world_of(root)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    drawn: dict = {}
+    real_render = PlotEngines.render
+    monkeypatch.setattr(PlotEngines, "render", lambda self, df, recipe, plot_id, **kw: (
+        drawn.__setitem__(plot_id, sorted(df.collect()["sample_id"].to_list())), real_render(self, df, recipe, plot_id, **kw))[1])
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, notes if notes is not None else [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, drawn
+
+
+def test_each_plot_of_the_export_is_drawn_from_the_table_of_the_place_it_reads_the_audited_one_when_a_step_reaches_it(tmp_path, monkeypatch):
+    """The picture and the table file agree (D-1516, D-1614): with no step each plot is drawn from the table of its place (the file of that place); with an audit step at the named T3 of
+    `p_steps` that plot is drawn from the audited table (the audited file) and `p_plain`, beside it, from the original. It was held by a per-plot T3 file test removed with the `from:`
+    change. MUTATION P1: the export draws every plot from the original table of its place."""
+    members, drawn = _export_recording_the_drawn_tables(tmp_path / "plain", monkeypatch, [])
+    assert drawn["p_plain"] == sorted(tsv(members, "C/T2_c_t2.tsv")["sample_id"].to_list())
+    assert drawn["p_steps"] == sorted(tsv(members, "C/T3_p_steps_t3.tsv")["sample_id"].to_list())
+    members, drawn = _export_recording_the_drawn_tables(tmp_path / "audit", monkeypatch, [step("T3:p_steps_t3", op="ne", value=4, reason="s4 failed")])
+    original, audited = tsv(members, "C/T3_p_steps_t3.tsv")["sample_id"].to_list(), tsv(members, "C/T3_p_steps_t3_audited.tsv")["sample_id"].to_list()
+    assert "s4" in original and "s4" not in audited
+    assert drawn["p_steps"] == sorted(audited) and "s4" not in drawn["p_steps"]
+    assert drawn["p_plain"] == sorted(tsv(members, "C/T2_c_t2.tsv")["sample_id"].to_list()), "the plot beside the audited place keeps the original"
+
+
+def test_a_plot_whose_named_t3_cannot_be_built_is_not_drawn_the_bundle_says_so_and_the_other_plot_is_exported(tmp_path, monkeypatch):
+    """Nothing is lost silently: the named T3 drops a column that is not there; its table file is an `_ERROR.txt`, `p_steps` has no picture, a note names it, and `p_plain` is drawn and
+    written. MUTATION F1: `_lost` in `export_handlers.py` keeps nothing (no note names the plot)."""
+    world = Tier3World(tmp_path, tier2=(KEEP_FROM_2,), tier3=[{"action": "polars_drop", "columns": ["nope"]}])
+    notes: list = []
+    members, drawn = _export_recording_the_drawn_tables(tmp_path, monkeypatch, [], world=world, notes=notes)
+    assert "C/T3_p_steps_t3_ERROR.txt" in members and "C/T3_p_steps_t3.tsv" not in members
+    assert "p_steps" not in drawn and not any(n.endswith("plots/p_steps.png") for n in members)
+    assert "p_plain" in drawn and any(n.endswith("plots/p_plain.png") for n in members)
+    assert [m for kind, m in notes if kind in ("error", "warning") and "p_steps" in m], notes

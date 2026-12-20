@@ -46,7 +46,7 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
     manager = SessionManager(bootloader.get_location("user_data"))
     manager.delete_all_sessions()
     msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[OPEN_RECIPE]))
-    step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T3:mlst_bar")
+    step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T2:samples_with_era")
     earlier = seed_register(manager, OPEN_RECIPE, real_files(OPEN_RECIPE), label="earlier data", steps=[step], kept=real_files(OPEN_RECIPE))
 
     lines = TABLE_FILE.read_text().splitlines(keepends=True)

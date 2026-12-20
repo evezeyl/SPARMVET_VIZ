@@ -71,9 +71,7 @@ joins:
   classes:
     ui_label: classes
     description: "d"
-    ingredients:
-      - dataset_id: ResFinder
-      - dataset_id: AMR_phenotype_reference
+    from: [ResFinder, AMR_phenotype_reference]
     tier1: !include 'frag.yaml'
 analysis_groups:
   g:
@@ -83,9 +81,9 @@ analysis_groups:
       p:
         ui_label: P
         description: "d"
-        target_dataset: classes
+        from: classes
         mapping: {{x: sample_id}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
 """
     path = folder / "recipe.yaml"
     path.write_text(text, encoding="utf-8")

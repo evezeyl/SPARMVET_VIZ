@@ -24,7 +24,7 @@ data_schemas:
       log_mic: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -37,12 +37,12 @@ analysis_groups:
           Drawn with geom_qq; sample is log_mic, color is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Advanced, show: normality,
           sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {sample: log_mic, color: species}
         layers:
-          - {name: geom_qq, params: {alpha: 0.7}}
-          - {name: geom_qq_line, params: {size: 0.8}}
-          - name: labs
+          - {name: plotnine_geom_qq, params: {alpha: 0.7}}
+          - {name: plotnine_geom_qq_line, params: {size: 0.8}}
+          - name: plotnine_labs
             params:
               title: Q-Q plot of log2 MIC by species
               x: Theoretical normal quantiles

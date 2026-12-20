@@ -8,7 +8,7 @@ An independent, data-agnostic library that takes tidy Polars data and a declarat
 2.  **Violet Law Reference**: Components are documented as `ClassName (file_name.py)`.
 3.  **Artist Law Evidence**: No implementation without a test triplet: `{geom}_test.tsv`, `{geom}_test.yaml`, and a materialized PNG.
 4.  **Integrity Suite Mandate**: Automated discovery of all registered components via `viz_factory_integrity_suite.py` guarantees 1:1:1 evidence loops for every class.
-5.  **Predicate Pushdown (Tier 3)**: UI-driven filters are applied as late as possible (at the VizFactory gate) to minimize memory footprint during materialization.
+5.  **Predicate Pushdown (Tier 3)**: a filter is a step of a named place that the plot reads; the engine applies it as late as possible to minimize memory footprint during materialization.
 6.  **Comparison Mode Support** (Compare in Audit mode): Native integration with the dual-pane UI that enables side-by-side verification of the original plot (left, the Result, always pure) and the audited plot (right, the Result plus the audited steps).
 7.  **Gated Reactivity**: Audit steps reach the plot only after "Confirm and add" at a place (there is no separate Apply), to prevent redundant re-renders of complex `ggplot` objects.
 8.  **Annotation Gate (Phase 12-B)**: Mandatory justification modals for all Tier 3 transformations, utilizing the **Soft Note aesthetic** (`#fff9c4`) for transparent audit trails.
@@ -27,36 +27,61 @@ The Viz Factory uses an automated integrity suite to programmatically query the 
 - **1:1:1 Validation**: For every component, executes its data analysis recipe via `debug_runner.py`.
 - **Automated Reporting**: Generates a standardized `viz_factory_integrity_report.txt` in `tmp/`.
 
-## 3. High-Performance Filtering (Tier 3: The Leaf)
+## 3. Filtering: a step of a named place (Tier 3: The Leaf)
 
-To maximize dashboard performance, the `VizFactory` supports declarative **Predicate Pushdown**. This allows analysts to define interactive filters in the data analysis recipe that are executed by the Polars engine *before* the data is materialized for Plotnine.
-
-### Leaf Filter Specification
-Filters are defined in the `filters` block of a plot configuration. Each filter requires a `column`, an `op` (operator), and a `value`.
+A plot only draws: it holds no filter and no data step. A plot that needs filtered rows reads a **named place** of its table, and the filter is a step of that place (the recipe check refuses a `filters` key in a plot, P06). The Polars engine runs the step before the data is handed to Plotnine, so only the rows the plot needs are materialised.
 
 ```yaml
-plots:
-  record_distribution:
-    mapping: {x: "record_type", y: "total"}
-    filters:
-      - column: "record_type"
-        op: "in"
-        value: ["Normal", "Control"]
-      - column: "score"
-        op: "ge"
-        value: 95
-    layers:
-      - name: "geom_col"
+joins:
+  Records_joined:
+    ui_label: "Records"
+    from: [records, metadata]
+    tier1: !include Records_tier1.yaml
+    tier2:
+      records_by_type:
+        ui_label: "Records by type"
+        from: Records_joined
+        steps:
+          - action: polars_sort
+            by: [record_type]
+            maintain_order: true
+    tier3:
+      controls_only:
+        ui_label: "Normal and control records"
+        from: records_by_type         # a named place of tier 2 of the same table
+        steps:
+          - action: modif_filter
+            column: record_type
+            op: in
+            value: [Normal, Control]
+            na: remove
+          - action: modif_filter
+            column: score
+            op: ge
+            value: 95
+            na: remove
+analysis_groups:
+  records:
+    ui_label: "Records"
+    plots:
+      record_distribution:
+        ui_label: "Record distribution"
+        from: controls_only
+        mapping: {x: record_type, y: total}
+        layers:
+          - name: plotnine_geom_col
 ```
 
-**Supported Operators:**
+**Supported operators of `modif_filter`:**
+
 - `eq` (==), `ne` (!=)
 - `gt` (>), `ge` (>=)
 - `lt` (<), `le` (<=)
 - `in` (Membership check — value must be a list)
 - `not_in` (Exclusion check — value must be a list)
+- `between` (value must be [lo, hi]; the optional `closed` is both, left, right or none)
 
-These operators are the UI contract between the Filter builder (`home_theater.py`) and VizFactory. The `dtype` key from the filter step list is stripped before injection — VizFactory operates on raw column values only.
+`na` is required: `remove` drops the rows where the value is missing, `keep` keeps them.
 
 ## 4. Concrete User Step lists (Registry)
 
@@ -67,64 +92,65 @@ the registry expands per the Artist Parity Mandate, ADR-036). Below is the full 
 implemented elements:
 
 ### Geoms (geoms/core.py)
-- `geom_point`: Basic scatter plots.
-- `geom_line`: Path/Time-series data.
-- `geom_bar`: Categorical distributions (auto-count).
-- `geom_col`: Categorical distributions (identity).
-- `geom_histogram`: Continuous frequency distributions.
-- `geom_boxplot`: Quartile summaries.
-- `geom_violin`: Density summaries (violin plots).
-- `geom_smooth`: Regression lines and CI ribbons. A `formula` is a model formula over `x` and `y` (`y ~ x + I(x**2)`, `y ~ np.log(x)`, `y ~ bs(x, df=4)`); it is checked before it is used, and anything else is refused with a suggestion (a text of a recipe never runs as code).
-- `geom_density`: 1D Kernel density estimation.
-- `geom_errorbar`: Uncertainty visualization (range).
-- `geom_pointrange`: Uncertainty visualization (point + range).
-- `geom_tile`: Heatmaps and grids (discrete).
-- `geom_raster`: High-performance heatmaps (continuous).
-- `geom_text`: Text annotations.
-- `geom_label`: Text annotations with background labels.
-- `geom_jitter`: Overplotting prevention (jittered points).
-- `geom_step`: Staircase plots (useful for ECDF).
+- `plotnine_geom_point`: Basic scatter plots.
+- `plotnine_geom_line`: Path/Time-series data.
+- `plotnine_geom_bar`: Categorical distributions (auto-count).
+- `plotnine_geom_col`: Categorical distributions (identity).
+- `plotnine_geom_histogram`: Continuous frequency distributions.
+- `plotnine_geom_boxplot`: Quartile summaries.
+- `plotnine_geom_violin`: Density summaries (violin plots).
+- `plotnine_geom_smooth`: Regression lines and CI ribbons. A `formula` is a model formula over `x` and `y` (`y ~ x + I(x**2)`, `y ~ np.log(x)`, `y ~ bs(x, df=4)`); it is checked before it is used, and anything else is refused with a suggestion (a text of a recipe never runs as code).
+- `plotnine_geom_density`: 1D Kernel density estimation.
+- `plotnine_geom_errorbar`: Uncertainty visualization (range).
+- `plotnine_geom_pointrange`: Uncertainty visualization (point + range).
+- `plotnine_geom_tile`: Heatmaps and grids (discrete).
+- `plotnine_geom_raster`: High-performance heatmaps (continuous).
+- `plotnine_geom_text`: Text annotations.
+- `plotnine_geom_label`: Text annotations with background labels.
+- `modif_geom_jitter`: Overplotting prevention (jittered points).
+- `plotnine_geom_step`: Staircase plots (useful for ECDF).
 
 ### Statistical Layers (geoms/core.py)
-- `stat_count`, `stat_bin`, `stat_summary`, `stat_boxplot`, `stat_ydensity`
-- `stat_smooth`, `stat_density`, `stat_qq`, `stat_ecdf`, `stat_unique`
-- `stat_function`: BLOCKED FOR NOW when the function is written as text in a recipe (it would run recipe text as code, D-0274); the component stays registered. Suggestion: compute the values in a recipe step and draw them with `geom_line`.
+- `plotnine_stat_count`, `plotnine_stat_bin`, `plotnine_stat_summary`, `plotnine_stat_boxplot`, `plotnine_stat_ydensity`
+- `plotnine_stat_smooth`, `plotnine_stat_density`, `plotnine_stat_qq`, `plotnine_stat_ecdf`, `plotnine_stat_unique`
+- `modif_stat_function`: BLOCKED FOR NOW when the function is written as text in a recipe (it would run recipe text as code, D-0274); the component stays registered. Suggestion: compute the values in a recipe step and draw them with `plotnine_geom_line`.
 
 ### Registered Scales (scales/core.py)
-- **Continuous Color/Fill**: `scale_color_gradient`, `scale_color_gradient2`, `scale_color_gradientn`, `scale_color_distiller`, `scale_color_viridis_c`, `scale_color_continuous`, `scale_fill_continuous`, `scale_color_cmap`, `scale_color_cmap_d` (+ all `_fill_*` variants).
-- **Discrete Color/Fill**: `scale_color_discrete`, `scale_color_brewer`, `scale_color_manual`, `scale_color_viridis_d`, `scale_color_hue`, `scale_fill_hue` (+ fill variants).
-- **Axes**: `scale_x_continuous`, `scale_y_continuous`, `scale_x_discrete`, `scale_y_discrete`, `scale_x_log10`, `scale_y_log10`, `scale_x_reverse`, `scale_y_reverse`, `scale_x_datetime`.
-- **Aesthetic generics** (DECO-2, 2026-04-30): `scale_alpha`, `scale_alpha_manual`, `scale_size`, `scale_size_manual`, `scale_size_area`, `scale_shape`, `scale_shape_manual`, `scale_linetype`, `scale_linetype_manual` (alongside the existing `_continuous` / `_discrete` / `_identity` variants).
-- **Identity**: `scale_color_identity`, `scale_fill_identity`, `scale_size_identity`.
+- **Continuous Color/Fill**: `plotnine_scale_color_gradient`, `plotnine_scale_color_gradient2`, `plotnine_scale_color_gradientn`, `plotnine_scale_color_distiller`, `step_scale_color_viridis_c`, `plotnine_scale_color_continuous`, `plotnine_scale_fill_continuous`, `plotnine_scale_color_cmap`, `plotnine_scale_color_cmap_d` (+ all `_fill_*` variants).
+- **Discrete Color/Fill**: `plotnine_scale_color_discrete`, `plotnine_scale_color_brewer`, `plotnine_scale_color_manual`, `step_scale_color_viridis_d`, `modif_scale_color_hue`, `modif_scale_fill_hue` (+ fill variants).
+- **Axes**: `modif_scale_x_continuous`, `modif_scale_y_continuous`, `plotnine_scale_x_discrete`, `plotnine_scale_y_discrete`, `plotnine_scale_x_log10`, `plotnine_scale_y_log10`, `plotnine_scale_x_reverse`, `plotnine_scale_y_reverse`, `plotnine_scale_x_datetime`.
+- **Aesthetic generics** (DECO-2, 2026-04-30): `modif_scale_alpha`, `plotnine_scale_alpha_manual`, `modif_scale_size`, `plotnine_scale_size_manual`, `modif_scale_size_area`, `plotnine_scale_shape`, `plotnine_scale_shape_manual`, `plotnine_scale_linetype`, `plotnine_scale_linetype_manual` (alongside the existing `_continuous` / `_discrete` / `_identity` variants).
+- **Identity**: `plotnine_scale_color_identity`, `plotnine_scale_fill_identity`, `plotnine_scale_size_identity`.
 
 ### Themes (themes/core.py)
-- **Base Themes**: `theme_gray`, `theme_bw`, `theme_minimal`, `theme_classic`, `theme_void`, `theme_dark`.
-- **Custom App Themes**: `theme_dashboard` (High contrast), `theme_publication` (Clean classic).
-- **Modifiers**: `theme_legend_position`, `theme_custom` (Grammar of UI).
-- **Elements**: `element_text`, `element_line`, `element_rect`, `element_blank`.
+- **Base Themes**: `modif_theme_gray`, `modif_theme_bw`, `modif_theme_minimal`, `modif_theme_classic`, `modif_theme_void`, `modif_theme_dark`.
+- **Custom App Themes**: `step_theme_dashboard` (High contrast), `step_theme_publication` (Clean classic).
+- **Modifiers**: `step_theme_legend_position`, `step_theme_custom` (Grammar of UI).
+- **Elements**: `modif_element_text`, `modif_element_line`, `modif_element_rect`, `modif_element_blank`.
 
 ### Faceting (facets/core.py)
-- `facet_wrap`: Wrap panels by one or more variables.
-- `facet_grid`: 2D grid of panels (rows ~ columns).
+- `plotnine_facet_wrap`: Wrap panels by one or more variables.
+- `modif_facet_grid`: 2D grid of panels (rows ~ columns).
 - A facet variable is the name of a column of the plotted table. A computed value (for example `Year > 2000`) is made first by a recipe step (`polars_with_columns`) and then named; a facet written as an expression is refused with a suggestion.
 
 ### Spatial Positions (positions/core.py)
-- `position_dodge`: Side-by-side.
-- `position_stack`: Stacked.
-- `position_fill`: Proportional stacked (100%).
-- `position_jitter`: Add noise to prevent overplotting.
+- `modif_position_dodge`: Side-by-side.
+- `modif_position_stack`: Stacked.
+- `modif_position_fill`: Proportional stacked (100%).
+- `modif_position_jitter`: Add noise to prevent overplotting.
 
 ### Labels & Headlining (themes/core.py)
-- `labs`: Explicitly maps `title`, `subtitle`, and `caption` from the data analysis recipe to the plot labs. Use this for dashboard headers and data provenance footnotes.
-- `xlab` / `ylab` (DECO-2): Single-axis label one-liners. `params: {label: "Sample index"}`.
-- `ggtitle` (DECO-2): Title (and optional subtitle) shorthand. `params: {title: "...", subtitle: "..."}`.
-- `annotate` (DECO-2): Free-form annotation layer. `params` passes through to `plotnine.annotate`; required key `geom` selects which annotation type (e.g. `text`, `segment`, `rect`, `point`). Useful for thresholds, callouts, significance markers.
+- `plotnine_labs`: Explicitly maps `title`, `subtitle`, and `caption` from the data analysis recipe to the plot labs. Use this for dashboard headers and data provenance footnotes.
+- `modif_xlab` / `modif_ylab` (DECO-2): Single-axis label one-liners. `params: {label: "Sample index"}`.
+- `modif_ggtitle` (DECO-2): Title (and optional subtitle) shorthand. `params: {title: "...", subtitle: "..."}`.
+- `modif_annotate` (DECO-2): Free-form annotation layer. `params` passes through to `plotnine.annotate`; required key `geom` selects which annotation type (e.g. `text`, `segment`, `rect`, `point`). Useful for thresholds, callouts, significance markers.
 
 ## 5. Headless Art Audits (The Gallery)
 
 To ensure visual consistency across large data analysis recipes without launching the dashboard, researchers can use the headless art audit **`debug_gallery.py` (libs/viz_factory/tests/debug_gallery.py)**.
 
 This utility performs a "Bulk Render":
+
 1. Scans the master data analysis recipe for all plots in all `analysis_groups`.
 2. Reads the assembled data that `debug_assembler.py` wrote (default `tmpAI/<date>/<recipe>/`, set with `--tmp`).
 3. Renders one PNG per plot (default `tmpAI/<date>/<recipe>/plots/`, set with `--output_root`).
@@ -170,18 +196,18 @@ This is **automatic and silent** — you only need to act if you want to overrid
 
 ### Override in the data analysis recipe
 
-To suppress auto-adjustment for a specific axis, add an `element_text` layer in your data analysis recipe targeting that axis:
+To suppress auto-adjustment for a specific axis, add an `modif_element_text` layer in your data analysis recipe targeting that axis:
 
 ```yaml
 layers:
-  - name: element_text
+  - name: modif_element_text
     params:
       target: axis_text_x
       angle: 0
       size: 11
 ```
 
-The auto-adjuster skips any axis that already has an explicit `element_text` layer in the data analysis recipe.
+The auto-adjuster skips any axis that already has an explicit `modif_element_text` layer in the data analysis recipe.
 
 ## 6. Smart Defaults & Aesthetic Validation (ADR-034)
 
@@ -189,12 +215,14 @@ To maximize user success and ensure a "Fail-Soft" experience, the `VizFactory` i
 
 ### 6.1 Data analysis recipe Default Inhertance
 The factory automatically collapses three layers of configuration into every plot:
+
 1.  **Plot Specifics**: Defined in the individual `plots:` entry.
-2.  **Data analysis recipe Tier**: The top-level `plot_defaults` block (if present in the YAML) is merged into every plot. This is the ideal place to define project-wide themes (e.g., `theme: theme_minimal`).
-3.  **Library Fallbacks**: Hardcoded safe anchors (`coord_cartesian`, `facet_null`) apply if neither of the above are defined. No theme is added: a plot with no theme written is drawn with plotnine's own default (`theme_gray`).
+2.  **Data analysis recipe Tier**: The top-level `plot_defaults` block (if present in the YAML) is merged into every plot. This is the ideal place to define project-wide themes (e.g., `theme: modif_theme_minimal`).
+3.  **Library Fallbacks**: Hardcoded safe anchors (`plotnine_coord_cartesian`, `plotnine_facet_null`) apply if neither of the above are defined. No theme is added: a plot with no theme written is drawn with plotnine's own default (`plotnine_theme_gray`).
 
 ### 6.2 The Validation Gate
 The factory performs a "Pre-Flight" scan of all mapping aesthetics.
+
 - **Auto-Discovery**: It introspects the Polars schema to ensure every column referenced in the `mapping` exists.
 - **Fuzzy Matching**: If a column is missing, the system provides an immediate **Hint** (e.g., *"Did you mean 'species'?"*) to catch typos before the Plotnine engine is even initialized.
 - **Fail-Fast**: Invalid data analysis recipes raise a `VisualizationError` with a human-readable `tip`, preventing UI crashes or empty frames.

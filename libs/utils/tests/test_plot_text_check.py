@@ -141,7 +141,7 @@ def parameters_with_problems(component, params, columns=None):
     return [p for p, _what, _suggestion in layer_text_problems(component, params, columns)]
 
 
-@pytest.mark.parametrize("component", ["geom_smooth", "stat_smooth", "geom_quantile", "stat_quantile"])
+@pytest.mark.parametrize("component", ["plotnine_geom_smooth", "plotnine_stat_smooth", "plotnine_geom_quantile", "plotnine_stat_quantile"])
 def test_a_formula_parameter_is_checked_on_every_component(component):
     assert parameters_with_problems(component, {"formula": "y ~ I(" + CODE + ")"}) == ["formula"]
     assert parameters_with_problems(component, {"formula": "y ~ x + I(x**2)"}) == []
@@ -163,7 +163,7 @@ def test_a_formula_parameter_is_checked_on_every_component(component):
     {"rows": "a", "cols": None},
     {"rows": [], "cols": "b"},
 ])
-@pytest.mark.parametrize("component", ["facet_wrap", "facet_grid", "facet_rows", "facet_cols"])
+@pytest.mark.parametrize("component", ["plotnine_facet_wrap", "modif_facet_grid", "step_facet_rows", "step_facet_cols"])
 def test_plain_column_names_are_allowed_as_facet_variables(component, params):
     assert parameters_with_problems(component, params) == []
 
@@ -184,47 +184,47 @@ def test_plain_column_names_are_allowed_as_facet_variables(component, params):
     {"facets": "'a'"},
     {"facets": 3},
 ])
-@pytest.mark.parametrize("component", ["facet_wrap", "facet_grid", "facet_rows", "facet_cols"])
+@pytest.mark.parametrize("component", ["plotnine_facet_wrap", "modif_facet_grid", "step_facet_rows", "step_facet_cols"])
 def test_a_facet_variable_that_is_not_a_plain_name_is_refused(component, params):
     assert parameters_with_problems(component, params), params
 
 
 def test_with_the_columns_known_a_facet_variable_must_be_a_column():
     columns = ["country", "year", "Sample (n)"]
-    assert parameters_with_problems("facet_wrap", {"facets": "country"}, columns) == []
-    assert parameters_with_problems("facet_wrap", {"facets": "~ country + year"}, columns) == []
-    assert parameters_with_problems("facet_grid", {"facets": "country ~ year"}, columns) == []
-    assert parameters_with_problems("facet_wrap", {"facets": "Sample (n)"}, columns) == []   # a real column, any characters
-    assert parameters_with_problems("facet_wrap", {"facets": "continent"}, columns) == ["facets"]
-    assert parameters_with_problems("facet_wrap", {"facets": "country + year"}, ["country + year"]) == []  # the whole text is a column
+    assert parameters_with_problems("plotnine_facet_wrap", {"facets": "country"}, columns) == []
+    assert parameters_with_problems("plotnine_facet_wrap", {"facets": "~ country + year"}, columns) == []
+    assert parameters_with_problems("modif_facet_grid", {"facets": "country ~ year"}, columns) == []
+    assert parameters_with_problems("plotnine_facet_wrap", {"facets": "Sample (n)"}, columns) == []   # a real column, any characters
+    assert parameters_with_problems("plotnine_facet_wrap", {"facets": "continent"}, columns) == ["facets"]
+    assert parameters_with_problems("plotnine_facet_wrap", {"facets": "country + year"}, ["country + year"]) == []  # the whole text is a column
 
 
 def test_the_message_for_a_facet_names_the_part_and_lists_the_columns():
-    [(param, what, suggestion)] = layer_text_problems("facet_wrap", {"facets": "continent"}, ["country", "year"])
+    [(param, what, suggestion)] = layer_text_problems("plotnine_facet_wrap", {"facets": "continent"}, ["country", "year"])
     assert param == "facets" and "'continent'" in what
     assert suggestion.startswith("Suggestion:") and "country" in suggestion
 
 
 @pytest.mark.parametrize("fun", ["lambda x: x ** 2", "sin", "__import__('os').getcwd()", "", "lambda x: 2 * x"])
 def test_any_function_text_of_stat_function_is_refused_with_the_one_message(fun):
-    assert parameters_with_problems("stat_function", {"fun": fun}) == ["fun"]
-    [(param, what, suggestion)] = layer_text_problems("stat_function", {"fun": fun})
+    assert parameters_with_problems("modif_stat_function", {"fun": fun}) == ["fun"]
+    [(param, what, suggestion)] = layer_text_problems("modif_stat_function", {"fun": fun})
     assert what == STAT_FUNCTION_TEXT_BLOCKED and suggestion == STAT_FUNCTION_TEXT_SUGGESTION
     assert "blocked for now" in what and suggestion.startswith("Suggestion: compute the values in a step")
 
 
 def test_a_stat_function_without_a_text_is_not_judged_here():
-    assert parameters_with_problems("stat_function", {"n": 50}) == []
-    assert parameters_with_problems("stat_function", {"fun": abs}) == []
+    assert parameters_with_problems("modif_stat_function", {"n": 50}) == []
+    assert parameters_with_problems("modif_stat_function", {"fun": abs}) == []
 
 
 def test_other_parameters_are_not_judged_here():
-    assert layer_text_problems("geom_point", {"color": CODE, "size": 3}) == []
-    assert layer_text_problems("scale_x_continuous", {"trans": CODE}) == []   # plotnine refuses it, nothing evaluates it
-    assert layer_text_problems("geom_smooth", None) == []
+    assert layer_text_problems("plotnine_geom_point", {"color": CODE, "size": 3}) == []
+    assert layer_text_problems("modif_scale_x_continuous", {"trans": CODE}) == []   # plotnine refuses it, nothing evaluates it
+    assert layer_text_problems("plotnine_geom_smooth", None) == []
 
 
-@pytest.mark.parametrize("component", ["geom_line", "geom_point", "geom_path"])
+@pytest.mark.parametrize("component", ["plotnine_geom_line", "plotnine_geom_point", "plotnine_geom_path"])
 @pytest.mark.parametrize("stat", ["stat_function", "function"])
 def test_a_geom_that_names_the_function_stat_with_a_text_fun_is_refused(component, stat):
     [(param, what, suggestion)] = layer_text_problems(component, {"stat": stat, "fun": "lambda x: x**2"})
@@ -234,4 +234,4 @@ def test_a_geom_that_names_the_function_stat_with_a_text_fun_is_refused(componen
 def test_the_function_stat_without_fun_or_another_stat_is_not_caught_by_this_rule():
     assert layer_text_problems("geom_line", {"stat": "stat_function"}) == []
     assert layer_text_problems("geom_line", {"stat": "stat_smooth", "fun": "lambda x: x"}) == []
-    assert layer_text_problems("geom_line", {"fun": "lambda x: x"}) == []
+    assert layer_text_problems("plotnine_geom_line", {"fun": "lambda x: x"}) == []

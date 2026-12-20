@@ -16,5 +16,5 @@ plots:
       angle: angle
       radius: radius
     layers:
-    - name: geom_spoke
+    - name: plotnine_geom_spoke
       params: {}

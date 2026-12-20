@@ -16,13 +16,13 @@ presses Try. The step is written at the place shown, plus the other places chose
 - the words of the three states and of Compare beside a trial (`compare_left_label`, `compare_right_label`, `band_trial_line`).
 
 PROVISIONAL (the builder's words and choices; the owner reads them): every sentence below; the button labels "Try" and "Discard"; that a trial is written at the places chosen only when the place shown is
-among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that with nothing chosen the place is the one shown (the open plot's Result data (T3) when nothing was shown); the order of the causes of
+among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that with nothing chosen the place is the one shown (the table the open plot reads when nothing was shown); the order of the causes of
 `end_cause` (the first that applies is told).
 
 Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/tests/test_audit_try.py. If deleted: HOME's Audit mode has no Try.
 
 # @deps
-# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL
+# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL, constant:PLACE_WARNING
 # consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/audit_trial.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/modules/step_bar.py, app/tests/test_audit_try.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.modules.audit_places import step_key
+from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
@@ -47,6 +48,8 @@ TRY_LABEL = "Try"                     # PROVISIONAL
 DISCARD_LABEL = "Discard"             # PROVISIONAL
 TRY_SENTENCE = "Try is a test. To apply, press Add."                                # D-0837, PROVISIONAL
 NOT_CHANGED = "The step you are trying does not change this."                              # PROVISIONAL
+PLACE_WARNING = ("Choose the place with care: where a step belongs depends on the reason for it, and the app cannot choose it for you. Check the place and \"This step reaches\" above "
+                 "before you add the step.")                                              # D-1613, PROVISIONAL
 NO_CONDITION = "Build a condition first: add a row in the Filters panel (+ Add), then press Try."  # PROVISIONAL
 NOTHING_SHOWN = "Show an item first: the step is tried at the place shown. Nothing was tried."   # PROVISIONAL
 TRIAL_WORDS = STATE_WORDS[TRIAL]
@@ -184,10 +187,11 @@ class TrialWorld:
     chosen: Tuple[str, ...]      # the places chosen in the lineage, in the order chosen
     applied: tuple               # `audit_places.nodes_signature` of the applied steps
     session: str                 # the saved file of a restored session (a restore writes it), "" when none
+    reach: str = ""              # the choice "This step reaches" (every reader, or one plot; `step_reach`): "" or `all` is every reader; another choice is another trial
 
 
-def world_of(mode: str, recipe: str, keys: Sequence[str], rows: Iterable[dict], chosen: Sequence[str], applied: tuple, session: str = "") -> TrialWorld:
-    return TrialWorld(mode, recipe or "", tuple(keys), rows_signature(rows), tuple(dict.fromkeys(c for c in chosen if c)), tuple(applied), session or "")
+def world_of(mode: str, recipe: str, keys: Sequence[str], rows: Iterable[dict], chosen: Sequence[str], applied: tuple, session: str = "", reach: str = "") -> TrialWorld:
+    return TrialWorld(mode, recipe or "", tuple(keys), rows_signature(rows), tuple(dict.fromkeys(c for c in chosen if c)), tuple(applied), session or "", "" if reach in ("", "all") else str(reach))
 
 
 @dataclass(frozen=True)
@@ -202,6 +206,8 @@ class TrialRecord:
     serial: int = 0              # the number of this Try (the ids of the marks and of the reason of its panel carry it: a new trial never inherits a stale value of an older one)
     kind: str = "filter"         # "filter" (a condition of the Filters panel) or "drop" (the columns the chooser did not select): the panel's words and the end causes differ
     intended: Tuple[str, ...] = ()   # every place the decision was first tried at (the places of the first Try): a decision is written one place at a time and the trial of the places still pending is recomputed after each Add, so `places` shrinks and this does not; () = `places`
+    reach_line: str = ""         # the sentence of `step_reach` that was true at Try: which place holds the step and which plots it reaches (shown in the panel); "" when the step is not for one plot only
+    notes: Tuple[str, ...] = ()  # what the app knows about a column drop it accepts (`key_drop.DropGate.notes`, D-0477) and the warning about formulas (`key_drop.drop_warning`, D-0927), shown in the panel
 
 
 def stage_sentence(params: Dict[str, Any]) -> str:
@@ -218,7 +224,7 @@ _END = "The trial ended: it was not applied, not saved and not exported."
 
 
 def end_cause(then: TrialWorld, now: TrialWorld) -> Optional[str]:
-    """None when nothing a trial depends on has changed, else ONE plain sentence for the first thing that did (the order: mode, recipe, data, restored session, applied steps, places chosen, condition).
+    """None when nothing a trial depends on has changed, else ONE plain sentence for the first thing that did (the order: mode, recipe, data, restored session, applied steps, places chosen, plots reached, condition).
     PROVISIONAL words."""
     if then.mode != now.mode:
         return f"You left Audit mode. {_END}"
@@ -232,6 +238,8 @@ def end_cause(then: TrialWorld, now: TrialWorld) -> Optional[str]:
         return f"An audit step was applied or removed. {_END}"
     if then.chosen != now.chosen:
         return f"The places chosen changed. {_END}"
+    if then.reach != now.reach:
+        return f"The choice of the plots this step reaches changed. {_END}"
     if then.rows != now.rows:
         return f"The condition changed. {_END}"
     return None
@@ -244,7 +252,7 @@ def _count(n: int, one: str, many: str) -> str:
 @dataclass(frozen=True)
 class PanelModel:
     """The trial panel as plain data: `heading` (the three-state words), `condition` (the condition in words), `effects` (one line for each place: the rows the step removes there), `reach_summary`
-    and `reach_items` (what the places reach, as information: each built-from item with "table changed" or "no row changed"), `error` (the step cannot run: the only thing shown then besides the heading)."""
+    and `reach_items` (what the places reach, as information: each built-from item with "table changed" or "no row changed"), `error` (the step cannot run: the only thing shown then besides the heading and the warnings of a drop)."""
     heading: str
     condition: Tuple[str, ...]
     effects: Tuple[str, ...]
@@ -254,6 +262,7 @@ class PanelModel:
     effect_nodes: Tuple[str, ...] = ()      # the node of each line of `effects` (the panel offers "Show" beside it)
     reach_nodes: Tuple[str, ...] = ()       # the node of each item of `reach_items`
     warnings: Tuple[str, ...] = ()          # plain warnings that block nothing (D-0819: the same step is already applied at a place)
+    readers: Tuple[str, ...] = ()           # who reads each place, said before the step is added (`audit_readers.readers_notice`, D-1456, D-1475; PROVISIONAL words)
 
 
 def _rows_words(removed: int, before: int) -> str:
@@ -285,18 +294,20 @@ def repeat_warnings(nodes: Sequence[dict], applied: Sequence[dict], name_of: Cal
     return tuple(dict.fromkeys(out))
 
 
-DROP_WARNING = ("No later step, join or plot that the app can read uses the dropped column. The app does not read formulas inside steps, so a step it cannot see may still need it: "
-                "if a table or a plot breaks because of this drop, its error shows and you can remove the step.")      # D-0781, D-0782 point b; PROVISIONAL words
+DROP_COMPARED = "The app compared the tables and plots built from here: anything that changed besides the dropped column is named here."      # D-0927; PROVISIONAL words
 
 
-def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = ()) -> PanelModel:
+def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = (), graph: Any = None,
+                notes: Sequence[str] = ()) -> PanelModel:
     """The panel of a trial from the engine's `TrialResult` (duck-typed: `effects`, `reaches`, `error`). `condition_lines`: the staged conditions in words (`utils.filter_words`); `name_of(node id)`: the
     name of a place as the lineage panel writes it.
 
     Zero rows removed at a place is said plainly, as information (D-0501: it is the signal of a wrong place; the app does not judge). What the places reach is a count and a list with the state
-    of each (`table changed`, `no row changed`): information, never ticks (D-0662)."""
+    of each (`table changed`, `no row changed`): information, never ticks (D-0662). A column drop also says, for each of them, what changed besides the column (measured by the trial), and `notes`:
+    what the app knows about the drop and the warning about formulas (`utils.key_drop`: `DropGate.notes`, `drop_warning`; D-0477, D-0927), also shown when the step cannot be tried."""
+    drop_notes = tuple(notes) if kind == KIND_DROP else ()
     if result.error:
-        return PanelModel(TRIAL_WORDS, tuple(condition_lines), (), "", (), error=f"This step cannot be tried: {result.error}")
+        return PanelModel(TRIAL_WORDS, tuple(condition_lines), (), "", (), error=f"This step cannot be tried: {result.error}", warnings=drop_notes)
     if kind == KIND_DROP:
         effects = tuple(f"{name_of(e.place)}: the step {_columns_words(e.columns_removed, e.columns_before)} here ({e.state})." for e in result.effects)
     else:
@@ -309,8 +320,11 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     else:
         summary = "No table or plot is built from these places."
     items = tuple(f"{name_of(r.node)}: {r.state}" for r in reaches)
+    drop_lines = (drop_notes + tuple(f"At {name_of(r.node)} more than the column changed ({r.besides}). Check it before you add the step." for r in reaches if r.besides) + (DROP_COMPARED,)
+                  if kind == KIND_DROP else ())
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
-                      warnings=repeat_warnings(nodes, applied, name_of) + ((DROP_WARNING,) if kind == KIND_DROP else ()))
+                      warnings=repeat_warnings(nodes, applied, name_of) + drop_lines,
+                      readers=readers_notice(graph, [e.place for e in result.effects], name_of, kind != KIND_DROP) if graph is not None else ())
 
 
 def compare_left_label(has_earlier_steps: bool, show_original: bool) -> str:

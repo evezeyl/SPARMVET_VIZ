@@ -14,6 +14,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_places_expor
 from pathlib import Path
 
 import pytest
+from utils import key_drop
 from app.tests.listed_data import copy_listing
 import yaml
 from utils.strict_yaml import dump_plain
@@ -53,7 +54,8 @@ def test_the_record_of_a_step_names_the_place_the_reason_and_the_plots_built_fro
     assert record["place"] == "T1:ResFinder" and record["place_words"] == "Table ResFinder (tier 1)" == place_words("T1:ResFinder")
     assert record["started_from"] == "amr_heatmap" and record["reason"].startswith("keep the hits") and record["action"] == "filter_row"
     assert record["params"]["column"] == "identity" and record["id"] == n["id"]
-    assert record["plots"] == [p for p in world["graph"].plots() if f"T3:{p}" in world["graph"].below("T1:ResFinder")]
+    assert record["plots"] == [p for p in world["graph"].plots() if f"P:{p}" in world["graph"].below("T1:ResFinder")]
+    assert record["plots"], "the plots built from the table are not empty (a test that compares two empty lists proves nothing)"
     assert "amr_heatmap" in record["plots"] and "mlst_bar" not in record["plots"]
     assert place_step_records(world["graph"], []) == []
 
@@ -97,7 +99,7 @@ def test_a_valid_list_still_makes_the_audit_copy(world):
 # ------------------------------------------------------------------ the session keeps a step written at a table
 def test_a_saved_and_restored_session_keeps_the_step_with_its_place_and_the_format_number_is_the_current_one(tmp_path):
     from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, split_key_drops
-    assert SESSION_FORMAT_VERSION == 10, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3; W4a: the session is a sandbox folder, D-1024): an older file is refused, never converted"
+    assert SESSION_FORMAT_VERSION == 11, "the stored form changed (S1: a session is a register with a stable id; FLOW-3: the steps are ONE flat list `audit_pipeline`, each with its place T1, T2 or T3; W4a: the session is a sandbox folder, D-1024): an older file is refused, never converted"
     sm = SessionManager(tmp_path)
     from app.tests.register_seed import data_files, write_register
     key = "s_20261128T100215_aaaaaa"
@@ -116,7 +118,7 @@ def test_a_save_with_the_old_file_name_is_not_read(tmp_path):
     from app.tests.register_seed import write_raw_save
     sm = SessionManager(tmp_path)
     key = "s_20261128T100215_aaaaaa"
-    ghost = {"session_id": key, "saved_at": "2026-12-01T00:00:00", "schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": [], "t3_plot_overrides": {}}
+    ghost = {"session_id": key, "saved_at": "2026-12-01T00:00:00", "schema_version": SESSION_FORMAT_VERSION, "audit_pipeline": [], "plot_overrides": {}}
     write_raw_save(sm, key, ghost, "t3_20261201T000000.json")
     assert sm.scan_t3_ghosts(key)[0] == [], "an older file name is not a save"
     write_raw_save(sm, key, ghost, "audit_20261201T000001.json")
@@ -131,7 +133,7 @@ def test_a_file_of_the_older_format_is_refused_not_converted(tmp_path, old_numbe
     sm = SessionManager(tmp_path)
     from app.tests.register_seed import write_raw_save
     key = "s_20261128T100215_aaaaaa"
-    write_raw_save(sm, key, {"session_id": key, "saved_at": "2026-11-01T00:00:00", "schema_version": old_number, "audit_pipeline": [], "t3_plot_overrides": {}}, "audit_20261101T000000.json")
+    write_raw_save(sm, key, {"session_id": key, "saved_at": "2026-11-01T00:00:00", "schema_version": old_number, "audit_pipeline": [], "plot_overrides": {}}, "audit_20261101T000000.json")
     with pytest.raises(LegacySessionError, match="older version of the app and cannot be opened"):
         sm.scan_t3_ghosts(key)
 
@@ -145,16 +147,17 @@ def test_restore_judges_a_stored_key_drop_at_its_own_place_and_keeps_the_filter(
     assert [r["id"] for r in refused] == [drop_key["id"]] and "sample_id" in refused[0]["problem"]
 
 
-def test_the_plan_book_reaches_the_key_drop_rule_of_the_audit_copy(world):
+def test_the_plan_book_reaches_the_key_drop_rule_of_the_audit_copy(world, monkeypatch):
     """MUTATION P1 (seen failing): `audit_copy_for` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
-    drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
+    drop = make_audit_step("drop_column", {"column": "year"}, reason="drop it", place="T2:samples_with_era", started_from="subtab_mlst_bar")
     raw = world["loaded"].raw
+    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)     # this test is about the KEY rule; a plot draws `year` (the later-use rule has its own tests)
     assert audit_copy_for(raw, [drop], world["plans"]).recipe
     with pytest.raises(AuditCopyError):
         audit_copy_for(raw, [drop], declared_plan_book(world["graph"]))
 
 
-def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path):
+def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path, monkeypatch):
     """D-1280, D-1290: an audit recipe (HOME's audit copy, `audit_copy_for` with the engine's plan book, under the id `<id>_audit` with `info.audit_of`; the export writes none now, ADR-108) holds a drop of a key the plan follows. It no longer opens in the recipes
     folder: the gate refuses it as an audit recipe (AU05) and on no other ground (a session opens it). The key-drop part of ST08 is judged in the profile `audit` only, where an audit
     step is accepted: by the plan when it is given, else by names, as AU04 did. Before D-1290 `run` also judged it, so that the app's own export passed HOME's gate.
@@ -162,7 +165,8 @@ def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes
     from app.modules.name_budget import name_problem
     from app.shared.gate import validate_data_analysis_recipe
     from utils.recipe_check import check_recipe
-    drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
+    drop = make_audit_step("drop_column", {"column": "year"}, reason="drop it", place="T2:samples_with_era", started_from="subtab_mlst_bar")
+    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)     # the copy is made as an older session made it; the KEY rule is what is judged here
     exported = audit_copy_for(world["loaded"].raw, [drop], world["plans"]).recipe
     exported["id"] = f"{RECIPE_ID}_audit"
     exported["info"] = {**(exported.get("info") or {}), "audit_of": RECIPE_ID}

@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional
 import polars as pl
 from shiny import module, reactive, render, ui
 
-from app.blueprint.map_panel import map_server, map_ui
+from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
 from app.blueprint.scaffold import JoinChoice, KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, often_an_id
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
@@ -95,18 +95,10 @@ def _new_layout():
         ui.h4("New recipe from data files"),
         ui.input_text("new_id", "Recipe id", placeholder="amr_study", width="260px"),
         ui.input_text("new_label", "Name shown in the recipe (optional)", width="320px"),
-        ui.input_file("data_files", "Your data files (tab or comma separated text)", multiple=True, accept=[".tsv", ".csv", ".txt"]),
+        ui.input_file("data_files", "Your data files (tab-separated text, .tsv)", multiple=True, accept=[".tsv"]),
         ui.output_ui("new_recipe_files"),
         ui.input_action_button("cancel_new", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-start")
-
-
-def _read_line(info: TableInfo):
-    """What the read of a file says: the separator it used and the columns it got, and a caution on one column (TL-READ-DELIM-1; the words are `utils.read_note`, PROVISIONAL)."""
-    note = info.note
-    if note is None:
-        return ui.div()
-    return ui.div(note.sentence, class_="spv-bp-note spv-bp-bad" if note.caution else "spv-bp-note")
 
 
 def _add_table_layout():
@@ -114,7 +106,7 @@ def _add_table_layout():
     return ui.div(
         ui.h4("Add a table from a data file"),
         ui.output_ui("add_table_kind_ui"),
-        ui.input_file("add_table_file", "Your data file (tab or comma separated text)", multiple=False, accept=[".tsv", ".csv", ".txt"]),
+        ui.input_file("add_table_file", "Your data file (tab-separated text, .tsv)", multiple=False, accept=[".tsv"]),
         ui.output_ui("add_table_details"),
         ui.input_action_button("add_table_close", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-addtable", id="add_table_box")
@@ -522,7 +514,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                     for c in info.columns]
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-                _read_line(info),
                 ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
                                 width="320px"),
@@ -644,12 +635,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         files = input.add_table_file()
         if up is None or not files:
             return
-        for name in list(up.names):
-            up.remove(name)
         f = files[0]
+        before = list(up.names)
         try:
             with open(f["datapath"], "rb") as handle:
                 up.add(f["name"], handle.read())
+            for name in before:                 # the new file replaces the old one only when it was accepted
+                if name != Path(f["name"]).name:
+                    up.remove(name)
         except (OSError, ScaffoldRefused) as error:
             say(str(error))
         add_rev.set(add_rev.get() + 1)
@@ -707,7 +700,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 for c in info.columns]
         return ui.div(
             ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-            _read_line(info),
             (ui.div("The recipe calls this table 'metadata_schema'.", class_="spv-bp-note") if kind == KIND_METADATA
              else ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px")),
             (ui.div("Additional data takes no part in the completion of the ids: no id column is asked.", class_="spv-bp-note") if kind == KIND_ADDITIONAL
@@ -893,7 +885,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def _plot_id(sel: Optional[Selection]) -> Optional[str]:
         if sel is None:
             return None
-        if sel.kind == "plot" or (sel.kind == "tier" and sel.holder == "plot"):
+        if sel.kind == "plot":
             return sel.ident
         return None
 
@@ -906,7 +898,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None:
             return ui.div()
         if pid is None:
-            return ui.div("Choose a plot, or the tier 3 of a plot, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
+            return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
         drawn = m.draw(pid)
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
@@ -1028,6 +1020,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         out: List[Any] = [ui.h5(sel.label)]
         for line in m.tier_words(sel):
             out.append(ui.div(line, class_="spv-bp-note"))
+        if sel.holder in ("named_t2", "named_t3"):
+            out.append(element_panel(m, sel, heading=False))          # the name, the reason and the engine of the place; `from` is shown fixed for a named T2
         items = []
         for i, step in enumerate(steps):
             items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
@@ -1175,9 +1169,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     # --- branch from the end of a tier (one edit, one undo)
     def branch_view(m: ScreenModel, sel: Selection, offers: Dict[str, Optional[str]]):
-        rows = [ui.div("Branch from the end of this tier", class_="spv-bp-h")]
+        rows = [ui.div("Start from this plot" if sel.kind == "plot" else "Branch from the end of this tier", class_="spv-bp-h")]
         for action, why in offers.items():
-            label = {"new_plot": "New plot", "new_join": "New join", "copy_plot": "Copy plot"}.get(action, action)
+            label = BRANCH_LABELS.get(action, action)
             if why is None:
                 rows.append(ui.tags.button(label, type="button", class_="spv-bp-btn", onclick=_click(ns("branch_open"), action)))
             else:
@@ -1193,10 +1187,24 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             groups = m.groups()
             out.append(ui.input_select("br_group", "Group", choices={g: label for g, label in groups} | {"__new__": "A new group"}, width="100%") if groups
                        else ui.input_text("br_group_new", "Id of the first group", value="plots", width="100%"))
+        elif action in ("new_t2", "new_t3"):
+            sel = sel_of(m)
+            kind = "T2" if action == "new_t2" else "T3"
+            reads = "the tier 1 of its table" if action == "new_t2" else "the named T2 you branch from"
+            actions = m.first_step_actions(sel, action) if sel is not None else ()
+            out += [ui.div(f"A named {kind} is a place of its own in the table. It reads {reads} and needs a name and a first step (a place with no step is an error).", class_="spv-bp-nodenote"),
+                    ui.input_text("br_id", f"Id of the named {kind} (letters, digits, _ or -; one name space with the tables and the joins)", width="100%"),
+                    ui.input_text("br_label", "Name (shown wherever the place is picked)", width="100%"),
+                    ui.input_select("br_action", "First step", choices={"": "Choose an action..."} | {a: m.action_label(a) for a in actions}, width="100%"),
+                    ui.input_text("br_why", "Why (write it when the steps of this place repeat those of another place, for example one named T3 for each plot)", width="100%"),
+                    ui.div("The parameters of the step are written next, in the form of the new place; the check says what is still missing.", class_="spv-bp-nodenote")]
         elif action == "new_join":
-            out += [ui.div("A join with no other table is a branch of this table: its own tier 2 and plots.", class_="spv-bp-nodenote"),
-                    ui.input_text("br_id", "Join id (letters, digits, _ or -)", width="100%"),
-                    ui.input_selectize("br_with", "Join with these tables", choices=[t for t in m.tables()], multiple=True, width="100%")]
+            sel = sel_of(m)
+            base = sel.ident if sel is not None else ""
+            out += [ui.div(f"A join reads two or more tables (from: [{base}, ...]). The table you branch from, {base}, is the base: another order gives other rows. For the steps of one table, make a named T2.", class_="spv-bp-nodenote"),
+                    ui.input_text("br_id", "Join id (letters, digits, _ or -; one name space with the tables and the named places)", width="100%"),
+                    ui.input_text("br_label", "Name of the join", width="100%"),
+                    ui.input_selectize("br_with", "Join with these tables, in this order", choices=(m.join_candidates(sel) if sel is not None else []), multiple=True, width="100%")]
         out.append(ui.div(ui.input_action_button("branch_do", "Add the branch", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("branch_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
         return ui.div(*out)
@@ -1229,6 +1237,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if group == "__new__":
                 group = (new_id or "plots") + "_group"
             params.update(group=group, group_label=label, label=label)
+        elif action in ("new_t2", "new_t3"):
+            first = str(val("br_action", "") or "")
+            params.update(label=str(val("br_label", "") or "").strip(), steps=[{"action": first}] if first else [], why=str(val("br_why", "") or "").strip() or None)
         elif action == "new_join":
             params.update(others=list(val("br_with", []) or []), label=label)
         result = m.branch(sel, action, **params)
@@ -1259,7 +1270,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
             out.append(ui.div("A field that is deleted is not imported by HOME. A change of a type changes how HOME reads that column.", class_="spv-bp-nodenote"))
-        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv", ".csv", ".txt"]))
+        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv"]))
         return ui.div(*out)
 
     @reactive.effect
@@ -1306,8 +1317,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         finish(m.add_data_file(sel.ident, f["name"], data))
 
     # --- the other elements: a generated form of the keys a text field can hold
-    def element_panel(m: ScreenModel, sel: Selection):
-        out: List[Any] = [ui.h5(sel.label)]
+    def element_panel(m: ScreenModel, sel: Selection, heading: bool = True):
+        out: List[Any] = [ui.h5(sel.label)] if heading else []
         form = m.element_form(sel)
         if form is None:
             return ui.div(*out, ui.div("Choose a part of a table, a join or a plot.", class_="spv-bp-note"))
@@ -1315,6 +1326,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         for f in form.fields:
             wid = f"ef_{f.key}"
             help_line = ui.div(f.help, class_="spv-bp-nodenote") if f.help else ""
+            if f.kind == "steps" and sel.kind == "tier":
+                continue                                              # the steps of a named place are edited in the list of steps below
+            if sel.holder == "named_t2" and f.key == "from":
+                out.append(ui.div(ui.strong("from: "), str(f.value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
+                continue
             if f.kind in KINDS_EDITED_IN_A_FORM:
                 value = f.value
                 if f.kind == "bool":
@@ -1336,6 +1352,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
         if any(f.kind in KINDS_EDITED_IN_A_FORM for f in form.fields):
             out.append(ui.input_action_button("elem_save", "Save", class_="spv-bp-btn spv-bp-primary"))
+        if sel.kind == "plot":
+            copy_offer = {a: why for a, why in m.branch_offers(sel).items() if why is None}      # a plot has no steps: the one thing it offers is a copy of itself
+            if copy_offer:
+                out.append(branch_view(m, sel, copy_offer))
         return ui.div(*out)
 
     @reactive.effect
@@ -1350,7 +1370,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         made = 0
         for f in form.fields:
-            if f.kind not in KINDS_EDITED_IN_A_FORM:
+            if f.kind not in KINDS_EDITED_IN_A_FORM or (sel.holder == "named_t2" and f.key == "from"):
                 continue
             got = val(f"ef_{f.key}")
             if got is None or (f.kind == "bool" and got == ""):

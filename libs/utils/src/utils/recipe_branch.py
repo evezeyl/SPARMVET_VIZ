@@ -1,39 +1,40 @@
-"""Branch actions of the recipe editor, as edits (slice BP-S12a, D-1145, D-1149; design of BLUEPRINT round 2, section 3).
+"""Branch actions of the recipe editor, as edits (slice BP-S12a, D-1145, D-1149; changed by the `from:` change, slice S7, D-1450, D-1470, D-1480).
 
-A branch is a lineage bifurcation at the END of a tier: upstream stays shared, downstream diverges (ADR-082 Q3). The format holds three
-shapes, and these functions write them:
-- `new_join`: a new join that reads the tier 1 of a table (that table is its base, the first ingredient; the other tables are chosen);
-- `new_plot`: a new plot that reads the end of a table or a join (a plot reads the table after its tier 2; with no tier 2 step, after its tier 1);
-- `copy_plot`: a copy of a plot, under another id, reading the same table (another tier 3, mapping or layers is then an ordinary edit).
-Each new element is written as its own fragment file, the way the shipped recipes do (`<recipe id>/assembly/<join id>_assembly.yaml` for the
-tier 1 of a join, `<recipe id>/plots/<plot id>.yaml` for a plot entry), and is ONE change (`utils.recipe_edit.Compound`: one journal line, one
-undo). `copy_steps` is NOT a branch: it is the ordinary edit "Copy steps to ...", the way a split inside a tier is written (D-1149, Q7 option a),
-and it says so in a note: the copied steps are repeated work, a change of one is not made to the other.
+A branch is a lineage bifurcation at the END of a tier: upstream stays shared, downstream diverges (ADR-082 Q3). The format holds these shapes,
+and these functions write them:
+- `new_t2`: a new NAMED T2 of a table, written inside the table under `tier2:` with `from: <its table>` (answer 264); it is offered at the end of a tier 1;
+- `new_t3`: a new NAMED T3 of a table, written under `tier3:` with `from: <a named T2 of that table>` (D-1470); it is offered at the end of a named T2, never at the
+  end of a tier 1 and never on a table that has no named T2;
+- `new_join`: a new join, `from: [the table at the place, the other tables]` (D-1454); it needs at least one other table (the one-table "New join" is replaced
+  by "New T2": steps on one table are a named T2, D-1450);
+- `new_plot`: a new plot that reads the place (`from:` the table, the named T2 or the named T3, D-1425); a plot only draws;
+- `copy_plot`: a copy of a plot, under another id, reading the same place.
+Each new element is written as its own fragment file, the way the shipped recipes do (`<recipe id>/wrangling/<id>.yaml` for a named place, which holds the
+WHOLE entry, `<recipe id>/assembly/<join id>_assembly.yaml` for the tier 1 of a join, `<recipe id>/plots/<plot id>.yaml` for a plot entry), and is ONE change
+(`utils.recipe_edit.Compound`: one journal line, one undo). `copy_steps` is NOT a branch: it is the ordinary edit "Copy steps to ...", the way a split
+inside a tier is written (D-1149, Q7 option a), and it says so in a note: the copied steps are repeated work, a change of one is not made to the other.
+BLUEPRINT never makes the node "steps for this plot": only the audit does (answer 263, D-1514; F12 refuses it in the `build` profile).
 
-A place is the id of a node of the recipe graph (`utils.recipe_graph`): `T1:<table>`, `T2:<table>`, `T3:<plot>`. Only the end of a tier is
-a place to branch from: there is no function that branches at a step inside a tier. A tier 2 with no step is the same table as its tier 1
-(identity), so it is read as the end of the tier 1 (`end_of`). `offers_at` says which actions a place offers and, for each one it does not,
-why, in one plain sentence; the rules it applies are the format's (the checker's J04 for the ingredients of a join, the reading of a plot's
-table), none of its own. The recipe check judges the new element afterwards, as it judges any edit: nothing here blocks what the check only
-reports (D-0009). What is refused here is what cannot be written at all: an id already in use, an id that is no file name, a table that is not
-there, a group that does not exist and has no label to be made with.
+A place is the id of a node of the recipe graph (`utils.recipe_graph`): `T1:<table>`, `T2:<named T2 id>`, `T3:<named T3 id>`, `P:<plot id>`. Only the end of a
+tier is a place to branch from: there is no function that branches at a step inside a tier. `offers_at` says which actions a place offers and, for each one it
+does not, why, in one plain sentence; the rules it applies are the format's (the checker's J04 for the tables of a join, F05 for the reading of a named place,
+D-1470 for the levels), none of its own. The ids of tables, joins and named places are ONE name space (D-1463): a new id that clashes there, after capitals and
+Unicode form (N02), is refused here, before it is written. The recipe check judges the new element afterwards, as it judges any edit: nothing here blocks what the check only
+reports (D-0009). What is refused here is what cannot be written at all: an id already in use, an id that is no file name, a table that is not there, a group
+that does not exist and has no label to be made with, and a named place with no `ui_label` or no step (F07, F08: a named place is written only with both).
 
 Pure: no Shiny, no disk (the text of a source file is handed in), no registry.
 
-PROVISIONAL (the builder's, MINE in the design): the words of every sentence, the file names (`<id>_assembly.yaml`), the label "(copy)" of a copied
+PROVISIONAL (the builder's, MINE in the design): the words of every sentence, the file names (`wrangling/<id>.yaml`, `<id>_assembly.yaml`), the label "(copy)" of a copied
 plot, that a group named for a new plot is made when it does not exist and a label is given, that an id must be letters, digits, underscore and hyphen
-because it becomes a file name, that a place with an empty tier 2 stands for its tier 1.
-PROVISIONAL, a user-experience choice (not in the design): a new plot is refused at the tier 1 end of a table that has tier-2 steps ("branch from the
-tier 2 end"); the alternative is to offer it there and read the table after its tier 2 anyway. PROVISIONAL too: a new join starts with an empty
-tier 1 and a note; the join designer writes its steps.
-Open for the check slice: the length of a new id against the path budget of D-1117 (only HOME's `app/modules/name_budget.py` computes it, and the libraries
-do not import it, D-1136).
+because it becomes a file name, that a new named place asks for its first step (the check refuses a place with none, F08), that a plot is offered at every end
+of a tier including a tier 1 whose table has named places (the plot then reads the tier 1 itself, which the format allows).
 
 # @deps
-# provides: function:offers_at, function:end_of, function:join_candidates, function:new_join, function:new_plot, function:copy_plot, function:copy_steps, function:plot_path, function:branch_edit, constant:BRANCH_ACTIONS
-# consumes: libs/utils/src/utils/recipe_edit.py (AddFile, AddKey, InsertItem, SetValue, Compound, EditRefused, set_value, same_recipe, read_text), libs/utils/src/utils/recipe_factory.py (Include, minimal_join, minimal_plot, recipe_text), libs/utils/src/utils/recipe_graph.py (build_graph, RecipeGraphError), libs/utils/src/utils/recipe_tiers.py
+# provides: function:offers_at, function:join_candidates, function:new_t2, function:new_t3, function:new_join, function:new_plot, function:copy_plot, function:copy_steps, function:plot_path, function:branch_edit, function:name_space_problem, function:place_table, constant:BRANCH_ACTIONS
+# consumes: libs/utils/src/utils/recipe_edit.py (AddFile, AddKey, InsertItem, SetValue, Compound, EditRefused, set_value, same_recipe, read_text), libs/utils/src/utils/recipe_factory.py (Include, minimal_join, minimal_plot, minimal_named_place, recipe_text), libs/utils/src/utils/recipe_graph.py (build_graph, RecipeGraphError), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/portable_names.py (fold_key)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_branch.py, libs/blueprint_arch/tests/test_draft_branch.py
-# doc: .claude/design/studies/blueprint_2026-12/round2/design.md (section 3, slice S12a), .claude/design/spaces/BLUEPRINT.md
+# doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3.3, 3.4, 3.6, 10), .claude/design/studies/blueprint_2026-12/round2/design.md (section 3, slice S12a), .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
 from __future__ import annotations
@@ -42,18 +43,19 @@ import copy
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
+from utils.portable_names import fold_key
 from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, SetValue, read_text, same_recipe,
                                set_value)
-from utils.recipe_factory import Include, minimal_join, minimal_plot, recipe_text
+from utils.recipe_factory import Include, minimal_join, minimal_named_place, minimal_plot, recipe_text
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
+NEW_T2 = "new_t2"
+NEW_T3 = "new_t3"
 NEW_JOIN = "new_join"
 NEW_PLOT = "new_plot"
 COPY_PLOT = "copy_plot"
-BRANCH_ACTIONS = (NEW_JOIN, NEW_PLOT, COPY_PLOT)
-
-_TIERS = {"T1": "tier1", "T2": "tier2", "T3": "tier3"}
+BRANCH_ACTIONS = (NEW_T2, NEW_T3, NEW_JOIN, NEW_PLOT, COPY_PLOT)
 
 
 # -- reading the recipe
@@ -72,16 +74,6 @@ def _node(graph: RecipeGraph, place: str):
     if not isinstance(place, str) or not graph.has_node(place):
         raise EditRefused(f"'{place}' is not a place of this recipe")
     return graph.node(place)
-
-
-def end_of(raw: Any, place: str) -> str:
-    """The place where the table or plot of `place` ends: a tier 2 with no step is the table of its tier 1 (an empty tier equals the one before,
-    ADR-014), so its place is that tier 1; every other place is its own end. EditRefused for an id that is not a node."""
-    graph = _graph(raw)
-    node = _node(graph, place)
-    if node.kind == "T2" and not node.steps:
-        return f"T1:{node.name}"
-    return place
 
 
 def _schemas(raw: dict) -> List[str]:
@@ -111,19 +103,59 @@ def _plots(raw: dict) -> Dict[str, Tuple[str, Any]]:
     return found
 
 
+def _named_ids(raw: dict) -> List[str]:
+    return [str(name) for name in recipe_tiers.named_place_index(raw)]
+
+
+def _taken_ids(raw: dict) -> List[str]:
+    """The ids of the ONE name space of a recipe (D-1463): every table, the metadata, every joined table and every named place. Plot ids are their own name space."""
+    return _schemas(raw) + _joins(raw) + _named_ids(raw)
+
+
+def name_space_problem(raw: Any, new_id: Any, what: str) -> Optional[str]:
+    """None when `new_id` can be the id of a new table, join or named place; else one plain sentence (D-1463). An id that is no file name, or one that is already used
+    in the one name space, also when it differs only by capitals or the Unicode form (check N02), is refused: `from:` could not tell the two apart."""
+    if not isinstance(new_id, str) or not new_id.strip():
+        return f"Give the new {what} an id."
+    if not RECIPE_ID_FORM.match(new_id):
+        return (f"The id '{new_id}' cannot be used: it is also the name of the file of the new {what}, so it starts with a letter or a digit and has "
+                "letters, digits, underscore and hyphen only.")
+    if isinstance(raw, dict):
+        for taken in _taken_ids(raw):
+            if taken == new_id:
+                return f"The id '{new_id}' is already used in this recipe (a table, a join or a named place): choose another."
+            if fold_key(taken) == fold_key(new_id):
+                return (f"The id '{new_id}' is the same as '{taken}' apart from capitals or the form of a letter: the ids of tables, joins and named places are one list, "
+                        "and `from:` could not tell them apart. Choose another.")
+    return None
+
+
+def place_table(raw: Any, place: str) -> str:
+    """The table a place of the graph belongs to: the table of a `T1:`, the table a named place is written in, the table a plot reads (its place's table). EditRefused for an id that is not a node."""
+    graph = _graph(raw)
+    return _table_of(_node(graph, place))
+
+
+def _table_of(node) -> str:
+    return node.name if node.kind == "T1" else (node.table or node.name)
+
+
 def join_candidates(raw: Any, place: str) -> List[str]:
-    """The tables that can be the other ingredients of a join branched from `place` (a join reads tables only, J04): every schema of the recipe
+    """The tables that can be the other tables of a join branched from `place` (a join reads source tables only, J04): every schema of the recipe
     (data, additional, the metadata) except the base itself, in the order the recipe writes them."""
     graph = _graph(raw)
-    node = _node(graph, end_of(raw, place))
-    return [s for s in _schemas(raw) if s != node.name]
+    node = _node(graph, place)
+    return [s for s in _schemas(raw) if s != _table_of(node)]
 
 
 # -- what a place offers
 
 def offers_at(raw: Any, place: str) -> Dict[str, Optional[str]]:
     """For each branch action, None when `place` offers it, else the reason in one plain sentence. EditRefused when the recipe cannot be drawn as a
-    graph or `place` is not a node of it. Only the end of a tier offers anything: the place of a step inside a tier does not exist here."""
+    graph or `place` is not a node of it. Only the end of a tier offers anything: the place of a step inside a tier does not exist here.
+
+    The rule of the next available tier (D-1450, D-1470): at the end of a tier 1 a named T2 is offered, never a named T3; at the end of a named T2 a named T3 is offered;
+    at the end of a named T3 only a plot. A plot is offered at the end of every tier; a join only at the end of the tier 1 of a source table."""
     graph = _graph(raw)
     node = _node(graph, place)
     if node.kind == "DS":
@@ -132,29 +164,40 @@ def offers_at(raw: Any, place: str) -> Dict[str, Optional[str]]:
     if graph.is_metadata_node(node.id):
         why = "The metadata table is not a place to branch from: join it onto a data table, the data table first."
         return {a: why for a in BRANCH_ACTIONS}
-    end = graph.node(end_of(raw, place))
     offers: Dict[str, Optional[str]] = {}
-    # a new join reads the tier 1 of a table
-    if end.kind == "T3":
-        offers[NEW_JOIN] = "Nothing reads a plot, so a join cannot branch from it."
-    elif end.kind == "T2":
-        offers[NEW_JOIN] = "A join reads the tier 1 of its tables, not their tier 2: branch from the tier 1 end of this table."
-    elif end.collection_kind != "schema":
-        offers[NEW_JOIN] = "A join joins tables, not another join (check J04): branch from a table."
+    if node.kind == "P":
+        why = "A figure is not the end of a tier: to start from this plot, copy it."
+        offers = {NEW_T2: why, NEW_T3: why, NEW_JOIN: why, NEW_PLOT: why, COPY_PLOT: None}
+        return offers
+    # a new named T2 reads the tier 1 of its table
+    if node.kind == "T1":
+        offers[NEW_T2] = None
+    else:
+        offers[NEW_T2] = (f"A named T2 reads the tier 1 of its table: branch from the end of the tier 1 of {node.table}.")
+    # a new named T3 reads a named T2 (D-1470: a tier is a successive level, never the tier 1)
+    if node.kind == "T2":
+        offers[NEW_T3] = None
+    elif node.kind == "T1":
+        if recipe_tiers.named_places(_table_body(raw, node.name), "tier2"):
+            offers[NEW_T3] = f"A named T3 reads a named T2, not a tier 1: branch from the end of a named T2 of {node.name}."
+        else:
+            offers[NEW_T3] = (f"A named T3 reads a named T2, and {node.name} has none. Make a named T2 first, then a named T3 from it.")
+    else:
+        offers[NEW_T3] = "After a named T3 only a plot can follow; there is no fourth tier."
+    # a new join reads the tier 1 of source tables
+    if node.kind != "T1":
+        offers[NEW_JOIN] = "A join reads the tier 1 of its tables, not their named places: branch from the tier 1 end of a table."
+    elif node.collection_kind != "schema":
+        offers[NEW_JOIN] = "A join joins tables of the recipe, not another join. Branch from a table."
     else:
         offers[NEW_JOIN] = None
-    # a new plot reads what a table or a join ends with
-    if end.kind == "T3":
-        offers[NEW_PLOT] = "A plot is not read by another plot: to start from this one, copy it."
-    elif end.kind == "T1" and graph.node(f"T2:{end.name}").steps:
-        # PROVISIONAL (a user-experience choice, not in the design): refused here, offered at the tier 2 end
-        n = len(graph.node(f"T2:{end.name}").steps)
-        offers[NEW_PLOT] = (f"A plot reads the table after its tier 2 ({n} step{'s' if n != 1 else ''}): "
-                            "branch from the tier 2 end of this table.")
-    else:
-        offers[NEW_PLOT] = None
-    offers[COPY_PLOT] = None if end.kind == "T3" else "Only a plot can be copied: choose a plot."
+    offers[NEW_PLOT] = None                      # a plot reads any end of a tier (D-1425); it only draws
+    offers[COPY_PLOT] = "Only a plot can be copied: choose a plot."
     return offers
+
+
+def _table_body(raw: dict, table: str) -> Any:
+    return recipe_tiers.collection_bodies_in_order(raw).get(table)
 
 
 def _require(raw: Any, place: str, action: str) -> Tuple[RecipeGraph, Any]:
@@ -162,7 +205,7 @@ def _require(raw: Any, place: str, action: str) -> Tuple[RecipeGraph, Any]:
     if offers[action] is not None:
         raise EditRefused(offers[action])
     graph = _graph(raw)
-    return graph, graph.node(end_of(raw, place))
+    return graph, graph.node(place)
 
 
 # -- ids and the sections that hold the new element
@@ -215,21 +258,58 @@ def _fragment(rid: str, folder: str, name: str) -> Tuple[str, Include]:
 
 # -- the actions
 
+def _new_place(raw: Any, place: str, action: str, kind: str, new_id: str, label: Any, steps: Optional[Iterable[dict]], why: Optional[str]) -> Compound:
+    graph, end = _require(raw, place, action)
+    problem = name_space_problem(raw, new_id, f"named {kind}")
+    if problem:
+        raise EditRefused(problem)
+    if not isinstance(label, str) or not label.strip():
+        raise EditRefused(f"Give the named {kind} a name. HOME shows it where a place is chosen.")
+    chosen = [dict(step) for step in (steps or ()) if isinstance(step, dict)]
+    if not chosen:
+        raise EditRefused(f"A named {kind} needs at least one step. Choose its first step; you can add the others after.")
+    table = _table_of(end)
+    reads = table if kind == "T2" else end.name
+    entry = minimal_named_place(kind, reads, chosen, label.strip(), why=why.strip() if isinstance(why, str) and why.strip() else None)
+    rid = _recipe_id(raw)
+    rel, include = _fragment(rid, "wrangling", new_id)
+    tier = "tier2" if kind == "T2" else "tier3"
+    body_path = _table_path(raw, table)
+    edit = _add_to(raw, body_path + (tier,), new_id, include, f"the {tier} of {table}")
+    reads_words = f"the tier 1 of {table}" if kind == "T2" else f"the named T2 {reads}"
+    what = f"branch from the end of {end.name}: new named {kind} {new_id} (reads {reads_words})"
+    return Compound((AddFile(rel, recipe_text(entry)), edit), what, ())
+
+
+def new_t2(raw: Any, place: str, new_id: str, label: str, steps: Iterable[dict], *, why: Optional[str] = None) -> Compound:
+    """A new named T2 of the table at `place` (the end of its tier 1): written inside the table under `tier2:` as its own file `<recipe id>/wrangling/<new_id>.yaml`
+    that holds the whole entry (`ui_label`, `why`, `from: <its table>`, `steps`; answer 264). One change. `label` (the ui_label) and at least one step are required
+    (F07, F08)."""
+    return _new_place(raw, place, NEW_T2, "T2", new_id, label, steps, why)
+
+
+def new_t3(raw: Any, place: str, new_id: str, label: str, steps: Iterable[dict], *, why: Optional[str] = None) -> Compound:
+    """A new named T3 of the table at `place` (the end of a named T2 of it): written under `tier3:` with `from: <that named T2>` (D-1470), as its own file
+    `<recipe id>/wrangling/<new_id>.yaml`. One change. Offered only at the end of a named T2: never at the end of a tier 1, never on a table with no named T2."""
+    return _new_place(raw, place, NEW_T3, "T3", new_id, label, steps, why)
+
+
 def new_join(raw: Any, place: str, new_id: str, others: Sequence[str] = (), *, label: Optional[str] = None, description: Optional[str] = None) -> Compound:
-    """A new join that reads the tier 1 of the table at `place` (its base, the first ingredient) and of `others` (tables, in the order given), with
-    its own empty tier 1 in `<recipe id>/assembly/<new_id>_assembly.yaml`. One change. The steps that join the tables are written afterwards: the
-    note of the change says so, because the recipe check does not (PROVISIONAL: a join with an empty tier 1 and a note; the join designer writes
-    the steps)."""
+    """A new join `from: [the table at place, *others]` (the base first, D-1454, D-1480) with its own empty tier 1 in `<recipe id>/assembly/<new_id>_assembly.yaml`.
+    One change. At least one other table is needed: the steps of a single table are a named T2 (D-1450), so the one-table join is not made here. The steps that join the
+    tables are written afterwards: the note of the change says so, because the recipe check does not (PROVISIONAL: a join with an empty tier 1 and a note; the join
+    designer writes the steps). The first table of `from:` is the base: another order gives other rows."""
     graph, end = _require(raw, place, NEW_JOIN)
-    taken = _schemas(raw) + _joins(raw)
-    problem = _id_problem(new_id, taken, "join")
+    problem = name_space_problem(raw, new_id, "join")
     if problem:
         raise EditRefused(problem)
     candidates = join_candidates(raw, place)
     chosen = list(others)
+    if not chosen:
+        raise EditRefused("A join joins at least two tables: choose the other table(s). To write steps on one table, make a named T2 of it (New T2).")
     for other in chosen:
         if other == end.name or chosen.count(other) > 1:
-            raise EditRefused(f"The table '{other}' is listed twice; list each table once (check J04).")
+            raise EditRefused(f"The table '{other}' is listed twice; list each table once.")
         if other not in candidates:
             raise EditRefused(f"'{other}' is not a table of this recipe. A join joins tables; the tables are: {', '.join(candidates) or 'none'}.")
     rid = _recipe_id(raw)
@@ -238,12 +318,12 @@ def new_join(raw: Any, place: str, new_id: str, others: Sequence[str] = (), *, l
     entry: Dict[str, Any] = {"ui_label": made["ui_label"]}
     if description:
         entry["description"] = description
-    entry["ingredients"] = made["ingredients"]
+    entry["from"] = made["from"]
     entry["tier1"] = include
     names = " + ".join([end.name, *chosen])
     what = f"branch from the tier 1 of table {end.name}: new join {new_id} ({names})"
     return Compound((AddFile(rel, recipe_text({"steps": []})), _add_to(raw, ("joins",), new_id, entry, "joins")), what,
-                    (f"The join {new_id} has no step yet: write the steps that join {names}.",))
+                    (f"The join {new_id} has no step yet: write the steps that join {names}. The first table, {end.name}, is the base: another order gives other rows.",))
 
 
 def _group_edit(raw: dict, group: str, group_label: Optional[str], new_id: str, include: Include):
@@ -262,9 +342,9 @@ def _group_edit(raw: dict, group: str, group_label: Optional[str], new_id: str, 
 
 def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[str] = None, mapping: Optional[Mapping[str, str]] = None,
              layers: Optional[Iterable[dict]] = None, group_label: Optional[str] = None) -> Compound:
-    """A new plot that reads the table or join at `place` (the end of its tier 1 or of its tier 2), in `group` (made when it does not exist and
-    `group_label` is given), as its own file `<recipe id>/plots/<new_id>.yaml`. One change. Without `layers` it is a bar chart (`geom_bar`)
-    and without `mapping` it has no aesthetic yet: the note of the change says that the user still writes it (the recipe check does not)."""
+    """A new plot that reads the place `place` (`from:` the table, the named T2 or the named T3 at the end of that tier, D-1425), in `group` (made when it does not
+    exist and `group_label` is given), as its own file `<recipe id>/plots/<new_id>.yaml`. One change. A plot only draws: it holds no steps (D-1426). Without `layers` it is a
+    bar chart (`plotnine_geom_bar`) and without `mapping` it has no aesthetic yet: the note of the change says that the user still writes it (the recipe check does not)."""
     graph, end = _require(raw, place, NEW_PLOT)
     problem = _id_problem(new_id, _plots(raw), "plot")
     if problem:
@@ -282,7 +362,7 @@ def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[s
 
 def copy_plot(raw: Any, place: str, new_id: str, *, group: Optional[str] = None, group_label: Optional[str] = None, label: Optional[str] = None,
               source_text: Optional[str] = None) -> Compound:
-    """A copy of the plot at `place` under `new_id`, reading the same table, in its own file `<recipe id>/plots/<new_id>.yaml`, in `group` (the
+    """A copy of the plot at `place` (`P:<plot>`) under `new_id`, reading the same place, in its own file `<recipe id>/plots/<new_id>.yaml`, in `group` (the
     group of the original by default; made when it does not exist and `group_label` is given). The label is `label`, else the original's with
     " (copy)". One change.
 
@@ -327,9 +407,8 @@ def plot_path(raw: Any, plot_id: str) -> RecipePath:
     return ("analysis_groups", found[0], "plots", plot_id)
 
 
-def _element_path(raw: dict, kind: str, name: str) -> RecipePath:
-    if kind == "T3":
-        return plot_path(raw, name)
+def _table_path(raw: dict, name: str) -> RecipePath:
+    """The path of a table or a joined table in the recipe."""
     for section in recipe_tiers.SCHEMA_SECTIONS:
         body = raw.get(section)
         if isinstance(body, dict) and name in body:
@@ -341,39 +420,48 @@ def _element_path(raw: dict, kind: str, name: str) -> RecipePath:
     raise EditRefused(f"the recipe has no table '{name}'")
 
 
-def _steps_place(raw: dict, graph: RecipeGraph, place: str) -> Tuple[RecipePath, str, Optional[list]]:
-    """(the path of the element, the key of the tier, the steps written there or None when the tier is not written)."""
+def _steps_holder(raw: dict, graph: RecipeGraph, place: str) -> Tuple[RecipePath, Optional[list]]:
+    """(the path of the mapping that holds `steps` at `place`, the steps written there or None when they are not written). A tier 1 is `<table>.tier1`; a named place is
+    `<table>.tier2.<id>` or `<table>.tier3.<id>`."""
     node = _node(graph, place)
-    if node.kind not in _TIERS:
-        raise EditRefused("The file as read has no steps: choose the end of a tier.")
-    path = _element_path(raw, node.kind, node.name)
-    tier = _TIERS[node.kind]
-    body = _at(raw, path)
-    held = body.get(tier) if isinstance(body, dict) else None
+    if node.kind == recipe_tiers.PLOT_STEPS:
+        raise EditRefused("The place 'steps for this plot' is written only by the audit: it is not edited here, so steps cannot be copied to or from it.")
+    if node.kind not in ("T1", "T2", "T3"):
+        raise EditRefused("The file as read and a figure have no steps: choose the end of a tier.")
+    if node.kind == "T1":
+        path = _table_path(raw, node.name) + ("tier1",)
+    else:
+        index = recipe_tiers.named_place_index(raw)
+        found = index.get(node.name)
+        if found is None:
+            raise EditRefused(f"'{place}' is not a named place of this recipe")
+        tier, table, _place = found
+        path = _table_path(raw, table) + (tier, node.name)
+    held = _at(raw, path)
     if held is None:
-        return path, tier, None
+        return path, None
     if not isinstance(held, dict):
-        raise EditRefused(f"{tier} of '{node.name}' is not a mapping with steps, so steps cannot be copied to or from it")
+        raise EditRefused(f"{_words(place)} is not a mapping with steps, so steps cannot be copied to or from it")
     steps = held.get("steps")
     if steps is None:
-        return path, tier, None
+        return path, None
     if not isinstance(steps, list):
-        raise EditRefused(f"the steps of {tier} of '{node.name}' are not a list")
-    return path, tier, steps
+        raise EditRefused(f"the steps of {_words(place)} are not a list")
+    return path, steps
 
 
 def _words(place: str) -> str:
     kind, _, name = place.partition(":")
-    return {"T1": f"tier 1 of {name}", "T2": f"tier 2 of {name}", "T3": f"tier 3 of the plot {name}"}.get(kind, place)
+    return {"T1": f"tier 1 of {name}", "T2": f"named T2 {name}", "T3": f"named T3 {name}", "P": f"plot {name}", "PS": "steps for this plot"}.get(kind, place)
 
 
 def copy_steps(raw: Any, source: str, target: str, *, steps: Optional[Sequence[int]] = None, at: Optional[int] = None) -> Compound:
     """The ordinary edit "Copy steps to ...": the steps of the tier at `source` (all, or those at the positions `steps`, 0-based, in the order
     given) are copied into the tier at `target`, at position `at` (0-based; the end by default). One change. Not a branch: a split inside
-    a tier is written as copied steps (D-1149), and the note says that the copies are repeated work. A tier the target does not write yet is
-    written. The check judges the result (a join step copied to a tier 2 is refused by the check as it would be if typed)."""
+    a tier is written as copied steps (D-1149), and the note says that the copies are repeated work. A tier 1 the target does not write yet is
+    written. The check judges the result (a join step copied to a named place is refused by the check as it would be if typed)."""
     graph = _graph(raw)
-    src_path, src_tier, src_steps = _steps_place(raw, graph, source)
+    src_path, src_steps = _steps_holder(raw, graph, source)
     if not src_steps:
         raise EditRefused(f"The {_words(source)} has no step to copy.")
     if steps is None:
@@ -386,20 +474,19 @@ def copy_steps(raw: Any, source: str, target: str, *, steps: Optional[Sequence[i
         if not picked:
             raise EditRefused("Choose at least one step to copy.")
     copies = [copy.deepcopy(src_steps[i]) for i in picked]
-    dst_path, dst_tier, dst_steps = _steps_place(raw, graph, target)
+    dst_path, dst_steps = _steps_holder(raw, graph, target)
     if dst_steps is None:
-        body = _at(raw, dst_path)
-        held = body.get(dst_tier) if isinstance(body, dict) else None
+        held = _at(raw, dst_path)
         if isinstance(held, dict):
-            edits: List[Any] = [AddKey(dst_path + (dst_tier,), "steps", copies)]
+            edits: List[Any] = [AddKey(dst_path, "steps", copies)]
         else:
-            edits = [AddKey(dst_path, dst_tier, {"steps": copies})]
+            edits = [AddKey(dst_path[:-1], dst_path[-1], {"steps": copies})]
         position = 0
     else:
         position = len(dst_steps) if at is None else at
         if isinstance(position, bool) or not isinstance(position, int) or not 0 <= position <= len(dst_steps):
             raise EditRefused(f"The {_words(target)} has {len(dst_steps)} step(s): the position to copy to is between 1 and {len(dst_steps) + 1}.")
-        edits = [InsertItem(dst_path + (dst_tier, "steps"), position + k, step) for k, step in enumerate(copies)]
+        edits = [InsertItem(dst_path + ("steps",), position + k, step) for k, step in enumerate(copies)]
     n = len(copies)
     what = f"copy {n} step{'s' if n != 1 else ''} from the {_words(source)} to the {_words(target)}"
     note = (f"The {n} step{'s' if n != 1 else ''} copied now exist{'s' if n == 1 else ''} twice, once in the {_words(source)} and once in the "
@@ -410,6 +497,10 @@ def copy_steps(raw: Any, source: str, target: str, *, steps: Optional[Sequence[i
 def branch_edit(raw: Any, action: str, place: str, **params: Any) -> Compound:
     """The edit of one branch action at `place` (`BRANCH_ACTIONS`); `params` are those of the function of the action. EditRefused for an unknown
     action or one the place does not offer."""
+    if action == NEW_T2:
+        return new_t2(raw, place, **params)
+    if action == NEW_T3:
+        return new_t3(raw, place, **params)
     if action == NEW_JOIN:
         return new_join(raw, place, **params)
     if action == NEW_PLOT:

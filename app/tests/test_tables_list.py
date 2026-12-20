@@ -80,9 +80,29 @@ def test_a_pick_that_is_no_table_of_the_recipe_falls_back(recipe):
     assert valid_pick(None, graph) is None
 
 
-@pytest.mark.parametrize("view,picked,expected", [("T3", True, "T2"), ("T3", False, "T3"), ("T1", True, "T1"), ("T2", True, "T2"), ("SRC", True, "SRC")])
-def test_t3_reads_as_t2_only_while_a_table_is_picked(view, picked, expected):
-    assert exploration_view(view, picked) == expected
+@pytest.mark.parametrize("view,offered,expected", [
+    ("T3", None, "T3"),                      # no table picked: the choice is left as it is
+    ("T3", ["SRC", "T1"], "T1"),             # a table with no T2 and no T3
+    ("T2:x", ["SRC", "T1"], "T1"),           # a table with no named T2
+    ("T2:x", ["SRC", "T1", "T2:y"], "T1"),   # a table with another named T2
+    ("T2:y", ["SRC", "T1", "T2:y"], "T2:y"),  # a table with this named T2
+    ("T3:x", ["SRC", "T1", "T2:a", "T2:b"], "T1"),   # a table with two named T2, no T3
+    ("T2:b", ["SRC", "T1", "T2:a", "T2:b"], "T2:b"),
+    ("T3:p", ["SRC", "T1", "T3:p"], "T3:p"),
+    ("T1", ["SRC", "T1"], "T1"),
+    ("SRC", ["SRC", "T1"], "SRC"),
+])
+def test_a_choice_the_picked_table_does_not_offer_reads_as_t1(view, offered, expected):
+    assert exploration_view(view, offered) == expected
+
+
+def test_the_offered_places_of_every_table_of_the_recipe_give_a_place_that_is_offered(recipe):
+    from app.modules import place_path
+    raw, graph = recipe
+    for table in graph.collections():
+        offered = [c.value for c in place_path.table_choices(graph, raw, table)]
+        for view in ("T3", "T2:nothing", "T3:nothing", "SRC", "T1"):
+            assert exploration_view(view, offered) in offered
 
 
 def test_the_plots_of_a_table_are_its_whole_lineage_also_after_joins(recipe):
@@ -108,3 +128,12 @@ def test_a_plot_that_is_in_no_group_has_no_button_and_nothing_gives_no_button(re
     assert plot_buttons(raw, ["no_such_plot"]) == []
     assert plot_buttons(raw, []) == []
     assert plot_buttons({}, ["mlst_bar"]) == []
+
+
+def test_the_page_is_told_to_mark_a_table_only_when_it_does_not_show_it_already():
+    """An update of a radio is reported back by Shiny as a choice (a `change`), so an update that repeats what the page shows, or that arrives after a newer click, undoes the click."""
+    from app.modules.tables_list import mark_to_send
+    assert mark_to_send("QC_Reads_Anchor", "MLST_with_metadata") == "QC_Reads_Anchor"      # a tab changed: the page shows the old table
+    assert mark_to_send("Quality_metrics", "Quality_metrics") is None                       # the click is already shown: no echo
+    assert mark_to_send("QC_Reads_Anchor", None) == "QC_Reads_Anchor"                       # nothing shown yet
+    assert mark_to_send(None, "Quality_metrics") is None                                    # nothing to mark

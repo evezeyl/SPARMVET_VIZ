@@ -27,9 +27,11 @@ def schema(*key_columns, other=("x",), **extra):
 
 
 def recipe(entry_steps=None, tier2=None, ingredients=("Samples",), schema_key=("sample_id",)):
+    """One joined table J; `tier2` (steps) is written as its named T2 `j_two` (D-1452), which the plot then reads."""
     raw = {"id": "r", "data_schemas": {"Samples": schema(*schema_key), "Other": schema()},
-           "joins": {"J": {"ingredients": [{"dataset_id": i} for i in ingredients], "tier1": {"steps": entry_steps or []}, **({"tier2": {"steps": tier2}} if tier2 else {})}},
-           "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "target_dataset": "J"}}}}}
+           "joins": {"J": {"from": list(ingredients), "tier1": {"steps": entry_steps or []},
+                           **({"tier2": {"j_two": {"ui_label": "J2", "from": "J", "steps": tier2}}} if tier2 else {})}},
+           "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "from": "j_two" if tier2 else "J"}}}}}
     return raw
 
 
@@ -59,17 +61,18 @@ def test_after_an_aggregation_the_entity_key_is_gone_unless_it_is_a_group_column
 
 def test_the_last_aggregation_wins_and_a_tier_2_aggregation_counts():
     raw = recipe(entry_steps=[GROUP], tier2=[step(action_names.GROUP_BY, by=["country"], named_aggs={"n": "pl.col('n').sum()"})])
-    assert key_candidates_for(raw, "J") == [("country",)]
+    assert key_candidates_for(raw, "j_two") == [("country",)]
+    assert key_candidates_for(raw, "J") == [("country", "year")]          # the table itself is its T1: the named T2 is not read
 
 
 def test_a_renamed_group_column_is_followed_to_its_new_name():
     raw = recipe(entry_steps=[GROUP], tier2=[step(action_names.RENAME, mapping={"year": "year_label"})])
-    assert key_candidates_for(raw, "J") == [("country", "year_label")]
+    assert key_candidates_for(raw, "j_two") == [("country", "year_label")]
 
 
 def test_a_dropped_or_unselected_key_column_is_not_offered():
     dropped = recipe(entry_steps=[GROUP], tier2=[step(action_names.DROP, columns=["year"])])
-    assert key_candidates_for(dropped, "J") == []
+    assert key_candidates_for(dropped, "j_two") == []
     unselected = recipe(entry_steps=[step(action_names.SELECT, exprs=["country", "x"])])
     assert key_candidates_for(unselected, "J") == []
     kept = recipe(entry_steps=[step(action_names.SELECT, exprs=["sample_id", "x"])])
@@ -114,7 +117,7 @@ def test_a_schema_read_directly_gives_its_own_entity_key():
 
 
 def test_an_unknown_table_is_a_plain_key_error():
-    with pytest.raises(KeyError, match="no table or join"):
+    with pytest.raises(KeyError, match="no table, join or named place"):
         key_candidates_for(recipe(), "Nope")
 
 
@@ -140,10 +143,12 @@ def test_a_declared_key_given_as_none_means_none_declared():
     assert key_candidates_for(recipe(), "J", declared=None) == [("sample_id",)]
 
 
-def test_the_entry_may_be_a_join_or_a_schema_and_a_plots_own_tier_3_steps_are_not_read():
-    """The id is a table or join id. A plot of the recipe has tier 3 steps of its own that this function does not read: it gives the candidates of the table."""
-    raw = recipe()
-    raw["analysis_groups"]["g"]["plots"]["p"]["tier3"] = {"steps": [step(action_names.DROP, columns=["sample_id"])]}
-    assert key_candidates_for(raw, "J") == [("sample_id",)]
+def test_the_entry_may_be_a_table_or_a_named_place_and_never_a_plot():
+    """FROM-KEYWORD-FORMAT: the id is a table, a joined table or a named place (one name space, D-1463); a named T3 reads the whole chain (T1, its named T2, its own
+    steps). A plot holds no steps (D-1426): its id is refused (the caller compares the place of its `from:`)."""
+    raw = recipe(tier2=[step(action_names.SORT, by=["sample_id"], maintain_order=True)])
+    raw["joins"]["J"]["tier3"] = {"j_three": {"ui_label": "J3", "from": "j_two", "steps": [step(action_names.DROP, columns=["sample_id"])]}}
+    assert key_candidates_for(raw, "J") == [("sample_id",)] and key_candidates_for(raw, "j_two") == [("sample_id",)]
+    assert key_candidates_for(raw, "j_three") == []
     with pytest.raises(KeyError):
         key_candidates_for(raw, "p")

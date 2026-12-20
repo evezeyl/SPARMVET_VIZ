@@ -50,16 +50,17 @@ def raw_config():
 
 @pytest.fixture(scope="module")
 def stage(tmp_path_factory, raw_config):
-    """build(collection) -> (tier1, tier2) as collected frames, through the real orchestrator."""
+    """build(collection, named_t2=None) -> (tier1, the named T2 or None) as collected frames, through the real orchestrator. A table has a T2 only when its recipe writes a
+    named T2 (D-1424); the canaries that read a T2 name it."""
     clear_data_analysis_recipe_cache()
     orchestrator = DataOrchestrator(RECIPES_DIR)
     keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
     anchors = tmp_path_factory.mktemp("anchors")
 
-    def build(collection: str):
+    def build(collection: str, named_t2: str | None = None):
         path = anchors / f"{collection}.parquet"
         tier1 = orchestrator.materialize_tier1(RECIPE_ID, collection, path, keys=keys).collect()
-        tier2 = orchestrator.materialize_tier2(RECIPE_ID, collection, path, keys=keys).collect()
+        tier2 = orchestrator.materialize_tier2(RECIPE_ID, named_t2, path, keys=keys).collect() if named_t2 else None
         return tier1, tier2
 
     build.orchestrator = orchestrator
@@ -93,7 +94,7 @@ def test_amr_canary_keeps_samples_without_a_gene(stage):
     assert len(added) == 4 and len(best_samples) == 26 and len(failing) == 12
     per_sample = best.group_by("sample_id").len()
 
-    tier1, tier2 = stage("QA_AMR_per_sample")
+    tier1, tier2 = stage("QA_AMR_per_sample", "amr_genes_per_sample")
     # T1 is long: one row per best hit, plus one empty-gene row for each sample with no hit and for each sample with no line in the file.
     assert tier1.height == best.height + len(failing) + len(added)
     assert tier2.height == len(best_samples) + len(failing) + len(added), "a sample is missing, or one with only failing hits was lost"
@@ -111,7 +112,7 @@ def test_missing_sequence_type_stays_missing(stage):
     tier1, tier2 = stage("QA_ST_with_NA")
     assert tier1.height == summary.height
     assert tier1["ST"].null_count() == summary["Sequence Type"].null_count() == 2, "a missing value was filled or dropped"
-    assert tier1.equals(tier2)
+    assert tier2 is None      # the table writes no named T2: it has only its T1 (the old check "T2 equals T1" asked for the same table twice)
 
 
 def test_year_label_has_no_decimal_and_year_stays_numeric(stage):
@@ -150,7 +151,7 @@ def test_fanout_exhibit_multiplies_rows_as_documented(stage, raw_config):
         .with_columns(pl.col("n_res").fill_null(1))
         .with_columns((pl.col("n_res") * pl.col("n_vir")).alias("expected_rows"))
     )
-    tier1, tier2 = stage("QA_fanout_exhibit")
+    tier1, tier2 = stage("QA_fanout_exhibit", "joined_rows_per_sample")
     assert tier1.height == both["expected_rows"].sum()
     assert tier1.height > tier2.height, "the exhibit no longer multiplies rows"
     got = tier2.with_columns(pl.col("sample_id").cast(pl.String)).join(both, on="sample_id")
@@ -171,7 +172,7 @@ def test_aggregated_plot_data_has_no_sample_key(stage):
         .with_columns(pl.col("n_samples").cast(pl.Int64))
         .sort("country", "year_label")
     )
-    tier1, tier2 = stage("QA_aggregated_no_key")
+    tier1, tier2 = stage("QA_aggregated_no_key", "country_year_counts")
     assert "sample_id" in tier1.columns and tier1.height == metadata.height
     assert "sample_id" not in tier2.columns, "the aggregate must not carry the key (that is what this canary is for)"
     got = (
@@ -192,7 +193,7 @@ def test_zscore_depends_on_the_other_samples(stage):
     quast = _tsv("test_data_Quast_*.tsv").select(pl.col("sample_id").cast(pl.String), pl.col("N50").cast(pl.Float64))
     mean, sd = quast["N50"].mean(), quast["N50"].std()
     expected = quast.with_columns(((pl.col("N50") - mean) / sd).alias("expected")).sort("sample_id")
-    _, tier2 = stage("QA_population_zscore")
+    _, tier2 = stage("QA_population_zscore", "n50_with_zscore")
     got = tier2.select(pl.col("sample_id").cast(pl.String), pl.col("n50_zscore").cast(pl.Float64)).sort("sample_id")
     assert got.height == quast.height
     assert (got["n50_zscore"] - expected["expected"]).abs().max() < 1e-9, "z-scores differ from the raw-file oracle"
@@ -217,7 +218,7 @@ def test_every_canary_plot_states_what_to_expect(raw_config):
     assert plots, "the QA group is empty"
     for plot_id, entry in plots.items():
         assert plot_id.startswith("qa_"), plot_id
-        labs = [layer for layer in entry["layers"] if layer["name"] == "labs"]
+        labs = [layer for layer in entry["layers"] if layer["name"] == "plotnine_labs"]      # the prefixed name of the plotnine labs component (D-0091)
         subtitle = (labs[0]["params"].get("subtitle", "") if labs else "")
         assert subtitle.startswith(("Expect", "Inflated")), f"{plot_id}: the expected numbers must be in the plot subtitle"
 

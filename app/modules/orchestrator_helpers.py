@@ -50,7 +50,7 @@ DEFAULT_HOME_STATE: dict = {
     # Navigation
     "active_group_tab": None,
     "active_plot_subtab": None,
-    # Audit mode: the lineage node of the item shown ("T3:<plot>", "T1:<table>", "T2:<table>"), None in Exploration (slice 3b; the right panel follows it)
+    # Audit mode: the lineage node of the item shown ("P:<plot>", "T1:<table>", "T2:<named T2>", "T3:<named T3>"), None in Exploration (slice 3b; the right panel follows it)
     "audit_shown_place": None,
     # Accordion collapse states
     "accordion_plots_expanded": True,
@@ -67,7 +67,7 @@ DEFAULT_HOME_STATE: dict = {
     "primary_keys": [],                    # union of all join keys (§12g.2)
     "orphaned_t3_nodes": [],               # legacy/orphan nodes from ghost restore
     # T3 plot overrides {plot_subtab_id: {random_state}}: the Reshuffle seed pin only (D-1304)
-    "t3_plot_overrides": {},
+    "plot_overrides": {},
     # Assembly provenance
     "data_analysis_recipe_sha256": None,
     "assembly_timestamp": None,

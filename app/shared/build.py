@@ -9,11 +9,11 @@ does not fit its type is refused here, naming the table and the file), then, whe
 `utils.id_completion`): a line for every entity id of the union that the table lacks, with its marker column, before any recipe step.
 
 THE PARTS (BP-S8b). `ingredient_parts` (a source table as read, the engine of its tier 1, its steps), `join_parts` (the engine, the steps and the assembler of
-the tier 1 of a join, with the check of its ingredients), `tier2_parts` (the engine and the steps of a tier 2), `tier3_parts` (the plot, its target, the engine and the steps of its tier 3):
+the tier 1 of a join, with the check of its ingredients), `tier2_parts` (the engine and the steps of a named T2), `tier3_parts` (a place of tier 3, the place it reads, the engine and its steps; a named T3 reads a named T2, the place "steps for this plot" of an audit copy a named T3, D-1612):
 the one place that chooses what runs a tier (D-0219), read by HOME's build and by the plan of every place (D-0325), so the plan and the build cannot
 differ. Nothing is run there. `tier3_frames` runs the steps of a tier 3 one at a time and checks each (BP-S8c): the table after step 1, after step 2, and so on.
 
-THE STORE (BP-S8b). `tier1_path_for`, `tier2_path_for`, `tier3_path_for` name a stored table in a folder the CALLER names (`<recipe id>@<table>`, D-0771);
+THE STORE (BP-S8b). `tier1_path_for`, `tier2_path_for`, `tier3_path_for`, `plot_steps_path_for` (and `named_place_path_for`, which picks the one of a named place) name a stored table in a folder the CALLER names (`<recipe id>@<table>`, D-0771; a named T2 or T3 adds `__T2_<id>` or `__T3_<id>`, the place "steps for this plot" `__PS_<id>`: the name is made from the place, never from a plot, D-1473);
 `store_table` writes it with its key in the footer (ADR-089, ADR-101), and the key and cache are the caller's (HOME's keys of its session; BLUEPRINT's own).
 
 THE FAILURE EXPLANATIONS (BP-S8b, BP-S8c). `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`, `explain_tier3_failure`: a build that failed when its table was computed
@@ -39,8 +39,8 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
-# consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, tier3_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
+# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
+# consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -65,8 +65,8 @@ from utils.id_completion import (IdReport, Participant, TableIds, build_report, 
                                  participant_of, participants, plan_material, read_ids, union_of)
 from utils import portable_names
 from utils.plot_render_recipe import plot_render_recipe
-from utils.recipe_tiers import collection_body, plot_entries, plot_entry
-from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash, tier2_steps, tier3_steps
+from utils.recipe_tiers import PLOT_STEPS, join_from, named_place_index, place_kind, plot_entries
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash
 
 # How many sets of ids a `ReadMemo` keeps (the oldest goes first). PROVISIONAL.
 IDS_MEMO_LIMIT = 512
@@ -183,9 +183,11 @@ def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, me
             else:
                 read.append(_ids_of(recipe, p, schemas[p.table], locate(p.table, schemas[p.table]), memo))
         except Exception as exc:
-            raise IngestionError(
+            refusal = IngestionError(
                 f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
-                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.") from exc
+                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.")
+            refusal.cause_table = p.table      # the table that could not be read: a table that only fails because of it is told under it (opening_build.run_opening)
+            raise refusal from exc
     return read
 
 
@@ -228,7 +230,8 @@ TIER2_KEY_META = "sparmvet_tier2_key"
 TIER3_KEY_META = "sparmvet_tier3_key"
 
 # The one naming of the stored tables of every recipe in ONE folder (D-0771; the form `<recipe id>@<table>` is PROVISIONAL, ledger H-10 option a): every writer and
-# every reader of a stored Tier 1, Tier 2 or Tier 3 file asks `tier1_path_for`, `tier2_path_for` or `tier3_path_for`; no other code spells the name of a stored table.
+# every reader of a stored Tier 1, Tier 2 or Tier 3 file asks `tier1_path_for`, `tier2_path_for`, `tier3_path_for`, `plot_steps_path_for` or `named_place_path_for`; no other code spells the name of
+# a stored table.
 STORED_SEPARATOR = "@"
 
 
@@ -248,16 +251,42 @@ def tier1_path_for(folder: Path, recipe_id: str, table: str) -> Path:
     return Path(folder) / f"{stored_stem(recipe_id, table)}.parquet"
 
 
-def tier2_path_for(tier1_path: Path) -> Path:
-    """Where the Tier 2 parquet of a join lives: next to its Tier 1 parquet, `<recipe id>@<table>__T2.parquet`."""
+def _place_part(kind: str, place_id: str) -> str:
+    """`__T2_<id>`, `__T3_<id>` or `__PS_<id>`, the part of a stored name that a named place adds. An id that is empty or holds the separator, a path separator or a dot is refused in
+    plain words, as `stored_stem` refuses a table id (a name is never changed; D-1463: the id of a place follows the portable form of table ids)."""
+    if not isinstance(place_id, str) or not place_id or STORED_SEPARATOR in place_id or "/" in place_id or "\\" in place_id or "." in place_id:
+        raise ValueError(f"The place id '{place_id}' cannot be used to name a stored table: an id is not empty and holds none of '{STORED_SEPARATOR}', '/', a backslash or a dot. Rename it.")
+    return f"__{kind}_{portable_names.nfc(place_id)}"
+
+
+def tier2_path_for(tier1_path: Path, place_id: str) -> Path:
+    """Where the Tier 2 parquet of a named T2 lives: next to the Tier 1 parquet of its table, `<recipe id>@<table>__T2_<named T2 id>.parquet`. A table may hold several
+    named T2s, each in its own file."""
     tier1_path = Path(tier1_path)
-    return tier1_path.with_name(f"{tier1_path.stem}__T2{tier1_path.suffix}")
+    return tier1_path.with_name(f"{tier1_path.stem}{_place_part('T2', place_id)}{tier1_path.suffix}")
 
 
-def tier3_path_for(folder: Path, recipe_id: str, target: str, plot_id: str) -> Path:
-    """Where the Tier 3 parquet of a plot lives: `<recipe id>@<target>__T3_<plot id>.parquet` in the folder of the stored tables. Only a plot with tier-3
-    steps of its own has one; a plot without reads the Tier 2 of its target and stores nothing (T3 = T2, D-0343)."""
-    return Path(folder) / f"{stored_stem(recipe_id, target)}__T3_{plot_id}.parquet"
+def tier3_path_for(folder: Path, recipe_id: str, table: str, place_id: str) -> Path:
+    """Where the Tier 3 parquet of a named T3 lives: `<recipe id>@<table>__T3_<named T3 id>.parquet` in the folder of the stored tables, `table` being the table it is
+    written in. Only a named T3 with steps has one; a table with no named T3 has a T3 equal to its T2 and stores nothing (D-1470)."""
+    return Path(folder) / f"{stored_stem(recipe_id, table)}{_place_part('T3', place_id)}.parquet"
+
+
+def plot_steps_path_for(folder: Path, recipe_id: str, table: str, place_id: str) -> Path:
+    """Where the parquet of the place "steps for this plot" lives (D-1612): `<recipe id>@<table>__PS_<place id>.parquet`. Its own name, next to the one of the named T3 it reads, so a step for one
+    plot never touches the stored table the other plots read."""
+    return Path(folder) / f"{stored_stem(recipe_id, table)}{_place_part(PLOT_STEPS, place_id)}.parquet"
+
+
+def named_place_path_for(raw: dict, folder: Path, recipe_id: str, place_id: str) -> Path:
+    """Where the stored table of a named place of the recipe `raw` lives in `folder`, whatever its kind (`recipe_tiers.place_kind`). KeyError when the recipe has no such place."""
+    held = named_place_index(raw).get(place_id)
+    if held is None:
+        raise KeyError(f"The recipe has no named place '{place_id}'.")
+    kind, table = place_kind(raw, place_id), held[1]
+    if kind == "T2":
+        return tier2_path_for(tier1_path_for(folder, recipe_id, table), place_id)
+    return (plot_steps_path_for if kind == PLOT_STEPS else tier3_path_for)(folder, recipe_id, table, place_id)
 
 
 def store_table(lf: pl.LazyFrame, path: Path, key_meta: str, key: str, *, join_checks: Optional[list] = None,
@@ -320,14 +349,10 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
     engine = data_entry(recipe, collection_spec, "tier1", where=f"The tier1 of the join '{collection_id}'")
     steps = engine.wrangler.tier_steps(collection_spec, "tier1")
 
-    ingredient_ids = [
-        item.get("dataset_id") if isinstance(item, dict) else item
-        for item in collection_spec.get("ingredients", [])
-        if (item.get("dataset_id") if isinstance(item, dict) else item)
-    ]
+    ingredient_ids = join_from(collection_spec)        # `from: [A, B]`, the first is the base (D-1454); the written order is kept
     unknown = [ds_id for ds_id in ingredient_ids if ds_id not in ingredients]
     if unknown or not ingredient_ids:
-        what = f"names {', '.join(repr(u) for u in unknown)}, which is not a data schema of this recipe" if unknown else "has no ingredients"
+        what = f"names {', '.join(repr(u) for u in unknown)}, which is not a data schema of this recipe" if unknown else "has no tables in its from:"
         raise DataAnalysisRecipeError(
             f"The join '{collection_id}' of data analysis recipe '{recipe_id}' {what}. "
             f"Data schemas: {', '.join(sorted(all_schemas)) or 'none'}.")
@@ -338,37 +363,56 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
     return JoinParts(engine, steps, ingredient_ids, assembler, lambda: engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id))
 
 
-def tier2_parts(raw: dict, collection_id: str) -> tuple[Any, list]:
-    """(the data engine of the tier 2 of a collection, its tier-2 steps, an audit step included).
+def _place_body(raw: dict, place_id: str, tier: str, what: str) -> tuple[str, dict]:
+    """(the table a named place is written in, the place), or the recipe error when the recipe has no named place `place_id` of tier `tier` (`what`: 'T2' or 'T3')."""
+    held = named_place_index(raw).get(place_id)
+    if held is None or held[0] != tier:
+        raise DataAnalysisRecipeError(f"The data analysis recipe has no named {what} '{place_id}'.",
+                                      tip=f"A named {what} is written inside its table, under `{tier}:`; a plot reads a place with its `from:`.")
+    return held[1], held[2]
 
-    The one place that chooses what runs a tier 2. The engine of the tier is chosen also when it has no steps: a tier that names an engine this app has no
-    library for is refused, never skipped (D-0050). The build and the plan of every place (`app/modules/plan_composer.py`) read it here."""
-    steps = tier2_steps(raw, collection_id)
-    engine = data_entry(raw, collection_body(raw, collection_id), "tier2", where=f"The tier2 of '{collection_id}'")
-    return engine, steps
+
+def _engine_input(place: dict, tier: str) -> dict:
+    """The place as the engine's reader of a tier takes it: `{tier: {data_engine?, steps}}`. The `ui_label`, `why` and `description` of a place are the author's words, not
+    the engine's; the engine reads the engine and the steps only (and refuses what else a tier holds)."""
+    return {tier: {key: place[key] for key in ("data_engine", "steps") if key in place}}
 
 
-def tier3_parts(recipe_id: str, raw: dict, plot_id: str) -> tuple[dict, str, Any, list]:
-    """(the plot entry, its target, the data engine of its tier 3, its tier-3 steps), or the recipe error when the plot or its target is not named.
+def tier2_parts(raw: dict, place_id: str) -> tuple[Any, list]:
+    """(the data engine of a named T2, its steps, an audit step included).
 
-    The one place that chooses what runs a tier 3 (the build `materialize_tier3` and `app/modules/plan_composer.py` read it here)."""
-    entry = plot_entry(raw, plot_id)
-    if entry is None:
-        raise DataAnalysisRecipeError(f"The data analysis recipe '{recipe_id}' has no plot '{plot_id}'.")
-    target = entry.get("target_dataset")
-    if not target:
-        raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{recipe_id}' names no target_dataset, so it has no table.")
+    The one place that chooses what runs a named T2. The engine of the place is chosen also when it has no steps: a place that names an engine this app has no
+    library for is refused, never skipped (D-0050). The build and the plan of every place (`app/modules/plan_composer.py`) read it here. The steps are the engine's
+    validated reading of the place (`tier_steps`), so a place is refused the way a tier was."""
+    _, place = _place_body(raw, place_id, "tier2", "T2")
+    held = _engine_input(place, "tier2")
+    engine = data_entry(raw, held, "tier2", where=f"The tier 2 '{place_id}'")
+    return engine, engine.wrangler.tier_steps(held, "tier2")
+
+
+def tier3_parts(recipe_id: str, raw: dict, place_id: str) -> tuple[dict, str, Any, list]:
+    """(the place of tier 3, the id of the place it reads, its data engine, its steps), or the recipe error when the recipe has no such place or it reads no place it may read: a named T3 reads a
+    named T2, the place "steps for this plot" that the audit made reads a named T3 (D-1612, `recipe_tiers.place_kind`).
+
+    The one place that chooses what runs a place of tier 3 (the build `materialize_tier3` and `app/modules/plan_composer.py` read it here)."""
+    _, place = _place_body(raw, place_id, "tier3", "T3")
+    source = place.get("from")
+    held = named_place_index(raw).get(source) if isinstance(source, str) else None
+    if place_kind(raw, place_id) != PLOT_STEPS and (held is None or held[0] != "tier2"):
+        raise DataAnalysisRecipeError(f"The named T3 '{place_id}' of '{recipe_id}' reads {source!r}, which is not a named T2, so it has no table.",
+                                      tip="A named T3 reads a named T2 of its own table (`from:`, D-1470).")
     # The engine of the tier is chosen before anything is built, also when it has no steps: an engine this app has no library for
     # is refused, never skipped (D-0050), as for the other tiers.
-    engine = data_entry(raw, entry, "tier3", where=f"The tier3 of the plot '{plot_id}'")
-    return entry, target, engine, tier3_steps(raw, plot_id)
+    inner = _engine_input(place, "tier3")
+    engine = data_entry(raw, inner, "tier3", where=f"The tier 3 '{place_id}'")
+    return place, source, engine, engine.wrangler.tier_steps(inner, "tier3")
 
 
-def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, plot_id: str):
-    """The table after step 1, after step 2, ... of the tier 3 of a plot: (number, lazy table), one step at a time through the same runner.
+def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, place_id: str):
+    """The table after step 1, after step 2, ... of a place of tier 3 (a named T3, or the steps for one plot): (number, lazy table), one step at a time through the same runner.
 
     A copy of each step is run (the dicts belong to the recipe kept in memory). The schema is read after each step so that a missing column or a wrong type
-    shows here and not at the first read of the table; a step that cannot be applied raises the plain error that names the plot and the step. The build
+    shows here and not at the first read of the table; a step that cannot be applied raises the plain error that names the place and the step. The build
     takes the last table; the plan of every place reads the schema of each (`app/modules/plan_composer.py`): one code, so they cannot differ."""
     for number, step in enumerate(steps, start=1):
         action = step.get("action") if isinstance(step, dict) else None
@@ -376,10 +420,13 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, plo
             lf = runner.run(lf, [copy.deepcopy(step)])
             lf.collect_schema()
         except Exception as exc:
-            why = (f"{exc}" + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
+            said = str(exc)
+            own = f"step {number} ('{action}') failed: "           # the step runner already names the step: said once, here
+            said = said[len(own):] if said.startswith(own) else said
+            why = (said + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
             raise TransformationError(
-                f"The tier 3 of the plot '{plot_id}' cannot be applied: step {number} ('{action}') failed: {why}",
-                tip=f"Correct or remove step {number} of the tier3 of the plot '{plot_id}' in the data analysis recipe '{recipe_id}'.") from exc
+                f"The tier 3 '{place_id}' cannot be applied: step {number} ('{action}') failed: {why}",
+                tip=f"Correct or remove step {number} of the tier 3 '{place_id}' in the data analysis recipe '{recipe_id}'.") from exc
         yield number, lf
 
 
@@ -437,28 +484,28 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
     return _explained(exc, where, tip, steps, lambda k: parts.new_assembler().assemble(copy.deepcopy(steps[:k])), join_id, 1)
 
 
-def explain_tier2_failure(exc: BaseException, recipe_id: str, collection_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame) -> Exception:
-    """The plain error for a tier 2 that failed when the table was computed: the table and the first step that fails, run again on its tier 1 a prefix at a
+def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame) -> Exception:
+    """The plain error for a named T2 that failed when the table was computed: the place and the first step that fails, run again on the tier 1 of its table a prefix at a
     time. Only runs after a failure."""
-    where = f"The tier 2 of the table '{collection_id}'"
-    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier 2 of '{collection_id}' of the data analysis recipe '{recipe_id}'."
-    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), collection_id, 2)
+    where = f"The tier 2 '{place_id}'"
+    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier 2 '{place_id}' of the data analysis recipe '{recipe_id}'."
+    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), place_id, 2)
 
 
-def explain_tier3_failure(exc: BaseException, recipe_id: str, plot_id: str, runner: Any, steps: list, lf_t2: pl.LazyFrame) -> Exception:
-    """The plain error for a tier 3 that failed when the table was computed (a failure that depends on the values, a cast of a value that does not fit: a step
-    that cannot be applied to the columns is told by `tier3_frames`): the plot and the first step that fails, run again on the table the plot reads before its
-    own steps (`lf_t2`) a prefix at a time through the same `runner`. Only runs after a failure."""
-    where = f"The tier 3 of the plot '{plot_id}'"
-    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier3 of the plot '{plot_id}' of the data analysis recipe '{recipe_id}'."
+def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, runner: Any, steps: list, lf_before: pl.LazyFrame) -> Exception:
+    """The plain error for a place of tier 3 (a named T3, or the steps for one plot) that failed when the table was computed (a failure that depends on the values, a cast of a value that does not fit: a step
+    that cannot be applied to the columns is told by `tier3_frames`): the place and the first step that fails, run again on the table it reads (`lf_before`) a prefix at a
+    time through the same `runner`. Only runs after a failure."""
+    where = f"The tier 3 '{place_id}'"
+    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier 3 '{place_id}' of the data analysis recipe '{recipe_id}'."
 
     def prefix(k: int) -> pl.LazyFrame:
-        frame = lf_t2
+        frame = lf_before
         for step in steps[:k]:
             frame = runner.run(frame, [copy.deepcopy(step)])
         return frame
 
-    return _explained(exc, where, tip, steps, prefix, plot_id, 3)
+    return _explained(exc, where, tip, steps, prefix, place_id, 3)
 
 
 def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "reload the page (F5) to read the current files") -> str:

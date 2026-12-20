@@ -12,7 +12,7 @@ plots:
       y: y
       shape: category
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 5
-    - name: scale_shape
+    - name: plotnine_scale_shape

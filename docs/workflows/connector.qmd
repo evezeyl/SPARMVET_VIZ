@@ -64,6 +64,7 @@ The active level is logged at startup (INFO). If no deployment is found, startup
 
 ## Required fields
 
+<!-- example: not a recipe -->
 ```yaml
 deployment_type: filesystem      # "filesystem" | "irida" | "galaxy"
 
@@ -77,6 +78,7 @@ locations:
 
 ## Optional fields
 
+<!-- example: not a recipe -->
 ```yaml
 # A deployment has no name key (the old deployment_name is refused at start): describe it in a comment, for example
 # "AMR Pipeline - Galaxy EU"
@@ -98,6 +100,7 @@ runtime:
 
 ## IRIDA-specific block (required when `deployment_type: irida`)
 
+<!-- example: not a recipe -->
 ```yaml
 irida:
   base_url: "https://irida.myinstitution.ca"
@@ -129,6 +132,7 @@ Every deployment defines the same three named locations (the location `raw_data`
 | `gallery` | Location 5 | Admin / `refresh_gallery.py` | GalleryViewer | Read-only from app; indexed by `gallery_index.json` |
 
 **Permission model:**
+
 - Locations 2 and 5 are written by the pipeline or admin before deployment; the app writes in the recipes folder only to keep an uploaded recipe, and never in the gallery.
 - Location 4: read-write by the app, which builds its own folder `SPARMVET-VIZ_APP` in it (the stored tables in `tables/` are safe to delete: they are rebuilt). Contains user work — do not delete without user consent.
 
@@ -166,12 +170,14 @@ Startup print: `[Bootloader] Connector: FilesystemConnector — fetch_data()`
 
 **Optional field** (2026-12-03; D-0974, D-0976, D-1007, D-1022; the key and variable names are PROVISIONAL):
 
+<!-- example: not a recipe -->
 ```yaml
 pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"   # the file the pipeline writes
 ```
 
 A pipeline (for example a Galaxy run) hands its results to the app by writing ONE file of the same form as a template's example-data file:
 
+<!-- example: not a recipe -->
 ```yaml
 recipe_id: 1_test_data_ST22_dummy      # the data analysis template this data is for
 tables:
@@ -223,6 +229,7 @@ The data ingestion feature (System Tools) can be **disabled at the deployment le
 
 Add to the deployment:
 
+<!-- example: not a recipe -->
 ```yaml
 # Operator lock: these flags are set whatever the app features file says
 # Default: absent (the app features file controls every flag)
@@ -258,6 +265,7 @@ When `false`: the Data Ingestion section in System Tools is suppressed entirely,
 
 The dev fallback is at `testing/deployments/local.yaml`. It uses the full schema with `deployment_type: filesystem` and no `project_root` (paths resolve relative to CWD — the repository root when running locally).
 
+<!-- example: not a recipe -->
 ```yaml
 # testing/deployments/local.yaml — dev fallback (level 4)
 # SPARMVET_VIZ (Local Dev)

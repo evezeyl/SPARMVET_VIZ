@@ -74,26 +74,72 @@ def in_audit_mode(page: Page) -> bool:
 
 def set_view(page: Page, view: str) -> None:
     """The data choice "Table to view" of Exploration. In Audit mode the choice is hidden (slice 3a, D-0652): the table shown is the one chosen in "Path of the data" and shown with the
-    button Show (`show_place`); with nothing shown it is the Result data (T3) of the plot of the tab Exploration had, so `set_view(page, "T3")` is true already; any other view is asked of
+    button Show (`show_place`); with nothing shown it is the table the plot reads of the tab Exploration had, so `set_view(page, "T3")` is true already; any other view is asked of
     `show_place`. There are no plot tabs in Audit mode (slice 3b): when a TABLE is shown, `set_view(page, "T3")` fails and says to name the plot with `show_plot` (the helper never picks
     a plot for the test)."""
     if in_audit_mode(page):
         assert view == "T3", f"In Audit mode there is no 'Table to view': show the place with show_place(page, 'T1:<table>') instead of set_view({view!r})."
         expect(page.locator("#data_view")).to_have_count(0)
         wait_shiny(page)
-        band = page.locator("#shown_band_ui")
-        assert not band.count() or "Result data, T3" in band.inner_text() or not band.inner_text().strip(), (
-            "A table is shown and there are no plot tabs in Audit mode: name the plot whose Result data (T3) the test needs with show_plot(page, '<plot id>').")
+        area = page.locator(".spv-audit-plot-area")
+        assert not area.count() or "No figure" not in area.inner_text(), (
+            "A table is shown and no figure is: name the plot whose table the test needs with show_plot(page, '<plot id>').")
         return
-    page.locator(f"#data_view input[value={view}]").check(force=True)
+    # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot
+    # reads a table or a named T2. A test that asks for "T2" or "T3" WITHOUT an id means "the one named T2 / named T3 of this plot" and is allowed only when the plot has exactly one: with none or
+    # several the helper fails and the test must name the place (`T3:<id>`). Any other value is looked for as written, so a wrong name still fails.
+    # No silent retries: a control that snaps back or loses a click is the fault HOME had before. Wait for the choices and for idle, choose ONCE, wait for idle, then assert that the choice is
+    # still set and that the badge of the data table names it. The only second read allowed: the choices THEMSELVES were redrawn between the read and the click (the offered values changed);
+    # when that happens twice the helper fails.
+    redraws = 0
+    while True:
+        wait_shiny(page)
+        expect(page.locator("#data_view input").first).to_be_attached(timeout=15_000)
+        values = _offered(page)
+        want = _resolve_view(view, values)
+        try:
+            page.locator(f'#data_view input[value="{want}"]').check(force=True, timeout=8_000)     # quoted: a place id such as `T2:<id>` holds a colon
+        except Exception as exc:  # noqa: BLE001
+            wait_shiny(page)
+            if _offered(page) == values:
+                raise AssertionError(f"The click on the data choice {want!r} was lost with the choices unchanged ({values}): {exc}") from exc
+            redraws += 1
+            assert redraws < 2, f"The choices of the data choice were redrawn twice under the click on {want!r}: {values} then {_offered(page)}"
+            continue
+        break
     wait_shiny(page)
-    expect(page.locator(f"#data_view input[value={view}]")).to_be_checked()
+    assert page.locator(f'#data_view input[value="{want}"]').is_checked(), f"The data choice {want!r} did not stay set after the click (the control snapped back)."
+    tier = {"SRC": "Source"}.get(want, want.split(":")[0])
+    expect(page.locator("#home_data_preview_badge")).to_contain_text(f"Viewing: {tier}", timeout=10_000)
+
+
+def _offered(page: Page) -> list:
+    return page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+
+
+def _resolve_view(view: str, values: list) -> str:
+    """The value of the data choice a test means; fails when the name is ambiguous or absent (the test names the place then)."""
+    if view in values or view not in ("T2", "T3"):
+        return view
+    named = [v for v in values if v.startswith(f"{view}:")]
+    assert len(named) == 1, f"The data choice offers {values}: {view!r} is not one place of this plot ({len(named)} named {view}); name it ({view}:<id>)."
+    return named[0]
+
+
+def show_the_plots_table(page: Page) -> None:
+    """Audit mode with a figure shown (what "nothing shown" means: the open plot): press the button "Show the table this plot reads" of the step bar, as a person does, so that a step can be tried (a figure is
+    never a place for a step, D-1456). With a table shown already it does nothing."""
+    button = page.locator(".spv-stepbar-reach-line button", has_text="Show the table this plot reads")
+    if button.count():
+        button.first.click()
+        wait_shiny(page)
+        expect(button).to_have_count(0, timeout=15_000)
 
 
 def show_plot(page: Page, plot_id: str) -> None:
-    """Audit mode: show the plot `plot_id` (its Result data, T3) in the one plot area. There are no plot tabs in Audit mode (slice 3b, D-0657): a plot is chosen in "Path of the data" and shown.
+    """Audit mode: show the plot `plot_id` (the figure node P:<plot>; its table is the place the plot reads) in the one plot area. There are no plot tabs in Audit mode (slice 3b, D-0657): a plot is chosen in "Path of the data" and shown.
     Nothing stays chosen."""
-    show_place(page, f"T3:{plot_id}", keep_chosen=False)
+    show_place(page, f"P:{plot_id}", keep_chosen=False)      # the figure is the node P:<plot> (the plot reads a named place; the figure is never a step place, D-1456)
     expect(page.locator(f"#plot_cell_{plot_id}")).to_be_attached(timeout=30_000)
 
 
@@ -102,10 +148,14 @@ def show_place(page: Page, place: str, keep_chosen: bool = True) -> None:
     lineage marks it as shown (slice 3a, D-0655). The panel must be on the page."""
     line = page.locator(f"#lineage_root .spv-lin-line[data-id='{place}']")
     line.wait_for(state="attached", timeout=30_000)
-    if "chosen" not in (line.get_attribute("class") or ""):
-        line.click()
-        wait_shiny(page)
-    page.locator(f"#lineage_root .spv-lin-staged .spv-lin-show[data-place='{place}']").click()
+    own_show = line.locator(".spv-lin-show")          # a figure or a source file is only seen: its own Show on its line, never chosen (D-1456)
+    if own_show.count():
+        own_show.first.click()
+    else:
+        if "chosen" not in (line.get_attribute("class") or ""):
+            line.click()
+            wait_shiny(page)
+        page.locator(f"#lineage_root .spv-lin-staged .spv-lin-show[data-place='{place}']").click()
     wait_shiny(page)
     expect(page.locator(f"#lineage_root .spv-lin-line[data-id='{place}']")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
     if not keep_chosen:
@@ -264,7 +314,7 @@ def add_condition_step(page: Page, column: str, op: str, value, reason: str, exp
 
 
 def drop_columns(page: Page, columns: list, reason: str, expected_places: int | None = None) -> None:
-    """The whole way, for a column drop: deselect the columns in the column chooser of the Result data (T3) shown, Try (kind Drop columns), reason, Confirm and add at each place."""
+    """The whole way, for a column drop: deselect the columns in the column chooser of the table shown, Try (kind Drop columns), reason, Confirm and add at each place."""
     for column in columns:
         page.evaluate("(c) => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(c); }", column)
     wait_shiny(page)

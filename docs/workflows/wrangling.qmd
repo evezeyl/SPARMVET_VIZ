@@ -11,8 +11,9 @@ An independent module that takes raw data and transforms it into a standardized 
 Polars promises no row order unless it is asked for. The actions that can reorder rows (group by, sort, join, unique) need their order parameter in the step (`maintain_order`, `keep`), and sample needs a `seed`. Actions that work by position (head, tail, slice, first, last, row index) use the order of the table at their step, so write a `polars_sort` with `maintain_order: true` before them. When rows tie, `top_k` and `bottom_k` do not promise which tied rows are kept, or in what order. The same input then gives the same rows in the same order on every run. `libs/transformer/tests/test_deterministic_order.py` checks this.
 
 This layer allows: 
-    - **Staged Pipeline Architecture:** Data analysis recipes are structured in distinct parts: `input_fields` -> tier 1, tier 2 (`tier1:` and `tier2:`, each with its `steps`); the published columns of a join are its last tier-1 step.
-    - **Identity Transformation:** Supports datasets requiring no cleaning (`tier1` with `steps: []`).
+
+- **Staged Pipeline Architecture:** Data analysis recipes are structured in distinct parts: `input_fields` -> `tier1` (its `steps`), then named places under `tier2` and `tier3` (each with an id, a `from:` and its `steps`); the published columns of a join are its last tier-1 step.
+- **Identity Transformation:** Supports datasets requiring no cleaning (`tier1` with `steps: []`).
 
 ### The 5-Phase Data Pipeline: The "Prepped Chef" Analogy
 To ensure performance on large datasets, SPARMVET_VIZ uses a tiered transformation strategy. Think of it like a professional kitchen:
@@ -20,8 +21,8 @@ To ensure performance on large datasets, SPARMVET_VIZ uses a tiered transformati
 1. **Phase 1: Atomic Wrangling (The Prep)** - `DataWrangler (data_wrangler.py)` cleans individual ingredients (e.g., trimming fat, washing vegetables).
 2. **Phase 2: Relational Assembly (The Base Stock)** - `DataAssembler (data_assembler.py)` combines ingredients into a batch of **Tier 1** data.
 3. **Phase 3: Persistence (The Fridge)** - The stock is saved to disk as a `.parquet` file together with a key that says what it was built from. A stored table is used again only while its key still matches the recipe and the data; otherwise it is built again.
-4. **Phase 4: Tier 2 (The Reduction)** - The `steps` of `tier2` take the Tier 1 table and reshape it (for example from wide to long) for the plots that read it. A table with no `tier2` steps is used as it is.
-5. **Phase 5: Tier 3 and Audit (The Plating)** - A plot reads its Tier 2 table plus the steps of its own `tier3`. An audit step you add in Audit mode is written at the place you choose (Tier 1, 2 or 3), and only with a reason you write.
+4. **Phase 4: Tier 2 (The Reduction)** - The `steps` of a named place under `tier2` take the Tier 1 table of the table the place sits in and reshape it (for example from wide to long) for the plots that read it. A table with no named place is used as it is.
+5. **Phase 5: Tier 3 and Audit (The Plating)** - A plot holds no steps: it reads one place (a table, a named T2 or a named T3) named in its `from:`. An audit step you add in Audit mode is written at the place you choose (Tier 1, 2 or 3), and only with a reason you write.
 
 This tiered approach ensures that most "cooking" is done ahead of time, while the final "plating" remains reactive and every audit step is recorded.
 
@@ -51,10 +52,12 @@ def action_example(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
 
 ### 2. The Wrangling Pipeline (Sequential Execution)
 The **Wrangling Pipeline** defined in the YAML data analysis recipe is a **Sequential List of Dictionaries**. Using a list (identified by the dash `-` prefix) is mandatory for two reasons:
+
 1.  **Deterministic Order:** Polars execution is dependent on the sequence of operations (e.g., you must `polars_str_split` and `polars_explode` before you can count the exploded values).
 2.  **Duplicate Actions:** A list allows the same action to be called multiple times with different parameters (e.g., filling nulls in `@AMR` with "Negative" and filling nulls in `species` with "Unknown").
 
 **Key Principles:**
+
 1. **Sequentiality:** Steps are executed in the exact order they appear in the list.
 2. **Atomic Logic:** Each action is independent and operates on a Polars LazyFrame.
 3. **No hidden choices:** every column an action acts on is written in the step (`columns`), and a parameter that changes the result is required. No action quietly picks target columns or protects key columns.
@@ -62,7 +65,7 @@ The **Wrangling Pipeline** defined in the YAML data analysis recipe is a **Seque
 
 **Standard YAML Format:**
 
-The engine requires the tiered structure. A tier is its own key of the table (or of the join): the key, then the optional `data_engine`, then `steps` with the list. There is no `wrangling:` key and no flat list: the data analysis recipe checker refuses both (the old container `wrangling:` is gone). `tier1:` is mandatory (even if its steps are empty); `tier2:` is optional.
+The engine requires the tiered structure. A tier is its own key of the table (or of the join): the key, then the optional `data_engine`, then `steps` with the list. There is no `wrangling:` key and no flat list: the data analysis recipe checker refuses both (the old container `wrangling:` is gone). `tier1:` is mandatory (even if its steps are empty); `tier2:` and `tier3:` are optional and hold named places.
 
 ```yaml
 tier1:
@@ -72,8 +75,15 @@ tier1:
     - action: polars_fill_null         # Action 2 runs second
       columns: [amr]
       value: "None"
-tier2:
-  steps: []   # Optional; omit if empty
+tier2:                       # Optional; named places, omit if none
+  long_format:               # the id of the place
+    ui_label: "Long format"
+    from: my_table           # the table the place sits in
+    steps:
+      - action: polars_unpivot
+        index: [sample_id]
+        variable_name: gene
+        value_name: amr
 ```
 
 `data_engine` (optional, first key of the tier) names the engine that runs the tier; without it the data analysis recipe's `data_engine` applies. Today the only data engine is `python-polars`; another value is refused with "no library for this engine in this app".
@@ -97,6 +107,7 @@ During the complex relational refactoring of the ST22 pipeline, several critical
 ### 4. Identity Transformations (Import-As-Is)
 
 For reference datasets or pre-cleaned data, the system supports a "Straight-Through" or **Identity Transformation**. 
+
 - If the `steps` of `tier1` are `[]`: No decorators are executed, and all declared `input_fields` columns are kept.
 - Only the columns written in `input_fields` are read; there is no `output_fields`.
 

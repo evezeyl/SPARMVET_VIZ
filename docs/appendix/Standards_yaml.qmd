@@ -98,17 +98,20 @@ data_schemas:
         - action: polars_rename
           mapping:
             old_column: new_column
-    tier2:      # Reshaping: runs on any schema, plotted or not (a join reads tier 1)
-      steps:
-        - action: polars_unpivot
-          index: [sample_id]
-          variable_name: category
-          value_name: value
+    tier2:      # Named places: more steps, each place has an id (a join reads tier 1)
+      long_format:
+        ui_label: "Long format"
+        from: amr_data                 # the table this place sits in
+        steps:
+          - action: polars_unpivot
+            index: [sample_id]
+            variable_name: category
+            value_name: value
 ```
 
 - `tier1` is required (its `steps` may be `[]`).
-- `tier2` is optional. A join reads the `tier1` of its ingredients, so the `tier2` steps of a table that a join reads change only that table's own result: the recipe check gives an advice (S12), not an error. The join has its own tiers.
-- A plot entry may have a `tier3` written the same way. The app writes the audit steps you add in Audit mode into the steps of the tier you chose, each with its reason.
+- `tier2` is optional. It holds NAMED places: an id, a `ui_label`, a `from:` (the table the place sits in) and `steps` (at least one). A join reads the `tier1` of the tables of its `from:`, so the `tier2` steps of a table that a join reads change only that table's own result: the recipe check gives an advice (S12), not an error. The join has its own tiers.
+- `tier3` is optional and holds named places too; the `from:` of a tier 3 place is a named place of `tier2` of the same table. A plot entry holds no steps: it names the place it reads in `from:`. The app writes the audit steps you add in Audit mode into the steps of the tier you chose, each with its reason.
 - `steps` is an **ordered list** of action dicts. Order is deterministic.
 - `data_engine` names the engine that runs the tier. The only data engine built is `python-polars`; any other value is refused with "no library for this engine in this app".
 
@@ -243,17 +246,14 @@ The `joins` block defines how wrangled datasets are joined into a single analysi
 joins:
   ResFinder_with_metadata:
     ui_label: "ResFinder with metadata"
-    ingredients:
-      - dataset_id: ResFinder
-      - dataset_id: metadata_schema
-      - dataset_id: AMR_phenotype_reference
+    from: [ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1: !include 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml
     labels:
       Year: "Year of sampling"
 ```
 
-- `ingredients` is a **list of dicts** with `dataset_id` keys (not a flat list of strings).
-- `tier1` (required) and `tier2` (optional) are written in the join, as in a table: a mapping with `steps` (and an optional `data_engine`). Each tier may be inline or `!include`-ed on its own.
+- `from` is a **list of table ids**; the first is the base table.
+- `tier1` (required) is written in the join, as in a table: a mapping with `steps` (and an optional `data_engine`). `tier2` and `tier3` hold named places. Each tier may be inline or `!include`-ed on its own.
 - The published columns are the last step of `tier1` (a plain `polars_select` or `polars_drop`). There is no `final_contract`.
 - `labels` is a `{column: text}` mapping of display names (display only).
 
@@ -273,7 +273,7 @@ data_schemas:
     tier1: !include fragments/amr_tier1.yaml     # the file holds data_engine (optional) and steps
 ```
 
-A fragment file holds the content of the key it is included under and does not repeat the key. The data analysis recipe check refuses a file that repeats it (F01), so HOME does not accept such a data analysis recipe:
+A fragment file holds the content of the key it is included under and does not repeat the key. The data analysis recipe check refuses a file that repeats it (T13), so HOME does not accept such a data analysis recipe:
 
 ```yaml
 # amr_input_fields.yaml: the form to write:
@@ -281,8 +281,13 @@ sample_id:
   original_name: sample_id
   type: String
   ui_label: Sample ID
+```
 
-# NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, F01):
+NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, T13):
+
+<!-- example: refused T13 -->
+```yaml
+# amr_input_fields.yaml
 input_fields:
   sample_id:
     original_name: sample_id

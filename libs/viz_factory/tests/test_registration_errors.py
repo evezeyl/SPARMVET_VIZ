@@ -16,22 +16,28 @@ import viz_factory  # noqa: F401  (registers the components)
 from viz_factory.parameters import ComponentParameterError
 from viz_factory.registry import COMPONENT_ENGINES, COMPONENT_SCHEMAS, PLOT_COMPONENTS, register_plot_component
 
-NAME = "geom_point_registration_probe"
+STEM = "geom_point_registration_probe"
+NAME = STEM      # the registered name starts with the prefix of the field (`plotnine_`, `modif_`, `step_`); a message holds the stem
+PREFIX_OF = {"exact": "plotnine_", "modified": "modif_", "own": "step_"}
 
 
 def exact_schema(**change):
     """The schema of geom_point as written in the component file (overlay, no params), with `change` applied."""
-    base = {k: copy.deepcopy(v) for k, v in COMPONENT_SCHEMAS["geom_point"].items() if k not in ("params", "not_exposed")}
+    base = {k: copy.deepcopy(v) for k, v in COMPONENT_SCHEMAS["plotnine_geom_point"].items() if k not in ("params", "not_exposed")}
     return {**base, **change}
 
 
 def modified_schema(**change):
-    base = {k: copy.deepcopy(v) for k, v in COMPONENT_SCHEMAS["geom_jitter"].items()}
+    base = {k: copy.deepcopy(v) for k, v in COMPONENT_SCHEMAS["modif_geom_jitter"].items()}
     return {**base, **change}
 
 
+def registered_name(schema):
+    return PREFIX_OF[schema["plotnine"]] + STEM
+
+
 def register(schema):
-    @register_plot_component(NAME, ui_schema=schema)
+    @register_plot_component(registered_name(schema), ui_schema=schema)
     def probe(p, spec):
         return p
     return probe
@@ -50,13 +56,14 @@ def registries_untouched():
 
 
 def test_a_good_exact_schema_registers_and_is_filled_in_from_plotnine():
+    name = registered_name(exact_schema())
     register(exact_schema())
     try:
-        assert "na_rm" in COMPONENT_SCHEMAS[NAME]["params"] and "data" in COMPONENT_SCHEMAS[NAME]["not_exposed"]
+        assert "na_rm" in COMPONENT_SCHEMAS[name]["params"] and "data" in COMPONENT_SCHEMAS[name]["not_exposed"]
     finally:
-        PLOT_COMPONENTS.pop(NAME, None)
-        COMPONENT_SCHEMAS.pop(NAME, None)
-        COMPONENT_ENGINES.pop(NAME, None)
+        PLOT_COMPONENTS.pop(name, None)
+        COMPONENT_SCHEMAS.pop(name, None)
+        COMPONENT_ENGINES.pop(name, None)
 
 
 def test_an_exact_component_with_a_hand_written_params_list_is_refused():
@@ -101,10 +108,11 @@ def test_an_overlay_or_not_exposed_on_a_modified_or_own_component_is_refused(kin
 
 def test_a_modified_component_with_its_own_params_is_accepted():
     schema = modified_schema()
+    name = registered_name(schema)
     register(schema)
     try:
-        assert COMPONENT_SCHEMAS[NAME]["params"] == schema["params"]
+        assert COMPONENT_SCHEMAS[name]["params"] == schema["params"]
     finally:
-        PLOT_COMPONENTS.pop(NAME, None)
-        COMPONENT_SCHEMAS.pop(NAME, None)
-        COMPONENT_ENGINES.pop(NAME, None)
+        PLOT_COMPONENTS.pop(name, None)
+        COMPONENT_SCHEMAS.pop(name, None)
+        COMPONENT_ENGINES.pop(name, None)

@@ -40,10 +40,13 @@ def _lineage_counts():
     raw, problems = load_recipe(Path(__file__).resolve().parents[2] / "testing/recipes/1_test_data_ST22_dummy.yaml")
     assert raw is not None and not problems, problems
     lineage = lineage_of(raw)
-    return len(lineage.nodes) + len(lineage.sources) + sum(n.kind == "T3" for n in lineage.nodes), len(lineage.components)      # the lineage nodes, a source file for each original table but the metadata, a figure for each plot
+    return len(lineage.nodes) + len(lineage.sources), len(lineage.components)      # the lineage nodes (the figure of a plot is the node `P:<plot>`, one of them), and a source file for each original table but the metadata
 
 
 N_NODES, N_GRAPHS = _lineage_counts()
+# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `place_line` (the lineage panel and the audit panel write a place this way).
+HEATMAP_PLACE = "T3:hits_no_hit_labelled"
+HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
 
 
 def _open_panel(page: Page, wait_timeout: int = 10_000) -> None:
@@ -137,7 +140,7 @@ def test_a_click_on_a_dot_chooses_its_place_and_marks_what_is_built_from_it(read
     expect(page.locator("#lineage_root .spv-lin-line.built")).to_have_count(0)
     # one chosen place for each independent graph: a second choice in the same graph replaces the first
     _line(page, "T1:ResFinder").click()
-    other = page.eval_on_selector_all("#lineage_root .spv-lin-line", "els => els.map(e => e.dataset.id).filter(i => i.startsWith('T3:'))")[0]
+    other = page.eval_on_selector_all("#lineage_root .spv-lin-line", "els => els.map(e => e.dataset.id).filter(i => i.startsWith('T3:'))")[0]      # a named T3
     _line(page, "T1:MLST").click() if page.locator("#lineage_root .spv-lin-line[data-id='T1:MLST']").count() else None
     chosen = page.locator("#lineage_root .spv-lin-line.chosen").count()
     assert chosen >= 1 and other
@@ -314,6 +317,11 @@ def test_a_choice_in_the_list_is_a_choice_in_the_map_and_the_reverse_and_is_in_v
         assert _inside(dot, map_box), "the chosen dot is in view in the map"
         _line(page, target).click()                                 # a second click chooses nothing
     # the reverse: a click on a dot chooses its line, and the line is in view in the list
+    # The map was dragged and then panned to the last choice, so the dot of MLST may lie outside the map (measured in a full run of this file: 23 px left of the map's edge; it is not a place a person
+    # can click). A person takes the map back with the button "Reset view" and then clicks; so does the test, and it checks that the dot is in the map first.
+    page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
+    _wait_shiny(page)
+    assert _inside(_dot(page, "T1:MLST"), map_box), "after Reset view the dot of MLST is in the map: a place a person can click"
     _dot(page, "T1:MLST").click()
     expect(_line(page, "T1:MLST")).to_have_class(__import__("re").compile(r"chosen"))
     assert _inside(_line(page, "T1:MLST"), page.locator("#lineage_root .spv-lin-list")), "the chosen line is in view in the list"
@@ -334,7 +342,7 @@ def test_the_line_chosen_is_bold_teal_on_the_amber_tint_and_what_is_built_has_ne
     assert style["fontSize"] == "12.8px", "the scale of the secondary text (0.8rem)"
     swatch = _style(_line(page, "T1:ResFinder").locator(".spv-lin-swatch"), ["borderTopWidth", "borderTopColor"])
     assert swatch["borderTopWidth"] == "4px" and swatch["borderTopColor"] == "rgb(26, 26, 26)", "the dot beside the chosen line is dark and bold too"
-    built_line = _line(page, "T3:amr_heatmap").locator(".spv-lin-swatch")
+    built_line = _line(page, "P:amr_heatmap").locator(".spv-lin-swatch")
     assert _style(built_line, ["borderTopWidth", "borderTopColor"]) == {"borderTopWidth": "3px", "borderTopColor": "rgb(255, 193, 7)"}
     chosen = _style(_dot(page, "T1:ResFinder"), ["strokeWidth", "stroke"])
     built_dots = page.locator("#lineage_root .spv-lin-dot.built")
@@ -376,7 +384,7 @@ def test_hover_changes_no_colour_and_what_is_built_is_yellow(ready: Page):
     assert page.locator("#lineage_root .spv-lin-dot.hot, #lineage_root .spv-lin-line.hot, #lineage_root .spv-lin-dot.built-hint").count() == 0
     line.click()
     _wait_shiny(page)
-    built = _line(page, "T3:amr_heatmap")
+    built = _line(page, "P:amr_heatmap")
     assert _style(built, ["backgroundColor"])["backgroundColor"] == "rgb(255, 243, 205)", "built from the selection: the amber tint on the list line"
     _clear_choice(page)
     dot.dispatch_event("mouseleave")
@@ -390,16 +398,18 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
     _clear_choice(page)
     long = "Summary phenotype length fragmentation: Table, T1"
     assert _line(page, "T1:Summary_phenotype_length_fragmentation").locator(".spv-lin-line-text").inner_text() == long
-    assert _line(page, "T3:amr_heatmap").locator(".spv-lin-line-text").inner_text() == "AMR Heatmap: Result data, T3"
+    # a named T3 is "T3: <ui_label> (of <table>)" and the figure of a plot "<name>: Figure" (`lineage_layout.line_text`)
+    assert _line(page, "T3:hits_no_hit_labelled").locator(".spv-lin-line-text").inner_text() == "T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)"
+    assert _line(page, "P:amr_heatmap").locator(".spv-lin-line-text").inner_text() == "AMR Heatmap: Figure"
     shown_text = __import__("re").sub(r"\([^)]*\)", "", page.locator("#lineage_root .spv-lin-list").inner_text())     # an id in brackets keeps its underscores: it tells two equal names apart
     assert "_" not in shown_text
     listed = page.locator("#lineage_root .spv-lin-list").inner_text()
     assert "QA L50 integer (table)" in listed and "QA L50 Integer (plot)" in listed, "a table and a plot with the same name are told apart by their kind, not by an id that repeats the name"
     assert "table after its tier" not in page.locator("#lineage_root .spv-lin-list").inner_text()
     assert _dot(page, "T1:Summary_phenotype_length_fragmentation").get_attribute("aria-label").startswith(long)
-    _dot(page, "T3:amr_heatmap").click()
-    assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "AMR Heatmap: Result data, T3"
-    assert "Chosen: AMR Heatmap." in page.locator("#lineage_root .spv-lin-bar").inner_text()
+    _dot(page, "T3:hits_no_hit_labelled").click()          # the figure is only seen and cannot be chosen: the place the heatmap reads can
+    assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)"
+    assert 'Chosen: Gene hits, an empty gene shown as "no hit" (for the heatmap).' in page.locator("#lineage_root .spv-lin-bar").inner_text()
     _clear_choice(page)
 
 
@@ -421,15 +431,15 @@ def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
     text_area = page.locator("#lineage_root .spv-lin-text").inner_text()
     assert "Made of, in order:" in text_area and "1. FastP (base table)" in text_area and "inner join with" in text_area and "keeps only the rows found in both" in text_area, text_area
     # a source file and a figure are dots of the map, grey, with their meaning in words, and are never chosen
-    src, fig = _dot(page, "DS:ResFinder"), _dot(page, "FIG:amr_heatmap")
+    src, fig = _dot(page, "DS:ResFinder"), _dot(page, "P:amr_heatmap")
     assert _style(src, ["fill"])["fill"] == "rgb(108, 117, 125)" and _style(fig, ["fill"])["fill"] == "rgb(108, 117, 125)"
     assert _style(_dot(page, "T1:ResFinder"), ["fill"])["fill"] == "rgb(16, 163, 149)", "a place is green (the teal of the palette)"
-    assert src.evaluate("e => e.tagName") == "rect" and fig.evaluate("e => e.tagName") == "circle" and _dot(page, "T3:amr_heatmap").evaluate("e => e.tagName") == "rect"
-    for node in ("DS:ResFinder", "FIG:amr_heatmap"):                    # the meaning is in the legend once: the line holds the words for a screen reader only
+    assert src.evaluate("e => e.tagName") == "rect" and fig.evaluate("e => e.tagName") == "circle" and _dot(page, "T3:hits_no_hit_labelled").evaluate("e => e.tagName") == "rect"
+    for node in ("DS:ResFinder", "P:amr_heatmap"):                    # the meaning is in the legend once: the line holds the words for a screen reader only
         sr = _line(page, node).locator(".spv-lin-sr")
         assert sr.count() == 1 and sr.evaluate("e => e.getBoundingClientRect().width") <= 1, "visually hidden"
         assert page.locator("#lineage_root .spv-lin-tag.viewonly").count() == 0
-    for node in ("DS:ResFinder", "FIG:amr_heatmap"):
+    for node in ("DS:ResFinder", "P:amr_heatmap"):
         _dot(page, node).dispatch_event("click")                         # the dot may lie beyond the visible part of the map (the map is moved by dragging)
         _line(page, node).click()
         assert page.locator("#lineage_root .spv-lin-line.chosen").count() == 0 and "Chosen:" not in page.locator("#lineage_root .spv-lin-bar").inner_text()
@@ -448,9 +458,9 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     _open_panel(page)
     _clear_choice(page)
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
-    assert heads[0] == "Source files" and heads[1] == "Original tables" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
+    assert heads[0] == "As received" and heads[1] == "App start (T1)" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
-    assert any("not a tier" in t and "Result data of plots (T3)" in t for t in titles)
+    assert any("not a tier" in t and "(T1, T2, T3)" in t and "figures of plots" in t for t in titles)      # the title of a level says what it holds, with a count for each kind (`column_headings`)
     nums = page.eval_on_selector_all("#lineage_root .spv-lin-gnum-svg", "els => els.filter(e => e.style.display !== 'none').map(e => e.textContent)")
     assert nums == [str(i) for i in range(1, N_GRAPHS + 1)], nums
     head_texts = page.eval_on_selector_all("#lineage_root .spv-lin-group-title", "els => els.map(e => e.textContent.split(' ')[2])")
@@ -612,26 +622,27 @@ def test_none_of_this_draws_the_panel_again(ready: Page):
 
 @NEEDS_AUDIT
 def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
+    """The figure of a plot is only seen and is never a place for a step (D-1456): the step is written at the place the plot reads (`from:`), the named T3 `hits_no_hit_labelled` for the heatmap."""
     page = ready
     _open_panel(page)
     _clear_choice(page)
-    _amr_plot(page)
     set_mode(page, "audit")
-    set_view(page, "T3")
+    show_place(page, HEATMAP_PLACE, keep_chosen=False)
     _stage_identity_filter(page)
     try_staged(page)
     add_to_pipeline(page, "walk: where is it written", expected_places=1)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3", timeout=15_000)
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text(f"Written at {HEATMAP_WORDS}", timeout=15_000)
     # the section of the audit steps: its own block below the recipe's steps, a heading in the style of a recipe tier, the place under it
     mine = page.locator("#audit_nodes_tier3 .spv-audit-mine")
-    expect(mine.locator("h6")).to_have_text("My Adjustments — AMR Heatmap")
+    expect(mine.locator("h6")).to_have_text(f"My Adjustments — {HEATMAP_WORDS}")
     assert _style(mine.locator("h6"), ["color", "fontWeight"]) == {"color": "rgb(52, 91, 235)", "fontWeight": "700"}
     assert mine.locator(".spv-audit-place").count() == 1 and "Written at" in mine.inner_text()
-    tiers = page.locator("#audit_tier_accordion .accordion-item")       # D-0779: one accordion for each tier of the plot shown, the recipe's own steps and the audit steps at their place
+    tiers = page.locator("#audit_tier_accordion .accordion-item")       # D-0779: one accordion for each place on the path of the place shown: the tier 1 of the table, its named T2, the named T3
     expect(tiers).to_have_count(3)
     expect(tiers.nth(0)).to_contain_text("Tier 1")
-    expect(tiers.nth(2)).to_contain_text("Tier 3 (the plot)")
-    assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the plot's tier 3 is listed under Tier 3"
+    expect(tiers.nth(1)).to_contain_text("T2: Resistance gene hits")
+    expect(tiers.nth(2)).to_contain_text("T3: Gene hits, an empty gene shown as")
+    assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the named T3 is listed under that place"
     place = _style(page.locator("#audit_nodes_tier3 .spv-audit-place").first, ["fontWeight", "fontSize", "color"])
     assert place["fontWeight"] == "600" and place["color"] == "rgb(26, 26, 26)", place
     assert "rows with no identity records are removed" in page.locator("#audit_nodes_tier3").inner_text()

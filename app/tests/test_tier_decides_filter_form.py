@@ -12,6 +12,7 @@ removes the samples s1 to s15). The value list and the table rows are checked se
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_tier_decides_filter_form.py -q
 """
+import shutil
 import socket
 import subprocess
 import time
@@ -44,6 +45,7 @@ WORK = REPO / "tmpAI" / "browser_tier_filter"
 REMOVED = [f"s{i}" for i in range(1, THRESHOLD)]            # s1 .. s15: the rows the audited step removes
 KEPT = [f"s{i}" for i in range(THRESHOLD, N + 1)]           # s16 .. s30
 EVERY = [f"s{i}" for i in range(1, N + 1)]
+NAMED_T2 = "second"        # the id of a named T2 of the table: its stored table has a file of its own, named by the id
 
 
 # -- headless: the claim at the level of the functions ------------------------------------------------------------------------
@@ -104,7 +106,7 @@ class TestRowsSignatureFollowsTheViewShown:
 
     def _sig(self, t1, tier, nodes):
         # The same call as the handler: the audited steps count on T3 in Audit mode only (`_signal_dialog_table`); `tier` here is the view.
-        return dialog_rows_signature(stored_table_identity(tier, "t", "recipe", "vk", t1, 0), nodes if tier == "T3" else [])
+        return dialog_rows_signature((stored_table_identity("t", "recipe", "vk", t1, 0) if tier == "T1" else stored_table_identity("t", "recipe", "vk", t1, 0, tier2_path_for(t1, NAMED_T2), TIER2_KEY_META)), nodes if tier == "T3" else [])
 
     def test_audit_t3_with_the_step_differs_from_t1_and_t2_and_without_tier2_the_two_are_the_same_table(self, stored):
         nodes = [_step("sample_id", "not_in", ["s1"])]
@@ -113,7 +115,7 @@ class TestRowsSignatureFollowsTheViewShown:
         assert raw == result, "no tier-2 steps: T1 and T2 are one stored table, no reason to mount the list again"
 
     def test_with_a_tier2_table_t1_and_t2_differ_and_audit_t3_differs_from_both(self, stored):
-        pl.DataFrame({"sample_id": ["s2", "s3"]}).write_parquet(tier2_path_for(stored), metadata={TIER2_KEY_META: "k2"})
+        pl.DataFrame({"sample_id": ["s2", "s3"]}).write_parquet(tier2_path_for(stored, NAMED_T2), metadata={TIER2_KEY_META: "k2"})
         nodes = [_step("sample_id", "not_in", ["s2"])]
         mine, raw, result = (self._sig(stored, t, nodes) for t in ("T3", "T1", "T2"))
         assert len({mine, raw, result}) == 3
@@ -153,27 +155,31 @@ class TestTheRealFormFollowsTheViewShown:
 
     @pytest.mark.parametrize("view,source,expected", [
         ("SRC", "T", ["sample_id", "group", "score"]), ("SRC", "M", ["sample_id", "site"]),
-        ("T1", None, JOIN), ("T2", None, JOIN), ("T3", None, JOIN)])
+        ("T1", None, JOIN), ("T2:j_t2", None, JOIN), ("T3", None, JOIN)])
     def test_a_plot_on_a_join(self, tmp_path, monkeypatch, view, source, expected):
         assert self.columns(tmp_path, monkeypatch, view, "p_join", source) == expected
 
-    @pytest.mark.parametrize("view,expected", [("T1", JOIN), ("T2", JOIN),
-                                               ("T3", ["sample_id", "group", "score", "T_not_in_original_data", "M_not_in_original_data"])])   # `site` dropped by the plot's own steps
+    WITHOUT_SITE = ["sample_id", "group", "score", "T_not_in_original_data", "M_not_in_original_data"]
+
+    @pytest.mark.parametrize("view,expected", [("T1", JOIN), ("T2:j_t2", JOIN), ("T3:p_steps_t3", WITHOUT_SITE),
+                                               ("T3", WITHOUT_SITE)])   # `site` is dropped by the steps of the named T3 the plot reads; the named T2 before it still has it
     def test_a_plot_with_its_own_tier3_steps(self, tmp_path, monkeypatch, view, expected):
         assert self.columns(tmp_path, monkeypatch, view, "p_steps") == expected
 
-    def test_audit_mode_t3_does_not_offer_a_column_an_audited_step_dropped(self, tmp_path, monkeypatch):
+    def test_audit_mode_does_not_offer_a_column_an_audited_step_dropped_at_the_place_shown(self, tmp_path, monkeypatch):
+        """An audit step is written at a PLACE (D-1466): the drop of `group` is written at the named T2 `j_t2`, the place the plot `p_join` reads. The form offers the columns of the
+        place SHOWN: not `group` on `j_t2` (audited), `group` on `T1:J` (upstream of the drop: the original), and `group` in Exploration (a sandbox with no audit steps)."""
         world = ViewWorld(tmp_path)
-        drop = make_audit_step("drop_column", {"column": "group"}, reason="r", place="T3:p_join")
+        drop = make_audit_step("drop_column", {"column": "group"}, reason="r", place="T2:j_t2")
         state = {"audit_pipeline": [drop]}
         flags = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled")
-        for mode, view, expected_has_group in (("audit", "T3", False), ("audit", "T2", True), ("exploration", "T3", True)):
-            home = Home(world, monkeypatch, view=view, mode=mode, flags=flags, home_state=state, subtab="subtab_p_join")
-            if mode == "audit" and view == "T2":
-                home.show("T2:J")            # slice 3a: in Audit mode the table is the place shown, not a data choice
+        for mode, shown, expected_has_group in (("audit", "T2:j_t2", False), ("audit", "T1:J", True), ("exploration", None, True)):
+            home = Home(world, monkeypatch, view="T3", mode=mode, flags=flags, home_state=state, subtab="subtab_p_join")
+            if shown:
+                home.show(shown)            # slice 3a: in Audit mode the table is the place shown, not a data choice
             home.filter_handlers(monkeypatch)
             with reactive.isolate():
-                assert ("group" in _options(str(home.outputs["filter_form_ui"]()))) is expected_has_group, (mode, view)
+                assert ("group" in _options(str(home.outputs["filter_form_ui"]()))) is expected_has_group, (mode, shown)
 
 
 # -- browser: the real form on a staged recipe --------------------------------------------------------------------------------
@@ -187,11 +193,16 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def staged_app():
     """The app on a deployment of its own: one table of 30 samples (sample_id, year, score) and one plot of the samples per year."""
+    shutil.rmtree(WORK / "user", ignore_errors=True)       # a session of an earlier run would be offered for "Continue" with its own (older) copy of the recipe
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label='t')
     schema["description"] = "One row per sample."
-    plot = minimal_plot("t", {"x": "year"}, [{"name": "geom_bar", "params": {}}], label="per year")
+    # The table has a named T2 and a named T3 so that the three tiers are three different places: the plot reads the named T3 and the audit step is written there (D-1466), so T1 and the
+    # named T2 stay the original tables and the named T3 is the audited one. Their steps keep every row (score >= 1): the tiers differ by the audit step only.
+    schema["tier2"] = {"t2": {"ui_label": "Second tier", "from": "t", "steps": [{"action": "modif_filter", "column": "score", "op": "ge", "value": 1, "na": "remove"}]}}
+    schema["tier3"] = {"t3": {"ui_label": "Third tier", "from": "t2", "steps": [{"action": "modif_filter", "column": "score", "op": "ge", "value": 1, "na": "remove"}]}}
+    plot = minimal_plot("t3", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}], label="per year")
     plot["description"] = "The number of samples per year."
     recipe = minimal_recipe("t", label="T", schemas={"t": schema}, plots={PLOT: plot})
     recipe["info"]["description"] = "A table of 30 samples and one plot, for a browser check that the viewed tier decides the filter list."
@@ -254,6 +265,8 @@ def _print_flags(page: Page) -> None:
 def audited(page: Page, staged_app):
     """Audit mode on T3 of the plot with one applied audited step (score >= 16, with a reason): the samples s1..s15 are removed from it."""
     _start(page, staged_app)
+    show_place(page, "T3:t3", keep_chosen=False)      # the table the plot reads is the named T3: the audit step is written there
+    _expect_rows(page, N)
     _print_flags(page)
     page.evaluate("() => { window.__no_reload_marker = 'same page'; }")
     _filter_step(page, 1)
@@ -297,15 +310,15 @@ def _table_samples(page: Page, expected_count: int, timeout: float = 15.0):
 
 
 def _view(page: Page, tier: str) -> None:
-    """Show the table of tier T1, T2 or T3 and wait until Shiny is idle; nothing is chosen again after it. In Audit mode (slice 3a) there is no data choice: T3 is the Result data of the open
-    plot, and the table `t` of this recipe has no tier-2 steps, so its tier 2 is its tier 1: both are shown as the place `T1:t`."""
+    """Show the table of tier T1, T2 or T3 and wait until Shiny is idle; nothing is chosen again after it. In Audit mode (slice 3a) there is no data choice: T3 is the table of the open
+    plot, here the named T3 `t3`; T1 is the place `T1:t` and T2 the named T2 `T2:t2`."""
     if tier == "T3":
         if in_audit_mode(page):
-            show_plot(page, PLOT)      # Audit mode has no plot tabs (slice 3b): the plot's Result data is shown from the lineage
+            show_plot(page, PLOT)      # Audit mode has no plot tabs (slice 3b): the table the plot reads is shown from the lineage
         else:
             set_view(page, "T3")
     else:
-        show_place(page, "T1:t", keep_chosen=False)
+        show_place(page, "T1:t" if tier == "T1" else "T2:t2", keep_chosen=False)
 
 
 def _list_settles_to(page: Page, expected_count: int, timeout: float = 15.0):

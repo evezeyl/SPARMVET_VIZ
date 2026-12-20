@@ -175,3 +175,24 @@ class TestTranslateNodeUnknownType:
     def test_unknown_node_type_raises(self):
         with pytest.raises(UntranslatableNode):
             translate_t3_node(node("some_future_node_type", {}))
+
+
+# ---- a refusal tells the step in plain words, never the raw dictionary of the node (the review's F2b) -------------------------------------------------------------------------------------
+def test_a_refusal_for_a_value_of_the_wrong_type_names_the_step_in_words_and_not_the_node_dictionary():
+    import pytest
+    from utils.t3_translator import UntranslatableNode, translate_t3_node
+    node = {"node_type": "filter_row", "id": "n1", "created_at": "2026-12-01T10:00:00", "params": {"column": "year", "op": "ge", "value": "not a number", "dtype": "Int64"}}
+    with pytest.raises(UntranslatableNode) as error:
+        translate_t3_node(node)
+    text = str(error.value)
+    assert "year" in text and "not a number" in text and "row filter" in text
+    for raw in ("node_type", "created_at", "'id'", "{'"):
+        assert raw not in text, (raw, text)
+
+
+@pytest.mark.parametrize("params", [{"column": "year", "op": "zz", "value": 1}, {"column": "year", "op": "between", "value": 3}, {"column": "year", "op": "eq", "value": 1, "na": "maybe"}])
+def test_the_other_refusals_name_the_step_in_words_too(params):
+    from utils.t3_translator import UntranslatableNode, translate_t3_node
+    with pytest.raises(UntranslatableNode) as error:
+        translate_t3_node({"node_type": "filter_row", "id": "n1", "created_at": "t", "params": params})
+    assert "node_type" not in str(error.value) and "created_at" not in str(error.value) and "year" in str(error.value)

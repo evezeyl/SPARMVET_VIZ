@@ -36,8 +36,9 @@ from __future__ import annotations
 import copy
 from typing import Any, NamedTuple
 
+from utils.component_names import component_family, is_family, scale_aesthetic
 from utils.errors import VisualizationError
-from utils.random_layers import ALWAYS_RANDOM, is_random_layer
+from utils.random_layers import is_random_layer
 from utils.recipe_check import plot_defaults_keys, plot_keys
 
 # ---------------------------------------------------------------------------
@@ -47,13 +48,13 @@ from utils.recipe_check import plot_defaults_keys, plot_keys
 # Layer lists injected at L1 when no higher tier provides the same kind.
 # No theme is injected (D-0258): a plot with no theme written is drawn with plotnine's own default.
 _L1_LAYERS: list[dict] = [
-    {"name": "coord_cartesian",  "params": {}, "_tier": "L1"},
-    {"name": "facet_null",       "params": {}, "_tier": "L1"},
+    {"name": "plotnine_coord_cartesian",  "params": {}, "_tier": "L1"},
+    {"name": "plotnine_facet_null",       "params": {}, "_tier": "L1"},
 ]
 
 # The theme plotnine draws when none is added (`ggplot` with no theme). Only the NAME the resolved config reports for
 # a plot that writes no theme; nothing is added to the plot for it.
-PLOTNINE_DEFAULT_THEME = "theme_gray"
+PLOTNINE_DEFAULT_THEME = "plotnine_theme_gray"
 
 # Scalar defaults used as the seed before tier merging.
 _BUILTIN_DEFAULTS: dict = {
@@ -75,7 +76,7 @@ _REMOVED_PLOT_DEFAULTS_KEYS: frozenset = frozenset(plot_defaults_keys()[1])
 
 # The keys of a plot entry come from the recipe specification (`utils.recipe_check.plot_keys`), the list the recipe checker
 # reads: the CONTENT keys are what this library draws from; the ENTRY keys (ui_label, description, comment,
-# taxonomy, plot_engine, tier3) belong to the app and are ignored here, not refused (D-0237, D-0253). A key on neither list
+# taxonomy, plot_engine, why, from) belong to the app and are ignored here, not refused (D-0237, D-0253). A key on neither list
 # is refused by VizFactory.render (`unknown_spec_keys`). `title` is on neither: the figure title is the `title` argument of a
 # labs layer (D-0253). Keys that are not content are moved into `_meta` by normalise_plot_spec.
 _ENTRY_KEYS: frozenset = frozenset(plot_keys()[0])
@@ -122,7 +123,7 @@ def is_partial_theme(name: str) -> bool:
     return bool(wraps) and wraps[0].get("lib") == "plotnine" and list(wraps[0].get("attr_path") or []) == ["theme"]
 
 
-FACET_SETTINGS = ("facet_scales", "facet_space", "facet_margins", "facet_labeller")
+FACET_SETTINGS = ("step_facet_scales", "step_facet_space", "step_facet_margins", "step_facet_labeller")
 
 
 def _layer_dedup_key(layer: dict) -> tuple | None:
@@ -134,38 +135,29 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
     name = layer.get("name", "")
     if not name:
         return None
+    family = component_family(name)
     # Geoms and stats accumulate
-    if name.startswith("geom_") or name.startswith("stat_"):
+    if family in ("geom", "stat"):
         return None
     # element_text deduplicates per target axis
-    if name == "element_text":
+    if name == "modif_element_text":
         target = layer.get("params", {}).get("target", "")
         return ("element_text", target)
     # Named layer families (single instance per plot)
-    if name.startswith("theme_"):
+    if family == "theme":
         # A complete theme replaces a complete theme (one slot, the later wins). A partial theme setting is added to the theme
         # (no slot): `theme_legend_position` after `theme_minimal` used to replace it, and the picture lost the minimal theme.
         return None if is_partial_theme(name) else ("theme", None)
-    if name.startswith("coord_"):
+    if family == "coord":
         return ("coord", None)
     if name in FACET_SETTINGS:
         # These change a setting of the facet written before them; they are not a facet, so they must not replace it.
         return (name, None)
-    if name.startswith("facet_"):
+    if family == "facet":
         return ("facet", None)
-    if name.startswith("scale_fill_"):
-        return ("scale_fill", None)
-    if name.startswith("scale_color_") or name.startswith("scale_colour_"):
-        return ("scale_color", None)
-    if name.startswith("scale_x_"):
-        return ("scale_x", None)
-    if name.startswith("scale_y_"):
-        return ("scale_y", None)
-    if name.startswith("scale_"):
-        # Remaining scale families deduplicate by their second token
-        parts = name.split("_", 2)
-        family = parts[1] if len(parts) > 1 else name
-        return ("scale_" + family, None)
+    if family == "scale":
+        # one scale per aesthetic: the later one replaces the earlier (`color` and `colour` are one aesthetic)
+        return ("scale_" + scale_aesthetic(name), None)
     # Everything else deduplicates by exact name
     return (name, None)
 
@@ -177,8 +169,10 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
 # Components the factory treats by NAME, outside their own handler: it seeds the random ones and batches element_text
 # into one theme() call. The registry field `plotnine` of these is therefore never `exact`
 # (libs/viz_factory/tests/test_component_plotnine_field.py derives it from this set).
-BATCHED_COMPONENTS = ("element_text",)
-FACTORY_NAMED_COMPONENTS = frozenset(ALWAYS_RANDOM + BATCHED_COMPONENTS)
+BATCHED_COMPONENTS = ("modif_element_text",)
+# the components the factory handles by name outside their handler (they are `modified`; a test proves each is registered and is not `exact`)
+FACTORY_NAMED_COMPONENTS = frozenset(("modif_geom_jitter", "modif_position_jitter", "modif_position_jitterdodge",
+                                      "modif_geom_sina", "modif_stat_sina") + BATCHED_COMPONENTS)
 
 
 def _is_random_layer(layer: dict) -> bool:
@@ -318,7 +312,7 @@ def _dedupe_layers(layers: list[dict]) -> list[dict]:
     # the complete theme goes before the first partial one.
     complete = next((i for i, layer in enumerate(kept) if _layer_dedup_key(layer) == ("theme", None)), None)
     first_partial = next((i for i, layer in enumerate(kept)
-                          if layer.get("name", "").startswith("theme_") and is_partial_theme(layer["name"])), None)
+                          if is_family(layer.get("name", ""), "theme") and is_partial_theme(layer["name"])), None)
     if complete is not None and first_partial is not None and complete > first_partial:
         kept.insert(first_partial, kept.pop(complete))
     return kept
@@ -350,7 +344,7 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
             "'layers:' and all aesthetics under 'mapping:'.",
             tip=(
                 f"Replace 'factory_id: {factory_id}' with the appropriate geom layer "
-                "in 'layers:' (for example '- name: geom_bar') and write the aesthetics "
+                "in 'layers:' (for example '- name: plotnine_geom_bar') and write the aesthetics "
                 "under 'mapping:'. This is written by hand: no script converts it."
             ),
         )
@@ -394,9 +388,10 @@ def serialise_plot_spec(canonical: dict) -> dict:
     """
     out: dict = {}
 
-    # target_dataset first for readability
-    if "target_dataset" in canonical:
-        out["target_dataset"] = canonical["target_dataset"]
+    # `from:` (the place the plot reads, D-1425) first for readability; it is an entry key, so normalise_plot_spec keeps it in `_meta`
+    place = canonical.get("from", (canonical.get("_meta") or {}).get("from"))
+    if place is not None:
+        out["from"] = place
 
     # mapping (never flat aes)
     mapping = canonical.get("mapping")
@@ -426,7 +421,8 @@ def serialise_plot_spec(canonical: dict) -> dict:
 
     # re-expand _meta keys to top level (taxonomy, author notes, etc.)
     for k, v in (canonical.get("_meta") or {}).items():
-        out[k] = v
+        if k != "from":
+            out[k] = v
 
     return out
 
@@ -539,12 +535,12 @@ def compute_optimisation_layer(
 
     if x_kwargs:
         layers.append({
-            "name": "element_text",
+            "name": "modif_element_text",
             "params": {"target": "axis_text_x", **x_kwargs},
         })
     if y_kwargs:
         layers.append({
-            "name": "element_text",
+            "name": "modif_element_text",
             "params": {"target": "axis_text_y", **y_kwargs},
         })
 
@@ -611,7 +607,7 @@ def resolve_plot_config(
             raise VisualizationError(
                 f"plot_defaults.{key} was removed from the recipe format: the key did nothing (D-0242).",
                 tip=("Remove the key. Set the font, the legend and the panel spacing with a theme layer, for example "
-                     "layers: [{name: theme_bw, params: {legend_position: bottom}}]; the axis text of the app is changed "
+                     "layers: [{name: modif_theme_bw, params: {legend_position: bottom}}]; the axis text of the app is changed "
                      "per axis with an element_text layer."))
         if key == "layers":
             for number, layer in enumerate(val or [], start=1):
@@ -691,10 +687,10 @@ def resolve_plot_config(
 
     # facet_by flat key → inject facet_wrap if no explicit facet_ layer in spec
     if spec.get("facet_by") and not any(
-        l.get("name", "").startswith("facet_") for l in spec.get("layers", [])
+        is_family(l.get("name", ""), "facet") for l in spec.get("layers", [])
     ):
         all_layers.append({
-            "name": "facet_wrap",
+            "name": "plotnine_facet_wrap",
             "params": {"facets": f"~{spec['facet_by']}"},
             "_tier": "L4",
         })
@@ -717,7 +713,7 @@ def resolve_plot_config(
     # theme: name of the surviving complete theme_* layer, or plotnine's own default when the recipe writes none
     resolved_theme = PLOTNINE_DEFAULT_THEME
     for layer in reversed(seed["layers"]):
-        if layer.get("name", "").startswith("theme_") and not is_partial_theme(layer["name"]):
+        if is_family(layer.get("name", ""), "theme") and not is_partial_theme(layer["name"]):
             resolved_theme = layer["name"]
             break
     seed["theme"] = resolved_theme
@@ -730,12 +726,10 @@ def resolve_plot_config(
         scope.add("color")
     # Check if any surviving scale_fill_* blocks palette injection for fill
     has_scale_fill = any(
-        l.get("name", "").startswith("scale_fill_") for l in seed["layers"]
+        is_family(l.get("name", ""), "scale") and scale_aesthetic(l["name"]) == "fill" for l in seed["layers"]
     )
     has_scale_color = any(
-        l.get("name", "").startswith("scale_color_") or
-        l.get("name", "").startswith("scale_colour_")
-        for l in seed["layers"]
+        is_family(l.get("name", ""), "scale") and scale_aesthetic(l["name"]) == "color" for l in seed["layers"]
     )
     # Scope excludes axes already covered by an explicit scale layer
     if has_scale_fill:
@@ -748,7 +742,7 @@ def resolve_plot_config(
     # need the values directly without walking the layers list)
     element_text_map: dict = {}
     for layer in seed["layers"]:
-        if layer.get("name") == "element_text":
+        if layer.get("name") == "modif_element_text":
             target = layer.get("params", {}).get("target")
             if target:
                 element_text_map[target] = {

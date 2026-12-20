@@ -36,7 +36,7 @@ def test_show_selection_shows_the_first_place_clicked_and_show_shows_the_one_pre
     chosen = ["T1:MLST", "T1:ResFinder"]
     assert request_to_show(None, chosen, world.graph, world.lineage).place == "T1:MLST", "'Show selection' shows the first clicked"
     assert request_to_show("T1:ResFinder", chosen, world.graph, world.lineage).place == "T1:ResFinder", "'Show' on a line shows that line"
-    assert request_to_show("T3:amr_heatmap", [], world.graph, world.lineage).place == "T3:amr_heatmap", "a plot node can be shown"
+    assert request_to_show("P:amr_heatmap", [], world.graph, world.lineage).place == "P:amr_heatmap", "a plot node can be shown"
 
 
 def test_nothing_chosen_shows_nothing_and_says_what_to_do(world):
@@ -119,14 +119,14 @@ def audit_view(world, shown_place, default_plot="amr_heatmap"):
     candidate = default_plot
     if shown_place and world.graph.has_node(shown_place):
         node = world.graph.node(shown_place)
-        candidate = node.name if node.kind == "T3" else None
+        candidate = node.name if node.kind == "P" else None
     return viewed(AUDIT, "T3", None, candidate, [shown_place] if shown_place else [], world.graph, world.lineage)
 
 
 def test_the_open_plot_of_audit_mode_is_the_plot_shown_not_the_tab_of_exploration(world):
-    assert open_subtab_of(audit_view(world, "T3:mlst_bar", default_plot="amr_heatmap")) == "subtab_mlst_bar", "the plot shown, whatever tab Exploration had"
+    assert open_subtab_of(audit_view(world, "P:mlst_bar", default_plot="amr_heatmap")) == "subtab_mlst_bar", "the plot shown, whatever tab Exploration had"
     assert open_subtab_of(audit_view(world, None, default_plot="amr_heatmap")) == "subtab_amr_heatmap", "nothing shown: the default plot (the tab of Exploration)"
-    assert open_subtab_of(audit_view(world, "T3:amr_heatmap")) == "subtab_amr_heatmap"
+    assert open_subtab_of(audit_view(world, "P:amr_heatmap")) == "subtab_amr_heatmap"
 
 
 def test_while_a_table_is_shown_no_plot_is_open(world):
@@ -143,13 +143,14 @@ def test_no_plot_is_open_when_nothing_can_be_shown(world):
 
 
 def test_the_open_plot_does_not_depend_on_which_tab_exploration_had_when_a_plot_is_shown(world):
-    other = audit_view(world, "T3:mlst_bar", default_plot="mlst_bar")
-    assert open_subtab_of(audit_view(world, "T3:mlst_bar", default_plot="amr_heatmap")) == open_subtab_of(other)
+    other = audit_view(world, "P:mlst_bar", default_plot="mlst_bar")
+    assert open_subtab_of(audit_view(world, "P:mlst_bar", default_plot="amr_heatmap")) == open_subtab_of(other)
 
 
 def test_the_words_of_the_plot_area(world):
     assert plot_area_title("AMR Heatmap") == "Plot shown: AMR Heatmap"
     lines = table_shown_lines("ResFinder: Table, T1", ["AMR Heatmap", "MLST"])
+    assert lines[0] == "No figure: ResFinder: Table, T1 is a table. A figure is a plot."
     assert lines[0].startswith("No figure: ResFinder: Table, T1 is a table")
     assert "2 plots are built from it: AMR Heatmap, MLST." in lines and lines[-1].startswith("To see a figure")
     one = table_shown_lines("X", ["P"])
@@ -167,28 +168,28 @@ def test_the_plots_named_in_the_note_of_a_table_are_the_plots_built_from_it(worl
 
 def test_the_right_panel_lists_the_steps_written_at_the_table_shown_or_above_it(world):
     here = {"id": "a", "place": "T1:ResFinder"}
-    below = {"id": "c", "place": "T3:amr_heatmap"}
+    below = {"id": "c", "place": "P:amr_heatmap"}
     beside = {"id": "d", "place": "T1:MLST"}
     listed = nodes_reaching_node(world.graph, [here, below, beside], "T1:ResFinder")
     assert [n["id"] for n in listed] == ["a"], "a step at the table itself; a step below it (the plot) or beside it is not on its path"
-    assert [n["id"] for n in nodes_reaching_node(world.graph, [here, below, beside], "T3:amr_heatmap")] == ["a", "c"], "the plot is built from the table"
+    assert [n["id"] for n in nodes_reaching_node(world.graph, [here, below, beside], "P:amr_heatmap")] == ["a", "c"], "the plot is built from the table"
     # a step ABOVE the table shown: the tier 1 of ResFinder lies on the path of its tier 2, so the right panel lists it when the tier 2 is shown; the step at the tier 2 itself is listed too
-    assert world.graph.has_node("T2:ResFinder") and "T1:ResFinder" in world.graph.lineage_back("T2:ResFinder"), "the demo recipe has a ResFinder tier 2 with its tier 1 above it"
-    at_t2 = {"id": "e", "place": "T2:ResFinder"}
-    shown_t2 = nodes_reaching_node(world.graph, [here, at_t2, below, beside], "T2:ResFinder")
+    assert world.graph.has_node("T2:hits_by_gene_count") and "T1:ResFinder" in world.graph.lineage_back("T2:hits_by_gene_count"), "the demo recipe has a named tier 2 under ResFinder with its tier 1 above it"
+    at_t2 = {"id": "e", "place": "T2:hits_by_gene_count"}
+    shown_t2 = nodes_reaching_node(world.graph, [here, at_t2, below, beside], "T2:hits_by_gene_count")
     assert [n["id"] for n in shown_t2] == ["a", "e"], "a step above the table shown (its tier 1) and a step at the table itself, not the plot below it and not a table beside it"
     assert [n["id"] for n in nodes_reaching_node(world.graph, [at_t2], "T1:ResFinder")] == [], "a step at the tier 2 is below the tier 1, not on the path to it"
 
 
 def test_table_shown_in_panel_reads_only_table_nodes():
     assert table_shown_in_panel("T1:ResFinder") == "T1:ResFinder" and table_shown_in_panel("T2:x") == "T2:x"
-    assert table_shown_in_panel("T3:amr_heatmap") == "" and table_shown_in_panel(None) == "" and table_shown_in_panel("") == ""
+    assert table_shown_in_panel("P:amr_heatmap") == "" and table_shown_in_panel(None) == "" and table_shown_in_panel("") == ""
 
 
 # -- the condition belongs to the table shown (key + notice) -------------------------------------------------------
-def audit_key(world, place, columns=None, own=False):
+def audit_key(world, place, columns=None):
     shown = viewed(AUDIT, "T3", None, "amr_heatmap", [place] if place else [], world.graph, world.lineage)
-    return view_identity(shown, RECIPE_ID, own, columns)
+    return view_identity(shown, RECIPE_ID, columns)
 
 
 COLS = [("sample_id", "String"), ("identity", "Float64")]
@@ -204,8 +205,8 @@ def test_showing_the_same_table_again_clears_nothing_and_showing_another_table_c
 
 
 def test_two_plots_that_read_one_table_keep_a_staged_condition(world):
-    one = view_identity(viewed(AUDIT, "T3", None, "amr_heatmap", [], world.graph, world.lineage), RECIPE_ID, False, COLS)
-    same = view_identity(viewed(AUDIT, "T3", None, "amr_heatmap", ["T3:amr_heatmap"], world.graph, world.lineage), RECIPE_ID, False, COLS)
+    one = view_identity(viewed(AUDIT, "T3", None, "amr_heatmap", [], world.graph, world.lineage), RECIPE_ID, COLS)
+    same = view_identity(viewed(AUDIT, "T3", None, "amr_heatmap", ["P:amr_heatmap"], world.graph, world.lineage), RECIPE_ID, COLS)
     assert one == same, "showing the open plot's own place when it is already the default changes nothing (D-0505, D-0506)"
 
 
@@ -242,7 +243,7 @@ def test_nothing_is_kept_above_without_a_held_plot_for_a_plot_shown_or_for_a_sta
     plot = plots_below(world.graph, ["T1:ResFinder"])[0]
     assert plot_kept_above(world.graph, "T1:ResFinder", None) is None
     assert plot_kept_above(world.graph, None, plot) is None
-    assert plot_kept_above(world.graph, f"T3:{plot}", plot) is None, "a plot shown is not a table below a plot"
+    assert plot_kept_above(world.graph, f"P:{plot}", plot) is None, "a plot shown is not a table below a plot"
     assert plot_kept_above(world.graph, "T1:ResFinder", "no_such_plot") is None, "a plot of another recipe"
 
 

@@ -11,10 +11,10 @@ plot reads. Choosing the table the open plot reads is following (pick None), so 
 
 FOLLOW-UP (D-1410, D-1413 to D-1416, D-1420): with a table picked the plot area draws NO plot: it lists the plots built from the table (its whole lineage, also after joins) as buttons, a click opens the plot's tab
 with its own table, and with none it says "No plot for this table". A click on the tab of the open plot ends the pick. T3 is not greyed: a table has a T3 only where steps are written there, and
-none can be written yet, so T3 equals T2 and the table shown is T2's (`exploration_view`). The Source choice names the source tables that feed the picked table (D-1414). The words below are PROVISIONAL.
+none can be written yet, so the table shown is the table itself (`exploration_view`). The Source choice names the source tables that feed the picked table (D-1414). The words below are PROVISIONAL.
 
 # @deps
-# provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, function:plots_of_table, function:plot_buttons, constant:PICK_PLOTS_WORDS, constant:T3_SAME_WORDS
+# provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, function:plots_of_table, function:plot_buttons, constant:PICK_PLOTS_WORDS
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/handlers/home_theater.py, app/tests/test_tables_list.py
 # doc: .claude/design/spaces/HOME.md (the Tables section), .claude/knowledge/decision_ledger.md (D-1397, D-1398, D-1399, D-1400)
@@ -23,7 +23,7 @@ none can be written yet, so T3 equals T2 and the table shown is T2's (`explorati
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any, Iterable, Optional, Sequence, Tuple
 
 from utils import display_names
 from utils.recipe_graph import RecipeGraph
@@ -31,7 +31,6 @@ from utils.recipe_graph import RecipeGraph
 NO_PLOT_WORDS = "No plot for this table"     # D-0808, D-0867: her words, exact
 METADATA_LABEL = "Metadata"                   # PROVISIONAL words
 PICK_PLOTS_WORDS = "Plots built from this table (click one to open it):"               # PROVISIONAL words
-T3_SAME_WORDS = "no steps of its own: T3 shows T2"                                      # PROVISIONAL words
 AUDIT_NOTE = "In Audit mode a table is chosen in Path of the data."                    # PROVISIONAL words
 
 
@@ -71,6 +70,12 @@ def marked_table(pick: Optional[str], open_plot_target: Optional[str]) -> Option
     return pick or open_plot_target
 
 
+def mark_to_send(marked: Optional[str], shown: Optional[str]) -> Optional[str]:
+    """The table the app must tell the page to mark: `marked` when the page does not already show it, else None. Shiny sends a `change` for an update of a radio, so an update that repeats what the
+    page shows is reported back as a choice of the user; one that arrives after a newer click puts the click back (FLAKY-TABLES-SECTION)."""
+    return marked if marked and marked != shown else None
+
+
 def pick_from_choice(choice: Optional[str], open_plot_target: Optional[str], tables: Sequence[str]) -> Optional[str]:
     """What the user's click means for the pick: None (follow the open plot) for an empty choice, a table that is not listed, or the table the open plot reads; else the table."""
     if not choice or choice not in tables or choice == open_plot_target:
@@ -101,6 +106,8 @@ def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
     return out
 
 
-def exploration_view(view: str, picked: bool) -> str:
-    """The data choice the readers use in Exploration: the user's choice, except that T3 reads as T2 while a table is picked (a table has no Result data of its own)."""
-    return "T2" if picked and view == "T3" else view
+def exploration_view(view: str, offered: Optional[Iterable[str]], fallback: str = "T1") -> str:
+    """The data choice in force in Exploration: the user's choice when what is shown offers it, else `fallback` (what the radio shows then: T1 of a picked table, the start choice of an open plot).
+    `offered` is the values of the choices of what is shown (`place_path.table_choices` of the picked table, `place_path.choices` of the open plot); None when nothing is shown, and the choice
+    is left as it is. THE one rule: the radio, the rows, the label and the filters all read this value, so they cannot differ (a picked table, an open plot, a change of plot or recipe, a return to HOME)."""
+    return fallback if offered is not None and view not in set(offered) else view

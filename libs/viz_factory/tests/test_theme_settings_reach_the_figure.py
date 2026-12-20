@@ -7,7 +7,7 @@
 
 Two routes are tested for every setting:
   (a) a named theme with extra params: `theme_bw` with `base_family`, `base_size` and any other key added as a `theme()` setting;
-  (b) `theme_custom` with element dicts: `{name: element_text, params: {...}}`.
+  (b) `theme_custom` with element dicts: `{name: modif_element_text, params: {...}}`.
 
 "Reaches the figure" is proved two ways for each case: the picture of the recipe is the picture of the same plotnine theme written by
 hand (pixel for pixel), and it differs from the picture without the setting (a setting with no effect would be equal to it).
@@ -37,8 +37,8 @@ FAMILY = "DejaVu Serif"
 
 def recipe_plot(*layers):
     """The plot as a recipe draws it: a point layer, a facet, a title, and the layers of the case."""
-    spec = {"target_dataset": "d", "mapping": MAPPING, "facet_by": "f",
-            "layers": [{"name": "geom_point"}, {"name": "labs", "params": {"title": TITLE}}] + [dict(l) for l in layers]}
+    spec = {"from": "d", "mapping": MAPPING, "facet_by": "f",
+            "layers": [{"name": "plotnine_geom_point"}, {"name": "plotnine_labs", "params": {"title": TITLE}}] + [dict(l) for l in layers]}
     return VizFactory().render(DF, {"plots": {"p": spec}}, "p")
 
 
@@ -57,7 +57,7 @@ def pixels(plot, tmp_path, name):
 
 def custom(**elements):
     """Route (b): theme_custom with element dicts, written as a recipe writes them."""
-    return {"name": "theme_custom", "params": elements}
+    return {"name": "step_theme_custom", "params": elements}
 
 
 def element(name, **params):
@@ -66,7 +66,7 @@ def element(name, **params):
 
 def named(**params):
     """Route (a): the named theme, theme_bw, with extra params."""
-    return {"name": "theme_bw", "params": params}
+    return {"name": "modif_theme_bw", "params": params}
 
 
 T = element("element_text", size=14, angle=45, color="red")
@@ -215,7 +215,7 @@ LONG = pl.DataFrame({"x": ["a long category name", "another long name", "third l
 
 
 def axis_plot(df, *layers, mapping=None):
-    spec = {"target_dataset": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}] + [dict(l) for l in layers]}
+    spec = {"from": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_point"}] + [dict(l) for l in layers]}
     return VizFactory().render(df, {"plots": {"p": spec}}, "p")
 
 
@@ -235,10 +235,10 @@ def test_a_numeric_axis_is_left_alone_by_the_automatic_adjustment():
 
 
 def test_an_element_text_layer_of_the_author_overrides_the_adjustment_for_that_axis_only():
-    own = {"name": "element_text", "params": {"target": "axis_text_x", "angle": 0}}
+    own = {"name": "modif_element_text", "params": {"target": "axis_text_x", "angle": 0}}
     x_rotation, y_rotation = tick_rotations(axis_plot(LONG, own))
     assert x_rotation == 0, "the author's element_text on axis_text_x wins over the automatic rotation"
-    own_y = {"name": "element_text", "params": {"target": "axis_text_y", "angle": 30}}
+    own_y = {"name": "modif_element_text", "params": {"target": "axis_text_y", "angle": 30}}
     x_rotation, y_rotation = tick_rotations(axis_plot(LONG, own_y))
     assert (x_rotation, y_rotation) == (45, 30), "overriding y leaves the automatic adjustment of x in place"
 

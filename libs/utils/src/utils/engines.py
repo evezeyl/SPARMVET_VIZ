@@ -16,7 +16,7 @@ Consumed by: `utils.recipe_check` (through `spec()["engines"]`), `utils.recipe_f
 If deleted: no recipe can name an engine and the checker refuses every recipe.
 
 # @deps
-# provides: constant:DATA_ENGINE, constant:PLOT_ENGINE, constant:ENGINE_TABLE, constant:ENGINES, class:EngineRow, class:DataEngineEntry, class:PlotEngineEntry, function:engines_of, function:entry_module_name, function:effective_engine, function:engine_versions, function:tier_engine, function:engine_known, function:engine_problem, function:engine_error, function:prefix_problems, function:plot_engine_slot
+# provides: constant:DATA_ENGINE, constant:PLOT_ENGINE, constant:ENGINE_TABLE, constant:ENGINES, class:EngineRow, class:DataEngineEntry, class:PlotEngineEntry, function:engines_of, function:entry_module_name, function:effective_engine, function:engine_versions, function:tier_engine, function:place_engine, function:engine_known, function:engine_problem, function:engine_error, function:prefix_problems, function:plot_engine_slot
 # consumes: libs/utils/src/utils/errors.py (DataAnalysisRecipeError: the refusal of an engine the app has no library for)
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/recipe_migration.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/registry.py,
 #              libs/transformer/src/transformer/actions/base.py, app/shared/engines.py, app/modules/engine_record.py (tier_engine, effective_engine, engine_versions), libs/utils/src/utils/table_keys.py (tier_engine),
@@ -114,6 +114,12 @@ def tier_engine(recipe: Any, body: Any, tier: str) -> Any:
     """The data engine of one tier of `body` (a table, a join, or a plot entry for tier 3): the tier's own value, else the recipe's."""
     held = body.get(tier) if isinstance(body, dict) else None
     return effective_engine("data_engine", held, recipe)
+
+
+def place_engine(recipe: Any, place: Any) -> Any:
+    """The data engine of a named place (a named T2, a named T3 or the place "steps for this plot"): the place's own `data_engine`, else the recipe's. The one answer the build
+    (`app/shared/build.py`) and the export record (`app/modules/engine_record.py`) both use."""
+    return effective_engine("data_engine", place, recipe)
 
 
 def engine_known(key: str, value: Any) -> bool:

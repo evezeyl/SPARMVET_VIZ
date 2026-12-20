@@ -24,7 +24,7 @@ data_schemas:
       breakpoint_change: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -36,12 +36,12 @@ analysis_groups:
         description: >-
           Drawn with geom_step; x is year, y is breakpoint_change, color is drug_class.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Simple, show: trend, sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: year, y: breakpoint_change, color: drug_class}
         layers:
-          - {name: geom_step, params: {size: 1.2}}
-          - {name: geom_point, params: {size: 2.5}}
-          - name: labs
+          - {name: plotnine_geom_step, params: {size: 1.2}}
+          - {name: plotnine_geom_point, params: {size: 2.5}}
+          - name: plotnine_labs
             params:
               title: Illustrative breakpoint history
               x: Year

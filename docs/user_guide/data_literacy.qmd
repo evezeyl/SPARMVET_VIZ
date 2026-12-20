@@ -25,6 +25,7 @@ The most common mistake is cramming multiple pieces of information into a single
 
 ## Spelling and Homogeneity
 Because SPARMVET processes hundreds of thousands of rows simultaneously, it relies on exact matches.
+
 - `E. coli` is entirely different from `e. coli` or `E-coli`.
 - Ensure your categorical data uses exactly uniform spelling before uploading.
 - If you have spelling inconsistencies, use the `regex_replace`, `label_if`, or `mutate` (with a `pl.when()` expression) actions in your data analysis recipe's wrangling steps, but fixing it upstream in your data is always safer.
@@ -32,11 +33,10 @@ Because SPARMVET processes hundreds of thousands of rows simultaneously, it reli
 ## Golden Rules of the Assembly Line (Wrangling)
 
 Wrangling your data — cleaning it, joining sources, deriving columns — happens in **BLUEPRINT
-Architect**, authoring the Tier 1 (shared, relational) and Tier 2 (plot-group-specific) steps
+Architect**, authoring the Tier 1 (shared, relational) steps and the named T2 and named T3 places
 of your data analysis recipe. This is the only place action steps (`polars_join`, `polars_with_columns`,
-`polars_drop`, etc.) are authored. **HOME's audit mode (Tier 3) is not a wrangling sandbox** —
-it has no action-picker; it only lets you filter rows, exclude rows, drop columns, or override
-plot aesthetics, each committed as a reason-gated audit decision (see
+`polars_drop`, etc.) are authored. **HOME's audit mode is not a wrangling sandbox** —
+it has no action-picker; it only lets you filter rows, exclude rows or drop columns, each committed as a reason-gated audit decision (see
 [The Audit Pipeline](audit_pipeline.qmd)). To avoid massive delays or crashes while wrangling
 in BLUEPRINT, follow these rules:
 
@@ -50,6 +50,7 @@ If you join on a column where values repeat (like `City`), the engine will match
 
 ### 3. Special Characters
 Avoid using spaces, slashes (`/`, `\`), or parentheses in your **Column Names**. 
+
 - **Bad:** `Weight (kg)`
 - **Good:** `Weight_kg`
 Stick to standard letters, numbers, and underscores (`_`).

@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
@@ -73,13 +73,15 @@ from app.modules.data_analysis_recipe_validator import data_status_text, rejecte
 from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
-from app.shared.build import tier1_path_for
-from app.modules.plot_error_figure import error_figure, readable_error
-from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, has_plot_steps, has_tier2_steps, plot_badge, view_badge
+from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
+from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
+from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, plot_badge, view_badge
 from app.modules.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
-from app.modules.audit_places import nodes_reaching_plot, nodes_signature, own_plot_place, place_nodes, plots_below
+from app.modules import place_path
+from app.modules.audit_places import audited_shape, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
+from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
 from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
@@ -101,6 +103,7 @@ from app.modules.t3_audit_engine import (
 from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_plot, source_tables_of_table
 from utils.lineage_data import lineage_of
 from utils import display_names, portable_names
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules import tables_list
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
@@ -195,7 +198,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None, audit_initials=None, recipe_run_version=None):
+                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -355,7 +358,7 @@ def define_server(input, output, session, *,
             data_refresh_trigger.get()
         if spec is None:
             return tier1_anchor()
-        target_ds = spec.get("target_dataset")
+        target_ds = _spec_table(spec)
         if target_ds:
             anchor_dir = bootloader.get_app_folder("tables")
             data_analysis_recipe_id = _open_recipe_id()
@@ -378,6 +381,11 @@ def define_server(input, output, session, *,
                 if entry is spec:
                     return pid
         return None
+
+    def _spec_table(spec: dict | None) -> str | None:
+        """The TABLE whose place the plot entry `spec` reads (its `from:`: a table, or the table a named T2 or named T3 is written in, D-1425, D-1455), or None. A picked table is the bare
+        entry `{"from": table}` (`_resolve_view_spec`)."""
+        return plot_table_of(active_cfg().raw_config, spec) if spec else None
 
     def _recipe_raw() -> dict:
         """The resolved dictionary of the open recipe, for the rule of a key drop (`utils.key_drop`, by place, D-0358). Read without a reactive dependency: the handlers that
@@ -439,12 +447,34 @@ def define_server(input, output, session, *,
         except Exception:
             return None
 
+    def _view_offer():
+        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and T1, an open plot the places on its path and
+        the start choice; (None, "T3") when nothing is shown."""
+        picked = _picked_table()
+        try:
+            graph, raw = _open_graph(), active_cfg().raw_config
+            if picked is not None:
+                return [c.value for c in place_path.table_choices(graph, raw, picked)], place_path.T1
+            plot = _open_plot_id()
+            if plot and graph.has_node(f"P:{plot}"):
+                return [c.value for c in place_path.choices(graph, raw, plot)], place_path.start_choice(graph, plot)
+        except Exception:
+            if picked is not None:
+                return [place_path.SRC, place_path.T1], place_path.T1
+        return None, "T3"
+
+    def _exploration_view() -> str:
+        """The data choice in force in Exploration (`tables_list.exploration_view`): the user's choice, or what the radio shows when what is shown does not offer it. The one value the radio,
+        the rows, the label and the filters read."""
+        offered, fallback = _view_offer()
+        return tables_list.exploration_view(data_view.get(), offered, fallback)
+
     def _resolve_view_spec(p_id: str | None) -> dict | None:
-        """The "spec" the data preview reads: the open plot's, or with a table picked a bare `{"target_dataset": table}` (the readers of the tables need only that key). Plots never use it
+        """The "spec" the data preview reads: the open plot's, or with a table picked a bare `{"from": table}` (the readers of the tables need only that key). Plots never use it
         (a plot is drawn from its own spec, D-0327)."""
         picked = _picked_table()
         if picked:
-            return {"target_dataset": picked}
+            return {"from": picked}
         return _resolve_active_spec(p_id)
 
     def _source_tables_of(p_id: str | None) -> list[str]:
@@ -484,15 +514,72 @@ def define_server(input, output, session, *,
                                     id=f"held_file_{_bid(b.table)}", class_="mb-2"))
         return ui.div(*parts, id="home_held_files")
 
+    # The PLACES of Audit mode (D-1514, D-1612): the places of the recipe and the ones the audit made for a step "this plot only". The key is what decides them (the steps that carry `for_plot`); it is
+    # written by one effect and only when it changed (R3), so a step for every plot or a change of the reason redraws nothing.
+    _shape_key = reactive.Value(())
+
+    @reactive.Effect
+    def _sync_shape_key():
+        nodes = _committed_place_nodes()
+        one_plot = [n for n in nodes if n.get("for_plot")]
+        key = tuple(zip(nodes_signature(one_plot), (n.get("for_plot") for n in one_plot)))      # the data of the steps: id, place, kind, values (`audit_places.nodes_signature`) and the plot
+        with reactive.isolate():
+            if _shape_key.get() != key:
+                _shape_key.set(key)
+
+    _shape_memo: dict = {}
+
+    def _audited_raw(raw: dict) -> dict:
+        """The recipe the places of the open mode are drawn from: in Audit mode the original plus the places the audit made for steps for one plot (`audit_places.audited_shape`), else `raw`.
+        A step that cannot be made into a copy leaves the original here: the run of the audit copy says why, at the table (D-0102)."""
+        if not _in_audit():
+            return raw
+        key = _shape_key.get()
+        if not key:
+            return raw
+        memo_key = (id(raw), key)
+        if memo_key not in _shape_memo:
+            # the two readers (`_open_graph`: the file as loaded; `open_recipe["raw"]`: the session's copy) hold two objects for the same recipe: both entries are kept, an entry of another list of steps goes
+            for old in [k for k in _shape_memo if k[1] != key or len(_shape_memo) > 4]:
+                del _shape_memo[old]
+            with reactive.isolate():
+                nodes = [n for n in _committed_place_nodes() if n.get("for_plot")]
+                try:
+                    _shape_memo[memo_key] = (raw, audited_shape(raw, nodes, _recipe_plans()))      # `raw` is kept so that its id is not reused while the entry lives
+                except AUDIT_ERRORS:
+                    _shape_memo[memo_key] = (raw, raw)
+        return _shape_memo[memo_key][1]
+
+    def _audit_steps_problem(steps):
+        """The error that stops the audit for this list of steps (the copy cannot be built, or a table of it cannot be read), else None (D-0817: checked before a step is removed). The same copy and the
+        same tables as HOME and the export read."""
+        nodes = place_nodes(steps)
+        if not nodes:
+            return None
+        try:
+            run = _the_place_audit().run_of(_open_recipe_id(), nodes, _recipe_plans())
+            if run is not None:
+                run.audited_place_frames()
+        except AUDIT_ERRORS as problem:
+            return problem
+        return None
+
     def _open_graph():
-        """The recipe graph of the open recipe (`utils.recipe_graph`), kept while the recipe file and id are the same. Raises what the load or the graph raises."""
+        """The recipe graph of the open recipe (`utils.recipe_graph`), kept while the recipe file and id are the same. In Audit mode it holds the places the audit made for steps for one plot, with the
+        steps (`_audited_raw`). Raises what the load or the graph raises."""
         data_analysis_recipe_id = _open_recipe_id()
         loaded = load_data_analysis_recipe(orchestrator.recipe_file(data_analysis_recipe_id))
-        memo_key = (data_analysis_recipe_id, loaded.signature)
+        raw = _audited_raw(loaded.raw)
+        memo_key = (data_analysis_recipe_id, loaded.signature, id(raw))
         if memo_key not in _graph_memo:
             _graph_memo.clear()
-            _graph_memo[memo_key] = build_graph(loaded.raw)
-        return _graph_memo[memo_key]
+            _graph_memo[memo_key] = (raw, build_graph(raw))        # `raw` is kept so that its id is not reused while the entry lives
+        return _graph_memo[memo_key][1]
+
+    if open_recipe is not None:        # the right panel (`audit_stack`) reads the same graph and recipe: the places of the open mode
+        open_recipe["graph"] = _open_graph
+        open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
+        open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
 
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
@@ -555,12 +642,12 @@ def define_server(input, output, session, *,
                 raise
             except Exception:
                 lf = None
-            return view_identity(shown, recipe_id, has_plot_steps(active_cfg().raw_config, shown.shown_plot), _shown_columns(lf))
-        view = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+            return view_identity(shown, recipe_id, _shown_columns(lf))
+        view = _exploration_view()
         p_id = _open_plot_id()
         spec = _resolve_view_spec(p_id) if view != "SRC" else None
-        # D-0505, D-0506: the key holds the table the open plot reads, not the plot: two plots on one table share it
-        table = viewed_table(view, (spec or {}).get("target_dataset"), None if _picked_table() else p_id, False if _picked_table() else has_plot_steps(active_cfg().raw_config, p_id)) if view != "SRC" else None
+        # D-0505, D-0506, D-1466: the key holds the place the data choice shows, not the plot: two plots that read one place share it
+        table = viewed_table(view, _place_of_choice(spec, view)) if view != "SRC" else None
         return view_key(recipe_id, "audit" if _in_audit() else "exploration", view, _view_source_table() if view == "SRC" else None, table)
 
     def _applied_for_view() -> list:
@@ -623,22 +710,75 @@ def define_server(input, output, session, *,
                 told(InputsChanged(text))
         return run
 
-    def _audited_view_lf(target_ds: str | None, tier: str):
-        """The audited table of `target_ds` at `tier` ("T1" or "T2") for HOME's T1 and T2 views in Audit mode (D-0622): the table of the audit copy, lazy, the same one the export
-        writes as `T<n>_data_audited.tsv`. None when it is not Audit mode, no step reaches this table at this tier, or the copy leaves the table as it is: the view then shows the
-        original. Raises what the run raises (an audit step that cannot run: the preview shows it in the table's place, as for T3), only for a table a step reaches."""
-        if not target_ds or not _in_audit():
+    def _audited_place_lf(node: str | None):
+        """The audited table of the place `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`) for HOME's views in Audit mode (D-0622): the table of the audit copy, lazy, the same one the export
+        writes as `<place>_audited.tsv` in the folder of its table (`export_names.place_file_name`, D-1516). None when it is not Audit mode, no step reaches this place, or the copy leaves the table as it is: the view then shows the original. Raises what the
+        run raises (an audit step that cannot run: the preview shows it in the table's place), only for a place a step reaches."""
+        if not node or not _in_audit():
             return None
         nodes = _committed_place_nodes()
-        return _the_place_audit().table_lazy(_open_recipe_id(), target_ds, tier, nodes, _recipe_plans() if nodes else None, _tell_inputs_changed)
+        return _the_place_audit().place_lazy(_open_recipe_id(), node, nodes, _recipe_plans() if nodes else None, _tell_inputs_changed)
+
+    def _place_of_choice(spec: dict | None, view: str) -> str | None:
+        """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
+        None for the Source view and for a stale choice (a place another recipe had): never another place picked for the user."""
+        if view == "SRC" or not recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe()):
+            return None        # no recipe is chosen (zero usable recipes): there is no place to name
+        picked = _picked_table()
+        try:
+            return place_path.resolve(_open_graph(), None if picked else _open_plot_id(), picked or _spec_table(spec), view)
+        except RECIPE_CANNOT_OPEN:      # a recipe that cannot be opened has no place; the gate, the data status or the session panel says why (`app/modules/recipe_open.py`)
+            return None
+
+    def _original_place_lf(node: str, keys=None):
+        """The table of the place `node` as the recipe builds it, with no audit step: by the kind of the node, the orchestrator's reader of Tier 1, a named T2, a named T3 or the table a plot
+        reads (`P:`: the table of the place its `from:` names, D-1425). One reader for every place (D-1466)."""
+        if data_refresh_trigger is not None:
+            data_refresh_trigger.get()
+        keys = keys or _data_analysis_recipe_keys()
+        anchors = bootloader.get_app_folder("tables")
+        recipe_id = _open_recipe_id()
+        place = _open_graph().node(node)
+        if place.kind == "T1":
+            return orchestrator.materialize_tier1(
+                data_analysis_recipe_id=recipe_id, collection_id=place.name, output_path=tier1_path_for(anchors, recipe_id, place.name),
+                keys=keys, on_inputs_changed=_tell_inputs_changed)
+        if place.kind == "T2":
+            return orchestrator.materialize_tier2(
+                data_analysis_recipe_id=recipe_id, place_id=place.name, tier1_path=tier1_path_for(anchors, recipe_id, place.table),
+                keys=keys, on_inputs_changed=_tell_inputs_changed)
+        if place.kind in ("T3", "PS"):
+            return orchestrator.materialize_tier3(
+                data_analysis_recipe_id=recipe_id, place_id=place.name, anchors_dir=anchors, keys=keys, on_inputs_changed=_tell_inputs_changed)
+        if place.kind == "P":
+            return orchestrator.materialize_plot_table(
+                data_analysis_recipe_id=recipe_id, plot_id=place.name, anchors_dir=anchors, keys=keys, on_inputs_changed=_tell_inputs_changed)
+        raise RuntimeError(f"The place {node} holds no table.")
+
+    def _badge_words(choice: str, node: str | None) -> tuple[str, str]:
+        """(equals, place_text) of `view_badge` for the data choice `choice` showing the place `node`: for a T3 that equals the place a plot reads, the words of that place (`T3 = T1`,
+        `T3 = T2: <ui_label>`); for a named T2 or named T3, its words (`T2: <ui_label>`); nothing for T1 and Source."""
+        if not node:
+            return "", ""
+        try:
+            words = place_path.place_text(_open_graph(), active_cfg().raw_config, node)
+            kind = _open_graph().node(node).kind
+        except Exception:
+            return "", ""
+        if choice == "T3" and kind not in ("T3", "PS"):
+            return words, ""
+        return "", (words if kind in ("T2", "T3", "PS") else "")
 
     def _audit_view_state(spec: dict | None, view: str) -> bool | None:
-        """For the badge: in Audit mode on T1 or T2, True when the view shows the audited table and False when it shows the original (no audit step changes it); None for every
-        other view, in Exploration, or when the table cannot be built (the table's place shows why)."""
-        if view not in ("T1", "T2") or not _in_audit() or not (spec or {}).get("target_dataset"):
+        """For the badge: in Audit mode on a place, True when the view shows the audited table and False when it shows the original (no audit step changes it); None for the Source view, in
+        Exploration, or when the table cannot be built (the table's place shows why)."""
+        if view == "SRC" or not _in_audit():
             return None
         try:
-            return _audited_view_lf(spec["target_dataset"], view) is not None
+            shown = _audit_viewed_safe()
+            if shown is None or shown.nothing_chosen or shown.data_place is None:
+                return None
+            return _audited_place_lf(shown.data_place) is not None
         except Exception:
             return None
 
@@ -671,12 +811,12 @@ def define_server(input, output, session, *,
             _trial_holder.append(PlaceTrial(orchestrator, _the_place_audit(), bootloader.get_app_folder("audit_trial")))
         return _trial_holder[0]
 
-    def _trial_table_reader(table: str, tier: str):
-        """The lazy table with the step being tried, or None (no trial, or the tried step does not change this table). Depends on `trial_state`."""
-        return _the_trial().trial_table(table, tier) if trial_state.get() is not None else None
+    def _trial_place_reader(node: str):
+        """The lazy table of the place `node` with the step being tried, or None (no trial, or the tried step does not change this place). Depends on `trial_state`."""
+        return _the_trial().trial_place(node) if trial_state.get() is not None else None
 
     def _trial_plot_reader(plot_id: str):
-        """The Result data (T3) of a plot with the step being tried, or None. Depends on `trial_state`."""
+        """The table a plot reads, with the step being tried, or None. Depends on `trial_state`."""
         return _the_trial().trial_plot(plot_id) if trial_state.get() is not None else None
 
     def _trial_reaches(plot_id: str | None) -> bool:
@@ -694,7 +834,7 @@ def define_server(input, output, session, *,
         audit steps. One calc for the panel "Path of the data" and for the reader of the shown item."""
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()
-        raw = active_cfg().raw_config
+        raw = _audited_raw(active_cfg().raw_config)
         try:
             return lineage_of(raw, _recipe_plans()), ""
         except PlanComposerBug:
@@ -707,7 +847,7 @@ def define_server(input, output, session, *,
         tab open), else None. Reads the tab of Exploration, never the open plot (which in Audit mode follows the shown item: that would be a circle)."""
         subtab = _exploration_subtab.get()
         plot = subtab.removeprefix("subtab_") if subtab else None
-        if plot and graph.has_node(f"T3:{plot}"):
+        if plot and graph.has_node(f"P:{plot}"):
             return plot
         plots = graph.plots()
         return plots[0] if plots else None
@@ -723,11 +863,11 @@ def define_server(input, output, session, *,
             # the lineage cannot be drawn: the panel says why; the preview keeps the table the default plot reads, as before this slice
             if default_plot is None:
                 raise RuntimeError(problem)
-            return Viewed(AUDIT, "T3", graph.plot_target(default_plot), f"T3:{default_plot}", default_plot, default_plot, True, True)
+            return Viewed(AUDIT, "T3", graph.plot_table(default_plot), f"P:{default_plot}", default_plot, default_plot, True, True, data_place=graph.plot_from(default_plot), choice="T3")
         candidate = default_plot
         if place and graph.has_node(place):
             node = graph.node(place)
-            candidate = node.name if node.kind == "T3" else None
+            candidate = node.name if node.kind == "P" else None
         found = viewed_item(AUDIT, "T3", None, candidate, [place] if place else [], graph, lineage)
         if place and found.refused:
             # a place that is not valid (a stale id after a change of recipe): the default, never another place picked for the user
@@ -757,16 +897,11 @@ def define_server(input, output, session, *,
         audit = _the_place_audit()
         return Readers(
             source=lambda t: orchestrator.read_source(recipe_id, t),
-            tier1=lambda t: orchestrator.materialize_tier1(data_analysis_recipe_id=recipe_id, collection_id=t, output_path=tier1_path_for(anchors, recipe_id, t),
-                                                           keys=keys, on_inputs_changed=_tell_inputs_changed),
-            tier2=lambda t: orchestrator.materialize_tier2(data_analysis_recipe_id=recipe_id, collection_id=t, tier1_path=tier1_path_for(anchors, recipe_id, t),
-                                                           keys=keys, on_inputs_changed=_tell_inputs_changed),
-            plot=lambda p: orchestrator.materialize_tier3(data_analysis_recipe_id=recipe_id, plot_id=p, anchors_dir=anchors, keys=keys,
-                                                          on_inputs_changed=_tell_inputs_changed),
-            audited_table=lambda t, tier: audit.table_lazy(recipe_id, t, tier, nodes, plans, _tell_inputs_changed),
-            audited_plot=lambda p: audit.plot_lazy(recipe_id, p, nodes, plans, _tell_inputs_changed),
+            place=lambda node: _original_place_lf(node, keys),
+            audited_place=lambda node: audit.place_lazy(recipe_id, node, nodes, plans, _tell_inputs_changed),
+            audited_plot=lambda plot: audit.plot_lazy(recipe_id, plot, nodes, plans, _tell_inputs_changed),
             committed_steps=len(nodes),
-            trial_table=_trial_table_reader if with_trial else None, trial_plot=_trial_plot_reader if with_trial else None)
+            trial_place=_trial_place_reader if with_trial else None)
 
     def _audit_shown_table(with_trial: bool = False):
         """The ONE read of the table shown in Audit mode: (lazy table or None, its facts, the `Viewed`). The table is the audited one where a committed audit step changes it, the original
@@ -782,17 +917,17 @@ def define_server(input, output, session, *,
             shown = _audit_viewed_safe()
             if shown is not None and shown.tier == "Source":
                 return "SRC"
-            return shown.tier if shown is not None and shown.tier in ("T1", "T2", "T3") else "T3"
-        return tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+            return ("T3" if shown.tier == "PS" else shown.tier) if shown is not None and shown.tier in ("T1", "T2", "T3", "PS") else "T3"
+        return _exploration_view()
 
     # a handle with the one method the filter handlers call on the data choice
     _view_for_handlers = SimpleNamespace(get=_effective_view)
 
     def _audit_write_ok() -> bool:
-        """True when an audit step may be written from the screen as it is: the item shown is the Result data (T3) of a plot (the plot shown is the plot open, slice 3b), the dialog and
-        the drops write at it. PROVISIONAL (slice 3a): a table shown offers no step until the step bar (next slices)."""
+        """True when an audit step may be written from the screen as it is: what is shown draws the data of a place where a step can be written (the figure of the plot open draws the place its
+        `from:` names, and the step is written at that place; a table or a named place shown is itself the place). A source file is not a place. PROVISIONAL (slice 3a)."""
         shown = _audit_viewed_safe()
-        return bool(shown is not None and not shown.nothing_chosen and shown.tier == "T3" and shown.shown_plot is not None)
+        return bool(shown is not None and not shown.nothing_chosen and shown.data_place is not None and shown.tier != "Source")
 
     def _effective_shown_place() -> str | None:
         """The place shown in Audit mode (the default open plot's node included): what the lineage marks as shown; None when nothing can be shown."""
@@ -865,72 +1000,71 @@ def define_server(input, output, session, *,
             if lf is None:
                 raise RuntimeError(facts.why_original)
             return lf
-        chosen = tier or tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        chosen = tier or _exploration_view()
         if chosen == "SRC":
             return _read_source_lf(spec)
-        if chosen in ("T1", "T2") and not original:
-            # D-0622: in Audit mode the T1 and T2 views show the AUDITED tables (the audit copy's, the same the export writes) when an audit step changes them
-            audited = _audited_view_lf((spec or {}).get("target_dataset"), chosen)
+        table = _spec_table(spec)
+        if not table:
+            return _resolve_t1_lf(spec)
+        plot_id = _plot_id_of(spec)
+        if chosen == "T3" and plot_id is not None:
+            # the table a plot reads: the table of the place its `from:` names (D-1425); audit steps are written at that place (D-1466)
+            node = f"P:{plot_id}"
+        else:
+            node = place_path.resolve(_open_graph(), plot_id, table, chosen)
+            if node is None:
+                raise RuntimeError(f"The choice '{chosen}' is not a place of the open data analysis recipe, so the table it shows cannot be built.")
+        if not original and _in_audit():
+            if with_trial:
+                tried = _trial_plot_reader(plot_id) if node.startswith("P:") else _trial_place_reader(node)
+                if tried is not None:
+                    return tried          # the step being tried changes this table (FLOW-1): the figure shows the trial
+            audited = _audited_t3_lf(plot_id) if node.startswith("P:") else _audited_place_lf(node)
             if audited is not None:
                 return audited
-        if chosen in ("T2", "T3") and (spec or {}).get("target_dataset"):
-            target_ds = spec["target_dataset"]
-            if data_refresh_trigger is not None:
-                data_refresh_trigger.get()
-            anchor_dir = bootloader.get_app_folder("tables")
-            data_analysis_recipe_id = _open_recipe_id()
-            if chosen == "T3":
-                plot_id = _plot_id_of(spec)
-                if plot_id is None:
-                    raise RuntimeError(f"The plot of the dataset '{target_ds}' is not a plot of the open data analysis recipe, so the table it reads cannot be built.")
-                if not original and _in_audit():
-                    if with_trial:
-                        tried = _trial_plot_reader(plot_id)
-                        if tried is not None:
-                            return tried          # the step being tried changes the table this plot reads (FLOW-1): the figure shows the trial
-                    audited = _audited_t3_lf(plot_id)
-                    if audited is not None:
-                        return audited
-                return orchestrator.materialize_tier3(
-                    data_analysis_recipe_id=data_analysis_recipe_id, plot_id=plot_id, anchors_dir=anchor_dir,
-                    keys=_data_analysis_recipe_keys(), on_inputs_changed=_tell_inputs_changed)
-            # Issue #10 / ADR-089: T2 is read from its stored parquet (key-checked). An error is
-            # not caught here: showing Tier 1 in place of a failed Tier 2 would be a false result.
-            return orchestrator.materialize_tier2(
-                data_analysis_recipe_id=data_analysis_recipe_id, collection_id=target_ds,
-                tier1_path=tier1_path_for(anchor_dir, data_analysis_recipe_id, target_ds), keys=_data_analysis_recipe_keys(), on_inputs_changed=_tell_inputs_changed)
-        return _resolve_t1_lf(spec)
+        return _original_place_lf(node)
+
+    def _identity_of_place(node: str, keys):
+        """`stored_table_identity` of the place `node` (`P:` is the place its `from:` names): the table, the Tier 1 file and, for a named T2 or named T3, its own file and footer key.
+        The place read is the view name of the identity, not the data choice that led to it: the same table read through two choices has ONE identity (B1: the form is not mounted again)."""
+        graph = _open_graph()
+        if node.startswith("P:"):
+            node = graph.plot_from(node.removeprefix("P:"))
+        place = graph.node(node)
+        anchors = bootloader.get_app_folder("tables")
+        recipe_id = _open_recipe_id()
+        tier1 = tier1_path_for(anchors, recipe_id, place.table)
+        own, meta = None, None
+        if place.kind == "T2":
+            own, meta = tier2_path_for(tier1, place.name), TIER2_KEY_META
+        elif place.kind in ("T3", "PS"):
+            own, meta = tier3_path_for(anchors, recipe_id, place.table, place.name), TIER3_KEY_META
+        return stored_table_identity(place.table, recipe_id, node, tier1, _unstored_builds[0], own, meta)
 
     def _dialog_table_identity(spec: dict | None, tier: str):
         """Which table `_resolve_active_lf(spec, tier)` reads, for the filter form: the stored table (`stored_table_identity`), or for the
-        Source choice the source table (`source_table_identity`); None when the plot names no collection (the table then comes from the app's
+        Source choice the source table (`source_table_identity`); None when the plot names no table (the table then comes from the app's
         open anchor, which no key of this view describes)."""
         if _in_audit():
             # Audit mode (slice 3a): the table is the one SHOWN, not the open plot's; the audit steps that change it are part of what identifies it
             shown = _audit_viewed_safe()
-            if shown is None or shown.nothing_chosen or not shown.table:
+            if shown is None or shown.nothing_chosen or not shown.data_place:
                 return None
-            keys = _data_analysis_recipe_keys()
-            base = stored_table_identity(
-                shown.tier, shown.table, _open_recipe_id(), keys.tier1_key_of(shown.table),
-                tier1_path_for(bootloader.get_app_folder("tables"), _open_recipe_id(), shown.table), _unstored_builds[0],
-                keys.plot_key_of(shown.shown_plot) if shown.tier == "T3" and shown.shown_plot is not None else None, keys.tier2_key_of(shown.table))
+            base = _identity_of_place(shown.data_place, _data_analysis_recipe_keys())
             return None if base is None else (base, shown.place, repr(nodes_signature(_committed_place_nodes())))
         # Nothing is asked of the recipe or the keys until there is a plot to identify: with no plot (zero usable recipes) there is no table, so no
         # identity and no log line (found in review: the recipe id used to be read first, and with zero recipes that raised).
         plot_id = _plot_id_of(spec)
-        target_ds = (spec or {}).get("target_dataset")
-        if (tier == "SRC" and plot_id is None and _picked_table() is None) or (tier != "SRC" and not target_ds):
+        table = _spec_table(spec)
+        if (tier == "SRC" and plot_id is None and _picked_table() is None) or (tier != "SRC" and not table):
             return None
         data_analysis_recipe_id = _open_recipe_id()
         keys = _data_analysis_recipe_keys()
         if tier == "SRC":
-            table = _effective_source_table(plot_id)
-            return None if table is None else source_table_identity(data_analysis_recipe_id, table, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
-        return stored_table_identity(
-            tier, target_ds, data_analysis_recipe_id, keys.tier1_key_of(target_ds),
-            tier1_path_for(bootloader.get_app_folder("tables"), data_analysis_recipe_id, target_ds), _unstored_builds[0],
-            keys.plot_key_of(plot_id) if tier == "T3" and plot_id is not None else None, keys.tier2_key_of(target_ds))
+            src = _effective_source_table(plot_id)
+            return None if src is None else source_table_identity(data_analysis_recipe_id, src, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
+        node = f"P:{plot_id}" if tier == "T3" and plot_id is not None else place_path.resolve(_open_graph(), plot_id, table, tier)
+        return None if node is None else _identity_of_place(node, keys)
 
     def _spec_discrete_axes(spec: dict | None) -> tuple[set[str], set[str]]:
         """
@@ -945,8 +1079,8 @@ def define_server(input, output, session, *,
         y_col = mapping.get("y")
         layers = spec.get("layers", [])
         layer_names = {l.get("name", "") for l in layers}
-        disc_x = {x_col} if x_col and "scale_x_discrete" in layer_names else set()
-        disc_y = {y_col} if y_col and "scale_y_discrete" in layer_names else set()
+        disc_x = {x_col} if x_col and "plotnine_scale_x_discrete" in layer_names else set()
+        disc_y = {y_col} if y_col and "plotnine_scale_y_discrete" in layer_names else set()
         return disc_x, disc_y
 
     def _save_pins_of_session() -> None:
@@ -1028,7 +1162,7 @@ def define_server(input, output, session, *,
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
             _t3_overrides = (
                 (home_state.get() if home_state is not None else {})
-                .get("t3_plot_overrides", {})
+                .get("plot_overrides", {})
                 .get(this_subtab)
             ) if in_audit_plot else None
 
@@ -1048,7 +1182,7 @@ def define_server(input, output, session, *,
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)
-                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
+                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
 
         return _group_plot_handler
 
@@ -1106,7 +1240,7 @@ def define_server(input, output, session, *,
                                         on_error=_report_cmp_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_cmp_error(e)
-                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
+                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
 
         return _cmp_baseline_handler
 
@@ -1133,7 +1267,10 @@ def define_server(input, output, session, *,
 
     def _upstream_step_count(subtab_id) -> int:
         """How many of them were written at a table the plot is built from (not at its own tier 3)."""
-        own = own_plot_place((subtab_id or "").removeprefix("subtab_"))
+        try:
+            own = _open_graph().plot_from((subtab_id or "").removeprefix("subtab_"))      # the place the plot reads: its own place (a plot owns none, D-1456)
+        except Exception:
+            return 0
         return len([n for n in _audit_nodes_for(subtab_id) if n.get("place") != own])
 
     # Compare (Audit mode only, D-0147): a switch of the strip. Its value is kept here, so that a rebuild of the strip (a workspace switch)
@@ -1198,11 +1335,11 @@ def define_server(input, output, session, *,
                 return
             new_seed = secrets.randbits(31)
             hs = home_state.get()
-            overrides = dict(hs.get("t3_plot_overrides", {}))
+            overrides = dict(hs.get("plot_overrides", {}))
             plot_overrides = dict(overrides.get(_this_subtab, {}))
             plot_overrides["random_state"] = new_seed
             overrides[_this_subtab] = plot_overrides
-            home_state.set({**hs, "t3_plot_overrides": overrides})
+            home_state.set({**hs, "plot_overrides": overrides})
             _save_pins_of_session()
 
         @output(id=f"plot_seed_{_bid(p_id)}")
@@ -1241,13 +1378,13 @@ def define_server(input, output, session, *,
             if not clicks:
                 return
             hs = home_state.get()
-            overrides = dict(hs.get("t3_plot_overrides", {}))
+            overrides = dict(hs.get("plot_overrides", {}))
             plot_overrides = {k: v for k, v in (overrides.get(_this_subtab) or {}).items() if k != "random_state"}
             if plot_overrides:
                 overrides[_this_subtab] = plot_overrides
             else:
                 overrides.pop(_this_subtab, None)
-            home_state.set({**hs, "t3_plot_overrides": overrides})
+            home_state.set({**hs, "plot_overrides": overrides})
             _save_pins_of_session()
 
         @output(id=f"plot_badge_{_bid(p_id)}")
@@ -1263,9 +1400,7 @@ def define_server(input, output, session, *,
             if audit and _trial_reaches(p_id):
                 # FLOW-1: the figure is drawn from the trial (the step being tried, not applied): the badge says so in words
                 return _badge_ui(ViewBadge("PLOT", "TRIAL, not applied", (audit_try.TRIAL_WORDS,), "trial"))
-            spec = _resolve_active_spec(p_id)
-            has_t2 = has_tier2_steps(active_cfg().raw_config, (spec or {}).get("target_dataset"))
-            return _badge_ui(plot_badge("audit" if audit else "exploration", has_plot_steps(active_cfg().raw_config, p_id), has_t2,
+            return _badge_ui(plot_badge("audit" if audit else "exploration",
                                         preview_filters=len(_applied_for_view()), audited_steps=_audited_step_count(f"subtab_{p_id}"),
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
                                         table_changed=_plot_table_changed(p_id) if audit and _audited_step_count(f"subtab_{p_id}") else None))
@@ -1618,7 +1753,7 @@ def define_server(input, output, session, *,
                         ui.tags.span(
                             ui.output_text("home_data_preview_title", inline=True),
                             ui.output_ui("home_data_preview_badge", inline=True),
-                            title="Preview the Result data (T3) or the table of the selected tier of the open plot",
+                            title="Preview the table shown",
                             class_="me-3",
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
@@ -1846,7 +1981,7 @@ def define_server(input, output, session, *,
     # ── The Tables section of the left panel (D-1397 to D-1400) ───────────────────────────────────────────────────
     def _open_plot_target() -> str | None:
         """The table the open plot reads (the tab in Exploration; with no tab the first plot, as the preview does), or None."""
-        return (_resolve_active_spec(_open_plot_id()) or {}).get("target_dataset")
+        return _spec_table(_resolve_active_spec(_open_plot_id()))
 
     @reactive.Effect
     def _track_table_pick():
@@ -1880,8 +2015,11 @@ def define_server(input, output, session, *,
         if _in_audit() or not bootloader.is_enabled("interactivity_enabled"):
             return
         marked = tables_list.marked_table(_picked_table(), _open_plot_target())
-        if marked:
-            ui.update_radio_buttons("tables_pick", selected=marked, session=session)
+        with reactive.isolate():
+            shown = safe_input(input, "tables_pick", None)      # what the page shows now; read isolated, so a click never runs this effect (R4)
+        to_send = tables_list.mark_to_send(marked, shown)
+        if to_send:
+            ui.update_radio_buttons("tables_pick", selected=to_send, session=session)
 
     @reactive.Calc
     def _pick_holder() -> str | None:
@@ -1975,38 +2113,39 @@ def define_server(input, output, session, *,
                 f'</span>'
             )
 
-        # PROVISIONAL (slice B, the coordinator's wording; the owner reads it): the texts of the data choice
-        data_choices = {
-            "SRC": _tier_label(
-                "Source",
-                "as read from the file",
-                "Source: one source table as read from its file with its declared types, before any step of the recipe. "
-                "A second list names the source tables that feed this plot.",
-            ),
-            "T1": _tier_label(
-                "T1",
-                "after tier 1",
-                "T1: the table the open plot reads, after the tier-1 steps of the recipe (cleaning, joins).",
-            ),
-            "T2": _tier_label(
-                "T2",
-                "after tier 2",
-                "T2: the same table after the tier-2 steps of the recipe. If the recipe has none, T2 = T1.",
-            ),
-            "T3": _tier_label(
-                "T3",
-                "the table the plot shows",
-                "T3: the Result data, the table the plot is drawn from: T2 plus the plot's own tier-3 steps of the recipe. If it has none, T3 = T2.",
-            ),
+        # PROVISIONAL (slice B, the coordinator's wording; the owner reads it): the texts of the data choice. The entries come from the recipe (`place_path`): Source, T1, each named T2 and named T3
+        # on the path of the open plot (`T2: <ui_label>`, `T3: <ui_label>`, the id on hover, D-1461), and the T3 that equals the place the plot reads; with a table picked, the places of that table.
+        sub_texts = {
+            "SRC": ("as read from the file", "Source: one source table as read from its file with its declared types, before any step of the recipe. A second list names the source tables that feed this plot."),
+            "T1": ("after tier 1", "T1: the table after the tier-1 steps of the recipe (cleaning, joins)."),
+            "T2": ("a named place", "A named place the recipe writes after tier 1; it reads the table before it."),
+            "T3": ("a named place", "A named place the recipe writes after a named T2; a plot may read it."),
+            "PS": ("steps for one plot", "The place of the audit steps of one plot: it reads a named T3 and only that plot reads it."),
         }
-        if picked:
-            # D-1410, D-1420: a table has a T3 only where steps are written at it, and none can be yet: T3 equals T2 and is not greyed (the reader shows T2, `tables_list.exploration_view`)
-            data_choices["T3"] = _tier_label("T3", tables_list.T3_SAME_WORDS, "T3: this table has no tier-3 steps of its own, so T3 is T2.")
+        try:
+            graph, raw = _open_graph(), active_cfg().raw_config
+            plot = _open_plot_id()
+            entries = place_path.table_choices(graph, raw, picked) if picked else (place_path.choices(graph, raw, plot) if plot and graph.has_node(f"P:{plot}") else [])
+        except Exception:
+            entries = []
+        data_choices = {}
+        for entry in entries:
+            if entry.value == place_path.T3_EQUAL:
+                sub, tip = "the table the plot shows", f"T3: the table the open plot is drawn from. It equals {entry.equals}: the plot's recipe writes no steps of its own after it."
+            else:
+                sub, tip = sub_texts.get(entry.tier, ("", ""))
+                if entry.hover:
+                    tip = f"{tip} ({entry.hover})"
+            data_choices[entry.value] = _tier_label(_html.escape(entry.text), sub, _html.escape(tip, quote=True))
+        if not data_choices:
+            # No plot is open yet (the first draw, before the tab is known) or the recipe has no plot: there is no place to choose from. A radio with no entry cannot be drawn (it raises), so
+            # the strip says what to do; this output is drawn again when a plot is open or a table is picked. PROVISIONAL words.
+            return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
         with reactive.isolate():
-            _cur_data_view = tables_list.exploration_view(data_view.get(), picked is not None)
+            _cur_data_view = _exploration_view()        # the choice in force: what the rows, the label and the filters read
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
-            selected=_cur_data_view if _cur_data_view in data_choices else "T3", inline=True)
+            selected=_cur_data_view if _cur_data_view in data_choices else None, inline=True)
         return ui.div(
             ui.div(
                 ui.tags.span("Table to view:", class_="fw-semibold me-3 spv-strip-label"),
@@ -2035,7 +2174,7 @@ def define_server(input, output, session, *,
     def _track_data_view_input():
         view = safe_input(input, "data_view", None)
         with reactive.isolate():
-            if view in ("SRC", "T1", "T2", "T3") and data_view.get() != view:
+            if (view == "SRC" or place_path.is_choice(view)) and data_view.get() != view:
                 data_view.set(view)
 
     @reactive.Effect
@@ -2124,7 +2263,7 @@ def define_server(input, output, session, *,
     # come back, otherwise the view starts with none. Nothing is lost: a step is saved in its own session when it is applied (D-0302; D-0317). One mechanism for a recipe change and a data
     # change (before S1 two: one per recipe, and none for a change of data, found by `app/tests/test_audit_steps_survive_recipe_change.py` and by the pinning test of the gap). A change of the
     # metadata only is the SAME session: the steps stay (the metadata is updatable, M723 to M726). The words are PROVISIONAL.
-    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> {"audit_pipeline": the applied steps, "t3_plot_overrides": the seed pins}
+    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> {"audit_pipeline": the applied steps, "plot_overrides": the seed pins}
     # W2: every session runs on its own flat copy of its template, so steps set aside for a session come back on the copy they were made on (the view runs that session's copy again).
     _steps_recipe = {"id": None}     # the recipe the last sync saw
 
@@ -2154,7 +2293,7 @@ def define_server(input, output, session, *,
             return after, 0, prev_recipe      # the view had no session id (a failed registration) and now gets one for the SAME recipe on the SAME main data: the steps stay
         leaving = list(cur.get("audit_pipeline", []) or [])
         n = len({node.get("id") for node in place_nodes(leaving)})
-        # the seed pins (`t3_plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
+        # the seed pins (`plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
         after = _steps_swap(after, {**cur, "audit_pipeline": leaving}, _steps_set_aside, prev_key, new_key, n)
         return after, n, prev_recipe
 
@@ -2525,7 +2664,10 @@ def define_server(input, output, session, *,
                 if shown.shown_plot:
                     new = shown.shown_plot
                 else:
-                    new = plot_kept_above(_open_graph(), shown.place, held_plot.get())
+                    try:
+                        new = plot_kept_above(_open_graph(), shown.place, held_plot.get())
+                    except RECIPE_CANNOT_OPEN:      # the recipe cannot be opened now: no plot is kept; the gate or the session panel says why
+                        new = None
         with reactive.isolate():
             if held_plot.get() != new:
                 held_plot.set(new)
@@ -2583,7 +2725,7 @@ def define_server(input, output, session, *,
             # no quotation mark in the key: it travels in an HTML attribute (the chooser emits it with itself)
             return "|".join((recipe_part, "audit", repr(_current_view_key()).replace("'", ""), audited.replace("'", "")))
         picked = _picked_table()
-        view = tables_list.exploration_view(data_view.get(), picked is not None)
+        view = _exploration_view()
         try:
             table = _effective_source_table(p_id) if view == "SRC" else (picked or "")
         except Exception:
@@ -2619,26 +2761,27 @@ def define_server(input, output, session, *,
         shown_item_view = None
         audit_state = None          # Audit mode: True when the table shown is the audited one, False when it is the original (T1 and T2 only)
         audit_steps = _audited_step_count(subtab)
-        has_plot_own_steps = has_plot_steps(active_cfg().raw_config, p_id)
+        equals, place_text = "", ""
         tried_here = False
         if _in_audit():
             # Audit mode (slice 3a): the badge describes the item SHOWN, not the open plot's table
             shown_item_view = _audit_viewed_safe()
             if shown_item_view is None or shown_item_view.nothing_chosen or not shown_item_view.table:
                 return ui.div()
-            has_t2 = has_tier2_steps(active_cfg().raw_config, shown_item_view.table)
-            has_plot_own_steps = has_plot_steps(active_cfg().raw_config, shown_item_view.shown_plot)
+            equals, place_text = _badge_words(shown_item_view.choice, shown_item_view.data_place)
             audit_steps = _audited_step_count(f"subtab_{shown_item_view.shown_plot}") if shown_item_view.shown_plot else 0
             view = "SRC" if shown_item_view.tier == "Source" else shown_item_view.tier
             try:
                 shown_state = _audit_shown_table(with_trial=True)[1].state
-                audit_state = (shown_state == AUDITED) if view in ("T1", "T2") else None
+                audit_state = (shown_state == AUDITED) if view in ("T1", "T2", "T3") else None
                 tried_here = shown_state == TRIAL
             except Exception:
                 audit_state = None
         else:
-            has_t2 = has_tier2_steps(active_cfg().raw_config, (spec or {}).get("target_dataset"))
-            view = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+            view_value = _exploration_view()
+            view = "SRC" if view_value == "SRC" else ("T3" if view_value[:3] == "PS:" else view_value[:2]) if view_value[:3] in ("T2:", "T3:", "PS:") else view_value
+            node = _place_of_choice(spec, view_value)
+            equals, place_text = _badge_words(view_value, node)
         try:
             if view == "SRC" and shown_item_view is not None:
                 table = shown_item_view.table
@@ -2666,7 +2809,7 @@ def define_server(input, output, session, *,
                 hidden = 0 if not kept else len(names) - len(kept)
         except Exception:
             total_rows, hidden = None, 0
-        badge = view_badge(view, has_t2, has_plot_own_steps, len(_applied_for_view()),
+        badge = view_badge(view, equals, len(_applied_for_view()), place_text=place_text,
                            mode="audit" if _in_audit() else "exploration", audited_steps=audit_steps,
                            source_table=table, total_rows=total_rows, all_rows=bool(safe_input(input, "preview_all_rows", False)),
                            hidden_columns=hidden, audit_view=audit_state if _in_audit() else _audit_view_state(spec, view),
@@ -2731,7 +2874,7 @@ def define_server(input, output, session, *,
                 # the source table could not be read or listed: the plain text of the error, in the Alerts panel as well as in the table's place
                 _report_plot_exception(e, "DataOrchestrator", f"read_source(plot_id='{p_id}')")
             return render.DataGrid(
-                pl.DataFrame({"Error": [plot_read_error_text(active_cfg().raw_config, p_id, e) if p_id else str(e)]}),
+                pl.DataFrame({"Error": [plot_error_line(active_cfg().raw_config, p_id, e) if p_id else readable_error(e)]}),
                 filters=False
             )
 
@@ -2753,7 +2896,7 @@ def define_server(input, output, session, *,
             lf = _resolve_active_lf(spec)
             # HOM-41 fix: audited drops remove columns from the T3 table in Audit mode only — every other view is the table as it is. The table
             # of the audit copy already lacks them: the chooser lists the columns of the table it is shown with.
-            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the Result data (T3) of a plot (the bar's kind "Drop columns")
+            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the table a plot reads (the bar's kind "Drop columns")
             audit_t3 = _in_audit() and _effective_shown_place() is not None
             cols = list(lf.collect_schema().names())
             label_text = (
@@ -3531,9 +3674,6 @@ def define_server(input, output, session, *,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
-        audited_plot_table=_audited_t3_lf,
-        in_audit=_in_audit,
-        audit_run=_audit_run_for_export,
         session_manager=session_manager,
     )
 
@@ -3669,6 +3809,11 @@ def define_server(input, output, session, *,
         shown_place=_effective_shown_place,
         columns_at=_columns_at_place,
         home_visits=_home_visits.get,
+        open_graph=_open_graph,
+        recipe_raw=_recipe_raw,
+        committed_nodes=_committed_place_nodes,
+        place_name=_place_name,
+        open_plot=_open_plot_id,
     )
 
     # ── LINEAGE-VIEW-G: the lineage panel of Audit mode (list and map of dots to choose the place of an audit step, D-0629, D-0634) ──

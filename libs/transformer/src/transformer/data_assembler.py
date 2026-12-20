@@ -392,7 +392,7 @@ class DataAssembler:
             except Exception as exc:
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Assembly step '{action_name}' raised an unexpected error: {type(exc).__name__}",
+                    problem=f"Assembly step '{action_name}' failed with an unexpected error ({type(exc).__name__})",
                     location=f"assembly step {i + 1}: action='{action_name}'",
                     fix="Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",

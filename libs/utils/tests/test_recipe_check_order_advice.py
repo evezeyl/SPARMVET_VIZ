@@ -72,7 +72,7 @@ def test_a_later_step_that_fixes_the_order_silences_the_advice_and_a_later_one_t
 
 def test_the_advice_follows_into_tier_2_and_a_step_that_is_not_a_position_action_gets_none():
     raw = recipe([step("polars_unique", maintain_order=False)])
-    raw["data_schemas"]["A"]["tier2"] = {"steps": [step("polars_head")]}
+    raw["data_schemas"]["A"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [step("polars_head")]}}
     assert "ST13" in advice_codes(raw)
     assert "ST13" not in advice_codes(recipe([step("polars_unique", maintain_order=False), step("polars_select")]))
 
@@ -81,7 +81,7 @@ def test_a_join_that_does_not_keep_an_order_gets_the_advice_and_one_that_does_no
     def with_join(order):
         raw = copy.deepcopy(valid())
         raw["joins"]["AB"]["tier1"]["steps"] = [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left", "maintain_order": order}]
-        raw["joins"]["AB"]["tier2"] = {"steps": [step("polars_head")]}
+        raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [step("polars_head")]}}
         return advice_codes(raw)
     assert "ST13" in with_join("none")
     assert "ST13" not in with_join("left_right") and "ST13" not in with_join("left")

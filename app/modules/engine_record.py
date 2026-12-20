@@ -1,6 +1,6 @@
 """@deps
 provides: function:engine_record, function:failed_plot_record, constant:NOT_RUN
-consumes: libs/utils/src/utils/engines.py (tier_engine, effective_engine, engine_versions: the functions the run chooses with), libs/utils/src/utils/recipe_tiers.py (collection_body, step_list)
+consumes: libs/utils/src/utils/engines.py (tier_engine, place_engine, effective_engine, engine_versions: the functions the run chooses with), libs/utils/src/utils/recipe_graph.py (build_graph: the one reader of which places a plot reads), libs/utils/src/utils/recipe_tiers.py (NAMED_KINDS, collection_body)
 consumed_by: app/handlers/export_handlers.py, app/tests/test_engine_record.py
 doc: .claude/knowledge/decision_ledger.md (D-0248, D-0258, D-0219), .claude/design/export_specification.md
 @end_deps
@@ -9,23 +9,25 @@ The `engines` part of `effective_run.yaml` (D-0248), headless, no Shiny.
 
 The Publication export carries no recipe, so this record is the only place the engine of an export is written. It holds:
 - `recipe_default`: the `data_engine` and `plot_engine` the recipe writes at its top (None when it writes none: no default is invented);
-- `tables`: every table and join the plots of the export read, with the engine of each tier that ran (the tier 1 of the
-  ingredients of a join too: a join reads the tier 1 of its ingredients, their tier 2 did not run);
-- `plots`: per plot the engine it was drawn with, whether it was drawn, the theme as it was applied (or why none is recorded); and, only
-  for a plot that writes `tier3` steps, `tier3`: the data engine that ran them (a plot with none reads its table as it is: nothing ran);
+- `tables`: every table and join the plots of the export read (found in the graph of the recipe: everything a plot reads, directly or below), with the engine of its tier 1 and,
+  under `places`, the engine of every named place (T2, T3, or the place "steps for this plot") that lies on the way from the table to a plot, by the id the recipe writes the place
+  with; a place with no steps ran nothing and is recorded as `NOT_RUN`;
+- `plots`: per plot the engine it was drawn with, whether it was drawn, the theme as it was applied (or why none is recorded). A plot holds no steps (D-1456, D-1612);
 - `library_versions`: per engine that appears, the installed versions of the libraries behind it, read when the record is made.
 
 One source: the engine of a tier is `utils.engines.tier_engine`, the function `DataOrchestrator` chooses the entry with; the engine
-of a plot and its theme come from `PlotEngines.record_of`, taken from the plot that was drawn; this module reads the recipe text
-for nothing else than which tables the plots read and which tier-2 lists have steps.
+of a plot and its theme come from `PlotEngines.record_of`, taken from the plot that was drawn; this module reads the graph of the recipe
+for nothing else than which tables and places the plots read.
 """
 from typing import Any, Dict, Iterable, Tuple
 
 from utils import engines
-from utils.recipe_tiers import collection_body, step_list
+from utils.recipe_graph import build_graph
+from utils import recipe_tiers
+from utils.recipe_tiers import NAMED_KINDS, collection_body
 
-# What the tier 2 of a collection with no steps is recorded as: nothing ran, T2 equals T1 (the words of the README of the export).
-NOT_RUN = "none (T2 equals T1)"
+# What a named place with no steps is recorded as: nothing ran, the place equals the one it reads.
+NOT_RUN = "none (no steps: the place equals the one it reads)"
 
 
 def failed_plot_record(raw: dict, entry: Any, exc: BaseException) -> dict:
@@ -35,18 +37,11 @@ def failed_plot_record(raw: dict, entry: Any, exc: BaseException) -> dict:
     return {"plot_engine": engines.effective_engine("plot_engine", entry, raw), "drawn": False, "theme": None, "not_drawn_because": first}
 
 
-def _table_record(raw: dict, collection_id: str, body: Any) -> dict:
-    """The engines of the tiers of one collection that was plotted: tier 1, and tier 2 when it has steps."""
-    kind = "join" if isinstance(raw.get("joins"), dict) and collection_id in raw["joins"] else "table"
-    return {"kind": kind, "tier1": engines.tier_engine(raw, body, "tier1"),
-            "tier2": engines.tier_engine(raw, body, "tier2") if step_list(body, "tier2") else NOT_RUN}
-
-
-def _ingredients(join: Any) -> Iterable[str]:
-    for item in (join.get("ingredients") or []) if isinstance(join, dict) else []:
-        ingredient = item.get("dataset_id") if isinstance(item, dict) else item
-        if ingredient:
-            yield ingredient
+def _place_record(raw: dict, graph: Any, node_id: str) -> dict:
+    """One named place: its kind, the id of the place it reads, and the engine that ran it (`utils.engines.place_engine`, the one the build chooses with)."""
+    node = graph.node(node_id)
+    place = graph.place_entry(node_id)
+    return {"kind": node.kind, "reads": place.get("from"), "engine": engines.place_engine(raw, place) if recipe_tiers.step_list({"place": place}, "place") else NOT_RUN}
 
 
 def engine_record(raw: dict, plots: Iterable[Tuple[str, Any]], drawn: Dict[str, dict]) -> dict:
@@ -57,32 +52,34 @@ def engine_record(raw: dict, plots: Iterable[Tuple[str, Any]], drawn: Dict[str, 
     that is in no record is shown as not drawn: nothing is left out silently (D-0050).
     """
     plots = list(plots)
+    graph = build_graph(raw)
     tables: Dict[str, dict] = {}
-    for _plot_id, entry in plots:
-        target = entry.get("target_dataset") if isinstance(entry, dict) else None
-        body = collection_body(raw, target) if target else None
-        if body is not None and target not in tables:
-            tables[target] = _table_record(raw, target, body)
-    for collection_id, record in list(tables.items()):
-        if record["kind"] != "join":
-            continue
-        for ingredient in _ingredients(raw["joins"][collection_id]):
-            if ingredient not in tables:
-                tables[ingredient] = {"kind": "table", "tier1": engines.tier_engine(raw, collection_body(raw, ingredient), "tier1")}
+    for plot_id, entry in plots:
+        if not isinstance(entry, dict) or not graph.has_node(f"P:{plot_id}"):
+            continue          # a plot with no `from:` reads no table
+        for node_id in graph.lineage_back(f"P:{plot_id}"):
+            node = graph.node(node_id)
+            if node.kind == "T1":
+                body = collection_body(raw, node.name)
+                if body is not None and node.name not in tables:
+                    kind = "join" if isinstance(raw.get("joins"), dict) and node.name in raw["joins"] else "table"
+                    tables[node.name] = {"kind": kind, "tier1": engines.tier_engine(raw, body, "tier1")}
+            elif node.kind in NAMED_KINDS:
+                table = tables.setdefault(node.table, {"kind": "join" if isinstance(raw.get("joins"), dict) and node.table in raw["joins"] else "table",
+                                                       "tier1": engines.tier_engine(raw, collection_body(raw, node.table), "tier1")})
+                table.setdefault("places", {})[node.name] = _place_record(raw, graph, node_id)
 
     plot_records: Dict[str, dict] = {}
     for plot_id, entry in plots:
         plot_records[plot_id] = dict(drawn.get(plot_id) or {
             "plot_engine": engines.effective_engine("plot_engine", entry, raw), "drawn": False, "theme": None,
             "not_drawn_because": "it was not attempted in this export"})
-        if step_list(entry, "tier3"):
-            plot_records[plot_id]["tier3"] = engines.tier_engine(raw, entry, "tier3")
 
     used = []
     for record in tables.values():
-        used += [record["tier1"]] + ([record["tier2"]] if record.get("tier2") not in (None, NOT_RUN) else [])
+        used.append(record["tier1"])
+        used += [place["engine"] for place in record.get("places", {}).values() if place["engine"] != NOT_RUN]
     used += [record["plot_engine"] for record in plot_records.values()]
-    used += [record["tier3"] for record in plot_records.values() if "tier3" in record]
     versions: Dict[str, Any] = {}
     for engine in used:
         found = engines.engine_versions(engine) if isinstance(engine, str) else None

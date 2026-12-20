@@ -23,7 +23,7 @@ data_schemas:
       mic_value: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -36,11 +36,11 @@ analysis_groups:
           Drawn with geom_violin; x is species, y is mic_value, fill is species.
         taxonomy: {family: Distribution, pattern: '1 Numeric, 1 Categorical', difficulty: Intermediate, show: distribution,
           sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {x: species, y: mic_value, fill: species}
         layers:
-          - {name: geom_violin, params: {alpha: 0.4, trim: true}}
-          - {name: geom_boxplot, params: {width: 0.1, outlier_alpha: 0.5}}
-          - {name: scale_y_continuous, params: {trans: log2, breaks: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64], labels: ['0.125', '0.25', '0.5', '1', '2', '4', '8', '16', '32', '64']}}
-          - name: labs
+          - {name: plotnine_geom_violin, params: {alpha: 0.4, trim: true}}
+          - {name: plotnine_geom_boxplot, params: {width: 0.1, outlier_alpha: 0.5}}
+          - {name: modif_scale_y_continuous, params: {trans: log2, breaks: [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64], labels: ['0.125', '0.25', '0.5', '1', '2', '4', '8', '16', '32', '64']}}
+          - name: plotnine_labs
             params: {title: MIC by species (violin and boxplot), x: Species, y: MIC value (log2 scale), fill: Species}

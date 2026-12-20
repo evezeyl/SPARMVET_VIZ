@@ -1,0 +1,436 @@
+format: 'from-keyword migration mapping (slice S3): the reviewed names of the new places; read by assets/scripts/migrate_from_keyword.py'
+names_status: 'PROVISIONAL (D-1590 to D-1593): ids and ui_labels from .claude/design/studies/from_keyword_2026-12/PLACE_NAMES.md, accepted by Eve as provisional; she fixes them at the review of the demo
+  recipes'
+rules:
+- 'kind by rule 5.1 (D-1450); the move of D-1469 (the shared step 2 of the two ST22 multi-resistance plots into one named T2 that both named T3s read) is written here and nowhere else: the tool never finds
+  a reorder by itself'
+- 'a named T2 writes from: <its table> (answer 264); a named T3 reads a named T2 of its table (D-1470)'
+- 'take: {tier2_of: T} = the tier 2 of table T as written today; take: {plot: P, steps: [..]} = steps of the tier 3 of plot P (1-based, all when omitted); same_as = the same steps, written once, that another
+  plot held too'
+recipes:
+  testing/recipes::1_test_data_ST22_dummy:
+    places:
+      samples_with_era:
+        kind: named_t2
+        table: MLST_with_metadata
+        ui_label: Samples of 2023 to 2025 with their era (Early / Recent)
+        from: MLST_with_metadata
+        take:
+          tier2_of: MLST_with_metadata
+      amr_genes_per_sample:
+        kind: named_t2
+        table: QA_AMR_per_sample
+        ui_label: Resistance genes per sample (a sample with none counts 0)
+        from: QA_AMR_per_sample
+        take:
+          tier2_of: QA_AMR_per_sample
+      country_year_counts:
+        kind: named_t2
+        table: QA_aggregated_no_key
+        ui_label: Samples per country and year (no sample id kept)
+        from: QA_aggregated_no_key
+        take:
+          tier2_of: QA_aggregated_no_key
+      joined_rows_per_sample:
+        kind: named_t2
+        table: QA_fanout_exhibit
+        ui_label: Rows per sample after the join (shows the fan-out)
+        from: QA_fanout_exhibit
+        take:
+          tier2_of: QA_fanout_exhibit
+      n50_with_zscore:
+        kind: named_t2
+        table: QA_population_zscore
+        ui_label: N50 with its z-score across all samples
+        from: QA_population_zscore
+        take:
+          tier2_of: QA_population_zscore
+      hits_by_gene_count:
+        kind: named_t2
+        table: ResFinder
+        ui_label: Resistance gene hits with the gene count of their sample, most genes first
+        from: ResFinder
+        take:
+          tier2_of: ResFinder
+      hits_by_virulence_count:
+        kind: named_t2
+        table: ST22_Anchor
+        ui_label: Gene hits per sample, most virulence genes first
+        from: ST22_Anchor
+        take:
+          tier2_of: ST22_Anchor
+      one_row_per_sample:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        ui_label: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)
+        from: ResFinder_with_metadata
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 2
+        same_as:
+          plot: multi_resistance_by_source
+          steps:
+          - 2
+      hits_no_hit_labelled:
+        kind: named_t3
+        table: ResFinder
+        ui_label: Gene hits, an empty gene shown as "no hit" (for the heatmap)
+        from: hits_by_gene_count
+        take:
+          plot: amr_heatmap
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per country and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per source and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_source
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      plasmid_counts:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        ui_label: Samples with each plasmid type, one row per country and plasmid type
+        from: PlasmidFinder_with_metadata
+        take:
+          plot: plasmid_by_country
+      virulence_genes_per_sample:
+        kind: named_t3
+        table: ST22_Anchor
+        ui_label: Virulence genes per sample, one row per sample
+        from: hits_by_virulence_count
+        take:
+          plot: virulence_bar
+    plots:
+      amr_heatmap:
+        from: hits_no_hit_labelled
+      mlst_bar:
+        from: samples_with_era
+      multi_resistance_by_country:
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        from: multiresistant_per_source
+      plasmid_by_country:
+        from: plasmid_counts
+      qa_aggregated_no_key:
+        from: country_year_counts
+      qa_amr_genes_per_sample:
+        from: amr_genes_per_sample
+      qa_fanout_rows_per_sample:
+        from: joined_rows_per_sample
+      qa_population_zscore:
+        from: n50_with_zscore
+      virulence_bar:
+        from: virulence_genes_per_sample
+      virulence_variants:
+        from: hits_by_virulence_count
+      year_distribution:
+        from: samples_with_era
+  testing/recipes::cgmlst_hamming:
+    places:
+      pairs:
+        kind: named_t2
+        table: pairs_with_information
+        ui_label: Isolate pairs, one row per unordered pair
+        from: pairs_with_information
+        take:
+          tier2_of: pairs
+      isolates:
+        kind: named_t2
+        table: pairs_with_information
+        ui_label: Isolates, one row per isolate with typed and missing alleles
+        from: pairs_with_information
+        take:
+          tier2_of: typing_qc
+      pairs_per_hamming_missing:
+        kind: named_t3
+        table: pairs_with_information
+        ui_label: Pairs per hamming distance and number of missing alleles
+        from: pairs
+        take:
+          plot: hamming_scatter
+      isolates_per_missing_category:
+        kind: named_t3
+        table: pairs_with_information
+        ui_label: Isolates per category of missing alleles
+        from: isolates
+        take:
+          plot: missing_alleles_categories
+      percent_typed:
+        kind: named_t3
+        table: pairs_with_information
+        ui_label: Percent of the scheme typed, one row per isolate
+        from: isolates
+        take:
+          plot: pct_typed
+    plots:
+      hamming_scatter:
+        from: pairs_per_hamming_missing
+      missing_alleles_categories:
+        from: isolates_per_missing_category
+      pct_typed:
+        from: percent_typed
+    join_merges:
+    - tables:
+      - typing_qc
+      - pairs
+      into: pairs_with_information
+      ui_label: Pairs with the additional information
+      description: One row per pair of isolates, with what the additional file says about each isolate. Its two second-level tables hold one row per isolate and one row per pair.
+      why: The two joins of the first form (typing_qc and pairs) had the same tables and the same first level; one table now holds both (D-1462, D-1464, D-1522).
+  testing/recipes::figshare_integration:
+    places:
+      gene_family_named:
+        kind: named_t2
+        table: figshare_triple_join
+        ui_label: Joined table with the missing gene family named
+        from: figshare_triple_join
+        take:
+          tier2_of: figshare_triple_join
+    plots:
+      plot_a_phenotype_bar:
+        from: gene_family_named
+      plot_b_genotype_bar:
+        from: gene_family_named
+      plot_c_resistance_class:
+        from: gene_family_named
+  testing/recipes/retest::retest_tier2:
+    places:
+      samples_above_value_limit:
+        kind: named_t2
+        table: Result
+        ui_label: Samples whose value passes the limit
+        from: Result
+        take:
+          tier2_of: Result
+    plots:
+      value_by_group:
+        from: samples_above_value_limit
+  app/tests/equality/recipes::1_test_data_ST22_dummy_dirty:
+    places:
+      hits_by_gene_count:
+        kind: named_t2
+        table: ResFinder
+        ui_label: Resistance gene hits with the gene count of their sample, most genes first
+        from: ResFinder
+        take:
+          tier2_of: ResFinder
+      one_row_per_sample:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        ui_label: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)
+        from: ResFinder_with_metadata
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 2
+        same_as:
+          plot: multi_resistance_by_source
+          steps:
+          - 2
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per country and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per source and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_source
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      plasmid_counts:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        ui_label: Samples with each plasmid type, one row per country and plasmid type
+        from: PlasmidFinder_with_metadata
+        take:
+          plot: plasmid_by_country
+    plots:
+      multi_resistance_by_country:
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        from: multiresistant_per_source
+      plasmid_by_country:
+        from: plasmid_counts
+  app/tests/equality/recipes::1_test_data_ST22_dummy_dirty_no_null_text:
+    places:
+      hits_by_gene_count:
+        kind: named_t2
+        table: ResFinder
+        ui_label: Resistance gene hits with the gene count of their sample, most genes first
+        from: ResFinder
+        take:
+          tier2_of: ResFinder
+      one_row_per_sample:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        ui_label: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)
+        from: ResFinder_with_metadata
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 2
+        same_as:
+          plot: multi_resistance_by_source
+          steps:
+          - 2
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per country and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per source and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_source
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      plasmid_counts:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        ui_label: Samples with each plasmid type, one row per country and plasmid type
+        from: PlasmidFinder_with_metadata
+        take:
+          plot: plasmid_by_country
+    plots:
+      multi_resistance_by_country:
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        from: multiresistant_per_source
+      plasmid_by_country:
+        from: plasmid_counts
+  app/tests/equality/recipes::1_test_data_ST22_dummy_emptied:
+    places:
+      hits_by_gene_count:
+        kind: named_t2
+        table: ResFinder
+        ui_label: Resistance gene hits with the gene count of their sample, most genes first
+        from: ResFinder
+        take:
+          tier2_of: ResFinder
+      one_row_per_sample:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        ui_label: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)
+        from: ResFinder_with_metadata
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 2
+        same_as:
+          plot: multi_resistance_by_source
+          steps:
+          - 2
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per country and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_country
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        ui_label: Samples per source and multi-resistance status, with 95% interval
+        from: one_row_per_sample
+        take:
+          plot: multi_resistance_by_source
+          steps:
+          - 1
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 9
+      plasmid_counts:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        ui_label: Samples with each plasmid type, one row per country and plasmid type
+        from: PlasmidFinder_with_metadata
+        take:
+          plot: plasmid_by_country
+    plots:
+      multi_resistance_by_country:
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        from: multiresistant_per_source
+      plasmid_by_country:
+        from: plasmid_counts

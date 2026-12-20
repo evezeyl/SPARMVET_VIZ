@@ -62,7 +62,7 @@ def _empty_hash(data):
 
 
 def _alter_a_seed_pin(data):
-    data["t3_plot_overrides"] = {"subtab_p1": {"random_state": 99}}
+    data["plot_overrides"] = {"subtab_p1": {"random_state": 99}}
 
 
 ALTERATIONS = [("a step altered", _alter_a_step), ("a seed pin altered", _alter_a_seed_pin), ("no hash", _remove_hash), ("an empty hash", _empty_hash)]
@@ -70,7 +70,7 @@ ALTERATIONS = [("a step altered", _alter_a_step), ("a seed pin altered", _alter_
 
 def _screen_with_a_save(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
-    screen.manager.write_t3_ghost(KEY, audit_steps=[_step()], t3_plot_overrides={"subtab_p1": {"random_state": 7}})
+    screen.manager.write_t3_ghost(KEY, audit_steps=[_step()], plot_overrides={"subtab_p1": {"random_state": 7}})
     return screen
 
 
@@ -94,7 +94,7 @@ def test_an_altered_or_hashless_save_is_refused_with_a_plain_line(tmp_path, name
     """MUTATION H1 and H2 fail here."""
     sm = SessionManager(tmp_path / "user")
     write_register(sm, KEY, data_files(tmp_path / "data"))
-    sm.write_t3_ghost(KEY, audit_steps=[_step()], t3_plot_overrides={"subtab_p1": {"random_state": 7}})
+    sm.write_t3_ghost(KEY, audit_steps=[_step()], plot_overrides={"subtab_p1": {"random_state": 7}})
     _edit(_save_file(sm), change)
     for action in ("restored", "imported"):
         line = steps_hash_refusal({"session_id": KEY}, sm.list_t3_ghosts(KEY)[0], action)
@@ -129,7 +129,7 @@ def test_restore_refuses_an_altered_or_hashless_save_and_applies_nothing(tmp_pat
 def _session_zip(tmp_path, change=None) -> bytes:
     sm = SessionManager(tmp_path / "src")
     write_register(sm, KEY, data_files(tmp_path / "src_data"), recipe_id="tiny")
-    sm.write_t3_ghost(KEY, audit_steps=[_step()], t3_plot_overrides={"subtab_p1": {"random_state": 7}})
+    sm.write_t3_ghost(KEY, audit_steps=[_step()], plot_overrides={"subtab_p1": {"random_state": 7}})
     if change:
         _edit(_save_file(sm), change)
     return sm.export_session_zip(KEY)

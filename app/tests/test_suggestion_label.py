@@ -46,7 +46,7 @@ def failing_plot_error(layers):
 
 def test_the_plot_error_of_the_factory_has_one_label_not_two():
     """HOME draws this text in the place of the plot and Blueprint's preview shows the same error."""
-    error = failing_plot_error([{"name": "geom_point"}, {"name": "geom_smooth", "params": {"formula": "y ~ " + CODE}}])
+    error = failing_plot_error([{"name": "plotnine_geom_point"}, {"name": "plotnine_geom_smooth", "params": {"formula": "y ~ " + CODE}}])
     text = str(error)
     assert ". Suggestion: " in text and "Fix:" not in text and "Fix: Suggestion" not in text
     assert error.tip.startswith("Suggestion: ")
@@ -54,14 +54,14 @@ def test_the_plot_error_of_the_factory_has_one_label_not_two():
 
 
 def test_an_ordinary_plot_error_keeps_its_fix_label():
-    text = str(failing_plot_error([{"name": "geom_point", "params": {"size": "big"}}]))
+    text = str(failing_plot_error([{"name": "plotnine_geom_point", "params": {"size": "big"}}]))
     assert re.search(r"\. Fix: write a number", text) and "Suggestion" not in text
 
 
 def test_the_load_gate_and_blueprint_read_one_label(tmp_path):
     recipe = tiny_recipe()
     recipe["analysis_groups"]["g"]["plots"]["p"]["layers"] = [
-        {"name": "geom_point"}, {"name": "geom_smooth", "params": {"formula": "y ~ " + CODE}}]
+        {"name": "plotnine_geom_point"}, {"name": "plotnine_geom_smooth", "params": {"formula": "y ~ " + CODE}}]
     path = write_tiny(tmp_path, recipe)
     problems = [p for p in validate_data_analysis_recipe(path, name_check=None) if "[PS06]" in p.problem]
     assert problems

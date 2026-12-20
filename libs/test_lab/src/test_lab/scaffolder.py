@@ -2,7 +2,7 @@
 # @deps
 # provides: DataAnalysisRecipeScaffolder class (scaffold, dataset_id, column_slug, field_slugs) — generates a data
 #           analysis recipe ZIP with data analysis recipe fragments (input_fields, a tier file per table and per join) and a master YAML.
-#           joins pre-filled with ingredients: format; 'on': quoted; each tier is its own key, tier1: !include of a file with steps (D-0250).
+#           joins pre-filled with the `from:` list (base table first); 'on': quoted; each tier is its own key, tier1: !include of a file with steps (D-0250).
 # consumes: polars, pathlib, typing, yaml, re, io, zipfile (stdlib/third-party), libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/read_note.py
 #           test_lab.bootstrapper (DataAnalysisRecipeBootstrapper, IncludeRef, represent_include)
 # consumed_by: libs/test_lab/tests/test_scaffolder.py, app/modules/test_lab_studio.py
@@ -34,7 +34,7 @@ class DataAnalysisRecipeScaffolder:
     Generates a scaffolded data analysis recipe ZIP from TSVs and optional IdTransformation objects.
 
     Builds on DataAnalysisRecipeBootstrapper schema inference and adds:
-    - joins pre-filled with ingredients: format
+    - joins pre-filled with the `from:` list (base table first)
     - assembly stub YAML (the tier file of the join) with quoted 'on:' key
     - ZIP packaging of all fragments and master YAML
     """
@@ -133,12 +133,11 @@ class DataAnalysisRecipeScaffolder:
 
         if len(all_ingredient_ids) >= 2:
             join_id = f"{data_analysis_recipe_id}_joint"
-            ingredients = [{"dataset_id": ds} for ds in all_ingredient_ids]
             assembly_path = f"{fragments_prefix}/assembly/{join_id}.yaml"
             self._write_assembly_stub(zf, assembly_path, all_ingredient_ids[1:])
             joins_config[join_id] = {
                 "ui_label": join_id.replace('_', ' ').capitalize(),
-                "ingredients": ingredients,
+                "from": list(all_ingredient_ids),
                 "tier1": IncludeRef(f"{data_analysis_recipe_id}/assembly/{join_id}.yaml"),
             }
         else:

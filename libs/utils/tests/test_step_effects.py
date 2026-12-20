@@ -29,10 +29,10 @@ def test_row_steps_are_imported_not_copied():
 @pytest.mark.parametrize("step", [
     {"action": "polars_unpivot"}, {"action": "polars_fill_null", "columns": ["a"], "value": 0}, {"action": action_names.JOIN_ASOF, "right_ingredient": "B", "on": "a"},
     {"action": action_names.JOIN, "right_ingredient": "B", "on": "a", "how": "full"}, {"action": action_names.JOIN, "right_ingredient": "B", "on": "a", "how": "anti"},
-    {"action": action_names.SELECT, "exprs": ["pl.col('a')"]}, {"action": action_names.SELECT, "exprs": ["*"]}, {"action": action_names.DROP, "columns": "a"},
+    {"action": action_names.SELECT, "exprs": ["^a$"]}, {"action": action_names.SELECT, "exprs": ["*"]}, {"action": action_names.DROP, "columns": "a"},
     {"action": action_names.RENAME, "mapping": ["a"]}, {"action": action_names.JOIN, "right_ingredient": "B", "how": "left"},
-    {"action": action_names.WITH_COLUMNS, "named_exprs": ["x"]}, {"action": action_names.CAST, "columns": ["pl.col('a')"], "dtype": "String"},
-    {"action": action_names.GROUP_BY, "named_by": {"x": "pl.col('a')"}}, {"action": action_names.GROUP_BY, "by": ["a b"]}, {}, "not a step",
+    {"action": action_names.WITH_COLUMNS, "named_exprs": ["x"]}, {"action": action_names.CAST, "columns": ["^a.*$"], "dtype": "String"},
+    {"action": action_names.GROUP_BY, "named_by": {"x": "pl.col('a')"}}, {"action": action_names.GROUP_BY, "by": ["*"]}, {}, "not a step",
 ])
 def test_everything_else_is_unread_with_a_reason(step):
     effect = fx.effect_of(step)
@@ -147,3 +147,16 @@ def test_every_listed_reading_has_a_reading_and_the_list_names_no_unregistered_a
     for action, arguments in fx.READINGS.items():
         step = {"action": action, **{key: ARGUMENTS[key] for key in arguments if key in ARGUMENTS}}
         assert fx.effect_of(step).kind not in (fx.UNREAD, fx.KEEPS), action
+
+
+def test_how_a_step_reads_a_column_is_told_from_its_names_and_a_formula_is_never_read():
+    """The four words of `read_of` (D-0356, D-0444, D-0927). MUTATION: the pattern or the formula branch gives None."""
+    table = Plan.of([("a", "String"), ("n", "Int64"), ("m", "Int64")])
+    assert fx.read_of({"action": "polars_sort", "by": ["a"]}, "a", table) == fx.READS_NAME
+    assert fx.read_of({"action": "polars_unique"}, "a", table) == fx.READS_ALL and fx.read_of({"action": "polars_unique", "subset": ["n"]}, "a", table) is None
+    by_pattern = {"action": "polars_cast", "columns": ["^[nm]$"], "dtype": "String"}
+    assert fx.read_of(by_pattern, "n", table) == fx.READS_CHOSEN and fx.read_of(by_pattern, "a", table) is None
+    for text in ("pl.col('a')", "pl.col('n')", "pl.lit(1)", "pl.len()"):                                # the same answer whatever the formula says
+        assert fx.read_of({"action": "polars_with_columns", "named_exprs": {"z": text}}, "a", table) == fx.MAY_READ
+    assert fx.read_of({"action": "polars_group_by", "by": ["a"], "named_aggs": {"k": "pl.len()"}}, "a", table) == fx.READS_NAME, "a step that names the column and holds a formula: named"
+    assert fx.written_names({"action": "polars_with_columns", "named_exprs": {"a": "pl.col('n')"}}) == () and fx.written_names({"action": "polars_rank", "columns": ["n"], "target_column": "r"}) == ("r",)

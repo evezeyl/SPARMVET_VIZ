@@ -6,7 +6,7 @@ it reads `PlaceTrial.trial_table` and `PlaceTrial.trial_plot`, which match `audi
 
 WHAT A TRIAL IS. The audit copy of the recipe made from the APPLIED steps plus the TRIED step appended LAST in its place's list (a swapped order changes the key). It is run by
 `audit_run.run_audit` into a folder of its own, `<app folder>/audit_trial/<token>`, a sibling of the audit folder (`audit_tables`) and never inside it or inside the original's
-folder. WHY its own folder and its own `PlaceAudit`: `AuditRun.audited_frames` and `audited_table_lazy` read the stored file of a table with no key check, and the audit folder holds
+folder. WHY its own folder and its own `PlaceAudit`: `AuditRun.audited_place_frames` and `place_lazy` read the stored file of a table with no key check, and the audit folder holds
 one file per table; a trial that shared the folder could let the export or an audited view read a tried table. With its own folder and its own instance nothing that reads the audit
 folder can reach a tried table (proved byte for byte in `app/tests/test_audit_trial.py`). One folder PER SESSION (a token): two browser tabs on one recipe and one set of data have
 the same session and the same audit folder (`home_theater._the_place_audit`), so a trial folder named by recipe or key alone could be emptied
@@ -21,7 +21,7 @@ step removed with the bin) discards the old trial and empties its folder, then c
 
 WHAT THE TRIAL SAYS (`TrialResult`): for each chosen place the rows before and after at that table (rows removed = before - after, computed on the trial's tables: no second calculation); what the step
 reaches (the tables and plots built from the places, from the lineage), each tagged `table changed` or `no row changed` by comparing with the audited state BEFORE the step (the applied steps, or the
-original when there is none); the error when the step cannot be applied, as a plain sentence (today such an error shows only after Apply).
+original when there is none) and, for a column drop, with what changed there BESIDES the column (`ReachItem.besides`, measured: rows, other columns, other values); the error when the step cannot be applied, as a plain sentence (today such an error shows only after Apply).
 
 THE REUSE AT APPLY (`apply_trial`): (a) refuses with a plain reason when the live signature differs from the trial's (something changed since the trial; nothing is moved); (b) moves
 (`os.replace`) from the trial folder into the audit folder the stored tables whose key in their footer EQUALS the key now wanted for the list that will be stored (the keys are computed again
@@ -46,7 +46,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 
 # @deps
 # provides: class:PlaceTrial, class:TrialResult, class:PlaceEffect, class:ReachItem, class:TrialRefused, function:clean_trials, function:new_token, function:with_applied_at, constant:TRIAL_FOLDER, constant:TRIAL_REASON, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_audit_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/home_audit_what_is_true_now.md, .claude/rules/rules_data_engine.md
 # @end_deps
@@ -58,20 +58,21 @@ import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Set, Tuple
+from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
 
 from app.modules.audit_places import audit_copy_for, nodes_signature, place_words
-from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_table
+from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
 from utils.timestamps import now_iso
 from app.modules.orchestrator import DataOrchestrator
-from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from app.modules.trial_guard import TRIAL_REASON
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph, build_graph
+from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
 
 # The folder (beside `audit_tables`, in the app folder) that holds the trials, one sub-folder per `PlaceTrial` (a token).
 TRIAL_FOLDER = FOLDERS["audit_trial"]
@@ -107,11 +108,12 @@ class PlaceEffect:
 
 @dataclass(frozen=True)
 class ReachItem:
-    """A table or a plot built from a chosen place: `node` (`T1:<table>`, `T2:<table>` or `T3:<plot>`), `words`, `kind` ("table" or "plot") and `state` (`table changed` or `no row changed`)."""
+    """A table or a plot built from a chosen place: `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>` or `P:<plot>`), `words`, `kind` ("table" or "plot") and `state` (`table changed` or `no row changed`)."""
     node: str
     words: str
     kind: str
     state: str
+    besides: str = ""           # for a column drop: what changed there besides the dropped columns, measured on the two tables (D-0477, D-0927); "" when nothing else did
 
 
 @dataclass(frozen=True)
@@ -128,7 +130,7 @@ class _Stored:
     signature: tuple
     run: Optional[AuditRun]
     result: TrialResult
-    changed: Set[str]          # the node ids (`T1:<table>`, `T2:<table>`, `T3:<plot>`) whose table the tried step changes
+    changed: Set[str]          # the node ids (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>`, `P:<plot>`) whose table the tried step changes
     pairs: Optional[dict] = None   # {place: (the table before the step, the table with it)} of the places the step is tried at (lazy, read from the trial's folder): the audit log's removed ids come from it
 
 
@@ -225,10 +227,9 @@ class PlaceTrial:
             return True                                           # the result of a step that could not run holds no table
         if not self.trial_dir.is_dir():
             return False
-        for table_run in stored.run.tables.values():
-            for stage, path in ((table_run.t1, table_run.t1_path), (table_run.t2, table_run.t2_path)):
-                if stage in ("built", "audit store") and (path is None or not Path(path).is_file()):
-                    return False
+        for place_run in stored.run.places.values():
+            if place_run.source in ("built", "audit store") and (place_run.path is None or not Path(place_run.path).is_file()):
+                return False
         return True
 
     # -- discard
@@ -264,7 +265,11 @@ class PlaceTrial:
             audited_run = self.audited.run_of(recipe_id, applied_list, plans) if applied_list else None
             assert run is not None
             original = load_data_analysis_recipe(self.orch.recipe_file(recipe_id))
-            effects, reaches, changed, pairs = self._compare(build_graph(original.raw), run, audited_run, [n["place"] for n in tried_list])
+            # the graph of the COPY: a step for one plot is written at a place the audit made (D-1469, D-1612), which the original does not have; the place such a step reaches is
+            # the place its plot reads in the copy, so the readers of the shared place are not told that the step reaches them
+            graph = run.context.graph if run.context is not None else build_graph(original.raw)
+            effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
+                                                              [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"])
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
@@ -282,7 +287,7 @@ class PlaceTrial:
             return {"column": None, "ids": None, "distinct": None, "why": "the trial of this place is not available"}
         return removed_ids(pair[0], pair[1], list(id_columns))
 
-    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str]) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
+    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str] = ()) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
         changed: Set[str] = set()
         pairs: dict = {}
         effects: List[PlaceEffect] = []
@@ -303,47 +308,57 @@ class PlaceTrial:
             if node_id not in reached:
                 continue
             node = graph.node(node_id)
-            if node.kind not in ("T1", "T2", "T3") or (node.kind == "T2" and not node.steps):
-                continue                                   # a tier 2 with no steps is its tier 1 again (one table, one line)
+            if node.kind not in (*PLACE_KINDS, "P") or (node.kind in NAMED_KINDS and not node.steps):
+                continue                                   # a named place with no steps is the place it reads again (one table, one line)
             before, after = self._pair(graph, run, audited_run, node_id)
-            differs = not same_table(before, after)
+            same, besides = changed_besides(before, after, dropped) if dropped else (same_table(before, after), "")
+            differs = not same
             if differs:
                 changed.add(node_id)
-            reaches.append(ReachItem(node_id, place_words(node_id), "plot" if node.kind == "T3" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED))
+            reaches.append(ReachItem(node_id, place_words(node_id), "plot" if node.kind == "P" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED, besides))
         return effects, reaches, changed, pairs
 
     @staticmethod
     def _pair(graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], node_id: str) -> Tuple[Any, Any]:
-        """(the table before the step, the table with the step tried) of one node: the audited state before, else the original; the trial's table, else the same as before."""
+        """(the table before the step, the table with the step tried) of one node: the audited state before, else the original; the trial's table, else the same as before. A figure
+        (`P:<plot>`) is the table of the place its `from:` names (D-1426)."""
         node = graph.node(node_id)
-        if node.kind == "T3":
+        if node.kind == "P":
             after = run.plot_table(node.name)
             before = audited_run.plot_table(node.name) if audited_run is not None else None
             if before is None:
                 before = run.original_plot_lazy(node.name)
         else:
-            after = run.audited_table_lazy(node.name, node.kind)
-            before = audited_run.audited_table_lazy(node.name, node.kind) if audited_run is not None else None
+            after = run.place_lazy(node_id)
+            # the place the tried step MAKES (a step for one plot, D-1469, D-1612) is not a place of the audited state before it: the table before is the one of the place it reads, which the
+            # plot read until now (the same place, so the two tables are compared where the plot read them)
+            was = PlaceTrial._place_before(graph, audited_run, node_id)
+            before = audited_run.place_lazy(was) if audited_run is not None else None
             if before is None:
-                before = run.original_table_lazy(node.name, node.kind)
+                before = run.original_place_lazy(node_id)
         return before, (before if after is None else after)
 
+    @staticmethod
+    def _place_before(graph: RecipeGraph, audited_run: Optional[AuditRun], node_id: str) -> str:
+        """`node_id` when the audited state before the trial has that place, else the nearest place above it that it has (the place a step for one plot starts from)."""
+        if audited_run is None or audited_run.context is None:
+            return node_id
+        held = audited_run.context.graph
+        while not held.has_node(node_id):
+            node_id = graph.parents(node_id)[0]
+        return node_id
+
     # -- the readers of `audit_place_view.Readers`
-    def trial_table(self, table: str, tier: str) -> Optional[Any]:
-        """The lazy table `table` at `tier` ("T1" or "T2") with the tried step, or None when there is no trial or the tried step does not change that table (the audited or the original answer then
-        stands). A table with no tier-2 steps has no tier 2 of its own: its tier 2 is its tier 1."""
+    def trial_place(self, node: str) -> Optional[Any]:
+        """The lazy table of the place `node` (`T1:<table>`, `T2:<id>`, `T3:<id>`, `PS:<id>`) with the tried step, or None when there is no trial or the tried step does not change that place (the audited or the
+        original answer then stands). A named place with no steps is the place it reads."""
         if not self._alive() or self._stored.run is None:
             return None
-        run = self._stored.run
-        table_run = run.tables.get(table)
-        if table_run is None:
-            return None
-        node = f"T1:{table}" if tier == "T2" and table_run.t2 == "none" else f"{tier}:{table}"
-        return run.audited_table_lazy(table, tier) if node in self._stored.changed else None
+        return self._stored.run.place_lazy(node) if node in self._stored.changed else None
 
     def trial_plot(self, plot_id: str) -> Optional[Any]:
-        """The lazy table a plot reads (its Result data, T3) with the tried step, or None when there is no trial or the tried step does not change it."""
-        if not self._alive() or self._stored.run is None or f"T3:{plot_id}" not in self._stored.changed:
+        """The lazy table a plot reads with the tried step, or None when there is no trial or the tried step does not change it."""
+        if not self._alive() or self._stored.run is None or f"P:{plot_id}" not in self._stored.changed:
             return None
         return self._stored.run.plot_table(plot_id)
 
@@ -389,10 +404,13 @@ class PlaceTrial:
             wanted = self.orch.compute_data_analysis_recipe_keys(recipe_id, loaded=loaded_from_resolved(original, audit_copy_for(original.raw, stored_list, plans).recipe, plans))
             self.audited.forget()                       # before the first move: a run held for the old list must not be served while the files change
             self.audit_dir.mkdir(parents=True, exist_ok=True)
-            for table in run.tables:
-                t1 = tier1_path_for(self.trial_dir, recipe_id, table)
-                self._move_if_key(t1, TIER1_KEY_META, wanted.tier1_key_of(table), moved)
-                self._move_if_key(tier2_path_for(t1), TIER2_KEY_META, wanted.tier2_key_of(table), moved)
+            for node, place_run in run.places.items():
+                if place_run.path is None or not node.startswith(("T1:", "T2:")):
+                    continue
+                if node.startswith("T1:"):
+                    self._move_if_key(place_run.path, TIER1_KEY_META, wanted.tier1_key_of(node[3:]), moved)
+                else:
+                    self._move_if_key(place_run.path, TIER2_KEY_META, wanted.place_key_of(node[3:]), moved)
             self.discard()
         except BaseException as error:
             left = self._undo(moved)

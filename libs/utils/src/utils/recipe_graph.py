@@ -7,15 +7,20 @@ and the cache keys (the precise parts of a table's key). The recipe is read once
 Input: the resolved recipe, a dictionary (the loader has merged every `!include`). No file is read, no data frame is
 built, no registry is asked. Output: a `RecipeGraph`.
 
-Nodes (the ids of `home_stage2_mechanism_spec.md` section 2):
-- `DS:<schema>`  the source table of a data schema, as declared (`input_fields`);
-- `T1:<table>`   the table after its tier 1; a table is a schema or a join;
-- `T2:<table>`   the table after its tier 2 (the same table when the list is empty or absent);
-- `T3:<plot>`    what a plot reads: the T2 of its target after the plot's own tier 3 (the same when the list is empty).
-Edges: `DS:S` to `T1:S`; `T1:I` to `T1:J` for every ingredient `I` of a join `J` (a join reads the tier 1 of its
-ingredients, `recipe_tiers`); `T1:C` to `T2:C`; `T2:C` to `T3:p` for a plot `p` that targets `C`. Every table has T1, T2
-and T3 with or without a join, and T2 and T3 may be empty (Eve, 2026-11-12). An ingredient that names a join is drawn too
-(a chain of tier-1 nodes), although the engine and the checker take schema ids only today.
+Nodes (the `from:` form, FROM-KEYWORD-FORMAT; study `.claude/design/studies/from_keyword_2026-12/DESIGN.md` section 7.1):
+- `DS:<schema>`      the source table of a data schema, as declared (`input_fields`);
+- `T1:<table>`       the table after its tier 1; a table is a schema or a joined table;
+- `T2:<named T2 id>` a named T2 of a table (D-1452): its parent is the `T1:` of the table it is written in (D-1515: its `from:` names that table);
+- `T3:<named T3 id>` a named T3 of a table: its parent is the `T2:` its `from:` names, always a named T2 of the same table (D-1470);
+- `PS:<place id>`    the place "steps for this plot" (D-1514, D-1612; PROVISIONAL prefix): only the audit writes it, between a named T3 that several plots read and ONE of those plots. Its
+                     parent is that `T3:`, its one child is the plot; it is written under `tier3` beside that T3 (`recipe_tiers.plot_steps_places` tells it from a named T3);
+- `P:<plot id>`      a figure (PROVISIONAL prefix): its parent is the node its `from:` names (a table's `T1:`, a `T2:`, a `T3:` or a `PS:`, D-1425).
+Edges: `DS:S` to `T1:S`; `T1:I` to `T1:J` for every table `I` of the `from:` of a joined table `J` (a join reads the tier 1 of the tables it
+names, D-0344, D-1454); `T1:C` to `T2:<n>` for a named T2 `n` of `C`; `T2:<f>` to `T3:<n>` for a named T3 `n` whose `from:` is `f`; `T3:<f>` to `PS:<n>` for a
+place "steps for this plot" `n` whose `from:` is `f`; the node of
+a plot's `from:` to `P:<plot>`. As data every table has T1, T2 and T3 (an unwritten tier equals the one before it, 259.5a); only a WRITTEN named
+place is a node, so `T2:`, `T3:` and `PS:` name places, not tables, and `T3:` no longer means a plot. Two plots may read one node (D-1466). A table of
+a `from:` that names a joined table is drawn too (a chain of tier-1 nodes), although the checker refuses it (F05).
 
 The steps of a node are the steps its tier RUNS: every step of `steps`, the audit steps (steps with an audit id, D-1280) among them (`recipe_tiers.step_list`).
 So a filter audit step keeps the columns and a drop audit step removes the column it names, exactly as the same steps do when an author writes them
@@ -23,8 +28,9 @@ So a filter audit step keeps the columns and a drop audit step removes the colum
 
 Order: every list this module returns is in graph order. It is a topological order (a node after all its parents); among
 nodes that are free to come next the recipe order decides: schemas (`data_schemas`, `additional_datasets_schemas`,
-`metadata_schema`), then joins, then plots in the order of the groups. Plots always come last, in the order of the recipe.
-`parents(n)` is the exception: the order the recipe writes the ingredients in (the first ingredient is the base).
+`metadata_schema`), then joins, then the named places (those of the tables, then those of the joins, each table's tier 2 before its tier 3, in the
+order written), then plots in the order of the groups. Plots always come last, in the order of the recipe. `parents(n)` is the exception: the order the recipe writes `from:` in (the first
+table is the base, D-1454).
 
 Columns: a node's columns are never guessed. `column_info(n)` says what is known and how:
 - `declared`: the `input_fields` of the schema, kept through steps that only choose or order rows (`join_keys.ROW_STEPS`);
@@ -52,8 +58,9 @@ Provisional choices of the builder, not decided by the owner:
 - the key-family rule: the `by` columns of an as-of join link families too, and families are by column name for the whole
   recipe (not per table).
 
-Raises `RecipeGraphError` for what makes a graph impossible (a join that names an unknown ingredient, a join step whose `right_ingredient` is not one of the join's ingredients, a cycle of joins, a
-plot whose target does not exist, one id for two things); the error lists every problem with the place in the recipe.
+Raises `RecipeGraphError` for what makes a graph impossible (a join whose `from:` is missing or names an unknown table, a join step whose `right_ingredient` is not in
+the join's `from:`, a cycle of joins, a named T3 whose `from:` is not a named T2 of its table (a place "steps for this plot" reads a named T3 of its table instead), a plot without `from:` or whose `from:` names nothing, a plot written in the
+old form (`target_dataset`, `tier3`), one id for two places); the error lists every problem with the place in the recipe.
 The checker (`recipe_check`) still judges the recipe; this module does not repeat its advice.
 
 Consumed by: libs/utils/tests/test_recipe_graph.py. The checker takes the graph as its `graph` argument
@@ -61,18 +68,19 @@ Consumed by: libs/utils/tests/test_recipe_graph.py. The checker takes the graph 
 If deleted: nothing runs yet; the rebuild of those callers needs it.
 
 # @deps
-# provides: function:build_graph, function:source_tables_of_plot, function:source_tables_of_table, function:key_candidates_for, function:key_candidate_sources, class:RecipeGraph, class:RecipeGraphError, class:GraphProblem, class:Node, class:ColumnInfo, method:RecipeGraph.declared_entity_keys
-# consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_effects.py (effect_of, for the key candidates), libs/utils/src/utils/plot_text_check.py (facet_variables, facet_variable_problems, FACET_PARAMETERS)
+# provides: method:RecipeGraph.plot_from, method:RecipeGraph.plot_table, method:RecipeGraph.place_entry, function:build_graph, function:source_tables_of_plot, function:source_tables_of_table, function:key_candidates_for, function:key_candidate_sources, class:RecipeGraph, class:RecipeGraphError, class:GraphProblem, class:Node, class:ColumnInfo, method:RecipeGraph.declared_entity_keys
+# consumes: libs/utils/src/utils/recipe_tiers.py (named_places, join_from, plot_from, step_list, plot_steps_places, NAMED_KINDS, PLACE_KINDS, TIER_OF_KIND), libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_effects.py (effect_of, for the key candidates), libs/utils/src/utils/plot_text_check.py (facet_variables, facet_variable_problems, FACET_PARAMETERS), libs/utils/src/utils/plan_book.py (plain_names)
 # consumed_by: libs/utils/tests/test_recipe_graph.py, libs/utils/tests/test_key_candidates.py (key_candidates_for), libs/utils/src/utils/lineage_walk.py (declared_entity_keys, key_family_of, lineage_forward, plot_columns), libs/utils/src/utils/declared_plans.py (column_info, parents), libs/utils/src/utils/key_drop.py (build_graph), app/tests/test_read_source.py (source_tables_of_plot: the source tables that feed a plot, for the Source view of HOME, D-0310)
-# doc: .claude/knowledge/architecture_decisions.md#adr-099, .claude/knowledge/architecture_decisions.md#adr-101, .claude/design/home_stage2_mechanism_spec.md (sections 1 to 3, P3), .claude/design/home_audit_steps.md (D1, 5a points 3, 8, 18)
+# doc: .claude/knowledge/architecture_decisions.md#adr-099, .claude/knowledge/architecture_decisions.md#adr-101, .claude/design/home_stage2_mechanism_spec.md (sections 1 to 3, P3), .claude/design/home_audit_steps.md (D1, 5a points 3, 8, 18), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 7.1)
 # @end_deps
 """
 import heapq
-import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from utils import action_names, join_keys, recipe_tiers, step_effects, ui_schema
+from utils.component_names import is_family
+from utils.plan_book import plain_names
 from utils.plot_text_check import FACET_PARAMETERS, facet_variable_problems, facet_variables
 
 ColumnsProvider = Callable[[str], Optional[Sequence[str]]]
@@ -99,10 +107,10 @@ class RecipeGraphError(ValueError):
 class Node:
     """One node. `steps` is a read-only tuple of the recipe's own step dictionaries (not copied; do not change them).
 
-    kind: DS, T1, T2 or T3. name: the schema, table or plot id. path: the recipe element the node belongs to
-    (`data_schemas.A`, `joins.J`, `analysis_groups.g.plots.p`). steps_path: where its step list is written (empty for DS).
-    collection_kind: `schema` or `join` for DS, T1 and T2, None for T3. read_by_plot: for T2, whether a plot reads the table
-    (a tier-2 list on a table no plot reads still runs, D-1365); False for the other kinds."""
+    kind: DS, T1, T2, T3, PS (the place "steps for this plot") or P. name: the schema, table, named place or plot id. path: the recipe element the node is written as
+    (`data_schemas.A`, `joins.J`, `joins.J.tier2.<id>`, `analysis_groups.g.plots.p`). steps_path: where its step list is written (empty for DS and P).
+    collection_kind: `schema` or `join` (the kind of the table) for DS and every place, None for P. read_by_plot: whether a plot reads the node or a node
+    below it (a named place no plot reads is a valid place, D-1430). table: the table the node belongs to (for P: the table of the node it reads)."""
     id: str
     kind: str
     name: str
@@ -111,6 +119,7 @@ class Node:
     steps: Tuple[Any, ...]
     collection_kind: Optional[str] = None
     read_by_plot: bool = False
+    table: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -123,22 +132,6 @@ class ColumnInfo:
     how: str
     reason: str = ""
     order_known: bool = False
-
-
-_PLAIN_NAME = re.compile(r"[^\s.()]+")
-
-
-def _is_plain_name(text: str) -> bool:
-    return bool(_PLAIN_NAME.fullmatch(text)) and not text.startswith("pl.")
-
-
-def _plain_names(value: Any) -> Optional[Tuple[str, ...]]:
-    """A list of plain column names, or None. `*` and a `^...$` pattern are selections by pattern, not names."""
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        return None
-    if any(item == "*" or (item.startswith("^") and item.endswith("$")) for item in value):
-        return None
-    return tuple(value)
 
 
 def _as_names(value: Any) -> List[str]:
@@ -154,7 +147,7 @@ def _facet_layer_columns(layer: dict) -> List[str]:
     component = layer.get("name") if isinstance(layer.get("name"), str) else ""
     params = layer.get("params") if isinstance(layer.get("params"), dict) else {}
     names: List[str] = []
-    if component.startswith("facet_"):
+    if is_family(component, "facet"):
         for key in FACET_PARAMETERS:
             if key in params:
                 refused = set(facet_variable_problems(params[key]))
@@ -187,7 +180,7 @@ class RecipeGraph:
         return list(self._nodes)
 
     def has_node(self, node_id: str) -> bool:
-        """True when the recipe has a node of this id (`DS:`, `T1:`, `T2:` or `T3:` and a name); a bare table id is not a node."""
+        """True when the recipe has a node of this id (`DS:`, `T1:`, `T2:`, `T3:`, `PS:` or `P:` and a name); a bare table id is not a node."""
         return node_id in self._nodes
 
     def node(self, node_id: str) -> Node:
@@ -236,19 +229,33 @@ class RecipeGraph:
 
     def plots(self) -> List[str]:
         """The plot ids, in the order of the recipe."""
-        return [node.name for node in self._nodes.values() if node.kind == "T3"]
+        return [node.name for node in self._nodes.values() if node.kind == "P"]
 
-    def plot_target(self, plot_id: str) -> str:
-        """The table a plot reads (its `target_dataset`)."""
-        parents = self.parents(f"T3:{plot_id}")
-        return self._nodes[parents[0]].name
+    def plot_from(self, plot_id: str) -> str:
+        """The node a plot reads (its `from:`, D-1425): `T1:<table>`, `T2:<named T2>`, `T3:<named T3>` or `PS:<steps for this plot>`. KeyError for a plot the recipe does not have."""
+        return self.parents(f"P:{plot_id}")[0]
+
+    def plot_table(self, plot_id: str) -> str:
+        """The table whose place a plot reads (the table of its `from:`: the table itself, or the table a named place is written in)."""
+        return self._nodes[self.plot_from(plot_id)].table
+
+    def place_entry(self, node_id: str) -> dict:
+        """The mapping a named place (a named T2, a named T3 or a place "steps for this plot") is written as (its `ui_label`, `why`, `description`, `steps`; for a T3 its `from`), as the recipe writes it
+        (not copied; do not change it). KeyError for a node that is not a named place."""
+        node = self.node(node_id)
+        if node.kind not in recipe_tiers.NAMED_KINDS or node.table not in self._bodies:
+            raise KeyError(node_id)
+        place = recipe_tiers.named_places(self._bodies[node.table], recipe_tiers.TIER_OF_KIND[node.kind]).get(node.name)
+        if place is None:
+            raise KeyError(node_id)
+        return place
 
     def plots_reading(self, node_id: str) -> List[str]:
-        """The plots that depend on a node (a plot node gives itself), in the order of the recipe."""
+        """The plots that depend on a node (a plot node gives itself), in the order of the recipe. Several plots may read one node (D-1466)."""
         node = self.node(node_id)
-        if node.kind == "T3":
+        if node.kind == "P":
             return [node.name]
-        return [self._nodes[n].name for n in self.lineage_forward(node_id) if self._nodes[n].kind == "T3"]
+        return [self._nodes[n].name for n in self.lineage_forward(node_id) if self._nodes[n].kind == "P"]
 
     def source_tables(self, node_id: str) -> List[str]:
         """The source tables (DS nodes) a node depends on, itself included when it is one, in graph order."""
@@ -343,15 +350,15 @@ class RecipeGraph:
             if action in join_keys.ROW_STEPS:
                 continue
             if action == action_names.SELECT:
-                chosen = _plain_names(step.get("exprs"))
+                chosen = plain_names(step.get("exprs"))
                 extra = sorted(str(key) for key in step if key != "exprs" and key not in ui_schema.STEP_KEYS)
-                if chosen is not None and not extra and all(_is_plain_name(name) for name in chosen):
+                if chosen is not None and not extra:
                     names, how, reason, ordered = chosen, "select", "", True
                     continue
                 why = (f"{where} ({action}): the step has the key(s) {extra}, which the engine does not expose" if extra else
                        f"{where} ({action}): `exprs` is not a list of plain column names")
             elif action == action_names.DROP and names is not None:
-                dropped = _plain_names(step.get("columns"))
+                dropped = plain_names(step.get("columns"))
                 if dropped is not None:
                     names, how = tuple(n for n in names if n not in set(dropped)), "drop"
                     continue
@@ -463,20 +470,19 @@ class RecipeGraph:
     # The rule (D-0553, D-0555, D-0560): the user chooses at most one place on a path; the places below a chosen one are derived.
     # `lineage_forward` is the "below" of the study; the first node of an original table (`DS:`, the file as read) is a node and never a place.
     def places(self) -> List[str]:
-        """The nodes where an audit step may be written, in graph order: the tier 1 of every table, the tier 2 of a table that a plot reads or that has tier-2 steps
-        (D-1365: tier 2 runs on any table), and the tier 3 of every plot. A `DS:` node is never a place."""
-        return [nid for nid, node in self._nodes.items()
-                if not self.is_metadata_node(nid) and (node.kind in ("T1", "T3") or (node.kind == "T2" and (node.read_by_plot or node.steps)))]
+        """The nodes where an audit step may be written, in graph order: the tier 1 of every table, every named T2 and named T3 and every place "steps for this plot" (D-1456: an audit step always
+        lives at a place, never on a plot). A `DS:` node and a plot (`P:`) are never places; nor is a place of the metadata table (D-0632)."""
+        return [nid for nid, node in self._nodes.items() if node.kind in recipe_tiers.PLACE_KINDS and not self.is_metadata_node(nid)]
 
     def is_metadata_node(self, node_id: str) -> bool:
-        """True for the tier 1 and the tier 2 of the metadata table (`metadata_schema`): it is never an audit place (D-0632: no audit operation on it;
+        """True for the tier 1 and the named places of the metadata table (`metadata_schema`): it is never an audit place (D-0632: no audit operation on it;
         anonymisation is done before the data enters the app). The wording of the refusal is PROVISIONAL."""
         node = self.node(node_id)
-        return node.kind in ("T1", "T2") and node.name == recipe_tiers.METADATA_SCHEMA and node.collection_kind == "schema"
+        return node.kind in recipe_tiers.PLACE_KINDS and node.table == recipe_tiers.METADATA_SCHEMA and node.collection_kind == "schema"
 
     def below(self, place: str) -> List[str]:
-        """Every node reached from a place downstream (a join reads the tier 1 of its ingredients, tier 2 reads tier 1, a plot reads its target's
-        tier 2), not the place itself, in graph order. KeyError for an id that is not a node."""
+        """Every node reached from a place downstream (a join reads the tier 1 of the tables of its `from:`, a named T2 reads its table's tier 1, a named T3
+        its named T2, a place "steps for this plot" its named T3, a plot the node of its `from:`), not the place itself, in graph order. KeyError for an id that is not a node."""
         return self.lineage_forward(place)
 
     def chosen_places_problem(self, chosen: Iterable[str]) -> Optional[str]:
@@ -491,7 +497,7 @@ class RecipeGraph:
                 return METADATA_NOT_A_PLACE
             if nid not in allowed:
                 return (f"'{nid}' is not a place where a step can be written: it is the file as read, not a table after a tier." if self._nodes[nid].kind == "DS"
-                        else f"'{nid}' is not a place where a step can be written: no plot reads that tier 2.")
+                        else f"'{nid}' is not a place where a step can be written: it is a plot, and an audit step lives at a place, never on a plot (D-1456).")
         for upper in ids:
             below = set(self.below(upper))
             for lower in ids:
@@ -519,10 +525,10 @@ def source_tables_of_plot(graph: "RecipeGraph", plot_id: str) -> List[str]:
     The order is the graph order (a table after those it depends on; among free ones the order of the recipe: schemas as declared), not the order
     the ingredients of a join are written in. KeyError ("The recipe has no plot 'x'.") for a plot id the recipe does not have: KeyError is the
     type `RecipeGraph.node` and `plot_key` already raise, so callers of the graph handle it. A plot that reads a table directly lists that table's source;
-    a plot on a join lists the source of every ingredient."""
-    if not graph.has_node(f"T3:{plot_id}"):
+    a plot on a join lists the source of every table of the join's `from:`."""
+    if not graph.has_node(f"P:{plot_id}"):
         raise KeyError(f"The recipe has no plot '{plot_id}'.")
-    return [graph.node(n).name for n in graph.source_tables(f"T3:{plot_id}")]
+    return [graph.node(n).name for n in graph.source_tables(f"P:{plot_id}")]
 
 
 def _graph_of(recipe: Any) -> "RecipeGraph":
@@ -593,10 +599,9 @@ def _carry(columns: Tuple[str, ...], step: Any) -> Optional[Tuple[str, ...]]:
 
 
 def key_candidate_sources(raw: Any, entry_id: str, declared: Any = None) -> List[Tuple[Tuple[str, ...], str]]:
-    """The columns that may identify one row of the result of a table (a schema or a join), each with where it comes from, in this order:
+    """The columns that may identify one row of the result of a place (a table or a named place), each with where it comes from, in this order:
     1. the key the author DECLARED for the table, given by the caller as `declared` (None: none; its name and place in the recipe are not decided, D-0489);
-    2. the group columns of the LAST aggregation among the steps of its tier 1 and tier 2 (read through `step_effects.effect_of`), followed through the
-       later steps;
+    2. the group columns of the LAST aggregation among the steps of the chain that makes the place (the table's tier 1, then the named places down to it; read through `step_effects.effect_of`), followed through the later steps;
     3. the entity key declared (`is_entity_id`) on each ingredient, followed through all the steps.
     A column is followed through a rename and kept by a join, a computed column and a cast; it is NOT offered when a later step drops it, when a select does
     not name it, when an aggregation does not group by it, or when a later step is one the walk does not read. Each candidate is listed once.
@@ -605,12 +610,16 @@ def key_candidate_sources(raw: Any, entry_id: str, declared: Any = None) -> List
     unique in both tables) and refuses what fails, so nothing here is a guess that the result depends on. KeyError for an id that is not a table of the
     recipe; ValueError for a declaration that is wrongly written.
 
-    `entry_id` is the id of a TABLE or JOIN (a schema or a join of the recipe), never a plot id. The steps read are the tier 1 and tier 2 steps of that table:
-    a plot's own tier 3 steps are NOT taken into account, so a caller that compares a plot's result must know that a tier 3 step that drops or changes a
-    key column is not seen here (the comparison then rejects the candidate on the data, as it does for any candidate)."""
+    `entry_id` is the id of a TABLE, a JOINED TABLE or a NAMED PLACE (one name space, D-1463), never a plot id (a plot holds no steps, D-1426: compare the place
+    its `from:` names). A table id reads its tier 1 only (an unwritten T2 equals T1); a named place reads the steps of every place on its chain."""
     graph = build_graph(raw)
-    if not graph.has_node(f"T1:{entry_id}"):
-        raise KeyError(f"The recipe has no table or join '{entry_id}'.")
+    node_id = next((f"{kind}:{entry_id}" for kind in recipe_tiers.PLACE_KINDS if graph.has_node(f"{kind}:{entry_id}")), None)
+    if node_id is None:
+        raise KeyError(f"The recipe has no table, join or named place '{entry_id}'.")
+    chain = [node_id]
+    while graph.node(chain[0]).kind != "T1":
+        chain.insert(0, graph.parents(chain[0])[0])
+    table_node = chain[0]
     found: List[Tuple[Tuple[str, ...], str]] = []
 
     def add(columns: Optional[Tuple[str, ...]], source: str) -> None:
@@ -618,14 +627,14 @@ def key_candidate_sources(raw: Any, entry_id: str, declared: Any = None) -> List
             found.append((columns, source))
 
     add(_declared_key(declared, entry_id), SOURCE_DECLARED)
-    steps = list(graph.node(f"T1:{entry_id}").steps) + list(graph.node(f"T2:{entry_id}").steps)
+    steps = [step for nid in chain for step in graph.node(nid).steps]
     last_group = next((i for i in range(len(steps) - 1, -1, -1) if step_effects.effect_of(steps[i]).kind == step_effects.GROUP), None)
     if last_group is not None:
         carried: Optional[Tuple[str, ...]] = step_effects.effect_of(steps[last_group]).columns
         for step in steps[last_group + 1:]:
             carried = _carry(carried, step) if carried else None
         add(carried, SOURCE_GROUP_BY)
-    for parent in graph.parents(f"T1:{entry_id}"):
+    for parent in graph.parents(table_node):
         carried = graph.declared_entity_keys(graph.node(parent).name) or None
         for step in steps:
             carried = _carry(carried, step) if carried else None
@@ -635,13 +644,12 @@ def key_candidate_sources(raw: Any, entry_id: str, declared: Any = None) -> List
 
 def key_candidates_for(raw: Any, entry_id: str, declared: Any = None) -> List[Tuple[str, ...]]:
     """`key_candidate_sources` without the sources: the ordered column tuples to hand to `table_compare.compare` as `key_candidates`.
-    `entry_id` is a table or join id (a plot's own tier 3 steps are NOT taken into account); `declared` is the key the caller read from the recipe
-    (None when none)."""
+    `entry_id` is a table, join or named place id (never a plot id); `declared` is the key the caller read from the recipe (None when none)."""
     return [columns for columns, _ in key_candidate_sources(raw, entry_id, declared)]
 
 
 def build_graph(raw: Any, *, columns_provider: Optional[ColumnsProvider] = None) -> RecipeGraph:
-    """The graph of a resolved recipe.
+    """The graph of a resolved recipe in the `from:` form.
 
     columns_provider: optional `f(node_id) -> columns or None`, asked only for a node whose columns the recipe cannot say.
     Raises `RecipeGraphError` listing every reason when the graph cannot be drawn."""
@@ -650,47 +658,55 @@ def build_graph(raw: Any, *, columns_provider: Optional[ColumnsProvider] = None)
     problems: List[GraphProblem] = []
     schemas = _schemas(raw, problems)
     joins = _joins(raw, schemas, problems)
-    ingredients = _ingredients(joins, schemas, problems)
-    _join_steps(joins, ingredients, problems)
-    plots = _plots(raw, set(schemas) | set(joins), problems)
-    cycle = _cycle({jid: [i for i in ids if i in joins] for jid, ids in ingredients.items()})
+    froms = _froms(joins, schemas, problems)
+    _join_steps(joins, froms, problems)
+    named = _named_places(schemas, joins, problems)
+    plots = _plots(raw, set(schemas) | set(joins), named, problems)
+    cycle = _cycle({jid: [i for i in ids if i in joins] for jid, ids in froms.items()})
     if cycle:
         first = cycle[0]
-        problems.append(GraphProblem(f"joins.{first}.ingredients", "the joins form a cycle: " + " -> ".join(cycle + [first])
-                                     + "; a join reads the tier 1 of its ingredients, so none of them can read it back"))
+        problems.append(GraphProblem(f"joins.{first}.from", "the joins form a cycle: " + " -> ".join(cycle + [first])
+                                     + "; a join reads the tier 1 of the tables of its from:, so none of them can read it back"))
     if problems:
         raise RecipeGraphError(problems)
 
-    read = {target for _, _, target, _ in plots}
     nodes: Dict[str, Node] = {}
     parents: Dict[str, List[str]] = {}
     bodies: Dict[str, Any] = {}
+    kinds: Dict[str, str] = {}
     for sid, (path, body) in schemas.items():
-        bodies[sid] = body
-        nodes[f"DS:{sid}"] = Node(f"DS:{sid}", "DS", sid, path, "", (), "schema")
+        bodies[sid], kinds[sid] = body, "schema"
+        nodes[f"DS:{sid}"] = Node(f"DS:{sid}", "DS", sid, path, "", (), "schema", table=sid)
         parents[f"DS:{sid}"] = []
-        _collection_nodes(nodes, parents, sid, path, body, "schema", sid in read, [f"DS:{sid}"])
+        _table_node(nodes, parents, sid, path, body, "schema", [f"DS:{sid}"])
     for jid, (path, body) in joins.items():
-        bodies[jid] = body
-        _collection_nodes(nodes, parents, jid, path, body, "join", jid in read, [f"T1:{i}" for i in ingredients[jid]])
+        bodies[jid], kinds[jid] = body, "join"
+        _table_node(nodes, parents, jid, path, body, "join", [f"T1:{i}" for i in froms[jid]])
+    for name, (kind, table, path, place, parent) in named.items():
+        steps = tuple(recipe_tiers.step_list({"place": place}, "place"))
+        nodes[f"{kind}:{name}"] = Node(f"{kind}:{name}", kind, name, path, f"{path}.steps", steps, kinds[table], table=table)
+        parents[f"{kind}:{name}"] = [parent]
     plot_entries: Dict[str, Any] = {}
-    for pid, path, target, entry in plots:
+    for pid, path, source, entry in plots:
         plot_entries[pid] = entry
-        steps = tuple(recipe_tiers.step_list(entry, "tier3"))
-        nodes[f"T3:{pid}"] = Node(f"T3:{pid}", "T3", pid, path, f"{path}.tier3.steps", steps)
-        parents[f"T3:{pid}"] = [f"T2:{target}"]
+        nodes[f"P:{pid}"] = Node(f"P:{pid}", "P", pid, path, "", (), None, table=nodes[source].table)
+        parents[f"P:{pid}"] = [source]
+    read: Set[str] = set()
+    stack = [parent for pid, _, _, _ in plots for parent in parents[f"P:{pid}"]]
+    while stack:
+        current = stack.pop()
+        if current not in read:
+            read.add(current)
+            stack.extend(parents[current])
+    nodes = {nid: (replace(node, read_by_plot=True) if nid in read and node.kind != "P" else node) for nid, node in nodes.items()}
     ordered = _graph_order(nodes, parents)
     return RecipeGraph({nid: nodes[nid] for nid in ordered}, parents, bodies, plot_entries, columns_provider)
 
 
-def _collection_nodes(nodes: Dict[str, Node], parents: Dict[str, List[str]], cid: str, path: str, body: Any, kind: str,
-                      read_by_plot: bool, t1_parents: List[str]) -> None:
+def _table_node(nodes: Dict[str, Node], parents: Dict[str, List[str]], cid: str, path: str, body: Any, kind: str, t1_parents: List[str]) -> None:
     t1_steps = tuple(recipe_tiers.step_list(body, "tier1"))
-    t2_steps = tuple(recipe_tiers.step_list(body, "tier2"))
-    nodes[f"T1:{cid}"] = Node(f"T1:{cid}", "T1", cid, path, f"{path}.tier1.steps", t1_steps, kind)
+    nodes[f"T1:{cid}"] = Node(f"T1:{cid}", "T1", cid, path, f"{path}.tier1.steps", t1_steps, kind, table=cid)
     parents[f"T1:{cid}"] = t1_parents
-    nodes[f"T2:{cid}"] = Node(f"T2:{cid}", "T2", cid, path, f"{path}.tier2.steps", t2_steps, kind, read_by_plot)
-    parents[f"T2:{cid}"] = [f"T1:{cid}"]
 
 
 def _schemas(raw: dict, problems: List[GraphProblem]) -> Dict[str, Tuple[str, Any]]:
@@ -731,42 +747,86 @@ def _joins(raw: dict, schemas: Dict[str, Tuple[str, Any]], problems: List[GraphP
         if not isinstance(body, dict):
             problems.append(GraphProblem(path, "a join is a mapping"))
         elif jid in schemas:
-            problems.append(GraphProblem(path, f"the id {jid!r} names a schema ({schemas[jid][0]}) and a join; a plot's target must name one table"))
+            problems.append(GraphProblem(path, f"the id {jid!r} names a schema ({schemas[jid][0]}) and a join; an id names one place (D-1463)"))
         else:
             found[jid] = (path, body)
     return found
 
 
-def _ingredients(joins: Dict[str, Tuple[str, Any]], schemas: Dict[str, Tuple[str, Any]], problems: List[GraphProblem]) -> Dict[str, List[str]]:
+def _froms(joins: Dict[str, Tuple[str, Any]], schemas: Dict[str, Tuple[str, Any]], problems: List[GraphProblem]) -> Dict[str, List[str]]:
+    """{join id: the tables of its `from:`, in the order written, each once} (D-1454: the first is the base)."""
     found: Dict[str, List[str]] = {}
     for jid, (path, body) in joins.items():
         ids: List[str] = []
-        listed = body.get("ingredients")
-        for number, item in enumerate(listed if isinstance(listed, list) else [], start=1):
-            where = f"{path}.ingredients[{number}]"
-            name = item.get("dataset_id") if isinstance(item, dict) else None
+        listed = body.get("from")
+        if "ingredients" in body and "from" not in body:
+            problems.append(GraphProblem(f"{path}.ingredients", "`ingredients` is now `from:` (a list of table ids, the first is the base); write from: [...]"))
+        elif not isinstance(listed, list):
+            problems.append(GraphProblem(path if listed is None else f"{path}.from", "a joined table says what it reads with from: [<the base table>, <the tables joined onto it>]"))
+        for number, name in enumerate(listed if isinstance(listed, list) else [], start=1):
+            where = f"{path}.from[{number}]"
             if not isinstance(name, str):
-                problems.append(GraphProblem(where, "an ingredient is {dataset_id: <table id>}"))
+                problems.append(GraphProblem(where, "an item of from: is a table id (text)"))
             elif name not in schemas and name not in joins:
-                problems.append(GraphProblem(where, f"names {name!r}, which is not a schema or a join of this recipe"))
+                problems.append(GraphProblem(where, f"names {name!r}, which is not a table or a joined table of this recipe"))
             elif name not in ids:
                 ids.append(name)
         found[jid] = ids
     return found
 
 
-def _join_steps(joins: Dict[str, Tuple[str, Any]], ingredients: Dict[str, List[str]], problems: List[GraphProblem]) -> None:
-    """A tier-1 step of a join that names a `right_ingredient` the join does not list would be a missing edge (checker J05)."""
+def _join_steps(joins: Dict[str, Tuple[str, Any]], froms: Dict[str, List[str]], problems: List[GraphProblem]) -> None:
+    """A tier-1 step of a join that names a `right_ingredient` the join's `from:` does not list would be a missing edge (checker J05)."""
     for jid, (path, body) in joins.items():
         for number, step in enumerate(recipe_tiers.step_list(body, "tier1"), start=1):
             name = step.get("right_ingredient") if isinstance(step, dict) else None
-            if isinstance(name, str) and name not in ingredients[jid]:
+            if isinstance(name, str) and name not in froms[jid]:
                 problems.append(GraphProblem(f"{path}.tier1.steps[{number}]",
-                                             f"the step names right_ingredient {name!r}, which is not an ingredient of join {jid!r}; list it in ingredients"))
+                                             f"the step names right_ingredient {name!r}, which is not in the from: of join {jid!r}; list it in from:"))
 
 
-def _plots(raw: dict, tables: Set[str], problems: List[GraphProblem]) -> List[Tuple[str, str, str, dict]]:
-    """[(plot id, path, target table, entry)] in the order of the recipe."""
+def _named_places(schemas: Dict[str, Tuple[str, Any]], joins: Dict[str, Tuple[str, Any]],
+                  problems: List[GraphProblem]) -> Dict[str, Tuple[str, str, str, dict, str]]:
+    """{place id: (node kind T2, T3 or PS, table, path, place, parent node)} of the named places, tables first then joins, tier 2 before tier 3 within a table.
+    A named T2 reads its table's T1 (D-1455); a named T3 reads the named T2 its `from:` names, of the same table (D-1470); a place "steps for this plot" reads the named T3 its `from:`
+    names, of the same table, wherever the two stand under `tier3` (D-1612). A tier in the old form, an id that
+    names two places (D-1463) and a named T3 that does not read a named T2 of its own table make the graph impossible."""
+    found: Dict[str, Tuple[str, str, str, dict, str]] = {}
+    taken: Dict[str, str] = {**{sid: path for sid, (path, _) in schemas.items()}, **{jid: path for jid, (path, _) in joins.items()}}
+    for table, (table_path, body) in list(schemas.items()) + list(joins.items()):
+        for tier in recipe_tiers.NAMED_TIERS:
+            if recipe_tiers.is_old_tier_form(body.get(tier)):
+                problems.append(GraphProblem(f"{table_path}.{tier}", f"`{tier}` holds named places (each with its ui_label and steps); this is the form before them"))
+        for name, place in recipe_tiers.named_places(body, "tier2").items():
+            path = f"{table_path}.tier2.{name}"
+            if name in taken:
+                problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space (D-1463)"))
+                continue
+            taken[name] = path
+            if place.get("from") != table:
+                problems.append(GraphProblem(f"{path}.from", f"a named T2 reads the table it sits in, {table!r} (D-1515); its from: is {place.get('from')!r}"))
+                continue
+            found[name] = ("T2", table, path, place, f"T1:{table}")
+        for_one_plot = recipe_tiers.plot_steps_places(body)
+        for name, place in recipe_tiers.named_places(body, "tier3").items():
+            path = f"{table_path}.tier3.{name}"
+            if name in taken:
+                problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space (D-1463)"))
+                continue
+            taken[name] = path
+            source = place.get("from")
+            if name in for_one_plot:
+                found[name] = (recipe_tiers.PLOT_STEPS, table, path, place, f"T3:{source}")
+                continue
+            if not (isinstance(source, str) and source in found and found[source][0] == "T2" and found[source][1] == table):
+                problems.append(GraphProblem(f"{path}.from", f"a named T3 reads a named T2 of its own table {table!r} (D-1470); its from: is {source!r}"))
+                continue
+            found[name] = ("T3", table, path, place, f"T2:{source}")
+    return found
+
+
+def _plots(raw: dict, tables: Set[str], named: Dict[str, Tuple[str, str, str, dict, str]], problems: List[GraphProblem]) -> List[Tuple[str, str, str, dict]]:
+    """[(plot id, path, the node its from: names, entry)] in the order of the recipe."""
     groups = raw.get("analysis_groups")
     found: List[Tuple[str, str, str, dict]] = []
     if groups is None:
@@ -789,13 +849,17 @@ def _plots(raw: dict, tables: Set[str], problems: List[GraphProblem]) -> List[Tu
                 problems.append(GraphProblem(path, f"the plot id {pid!r} is also written at {seen[pid]}; it is written twice and a plot id names one plot"))
                 continue
             seen[pid] = path
-            target = entry.get("target_dataset")
-            if not isinstance(target, str):
-                problems.append(GraphProblem(path, "the plot has no target_dataset, so no table to read"))
-            elif target not in tables:
-                problems.append(GraphProblem(f"{path}.target_dataset", f"names {target!r}, which is not a schema or a join of this recipe"))
-            else:
-                found.append((pid, path, target, entry))
+            held = [key for key in ("tier1", "tier2", "tier3", "steps") if key in entry]
+            if held:
+                problems.append(GraphProblem(f"{path}.{held[0]}", "a plot holds no steps (D-1426): write them in a named place and set the plot's from: to it"))
+            source = recipe_tiers.plot_from(entry)
+            if source is None:
+                problems.append(GraphProblem(f"{path}.target_dataset" if "target_dataset" in entry else path,
+                                             "`target_dataset` is now `from:`" if "target_dataset" in entry else "the plot has no from:, so nothing to read"))
+            elif not isinstance(source, str) or (source not in tables and source not in named):
+                problems.append(GraphProblem(f"{path}.from", f"names {source!r}, which is not a table or a named place of this recipe"))
+            elif not held:
+                found.append((pid, path, f"T1:{source}" if source in tables else f"{named[source][0]}:{source}", entry))
     return found
 
 

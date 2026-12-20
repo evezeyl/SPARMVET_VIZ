@@ -164,11 +164,11 @@ def test_an_entity_with_no_resfinder_result_reads_no_hit_and_never_detected_in_t
 
 
 def test_the_resfinder_table_counts_the_four_added_lines_as_zero_genes(tmp_path):
-    """The tier 2 count of genes per entity counts the lines of the file only: an added line is not a gene (a count of rows would give 1)."""
+    """The named T2 `hits_by_gene_count` (count of genes per entity) counts the lines of the file only: an added line is not a gene (a count of rows would give 1)."""
     orchestrator, _ = demo()
     path = tmp_path / "ResFinder.parquet"
     quiet(orchestrator.materialize_tier1, DEMO, "ResFinder", path)
-    table = quiet(orchestrator.materialize_tier2, DEMO, "ResFinder", path).collect()
+    table = quiet(orchestrator.materialize_tier2, DEMO, "hits_by_gene_count", path).collect()
     added = table.filter(pl.col(MARKER))
     assert added["sample_id"].sort().to_list() == sorted(NOT_IN_ORIGINAL) and added["total_gene_count"].to_list() == [0] * 4
     assert added["status"].to_list() == ["no hit"] * 4
@@ -184,7 +184,7 @@ def test_the_heatmap_table_shows_the_four_entities_under_not_detected_and_no_gen
     """The table of `amr_heatmap` (its own tier 3 step, D-0623): the four entities with no ResFinder line sit under the gene category "no hit", no gene is empty;
     the ResFinder table the other plots read keeps its empty gene and its status "no hit"."""
     orchestrator, _ = demo()
-    heat = quiet(orchestrator.materialize_tier3, DEMO, "amr_heatmap", tmp_path).collect()
+    heat = quiet(orchestrator.materialize_plot_table, DEMO, "amr_heatmap", tmp_path).collect()
     assert heat["gene"].null_count() == 0 and (heat["gene"] == "").sum() == 0
     added = heat.filter(pl.col(MARKER))
     assert sorted(added["sample_id"].to_list()) == sorted(NOT_IN_ORIGINAL) and added["gene"].to_list() == ["no hit"] * 4
@@ -193,7 +193,7 @@ def test_the_heatmap_table_shows_the_four_entities_under_not_detected_and_no_gen
     assert not_detected.height == 16 and not_detected["sample_id"].n_unique() == 16 and set(not_detected["status"].to_list()) == {"no hit"}
     assert heat.filter(pl.col("status") == "Detected")["gene"].str.contains("no hit").sum() == 0
     assert heat.height == 57, "41 best hits, the 12 lines with no hit (D-0776) and the 4 added lines"
-    other = quiet(orchestrator.materialize_tier2, DEMO, "ResFinder", tmp_path / "ResFinder.parquet").collect()
+    other = quiet(orchestrator.materialize_tier1, DEMO, "ResFinder", tmp_path / "ResFinder.parquet").collect()
     assert other.filter(pl.col(MARKER))["gene"].null_count() == 4, "ResFinder itself is unchanged: other tables read it"
 
 
@@ -202,7 +202,7 @@ def test_the_qa_amr_plot_table_has_42_entities_and_4_of_them_at_zero(tmp_path):
     orchestrator, _ = demo()
     path = tmp_path / "QA_AMR_per_sample.parquet"
     quiet(orchestrator.materialize_tier1, DEMO, "QA_AMR_per_sample", path)
-    table = quiet(orchestrator.materialize_tier2, DEMO, "QA_AMR_per_sample", path).collect()
+    table = quiet(orchestrator.materialize_tier2, DEMO, "amr_genes_per_sample", path).collect()
     assert table.height == 42 and table["sample_id"].n_unique() == 42
     zero = table.filter(pl.col("n_amr_genes") == 0)["sample_id"].to_list()
     assert len(zero) == 16 and set(NOT_IN_ORIGINAL) <= set(zero)
@@ -379,7 +379,7 @@ def keys(orchestrator):
 
 def test_a_change_in_another_table_that_takes_part_moves_the_key_of_a_table_that_reads_one_and_not_the_key_of_a_table_that_reads_none(tmp_path):
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s2"]}, metadata=["s1"], additional=["zz"])
-    recipe["joins"] = {"J": {"ui_label": "J", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}}}
+    recipe["joins"] = {"J": {"ui_label": "J", "from": ["A"], "tier1": {"steps": []}}}
     recipe["data_schemas"]["B"]["tier1"] = {"steps": []}
     write_recipe(tmp_path / "w.yaml", recipe)
     before = keys(orchestrator)

@@ -40,7 +40,7 @@ def _written(place, intended):
 
 
 def test_every_bundle_has_the_log_and_its_view_and_with_no_step_the_view_says_so(tmp_path, monkeypatch):
-    members, _ = export(tmp_path, monkeypatch, [], in_audit=True)
+    members, _ = export(tmp_path, monkeypatch, [])
     assert "audit_log.jsonl" in members and "audit_log.md" in members
     view = members["audit_log.md"].decode()
     assert "NO AUDIT STEP WAS APPLIED in this session" in view and "Do not edit" in view
@@ -52,7 +52,7 @@ def test_every_bundle_has_the_log_and_its_view_and_with_no_step_the_view_says_so
 
 def test_a_decision_written_at_some_places_only_is_flagged_partial_with_the_places_not_written(tmp_path, monkeypatch):
     nodes = [_written("T1:T", ["T1:T", "T1:U"])]                       # tried at T and U, written at T only
-    members, _ = export(tmp_path, monkeypatch, nodes, in_audit=True)
+    members, _ = export(tmp_path, monkeypatch, nodes)
     readme = members["README.txt"].decode()
     assert "written at 1 of 2 places" in readme and "40 rows before, 12 after" in readme and "NOT written at: Table U (tier 1)" in readme and "PARTIAL DECISION" in readme
     report = members["report.qmd"].decode()
@@ -66,14 +66,14 @@ def test_a_decision_written_at_some_places_only_is_flagged_partial_with_the_plac
 
 def test_a_decision_written_at_every_place_is_not_flagged(tmp_path, monkeypatch):
     nodes = [_written("T1:T", ["T1:T"])]
-    members, _ = export(tmp_path, monkeypatch, nodes, in_audit=True)
+    members, _ = export(tmp_path, monkeypatch, nodes)
     readme = members["README.txt"].decode()
     assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme and "NOT written" not in readme
     assert yaml.safe_load(members["audit_steps.yaml"])["decisions"][0]["partial"] is False
 
 
 def test_an_applied_step_with_no_record_in_the_log_is_said_plainly(tmp_path, monkeypatch):
-    members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)       # no session in the harness: the step has no record
+    members, _ = export(tmp_path, monkeypatch, [step("T1:T")])       # no session in the harness: the step has no record
     assert "have NO RECORD in this log" in members["audit_log.md"].decode()
     assert "1 applied step(s) have no record in it" in members["README.txt"].decode()
     assert not (yaml.safe_load(members["effective_run.yaml"])["audit_log"]["error"]), "a missing session is not an error of the export"
@@ -130,7 +130,7 @@ def test_the_note_of_a_place_is_in_the_steps_file_and_only_at_its_place(tmp_path
     """D-0782 point 1. MUTATION N4 (`place_step_records` drops it) fails here."""
     [noted] = stamp_added([step("T1:T", reason="keep A")], "2026-12-01T09:00:00", "AB", ["T1:T"], {"T1:T": _Effect()}, "second plate, check")
     other = _written("T1:T", ["T1:T"])
-    members, _ = export(tmp_path, monkeypatch, [noted, other], in_audit=True)
+    members, _ = export(tmp_path, monkeypatch, [noted, other])
     steps = {s["id"]: s for s in yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]}
     assert steps[noted["id"]]["place_note"] == "second plate, check" and "place_note" not in steps[other["id"]]
     assert not any(n.startswith("audit_recipe/") for n in members), "D-1311: no audit recipe is written"

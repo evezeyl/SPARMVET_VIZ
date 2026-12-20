@@ -190,6 +190,7 @@ def test_a_step_that_cannot_run_is_set_aside_not_applied_and_comes_back_when_the
     assert {o.place: o.state for o in result.outcomes} == {"T1:A": mu.SET_ASIDE_STATE, "T1:AM": mu.SET_ASIDE_STATE}, "the plot reads AM, built from A"
     aside = mu.set_aside_nodes(result.nodes)
     assert len(aside) == 2 and aside[1][mu.SET_ASIDE]["metadata_version"] == "m2" and "polars_cast" in aside[1][mu.SET_ASIDE]["reason"]
+    assert "No such file" not in aside[1][mu.SET_ASIDE]["reason"], "a file error of the machine is never the reason of a step"
     assert place_nodes(result.nodes) == [], "a step set aside is never applied (the audit copy, the plots, the export)"
     assert "SET ASIDE" in mu.card_lines(aside[0])[0] and any("SET ASIDE" in line for line in mu.result_lines(result))
 

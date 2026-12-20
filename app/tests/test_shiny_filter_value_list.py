@@ -47,7 +47,7 @@ def long_app():
     schema = minimal_schema({"sample_id": "String", "grp": "String", "name": "String"},
                             entity_key="sample_id", label='long')
     schema["description"] = "One row per sample, a name that is different for every row."
-    plot = minimal_plot("long", {"x": "grp"}, [{"name": "geom_bar", "params": {}}], label="Per group")
+    plot = minimal_plot("long", {"x": "grp"}, [{"name": "plotnine_geom_bar", "params": {}}], label="Per group")
     plot["description"] = "The number of samples per group."
     recipe = minimal_recipe("long", label="Long", schemas={"long": schema}, plots={"long_plot": plot})
     recipe["info"]["description"] = "A table of 100000 different names, for a browser test."

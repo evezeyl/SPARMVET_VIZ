@@ -17,7 +17,7 @@ def _recipe(layer):
                                "input_fields": {"v": {"type": "Float64"}}, "tier1": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "G", "description": "d", "plots": {"p": {
             "ui_label": "P", "description": "d",
-            "target_dataset": "A", "mapping": {"x": "v"}, "layers": [{"name": "geom_point"}, layer]}}}},
+            "target_dataset": "A", "mapping": {"x": "v"}, "layers": [{"name": "plotnine_geom_point"}, layer]}}}},
     }
 
 
@@ -29,8 +29,8 @@ def test_the_catalogues_carry_the_kind_of_every_component():
 
 def test_a_wrong_argument_of_an_exact_and_of_a_modified_component_says_what_it_is():
     catalogs = checker_catalogs()
-    for layer, expected in [({"name": "geom_point", "params": {"colr": "red"}}, "exactly plotnine's geom_point"),
-                            ({"name": "theme_bw", "params": {"colr": "red"}}, "changes plotnine's theme_bw")]:
+    for layer, expected in [({"name": "plotnine_geom_point", "params": {"colr": "red"}}, "exactly plotnine's geom_point"),
+                            ({"name": "modif_theme_bw", "params": {"colr": "red"}}, "changes plotnine's theme_bw")]:
         problems = [p for p in check_recipe(_recipe(layer), "run", catalogs=catalogs, file_stem="r").problems
                     if p.code == "PS04" and "colr" in p.message]
         assert problems and expected in problems[0].message, problems

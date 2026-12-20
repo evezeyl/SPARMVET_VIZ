@@ -46,7 +46,7 @@ def positions(df, layers, plot_defaults=None, **render_kwargs) -> np.ndarray:
 
 
 def jitter(**params):
-    return [{"name": "geom_point", "params": {"position": "jitter", **params}}]
+    return [{"name": "plotnine_geom_point", "params": {"position": "jitter", **params}}]
 
 
 # ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@ def seeds_of(layers, audit_pin=None, default=0, recipe_default=None):
 
 
 def test_no_jitter_means_no_seed():
-    assert resolve_layer_seeds([{"name": "geom_bar"}], audit_pin=777, default=0) == ()
+    assert resolve_layer_seeds([{"name": "plotnine_geom_bar"}], audit_pin=777, default=0) == ()
 
 
 def test_audit_pin_beats_the_recipe_seed():
@@ -85,25 +85,25 @@ def test_no_seed_written_takes_the_default():
 
 def test_each_layer_has_its_own_seed_and_a_number_never_flows_to_another_layer():
     layers = [
-        {"name": "geom_jitter", "params": {"random_state": 11}},
-        {"name": "geom_bar"},
-        {"name": "geom_jitter", "params": {"random_state": 22}},
-        {"name": "geom_jitter", "params": {}},
-        {"name": "geom_point", "params": {"position": "jitter", "random_state": 33}},
-        {"name": "geom_sina"},
+        {"name": "modif_geom_jitter", "params": {"random_state": 11}},
+        {"name": "plotnine_geom_bar"},
+        {"name": "modif_geom_jitter", "params": {"random_state": 22}},
+        {"name": "modif_geom_jitter", "params": {}},
+        {"name": "plotnine_geom_point", "params": {"position": "jitter", "random_state": 33}},
+        {"name": "modif_geom_sina"},
     ]
     got = resolve_layer_seeds(layers, None, default=0)
     assert got == (
-        LayerSeed(0, "geom_jitter", 11, "recipe"),
-        LayerSeed(2, "geom_jitter", 22, "recipe"),
-        LayerSeed(3, "geom_jitter", 0, "default"),
-        LayerSeed(4, "geom_point", 33, "recipe"),
-        LayerSeed(5, "geom_sina", 0, "default"),
+        LayerSeed(0, "modif_geom_jitter", 11, "recipe"),
+        LayerSeed(2, "modif_geom_jitter", 22, "recipe"),
+        LayerSeed(3, "modif_geom_jitter", 0, "default"),
+        LayerSeed(4, "plotnine_geom_point", 33, "recipe"),
+        LayerSeed(5, "modif_geom_sina", 0, "default"),
     )
 
 
 def test_an_audit_pin_is_every_random_layers_seed():
-    layers = [{"name": "geom_jitter", "params": {"random_state": 11}}, {"name": "geom_sina"}]
+    layers = [{"name": "modif_geom_jitter", "params": {"random_state": 11}}, {"name": "modif_geom_sina"}]
     assert seeds_of(layers, audit_pin=777) == [(777, "audit"), (777, "audit")]
 
 
@@ -118,15 +118,15 @@ def test_recipe_pins_random_state_agrees_with_fixed_seed_of():
 # ---------------------------------------------------------------------------
 
 def test_audit_pin_in_the_override_still_beats_the_recipe():
-    spec = {"mapping": {"x": "g", "y": "v"}, "layers": [{"name": "geom_jitter", "params": {"random_state": 11}}]}
+    spec = {"mapping": {"x": "g", "y": "v"}, "layers": [{"name": "modif_geom_jitter", "params": {"random_state": 11}}]}
     resolved = resolve_plot_config(spec, {}, None, seed_pin={"random_state": 777})
-    assert [l["params"]["random_state"] for l in resolved["layers"] if l["name"] == "geom_jitter"] == [777]
+    assert [l["params"]["random_state"] for l in resolved["layers"] if l["name"] == "modif_geom_jitter"] == [777]
 
 
 def test_a_layer_that_writes_no_seed_is_left_to_the_factory():
-    spec = {"mapping": {"x": "g", "y": "v"}, "layers": [{"name": "geom_jitter", "params": {}}]}
+    spec = {"mapping": {"x": "g", "y": "v"}, "layers": [{"name": "modif_geom_jitter", "params": {}}]}
     resolved = resolve_plot_config(spec, {}, None)
-    jitter_layers = [l for l in resolved["layers"] if l["name"] == "geom_jitter"]
+    jitter_layers = [l for l in resolved["layers"] if l["name"] == "modif_geom_jitter"]
     assert len(jitter_layers) == 1 and "random_state" not in jitter_layers[0]["params"]
 
 
@@ -141,7 +141,9 @@ def test_audit_pin_beats_recipe_seed_in_the_picture(df):
 
 
 def test_a_layer_that_writes_no_seed_has_the_factory_seed_in_the_picture(df):
-    assert np.array_equal(positions(df, jitter()), positions(df, jitter(random_state=DEFAULT_RANDOM_STATE)))
+    # (the exact `plotnine_geom_point` with `position: jitter` is refused without a written seed, D-1603; the modified one keeps the default)
+    modified = [{"name": "modif_geom_jitter"}]
+    assert np.array_equal(positions(df, modified), positions(df, [{"name": "modif_geom_jitter", "params": {"random_state": DEFAULT_RANDOM_STATE}}]))
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +157,7 @@ def test_the_recipe_default_is_the_seed_of_a_layer_that_writes_none_and_says_so(
 
 
 def test_the_order_audit_pin_then_layer_number_then_recipe_default_then_zero():
-    layers = [{"name": "geom_jitter", "params": {"random_state": 11}}, {"name": "geom_jitter", "params": {}}]
+    layers = [{"name": "modif_geom_jitter", "params": {"random_state": 11}}, {"name": "modif_geom_jitter", "params": {}}]
     assert seeds_of(layers, recipe_default=7) == [(11, "recipe"), (7, "recipe default")]
     assert seeds_of(layers, audit_pin=777, recipe_default=7) == [(777, "audit"), (777, "audit")]
     assert seeds_of(layers) == [(11, "recipe"), (0, "default")]
@@ -163,7 +165,7 @@ def test_the_order_audit_pin_then_layer_number_then_recipe_default_then_zero():
 
 def test_the_recipe_default_gives_the_seed_in_the_picture_and_a_layer_number_still_holds(df):
     assert np.array_equal(positions(df, jitter(), plot_defaults={"random_state": 7}), positions(df, jitter(random_state=7)))
-    assert not np.array_equal(positions(df, jitter(), plot_defaults={"random_state": 7}), positions(df, jitter()))
+    assert not np.array_equal(positions(df, jitter(), plot_defaults={"random_state": 7}), positions(df, jitter(random_state=DEFAULT_RANDOM_STATE)))
     assert np.array_equal(positions(df, jitter(random_state=123), plot_defaults={"random_state": 7}), positions(df, jitter(random_state=123)))
 
 
@@ -173,9 +175,9 @@ def test_the_recipe_default_does_not_beat_an_audit_pin_in_the_picture(df):
 
 
 def test_the_recipe_default_reaches_every_random_component(df):
-    for layers in ([{"name": "geom_sina"}], [{"name": "geom_point"}, {"name": "position_jitter"}], [{"name": "geom_jitter"}]):
+    for layers in ([{"name": "modif_geom_sina"}], [{"name": "plotnine_geom_point"}, {"name": "modif_position_jitter"}], [{"name": "modif_geom_jitter"}]):
         assert np.array_equal(positions(df, layers, plot_defaults={"random_state": 7}),
-                              positions(df, [dict(l, params={"random_state": 7}) if l["name"] != "geom_point" else l for l in layers]))
+                              positions(df, [dict(l, params={"random_state": 7}) if l["name"] != "plotnine_geom_point" else l for l in layers]))
 
 
 @pytest.mark.parametrize("written", [None, "random", "abc"])
@@ -184,6 +186,21 @@ def test_a_recipe_default_of_null_or_random_is_refused_too(df, written):
     with pytest.raises(VisualizationError) as raised:
         positions(df, jitter(), plot_defaults={"random_state": written})
     assert "random_state: 0" in raised.value.tip
+
+
+@pytest.mark.parametrize("written", [-1, "-3", 2 ** 32, 2 ** 70])
+def test_a_seed_outside_the_range_of_the_generator_is_refused_plainly_by_the_render(df, written):
+    """numpy takes 0 to 2**32 - 1: the render says so in the one plain form, on a layer and in plot_defaults (no raw numpy ValueError)."""
+    from utils.errors import VisualizationError
+    for call in (lambda: positions(df, jitter(random_state=written)), lambda: positions(df, jitter(), plot_defaults={"random_state": written})):
+        with pytest.raises(VisualizationError) as raised:
+            call()
+        assert "0 to 4294967295" in str(raised.value) and "random_state: 0" in raised.value.tip
+
+
+@pytest.mark.parametrize("written", [0, 2 ** 32 - 1])
+def test_the_ends_of_the_range_draw(df, written):
+    assert positions(df, jitter(random_state=written)).shape[0] == 80
 
 
 def test_the_cascade_knows_the_key_and_does_not_call_it_unknown():
@@ -196,7 +213,7 @@ def test_the_cascade_knows_the_key_and_does_not_call_it_unknown():
 # ---------------------------------------------------------------------------
 
 def test_a_pin_of_zero_beats_the_recipe_number_and_the_recipe_default():
-    layers = [{"name": "geom_jitter", "params": {"random_state": 11}}, {"name": "geom_jitter", "params": {}}]
+    layers = [{"name": "modif_geom_jitter", "params": {"random_state": 11}}, {"name": "modif_geom_jitter", "params": {}}]
     assert seeds_of(layers, audit_pin=0, recipe_default=7) == [(0, "audit"), (0, "audit")]
     assert seeds_of(layers, audit_pin="0") == [(0, "audit"), (0, "audit")]
 
@@ -211,4 +228,4 @@ def test_a_pin_of_zero_is_applied_by_the_cascade_and_the_picture(df):
     assert not np.array_equal(pinned, positions(df, jitter(random_state=123)))
     spec = {"mapping": {"x": "g", "y": "v"}, "layers": jitter(random_state=123)}
     resolved = resolve_plot_config(spec, {}, None, seed_pin={"random_state": 0})
-    assert [l["params"]["random_state"] for l in resolved["layers"] if l["name"] == "geom_point"] == [0]
+    assert [l["params"]["random_state"] for l in resolved["layers"] if l["name"] == "plotnine_geom_point"] == [0]

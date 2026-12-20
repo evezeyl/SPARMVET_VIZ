@@ -18,7 +18,7 @@ from lineage_support import TIERS, places, run, setup, ticked
 
 from utils import key_drop
 from utils.lineage_records import (
-    BUILD_FAILS, CLASH_NO_LONGER, CONSEQUENCE_DISAGREES, FROM_PLAN, FROM_READING, KEY_NEEDED_LATER, NOTE_DECLARED_ENTITY_KEY, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NAMES_COLUMN, Start,
+    BUILD_FAILS, CLASH_NO_LONGER, CONSEQUENCE_DISAGREES, FORMULA_NOT_READ, FROM_PLAN, FROM_READING, KEY_NEEDED_LATER, NOTE_DECLARED_ENTITY_KEY, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NAMES_COLUMN, Start,
 )
 from utils.lineage_walk import LineageError, LineageIndex
 from utils.plan_book import PlanBook
@@ -36,8 +36,8 @@ def needs(x):
 
 
 def candidates(recipe, tables, walk, column_of=lambda x: x.occurrences[0].name):
-    """The oracle's plan book of the candidate recipe of every line of a drop walk that holds one column."""
-    return {x.place: O.replay(O.with_audit_drop(recipe, x.place, column_of(x)), tables).plans for x in walk.lines if len(x.occurrences) == 1}
+    """The oracle's plan book of the candidate recipe of every line of a drop walk that holds one column. A figure (`P:`) is no place for a step (D-1456): it has no candidate."""
+    return {x.place: O.replay(O.with_audit_drop(recipe, x.place, column_of(x)), tables).plans for x in walk.lines if len(x.occurrences) == 1 and not x.place.startswith("P:")}
 
 
 def drop_walk(recipe, tables, node, column, with_candidates=False, levels=TIERS):
@@ -116,10 +116,10 @@ def fixtures() -> List[Tuple[str, Any, Any]]:
 def test_L029_a_key_is_refused_where_a_join_still_reads_it_and_allowed_after_it():
     recipe, tables = F.chain()
     walk = run(recipe, tables, "T1:A", "sample_id", kind="drop")
-    assert places(walk) == ["T1:A", "T1:B", "T1:J", "T3:P1", "T3:P2"]
+    assert places(walk) == ["T1:A", "T1:B", "T1:J", "P:P1", "P:P2"]
     assert needs(line(walk, "T1:A")) == [("T1:J", 1, "base", "sample_id")]            # the join J, its table, its step number and the name it reads
     assert needs(line(walk, "T1:B")) == [("T1:J", 1, "right", "sample_id")]
-    for place in ("T1:J", "T3:P1", "T3:P2"):                                           # after the join, and in the plots' own steps: no join step reads the column as a key
+    for place in ("T1:J", "P:P1", "P:P2"):                                           # after the join, and in the plots' own steps: no join step reads the column as a key
         assert line(walk, place).refusal is None and line(walk, place).state == "tick", place
     refused = [x for x in walk.lines if x.refusal]
     assert [x.place for x in refused] == ["T1:A", "T1:B"] and all(x.state == "grey" and x.reason.code == KEY_NEEDED_LATER for x in refused)
@@ -129,13 +129,13 @@ def test_L029_a_key_is_refused_where_a_join_still_reads_it_and_allowed_after_it(
 def test_L029_the_same_lines_for_a_filter_are_all_tickable_the_refusal_is_for_a_drop_only():
     recipe, tables = F.chain()
     filt = run(recipe, tables, "T1:A", "sample_id", kind="filter")
-    assert ticked(filt) == places(filt) == ["T1:A", "T1:B", "T1:J", "T3:P1", "T3:P2"] and all(x.refusal is None and x.consequences == () for x in filt.lines)
+    assert ticked(filt) == places(filt) == ["T1:A", "T1:B", "T1:J", "P:P1", "P:P2"] and all(x.refusal is None and x.consequences == () for x in filt.lines)
 
 
 def test_a_non_key_column_is_not_refused_anywhere():
     recipe, tables = F.chain()
     walk = run(recipe, tables, "T1:A", "val", kind="drop")
-    assert ticked(walk) == places(walk) == ["T1:A", "T1:J", "T3:P1", "T3:P2"] and walk.refused == 0
+    assert ticked(walk) == places(walk) == ["T1:A", "T1:J", "P:P1", "P:P2"] and walk.refused == 0
 
 
 def test_a_refusal_carries_the_join_as_data_not_a_sentence():
@@ -149,10 +149,10 @@ def test_a_refusal_carries_the_join_as_data_not_a_sentence():
 
 def test_the_same_key_under_another_name_on_the_right_side_is_refused_by_the_walks_own_links():
     recipe, tables = other_names()
-    walk = run(recipe, tables, "T3:P", "id", kind="drop")                              # the name after the rename in tier 2 of J
+    walk = run(recipe, tables, "P:P", "id", kind="drop")                              # the name after the rename in tier 2 of J
     assert needs(line(walk, "T1:A")) == [("T1:J", 1, "base", "sample_id")]
     assert needs(line(walk, "T1:B")) == [("T1:J", 1, "right", "isolate")]               # B calls it `isolate`: followed by the join's pair, never by the name alone
-    assert line(walk, "T1:J").refusal is None and line(walk, "T2:J").refusal is None and line(walk, "T3:P").refusal is None
+    assert line(walk, "T1:J").refusal is None and line(walk, "T2:J_t2").refusal is None and line(walk, "P:P").refusal is None
     other = run(recipe, tables, "T1:B", "lab", kind="drop")                             # a column of B that no join names
     assert other.refused == 0
 
@@ -184,11 +184,11 @@ def test_a_key_dropped_after_the_last_join_that_reads_it_is_allowed():
     recipe, tables = two_joins()
     ids = run(recipe, tables, "T1:A", "sample_id", kind="drop")
     assert needs(line(ids, "T1:A")) == [("T1:J", 1, "base", "sample_id")] and needs(line(ids, "T1:B")) == [("T1:J", 1, "right", "sample_id")]
-    assert line(ids, "T1:J").refusal is None and line(ids, "T3:P").refusal is None
+    assert line(ids, "T1:J").refusal is None and line(ids, "P:P").refusal is None
     lab = run(recipe, tables, "T1:B", "lab", kind="drop")
     assert needs(line(lab, "T1:B")) == [("T1:J", 2, "base", "lab")]                     # B's `lab` goes into J with the first join and is the left key of the second
     assert needs(line(lab, "T1:C")) == [("T1:J", 2, "right", "lab")]                    # C's `lab` is the right key of the second join: one column, followed by the key pair
-    assert line(lab, "T1:J").refusal is None and line(lab, "T3:P").refusal is None
+    assert line(lab, "T1:J").refusal is None and line(lab, "P:P").refusal is None
 
 
 def test_L029_a_declared_entity_key_that_no_later_join_reads_is_not_refused_for_being_declared():
@@ -211,38 +211,39 @@ def test_a_declared_key_that_a_later_join_reads_is_refused_and_says_it_is_declar
 # ----------------------------------------------------------------------------------------------------------------------------- her example: a plot that only counts
 
 def test_her_example_a_plot_that_only_counts_drops_the_key_in_its_own_steps_and_still_draws():
-    """D-0358: "we can have aggregations by count in a plot where the key does not matter". The key `sample_id` is dropped in the plot Pc's own steps (T3:Pc): allowed, and the
+    """D-0358: "we can have aggregations by count in a plot where the key does not matter". The key `sample_id` is dropped in the named T3 Pc reads (T3:Pc_t3, the steps before the plot, D-1426): allowed, and the
     plain-Polars replay builds every table and Pc still has the column it draws."""
     recipe, tables = counting_plot()
-    walk = run(recipe, tables, "T3:Pc", "sample_id", kind="drop")
-    pc = line(walk, "T3:Pc")
+    walk = run(recipe, tables, "T3:Pc_t3", "sample_id", kind="drop")
+    pc = line(walk, "T3:Pc_t3")
     assert pc.refusal is None and pc.state == "tick" and pc.consequences == ()          # Pc draws `country`, not `sample_id`
-    replay = O.replay(O.with_audit_drop(recipe, "T3:Pc", "sample_id"), tables)
-    assert replay.failures == {} and "sample_id" not in replay.end("T3:Pc").columns and "country" in replay.end("T3:Pc").columns
-    assert replay.end("T3:P1") is not None and replay.end("T1:J").equals(O.replay(recipe, tables).end("T1:J"))     # nothing else moved
+    replay = O.replay(O.with_audit_drop(recipe, "T3:Pc_t3", "sample_id"), tables)
+    assert replay.failures == {} and "sample_id" not in replay.end("T3:Pc_t3").columns and "country" in replay.end("T3:Pc_t3").columns
+    assert replay.end("P:P1") is not None and replay.end("T1:J").equals(O.replay(recipe, tables).end("T1:J"))     # nothing else moved
 
 
 def test_the_same_plot_that_draws_the_key_is_told_it_cannot_be_drawn():
     recipe, tables = counting_plot()
     recipe = copy.deepcopy(recipe)
     recipe["analysis_groups"]["g"]["plots"]["Pc"]["mapping"] = {"x": "sample_id"}
-    walk = run(recipe, tables, "T3:Pc", "sample_id", kind="drop")
-    (c,) = line(walk, "T3:Pc").consequences
-    assert (c.code, c.place, c.source, c.get("plot"), c.get("name")) == (PLOT_USES_COLUMN, "T3:Pc", FROM_READING, "Pc", "sample_id")
-    replay = O.replay(O.with_audit_drop(recipe, "T3:Pc", "sample_id"), tables)
-    assert "sample_id" not in replay.end("T3:Pc").columns                               # the oracle agrees: the column the plot draws is gone
+    walk = run(recipe, tables, "T3:Pc_t3", "sample_id", kind="drop")
+    (c,) = line(walk, "T3:Pc_t3").consequences
+    assert (c.code, c.place, c.source, c.get("plot"), c.get("name")) == (PLOT_USES_COLUMN, "P:Pc", FROM_READING, "Pc", "sample_id")      # reported at the figure that draws the column
+    replay = O.replay(O.with_audit_drop(recipe, "T3:Pc_t3", "sample_id"), tables)
+    assert "sample_id" not in replay.end("T3:Pc_t3").columns                               # the oracle agrees: the column the plot draws is gone
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- what a drop breaks that is not a key
 
-def test_a_non_key_column_that_a_plot_draws_is_not_refused_and_the_consequence_names_the_plot():
+def test_a_non_key_column_that_a_plot_draws_is_not_refused_and_the_consequence_names_the_plot_and_the_step_that_filters_on_it():
     recipe, tables = counting_plot()
     walk = run(recipe, tables, "T1:A", "country", kind="drop")
     assert walk.refused == 0 and line(walk, "T1:A").state == "tick"
     got = {(c.code, c.get("plot")) for c in line(walk, "T1:A").consequences}
-    assert got == {(PLOT_USES_COLUMN, "Pc")}                                           # P1 draws `year`; only Pc draws `country`
+    # P1 draws `year`; only Pc draws `country`; the filter of Pc's own steps (`keep("country", ...)`) names it too: a step that names a column is read in every argument that holds names (D-0927)
+    assert got == {(PLOT_USES_COLUMN, "Pc"), (STEP_NAMES_COLUMN, None)}
     assert all(not x.consequences_checked for x in walk.lines)                          # no candidate plan: stated, never silent
-    assert line(walk, "T3:Pc").consequences[0].place == "T3:Pc"
+    assert line(walk, "P:Pc").consequences[0].place == "P:Pc"
 
 
 def test_a_non_key_column_that_a_later_step_names_is_not_refused_and_the_consequence_names_the_step():
@@ -250,21 +251,24 @@ def test_a_non_key_column_that_a_later_step_names_is_not_refused_and_the_consequ
     walk = run(recipe, tables, "T1:B", "lab", kind="drop")
     assert walk.refused == 0
     steps = [(c.code, c.step.node, c.step.step, c.step.action, c.source) for c in line(walk, "T1:B").consequences]
-    assert steps == [(STEP_NAMES_COLUMN, "T2:J", 1, "polars_rename", FROM_READING)]
-    assert [c.code for c in line(walk, "T1:J").consequences] == [STEP_NAMES_COLUMN] and line(walk, "T2:J").consequences == ()      # after the rename the column is `lab2`: nothing names it
+    assert steps == [(STEP_NAMES_COLUMN, "T2:J_t2", 1, "polars_rename", FROM_READING)]
+    assert [c.code for c in line(walk, "T1:J").consequences] == [STEP_NAMES_COLUMN] and line(walk, "T2:J_t2").consequences == ()      # after the rename the column is `lab2`: nothing names it
     replay = O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables)
-    assert ("T2:J", 1) in replay.failures                                              # the oracle: the rename of `lab` fails exactly at that step
+    assert ("T2:J_t2", 1) in replay.failures                                              # the oracle: the rename of `lab` fails exactly at that step
     assert not any(k[0] in ("T1:B", "T1:J") for k in replay.failures)
 
 
-def test_without_a_candidate_plan_a_formula_that_uses_the_column_is_not_seen_and_it_is_said():
-    """Only names are read (D-0356): a compute step that uses `lab` inside its formula is invisible to the readings. The line says `consequences_checked` False; the oracle shows
-    the build fails (the thing the walk did not see)."""
-    recipe, tables = later_steps(formula=True)
-    walk = run(recipe, tables, "T1:B", "lab", kind="drop")
-    x = line(walk, "T1:B")
-    assert x.consequences == () and x.consequences_checked is False
-    assert O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables).failures                       # it would fail: the stated limit of the readings
+def test_without_a_candidate_plan_a_step_with_a_formula_is_told_and_its_formula_is_not_read():
+    """Only names are read (D-0356, D-0444): a compute step that uses `lab` inside its formula is told as a step that holds a formula, never as one that reads `lab`, and so is one that does not use it.
+    The oracle shows that only the first fails. No plan of the candidate was given, and the line says so (`consequences_checked` False)."""
+    for other_formula, fails in ((None, True), ("pl.lit(1)", False)):
+        recipe, tables = later_steps(formula=True)
+        if other_formula:
+            recipe = copy.deepcopy(recipe)
+            recipe["joins"]["J"]["tier2"][F.t2_id("J")]["steps"] = [F.with_columns(z=other_formula)]
+        x = line(run(recipe, tables, "T1:B", "lab", kind="drop"), "T1:B")
+        assert [(c.code, c.place, c.get("how")) for c in x.consequences] == [(FORMULA_NOT_READ, "T2:J_t2", "formula")] and x.consequences_checked is False, other_formula
+        assert bool(O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables).failures) is fails, other_formula
 
 
 def test_with_the_candidate_plan_the_formula_failure_is_found_with_the_engines_sentence():
@@ -273,10 +277,10 @@ def test_with_the_candidate_plan_the_formula_failure_is_found_with_the_engines_s
     x = line(walk, "T1:B")
     assert x.consequences_checked is True
     found = [(c.code, c.place, c.source) for c in x.consequences]
-    assert (BUILD_FAILS, "T2:J", FROM_PLAN) in found                                    # the failing step is the compute step of tier 2 of J: the engine's own sentence is data
+    assert (BUILD_FAILS, "T2:J_t2", FROM_PLAN) in found                                    # the failing step is the compute step of tier 2 of J: the engine's own sentence is data
     sentence = next(c for c in x.consequences if c.code == BUILD_FAILS).get("sentence")
     assert "lab" in sentence
-    assert [c for c in x.consequences if c.code == BUILD_FAILS and c.place == "T3:P"] == []     # the plot below is not listed again: one origin, not one per table below
+    assert [c for c in x.consequences if c.code == BUILD_FAILS and c.place == "P:P"] == []     # the plot below is not listed again: one origin, not one per table below
 
 
 def test_a_reading_the_candidate_plan_does_not_confirm_is_grey_with_both_facts():
@@ -284,7 +288,7 @@ def test_a_reading_the_candidate_plan_does_not_confirm_is_grey_with_both_facts()
     with the reading and the plan both in the reason (D-0351), never a guess."""
     recipe, tables = later_steps()
     recipe = copy.deepcopy(recipe)
-    recipe["joins"]["J"]["tier2"]["steps"][0]["strict"] = False
+    recipe["joins"]["J"]["tier2"][F.t2_id("J")]["steps"][0]["strict"] = False
     walk = drop_walk(recipe, tables, "T1:B", "lab", with_candidates=True)
     x = line(walk, "T1:B")
     assert x.state == "grey" and x.reason.code == CONSEQUENCE_DISAGREES
@@ -296,7 +300,8 @@ def test_a_plot_whose_table_loses_the_column_in_the_candidate_plan_is_reported_f
     """Pc draws `country` and has no step of its own: the candidate builds, the plot's table lacks the column, so the plan says what the reading said (and agrees: nothing grey)."""
     recipe, tables = counting_plot()
     recipe = copy.deepcopy(recipe)
-    del recipe["analysis_groups"]["g"]["plots"]["Pc"]["tier3"]
+    del recipe["data_schemas"]["A"]["tier3"]                                           # Pc draws what its table holds: it reads the (empty) named T2 of A
+    recipe["analysis_groups"]["g"]["plots"]["Pc"]["from"] = F.t2_id("A")
     walk = drop_walk(recipe, tables, "T1:A", "country", with_candidates=True)
     x = line(walk, "T1:A")
     assert x.consequences_checked
@@ -306,12 +311,12 @@ def test_a_plot_whose_table_loses_the_column_in_the_candidate_plan_is_reported_f
 
 def test_a_step_of_the_plots_own_that_names_the_column_fails_in_the_candidate_plan_and_is_reported_as_a_build_failure():
     """Pc (with its own filter on `country`, a step the readings do not cover): the readings see the plot draw the column; the engine's plan of the candidate fails at the
-    plot's own step and says so with its own sentence, and that is a BUILD_FAILS at T3:Pc, from the plan."""
+    plot's own step and says so with its own sentence, and that is a BUILD_FAILS at P:Pc, from the plan."""
     recipe, tables = counting_plot()
     walk = drop_walk(recipe, tables, "T1:A", "country", with_candidates=True)
     x = line(walk, "T1:A")
     fails = [c for c in x.consequences if c.code == BUILD_FAILS]
-    assert [(c.place, c.source, c.get("node"), c.get("step")) for c in fails] == [("T3:Pc", FROM_PLAN, "T3:Pc", 1)] and (fails[0].step.node, fails[0].step.step) == ("T3:Pc", 1)
+    assert [(c.place, c.source, c.get("node"), c.get("step")) for c in fails] == [("T3:Pc_t3", FROM_PLAN, "T3:Pc_t3", 1)] and (fails[0].step.node, fails[0].step.step) == ("T3:Pc_t3", 1)
     assert "country" in fails[0].get("sentence")
     assert x.state == "tick"
 
@@ -346,7 +351,7 @@ def test_a_candidate_failure_that_the_recipe_already_has_is_not_a_consequence_of
     broken["joins"]["J"]["tier1"]["steps"][0]["on"] = "no_such_column"
     graph, plans = setup(broken, tables)
     first = LineageIndex(graph, plans).walk(Start("T1:A", "val"), levels=TIERS, kind="drop")
-    cands = {x.place: O.replay(O.with_audit_drop(broken, x.place, "val"), tables).plans for x in first.lines if len(x.occurrences) == 1}
+    cands = {x.place: O.replay(O.with_audit_drop(broken, x.place, "val"), tables).plans for x in first.lines if len(x.occurrences) == 1 and not x.place.startswith("P:")}
     walk = LineageIndex(graph, plans).walk(Start("T1:A", "val"), levels=TIERS, kind="drop", candidates=cands)
     assert [x.place for x in walk.lines if x.consequences] == []
 
@@ -363,19 +368,20 @@ def test_a_place_where_the_column_is_already_gone_is_the_gone_note_and_the_table
 
 def test_a_plan_failure_downstream_makes_the_line_grey_without_a_key_need_and_the_gate_refuses_it_as_not_followed():
     """The engine could not give the plan of J: the walk cannot say whether a later join needs the column. The line is grey with the engine's sentence and no key refusal; the gate
-    (`key_drop`) refuses the drop too, as a column the app cannot YET follow (D-0460: red and not tickable, no step is written): the line and the gate agree."""
+    (`key_drop`) refuses the drop too (D-0460: red and not tickable, no step is written), and tells that the recipe is the cause, as the export does: the line and the gate agree."""
     recipe, tables = F.chain()
     graph, plans = setup(recipe, tables)
     book = {(n, k): plans.get(n, k) for n in graph.nodes() for k in range(len(graph.node(n).steps) + 1)}
     for k in (1,):
         book[("T1:J", k)] = "the engine could not plan this join"
-    for n in ("T2:J", "T3:P1"):
+    for n in ("T2:J_t2", "P:P1"):
         book[(n, 0)] = "the engine could not plan this join"
     walk = LineageIndex(graph, PlanBook.of(book)).walk(Start("T1:A", "val"), levels=TIERS, kind="drop")
     x = line(walk, "T1:A")
     assert x.state == "grey" and x.refusal is None and x.reason.code == PLAN_FAILED and "could not plan" in x.reason.get("sentence")
     refusal = key_drop.DropGate(recipe, PlanBook.of(book)).problem("T1:A", ["val"])
-    assert refusal and refusal.startswith("The app cannot YET follow the column 'val' at T1:A") and "could not plan this join" in refusal
+    assert refusal and refusal.startswith("The recipe is at fault, not an audit step: the place T1:J cannot be built (the engine could not plan this join)."), refusal   # the engine's own failure: the recipe is the cause (FROM-EXPORT-FIX, P5)
+    assert "The drop of the column 'val' at T1:A cannot be judged because T1:J cannot be built" in refusal
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- I6: the proof against plain Polars, on every column of every fixture
@@ -397,38 +403,28 @@ def _walks() -> Iterator[Tuple[str, str, str, Any, Any, Any]]:
                 yield name, node, column, recipe, tables, drop_walk(recipe, tables, node, column)
 
 
-# the actions whose arguments the walk reads (D-0351, `step_effects.READINGS`) and a join (judged by the key rule): a failure the readings did not report is never at one of them
-READ_ACTIONS = {"polars_rename", "polars_drop", "polars_select", "polars_cast", "polars_group_by", "polars_join"}
-
-
-def _origins(recipe, failed):
-    """The (node, step) where each failing node first fails (the step that raised, not the nodes below it that inherit the failure)."""
-    first = {}
-    for (node, k), _ in sorted(failed.items(), key=lambda x: (x[0][0], x[0][1])):
-        first.setdefault(node, k)
-    return {node: k for node, k in first.items() if k > 0}          # a node that fails from its start inherits the failure of the table above it
-
-
-def _step_at(recipe, node, k):
-    """The step `k` (1-based) of a node of the recipe as written, or None (k = 0: the node's own start, inherited from above)."""
-    tier, name = node.split(":", 1)
-    if k == 0 or tier == "DS":
-        return None
-    if tier == "T3":
-        body = next(e for g in recipe["analysis_groups"].values() for pid, e in g["plots"].items() if pid == name)
-        return body.get("tier3", {}).get("steps", [])[k - 1]
-    body = (recipe.get("data_schemas") or {}).get(name) or (recipe.get("joins") or {}).get(name)
-    return body.get("tier1" if tier == "T1" else "tier2", {}).get("steps", [])[k - 1]
+def test_a_column_that_a_formula_writes_anew_is_still_the_dropped_column_at_a_later_join_and_one_written_by_its_name_is_not():
+    """`lab` is written anew in K, then a join reads it as its key. By a formula: the app does not read what it is made from, so it stays the same column (D-0353) and the key rule refuses the drop in J
+    (D-0358), also when the formula does not use it. By a step that lists its columns and does not name `lab`: the join does not need the dropped column. MUTATION: `_made_anew` takes a formula for
+    "does not read" (the first two are then not needed)."""
+    tables = {"A": F.table(lab=["x", "y"], val=["a", "b"]), "B": F.table(sample_id=F.IDS[:2], lab=["X", "Y"], other=["x", "y"])}
+    for step, needed, fails in ((F.with_columns(lab="pl.col('lab').str.to_lowercase()"), True, True), (F.with_columns(lab="pl.col('other')"), True, False),
+                                ({"action": "polars_coalesce", "exprs": ["other"], "target_column": "lab"}, False, False)):
+        recipe = F.recipe({"A": F.schema(["lab", "val"]), "B": F.schema(["sample_id", "lab", "other"])},
+                          {"J": F.join(["B"], [F.keep("sample_id", "ne", "S9")]), "K": F.join(["J", "A"], [step, F.join_step("A", on="lab")])}, {"P": F.plot("K")})
+        graph, plans = setup(recipe, tables)
+        facts = LineageIndex(graph, plans).drop_facts("T1:J", "lab")
+        assert [(n.step.node, n.side) for n in facts.needs] == ([("T1:K", "base")] if needed else []), step
+        assert bool(O.replay(O.with_audit_drop(recipe, "T1:J", "lab"), tables).failures) is fails, step
 
 
 def test_I6_a_tickable_drop_without_a_reported_consequence_builds_and_a_refusal_fails_at_its_join():
     """For every column of every fixture, with no candidate plan: a line that is tickable (not refused, not grey) and reports no consequence builds when the drop is written
-    there, EXCEPT where a later step the readings do not cover names the column (a filter on it, a formula that uses it): then the failure is at such a step and never at a
-    step the readings cover, which is the stated limit (`consequences_checked` False; the candidate plan sees it, next test). A refused line fails, at the join it names."""
-    checked = refused = built = unseen = 0
+    there, with no exception (a step that holds a formula is a reported consequence). A refused line fails, at the join it names."""
+    checked = refused = built = 0
     for name, node, column, recipe, tables, walk in _walks():
         for x in walk.lines:
-            if len(x.occurrences) != 1 or x.tier == "DS":
+            if len(x.occurrences) != 1 or x.tier in ("DS", "P"):
                 continue
             name_here = x.occurrences[0].name
             failed, after = _new_failures(recipe, tables, x.place, name_here)
@@ -437,22 +433,17 @@ def test_I6_a_tickable_drop_without_a_reported_consequence_builds_and_a_refusal_
                 need_nodes = {n.step.node for n in x.refusal.get("needs")}
                 assert any(k[0] in need_nodes for k in failed), (name, x.place, name_here, failed)
             elif x.state == "tick" and not x.consequences:
-                if not failed:
-                    built += 1
-                else:
-                    unseen += 1
-                    for origin_node, k in _origins(recipe, failed).items():
-                        step = _step_at(recipe, origin_node, k)
-                        assert step is not None and step["action"] not in READ_ACTIONS, (name, x.place, name_here, origin_node, k, step)
+                built += 1
+                assert not failed, (name, x.place, name_here, failed)
             checked += 1
-    assert checked > 150 and refused >= 8 and built > 100 and unseen >= 4, (checked, refused, built, unseen)       # the loop ran, and it met the limit it describes
+    assert checked > 150 and refused >= 8 and built > 100, (checked, refused, built)       # the loop ran
 
 
 def test_I6_a_reported_consequence_fails_or_loses_the_plots_column_exactly_there():
     seen = 0
     for name, node, column, recipe, tables, walk in _walks():
         for x in walk.lines:
-            if len(x.occurrences) != 1 or x.tier == "DS" or x.refusal is not None:
+            if len(x.occurrences) != 1 or x.tier in ("DS", "P") or x.refusal is not None:
                 continue
             name_here = x.occurrences[0].name
             failed, after = _new_failures(recipe, tables, x.place, name_here)
@@ -484,7 +475,7 @@ def test_I6_with_the_candidate_plan_every_tickable_line_builds_and_every_failure
                 first = index.walk(Start(node, column), levels=TIERS, kind="drop")
                 walk = index.walk(Start(node, column), levels=TIERS, kind="drop", candidates=candidates(recipe, tables, first))
                 for x in walk.lines:
-                    if len(x.occurrences) != 1 or x.tier == "DS":
+                    if len(x.occurrences) != 1 or x.tier in ("DS", "P"):
                         continue
                     failed, _ = _new_failures(recipe, tables, x.place, x.occurrences[0].name)
                     lines += 1
@@ -506,7 +497,7 @@ def test_L029_the_walk_and_add_step_agree_on_every_place_of_every_fixture():
     compared = 0
     for name, node, column, recipe, tables, walk in _walks():
         for x in walk.lines:
-            if len(x.occurrences) != 1 or x.tier == "DS":
+            if len(x.occurrences) != 1 or x.tier in ("DS", "P") or x.tier in ("T2", "T3"):      # a named T2 or T3: the gate of the audit copy is S6's (test below)
                 continue
             audit = start_audit(recipe, "1a2b3c4d")
             refused_with = None
@@ -516,9 +507,11 @@ def test_L029_the_walk_and_add_step_agree_on_every_place_of_every_fixture():
                 refused_with = str(error)
             # whether the gate raises is the thing compared (it may or may not), so no pytest.raises: the assert on the text is outside the except block
             gate_refuses = refused_with is not None
-            assert gate_refuses == (x.refusal is not None), (name, node, column, x.place, x.occurrences[0].name)
+            # the one rule (D-0782 b, D-0927): the gate refuses a key of a join (the walk's refusal) and a column that a later step or a plot reads (the walk's consequence of the reading)
+            walk_reads = {c.code for c in x.consequences if c.source == FROM_READING} & {PLOT_USES_COLUMN, STEP_NAMES_COLUMN}
+            assert gate_refuses == (x.refusal is not None or bool(walk_reads)), (name, node, column, x.place, x.occurrences[0].name)
             if gate_refuses:
-                assert "is read as a join key by" in refused_with, (name, x.place, refused_with)
+                assert "is read as a join key by" in refused_with or "A column that a later step or a plot reads cannot be dropped" in refused_with, (name, x.place, refused_with)
             compared += 1
     assert compared > 150
 
@@ -540,3 +533,12 @@ def test_a_key_that_a_join_reads_only_through_a_link_the_plan_contradicts_is_gre
     assert x.refusal is None and x.state == "grey" and x.reason.get("node") == "T1:J" and x.reason.get("step") == 2
     refusal = key_drop.DropGate(recipe, PlanBook(book)).problem("T1:B", ["lab"])
     assert refusal and refusal.startswith("The app cannot YET follow the column 'lab' at T1:B") and "step 2 of T1:J may read it as a join key" in refusal
+
+
+def test_L029_the_walk_and_add_step_agree_at_a_named_t3():
+    from utils.audit_copy import add_step, start_audit
+    recipe, tables = counting_plot()
+    walk = run(recipe, tables, "DS:A", "sample_id", kind="drop")
+    x = line(walk, "T3:Pc_t3")
+    assert x.refusal is None
+    add_step(start_audit(recipe, "1a2b3c4d"), "T3:Pc_t3", {"action": "polars_drop", "columns": ["sample_id"]}, "why")

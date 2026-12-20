@@ -36,30 +36,57 @@ def ticked(walk: Walk) -> List[str]:
 
 
 def independent_places(recipe: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
-    """The places of a recipe as the owner decided them (D-0346), counted from the recipe text: {place: {"last": node, "plots": set of plots below}}.
-    A table (schema or join) is always a place at its tier 1; its tier 2 is a place only when it has steps and a plot reads the table directly;
-    a plot is always a place."""
-    schemas: Set[str] = set()
+    """The places of a recipe as the owner decided them (D-0346, D-1461), counted from the recipe text: {place: {"last": node, "plots": set of plots below}}.
+    A table (schema or join) is always a place at its tier 1; a named T2 or T3 is a place only when it has steps (one without steps is the place before it); a plot is always a
+    place, `P:<plot>`. The plots below a place are those whose `from:` chain passes it (a join reads the tier 1 of each of its tables, never their named places)."""
+    schemas: Dict[str, Any] = {}
     for section in ("data_schemas", "additional_datasets_schemas"):
-        schemas |= set(recipe.get(section) or {})
+        schemas.update(recipe.get(section) or {})
     joins = dict(recipe.get("joins") or {})
     plots: Dict[str, Any] = {}
     for group in (recipe.get("analysis_groups") or {}).values():
         plots.update(group.get("plots") or {})
-    read_directly = {pid: e["target_dataset"] for pid, e in plots.items()}
+    tables = {**schemas, **joins}
+    named: Dict[str, Tuple[str, str, Any]] = {}          # id -> (node id, the node it reads, place)
+    for tid, body in tables.items():
+        for name, place in (body.get("tier2") or {}).items():
+            named[name] = (f"T2:{name}", f"T1:{tid}", place)
+        for name, place in (body.get("tier3") or {}).items():
+            named[name] = (f"T3:{name}", f"T2:{place['from']}", place)
 
-    def steps(body: Any, tier: str) -> list:
-        held = (body or {}).get(tier) or {}
-        return list(held.get("steps") or [])
+    def node_of(name: str) -> str:
+        return named[name][0] if name in named else f"T1:{name}"
 
-    bodies = {**{s: (recipe.get("data_schemas") or {}).get(s) or (recipe.get("additional_datasets_schemas") or {}).get(s) for s in schemas}, **joins}
+    def parents(node: str) -> List[str]:
+        kind, name = node.split(":", 1)
+        if kind == "T1" and name in joins:
+            return [f"T1:{i}" for i in joins[name].get("from", [])]
+        if kind in ("T2", "T3"):
+            return [named[name][1]]
+        if kind == "P":
+            return [node_of(plots[name]["from"])]
+        return []
+
+    def below(node: str) -> Set[str]:
+        found: Set[str] = set()
+        for pid in plots:
+            stack, seen = [f"P:{pid}"], set()
+            while stack:
+                current = stack.pop()
+                if current in seen:
+                    continue
+                seen.add(current)
+                stack.extend(parents(current))
+            if node in seen:
+                found.add(pid)
+        return found
+
     result: Dict[str, Dict[str, Any]] = {}
-    for table, body in bodies.items():
-        readers = {pid for pid, t in read_directly.items() if t == table}
-        through_joins = {pid for j, jb in joins.items() if table in [i["dataset_id"] for i in jb.get("ingredients", [])] for pid, t in read_directly.items() if t == j}
-        result[f"T1:{table}"] = {"last": f"T1:{table}", "plots": readers | through_joins}
-        if steps(body, "tier2") and readers:
-            result[f"T2:{table}"] = {"last": f"T2:{table}", "plots": readers}
+    for tid in tables:
+        result[f"T1:{tid}"] = {"last": f"T1:{tid}", "plots": below(f"T1:{tid}")}
+    for name, (node, _read, place) in named.items():
+        if place.get("steps"):
+            result[node] = {"last": node, "plots": below(node)}
     for pid in plots:
-        result[f"T3:{pid}"] = {"last": f"T3:{pid}", "plots": {pid}}
+        result[f"P:{pid}"] = {"last": f"P:{pid}", "plots": {pid}}
     return result

@@ -18,7 +18,7 @@ def with_meta(raw, joined=False):
     raw[META]["completion"] = {"marker": "metadata_not_in_original_data", "meaning": "no metadata for this entity"}
     if joined:
         join = raw["joins"]["AB"]
-        join["ingredients"].append({"dataset_id": META})
+        join["from"].append(META)
         join["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": META, "on": "id", "how": "left"})
     return raw
 
@@ -48,7 +48,7 @@ def test_a_recipe_with_no_metadata_is_not_judged():
 def test_a_recipe_with_no_joins_at_all_and_a_metadata_is_refused():
     raw = with_meta(copy.deepcopy(valid()))
     raw.pop("joins")
-    raw["analysis_groups"]["g"]["plots"]["p"]["target_dataset"] = "A"
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "A"
     assert len(s11(raw)) == 1
 
 
@@ -60,14 +60,14 @@ def test_the_metadata_with_no_data_table_is_s10_only_not_also_s11():
 
 def test_a_metadata_listed_but_not_joined_is_j17_and_not_s11():
     raw = with_meta(copy.deepcopy(valid()))
-    raw["joins"]["AB"]["ingredients"].append({"dataset_id": META})
+    raw["joins"]["AB"]["from"].append(META)
     assert "J17" in codes(raw) and "S11" not in codes(raw)
 
 
 def test_one_join_that_uses_the_metadata_is_enough_when_another_join_does_not():
     raw = with_meta(copy.deepcopy(valid()), joined=True)
     raw["joins"]["AB2"] = copy.deepcopy(raw["joins"]["AB"])
-    raw["joins"]["AB2"]["ingredients"] = [{"dataset_id": "A"}, {"dataset_id": "B"}]
+    raw["joins"]["AB2"]["from"] = ["A", "B"]
     raw["joins"]["AB2"]["tier1"]["steps"] = raw["joins"]["AB2"]["tier1"]["steps"][:1]
     assert "S11" not in codes(raw)
 

@@ -33,7 +33,7 @@ def _three_plot_world(tmp_path) -> World:
     """The tiny recipe with a second group: plots p (group g), q and r (group h)."""
     world = World(tmp_path)
     recipe = world.data_analysis_recipes_dir / "tiny.yaml"
-    plot = "        target_dataset: C\n        mapping: {x: group}\n        layers:\n          - name: geom_bar\n            params: {}\n"
+    plot = "        from: C\n        mapping: {x: group}\n        layers:\n          - name: plotnine_geom_bar\n            params: {}\n"
     recipe.write_text(recipe.read_text() + (
         "  h:\n    ui_label: H\n    plots:\n"
         f"      q:\n        ui_label: Q\n{plot}"

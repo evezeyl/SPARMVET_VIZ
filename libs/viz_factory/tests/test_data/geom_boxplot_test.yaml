@@ -12,11 +12,11 @@ plots:
       y: value
       fill: group
     layers:
-    - name: geom_boxplot
+    - name: plotnine_geom_boxplot
       params:
         outlier_shape: x
         outlier_size: 3
         show_legend: false
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

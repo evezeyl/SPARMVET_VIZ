@@ -59,19 +59,29 @@ def join(**keys):
 
 
 def recipe(*steps, tier2=()):
-    """The part of a recipe `extract_primary_keys` reads: one join with its tier-1 steps and its tier-2 steps."""
-    return {"joins": {"J": {"tier1": {"steps": list(steps)}, "tier2": {"steps": list(tier2)}}}}
+    """The part of a recipe `extract_primary_keys` reads: one join with its tier-1 steps and the steps of a named T2 (the old single `tier2` is refused by the check and never read, D-1280)."""
+    join = {"tier1": {"steps": list(steps)}}
+    if tier2:
+        join["tier2"] = {"t2": {"from": "J", "steps": list(tier2)}}
+    return {"joins": {"J": join}}
 
 
 def plotted(*join_steps):
-    """A whole recipe the graph can draw: two tables A and R with the six columns, the join J of them with these steps, and the plots p1 and p2 on J."""
-    names = ["sample_id", "gene", "VF_gene", "Gene_name", "year", "source"]
+    """A whole recipe the graph can draw: two tables A and R with the six columns, the join J of them with these steps, a named T2 `t2` and two named T3 `p1` and `p2` of J
+    (each holds one harmless step: a named place is written only with steps), and the plots plot_p1 and plot_p2, which read them and hold no steps (D-1426)."""
+    names = ["sample_id", "gene", "VF_gene", "Gene_name", "year", "source", "shown"]      # the plots draw `shown`, a column no test drops (a drawn column is refused, D-0782 b)
+    keep = {"action": "polars_drop_nulls"}
 
     def table():
         return {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": {c: {"type": "String"} for c in names}, "tier1": {"steps": []}}
-    entry = {"target_dataset": "J", "mapping": {"x": "year"}, "layers": [{"name": "geom_bar"}]}
-    return {"data_schemas": {"A": table(), "R": table()}, "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "R"}], "tier1": {"steps": list(join_steps)}}},
-            "analysis_groups": {"g": {"plots": {"p1": dict(entry), "p2": dict(entry)}}}}
+
+    def place(kind, from_, label):
+        return {"ui_label": label, "from": from_, "steps": [dict(keep)]}
+    entry = {"ui_label": "P", "mapping": {"x": "shown"}, "layers": [{"name": "plotnine_geom_bar"}]}
+    join_table = {"ui_label": "J", "from": ["A", "R"], "tier1": {"steps": list(join_steps)}, "tier2": {"t2": place("T2", "J", "Second")},
+                  "tier3": {"p1": place("T3", "t2", "Steps of p1"), "p2": place("T3", "t2", "Steps of p2")}}
+    return {"data_schemas": {"A": table(), "R": table()}, "joins": {"J": join_table},
+            "analysis_groups": {"g": {"ui_label": "G", "plots": {"plot_p1": {**entry, "from": "p1"}, "plot_p2": {**entry, "from": "p2"}}}}}
 
 
 def drop_step(column, plot="subtab_p1", reason="", step_id=None):
@@ -204,8 +214,25 @@ def test_the_trial_refuses_a_column_the_app_cannot_follow_with_the_real_sentence
     assert _nodes_of(world) == [] and world.trial.tried == []
     message = world.notes[-1]
     assert message.startswith("Cannot drop 'year' at ") and "it cannot YET be followed to the end by the app" in message
-    assert "it reaches a step the app cannot read (polars_unpivot)" in message and message.endswith("Nothing was tried.")
+    assert "it reaches a step the app cannot read (unpivot)" in message and message.endswith("Nothing was tried.")
     assert "T2:J" not in message and "step 1 of" not in message, "no node id and no step number in the words of the user (walk 2026-12-05, finding 7)"
+
+
+@pytest.mark.parametrize("cause, recipe_is_at_fault", [("recipe", True), ("limit", False), ("other", False)], ids=["engine_failed_on_the_recipe", "the_apps_own_reading_limit", "machine_or_bug"])
+def test_the_trial_of_a_drop_blames_the_recipe_only_when_the_engine_failed_on_the_recipe(monkeypatch, cause, recipe_is_at_fault):
+    """FROM-EXPORT-FIX R1 and R3, through the Try handler: a place that cannot be built is told as the recipe's fault in the words of the audit copy and the export (one function, `utils.recipe_fault`);
+    the app's own reading limit and a failure that is not known as the recipe's keep "cannot YET be followed" and never blame the recipe. MUTATION R1: `plain_refusal` without the fault sentence."""
+    from utils.lineage_records import DropFacts, PLAN_FAILED, Reason
+    monkeypatch.setattr(key_drop.DropGate, "facts", lambda self, place, column: DropFacts(place, column, (), (Reason(PLAN_FAILED, (("sentence", "column z not found"), ("node", "T2:u2"), ("cause", cause))),)))
+    world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c != "year"])
+    assert _nodes_of(world) == [] and world.trial.tried == []
+    message = world.notes[-1]
+    assert message.endswith("Nothing was tried.")
+    if recipe_is_at_fault:
+        assert message.startswith("The recipe is at fault, not an audit step: the place T2:u2 cannot be built (column z not found).") and "cannot YET" not in message
+        assert "The drop of the column 'year' at T3:p1 cannot be judged because T2:u2 cannot be built" in message
+    else:
+        assert "The recipe is at fault" not in message and "cannot YET be followed to the end by the app" in message
 
 
 def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatch):
@@ -222,12 +249,13 @@ def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatc
 
 
 def test_several_columns_at_once_next_to_a_key_are_all_tried_at_a_plot(monkeypatch):
-    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them. ADAPTED again (D-0782 point b): `year` is the x of the plots, so a plot reads it and it is refused with the sentence of
+    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them. ADAPTED again (D-0782 point b): `shown` is the x of the plots, so a plot reads it and it is refused with the sentence of
     that rule; the columns no plot draws are all tried."""
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "gene", "source")])
     assert _nodes_of(world) == [("sample_id", "T3:p1"), ("gene", "T3:p1"), ("source", "T3:p1")]
-    drawn = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year")])
-    assert _nodes_of(drawn) == [] and "drawn by the plot p1" in drawn.notes[-1] and drawn.notes[-1].endswith("Nothing was tried."), drawn.notes[-1]
+    with_shown = COLUMNS + ["shown"]          # `shown` is the x of the plots
+    drawn = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in with_shown if c not in ("sample_id", "shown")], columns=with_shown)
+    assert _nodes_of(drawn) == [] and "drawn by the plot P (plot_p1)" in drawn.notes[-1] and drawn.notes[-1].endswith("Nothing was tried."), drawn.notes[-1]
 
 
 def test_a_filter_on_either_column_of_a_two_name_key_carries_the_warning():
@@ -480,7 +508,7 @@ def test_a_restored_session_with_a_drop_the_rule_refuses_restores_the_rest_and_t
         assert steps_of(s.state()) == {"T3:p1": [("filter_row", "year"), ("drop_column", "source")]}
         told = s.texts("STAND-IN")
         assert len(told) == 1, s.notes
-        assert "sample_id" in told[0] and "Plot p1 (tier 3)" in told[0] and "Plot p2 (tier 3)" in told[0]
+        assert "sample_id" in told[0] and "Place p1 (tier 3)" in told[0] and "Place p2 (tier 3)" in told[0]
         assert "not needed" in told[0], "the reason the user wrote is in the message"
         assert "row filter or row exclusion" in told[0]
         assert any(t == "warning" for t, m in s.notes if "STAND-IN" in m)
@@ -590,7 +618,7 @@ def test_the_export_and_the_view_apply_the_steps_they_are_given_a_key_drop_at_a_
 # ---------------------------------------------------------------------------------------------- D-0861: the refusal shows its reason and blocks nothing else
 
 def test_a_refused_key_drop_shows_the_reason_and_the_next_step_can_still_be_tried(monkeypatch):
-    """D-0358 stands, D-0861. HOME offers a drop at the Result data (T3) of a plot and at tables (D-0878); at a plot's T3 the real rule refuses nothing, so the refusal is driven by the rule's own sentence
+    """D-0358 stands, D-0861. HOME offers a drop at the table a plot reads and at tables (D-0878); at a plot's T3 the real rule refuses nothing, so the refusal is driven by the rule's own sentence
     (`key_drop_sentence`, real) through a stand-in verdict for one column: the sentence is shown with "Nothing was tried."; the audit is not blocked: a drop of another column
     is then tried. (As built, a refusal at a T1/T2 place comes only from `audit_copy.add_step`, tested in libs/utils/tests/test_key_drop.py.)"""
     from app.tests.test_trial_panel_dependencies import _flush

@@ -31,7 +31,7 @@ from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.fresh_user_data import ONE_USER
 from utils.example_data import example_data_text
-from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
+from utils.recipe_factory import minimal_named_place, minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
 WORK = REPO / "tmpAI" / "browser_typed_values"
@@ -52,8 +52,11 @@ def typed_app():
     (WORK / "years.tsv").write_text("sample_id\tyear\n" + "".join(f"s{i}\t{y}\n" for i, y in enumerate(YEARS)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label='years')
     schema["description"] = "One row per sample."
-    plot = minimal_plot("years", {"x": "year"}, [{"name": "geom_bar", "params": {}}, {"name": "scale_x_discrete", "params": {}}], label="Samples per year",
-                        tier3=[{"action": "polars_cast", "columns": ["year"], "dtype": "String"}])   # a number used as a category is cast: the plot draws
+    # A number used as a category is cast: the plot reads a named T3 whose step casts `year` to text (D-1425, D-1426: a plot holds no steps). The named T2 before it keeps every row and the
+    # whole number, so the earlier tiers (T1 and the named T2, where these tests read the dialog) still hold `year` as a whole number.
+    schema["tier2"] = {"all_years": minimal_named_place("T2", "years", [{"action": "modif_filter", "column": "year", "op": "ge", "value": 0, "na": "remove"}], "All years")}
+    schema["tier3"] = {"year_as_text": minimal_named_place("T3", "all_years", [{"action": "polars_cast", "columns": ["year"], "dtype": "String"}], "Year as text")}
+    plot = minimal_plot("year_as_text", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}, {"name": "plotnine_scale_x_discrete", "params": {}}], label="Samples per year")
     plot["description"] = "Count of samples per year."
     recipe = minimal_recipe("years", label="Years", schemas={"years": schema}, plots={"years_plot": plot})
     recipe["info"]["description"] = "A table with an integer year, for a browser test."

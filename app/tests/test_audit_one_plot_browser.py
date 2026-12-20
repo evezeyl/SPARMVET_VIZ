@@ -19,7 +19,7 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy` (Exploration i
 - Show of a table: no figure, a note that says it is a table and names the plots built from it, no Compare switch; showing a plot again brings both back;
 - the right panel names the item shown and lists the steps written at that table or above it; for a plot the steps it is built from;
 - a step added (Try, then Add to audit pipeline) goes to the plot SHOWN (which was not the tab of Exploration), and not to the tab's plot;
-- a table shown offers a Try on a staged condition and a drop of deselected columns (D-0878: a drop is offered at T1 and T2 as well as at a plot's Result data (T3));
+- a table shown offers a Try on a staged condition and a drop of deselected columns (D-0878: a drop is offered at T1 and T2 as well as at the table a plot reads);
 - a restored session opens in Audit mode with the open plot of the tab shown.
 
 Mutation index (each seen failing): MUTATION C1 `_audit_default_plot` and the open plot ignore the shown item (the first test of Show); MUTATION C2 `_sync_open_plot` writes the tab of Exploration
@@ -34,7 +34,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set_compare, set_mode, show_place, try_staged, wait_preview_rows, wait_shiny
+from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set_compare, set_mode, show_place, show_plot, try_staged, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
@@ -45,6 +45,9 @@ NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUN
 RECIPE = "1_test_data_ST22_dummy"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
+# The place the plot `mlst_bar` reads (its `from:`): a named T2. A step for the plot is written there, never at the figure (D-1456); `place_line` words, as the audit panel writes them.
+MLST_PLACE = "T2:samples_with_era"
+MLST_WORDS = "Samples of 2023 to 2025 with their era (Early / Recent): Place, T2"
 
 
 @pytest.fixture(scope="module")
@@ -53,8 +56,8 @@ def tables(tmp_path_factory):
     from app.modules.orchestrator import DataOrchestrator
     orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("one_plot")
-    return {"amr_heatmap": orch.materialize_tier3(RECIPE, "amr_heatmap", where).collect(),
-            "mlst_bar": orch.materialize_tier3(RECIPE, "mlst_bar", where).collect(),
+    return {"amr_heatmap": orch.materialize_plot_table(RECIPE, "amr_heatmap", where).collect(),
+            "mlst_bar": orch.materialize_plot_table(RECIPE, "mlst_bar", where).collect(),
             "ResFinder": orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect(),
             "MLST": orch.materialize_tier1(RECIPE, "MLST", where / "MLST.parquet").collect()}
 
@@ -128,7 +131,7 @@ def test_audit_mode_has_no_tabs_and_exploration_gets_its_tab_back(ready: Page):
 def test_the_exploration_tab_is_kept_when_audit_mode_showed_other_plots(ready: Page):
     page = ready
     _enter_audit(page)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
+    show_plot(page, "mlst_bar")
     expect(page.locator(AREA)).to_contain_text("Plot shown: MLST Bar", timeout=30_000)
     set_mode(page, "exploration")
     expect(page.locator("[id^='subtabs_'] .nav-link.active:visible").first).to_contain_text("AMR Heatmap", timeout=15_000)
@@ -142,16 +145,16 @@ def test_show_of_another_plot_swaps_the_figure_and_compare_labels_the_plot_shown
     page = ready
     _enter_audit(page)
     expect(page.locator("#plot_group_amr_heatmap")).to_be_visible(timeout=30_000)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
+    show_plot(page, "mlst_bar")
     expect(page.locator("#plot_group_mlst_bar")).to_be_visible(timeout=30_000)
     expect(page.locator("#plot_group_amr_heatmap")).to_have_count(0, timeout=15_000)          # the plot not shown is not on the page: it is not drawn
     wait_preview_rows(page, tables["mlst_bar"].height, timeout=60_000)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Result data, T3", timeout=30_000)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)      # the figure line of the lineage (`line_text`)
     set_compare(page, True)
     expect(page.locator("[id='plot_group_mlst_bar_cmp_base']")).to_be_visible(timeout=30_000)
     expect(page.locator(AREA)).to_contain_text("Original (before your audit steps)")
     expect(page.locator(AREA)).to_contain_text("Audited (no steps yet)")
-    show_place(page, "T3:amr_heatmap", keep_chosen=False)
+    show_plot(page, "amr_heatmap")
     expect(page.locator("[id='plot_group_amr_heatmap_cmp_base']")).to_be_visible(timeout=30_000)
     expect(page.locator("#plot_group_mlst_bar_cmp_base")).to_have_count(0, timeout=15_000)
     set_compare(page, False)
@@ -170,7 +173,7 @@ def test_a_table_shown_gives_a_note_no_figure_and_no_compare(ready: Page, tables
     expect(page.locator("[id^='plot_group_']")).to_have_count(0)
     expect(page.locator("#audit_compare")).to_have_count(0, timeout=15_000)                    # absent, not greyed
     assert page.locator(f"{AREA} button").count() == 0, "the names are information, not buttons to tick"
-    show_place(page, "T3:amr_heatmap", keep_chosen=False)
+    show_plot(page, "amr_heatmap")
     expect(page.locator("#plot_group_amr_heatmap")).to_be_visible(timeout=30_000)
     expect(page.locator("#audit_compare")).to_be_attached(timeout=15_000)
 
@@ -188,7 +191,7 @@ def test_a_table_no_plot_reads_says_that_no_plot_is_built_from_it(ready: Page):
 
 @NEEDS_AUDIT
 def test_a_table_shown_offers_a_condition_try_and_a_drop_and_the_plot_shown_offers_both(ready: Page):
-    """The one button Try of the step bar: with a table shown a column drop is offered once a column is deselected (D-0878); with the plot's Result data shown it is offered too."""
+    """The one button Try of the step bar: with a table shown a column drop is offered once a column is deselected (D-0878); with the table the plot reads shown it is offered too."""
     from app.tests.browser_view import choose_kind
     page = ready
     _enter_audit(page)
@@ -198,7 +201,7 @@ def test_a_table_shown_offers_a_condition_try_and_a_drop_and_the_plot_shown_offe
     choose_kind(page, "drop")
     expect(page.locator("#step_try")).to_be_disabled(timeout=15_000)
     expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered at a table too; nothing deselected yet
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
+    show_place(page, MLST_PLACE, keep_chosen=False)      # the table the plot reads: a figure is only seen and offers no step (D-1456)
     expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered; nothing deselected yet
     page.evaluate("() => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(Object.keys(s.options)[0]); }")
     expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
@@ -208,7 +211,7 @@ def test_a_table_shown_offers_a_condition_try_and_a_drop_and_the_plot_shown_offe
 def test_a_step_is_added_at_the_plot_shown_not_at_the_tab_exploration_had(ready: Page, tables):
     page = ready
     _enter_audit(page)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
+    show_place(page, MLST_PLACE, keep_chosen=False)      # the place the plot reads: the step is written there (D-1456)
     wait_preview_rows(page, tables["mlst_bar"].height, timeout=60_000)
     year = tables["mlst_bar"]["year"].drop_nulls()
     threshold = float(year.unique().sort()[len(year.unique()) // 2])
@@ -217,13 +220,13 @@ def test_a_step_is_added_at_the_plot_shown_not_at_the_tab_exploration_had(ready:
     _stage_year_filter(page, threshold)
     try_staged(page)
     add_to_pipeline(page, "one plot: the plot shown, not the tab", expected_places=1)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at MLST Bar: Result data, T3", timeout=20_000)
-    wait_preview_rows(page, kept, timeout=60_000)                                              # the rows of the plot shown went down by the rows the filter removes
-    show_place(page, "T3:amr_heatmap", keep_chosen=False)
-    wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)                       # the plot of the tab of Exploration is untouched
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text(f"Written at {MLST_WORDS}", timeout=20_000)
+    wait_preview_rows(page, kept, timeout=60_000)                                              # the rows of the place shown went down by the rows the filter removes
+    show_plot(page, "amr_heatmap")
+    wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)                       # the plot of the tab of Exploration reads another place: untouched
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No T3 adjustments", timeout=15_000)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at MLST Bar: Result data, T3", timeout=15_000)
+    show_place(page, MLST_PLACE, keep_chosen=False)
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text(f"Written at {MLST_WORDS}", timeout=15_000)
 
 
 @NEEDS_AUDIT
@@ -237,6 +240,6 @@ def test_the_right_panel_follows_the_item_shown_for_a_plot_and_for_a_table(ready
     expect(panel).to_contain_text("ResFinder: Table, T1", timeout=15_000)                        # the heading names the table as the lineage does
     expect(panel).to_contain_text("No audit steps are written at ResFinder: Table, T1 or above it yet")
     expect(page.locator("#audit_nodes_header_ui")).to_contain_text("Collection: ResFinder")
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
+    show_plot(page, "mlst_bar")
     expect(panel).to_contain_text("MLST Bar", timeout=15_000)
     assert "ResFinder" not in panel.inner_text()

@@ -6,8 +6,8 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
-    - name: labs
+    - name: plotnine_geom_point
+    - name: plotnine_labs
       params:
         title: Test Title
         subtitle: Test Subtitle

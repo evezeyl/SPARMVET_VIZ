@@ -1,64 +1,59 @@
-"""BLUEPRINT: a join with no other table is a one-table branch of that table (BP-ONE-TABLE-BRANCH; D-1418: branching is possible at every tier).
+"""BLUEPRINT: the one-table case is a named T2, not a join (D-1450, D-1454; it replaces the one-ingredient join of BP-ONE-TABLE-BRANCH).
 
-Headless: the same call the screen makes (`ScreenModel.branch`, action `new_join`, `others=[]`). The branch is checked by the recipe check and by HOME's gate.
-The refusal of a branch from a joined table stays (D-0344); it is a question for Eve, the test only pins that it is told.
+A join reads two or more source tables (`from: [A, B]`, base first, J04). From the end of the tier 1 of a table the screen offers a join that needs another table, and a
+named T2 for the one-table case. A branch from a joined table makes no join (J04). Headless: the same calls the screen makes (`ScreenModel.branch`).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_one_table_branch.py -q
 
 # @deps
-# consumes: app/blueprint/screen_model.py, app/shared/gate.py, libs/utils/src/utils/recipe_branch.py
+# consumes: app/blueprint/screen_model.py, app/shared/gate.py, libs/utils/src/utils/recipe_branch.py, app/tests/blueprint_recipe_fixture.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
-from pathlib import Path
-
 from app.blueprint.screen_model import Done, Refused, ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
-from app.shared.gate import validate_data_analysis_recipe
+from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 from blueprint_arch.draft_session import DraftStore
 
-NO_JOINS = Path("testing/recipes/3_test_no_joins.yaml")
-DEMO = Path("testing/recipes/1_test_data_ST22_dummy.yaml")
 
-
-def _model(tmp_path, recipe=NO_JOINS):
+def _model(tmp_path):
     store = DraftStore(tmp_path / "bp")
-    session = store.import_recipe(recipe, name="R", copy_outside=True).session
+    session = store.import_recipe(write_source(tmp_path / "src", CLEAN), name="R", copy_outside=True).session
     return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
 
 
-def _tier1_of(model, holder):
-    for node in model.tree():
-        if node.kind == "tier":
-            sel = model.selection(node.key)
-            if sel.holder == holder and sel.tier == "tier1":
-                return sel
-    raise AssertionError(f"no tier 1 of a {holder} in the tree")
+def _errors(model):
+    return [f for f in model.report().findings if f.severity == "error"]
 
 
-def _gate_problems(model):
-    return validate_data_analysis_recipe(model.session.recipe_file, "run", home_gate=True, name_check=name_problem)
-
-
-def test_a_join_with_no_other_table_is_offered_and_makes_a_one_ingredient_branch(tmp_path):
+def test_a_join_with_no_other_table_is_refused_and_the_one_table_case_is_a_named_t2(tmp_path):
     m = _model(tmp_path)
-    sel = _tier1_of(m, "schema")
+    sel = m.selection("tier:schema:T:tier1")
+    before = m.raw()
+    result = m.branch(sel, "new_join", new_id="solo", others=[], label="Solo", description="one table")
+    assert isinstance(result, Refused) and "at least two tables" in result.text
+    assert m.raw() == before and not m.can_undo()                                  # nothing written, nothing to undo
+    made = m.branch(sel, "new_t2", new_id="solo", label="Solo", steps=[{"action": "polars_head", "n": 1}])
+    assert isinstance(made, Done), getattr(made, "text", made)
+    assert m.raw()["data_schemas"]["T"]["tier2"]["solo"]["from"] == "T"            # the named T2 reads its table
+    assert _errors(m) == []
+
+
+def test_a_join_of_two_tables_is_written_with_from_base_first(tmp_path):
+    m = _model(tmp_path)
+    sel = m.selection("tier:schema:T:tier1")
     assert m.branch_offers(sel)["new_join"] is None
-    assert _gate_problems(m) == []
-    result = m.branch(sel, "new_join", new_id="solo", others=[], label="Solo")
-    assert isinstance(result, Done), getattr(result, "text", result)
-    entry = m.raw()["joins"]["solo"]
-    assert [i["dataset_id"] for i in entry["ingredients"]] == [sel.ident]          # the one table, no other
-    assert "tier1" in entry
-    assert [f for f in m.report().findings if f.severity == "error"] == []        # the recipe check: no error (only the advice J03, a description)
-    assert _gate_problems(m) == []                                               # HOME's gate has no problem with the branch
-    assert isinstance(m.undo(), Done) and "solo" not in (m.raw().get("joins") or {})
+    done = m.branch(sel, "new_join", new_id="t_meta", others=["metadata_schema"], label="T meta", description="T with its metadata")
+    assert isinstance(done, Done), getattr(done, "text", done)
+    assert m.raw()["joins"]["t_meta"]["from"] == ["T", "metadata_schema"]
+    assert [f.code for f in _errors(m)] == ["J17"]          # the only thing left: the join step that brings the metadata in, which the user writes next (J17)
+    assert isinstance(m.undo(), Done) and "t_meta" not in m.raw()["joins"]
 
 
-def test_the_branch_from_a_joined_table_is_still_refused(tmp_path):
-    m = _model(tmp_path, DEMO)
-    joined = _tier1_of(m, "join")
-    result = m.branch(joined, "new_join", new_id="again")
+def test_the_branch_from_a_joined_table_makes_no_join(tmp_path):
+    m = _model(tmp_path)
+    joined = m.selection("tier:join:C:tier1")
+    result = m.branch(joined, "new_join", new_id="again", others=["T"], label="A", description="a")
     assert isinstance(result, Refused) and "not another join" in result.text
     assert "again" not in (m.raw().get("joins") or {})

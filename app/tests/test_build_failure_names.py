@@ -47,7 +47,11 @@ class World:
         for d in (self.data_dir, self.recipes, self.anchors):
             d.mkdir(parents=True, exist_ok=True)
         (self.data_dir / "T.tsv").write_text(data)
-        tier3 = f"        tier3: {{steps: {json.dumps(list(p3))}}}\n" if p3 else ""
+        # a place of tier 2 or 3 is written only with steps (F08); a named T3 reads a named T2, so steps at tier 3 give the T2 a keep-all step when it has none
+        c2 = list(c2) or ([KEEP_ALL] if p3 else [])
+        tier2 = f"    tier2:\n      C_t2: {{ui_label: C two, from: C, steps: {json.dumps(list(c2))}}}\n" if c2 else ""
+        tier3 = f"    tier3:\n      P_t3: {{ui_label: P three, from: C_t2, steps: {json.dumps(list(p3))}}}\n" if p3 else ""
+        self.plot_from = "P_t3" if p3 else "C_t2" if c2 else "C"
         (self.recipes / "tiny.yaml").write_text(f"""id: tiny
 info: {{ui_label: Tiny}}
 data_engine: python-polars
@@ -65,22 +69,21 @@ data_schemas:
     tier1: {{steps: {json.dumps(list(t1))}}}
 joins:
   C:
-    ingredients:
-      - dataset_id: T
+    ui_label: C
+    from: [T]
     tier1: {{steps: {json.dumps(list(c1))}}}
-    tier2: {{steps: {json.dumps(list(c2))}}}
-analysis_groups:
+{tier2}{tier3}analysis_groups:
   g:
     ui_label: G
     plots:
       P:
         ui_label: P
-        target_dataset: C
+        from: {self.plot_from}
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
-{tier3}""")
+""")
         list_data(self.recipes / "tiny.yaml", base=self.data_dir)      # W5: the file is listed in the example-data file
         clear_data_analysis_recipe_cache()
         self.orch = DataOrchestrator(self.recipes, example_base=self.data_dir)
@@ -92,10 +95,10 @@ analysis_groups:
         return self.orch.materialize_tier1("tiny", "C", self.anchors / "C.parquet", keys=self.keys())
 
     def tier2(self):
-        return self.orch.materialize_tier2("tiny", "C", self.anchors / "C.parquet", keys=self.keys())
+        return self.orch.materialize_tier2("tiny", "C_t2", self.anchors / "C.parquet", keys=self.keys())
 
     def tier3(self):
-        return self.orch.materialize_tier3("tiny", "P", self.anchors, keys=self.keys())
+        return self.orch.materialize_tier3("tiny", "P_t3", self.anchors, keys=self.keys())
 
     def stored(self) -> list:
         return sorted(p.name for p in self.anchors.iterdir())
@@ -113,10 +116,10 @@ def test_a_tier2_step_that_names_a_missing_column_is_named_by_table_tier_and_ste
     with pytest.raises(TransformationError) as error:
         world.tier2()
     text = str(error.value)
-    assert "tier 2 of the table 'C'" in text and "step 2 ('polars_drop')" in text and "no_such_column" in text, text
+    assert "tier 2 'C_t2'" in text and "step 2 ('polars_drop')" in text and "no_such_column" in text, text
     assert "Resolved plan" not in text and "\n" not in text, "the plan of the engine is left out and the message is one line"
-    assert "'C'" in error.value.tip
-    assert "C__T2.parquet" not in world.stored(), "a table that failed is not stored"
+    assert "'C_t2'" in error.value.tip
+    assert not any("T2" in name for name in world.stored()), "a table that failed is not stored"
 
 
 def test_a_tier1_cast_of_a_value_that_does_not_fit_is_named_by_the_source_table_and_the_step(tmp_path):
@@ -144,7 +147,7 @@ def test_a_tier3_cast_of_a_value_that_does_not_fit_is_named_by_the_plot_and_the_
     with pytest.raises(TransformationError) as error:
         world.tier3()
     text = str(error.value)
-    assert "tier 3 of the plot 'P'" in text and "step 2 ('polars_cast')" in text, text
+    assert "tier 3 'P_t3'" in text and "step 2 ('polars_cast')" in text, text
     assert not any("T3" in name for name in world.stored()), "the table of a plot whose build failed is not stored"
 
 

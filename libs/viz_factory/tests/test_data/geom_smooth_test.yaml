@@ -11,14 +11,14 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         color: black
-    - name: geom_smooth
+    - name: plotnine_geom_smooth
       params:
         method: lm
         color: red
         fill: pink
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

@@ -47,7 +47,7 @@ def _data_analysis_recipe_text(version: int) -> str:
         f"id: my_pipeline\nversion: {version}\n"
         "analysis_groups:\n  g:\n    label: G\n    plots:\n      p:\n        label: P\n"
         "        spec:\n          target_dataset: C\n          mapping: {x: a}\n"
-        "          layers:\n            - name: geom_bar\n"
+        "          layers:\n            - name: plotnine_geom_bar\n"
     )
 
 
@@ -93,7 +93,7 @@ def test_data_analysis_recipe_sha256_covers_included_files(tmp_path):
     p.write_text(
         "id: x\nanalysis_groups:\n  g:\n    label: !include 'frag.yaml'\n    plots:\n      p:\n"
         "        label: P\n        spec:\n          target_dataset: C\n          mapping: {x: a}\n"
-        "          layers:\n            - name: geom_bar\n")
+        "          layers:\n            - name: plotnine_geom_bar\n")
     h1 = SessionManager.compute_data_analysis_recipe_sha256(p)
     inc.write_text("label: H\n")
     assert SessionManager.compute_data_analysis_recipe_sha256(p) != h1
@@ -449,7 +449,7 @@ def test_stored_register_key_names(sm, tmp_path):
     raw = json.loads((sm.root / sid / "session.json").read_text())
     assert {"schema_version", "session_id", "revision", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data", "metadata_versions",
             "current_metadata_version", "audits", "current_audit", "events", "recipe_copy"} <= set(raw) and "recipe_snapshots" not in raw
-    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 10
+    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 11
 
 
 def test_stored_t3_ghost_key_names(sm, tmp_path):
@@ -457,7 +457,7 @@ def test_stored_t3_ghost_key_names(sm, tmp_path):
     path = sm.write_t3_ghost(sid, [a_step()], {})
     raw = json.loads(Path(path).read_text())
     assert {"session_id", "audit_id", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data_hash", "saved_at",
-            "schema_version", "audit_pipeline", "t3_plot_overrides"} <= set(raw)
+            "schema_version", "audit_pipeline", "plot_overrides"} <= set(raw)
     assert "tier_toggle" not in raw   # PROVISIONAL (D-0312 work): the view is not stored in a session file
     assert path.parent.name == sm.read_register(sid)["current_audit"] and path.parent.parent.name == "audits"
 

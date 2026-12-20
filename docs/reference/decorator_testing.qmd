@@ -39,6 +39,7 @@ Add a small TSV file at `libs/transformer/tests/data/<action>_test.tsv`. Write s
 ### Step B: Create a Test Data Analysis Recipe
 Create `libs/transformer/tests/data/<action>_data_analysis_recipe.yaml` in format 1. A standalone test recipe holds the schema keys at its top level. Every key is written, nothing is a default: the `source`, `null_values` (a list, `[]` is allowed), `strip`, a Polars `type` for every field, and the step.
 
+<!-- example: not a recipe -->
 ```yaml
 id: polars_new_action
 spec_version: 1
@@ -59,8 +60,6 @@ tier1:
   steps:
   - action: polars_new_action
     columns: [value]
-tier2:
-  steps: []
 ```
 
 ### Step C: Add the case to the equality test
@@ -73,6 +72,7 @@ PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests -q
 
 ## 4. Mandatory Verification
 According to **`rules_data_engine.md §2`**, a new decorator is not considered "Complete" until:
+
 1.  Its test pair exists and `test_action_recipe_pairs.py` passes.
 2.  It has a case in `test_polars_actions_equal_polars.py` (or, for an action that is not plain Polars, its own test of the behaviour it adds).
 3.  The result is looked at once via `@verify`: run the pair with `libs/transformer/tests/debug_wrangler.py` and check the table in `tmp/`.

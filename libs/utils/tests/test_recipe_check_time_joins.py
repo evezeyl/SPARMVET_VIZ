@@ -72,7 +72,7 @@ def test_an_asof_key_that_is_not_declared_is_refused():
 def test_an_asof_step_in_tier_2_of_the_join_is_refused():
     raw = asof_recipe()
     step = raw["joins"]["AB"]["tier1"]["steps"][0]
-    raw["joins"]["AB"]["tier2"] = {"steps": [dict(step)]}
+    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "from": "AB", "steps": [dict(step)]}}
     assert "ST05" in codes(raw)
 
 
@@ -95,7 +95,7 @@ def test_a_join_on_conditions_still_needs_an_ingredient_of_the_join():
 
 def test_a_join_on_conditions_in_tier_2_of_the_join_is_refused():
     raw = where_recipe()
-    raw["joins"]["AB"]["tier2"] = {"steps": [dict(raw["joins"]["AB"]["tier1"]["steps"][0])]}
+    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "from": "AB", "steps": [dict(raw["joins"]["AB"]["tier1"]["steps"][0])]}}
     assert "ST05" in codes(raw)
 
 

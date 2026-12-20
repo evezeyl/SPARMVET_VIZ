@@ -285,7 +285,7 @@ def _schema(cols):
 
 
 def _plot(target):
-    return {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "geom_bar", "params": {}}]}
+    return {"from": target, "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}
 
 
 def _recipe(joins, plots):
@@ -294,7 +294,7 @@ def _recipe(joins, plots):
 
 
 def test_a_join_lists_both_source_tables_a_table_used_twice_once_and_a_direct_plot_its_table():
-    join = lambda *names: {"ingredients": [{"dataset_id": n} for n in names], "tier1": {"steps": []}}
+    join = lambda *names: {"from": list(names), "tier1": {"steps": []}}
     graph = build_graph(_recipe({"J": join("A", "B"), "K": join("A", "B", "C")},
                                 {"pj": _plot("J"), "pa": _plot("A"), "pk": _plot("K")}))
     assert source_tables_of_plot(graph, "pj") == ["A", "B"]
@@ -305,14 +305,14 @@ def test_a_join_lists_both_source_tables_a_table_used_twice_once_and_a_direct_pl
 
 
 def test_a_table_reached_through_two_paths_is_listed_once():
-    join = lambda *names: {"ingredients": [{"dataset_id": n} for n in names], "tier1": {"steps": []}}
+    join = lambda *names: {"from": list(names), "tier1": {"steps": []}}
     graph = build_graph(_recipe({"J": join("A", "B"), "K": join("J", "A")}, {"p": _plot("K")}))
     assert source_tables_of_plot(graph, "p") == ["A", "B"]
 
 
-def test_the_list_follows_the_graph_order_not_the_order_the_ingredients_are_written_in():
+def test_the_list_follows_the_graph_order_not_the_order_of_the_from_list():
     """Graph order: the order the tables are declared in `data_schemas` (a table after those it depends on)."""
-    join = lambda *names: {"ingredients": [{"dataset_id": n} for n in names], "tier1": {"steps": []}}
+    join = lambda *names: {"from": list(names), "tier1": {"steps": []}}
     ab = build_graph(_recipe({"J": join("A", "B")}, {"p": _plot("J")}))
     ba = build_graph(_recipe({"J": join("B", "A")}, {"p": _plot("J")}))
     assert source_tables_of_plot(ab, "p") == source_tables_of_plot(ba, "p") == ["A", "B"]
@@ -337,7 +337,7 @@ def test_a_plot_with_no_target_table_makes_the_whole_graph_fail_so_no_list_is_gi
     # build_graph refuses the recipe (RecipeGraphError); the lister never sees such a plot. What the Source view should show
     # for a recipe that cannot be drawn is NOT decided: reported to the coordinator.
     bad = _recipe({}, {"p": {"mapping": {"x": "id"}, "layers": []}})
-    with pytest.raises(RecipeGraphError, match="no target_dataset"):
+    with pytest.raises(RecipeGraphError, match="no from:"):
         build_graph(bad)
 
 

@@ -427,7 +427,7 @@ def test_with_the_helper_off_at_either_level_building_runs_and_nothing_of_the_he
         got = _scenario(scenario, tmp_path, fake)
         assert got["made"].startswith(why), (scenario, got["made"])
         assert got["loaded"] == ["app.blueprint.helper_access"], (scenario, got["loaded"])      # no adapter module, no anthropic, no keyring
-        assert got["usable"] is False and got["preview_rows"] > 0 and got["home_refused"] is True
+        assert got["usable"] is False and got["preview_rows"] > 0 and got["home_refused"] is False
         assert fake.calls() == [] and not fake.log.exists(), scenario                           # the `claude` command was never started
 
 

@@ -6,7 +6,7 @@ the proof, on `1_test_data_ST22_dummy` (30 tables, 20 plots, `sample_id` declare
   no plot reads (D-0416 point 1), and says the type of the key there;
 - the named case "resequenced sample": two sample ids are removed; they are in every reached table before and in none after, in every table built from them (tier 1 and tier 2
   files the engine stores), and the table that does not hold the key is byte for byte what it was;
-- the other samples' rows are the same rows in the same order, EXCEPT in the two tables that compute across samples (`QA_aggregated_no_key` tier 2 counts per group, `QA_population_zscore` tier 2
+- the other samples' rows are the same rows in the same order, EXCEPT in the tables that compute across samples (`QA_aggregated_no_key` tier 2 counts per group, `QA_population_zscore` tier 2
   is a z-score over the population): there the numbers of the other samples change too. That is the nature of those tables, not a fault; it is said here so that the dialog can tell the user (finding of this step);
 - a value that is in no table changes no row and affects no plot; the original's stored tables are byte-identical before and after; `describe` alone builds nothing.
 
@@ -36,7 +36,7 @@ RAW_DATA = ROOT / "testing" / "data"
 AUD = "1a2b3c4d"
 NO_KEY_TABLE = "APEC_STEC_virulence_genes"
 NO_KEY_TABLES = (NO_KEY_TABLE, "AMR_phenotype_reference")   # the two look-up tables have no sample column
-COMPUTES_ACROSS_SAMPLES = {("QA_aggregated_no_key", "T2"), ("QA_population_zscore", "T2")}
+COMPUTES_ACROSS_SAMPLES = {"country_year_counts", "n50_with_zscore", "plasmid_counts"}   # the named tier 2 that count per group (QA_aggregated_no_key, PlasmidFinder_with_metadata) or compute over the population (QA_population_zscore)
 
 
 class Demo:
@@ -52,15 +52,17 @@ class Demo:
         self.anchors = root / "anchors"
         self.untouched = run_audit(self.orch, RECIPE_ID, start_audit(self.loaded.raw, AUD).recipe, self.anchors, root / "audit_none")
         self.stored = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(self.anchors.glob("*.parquet"))}
-        every = [pl.read_parquet(self.untouched.tables[p.table].t1_path)["sample_id"].unique().to_list() for p in self.option.places]
+        every = [pl.read_parquet(self.untouched.places[f"T1:{p.table}"].path)["sample_id"].unique().to_list() for p in self.option.places]
         self.victims = sorted(set.intersection(*[set(x) for x in every]))[:2]       # two ids: a list of values, not one
         self.audit = start_audit(self.loaded.raw, AUD)
         self.applied = rfa.apply(self.audit, self.option, self.victims, "resequenced: its results come later", plans=self.plans)
         self.run = run_audit(self.orch, RECIPE_ID, self.audit.recipe, self.anchors, root / "audit")
 
     def tables(self, run, table):
-        t = run.tables[table]
-        return {"T1": pl.read_parquet(t.t1_path), "T2": pl.read_parquet(t.t2_path) if t.t2_path else None}
+        """The tier 1 table of `table` and the named tier 2 places built from it: {"T1": frame, "T2": {id: frame}}; a table with no named tier 2 has an empty dict.
+        A table a copy did not rebuild is read from the original's store (`PlaceRun.path` is the file that holds it)."""
+        named = [n for n in self.graph.nodes() if n.startswith("T2:") and self.graph.node(n).table == table]
+        return {"T1": pl.read_parquet(run.places[f"T1:{table}"].path), "T2": {n[3:]: (run.place_lazy(n) if run.place_lazy(n) is not None else run.original_place_lazy(n)).collect() for n in named}}
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +71,7 @@ def demo(tmp_path_factory):
     clear_data_analysis_recipe_cache()
 
 
-def test_the_option_is_offered_and_reaches_every_table_that_holds_the_key_among_them_tables_no_plot_reads(demo):
+def test_the_option_is_offered_and_reaches_every_table_that_holds_the_key(demo):
     option, tables = demo.option, demo.graph.collections()
     assert option.offered and option.default_on is False and option.warning == rfa.WARNING
     assert [p.table for p in option.places] == [t for t in tables if t not in (*NO_KEY_TABLES, "metadata_schema")], "27 of 30 tables, in graph order (the metadata is not an audit place, D-0632)"
@@ -106,9 +108,10 @@ def test_the_resequenced_sample_is_in_every_reached_table_before_and_in_none_aft
         before, after = demo.tables(demo.untouched, place.table), demo.tables(demo.run, place.table)
         assert set(demo.victims) <= set(before["T1"]["sample_id"].to_list()), f"{place.table}: the samples are there before (a test of nothing otherwise)"
         assert not set(demo.victims) & set(after["T1"]["sample_id"].to_list()), f"{place.table} T1"
-        if after["T2"] is not None and "sample_id" in after["T2"].columns:
-            seen_t2 += 1
-            assert not set(demo.victims) & set(after["T2"]["sample_id"].to_list()), f"{place.table} T2"
+        for name, frame in after["T2"].items():
+            if "sample_id" in frame.columns:
+                seen_t2 += 1
+                assert not set(demo.victims) & set(frame["sample_id"].to_list()), f"{place.table} T2 {name}"
     assert seen_t2 >= 5, "tables with a tier 2 that keeps the sample column were checked too"
 
 
@@ -116,28 +119,29 @@ def test_nothing_else_changed_the_other_samples_rows_are_the_same_rows_in_the_sa
     for place in demo.option.places:
         before, after = demo.tables(demo.untouched, place.table), demo.tables(demo.run, place.table)
         assert after["T1"].equals(before["T1"].filter(~pl.col("sample_id").is_in(demo.victims))), f"{place.table} T1"
-        if after["T2"] is None or (place.table, "T2") in COMPUTES_ACROSS_SAMPLES:
-            continue
-        if "sample_id" in before["T2"].columns:
-            assert after["T2"].equals(before["T2"].filter(~pl.col("sample_id").is_in(demo.victims))), f"{place.table} T2"
-        else:
-            assert after["T2"].equals(before["T2"]), f"{place.table} T2"
+        for name, frame in after["T2"].items():
+            if name in COMPUTES_ACROSS_SAMPLES:
+                continue
+            if "sample_id" in before["T2"][name].columns:
+                assert frame.equals(before["T2"][name].filter(~pl.col("sample_id").is_in(demo.victims))), f"{place.table} T2 {name}"
+            else:
+                assert frame.equals(before["T2"][name]), f"{place.table} T2 {name}"
 
 
 def test_the_two_tables_that_compute_across_samples_change_for_the_others_too_and_that_is_known(demo):
-    z_before, z_after = demo.tables(demo.untouched, "QA_population_zscore")["T2"], demo.tables(demo.run, "QA_population_zscore")["T2"]
+    z_before, z_after = demo.tables(demo.untouched, "QA_population_zscore")["T2"]["n50_with_zscore"], demo.tables(demo.run, "QA_population_zscore")["T2"]["n50_with_zscore"]
     assert not z_after.equals(z_before.filter(~pl.col("sample_id").is_in(demo.victims))), "a z-score over the population moves when one sample leaves it"
-    a_before, a_after = demo.tables(demo.untouched, "QA_aggregated_no_key")["T2"], demo.tables(demo.run, "QA_aggregated_no_key")["T2"]
+    a_before, a_after = demo.tables(demo.untouched, "QA_aggregated_no_key")["T2"]["country_year_counts"], demo.tables(demo.run, "QA_aggregated_no_key")["T2"]["country_year_counts"]
     assert not a_after.equals(a_before), "a count per group loses the sample"
-    assert COMPUTES_ACROSS_SAMPLES == {(t, "T2") for t in ("QA_aggregated_no_key", "QA_population_zscore")}
+    assert {demo.graph.node(f"T2:{n}").table for n in COMPUTES_ACROSS_SAMPLES} == {"QA_aggregated_no_key", "QA_population_zscore", "PlasmidFinder_with_metadata"}
 
 
 def test_the_table_that_does_not_hold_the_key_is_what_it_was_and_the_originals_stored_tables_are_byte_identical(demo):
     assert demo.tables(demo.run, NO_KEY_TABLE)["T1"].equals(demo.tables(demo.untouched, NO_KEY_TABLE)["T1"])
-    assert demo.run.tables[NO_KEY_TABLE].t1 == "original", "it is not even rebuilt"
+    assert demo.run.places[f"T1:{NO_KEY_TABLE}"].source == "original", "it is not even rebuilt"
     now = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(demo.anchors.glob("*.parquet"))}
     assert {n: h for n, h in now.items() if n in demo.stored} == demo.stored, "every table stored before is byte-identical"
-    assert all("__T3_" in n for n in set(now) - set(demo.stored)), "the only new files are the original's table of a plot with its own tier 3 step (the amr_heatmap, D-0623)"
+    assert all("__T3_" in n for n in set(now) - set(demo.stored)), "the only new files are the original's named tier 3 tables, built to be read as the untouched run (D-1470)"
 
 
 def test_the_steps_are_one_per_reached_table_at_tier_1_in_the_audit_list_and_the_originals_lists_are_untouched(demo):
@@ -177,19 +181,13 @@ QUALITY_PLACES_TO_UNTICK = ["QC_Reads_Anchor", "Quast_with_metadata", "FastP", "
 
 
 def _entity_rows_per_plot(demo, audit_recipe, out_dir):
-    """Run the audit copy with the app's own run, then read each plot's own table the way the app reads it and count the rows of the entity (any text column equal to it)."""
-    from utils.table_keys import loaded_from_resolved
+    """Run the audit copy with the app's own run, then read each plot's own table the way the app reads it (the copy's table, or the original's when no step reaches it) and count the rows of
+    the entity (any text column equal to it)."""
     run = run_audit(demo.orch, RECIPE_ID, audit_recipe, demo.anchors, out_dir)
-    loaded = loaded_from_resolved(load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml"), audit_recipe, demo.plans)
-    keys = demo.orch.compute_data_analysis_recipe_keys(RECIPE_ID, loaded=loaded)
-    original_keys = demo.orch.compute_data_analysis_recipe_keys(RECIPE_ID, loaded=load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml"))
     counts = {}
     for plot_id in demo.graph.plots():
-        target = demo.graph.plot_target(plot_id)
-        same_t1 = keys.tier1_key_of(target) == original_keys.tier1_key_of(target)
-        t2_same = keys.tier2_key_of(target) == original_keys.tier2_key_of(target)
-        frame = demo.orch.materialize_tier3(RECIPE_ID, plot_id, demo.anchors if same_t1 else out_dir, keys=keys, loaded=loaded,
-                                            tier2_path=None if t2_same else out_dir / f"{target}__T2.parquet").collect()
+        lazy = run.plot_table(plot_id)
+        frame = (lazy if lazy is not None else demo.orch.materialize_plot_table(RECIPE_ID, plot_id, demo.anchors)).collect()
         counts[plot_id] = sum(int(frame.select(pl.col(c).cast(pl.String).eq(ENTITY).sum()).item() or 0) for c in frame.columns if frame.schema[c] in (pl.String, pl.Categorical))
     return run, counts
 
@@ -223,8 +221,9 @@ def test_after_the_removal_the_entity_is_left_in_the_metadata_only_and_in_no_tab
     says so, `METADATA_LEFT_ALONE`); any other table that still holds it would be a table the walk did not reach, and the test fails naming it."""
     still = []
     for table in demo.graph.collections():
-        for tier, frame in demo.tables(demo.run, table).items():
-            if frame is not None and "sample_id" in frame.columns and set(demo.victims) & set(frame["sample_id"].to_list()):
+        held = demo.tables(demo.run, table)
+        for tier, frame in [("T1", held["T1"]), *((f"T2:{name}", f) for name, f in held["T2"].items())]:
+            if "sample_id" in frame.columns and set(demo.victims) & set(frame["sample_id"].to_list()):
                 still.append((table, tier))
     print("MEASURED the entity still appears in", still)
     assert {t for t, _ in still} == {"metadata_schema"}, still

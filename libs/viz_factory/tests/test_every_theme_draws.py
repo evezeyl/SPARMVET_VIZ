@@ -9,6 +9,7 @@ The list of themes is read from the registry, never written here, so a theme add
 `theme_get`, `theme_set` and `theme_update` of plotnine are not registered on purpose (D-0245): they read or change plotnine's
 global default theme and draw nothing; the last test pins that reading of plotnine.
 """
+from utils.component_names import is_family, plotnine_name_of
 import inspect
 
 import matplotlib
@@ -24,7 +25,7 @@ from viz_factory.viz_factory import VizFactory
 
 DF = pl.DataFrame({"x": [1.0, 2.0, 3.0, 4.0], "y": [3.0, 1.0, 2.0, 5.0], "g": ["a", "b", "c", "a"]})
 
-REGISTERED_THEMES = sorted(n for n in COMPONENT_SCHEMAS if n.startswith("theme_"))
+REGISTERED_THEMES = sorted(n for n in COMPONENT_SCHEMAS if is_family(n, "theme"))
 
 # Themes that cannot be drawn today, with the exact reason. An entry here is a gap that is reported, not hidden: when the
 # theme draws, the strict xfail turns into a failure that asks for this entry to be removed.
@@ -32,8 +33,8 @@ EXPECTED_FAILURES: dict = {}
 
 
 def draw(theme_name, params=None):
-    spec = {"target_dataset": "d", "mapping": {"x": "x", "y": "y", "color": "g"},
-            "layers": [{"name": "geom_point"}, {"name": theme_name, "params": params or {}}]}
+    spec = {"from": "d", "mapping": {"x": "x", "y": "y", "color": "g"},
+            "layers": [{"name": "plotnine_geom_point"}, {"name": theme_name, "params": params or {}}]}
     plot = VizFactory().render(DF, {"plots": {"p": spec}}, "p")
     return plot, plot.draw()
 
@@ -58,16 +59,16 @@ def test_the_complete_themes_differ_from_each_other_in_the_picture(tmp_path):
         path = tmp_path / f"{name}.png"
         plot.save(path, width=3, height=2, dpi=50, verbose=False)
         return path.read_bytes()
-    assert bytes_of("theme_bw") != bytes_of("theme_dark")
-    assert bytes_of("theme_bw") != bytes_of("theme_void")
+    assert bytes_of("modif_theme_bw") != bytes_of("modif_theme_dark")
+    assert bytes_of("modif_theme_bw") != bytes_of("modif_theme_void")
 
 
 def test_the_plotnine_themes_that_are_not_registered_are_only_the_spelling_and_the_three_global_functions():
     plotnine_names = {n for n in dir(plotnine) if n.startswith("theme")}
-    registered_as_plotnine = {n for n in REGISTERED_THEMES}
+    registered_as_plotnine = {plotnine_name_of(n) for n in REGISTERED_THEMES}
     missing = sorted(plotnine_names - registered_as_plotnine - {"themes"})
-    # `theme` is wrapped by theme_custom and theme_legend_position; theme_grey is the other spelling of the registered theme_gray
-    assert missing == ["theme", "theme_get", "theme_grey", "theme_set", "theme_update"]
+    # `theme` is registered as plotnine_theme and theme_grey (the other spelling of theme_gray) as plotnine_theme_grey (D-0212, D-0213)
+    assert missing == ["theme_get", "theme_set", "theme_update"]
 
 
 def test_theme_get_set_and_update_read_or_change_the_global_default_and_draw_no_theme():

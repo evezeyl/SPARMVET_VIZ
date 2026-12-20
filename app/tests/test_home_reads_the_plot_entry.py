@@ -6,14 +6,15 @@ tab read `ui_label`. A reader that still looked for `spec` or `label` would find
 has a test that fails when it goes back.
 
 # @deps
-# consumes: app/handlers/home_theater.py (group_tab_label, plot_tab_label, plot_list_label, _collect_all_group_plot_ids), app/handlers/audit_stack.py (plot_target_dataset), app/modules/session_manager.py (extract_primary_keys)
+# consumes: app/handlers/home_theater.py (group_tab_label, plot_tab_label, plot_list_label, _collect_all_group_plot_ids), utils.recipe_tiers (plot_table_of), app/modules/session_manager.py (extract_primary_keys)
 # @end_deps
 """
 from pathlib import Path
 
 import pytest
 
-from app.handlers.audit_stack import plot_target_dataset
+from app.tests.from_s5_recipes import raw as from_raw
+from utils.recipe_tiers import plot_table_of, plot_entry
 from app.handlers.home_theater import _collect_all_group_plot_ids, group_tab_label, plot_list_label, plot_tab_label
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.session_manager import extract_primary_keys
@@ -52,23 +53,23 @@ def test_the_plot_slots_of_home_carry_the_entry_with_its_content():
     assert len(slots) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
     for p_id, entry in slots.items():
         assert entry is not None, f"{p_id}: the plot entry must be handed over, not a missing `spec`"
-        assert "spec" not in entry and entry.get("ui_label") and entry.get("target_dataset") and entry.get("layers")
+        assert "spec" not in entry and entry.get("ui_label") and entry.get("from") and "target_dataset" not in entry and entry.get("layers")
 
 
-def test_the_audit_panel_reads_the_target_dataset_from_the_entry():
-    raw = load_data_analysis_recipe(DEMO).config.raw_config
-    assert plot_target_dataset(raw, "qc_reads_horizontal_barplot") == "QC_Reads_Anchor"
-    assert plot_target_dataset(raw, "no_such_plot") is None
-    assert plot_target_dataset({"analysis_groups": {"g": {"plots": {"p": {"ui_label": "P"}}}}}, "p") is None
-    assert plot_target_dataset({"analysis_groups": {"g": {"plots": {"p": {"spec": {"target_dataset": "T"}}}}}}, "p") is None, \
-        "a plot written the old way (a `spec` key) is not read"
+def test_the_audit_panel_reads_the_table_of_a_plot_from_its_from():
+    raw = from_raw()
+    assert plot_table_of(raw, plot_entry(raw, "p_t")) == "T"
+    assert plot_table_of(raw, plot_entry(raw, "p_3")) == "T", "a plot that reads a named T3 reads the table that named T3 is written in"
+    assert plot_table_of(raw, plot_entry(raw, "p_j")) == "J"
+    assert plot_table_of(raw, {"ui_label": "P"}) is None
+    assert plot_table_of(raw, {"target_dataset": "T"}) is None, "a plot written the old way (`target_dataset`) is not read"
 
 
 def test_the_join_keys_come_from_the_tier_steps_of_the_joins_and_only_from_join_steps():
     raw = {"joins": {
         "J": {"tier1": {"steps": [{"action": action_names.JOIN, "right_ingredient": "M", "on": ["sample_id"], "how": "left"},
                                    {"action": "polars_unpivot", "on": ["n50", "length"]}]},
-              "tier2": {"steps": [{"action": action_names.JOIN, "left_on": "gene", "right_on": ["gene_id"]}]}},
+              "tier2": {"by_gene": {"ui_label": "By gene", "from": "J", "steps": [{"action": action_names.JOIN, "left_on": "gene", "right_on": ["gene_id"]}]}}},
         "K": {"tier1": {"steps": []}},
     }}
     assert extract_primary_keys(raw) == ["gene", "gene_id", "sample_id"], "an unpivot's `on` names columns, not keys"

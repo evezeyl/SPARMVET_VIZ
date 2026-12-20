@@ -219,14 +219,14 @@ def test_every_reader_reads_the_kept_copy_and_the_users_file_is_unchanged(demo_u
                                            keys=plain.compute_data_analysis_recipe_keys(DEMO, loaded=d["loaded"])).collect()
         assert not home_t1.equals(plain_t1)
         assert not home_t1.filter(pl.col("sample_id") == victim).equals(plain_t1.filter(pl.col("sample_id") == victim))
-        home_plot = orch.materialize_tier3(DEMO, "amr_heatmap", root / "home", keys=keys).collect()
+        home_plot = orch.materialize_plot_table(DEMO, "amr_heatmap", root / "home", keys=keys).collect()
         # the opening builds and stores the tables from the same file
         run_opening(orch, DEMO, d["loaded"].raw, keys, root / "opening", draw=lambda *a: None)
         assert pl.read_parquet(tier1_path_for(root / "opening", DEMO, "ResFinder")).equals(home_t1)
-        assert orch.materialize_tier3(DEMO, "amr_heatmap", root / "opening", keys=keys).collect().equals(home_plot)
+        assert orch.materialize_plot_table(DEMO, "amr_heatmap", root / "opening", keys=keys).collect().equals(home_plot)
         # the audit run (the tables of an audit copy with no step: the original's tables)
         base = run_audit(orch, DEMO, start_audit(d["loaded"].raw, "1a2b3c4d").recipe, root / "audit_original", root / "audit_tables")
-        assert pl.read_parquet(base.tables["ResFinder"].t1_path).equals(home_t1)
+        assert pl.read_parquet(base.places["T1:ResFinder"].path).equals(home_t1)
     d["home_t1"] = home_t1
 
 
@@ -247,7 +247,7 @@ def test_the_trial_reads_the_kept_copy(demo_upload):
                                 started_from="subtab_amr_heatmap")
         result = trial.try_step(DEMO, [], [tried], plans)
         assert not result.error, result.error
-        t1 = trial.trial_table("ResFinder", "T1")
+        t1 = trial.trial_place("T1:ResFinder")
         assert t1 is not None
         expected = home_t1.filter((pl.col("sample_id") != other) | pl.col("sample_id").is_null())
         assert t1.collect().sort(t1.collect().columns).equals(expected.sort(expected.columns))      # the trial is the copy's table minus the tried sample
@@ -504,7 +504,8 @@ def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_re
     run = yaml.safe_load(read("/effective_run.yaml"))
     rec = run["data_files"]["T"]
     assert rec["original_name"] == "my upload v2.tsv" and rec["sha256"] == copy.sha256 and rec["read_from"] == "app_copy_of_upload"
-    assert rec["date"] and rec["path"] == str(copy.path)
+    assert rec["date"] and rec["path"] == f"data/{copy.path.name}", "D-1460: the path in the record is the place in the session folder, never a machine path"
+    assert str(tmp_path) not in rec["path"]
     readme = read("/README.txt")
     assert f"T: the uploaded file 'my upload v2.tsv', kept by the app on {rec['date']}, sha256 {copy.sha256}; read from the session's copy" in readme
     report = read("/report.qmd")
@@ -516,7 +517,8 @@ def test_data_file_records_name_a_file_read_at_its_usual_place_and_a_file_that_i
     from app.handlers.export_handlers import data_file_lines, data_file_records
     here = _file(tmp_path, "T.tsv", "a\n1\n")
     records = data_file_records(SimpleNamespace(get_source_files=None), "r", {"T": str(here), "G": str(tmp_path / "gone.tsv")})
-    assert records["T"] == {"original_name": "T.tsv", "date": records["T"]["date"], "sha256": _sha(b"a\n1\n"), "read_from": "usual_place", "path": str(here)}
+    assert records["T"] == {"original_name": "T.tsv", "date": records["T"]["date"], "sha256": _sha(b"a\n1\n"), "read_from": "usual_place", "path": "T.tsv"}
+    assert str(tmp_path) not in str(records), "D-1460: no machine path in the record: the file name only"
     assert records["G"]["sha256"] is None and records["G"]["date"] is None
     lines = data_file_lines(records)
     assert lines[0].startswith("G: 'gone.tsv', last modified unknown (the file is not there), sha256 not readable") and lines[1].startswith("T: 'T.tsv', last modified ")

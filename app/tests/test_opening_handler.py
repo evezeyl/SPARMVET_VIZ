@@ -41,7 +41,7 @@ from app.modules.data_analysis_recipe_validator import rejected_recipe_text
 from app.shared.engines import PlotEngines
 from app.modules.opening_build import opening_signature
 from app.src.bootloader import Bootloader
-from app.tests.test_tier3_reader import KEEP_FROM_2, Tier3World
+from app.tests.plot_table_world import KEEP_FROM_2, Tier3World
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -144,7 +144,7 @@ def test_the_first_opening_builds_draws_and_shows_a_progress_line_that_moves_and
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     opening = Opening(world, monkeypatch)
     written = stores_during(opening.run)
-    assert written == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
+    assert written == ["tiny@C.parquet", "tiny@C__T2_c_t2.parquet", "tiny@C__T3_p_steps_t3.parquet"]
     assert opening.drawn == ["p_steps", "p_plain"]
     assert opening.current()["status"] == "ready" and opening.notes == [("message", handlers.loaded_text("tiny"))], "the toast 'plots are ready' comes AFTER the opening, once"
     (bar,) = FakeProgress.instances
@@ -184,7 +184,7 @@ def test_a_changed_data_file_builds_and_draws_again(tmp_path, monkeypatch):
     world.write_data("sample_id\tgroup\tscore\ns1\tA\t1\ns2\tA\t2\ns3\tB\t3\ns4\tB\t4\ns5\tB\t5\ns6\tB\t6\n")
     clear_data_analysis_recipe_cache()
     written = stores_during(opening.run)
-    assert written == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"] and opening.drawn == ["p_steps", "p_plain"]
+    assert written == ["tiny@C.parquet", "tiny@C__T2_c_t2.parquet", "tiny@C__T3_p_steps_t3.parquet"] and opening.drawn == ["p_steps", "p_plain"]
 
 
 def test_nothing_happens_in_another_workspace_for_a_recipe_home_cannot_open_or_when_the_keys_cannot_be_read(tmp_path, monkeypatch):

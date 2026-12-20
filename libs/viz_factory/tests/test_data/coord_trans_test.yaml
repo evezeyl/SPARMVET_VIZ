@@ -11,12 +11,12 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: coord_trans
+    - name: plotnine_coord_trans
       params:
         y: sqrt
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

@@ -33,6 +33,7 @@ from pathlib import Path
 import polars as pl
 from shiny import reactive, render, ui
 
+from app.modules.plot_error_figure import readable_error
 from app.modules.gallery_examples import example_sample
 from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES, GalleryListing,
                                          external_links_new_tab, matching_examples, read_listing)
@@ -225,7 +226,7 @@ def define_server(input, output, session, *,
                 return example_sample(example_dir)
             except Exception as e:
                 # Fallback to an empty DF with error message for debugging
-                return pl.DataFrame({"Error": [f"Could not load data: {e}"]})
+                return pl.DataFrame({"Error": [f"Could not load data: {readable_error(e)}"]})
         return None
 
     @output

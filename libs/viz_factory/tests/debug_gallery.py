@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:debug_gallery
-# consumes: libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet), libs/viz_factory/src/viz_factory/viz_factory.py, libs/transformer/src/transformer/data_wrangler.py (runs the tier3 steps of a plot), libs/utils/src/utils/recipe_tiers.py (tier3_steps)
+# consumes: libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet), libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_tiers.py (plot_from)
 # consumed_by: testing/recipes/*/README.md
 # doc: .claude/rules/rules_agent_role_bioscientist.md#7
 # @end_deps
@@ -13,7 +13,7 @@ Pipeline:
   2. Run this script to render all plots from a data analysis recipe's analysis_groups.
 
 Data lookup (in order):
-  1. tmp/EVE_contracted_{target_dataset}.parquet  — contracted assembly output
+  1. tmp/EVE_contracted_{place the plot reads}.parquet  — contracted assembly output (a table, a joined table, a named T2 or a named T3)
   2. tmp/EVE_assembly_{target_dataset}.parquet    — pre-contract intermediate
   TSV fallbacks are not used for rendering; they exist only for human audit.
 
@@ -34,8 +34,7 @@ try:
     from viz_factory.viz_factory import VizFactory
     from utils.config_loader import ConfigManager
     from utils.engines import plot_engine_slot
-    from utils.recipe_tiers import tier3_steps
-    from transformer.data_wrangler import DataWrangler
+    from utils.recipe_tiers import plot_from
 except ImportError as e:
     print(f"❌ ERROR: Core imports failed. Check .venv install. {e}")
     sys.exit(1)
@@ -116,10 +115,10 @@ def main():
         for plot_id, plot_entry in plots.items():
             total += 1
             # The plot entry holds its content directly (no `spec:` key, rules_data_analysis_recipe_structure.md section 8).
-            target_dataset = plot_entry.get("target_dataset")
+            target_dataset = plot_from(plot_entry)
 
             if not target_dataset:
-                print(f"  └── ⚠️  {plot_id}: no target_dataset in plot entry, skipping.")
+                print(f"  └── ⚠️  {plot_id}: no from: in plot entry, skipping.")
                 failed += 1
                 continue
 
@@ -134,10 +133,7 @@ def main():
 
             print(f"  └── 🖌️  Rendering {plot_id}...")
             try:
-                steps = tier3_steps(config, plot_id)
-                if steps:
-                    print(f"      └── tier3: {len(steps)} step(s) of the plot applied")
-                    lf = DataWrangler().run(lf, steps)
+                # a plot holds no steps (D-1426): the table of the place it reads is all it draws
                 # Build a synthetic data analysis recipe fragment the VizFactory expects
                 synthetic = {
                     "plots": {plot_id: plot_entry},

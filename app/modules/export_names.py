@@ -14,7 +14,7 @@ Pure: no Shiny. Consumed by: app/handlers/export_handlers.py, app/tests/test_exp
 from __future__ import annotations
 
 # @deps
-# provides: function:plot_member_names, function:plot_table_member, function:plot_table_error_member, function:plot_picture_member, function:plot_picture_error_member, function:bundle_label, function:folder_names, function:plot_file, function:figure_id, function:render_name, constant:LABEL_LIMIT
+# provides: function:plot_member_names, function:place_member_names, constant:PLACE_FILE_SUFFIXES, function:place_file_name, function:plot_picture_member, function:plot_picture_error_member, function:bundle_label, function:folder_names, function:plot_file, function:figure_id, function:render_name, constant:LABEL_LIMIT
 # consumes: libs/utils/src/utils/portable_names.py (file_stem, unique_name, nfc, ascii_token)
 # consumed_by: app/handlers/export_handlers.py, app/modules/name_budget.py, app/tests/test_export_names.py
 # doc: .claude/knowledge/decision_ledger.md (D-1279, D-1283, D-1286)
@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable
 
-from utils import portable_names
+from utils import portable_names, recipe_tiers
 
 LABEL_LIMIT = 40       # characters of the bundle label kept in a name (as before)
 
@@ -50,19 +50,6 @@ def plot_file(plot_id: str) -> str:
 
 PLOT_PICTURE_FORMATS = ("png", "svg", "pdf")    # the formats of the panel (`export_plot_format`); the longest extension counts
 ERROR_FILE_SUFFIX = "_ERROR.txt"
-TABLE_OF_PLOT_PREFIX = "T3_data_"
-
-
-def plot_table_member(plot_id: str) -> str:
-    """The file name of the table a plot is drawn from, in the folder of its table: `T3_data_<plot>.tsv`."""
-    return f"{TABLE_OF_PLOT_PREFIX}{plot_file(plot_id)}.tsv"
-
-
-def plot_table_error_member(plot_id: str) -> str:
-    """The file name that replaces the table file of a plot when it could not be written: `T3_data_<plot>_ERROR.txt`."""
-    return f"{TABLE_OF_PLOT_PREFIX}{plot_file(plot_id)}{ERROR_FILE_SUFFIX}"
-
-
 def plot_picture_member(plot_id: str, extension: str) -> str:
     """The file name of the picture of a plot, in the `plots/` folder of its table: `<plot>.<extension>`."""
     return f"{plot_file(plot_id)}.{extension}"
@@ -73,9 +60,33 @@ def plot_picture_error_member(plot_id: str) -> str:
     return f"{plot_file(plot_id)}{ERROR_FILE_SUFFIX}"
 
 
+# The forms of a place file (D-1516, answer 265): `<place>.tsv`, `<place>_audited.tsv`, `<place>_ERROR.txt`, `<place>_audited_ERROR.txt`, with no `_data`.
+PLACE_FILE_SUFFIXES = (".tsv", "_audited.tsv", "_ERROR.txt", "_audited_ERROR.txt")
+PLACE_KINDS = recipe_tiers.PLACE_KINDS      # T1, T2, T3 and PS (the node "steps for this plot": file `PS_<id>.tsv`, D-1612); the one list
+
+
+def place_file_name(kind: str, table: str, place_id: str | None = None, *, audited: bool = False, error: bool = False) -> str:
+    """The file name of a place in the folder of its table (D-1516): `T1.tsv` for the table, `T2_<id>.tsv` or `T3_<id>.tsv` for a named place, then `_audited` for the table with the
+    audit steps and `_ERROR.txt` in place of `.tsv` when it could not be written. `table` is unused in the name (the folder carries it) and is kept so that a caller names the place in full."""
+    if kind not in PLACE_KINDS:
+        raise ValueError(f"unknown place kind: {kind!r}")
+    if kind == "T1":
+        stem = "T1"
+    else:
+        if not place_id:
+            raise ValueError(f"a {kind} place file needs the id of the place")
+        stem = f"{kind}_{portable_names.nfc(str(place_id))}"
+    return stem + ("_audited" if audited else "") + (ERROR_FILE_SUFFIX if error else ".tsv")
+
+
+def place_member_names(kind: str, place_id: str) -> list[str]:
+    """Every file name (one path component, below the folder of a table) that an export writes from the id of a named place: `T2_<id>` or `T3_<id>` in the four forms of `PLACE_FILE_SUFFIXES`."""
+    return [f"{kind}_{portable_names.nfc(str(place_id))}{suffix}" for suffix in PLACE_FILE_SUFFIXES]
+
+
 def plot_member_names(plot_id: str) -> list[str]:
     """Every file name (one path component, below the folder of a table) that an export writes from a plot id, for every picture format: the longest is what the length rule must count."""
-    names = [plot_table_member(plot_id), plot_table_error_member(plot_id), plot_picture_error_member(plot_id)]
+    names = [plot_picture_error_member(plot_id)]
     names.extend(plot_picture_member(plot_id, extension) for extension in PLOT_PICTURE_FORMATS)
     return names
 

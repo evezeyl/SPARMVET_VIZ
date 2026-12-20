@@ -7,5 +7,5 @@ plots:
     mapping:
       sample: y
     layers:
-    - name: geom_qq
+    - name: plotnine_geom_qq
       params: {}
