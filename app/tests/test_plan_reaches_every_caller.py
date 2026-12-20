@@ -255,7 +255,8 @@ def exported(world, monkeypatch, column: str, plans_forgotten: bool = False) -> 
 def test_caller_6_the_export_composes_the_plan_for_the_check_of_the_copy_before_the_bundle_is_written(world, monkeypatch):
     members = exported(world, monkeypatch, "note")
     assert "EXPORT_NOT_CREATED.txt" not in members and "README.txt" in members, "with the plan the valid drop of `note` is exported"
-    assert "T1_audited.tsv" in "".join(members) or any(n.endswith("_audited.tsv") for n in members), "and the audited file is in the bundle"
+    # `note` is dropped at T1:A and flows on into the join J: the audited tables are exactly those of A and of J (found by running the export, not by guessing)
+    assert sorted(n for n in members if "audited" in n) == ["A/T1_audited.tsv", "J/T1_audited.tsv"], "and exactly the audited files of the two tables are in the bundle"
     key = exported(world, monkeypatch, "sample_id")
     assert list(key) == ["EXPORT_NOT_CREATED.txt"] and "read as a join key" in key["EXPORT_NOT_CREATED.txt"].decode(), "a join key is refused, whatever the plan"
     blind = exported(world, monkeypatch, "note", plans_forgotten=True)
