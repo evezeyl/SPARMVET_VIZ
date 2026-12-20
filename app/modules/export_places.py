@@ -1,3 +1,4 @@
+# engine: python-polars (the tables of the places as LazyFrames, written as tab-separated text)
 """The places an export writes as table files, and the one reader of their tables (slice S6 of the `from:` change; D-1503 to D-1507, D-1516, answer 265).
 
 A recipe is a graph of places (`T1:<table>`, `T2:<id>`, `T3:<id>`) and plots that read them. The export writes, in the folder of each table:
