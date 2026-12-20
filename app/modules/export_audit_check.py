@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, Optional, Tuple
 
-from app.modules.audit_run import AuditRunError
+from app.modules.audit_run import AuditRunError, steps_judged_through
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.audit_copy import AuditCopyError, all_audit_steps
 from utils.recipe_graph import RecipeGraph
@@ -71,17 +71,11 @@ def failure_of(error: BaseException, audit_recipe: dict, graph: RecipeGraph, plo
     return StepFailure(step_id, place, str(error), words, reason, own_plots or plots, getattr(error, "found_after", None))
 
 
-def steps_judged_through(audit_recipe: dict, graph: RecipeGraph, place: Optional[str]) -> List[str]:
-    """The ids of the audit steps written AT `place` or BELOW it: they are judged on the table of `place`, so a fault of the recipe there stops them from being judged."""
-    if not place or not graph.has_node(place):
-        return []
-    return [s.step_id for s in all_audit_steps(audit_recipe) if s.place == place or (graph.has_node(s.place) and place in graph.lineage_back(s.place))]
-
-
 def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callable[[], object]]], explain: Callable[[BaseException, Optional[str], Optional[str]], BaseException],
-                audit_recipe: dict, graph: RecipeGraph, plot_ids: List[str]) -> List[StepFailure]:
+                audit_recipe: dict, graph: RecipeGraph, plot_ids: List[str], builds: Optional[Callable[[str], bool]] = None) -> List[StepFailure]:
     """Run every read `(label, node, plot, read)`; a failing one of the steps is explained by `explain(error, node, plot)` (it names the audit step that causes it) and collected, once per
-    step; a failure that is not a step's is raised. The place of an unnamed failure is the place read (a plot: the place its `from:` names)."""
+    step; a failure that is not a step's is raised. The place of an unnamed failure is the place read (a plot: the place its `from:` names); when `builds(place)` (does the ORIGINAL's table of
+    the place build) is given, the place named is the faulty one: the highest place of the lineage that does not build."""
     failures: List[StepFailure] = []
     seen = set()
     for _label, node, plot, read in reads:
@@ -97,6 +91,10 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
                 # a fault of the recipe, caused by no audit step: told as the recipe's, and it stops the export only when an audit step is written at the place or below it
                 # (that step cannot be judged); elsewhere the export goes on and the place has its `_ERROR.txt`, as without audit steps (FROM-EXPORT-FIX, third round)
                 item.recipe_fault = True
+                if builds is not None and place and graph.has_node(place):
+                    faulty = [n for n in [*graph.lineage_back(place), place] if graph.has_node(n) and graph.node(n).kind in ("T1", "T2", "T3", "PS") and not builds(n)]
+                    if faulty:
+                        place = item.place = min(faulty, key=lambda n: len(graph.lineage_back(n)))
                 item.blocks = steps_judged_through(audit_recipe, graph, place)
                 if not item.blocks:
                     continue
@@ -134,7 +132,7 @@ def blocked_audit_notice(failures: List[StepFailure]) -> str:
     if faults:
         lines += ["The recipe is at fault at or above a place where an audit step is written, so that step cannot be judged and nothing was exported. The audit steps are not the cause.", ""]
         for number, item in enumerate(faults, start=1):
-            lines.append(f"Fault of the recipe {number}: found when the place {item.place or 'not known'} was built (the fault is at this place or above it)")
+            lines.append(f"Fault of the recipe {number}: the place {item.place or 'not known'} cannot be built")
             lines.append(f"  The audit steps that cannot be judged because of it: {', '.join(item.blocks) if item.blocks else 'none'}")
             lines.append(f"  The engine says: {item.message}")
             lines.append("")

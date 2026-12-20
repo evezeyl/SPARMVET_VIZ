@@ -1167,12 +1167,22 @@ def define_export_server(input, output, session, *,
         if not _failing and _audit_graph is not None:
             # every audited place the export writes and every audited plot table is read once; a failure of a step is named (step, reason, place, plots) by the audit run's own way of finding
             # the step, a failure of the machine or an unknown one is raised, never told as a fault of a step (`export_audit_check`)
+            def _original_builds(_n: str) -> bool:
+                """True when the ORIGINAL's table of the place builds (the fault of the recipe is then not at this place): names the faulty place of a fault found while the audit is checked."""
+                if not _graph0.has_node(_n):
+                    return True
+                try:
+                    _reader.place(_audit_graph, _n, audited=False).collect()
+                    return True
+                except Exception:      # noqa: BLE001 - any failure of the original's own build says the recipe is at fault there
+                    return False
+
             _reads = [(f"place {_n}", _n, None, (lambda _n=_n: _reader.place(_audit_graph, _n, audited=True).collect())) for _n in sorted(_ep.audited_nodes(_audit_graph))]
             _reads += [(f"plot {_p}", None, _p, (lambda _p=_p: _read_plot_table(_p).collect_schema())) for _p, _s in all_plots if _p in audited_plots]
             _failing = check_reads(
                 _reads,
                 lambda _error, _node, _plot: explain_failure(orchestrator, data_analysis_recipe_id, _audit_recipe, bootloader.get_app_folder("tables"), _audit_dir, _error, node=_node, plot=_plot),
-                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots])
+                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots], builds=_original_builds)
         if _failing:
             with reactive.isolate():
                 _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_f.place or 'a place'}" for _f in _failing)

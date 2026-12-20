@@ -69,6 +69,7 @@ def test_an_audit_step_at_another_place_does_not_stop_the_export_of_a_faulty_pla
 @pytest.mark.parametrize("place, kw", [("T2:u2", {}), ("T3:v3", {"t3_below": True})], ids=["step_at_the_faulty_place", "step_below_the_faulty_place"])
 def test_an_audit_step_at_or_below_the_faulty_place_cannot_be_judged_and_the_notice_says_the_recipe_is_at_fault(tmp_path, monkeypatch, place, kw):
     archive = exported(tmp_path, monkeypatch, [step(place, reason="keep the higher scores")], **kw)
+    place = "T2:u2"       # the faulty place is named, also when the step is below it
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "recipe is at fault" in text and place in text
@@ -85,3 +86,109 @@ def test_the_notice_of_a_recipe_fault_and_of_a_step_fault_are_told_apart():
     assert "remove the step" not in only_fault and "Audit step 1" not in only_fault
     both = blocked_audit_notice([cause, fault])
     assert "remove the step named above" in both and "Fault of the recipe 1" in both
+
+
+# ------------------------------------------------------------------------------------------------------------------ the other kinds of place (the coordinator's cases)
+T1_STEPS = "    tier1: {steps: []}\n"
+U_BLOCK = """  U:
+    source: {type: local_tsv}
+    null_values: []
+    strip: false
+    completion: {marker: U_not_in_original_data, meaning: no result for this entity}
+    input_fields:
+      sample_id: {original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}
+      group: {original_name: group, type: String, ui_label: Group}
+    tier1: {steps: [""" + BAD + """]}
+"""
+
+
+def faulty_world(root, where):
+    """The staged world with one fault of the recipe: `t1` (the table T, read by the join C), `join` (the join C), `unread_t1` (a new table U that nothing reads)."""
+    world = world_of(root, False)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    if where == "t1":
+        text = text.replace(T1_STEPS, f"    tier1: {{steps: [{BAD}]}}\n", 1)
+    elif where == "join":
+        first = text.index(T1_STEPS) + len(T1_STEPS)
+        text = text[:first] + text[first:].replace(T1_STEPS, f"    tier1: {{steps: [{BAD}]}}\n", 1)
+    elif where == "unread_t1":
+        text = text.replace("joins:\n", U_BLOCK + "joins:\n", 1)
+        (world.data_dir / "U.tsv").write_text("sample_id\tgroup\nu1\ta\nu2\tb\n")
+        data = world.data_analysis_recipes_dir / "tiny.data.yaml"
+        data.write_text(data.read_text() + "  U: {path: ../data/U.tsv}\n")
+    recipe.write_text(text)
+    clear_data_analysis_recipe_cache()
+    return world
+
+
+def exported_faulty(root, monkeypatch, where, nodes):
+    world = faulty_world(root, where)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    return zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+
+
+# (id, where the fault is, the audit step [place, for_plot], the export is refused, the faulty place the notice names)
+KINDS = [
+    ("t1_read_by_a_join__step_at_the_t1", "t1", ("T1:T", None), True, "T1:T"),
+    ("t1_read_by_a_join__step_below", "t1", ("T2:c_t2", None), True, "T1:T"),
+    ("t1_read_by_a_join__one_plot_step_below", "t1", ("T2:c_t2", "p_plain"), True, "T1:T"),
+    ("join__step_at_the_t1_above", "join", ("T1:T", None), False, None),
+    ("join__step_at_the_join", "join", ("T1:C", None), True, "T1:C"),
+    ("join__step_below", "join", ("T2:c_t2", None), True, "T1:C"),
+    ("join__one_plot_step_below", "join", ("T2:c_t2", "p_plain"), True, "T1:C"),
+    ("unread_t1__step_at_another_table", "unread_t1", ("T1:T", None), False, None),
+    ("unread_t1__one_plot_step_beside", "unread_t1", ("T2:c_t2", "p_plain"), False, None),
+]
+
+
+@pytest.mark.parametrize("name, where, at, refused, named", KINDS, ids=[k[0] for k in KINDS])
+def test_the_fault_of_each_kind_of_place_is_exported_or_refused_by_the_rule(tmp_path, monkeypatch, name, where, at, refused, named):
+    archive = exported_faulty(tmp_path, monkeypatch, where, [step(at[0], op="ne", value=4, reason="a working step", for_plot=at[1])])
+    names = archive.namelist()
+    if refused:
+        assert names == ["EXPORT_NOT_CREATED.txt"], names
+        text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+        assert "recipe is at fault" in text and f"the place {named} cannot be built" in text, text
+        assert "cannot be judged because of it: audit_" in text and "BLUEPRINT" in text and "remove the step named above" not in text
+    else:
+        assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
+        assert any(n.endswith("_ERROR.txt") for n in names), "the failed place has its ERROR file"
+
+
+def test_without_audit_steps_a_faulty_unread_table_gives_the_same_bundle_kind(tmp_path, monkeypatch):
+    archive = exported_faulty(tmp_path, monkeypatch, "unread_t1", [])
+    assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in archive.namelist())
+    assert any(n.endswith("_ERROR.txt") and "U" in n for n in archive.namelist())
+
+
+def test_the_notice_names_the_faulty_place_above_the_step_not_only_the_place_that_was_read(tmp_path, monkeypatch):
+    """The step is at T3 below the unread-by-plot T2 `u2` that is faulty: the notice names `T2:u2`, the place that does not build, not `T3:v3` that was read."""
+    archive = exported(tmp_path, monkeypatch, [step("T3:v3", reason="keep the higher scores")], t3_below=True)
+    text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+    assert "the place T2:u2 cannot be built" in text, text
+    assert "T3:v3 cannot be built" not in text
+
+
+# ------------------------------------------------------------------------------------------------------------------ HOME agrees with the export (the real audit run)
+def home_audit(tmp_path):
+    from app.modules.audit_view import PlaceAudit
+    world = world_with_faulty_u2(tmp_path)
+    return PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+
+
+def test_home_applies_a_step_elsewhere_and_shows_the_audited_table_though_a_place_no_plot_reads_is_faulty(tmp_path):
+    """MUTATION H1 (`run(..., tolerate=False)`, `ensure_original` raising): the whole audit of HOME failed with the engine's words of `u2`, while the export was made."""
+    home = home_audit(tmp_path)
+    nodes = [step("T1:T", op="ne", value=4, reason="a working step")]
+    assert home.place_lazy("tiny", "T1:C", nodes).collect().height > 0
+    assert home.plot_lazy("tiny", "p_plain", nodes).collect().height > 0
+    assert home.affected_plots("tiny", nodes) is not None
+
+
+def test_home_refuses_a_step_written_at_the_faulty_place_as_the_export_does(tmp_path):
+    from app.modules.audit_view import AUDIT_ERRORS
+    home = home_audit(tmp_path)
+    with pytest.raises(Exception) as caught:
+        home.place_lazy("tiny", "T2:u2", [step("T2:u2", reason="keep the higher scores")]).collect()
+    assert "u2" in str(caught.value) and "not_a_column" in str(caught.value)
