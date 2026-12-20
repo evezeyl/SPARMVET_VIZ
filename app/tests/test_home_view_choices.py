@@ -436,3 +436,56 @@ def test_a_choice_the_picked_table_does_not_offer_shows_its_t1_and_raises_nothin
     with reactive.isolate():
         shown = home.outputs["home_data_preview"]().data
     assert shown.height > 0
+
+
+def _state_of(home: Home) -> tuple:
+    """(the radio's checked value, the rows of the preview, the label of the preview) after one more draw; the preview must not be an error row."""
+    text = _strip(home)
+    found = re.findall(r'<input[^>]*name="data_view"[^>]*>', text)
+    checked = [re.search(r'value="([^"]*)"', f).group(1) for f in found if " checked" in f]
+    with reactive.isolate():
+        shown = home.outputs["home_data_preview"]().data
+        title = html(home.outputs["home_data_preview_title"]())
+    assert "is not a place" not in str(shown.to_dicts()), shown
+    return checked, shown, title
+
+
+def test_a_choice_that_is_not_offered_now_is_read_as_the_choice_the_radio_shows_through_every_change(world, monkeypatch):
+    """A sequence: pick a table with a T2, pick one without, end the pick, open another plot, change the recipe. After each step the radio shows ONE choice, the rows are that
+    table and there is never an error row (the choice in force is one function: `exploration_view`). MUTATION: `exploration_view` returns the view as it is: the steps after the
+    pick end show an Error row (reproduces 'The choice T2:j_t2 is not a place')."""
+    home = Home(world, monkeypatch, view=T2_VIEW, subtab="subtab_p_table", inputs={})
+    # 1. a table with a named T2 is picked while the plot on T is open: the T2 of J is offered
+    home.inputs["tables_pick"] = "J"
+    with reactive.isolate():
+        home.effects["_track_table_pick"]()
+    checked, shown, _ = _state_of(home)
+    assert checked == [T2_VIEW] and shown.height > 0
+    # 2. a table without a T2 is picked: the carried T2 is not offered, the radio shows T1 and the rows are that table
+    home.inputs["tables_pick"] = "M"
+    with reactive.isolate():
+        home.effects["_track_table_pick"]()
+    checked, shown, _ = _state_of(home)
+    assert checked == ["T1"] and shown.height > 0
+    # 3. the pick ends (a click on a tab): the open plot is p_table, on T, which has no T2; the carried choice is T2:j_t2, which that plot does not offer
+    home.inputs.pop("tables_pick")
+    with reactive.isolate():
+        home.effects["_clear_pick_on_tab"]()
+    checked, shown, _ = _state_of(home)
+    assert len(checked) == 1 and checked != [T2_VIEW] and shown.height > 0, checked
+    one_choice = checked
+    # 4. another plot, on the T2: it offers the T2 again, and the radio shows a choice it offers
+    home.set(subtab="subtab_p_join")
+    checked, shown, _ = _state_of(home)
+    assert len(checked) == 1 and shown.height > 0
+    # 5. the recipe changes: p_join now reads J, not its T2: the carried T2 is no longer offered at all
+    home.set(view=T2_VIEW)
+    text = (world.data_analysis_recipes_dir / "tiny.yaml").read_text()
+    head, tail = text.split("p_join:", 1)
+    (world.data_analysis_recipes_dir / "tiny.yaml").write_text(head + "p_join:" + tail.replace("from: j_t2", "from: J", 1))
+    clear_data_analysis_recipe_cache()
+    from utils.table_keys import load_data_analysis_recipe
+    home.cfg = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml").config
+    checked, shown, _ = _state_of(home)
+    assert len(checked) == 1 and checked != [T2_VIEW] and shown.height > 0, checked
+    assert one_choice
