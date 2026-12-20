@@ -822,8 +822,11 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 
 **284.1 A column as the exponent in a recipe formula (`2 ** -dCt`; D-0064).** Your answer (Eve, 2026-12-20): a. Allow a column, or minus a column, as exponent. When the exponent column holds whole numbers the check says so in one line and tells the user to cast it to decimal numbers first. The limits on written-out numbers stay.
 **284.2 `.clinerules` (the rules file Cline reads) is out of date:** Your answer (Eve, 2026-12-20): a. Bring it up to date (worktree place, the memory-limited test runner, the worktree libraries, the handoff file place, and that Cline is used again).
-**284.3 BLUEPRINT and comma files (`.csv`):** Your answer (Eve, 2026-12-20): a. BLUEPRINT accepts only tab-delimited text, like HOME; the text says so and the refusal says to save it as tab-separated text. Her words: the extension does not really matter for her; what counts is that the file is tab-delimited. READING, flagged: the test should then be the content (the separator), not only the name; HOME refuses a `.csv` by its name today, so the coordinator checks how both judge it and tells her if the rule differs.
-**284.4 Three documentation page choices (risks page, data_lifecycle_theater page, a paragraph on the lead developer):** Your answer: ______
+**284.3 BLUEPRINT and comma files (`.csv`):** Your answer (Eve, 2026-12-20, changed): a, by the extension. BLUEPRINT accepts only tab-separated files and judges them by the file extension, like HOME (`.tsv`); a missing or wrong extension is easy for the user to correct. The text says so and the refusal says to save the file as tab-separated text (.tsv). (Her first remark, that the content counts, is withdrawn: "just use the extension, it will be easier".)
+**284.4 Three documentation page choices:**
+- 284.4.1 `docs/UML/risks_and_technical_debt.md` (old list of risks, names files that no longer exist). Your answer (Eve, 2026-12-20): b. Keep it and rewrite it in dev, AFTER the other tasks are done (we are still fixing). The public documentation is linked to the old app (the release), so it stays as the release has it; the dev documentation must always reflect what the app does.
+- 284.4.2 `data_lifecycle_theater.qmd` (marked history and draft, still in the chapter list): Your answer: ______
+- 284.4.3 A paragraph in "development_rules" that calls the lead developer a novice: Your answer: ______
 **284.5 Other exact components that draw random numbers; a seed written once for the plot:** Your answer: ______
 **284.6 The recipe readme, five choices (tmpAI/reports/recipe_readme_for_eve.md):** Your answer: ______
 **284.7 Dropping a column when a formula reads it:** Your answer: ______
