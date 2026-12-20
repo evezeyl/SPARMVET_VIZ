@@ -8,6 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_migrate_from_keywo
 """
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -216,7 +217,8 @@ def test_a_shipped_recipe_migrated_on_a_copy_is_read_and_checked_by_the_app(tmp_
     mapping = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]
     key = cli.mapping_key(ROOT / (name + ".yaml"), ROOT)
     copy = folder / (source.name + ".yaml")
-    assert "target_dataset" in copy.read_text(encoding="utf-8") or "tier2:" in copy.read_text(encoding="utf-8")   # it is the old form, not today's text
+    # it is the old form, not today's text: no file of the copy (the recipe or an included file) has the key `from:` at the start of a line
+    assert all(re.search(r"^[ \t]*(- +)?from:", p.read_text(encoding="utf-8"), re.M) is None for p in folder.rglob("*.yaml")), name
     out = migrate_recipe(copy, mapping.get(key), old_component_names())
     assert out.refused is None
     for path, text in out.files.items():
