@@ -171,7 +171,7 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 | T2 | The named T2 on the path of the open plot (equal to T1 when the path has none) |
 | T3 | The table the open plot is drawn from: the place its `from:` names; it equals T1 or the named T2 when the plot reads that place (the choice then says "the table the plot shows") |
 
-Plots never show T1 (D-0001).
+Plots never show T1 (D-0179).
 
 **Exploration filters** (D-0014 as refined, D-0175, D-0177, D-0178, D-0311, D-0327, D-0505, D-0506, D-0772; built). A filter is built on the table viewed and changes only that table. It is never applied to a plot, a stored table or the export, and never saved. Several filters can be applied together, and each can be removed.
 
@@ -261,7 +261,7 @@ The model, in six sentences (D-0662, D-0675, D-0553):
 
 **The grey node "As received" is not a place** (D-0842; the name is D-1282, 2026-12-12: the file as the pipeline delivered it, read-only; built under the older name "source file", **Built differs**, task LINEAGE-NAMING-SPACING-1). It can be shown read-only; the screen says so.
 
-**A table no plot reads is a place** (D-0451, D-0627, D-0675; built), at its tier 1 and, when it has tier-2 steps, at its tier 2 (D-1365: tier 2 runs on any table, a table at the end of a chain is a result). It can be chosen and shown; its card says no figure changes, and its audited file is in an export made in Audit mode.
+**A table no plot reads is a place** (D-0627, D-0675; built), at its tier 1 and, when it has tier-2 steps, at its tier 2 (D-1365: tier 2 runs on any table, a table at the end of a chain is a result). It can be chosen and shown; its card says no figure changes, and its audited file is in an export made in Audit mode.
 
 **Recipe change** (built; task AUDIT-STEPS-SURVIVE-RECIPE-CHANGE; D-0814). A change of template sets the steps aside for their own template, with a notice; they come back when the user returns to it. A step is never applied to a table of the same name in another template.
 
@@ -308,7 +308,7 @@ Built: the walk and its notes exist as data (`libs/utils/src/utils/lineage_walk.
 **Decided, not built:**
 
 - The names "As received" and "App start (T1)" are decided (D-1282); still to build with them (D-1171): more vertical spacing between branches, and "shown" and `*` both under the table with `*` visible beside "shown" (D-1171).
-- After the demo: a lineage place for plots that is not selectable yet (D-0853); better selecting and showing on the map (D-0855, D-0868); a way to show several chosen places (D-0804); a review of the colour meaning (D-0862); a study of following a full join (D-0887, D-0897).
+- After the demo: a lineage place for plots that is not selectable yet (D-0853); better selecting and showing on the map (D-0855, D-0868); a way to show several chosen places (D-0804); a review of the colour meaning (D-0862); a study of following a full join (D-0897).
 
 How the lineage is computed (the walk, the readings of a step, renames) belongs to the data engine document.
 
