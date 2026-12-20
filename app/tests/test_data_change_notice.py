@@ -87,5 +87,58 @@ def test_home_tells_the_notice_when_the_orchestrator_reports_a_change():
     builds = len(re.findall(r"orchestrator\.materialize_(?:tier1|tier2|tier3|plot_table)\(", source))
     assert builds == 6 and source.count("on_inputs_changed=_tell_inputs_changed") == builds
     assert "def _audit_readers" in source and source.index("def _audit_readers") < source.rindex("on_inputs_changed=_tell_inputs_changed"), "the readers of the item shown tell the change too"
-    assert "notice_after_data_change(view_dbh, new_dbh)" in source and "view_dbh = _data_analysis_recipe_keys().data_batch_hash" in source
+    assert "data_change_notice_for(cur.get(\"data_files\"), new_data_files, view_dbh, new_dbh)" in source and "view_dbh = _data_analysis_recipe_keys().data_batch_hash" in source
     assert "inputs_changed_during_build_notice(change.text)" in source and "after_flush_then_flush(session, show)" in source
+
+
+# -- walk W6: a hash that differs is not always a file that changed -----------------------------------------------------------------------------------------------------
+def _files(**tables):
+    return {t: {"path": p, "sha256": h} for t, (p, h) in tables.items()}
+
+
+SESSION = _files(amr=("user/session_1/amr.tsv", "aaa"), meta=("user/session_1/meta.tsv", "bbb"))
+
+
+def test_no_file_read_now_says_no_file_changed():
+    """After "Delete session" the view reads no file until the example-data question is answered: the old sentence "A source data file changed ... rebuilt from the new files" was untrue."""
+    from app.modules.data_change_notice import NO_DATA, data_change, data_change_notice_for
+    assert data_change(SESSION, {}) == NO_DATA
+    assert data_change_notice_for(SESSION, {}, "old", "") is None
+
+
+def test_other_files_with_the_same_content_change_nothing_and_say_nothing():
+    """The session's copy and the recipe's own file hold the same bytes: no result changes, so no notice (the case that must stay silent)."""
+    from app.modules.data_change_notice import SAME, data_change, data_change_notice_for
+    template = _files(amr=("testing/data/amr.tsv", "aaa"), meta=("testing/data/meta.tsv", "bbb"))
+    assert data_change(SESSION, template) == SAME
+    assert data_change_notice_for(SESSION, template, "old", "new") is None
+
+
+def test_other_files_with_other_content_are_told_in_true_words():
+    from app.modules.data_change_notice import OTHER_DATA, data_change, data_change_notice_for
+    template = _files(amr=("testing/data/amr.tsv", "zzz"), meta=("testing/data/meta.tsv", "bbb"))
+    assert data_change(SESSION, template) == OTHER_DATA
+    words = data_change_notice_for(SESSION, template, "old", "new")
+    assert "other data files" in words and "amr" in words and "1 of its 2 table" in words and "Suggestion:" in words
+    assert "A source data file of this project changed" not in words, "no file of this project changed: the view reads other files"
+
+
+def test_the_same_file_with_other_content_keeps_the_old_notice_that_protects_the_result():
+    """A file edited in place under the view: exactly the case the notice was made for (it is not silenced)."""
+    from app.modules.data_change_notice import EDITED, data_change, data_change_notice_for
+    edited = _files(amr=("user/session_1/amr.tsv", "zzz"), meta=("user/session_1/meta.tsv", "bbb"))
+    assert data_change(SESSION, edited) == EDITED
+    assert data_change_notice_for(SESSION, edited, "old", "new").startswith("A source data file of this project changed")
+
+
+def test_nothing_known_about_the_earlier_files_keeps_the_careful_old_notice():
+    from app.modules.data_change_notice import EDITED, data_change
+    assert data_change(None, SESSION) == EDITED and data_change({}, SESSION) == EDITED
+
+
+def test_another_set_of_tables_is_other_data():
+    from app.modules.data_change_notice import OTHER_DATA, data_change, read_other_data_notice
+    fewer = _files(amr=("user/session_1/amr.tsv", "aaa"))
+    assert data_change(SESSION, fewer) == OTHER_DATA
+    words = read_other_data_notice(SESSION, fewer)
+    assert "1 table(s) are not read any more: meta" in words and "hold other content" not in words      # the table that is still read is not counted as different

@@ -67,7 +67,7 @@ from app.shared.safe_markdown import plain_markdown
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
-from app.modules.data_change_notice import notice_after_data_change
+from app.modules.data_change_notice import data_change_notice_for
 from app.shared.build import inputs_changed_during_build_notice
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.held_files_view import held_file_blocks
@@ -2514,8 +2514,10 @@ def define_server(input, output, session, *,
                         view_dbh = _data_analysis_recipe_keys().data_batch_hash
                 except Exception:
                     view_dbh = None
-                with reactive.isolate():
-                    _notify_data_changed("⚠️ " + notice_after_data_change(view_dbh, new_dbh), type="warning", duration=12)
+                _words = data_change_notice_for(cur.get("data_files"), new_data_files, view_dbh, new_dbh)      # walk W6: a hash that differs is not always a file that changed
+                if _words:
+                    with reactive.isolate():
+                        _notify_data_changed("⚠️ " + _words, type="warning", duration=12)
             # The session of this recipe on this main data (S1, M727): found, or made; the folder is named by a stable id, never by a key made of hashes. Other main data is another session.
             # A change of the recipe hash or of the metadata file is recorded in the register; nothing else of it changes.
             new_session_id, register = "", None
