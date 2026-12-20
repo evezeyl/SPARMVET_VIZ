@@ -211,7 +211,7 @@ def define_trial_server(input, output, session, *,
             return None
         return graph, lineage
 
-    def _compute(kind: str, places, nodes, condition, world, intended=(), reach_line: str = "") -> None:
+    def _compute(kind: str, places, nodes, condition, world, intended=(), reach_line: str = "", notes=()) -> None:
         """Run the engine on the tried nodes and keep the answer as THE trial. A failure of the engine is one plain notice and no trial. `intended`: every place the decision was first tried at (the
         places of the first Try); empty for a new Try."""
         try:
@@ -224,7 +224,7 @@ def define_trial_server(input, output, session, *,
         if not intended:
             note_drafts.clear()                         # a new Try is a new decision: the notes of the old one are not carried over
         _counter[0] += 1
-        trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind, tuple(intended or places), reach_line))
+        trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind, tuple(intended or places), reach_line, tuple(notes)))
 
     @reactive.Effect
     @reactive.event(input.step_try)
@@ -313,6 +313,7 @@ def define_trial_server(input, output, session, *,
         if problem:
             _notify(problem, type="warning", duration=12)
             return
+        notes = []
         if recipe_raw is not None:
             # the gate judges at the place that will really hold the step: for ALL the plots the places tried; for ONE plot the place the audit writes it at (made when the plot shares its place),
             # so a column that plot draws is refused as it is for all the plots (D-0782 point b; the same rule `DropGate` asks the audit copy)
@@ -332,8 +333,9 @@ def define_trial_server(input, output, session, *,
                 if refusal:
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return
+                notes += gate.notes(place, to_drop)
         nodes = _for_plot(tried_drop_nodes(to_drop, places), plot)
-        _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line)
+        _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=dict.fromkeys(notes))
         if trial_state.get() is not None:
             _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and Add to audit pipeline).", type="message", duration=8)
 
@@ -581,7 +583,7 @@ def define_trial_server(input, output, session, *,
         written_now = len(intended) - len(remaining_places)
         _notify(added_notice(place_name(place), written_now, len(intended)), type="message", duration=8)
         if user_data is not None:
-            panel_warnings = [{"name": "same_step", "text": w} for w in panel_model(record.result, record.condition, place_name, record.kind, nodes=here, applied=applied).warnings]
+            panel_warnings = [{"name": "same_step", "text": w} for w in panel_model(record.result, record.condition, place_name, record.kind, nodes=here, applied=applied, notes=record.notes).warnings]
             reaches = [{"node": r.node, "words": place_name(r.node), "kind": r.kind, "state": r.state} for r in record.result.reaches]
             for number, node in enumerate(added, start=1):
                 extra = [{"name": "join_key", "text": "this step targets a join key: tables joined to it change"}] if node.get("primary_key_warning") else []
@@ -600,7 +602,7 @@ def define_trial_server(input, output, session, *,
             reason_ok.set(False)
             return
         # the places still pending are tried again on the new state (the first place is audited now); the panel says so
-        _compute(record.kind, remaining_places, remaining, record.condition, _world_now(record), intended, record.reach_line)
+        _compute(record.kind, remaining_places, remaining, record.condition, _world_now(record), intended, record.reach_line, record.notes)
         if trial_state.get() is not None:
             _notify(f"The trial of the {len(remaining_places)} pending {'place' if len(remaining_places) == 1 else 'places'} was recomputed on the new state: the rows below are counted after the step written at {place_name(place)}.",
                     type="message", duration=8)
@@ -624,7 +626,7 @@ def define_trial_server(input, output, session, *,
                 graph_now = open_graph()
         except Exception:
             graph_now = None                      # the recipe cannot be drawn: the lines of who reads a place are left out (the engine's own error shows)
-        model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now)
+        model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes)
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note"), ui.div(PLACE_WARNING, class_="spv-trial-note")]
         if record.reach_line:
             body.append(ui.div(record.reach_line, class_="spv-trial-reach-line", role="note"))

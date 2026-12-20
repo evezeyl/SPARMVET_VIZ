@@ -195,13 +195,14 @@ class _TrialThatCounts(_Trial):
         return TrialResult(("sig",), tuple(PlaceEffect(n["place"], n["place"], 10, 10, "table changed", 3, 2) for n in tried[:1]))
 
 
-def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None):
+def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None, notes=()):
     trial = _TrialThatCounts()
     monkeypatch.setattr(trial_handlers, "trial_places", lambda shown_place, chosen, graph, lineage: places)
     if gate is not None:
         later_use = later_use or (lambda place, columns: None)
         # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
-        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns)))
+        monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns),
+                                                                                                         notes=lambda place, columns: tuple(notes)))
     w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: _NoPlaces(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
     _flush()
@@ -270,6 +271,14 @@ def test_a_key_that_a_later_join_reads_is_refused_at_try_with_the_sentence_of_th
     assert "read as a key by the join J" in w.notes[-1] and "Nothing was tried" in w.notes[-1]
     _try_drop(w, ["identity"])                                   # the other column is not a key: tried
     assert _peek(w.trial_state) is not None and asked[-1] == ("T3:p", ["length"])
+
+
+def test_what_the_gate_knows_about_an_accepted_drop_is_shown_in_the_panel_and_kept_when_a_place_is_added(monkeypatch):
+    """D-0477. MUTATION N1: `_try_drop` does not hand the notes on: the record has none and the panel says nothing."""
+    w = _drop_world(monkeypatch, gate=lambda place, columns: None, notes=("Without 'x', 'x' holds the values of the table B.",))
+    _try_drop(w, ["length"])
+    assert _peek(w.trial_state).notes == ("Without 'x', 'x' holds the values of the table B.",)
+    assert "holds the values of the table B." in _html(w)
 
 
 def test_the_fold_out_says_which_kind_of_step_the_open_trial_is(monkeypatch):

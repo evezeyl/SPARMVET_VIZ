@@ -207,6 +207,7 @@ class TrialRecord:
     kind: str = "filter"         # "filter" (a condition of the Filters panel) or "drop" (the columns the chooser did not select): the panel's words and the end causes differ
     intended: Tuple[str, ...] = ()   # every place the decision was first tried at (the places of the first Try): a decision is written one place at a time and the trial of the places still pending is recomputed after each Add, so `places` shrinks and this does not; () = `places`
     reach_line: str = ""         # the sentence of `step_reach` that was true at Try: which place holds the step and which plots it reaches (shown in the panel); "" when the step is not for one plot only
+    notes: Tuple[str, ...] = ()  # what the app knows about a column drop it accepts (`key_drop.DropGate.notes`, D-0477), shown in the panel
 
 
 def stage_sentence(params: Dict[str, Any]) -> str:
@@ -293,16 +294,18 @@ def repeat_warnings(nodes: Sequence[dict], applied: Sequence[dict], name_of: Cal
     return tuple(dict.fromkeys(out))
 
 
-DROP_WARNING = ("No later step, join or plot that the app can read uses the dropped column. The app does not read formulas inside steps, so a step it cannot see may still need it: "
-                "if a table or a plot breaks because of this drop, its error shows and you can remove the step.")      # D-0781, D-0782 point b; PROVISIONAL words
+DROP_WARNING = ("No later step, join or plot that the app can read uses the dropped column. The app cannot read every formula inside a step (one that chooses its columns by a pattern or a type), so it "
+                "compared the tables and plots built from here: anything that changed besides the column is named here. If a table or a plot breaks because of this drop, remove the step.")      # D-0781, D-0782 point b, D-0927; PROVISIONAL words
 
 
-def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = (), graph: Any = None) -> PanelModel:
+def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = (), graph: Any = None,
+                notes: Sequence[str] = ()) -> PanelModel:
     """The panel of a trial from the engine's `TrialResult` (duck-typed: `effects`, `reaches`, `error`). `condition_lines`: the staged conditions in words (`utils.filter_words`); `name_of(node id)`: the
     name of a place as the lineage panel writes it.
 
     Zero rows removed at a place is said plainly, as information (D-0501: it is the signal of a wrong place; the app does not judge). What the places reach is a count and a list with the state
-    of each (`table changed`, `no row changed`): information, never ticks (D-0662)."""
+    of each (`table changed`, `no row changed`): information, never ticks (D-0662). A column drop also says, for each of them, what changed besides the column (measured by the trial), and `notes`:
+    what the app knows about the drop (`utils.key_drop.DropGate.notes`, D-0477)."""
     if result.error:
         return PanelModel(TRIAL_WORDS, tuple(condition_lines), (), "", (), error=f"This step cannot be tried: {result.error}")
     if kind == KIND_DROP:
@@ -317,8 +320,10 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     else:
         summary = "No table or plot is built from these places."
     items = tuple(f"{name_of(r.node)}: {r.state}" for r in reaches)
+    drop_lines = (tuple(notes) + tuple(f"At {name_of(r.node)} more than the column changed ({r.besides}). Check it before you add the step." for r in reaches if r.besides) + (DROP_WARNING,)
+                  if kind == KIND_DROP else ())
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
-                      warnings=repeat_warnings(nodes, applied, name_of) + ((DROP_WARNING,) if kind == KIND_DROP else ()),
+                      warnings=repeat_warnings(nodes, applied, name_of) + drop_lines,
                       readers=readers_notice(graph, [e.place for e in result.effects], name_of, kind != KIND_DROP) if graph is not None else ())
 
 
