@@ -135,3 +135,47 @@ def test_a_restore_judges_nothing_while_the_recipe_is_not_open_yet():
     from app.modules.session_manager import split_key_drops
     kept, refused = split_key_drops([DROP, OTHER], {}, None)
     assert [n["id"] for n in kept] == ["d0", "f1"] and refused == []
+
+
+# --- the four corrections of the second review (F1 to F4) ---
+
+def _later(i, column, place=MADE, **more):
+    return {"id": i, "node_type": "filter_row", "params": {"column": column, "op": "ne", "value": "zzz", "dtype": "String", "na": "remove"}, "reason": "r", "place": place,
+            "created_at": f"2026-11-24T10:00:1{i[-1]}", **more}
+
+
+def _refusals(home):
+    return [text for kind, text in home.notes if "was not removed" in text]
+
+
+def test_f1_a_drop_is_named_drop_and_the_place_reads_as_written_at(world, monkeypatch):
+    home, clicks, saved = setup(world, monkeypatch, [DROP, LATER])
+    press(home, clicks, DROP)
+    refusal = _refusals(home)[0]
+    assert "Drop score" in refusal, refusal                       # the step that is not removed is a drop: named as one
+    assert "written at steps for this plot: Place, T2" in refusal and "Drop score, written at" in refusal, refusal      # the card says "Written at <place>"; the sentence did "at steps for this plot: Place, T2"
+
+
+def test_f3_a_step_written_at_two_places_names_the_copy_that_fails(world, monkeypatch):
+    working = dict(LATER, place="T1:T"); working.pop("for_plot", None)       # the same decision (same id) at a place that works, listed first
+    home, clicks, saved = setup(world, monkeypatch, [working, DROP, LATER])
+    press(home, clicks, DROP)
+    refusal = _refusals(home)[0]
+    assert "Place, T2" in refusal, refusal                                     # the copy that fails is the one at the made place
+    assert refusal.count("group ≠ zzz") == 1, refusal                                # the copy that works is not named too
+
+
+def test_f4_a_check_that_cannot_run_says_so_in_plain_words_and_the_bin_still_works(world, monkeypatch):
+    home, clicks, saved = setup(world, monkeypatch, [DROP, OTHER])
+
+    def boom(steps):
+        raise KeyError("T3:xyz")
+    home.open_recipe["check"] = boom
+    press(home, clicks, OTHER)
+    assert ids_in(home) == ["d0", "f1"] and saved == [], "the first press removes nothing"
+    said = [text for kind, text in home.notes]
+    assert said and "KeyError" not in said[-1] and "T3:xyz" not in said[-1], said
+    assert "could not check" in said[-1] and "again" in said[-1], said[-1]      # plain words, and how to go on
+    press(home, clicks, OTHER)
+    assert ids_in(home) == ["d0"] and len(saved) == 1, "the second press removes it"
+    assert any("not checked" in text for kind, text in home.notes), home.notes     # nothing silent: the notice says the rest was not checked

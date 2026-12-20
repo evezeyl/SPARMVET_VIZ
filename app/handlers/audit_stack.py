@@ -52,8 +52,9 @@ _NODE_META = {
 def step_words(node: dict, raw: dict | None = None) -> str:
     """A step as its card names it: the condition (or the column) and the place it was written at."""
     place = node.get("place") or ""
-    where = f" at {place_line(place, raw)}" if raw is not None and place else (f" at {place}" if place else "")
-    return f"\"{_params_summary(node)}\"{where}"
+    where = f", written at {place_line(place, raw)}" if raw is not None and place else (f", written at {place}" if place else "")
+    what = f"Drop {_params_summary(node)}" if node.get("node_type") == "drop_column" else f"\"{_params_summary(node)}\""
+    return f"{what}{where}"
 
 
 def removal_refusal(removing: list, steps: list, remaining: list, check, raw: dict | None = None) -> str | None:
@@ -68,7 +69,8 @@ def removal_refusal(removing: list, steps: list, remaining: list, check, raw: di
     blocked: list = []
     rest = list(remaining)
     while error is not None and len(blocked) < len(remaining):
-        found = next((n for n in rest if str(n.get("id")) == str(getattr(error, "step_id", None))), None)
+        # by id AND place: a decision written at several places has one id, and only the copy that fails is named
+        found = next((n for n in rest if str(n.get("id")) == str(getattr(error, "step_id", None)) and str(n.get("place")) == str(getattr(error, "place", None))), None)
         if found is None:
             break
         blocked.append(found)
@@ -97,6 +99,8 @@ def _safe_input_suffix(node_id: str) -> str:
     return "".join(c if c.isalnum() or c == "_" else "_" for c in node_id)
 
 
+UNCHECKED_ASK = ("The app could not check whether the other steps still work without this step, so it was not removed. Press the bin again to remove it anyway. Nothing was changed.")   # PROVISIONAL words
+UNCHECKED_DONE = "The step was removed. The app could not check the remaining steps, so they were not checked: if a table shows an error now, the step that needed it is the one to remove."   # PROVISIONAL words
 ORPHAN_LINE = ("Not applied: the place this step was written at ({place}) is not in the recipe now. While it stays the audited tables cannot be built. Remove it with the bin.")   # PROVISIONAL words
 
 _OP_SYMBOL = {"eq": "=", "ne": "≠", "gt": ">", "ge": "≥",
@@ -466,6 +470,7 @@ def define_server(input, output, session, *,
     # ID is no longer in state.
 
     _last_delete_clicks: dict[str, int] = {}
+    _asked_unchecked: set = set()      # the removals that were refused once because the check could not run: the same removal again goes on (no dialog)
 
     @reactive.Effect
     def _handle_delete():
@@ -493,16 +498,24 @@ def define_server(input, output, session, *,
         new_steps = [n for n in steps if (str(n.get("id")), str(n.get("place"))) not in gone]
         # D-0817: the audit recipe is checked WITHOUT the step before it is gone. When the steps that would remain no longer work and they worked now, nothing is removed or saved; when they do not work now
         # either (a session saved in that state), the removal is the way out and goes on. PROVISIONAL: refuse (nothing is lost); the owner may choose "remove both together" later.
+        unchecked_removal = False
         if open_recipe and open_recipe.get("check") and len(new_steps) != len(steps):
             with reactive.isolate():
                 try:
                     refusal = removal_refusal(to_delete, steps, new_steps, check_audit_steps, _raw_of_open_recipe())
-                except Exception as exc:        # a check that cannot run is no verdict: nothing is removed on a guess
-                    refusal = f"The step was not removed: the steps that would remain could not be checked ({exc}). Nothing was changed."
-
+                except Exception:        # a check that cannot run is no verdict: the first press removes nothing; the same press again removes the step, and the notice says the rest was not checked
+                    if frozenset(gone) in _asked_unchecked:
+                        refusal, unchecked_removal = None, True
+                    else:
+                        _asked_unchecked.add(frozenset(gone))
+                        refusal = UNCHECKED_ASK      # PROVISIONAL words
             if refusal:
                 _notify(refusal, type="warning", duration=12)
                 return
+        _asked_unchecked.clear()
+        if unchecked_removal:
+            with reactive.isolate():
+                _notify(UNCHECKED_DONE, type="warning", duration=12)
         removed_count = len(steps) - len(new_steps)
         # REMOVED-APPLIED-STEP-NOT-SAVED (D-0680): removing an applied step is a change of what the session holds, so the session is saved as an Add saves it (a Restore then no longer brings
         # the step back). A removal needs no reason (D-0314, D-0817). The count of saves moves too (AUDIT-REMOVAL-SESSION-COUNT-1): the session panel counts the saves of the session, and nothing
