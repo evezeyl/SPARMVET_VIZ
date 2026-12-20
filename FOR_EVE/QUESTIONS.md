@@ -810,6 +810,10 @@ Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes fro
 
 Eve's request: a plain-text readme (markdown) belongs to each recipe. It says what the steps do and where, written for users who are not specialists ("for dummies"), so that in case of doubt they can look there. It is made AFTER the recipes are rewritten and tested; not an emergency, but BEFORE a new deployment. The data scientist and the user viewpoints work on it together, so that the readme helps the user choose the right place among the steps of the recipe. HOME can show it from both Exploration and Audit (for example a pop-up that renders the readme). The BLUEPRINT agent needs instructions to create such a readme for a recipe. A study is asked to find how this works best.
 
+### 282. Idea for the refactoring: a map of the concepts made by AI (Eve, 2026-12-20; an idea, not a question)
+
+Eve's idea: have an AI build a common logical map (a map of the concepts) from the requirements only, and maybe from the code as well. The aim is to extract the logical essence as the AI understands it, to help the refactoring. Not decided and not a task yet; the coordinator puts it in the refactoring plan next to the note of 273 (find ways to make the code more structured, more functional and more efficient). Added by Eve (2026-12-20): the map should also help to see how to make the code more modular, so the app can be developed in a better way and new features can be added more easily.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).

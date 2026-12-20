@@ -14,6 +14,13 @@ What it does, for any number of files made in ONE run:
   whole line.
 - Before anything is written, `plan` lists every column: which are synthetic ids, which are invented and which hold REAL values (copied as they are: the tool does NOT
   anonymise, D-1354; a column in which every line has its own value, free text for example, is copied whole and the list says so).
+- Every file of the run holds the SAME ids (D-1159): when fewer ids than the files hold are asked (`n_ids`, `--ids`) or a file is asked for fewer lines than it has, one
+  subset of ids is picked ONCE for the whole run (seeded) and every file draws only from it. An id that a real file does not have stays absent from its dummy file. A file
+  whose lines cannot hold every id of the subset once (with the lines that have an empty id) is refused (no id is dropped silently). A file whose ids are each on one line gets, under a
+  subset, one line for each id of the subset it has (plus its lines with an empty id): no new repeat. A number of lines asked for it that does not fit is refused with the numbers.
+  The record says how many ids were asked and used.
+- The ORDER in which the files are given changes the bytes (the numbering of the fake ids and the pick of the subset follow it): the same files in the same order with the same seed give
+  the same bytes.
 - Each output file has the line count of its input file, unless the user asks for another number of lines for a file (then the same rules hold, and the warning
   is how the user learns that some values cannot appear). The same input and the same seed give the same bytes. The random numbers come from `random.Random(seed)`,
   never from the global state.
@@ -30,12 +37,13 @@ If deleted: TEST_LAB cannot make dummy data whose files share ids.
 # provides: function:plan, function:make_dummy, function:output_files, function:read_table, function:zip_bytes, function:format_plan, function:main, class:TableIn, class:Plan, class:Result, class:DummyRefused
 # consumes: test_lab.reading (the one reader of TEST_LAB), pyyaml, standard library
 # consumed_by: app/handlers/test_lab_handlers.py, libs/test_lab/tests/test_dummy.py
-# doc: .claude/design/spaces/TEST_LAB.md#8, D-1352, D-1353, D-1354, D-1355
+# doc: .claude/design/spaces/TEST_LAB.md#8, D-1352, D-1353, D-1354, D-1355, D-1159
 # @end_deps
 from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import datetime as dt
 import hashlib
 import io
@@ -148,6 +156,8 @@ class Result:
     seed: int
     id_prefix: str
     new_ids: tuple = ()       # the new fake ids (no real id behind them), the same in every file that carries them
+    ids_asked: Optional[int] = None   # the number of ids the user asked for (None: not asked)
+    ids_used: int = 0                 # the number of ids in the subset that every file draws from (all the real ids when no subset was needed)
 
 
 def dummy_name(name: str) -> str:
@@ -233,13 +243,168 @@ def _layout(tables: Sequence[TableIn]) -> dict:
     return out
 
 
-def plan(tables: Sequence[TableIn]) -> Plan:
-    """List, for every column, what it will be (synthetic id, invented, REAL values, linked REAL values), and the warnings. Draws nothing."""
+def _ids_of(t: TableIn) -> list:
+    """The non-empty ids of a file (empty when it has no id column)."""
+    if t.id_column is None or not t.rows:
+        return []
+    i = t.headers.index(t.id_column)
+    return [r[i] for r in t.rows if r[i] != ""]
+
+
+def _empty_ids(t: TableIn) -> int:
+    """The number of lines of a file whose id cell is empty (they take places in the output like any other line)."""
+    if t.id_column is None or not t.rows:
+        return 0
+    i = t.headers.index(t.id_column)
+    return sum(1 for r in t.rows if r[i] == "")
+
+
+def _empty_room(t: TableIn, kind: str) -> int:
+    """The lines of a file that the empty-id lines take: all of them for a file with one line per id (they stay), one for a file with repeated ids (an empty cell is one of the distinct values)."""
+    e = _empty_ids(t)
+    return e if kind == "unique" else (1 if e else 0)
+
+
+def _id_subset_size(tables: Sequence[TableIn], lay: dict, n_ids: Optional[int]) -> tuple[int, int]:
+    """(all the real ids of the run, the number of ids every file draws from) (D-1159: one subset for ALL files of the run).
+
+    Asked: `n_ids`. Not asked: as many ids as fit the smallest file that was asked for FEWER lines than it has, its lines without the places of its empty-id lines
+    (equal or more lines never narrow it). Refuses, in plain words, an impossible number and new ids (more lines) together with a smaller subset."""
+    per = {t.name: _ids_of(t) for t in tables}
+    total = len(set().union(*per.values())) if per else 0
+    if n_ids is not None:
+        if n_ids < 1:
+            raise DummyRefused(f"--ids {n_ids}: the number of ids must be 1 or more.")
+        if n_ids > total:
+            raise DummyRefused(f"{n_ids} ids were asked but the files hold {total} different id(s). Ask for {total} or fewer; "
+                               f"more lines (--lines) make new ids for a file.")
+        k = n_ids
+    else:
+        asked = [max(1, t.n_out - _empty_room(t, lay[t.name].kind)) for t in tables if t.lines is not None and per[t.name] and 0 < t.n_out < len(t.rows)]
+        k = min([total] + asked)
+    if k < total and any(L.new_ids for L in lay.values()):
+        if n_ids is not None:
+            way = f"Use all {total} ids (give --ids {total}, or leave --ids out and ask no file for fewer lines than it has), or ask no file for more lines than it has."
+        else:
+            way = "Ask no file for fewer lines than it has, or no file for more lines than it has."
+        raise DummyRefused(f"{k} of {total} ids are used{' (--ids ' + str(n_ids) + ')' if n_ids is not None else ''}, but a file is asked for more lines than it has (new ids), "
+                           f"and one subset of ids cannot serve both. {way}")
+    return total, k
+
+
+@dataclass(frozen=True)
+class _Run:
+    """What the ids of one run come to: all ids, the size of the subset, the subset itself (None when it is not needed or the seed is not known), the layout with the
+    lines every file gets under the subset, and `exact` (False: the lines of a file whose ids differ from the others are an upper bound until the seed is known)."""
+    lay: dict
+    total: int
+    k: int
+    subset: Optional[frozenset]
+    exact: bool
+
+
+def parse_seed(text) -> Optional[int]:
+    """The seed typed on the screen as a whole number, or None when the text is empty or not a whole number (the plan is then drawn without a seed; Generate says what is wrong)."""
+    s = (text or "").strip() if isinstance(text, (str, type(None))) else ""
+    if not re.fullmatch(r"-?[0-9]+", s):
+        return None
+    try:
+        return int(s)
+    except ValueError:  # more digits than Python converts
+        return None
+
+
+MAX_LINE_TRIES = 5  # how many numbers of lines the refusal text tries; a refusal costs at most this many plans more
+
+
+def _accepted_lines(tables: Sequence[TableIn], t: TableIn, start: int, n_ids: Optional[int], seed: Optional[int]) -> Optional[int]:
+    """The first number of lines for `t`, from `start` downwards (at most MAX_LINE_TRIES numbers), with which the whole run is accepted (the subset changes with the lines asked,
+    so the number in a refusal can change). None when none of those is accepted."""
+    for cand in range(start, max(start - MAX_LINE_TRIES, 0), -1):
+        changed = [dataclasses.replace(x, lines=cand) if x is t else x for x in tables]
+        try:
+            _resolve(changed, n_ids, seed, suggest=False)
+        except DummyRefused:
+            continue
+        return cand
+    return None
+
+
+def _resolve(tables: Sequence[TableIn], n_ids: Optional[int], seed: Optional[int], suggest: bool = True) -> tuple[_Run, random.Random]:
+    """The one place that sizes the id subset, picks it (with `seed`; the generator is returned in its state after the pick) and gives every file its lines.
+
+    A file with one line per id gets as many lines as it has ids of the subset plus its lines with an empty id (no new repeat, D-1353); a number of lines asked for it
+    that differs is refused. A file with repeated ids keeps the lines it had or was asked for. A file that cannot hold every id of the subset once, with its empty-id
+    places, is refused. Without a seed only what is certain for every pick is refused."""
     _check(tables)
     lay = _layout(tables)
+    total, k = _id_subset_size(tables, lay, n_ids)
+    rng = random.Random(seed)
+    subset: Optional[frozenset] = None
+    if k < total and seed is not None:
+        subset = frozenset(rng.sample(list(dict.fromkeys(v for t in tables for v in _ids_of(t))), k))
+        for t in tables:
+            if _ids_of(t) and not subset & set(_ids_of(t)):
+                raise DummyRefused(f"{t.name}: none of the {k} ids picked for the run is in this file. Ask for more ids (--ids), or try another seed.")
+    out: dict = {}
+    for t in tables:
+        L = lay[t.name]
+        d = L.ids_in
+        if not d:
+            out[t.name] = L
+            continue
+        if subset is not None:
+            lo = hi = len(subset & set(_ids_of(t)))
+        else:
+            lo, hi = max(0, k - (total - d)), min(k, d)
+        room = _empty_room(t, L.kind)
+        if t.lines != 0 and t.n_out < lo + room:
+            plus = "" if not room else (f" and its {room} line(s) with an empty id" if L.kind == "unique" else " and a line with an empty id")
+            raise DummyRefused(f"{t.name}: {t.n_out} lines cannot hold {lo} ids once{plus}. Ask for fewer ids (--ids) or more lines (--lines) for this file.")
+        if k < total and L.kind == "unique" and L.new_ids == 0:
+            e = L.empty_in
+            if t.lines is not None and t.lines != 0 and t.n_out > hi + e:
+                want = f"{hi + e}" if lo == hi else f"{lo + e} to {hi + e}"
+                tail = f"Ask for {want} lines for this file, or do not ask a number of lines for it."
+                if suggest and n_ids is None and seed is not None:
+                    found = _accepted_lines(tables, t, hi + e, n_ids, seed)
+                    if found is not None:
+                        tail = (f"Ask for {found} lines for this file (the ids of the run are picked again when the lines change; with {found} the run is accepted), "
+                                "or do not ask a number of lines for it.") if str(found) != want else f"Ask for {want} lines for this file, or do not ask a number of lines for it."
+                    else:
+                        tail = (f"Ask for {want} lines for this file, or do not ask a number of lines for it. The ids of the run are picked again when the lines change, "
+                                "so this number can change; the sure ways are no number of lines for this file, or a number of ids (--ids).")
+                raise DummyRefused(f"{t.name}: {t.n_out} lines were asked, but the ids of the run that are in this file are each on one line there, so it gets {want} lines "
+                                   f"(no new repeats). " + tail)
+            out[t.name] = dataclasses.replace(L, n_out=hi + e) if t.lines != 0 else L
+        else:
+            out[t.name] = L
+    return _Run(out, total, k, subset, subset is not None or k >= total or all(L.ids_in in (0, total) for L in lay.values())), rng
+
+
+def plan(tables: Sequence[TableIn], n_ids: Optional[int] = None, seed: Optional[int] = None) -> Plan:
+    """List, for every column, what it will be (synthetic id, invented, REAL values, linked REAL values), and the warnings.
+
+    Draws nothing to the files. With the `seed` the plan holds the exact line count of every file; without it, when the real files do not hold the same ids and a subset of ids
+    is used, the count of a file with one line per id is an upper bound and the plan says so."""
+    run, _ = _resolve(tables, n_ids, seed)
+    return _build_plan(tables, run, n_ids)
+
+
+def _build_plan(tables: Sequence[TableIn], run: _Run, n_ids: Optional[int]) -> Plan:
+    lay = run.lay
+    total_ids, k_ids = run.total, run.k
     cols: list = []
     warnings: list = []
     notes: list = []
+    id_sets = [set(_ids_of(t)) for t in tables if _ids_of(t)]
+    if k_ids < total_ids:
+        notes.append(f"{k_ids} of the {total_ids} ids are used, the SAME ids in every file (picked at random with the seed "
+                     f"{'as you asked' if n_ids is not None else 'as many as fit the smallest file whose lines you asked'}); an id outside the pick is in no dummy file.")
+    if len(id_sets) > 1 and set.union(*id_sets) != set.intersection(*id_sets):
+        every = len(set.intersection(*id_sets))
+        notes.append(f"Your real files do not hold the same ids ({every} in every file, {total_ids - every} in only some): an id that a real file does not have stays "
+                     f"absent from its dummy file, as in the real files.")
     for t in tables:
         m = len(t.rows)
         n = lay[t.name].n_out
@@ -256,6 +421,10 @@ def plan(tables: Sequence[TableIn]) -> Plan:
             else:
                 notes.append(f"{t.name}: {n - m} more line(s) than the input: {L.new_ids} new id(s), repeated over the added lines about as often as the ids of the file; "
                              f"the new ids are the same in every file that carries them.")
+        if L.kind == "unique" and not L.new_ids and k_ids < total_ids and n != m and t.lines != 0:
+            tail = f" and one for each of its {L.empty_in} line(s) with an empty id" if L.empty_in else ""
+            lead = f"{t.name}: {n} line(s) instead of {m}" if run.exact else f"{t.name}: up to {n} line(s) instead of {m} (the exact number is known when the seed is)"
+            notes.append(f"{lead}: its ids are each on one line, so it gets one line for each of the {n - L.empty_in} id(s) of the run that are in it{tail}. No id is repeated.")
         if n == 0:
             warnings.append(f"{t.name} has no lines: only its header is written.")
         index = {h: i for i, h in enumerate(t.headers)}
@@ -273,8 +442,6 @@ def plan(tables: Sequence[TableIn]) -> Plan:
                                        + (f"; {L.new_ids} new id(s) are added" if L.new_ids else "")))
                 if m and not ids:
                     warnings.append(f"{t.name}: the id column '{h}' has no id: nothing is replaced.")
-                elif n < len(set(col)):
-                    warnings.append(f"{t.name}: the id column '{h}' has {len(set(col))} distinct values but {n} lines are made: only {n} of them can appear.")
             elif h in t.invented:
                 cols.append(ColumnPlan(t.name, h, INVENTED, len(set(col)), "invented from its type; no real value is copied"))
             elif h in group_of:
@@ -390,9 +557,10 @@ def _is_date(v: str) -> bool:
     return True
 
 
-def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, known: Optional[dict] = None, n_extra: int = 0) -> tuple[dict, list]:
+def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, known: Optional[dict] = None, n_extra: int = 0,
+                 only: Optional[set] = None) -> tuple[dict, list]:
     """One map over the distinct real ids of ALL the files: one real id, one fake id. Ids of `known` (an earlier run) keep their fake id; the others get new ones.
-    Returns the map (real ids only) and `n_extra` NEW fake ids that have no real id (more lines than the input); they continue the numbering and collide with nothing."""
+    `only`: when given, the real ids outside it get no fake id (they are in no file of the run). Returns the map (real ids only) and `n_extra` NEW fake ids that have no real id (more lines than the input); they continue the numbering and collide with nothing."""
     reserved = set(getattr(known, "reserved", ()))
     known = dict(known or {})
     if len(set(known.values())) != len(known):
@@ -402,7 +570,7 @@ def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, kno
         if t.id_column is None:
             continue
         i = t.headers.index(t.id_column)
-        ordered.extend(r[i] for r in t.rows if r[i] != "")
+        ordered.extend(r[i] for r in t.rows if r[i] != "" and (only is None or r[i] in only))
     new = [r for r in dict.fromkeys(ordered) if r not in known]
     rng.shuffle(new)                                   # the numbering does not reveal the order of the real file
     used = set(known.values()) | reserved               # a fake id of the earlier run, real-mapped or not, is never numbered again
@@ -439,12 +607,15 @@ def _added_lines(ids_per_line: list, e: int, target: int, rng: random.Random) ->
     return lines
 
 
-def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT_PREFIX, id_map: Optional[dict] = None) -> Result:
-    """Make the dummy files of one run. Same tables, same choices and same seed give the same result."""
-    p = plan(tables)
-    lay = _layout(tables)
-    rng = random.Random(seed)
-    ids, extra = build_id_map(tables, rng, id_prefix, id_map, max((L.new_ids for L in lay.values()), default=0))
+def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT_PREFIX, id_map: Optional[dict] = None,
+               n_ids: Optional[int] = None) -> Result:
+    """Make the dummy files of one run. Same tables, same choices and same seed give the same result.
+
+    `n_ids`: the number of ids in the dummy files; ONE subset of that many ids is picked once and every file draws only from it (D-1159)."""
+    run, rng = _resolve(tables, n_ids, seed)
+    p = _build_plan(tables, run, n_ids)
+    lay, subset, k_ids = run.lay, run.subset, run.k
+    ids, extra = build_id_map(tables, rng, id_prefix, id_map, max((L.new_ids for L in lay.values()), default=0), only=subset)
     out_tables: list = []
     for t in tables:
         index = {h: i for i, h in enumerate(t.headers)}
@@ -458,11 +629,18 @@ def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT
                 continue
             col = [r[index[h]] for r in t.rows]
             if h == t.id_column:
-                mapped = [ids[v] if v != "" else "" for v in col]
+                mapped = [ids[v] if v != "" else "" for v in col] if subset is None else []
                 if L.new_ids and L.kind == "unique":
                     drawn[h] = mapped + extra[:L.new_ids]                    # one line per new id, in order: ids that were unique stay unique
                 elif L.new_ids:
                     drawn[h] = mapped + [extra[j] for j in _added_lines([v for v in col if v != ""], L.new_ids, n - m, rng)]
+                elif subset is not None and L.kind == "unique":
+                    # one line per id of the subset that is in this file, and the lines that had an empty id: nothing repeats
+                    own = [ids[v] for v in dict.fromkeys(col) if v != "" and v in subset] + [""] * L.empty_in
+                    rng.shuffle(own)
+                    drawn[h] = own if n else []
+                elif subset is not None:
+                    drawn[h] = [ids[v] if v != "" else "" for v in _fill([v for v in col if v == "" or v in subset], n, rng)]   # only the ids of the shared subset; room for every id and for "" was checked
                 elif n == m:
                     drawn[h] = mapped                                        # each line keeps its own id, so repeats stay as they were
                 else:
@@ -478,7 +656,7 @@ def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT
                 drawn[h] = _fill(col, n, rng)
         rows = tuple(zip(*(drawn[h] for h in t.headers))) if n else ()
         out_tables.append(TableOut(dummy_name(t.name), t.name, t.headers, rows, t.separator, n - m if L.new_ids else 0))
-    return Result(tuple(out_tables), p, ids, seed, id_prefix, tuple(extra))
+    return Result(tuple(out_tables), p, ids, seed, id_prefix, tuple(extra), n_ids, k_ids)
 
 
 # ---------------------------------------------------------------------------
@@ -551,6 +729,8 @@ def record_bytes(result: Result, tables: Sequence[TableIn], outputs: dict, *, id
         "ids_from": ids_from,
         "id_map_file": ({"name": ID_MAP_NAME, "sha256": id_map_sha256} if id_map_sha256 else None),
         "ids_made": len(result.id_map),
+        "ids_asked": result.ids_asked,
+        "ids_used": result.ids_used,
         "new_ids": ({"count": len(result.new_ids), "first": result.new_ids[0], "last": result.new_ids[-1]} if result.new_ids else None),
         "files": files,
         "notes": list(result.plan.notes),
@@ -621,8 +801,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "(every distinct value appears at least once; the proportions are not kept; headers are kept exactly). You can set a column to 'invented' (--invent), "
             "and name columns that belong together (--group): they are picked together from the real combinations. THIS IS NOT ANONYMISATION: the values are "
             "your real values, copied as they are; the tool lists the columns that hold real values before it writes. Each output has the line count of its "
-            "input unless you ask for another number (--lines): with more lines, ids that were unique stay unique (new fake ids, the same in every file; a file with one line per id is "
-            "extended for them automatically) and repeated ids get new ids that repeat about as in the file. The same files, choices and --seed give the same output files."
+            "input unless you ask for another number (--lines), and every file holds the SAME ids (--ids N picks N of them once for the whole run; a file whose ids are each on one line then gets one line per id of the run, no repeats; with fewer ids and more lines in one run the tool refuses: give all the ids, or no more lines): with more lines, ids that were unique stay unique (new fake ids, the same in every file; a file with one line per id is "
+            "extended for them automatically) and repeated ids get new ids that repeat about as in the file. The same files, in the same ORDER, with the same choices and --seed give the same output files; another order of the files gives other bytes."
         ),
         epilog=("Example: python -m test_lab.dummy data1.tsv data2.tsv meta.tsv --out-dir out --id-column data1.tsv sample --id-column data2.tsv Sample_ID "
                 "--id-column meta.tsv id --group meta.tsv country region --invent meta.tsv notes --seed 7 --keep-id-map"),
@@ -639,8 +819,13 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="FILE then two or more COLUMNs that belong together: they are picked together from their real combinations; repeat for each group")
     ap.add_argument("--lines", nargs=2, action="append", default=[], metavar=("FILE", "N"),
                     help="make N lines for this file instead of as many as the input has (the default); with more lines the file gets NEW ids (unique ids stay unique; "
-                         "other files with one line per id are extended for them, the plan says so); with fewer lines than a column has distinct values "
+                         "other files with one line per id are extended for them, the plan says so); with fewer lines than the run has ids the tool refuses (fewer ids or more lines); with fewer lines than a column has distinct values "
                          "the tool warns and only some of them can appear; repeat for each file")
+    ap.add_argument("--ids", type=int, default=None, metavar="N",
+                    help="the number of ids in the dummy files: N ids are picked ONCE (with the seed) from the ids of all the files, and EVERY file holds only those ids "
+                         "(an id that a real file does not have stays absent from its dummy file). Without it: all the ids, or, when you ask a file for FEWER lines "
+                         "than it has (--lines), as many ids as fit the smallest such file. A file whose lines cannot hold every id of the subset once is refused; a file whose ids are each on one line gets one line per id of the subset, so a number of lines for it "
+                         "that does not fit is refused")
     ap.add_argument("--seed", type=int, default=None, help="the seed (a whole number); without it a random one is drawn, printed and written in the record")
     ap.add_argument("--id-prefix", default=DEFAULT_PREFIX, help="the text before the digits of a fake id (default %(default)s)")
     ap.add_argument("--ids-from", default=None, metavar="ID_MAP",
@@ -704,7 +889,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             known, sha = read_id_map(args.ids_from)
             ids_from = {"name": Path(args.ids_from).name, "sha256": sha}
         seed = args.seed if args.seed is not None else secrets.randbelow(2 ** 31)
-        result = make_dummy(tables, seed, id_prefix=args.id_prefix, id_map=known)
+        result = make_dummy(tables, seed, id_prefix=args.id_prefix, id_map=known, n_ids=args.ids)
         print(format_plan(result.plan, seed))
         if args.dry_run:
             print("Dry run: nothing was written.")
