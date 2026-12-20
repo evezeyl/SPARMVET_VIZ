@@ -134,7 +134,7 @@ def table_shown_lines(name: str, plot_names: Sequence[str]) -> tuple:
     plots built from it. PROVISIONAL words, except the sentence of D-0808."""
     if not plot_names:
         return (NO_PLOT_WORDS,)
-    lines = [f"No figure: {name} is a table, not the Result data (T3) of a plot."]
+    lines = [f"No figure: {name} is a table. A figure is a plot."]
     n = len(plot_names)
     lines.append(f"{n} plot{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} built from it: {', '.join(plot_names)}.")
     lines.append("To see a figure, choose a plot in Path of the data and press Show.")

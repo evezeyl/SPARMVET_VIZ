@@ -45,7 +45,7 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
 from utils.declared_plans import declared_plan_book
-from utils.display_names import PLOT, TABLE, kind_tag, short_tag, shown_name, shown_names
+from utils.display_names import PLOT, TABLE, short_tag, shown_name, shown_names
 from utils.lineage_records import (
     BUILD_FAILS, CLASH_NO_LONGER, Consequence, DropFacts, JOIN_NOT_YET_FOLLOWED, KeyNeed, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NOT_READ, STEP_NAMES_COLUMN)
 from utils.lineage_sentences import join_phrase
@@ -211,7 +211,7 @@ class DropGate:
     def _refusal_sentence(self, place: str, parts: List[Tuple[str, str]]) -> str:
         kind = place.partition(":")[0]
         tier = recipe_tiers.tier_number(kind) if kind in recipe_tiers.TIER_OF_KIND else 1
-        where = f"{self._node_name(place)} ({kind_tag(False)}, {short_tag(int(tier))})"
+        where = f"{self._node_name(place)} (Table, {short_tag(int(tier))})"
         names = ", ".join(repr(c) for c, _ in parts)
         if len(parts) == 1:
             return f"Cannot drop {names} at {where}: it {parts[0][1]}."
@@ -278,7 +278,7 @@ def key_drop_sentence(found: Sequence[DropFacts]) -> str:
     """The plain sentence for the refused drops: the column, the place, which join step needs it and what to do instead. PROVISIONAL wording (D-0297: plain words; the owner reads it)."""
     parts: List[str] = []
     for facts in found:
-        joins = ", ".join(_where(n) for n in facts.needs if n.certain)
+        joins = ", ".join(dict.fromkeys(_where(n) for n in facts.needs if n.certain))   # a table joined twice reaches one step by two sides: said once
         parts.append(f"the column {facts.column!r} at {facts.place}: it is read as a join key by {joins}")
     return ("Cannot drop " + "; ".join(parts) + ". A join needs its key column, so a key column cannot be dropped before that join through the audit. "
             "Use a row filter or a removal by key instead, or drop the column after the join (a plot's own steps are after every join).")

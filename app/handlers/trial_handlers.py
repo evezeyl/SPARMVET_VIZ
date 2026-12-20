@@ -76,6 +76,7 @@ from app.shared.notices import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
 from utils import key_drop
+from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 
 def define_trial_server(input, output, session, *,
@@ -312,13 +313,22 @@ def define_trial_server(input, output, session, *,
         if problem:
             _notify(problem, type="warning", duration=12)
             return
-        if recipe_raw is not None and not plot:        # for one plot the place is made by the audit; the engine's own check meets the drop THERE (`add_step`, a plain sentence at Try)
+        if recipe_raw is not None:
+            # the gate judges at the place that will really hold the step: for ALL the plots the places tried; for ONE plot the place the audit writes it at (made when the plot shares its place),
+            # so a column that plot draws is refused as it is for all the plots (D-0782 point b; the same rule `DropGate` asks the audit copy)
+            raw, judged = recipe_raw(), list(places)
+            if plot:
+                try:
+                    raw, plan = with_place_for_one_plot(raw, plot)
+                    judged = [plan.node]
+                except NoPlaceError:
+                    judged = []             # no place can take the step: the audit says so in a plain sentence when it is added
             try:
-                gate = key_drop.DropGate(recipe_raw(), recipe_plans())
+                gate = key_drop.DropGate(raw, recipe_plans())
             except PlanComposerBug:
                 return                                                  # the plain notice was shown by `recipe_plans` (an error of the app): nothing is tried
-            for place in places:
-                refusal = gate.plain_refusal(place, to_drop)      # a join key / a column the app cannot follow (D-0358, D-0460), then a later step or plot that reads it (D-0782 point b): one short sentence in the names the user sees (walk 2026-12-05, finding 7)
+            for place in judged:
+                refusal = gate.plain_refusal(place, to_drop)      # a join key / a column the app cannot follow (D-0358, D-0460), then a later step or plot that reads it (D-0782 point b): one short sentence in the names the user sees (walk 2026-12-05 finding 7)
                 if refusal:
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return

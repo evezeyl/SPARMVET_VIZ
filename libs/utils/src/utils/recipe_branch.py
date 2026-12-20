@@ -424,6 +424,8 @@ def _steps_holder(raw: dict, graph: RecipeGraph, place: str) -> Tuple[RecipePath
     """(the path of the mapping that holds `steps` at `place`, the steps written there or None when they are not written). A tier 1 is `<table>.tier1`; a named place is
     `<table>.tier2.<id>` or `<table>.tier3.<id>`."""
     node = _node(graph, place)
+    if node.kind == recipe_tiers.PLOT_STEPS:
+        raise EditRefused("The place 'steps for this plot' is written only by the audit: it is not edited here, so steps cannot be copied to or from it.")
     if node.kind not in ("T1", "T2", "T3"):
         raise EditRefused("The file as read and a figure have no steps: choose the end of a tier.")
     if node.kind == "T1":
@@ -450,7 +452,7 @@ def _steps_holder(raw: dict, graph: RecipeGraph, place: str) -> Tuple[RecipePath
 
 def _words(place: str) -> str:
     kind, _, name = place.partition(":")
-    return {"T1": f"tier 1 of {name}", "T2": f"named T2 {name}", "T3": f"named T3 {name}", "P": f"plot {name}"}.get(kind, place)
+    return {"T1": f"tier 1 of {name}", "T2": f"named T2 {name}", "T3": f"named T3 {name}", "P": f"plot {name}", "PS": "steps for this plot"}.get(kind, place)
 
 
 def copy_steps(raw: Any, source: str, target: str, *, steps: Optional[Sequence[int]] = None, at: Optional[int] = None) -> Compound:

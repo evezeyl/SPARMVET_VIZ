@@ -1,4 +1,3 @@
-# engine: python-plotnine+python-polars (builds the tables and pictures of every recipe and compares them with the S0 and S0b records)
 """The gate of the `from:` rewrite (FROM-KEYWORD-FORMAT, slice S4; D-1469, 257.1): every table equals S0, every picture equals S0b, a dropped item is a difference.
 
 `app/tests/golden/s0_old_form/` holds the records of S0 and S0b made from the recipes BEFORE the rewrite (the form with `target_dataset`, a tier 2 per table and

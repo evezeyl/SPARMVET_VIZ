@@ -40,7 +40,7 @@ def building_flow(work: Path) -> dict:
     check = CheckService(name_check=name_problem)
     report = check.build_check(session.recipe_file)
     verdict = check.home_would_say(session.recipe_file)
-    # the messy recipe above is not one HOME opens (the verdict says so); a recipe that HOME opens is edited and exported the same way
+    # the recipe HOME opens, with one advice (S12); the same recipe is edited and exported the same way
     valid_folder = work / "valid" / "recipe"
     valid_folder.mkdir(parents=True)
     (work / "valid" / "elsewhere").mkdir()

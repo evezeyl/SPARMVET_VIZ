@@ -347,3 +347,28 @@ def test_a_failed_table_names_what_is_below_it(tmp_path):
     assert any("table 'C' cannot be built" in p and "the join failed" in p for p in result.problems)
     below = [p for p in result.problems if p.startswith("Not checked")]
     assert len(below) == 1 and "table 'C'" in below[0] and all(x in below[0] for x in ("c_a", "c_b", "t3_a", "t3_b", "p_c"))
+
+
+def test_a_source_that_cannot_be_read_is_told_once_and_the_table_that_reads_it_is_not_built_again(tmp_path):
+    """The source T (an item of the plan, as when a plot reads it) lacks a declared column: T fails, and C (joined from T) is NOT built again: it would repeat "Dataset 'T' could not be
+    loaded for 'C'" with the same cause. The one problem names T; what lies below it is told in ONE "Not checked" line. MUTATION: a join that is built although its ingredient failed
+    gives a second problem for 'C'."""
+    from app.modules.opening_build import TIER1, BuildItem, build_plan
+    world = Tier3World(tmp_path)
+    world.write_data("sample_id\tgroup\ns1\tA\n")
+    clear_data_analysis_recipe_cache()
+    keys = world.keys()
+    plan = [BuildItem(TIER1, "T", keys.tier1_key_of("T"))] + build_plan(world.raw(), keys)
+    result = opening_of(world, plan=plan)
+    assert result.stopped is None
+    own = [p for p in result.problems if not p.startswith("Not checked")]
+    assert len(own) == 1 and "'T'" in own[0] and "for 'C'" not in own[0], own
+    below = [p for p in result.problems if p.startswith("Not checked")]
+    assert len(below) == 1 and "table 'T'" in below[0] and "table 'C'" in below[0], below
+
+
+def test_a_step_of_a_named_t3_that_failed_is_named_once_in_the_problem(tmp_path):
+    """The step runner already says "step 1 ('x') failed: why"; the tier 3 wrapper must not say it a second time. MUTATION: the wrapper keeps the runner's prefix: it shows twice."""
+    world = two_fault_world(tmp_path, t2_a=GOOD_STEP, t2_b=GOOD_STEP, t3_a=GOOD_STEP, t3_b=BAD_B)
+    [problem] = [p for p in opening_of(world).problems if not p.startswith("Not checked")]
+    assert "no_such_b" in problem and problem.count("step 1 ('modif_filter') failed") == 1, problem

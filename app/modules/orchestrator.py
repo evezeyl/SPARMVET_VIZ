@@ -663,7 +663,7 @@ class DataOrchestrator:
             ds, error = broken[0]
             others = f" (and {len(broken) - 1} more: {', '.join(d for d, _ in broken[1:])})" if len(broken) > 1 else ""
             raise IngestionError(
-                f"Dataset '{ds}' could not be loaded for '{collection_id}'{others}: {error}",
+                f"Dataset '{ds}' could not be loaded{'' if ds == collection_id else f' for {collection_id!r}'}{others}: {error}",
                 tip=getattr(error, "tip", None) or "Check the file and the input_fields of this dataset in the data analysis recipe.",
             )
         built_key = built_from.tier1_key_of(collection_id)      # after the reads: a table with no file has no key, and the read above named why

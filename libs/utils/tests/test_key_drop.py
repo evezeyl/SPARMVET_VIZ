@@ -331,3 +331,12 @@ def test_a_key_read_by_a_join_in_a_named_place_is_refused_above_that_place_and_a
     for place in allowed:
         assert key_drop.key_drop_problem(recipe, place, ["sample_id"]) is None, place
     assert key_drop.key_drop_problem(recipe, "T1:T", ["group"]) is None          # a column no join reads is not refused by this rule
+
+
+def test_a_join_step_that_a_table_joined_twice_reaches_twice_is_said_once():
+    """A table joined twice gives two needs for one join step (two sides, same words): the refusal names the step once. MUTATION: the join of the list with no dedup says it twice."""
+    from utils.lineage_records import KeyNeed, StepRef
+    step = StepRef("T1:J", 2, "polars_join", "tables.J.tier1.steps.1")
+    needs = (KeyNeed(step, "base", "sample_id"), KeyNeed(step, "right", "sample_id"))
+    said = key_drop.key_drop_sentence([DropFacts("T1:A", "sample_id", needs)])
+    assert said.count("step 2 of T1:J") == 1, said

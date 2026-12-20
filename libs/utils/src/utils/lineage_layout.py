@@ -19,7 +19,7 @@ the tier 2 of an original table share a level, and plots sit at the level after 
 the text (list heading "Independent graph N"); the map shows the same N at the left of the first dot of that graph.
 
 THE NAMES (the owner, 2026-11-26): a line, a dot, the text area and the "Chosen" line show the same name, from `utils.display_names` (the recipe's `ui_label`, else the id with spaces; the id in
-brackets only where two names would be equal), then "Table" or "Result data" and the tier as one short tag: "Summary phenotype length fragmentation: Table, T1". `line_text` is the one function.
+brackets only where two names would be equal), then "Table" and the tier as one short tag: "Summary phenotype length fragmentation: Table, T1". `line_text` is the one function.
 THE CLASSES: `tier1` (a table after its tier 1), `tier2` (after its tier 2), `result` (a plot, or a result table nothing is built from). The colour of a class is
 in `config/ui/theme.css` section 29; the words and the colours are PROVISIONAL (D-0634: "NOT decided: the exact colours and words").
 
@@ -27,7 +27,7 @@ Consumed by: app/handlers/lineage_handlers.py (the panel), app/tests/test_lineag
 
 # @deps
 # provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:MARGIN, constant:TOP
-# consumes: libs/utils/src/utils/display_names.py (tagged_name, kind_tag, short_tag), libs/utils/src/utils/lineage_data.py (Lineage, LineageNode)
+# consumes: libs/utils/src/utils/display_names.py (tagged_name, short_tag), libs/utils/src/utils/lineage_data.py (Lineage, LineageNode)
 # consumed_by: app/handlers/lineage_handlers.py, app/tests/test_lineage_layout.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0629, D-0634)
 # @end_deps
@@ -49,7 +49,7 @@ TOP = 26         # pixels above the first row of dots: the headings of the colum
 
 
 def line_text(node: LineageNode) -> str:
-    """The one text of a node for every place that names it: "<shown name>: Table, T1" (a plot: "<shown name>: Result data, T3"), with " [+ meta]" for a table that takes the metadata in.
+    """The one text of a node for every place that names it: "<shown name>: Table, T1" with " [+ meta]" for a table that takes the metadata in.
     The tier is the node's own (a result table is a tier 1). A source file is "<name>: As received" (D-1282), a figure (a plot's node `P:`) "<name>: Figure" (the words of the two kinds that are drawn and never a
     place). A named T2 or T3 is "T2: <ui_label> (of <table>)", the words of HOME's data choice. PROVISIONAL words."""
     if node.kind == "source":
@@ -58,7 +58,7 @@ def line_text(node: LineageNode) -> str:
         return f"{node.shown}: Figure"
     if node.tier in (2, 3):
         return f"T{node.tier}: {node.shown} (of {node.table})"
-    return display_names.tagged_name(node.shown, False, node.tier) + (" [+ meta]" if node.brings_metadata else "")
+    return display_names.tagged_name(node.shown, node.tier) + (" [+ meta]" if node.brings_metadata else "")
 
 
 def made_of_tag(node: LineageNode) -> str:
