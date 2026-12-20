@@ -50,8 +50,8 @@ def is_portable_letter(char: str) -> bool:
 
 
 def is_portable_char(char: str) -> bool:
-    """True for a character that an id may hold: a Latin letter, a digit 0 to 9, `_` or `-` (D-1286)."""
-    return is_portable_letter(char) or char in _DIGITS or char in "_-"
+    """True for a character that an id may hold: a Latin letter, a digit 0 to 9, `_` or `-` (D-1286). Exactly one character: the empty text and a longer text are not."""
+    return len(char) == 1 and (is_portable_letter(char) or char in _DIGITS or char in "_-")
 
 
 def utf16_length(text: str) -> int:
