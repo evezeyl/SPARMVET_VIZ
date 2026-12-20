@@ -63,7 +63,7 @@ def test_the_notes_of_a_gallery_example_are_its_guide_and_an_own_guide_comes_fir
 
 
 @pytest.mark.parametrize("data, words", [
-    (b"", "is empty"), (b" \n\n", "is empty"), (b"\xff\xfe\x00g", "not a text in UTF-8"), (b"a\x00b", "not a text file"), (b"x" * (rg.MAX_BYTES + 1), "longer than 1000 kB"),
+    (b"", "is empty"), (b" \n\n", "is empty"), (b"\xff\xfe\x00g", "not a text in UTF-8"), (b"a\x00b", "not a text file"), (b"x" * (rg.MAX_BYTES + 1), "longer than 200 kB"),
 ])
 def test_a_guide_that_cannot_be_shown_says_why_in_one_sentence(tmp_path, data, words):
     guide = rg.read_guide(rg.find_guide(_recipe(tmp_path, data)))
@@ -190,7 +190,7 @@ def test_reading_and_checking_write_nothing(tmp_path):
 
 # -- a guide is text from somebody else: no line of it may take long to read (RECIPE-GUIDE-FIXES M1) -----------------------------------------------------------------------------------------
 # Each case runs in its own process with a time limit, so that a pattern that takes minutes ends as a failed test, never as a hung run. The limit is generous (a loaded machine must give no false red);
-# the time before the fix was 27 s for 2000 blanks on one heading line, and the same line at 1 MB did not end.
+# the time before the fix was 27 s for 2000 blanks on one heading line, and the same line at 1 MB did not end (the limit is now 200 kB; the cases are cut to it).
 _HOSTILE = {
     "blanks after a heading": 'text = "# a" + " " * 990_000 + "x\\n"',
     "many blanks on many lines": 'text = ("# a" + " " * 40 + "x\\n") * 20_000',

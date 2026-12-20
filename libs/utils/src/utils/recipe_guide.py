@@ -38,7 +38,9 @@ from utils.recipe_graph import build_graph
 GUIDE_SUFFIX = "_readme.md"                 # D-1634: `<recipe id>_readme.md`, beside the recipe
 GALLERY_GUIDE = "example_meta.md"           # D-1662: the guide of a Gallery example, beside its `data_analysis_recipe.yaml`
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
-MAX_BYTES = 1_000_000                       # PROVISIONAL: a guide is a page to read; a longer file is not shown
+# PROVISIONAL. A guide is a page to read; a longer file is not shown. The page is drawn on the server, so a hostile guide (from a session zip or a bundle) would make other users wait: the drawing
+# (`safe_markdown`) took up to 30 s for 1 MB of hostile text, and about 8 s for 200 kB (measured, loaded machine). The example guide is 12 kB.
+MAX_BYTES = 200_000
 
 VERSION_LINE = "Written for recipe version:"        # PROVISIONAL wording of the first line (D-1663)
 FIRST_SENTENCE = ("This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.")

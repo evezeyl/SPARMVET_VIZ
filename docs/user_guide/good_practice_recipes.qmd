@@ -182,7 +182,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 - **Say where a filter belongs.** Name the places as the map "Path of the data" names them, and say what a filter there reaches.
 - **Give your reasons, and only real ones.** When a limit has no reason you can give, write "no justification given". Do not make one up.
 - **Test it:** with the guide and the map only, can another person say what the recipe does and where to put a filter?
-- Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 1 MB.
+- Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
 
 The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
 
