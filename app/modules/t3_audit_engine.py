@@ -753,7 +753,7 @@ def stale_filter_rows(rows: list, types: dict) -> list:
         try:
             condition = filter_condition(col, row.get("op", "eq"), row.get("value"), now, row.get("closed", "both"))
             pl.DataFrame(schema={col: now}).filter(keep_missing(condition, col, na_of(row)))   # the condition is run once on no rows: a type clash is raised at run time too
-        except Exception as err:
+        except (FilterValueError, pl.exceptions.PolarsError) as err:   # the two errors a type clash gives (probed over many types and values); any other error is a fault, never told as the user's filter
             built = row.get("dtype")
             was = f", it was {built} when the filter was built" if built and str(built) != str(now) else ""
             stale.append((row, f"the column {col} is now of another type ({now}{was}) and the filter no longer fits it: {err}"))

@@ -188,6 +188,16 @@ def test_a_number_column_that_becomes_a_decimal_one_keeps_the_filter():
     assert _stale({"column": "g", "op": "ge", "value": 1, "dtype": "Int64"}, {"g": pl.Float64}) == []
 
 
+def test_a_fault_that_is_not_a_type_clash_is_not_turned_into_a_stale_row(monkeypatch):
+    import app.modules.t3_audit_engine as engine
+
+    def boom(*a, **k):
+        raise RuntimeError("machine fault")
+    monkeypatch.setattr(engine, "filter_condition", boom)
+    with pytest.raises(RuntimeError):
+        stale_filter_rows([{"column": "a", "op": "eq", "value": 1}], {"a": pl.Int64})
+
+
 # ---- the last net: _apply_filter_rows never skips
 
 def test_apply_filter_rows_never_skips_a_column_the_table_does_not_have():
