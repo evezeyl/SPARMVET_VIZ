@@ -297,11 +297,11 @@ def _table_samples(page: Page, expected_count: int, timeout: float = 15.0):
 
 
 def _view(page: Page, tier: str) -> None:
-    """Show the table of tier T1, T2 or T3 and wait until Shiny is idle; nothing is chosen again after it. In Audit mode (slice 3a) there is no data choice: T3 is the Result data of the open
+    """Show the table of tier T1, T2 or T3 and wait until Shiny is idle; nothing is chosen again after it. In Audit mode (slice 3a) there is no data choice: T3 is the table of the open
     plot, and the table `t` of this recipe has no tier-2 steps, so its tier 2 is its tier 1: both are shown as the place `T1:t`."""
     if tier == "T3":
         if in_audit_mode(page):
-            show_plot(page, PLOT)      # Audit mode has no plot tabs (slice 3b): the plot's Result data is shown from the lineage
+            show_plot(page, PLOT)      # Audit mode has no plot tabs (slice 3b): the table the plot reads is shown from the lineage
         else:
             set_view(page, "T3")
     else:

@@ -13,7 +13,7 @@ What a person does on the demo `1_test_data_ST22_dummy`, and sees (D-0535: "the 
 - the plot "MLST Bar" (a plot beside ResFinder) has no audited step and the same rows as before; its badge says so;
 - Compare shows the Original and the Audited pane of the AMR plot; the data table of the AMR plot in T1 shows the AUDITED table (D-0622: the same filter, written at tier 1 of ResFinder) and its badge says "audited";
 - "Remove step" (the bin of the card) gives every plot its original table back;
-- a column drop at the Result data (T3) of the plot is tried and added the same way.
+- a column drop at the table the plot reads is tried and added the same way.
 
 Mutation index (each seen failing): MUTATION B1 `_audited_t3_lf` returns None (HOME never reads the audited table: the rows do not drop).
 """
@@ -74,7 +74,7 @@ def _close_notices(page: Page) -> None:
 
 def _add_step_at(page: Page, place: str, column: str = "identity", op: str = "lt", value=99, reason: str = REASON) -> None:
     """FLOW-3: write a filter at `place` the one way: show the place (nothing else chosen), build the condition on the table shown, Try, mark "User verified", reason, Add to audit pipeline;
-    then show the AMR plot again, as the old dialog left the page (the plot's Result data on screen)."""
+    then show the AMR plot again, as the old dialog left the page (the table the plot reads on screen)."""
     show_place(page, place, keep_chosen=False)
     add_condition_step(page, column, op, value, reason, expected_places=1)
     _amr_plot(page)
@@ -110,7 +110,7 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     show_place(page, "T1:ResFinder")      # slice 3a: in Audit mode the table shown is the place chosen in Path of the data and shown
     wait_preview_rows(page, rows_after, timeout=30_000)
     expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, audited", timeout=20_000)
-    show_plot(page, "amr_heatmap")      # a table was shown: the plot's Result data is shown from the lineage (no plot tabs in Audit mode)
+    show_plot(page, "amr_heatmap")      # a table was shown: the table the plot reads is shown from the lineage (no plot tabs in Audit mode)
     wait_preview_rows(page, rows_after, timeout=30_000)
     # Compare: the Original and the Audited pane
     set_compare(page, True)
@@ -245,7 +245,7 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
 
 
 def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the_bin_gives_the_column_back(ready: Page, expected):
-    """FLOW-3: the column drop has the one way in (the column chooser, "Try the drop", the same panel, reason, Add to audit pipeline). A drop is offered at a table (T1, T2) and at the Result data (T3) of a plot (D-0878), so the
+    """FLOW-3: the column drop has the one way in (the column chooser, "Try the drop", the same panel, reason, Add to audit pipeline). A drop is offered at a table (T1, T2) and at the table a plot reads (D-0878), so the
     refusal of a key a later join reads (D-0358, by place) is not driven here at a table (it is tested headless: `test_audit_join_key_drops.py`, `libs/utils/tests/test_key_drop.py`, the engine's
     `test_audit_trial.py`)."""
     page = ready
@@ -290,7 +290,7 @@ def test_a_filter_at_tier2_of_resfinder_changes_the_plot_that_reads_that_tier2_a
         show_place(page, "T1:ResFinder")
         wait_preview_rows(page, expected["amr_before"], timeout=30_000)      # a step at tier 2 leaves tier 1 as it is
         expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, original", timeout=20_000)
-        show_plot(page, "amr_heatmap")      # a table was shown: the plot's Result data is shown from the lineage (no plot tabs in Audit mode)
+        show_plot(page, "amr_heatmap")      # a table was shown: the table the plot reads is shown from the lineage (no plot tabs in Audit mode)
         wait_preview_rows(page, expected["amr_after"], timeout=30_000)
     finally:
         _amr_plot(page)

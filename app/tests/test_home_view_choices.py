@@ -151,7 +151,7 @@ def test_audit_mode_shows_the_original_tables_on_t1_and_t2_where_no_step_changes
 
 
 def test_audit_mode_ignores_the_data_choice_and_shows_the_audited_result_data_with_nothing_shown(world, monkeypatch):
-    """The strip "Table to view" is hidden in Audit mode (slice 3a): a stale choice (here Source) changes nothing, the preview is the Result data (T3) of the open plot, audited."""
+    """The strip "Table to view" is hidden in Audit mode (slice 3a): a stale choice (here Source) changes nothing, the preview is the table the open plot reads, audited."""
     state = state_for("p_join", AUDITED_SCORE_LE_3)
     home = Home(world, monkeypatch, flags=AUDIT, mode="audit", home_state=state)
     assert ids(table(home, "SRC", "p_join", "T")) == ["s2", "s3"]

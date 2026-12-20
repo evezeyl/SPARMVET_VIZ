@@ -70,7 +70,7 @@ def _table_paths(recipe_file: Path) -> list[tuple[str, str]]:
             if tier2_steps(raw, collection):
                 found.append((f"{folder_key} T2 of {rid}@{collection}", _after_user(tier2_path_for(t1))))
         if folder_key != "tables":
-            continue                                        # the Result data (T3) of an audit copy and of a trial is stored nowhere (`orchestrator.materialize_tier3`: `store = handed is None`)
+            continue                                        # the table the plot reads of an audit copy and of a trial is stored nowhere (`orchestrator.materialize_tier3`: `store = handed is None`)
         for plot_id, entry in plot_entries(raw).items():
             target = entry.get("target_dataset")
             if isinstance(target, str) and tier3_steps(raw, plot_id):

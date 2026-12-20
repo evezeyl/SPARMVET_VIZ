@@ -63,8 +63,8 @@ def test_the_bar_exists_in_audit_mode_only_is_a_labelled_region_and_names_the_it
     show_place(page, "T1:ResFinder", keep_chosen=False)
     expect(page.locator("#shown_band_ui")).to_contain_text("Shown: ResFinder: Table, T1", timeout=30_000)   # the item shown, not the open plot's tab
     assert page.locator("#shown_band_ui").evaluate("(e) => !!e.closest('.spv-stepbar')"), "the band is the first line of the bar"
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Result data, T3", timeout=30_000)
+    show_place(page, "P:mlst_bar", keep_chosen=False)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)
     set_mode(page, "exploration")
     expect(page.locator(".spv-stepbar")).to_have_count(0, timeout=15_000)
 
@@ -98,7 +98,7 @@ def test_the_switch_shows_one_kind_at_a_time_and_try_says_why_it_is_off(ready: P
     expect(page.locator(".spv-stepbar-condition")).to_be_hidden()
     expect(page.locator(".spv-stepbar-drop")).to_be_visible()
     expect(page.locator("#step_try")).to_be_disabled()
-    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)    # the plot's Result data is shown on entering Audit: a drop is possible, nothing deselected yet
+    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)    # the table the plot reads is shown on entering Audit: a drop is possible, nothing deselected yet
     show_place(page, "T1:ResFinder", keep_chosen=False)
     expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=30_000)    # a table at T1 is shown: a drop is offered there too (D-0878); nothing deselected yet
     choose_kind(page, "filter")
@@ -109,8 +109,8 @@ def test_the_switch_shows_one_kind_at_a_time_and_try_says_why_it_is_off(ready: P
 def test_a_drop_is_tried_and_added_from_the_bar_at_the_result_data_of_the_plot_shown(ready: Page):
     page = ready
     _enter_audit(page)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Result data, T3", timeout=30_000)
+    show_place(page, "P:mlst_bar", keep_chosen=False)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)
     wait_shiny(page)
     page.evaluate("() => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(Object.keys(s.options)[0]); }")
     choose_kind(page, "drop")
@@ -128,8 +128,8 @@ def test_the_typed_value_and_the_trial_survive_a_try_and_the_typing_of_the_reaso
     """R4 in the browser: neither a Try nor typing the reason draws the form again, so the value typed in the Filters panel stays; folding the answer leaves the table visible."""
     page = ready
     _enter_audit(page)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Result data, T3", timeout=30_000)
+    show_place(page, "P:mlst_bar", keep_chosen=False)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)
     stage_condition(page, "year", "gt", 2000)
     page.locator("#fb_value").fill("1234")                  # a value typed and not added: it must still be there after the Try and the reason
     page.wait_for_timeout(300)
@@ -163,8 +163,8 @@ def test_at_1100_px_the_bar_lies_between_the_two_panels_and_its_parts_do_not_ove
     page = ready
     page.set_viewport_size({"width": 1100, "height": 900})
     _enter_audit(page)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Result data, T3", timeout=30_000)
+    show_place(page, "P:mlst_bar", keep_chosen=False)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)
     stage_condition(page, "year", "gt", 2000)
     try_staged(page)
     geometry = page.evaluate("""() => {
@@ -186,8 +186,8 @@ def test_at_1100_px_the_bar_lies_between_the_two_panels_and_its_parts_do_not_ove
 def test_the_controls_of_the_bar_come_in_reading_order_by_the_keyboard(ready: Page):
     page = ready
     _enter_audit(page)
-    show_place(page, "T3:mlst_bar", keep_chosen=False)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Result data, T3", timeout=30_000)
+    show_place(page, "P:mlst_bar", keep_chosen=False)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)
     stage_condition(page, "year", "gt", 2000)
     wait_shiny(page)
     order = page.evaluate("""() => [...document.querySelectorAll('.spv-stepbar input, .spv-stepbar button, .spv-stepbar summary')]

@@ -29,7 +29,7 @@ EXPLORATION WITH NO OPEN PLOT: today's code takes the first plot of the recipe (
 app's open anchor (`_resolve_t1_lf`, home_theater.py:341-342; `tier1_anchor`, server.py:178-191: an empty table when none is open, no table of the recipe) and the Source choice raises "The plot of this view is
 not a plot of the open data analysis recipe" (`_read_source_lf`). `viewed` returns the table the first plot reads in the first case and the nothing-chosen state in the second (the anchor is no table of the recipe).
 
-WORDS (the owner, 2026-11-26): the last table is "Result data (T3)"; the table a plot shows is "the table the plot reads (T1, T2 or T3)"; never "plot data" or "the plot's table".
+WORDS: the table a plot shows is "the table the plot reads (T1, T2 or T3)" (T3 is a named place of a table; the plot only draws); never "plot data", "the plot's table" or "Result data".
 
 PROVISIONAL (the builder's choices, not decided by the owner): the words returned (plain, for the screen to show or reword); that with several places chosen the FIRST valid one in the order
 given is shown and the others are counted (`others`), not shown (header-strip question 4 asks the owner to confirm "first clicked"); that a chosen place that is not valid is skipped and told

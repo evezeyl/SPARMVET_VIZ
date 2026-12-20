@@ -261,7 +261,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(page.locator("#home_data_preview_badge")).to_contain_text("TRIAL, not applied")
     expect(page.locator(AREA)).to_contain_text(TRIAL_WORDS)                            # beside the plot's title
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("TRIAL, not applied")
-    wait_figure(page, lambda h: h != before_figure, "the figure is drawn from the trial: it is another picture")   # a step at the Result data (T3) of a plot stores no table
+    wait_figure(page, lambda h: h != before_figure, "the figure is drawn from the trial: it is another picture")   # a step at the table a plot reads stores no table
     page.locator("#trial_discard").click()
     wait_shiny(page)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)

@@ -16,7 +16,7 @@ presses Try. The step is written at the place shown, plus the other places chose
 - the words of the three states and of Compare beside a trial (`compare_left_label`, `compare_right_label`, `band_trial_line`).
 
 PROVISIONAL (the builder's words and choices; the owner reads them): every sentence below; the button labels "Try" and "Discard"; that a trial is written at the places chosen only when the place shown is
-among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that with nothing chosen the place is the one shown (the open plot's Result data (T3) when nothing was shown); the order of the causes of
+among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that with nothing chosen the place is the one shown (the table the open plot reads when nothing was shown); the order of the causes of
 `end_cause` (the first that applies is told).
 
 Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/tests/test_audit_try.py. If deleted: HOME's Audit mode has no Try.

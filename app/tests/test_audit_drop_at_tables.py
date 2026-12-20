@@ -1,4 +1,4 @@
-"""A column drop is offered at a first-stage (T1) and a second-stage (T2) table place too, not only at the Result data (T3) of a plot (ledger D-0878, Q-049 b; D-0358, D-0861).
+"""A column drop is offered at a first-stage (T1) and a second-stage (T2) table place too, not only at the table a plot reads (ledger D-0878, Q-049 b; D-0358, D-0861).
 
 # @deps
 # consumes: app/modules/step_bar.py (try_state), app/handlers/trial_handlers.py (_try_drop), app/modules/audit_trial.py (PlaceTrial), app/modules/audit_places.py, libs/utils/src/utils/key_drop.py
@@ -7,7 +7,7 @@
 # @end_deps
 
 What the design expects (and what is tested), on the demo `1_test_data_ST22_dummy` and its real data, and on the small `Wide` recipe of the export tests:
-- the drop kind is offered at the item shown when it is a table at T1 or T2 or a plot's Result data (T3); never with nothing shown; the metadata is never a place (D-0632); T2 of a table with no
+- the drop kind is offered at the item shown when it is a table at T1 or T2 or the table a plot reads; never with nothing shown; the metadata is never a place (D-0632); T2 of a table with no
   tier-2 steps is not a place (it is its T1);
 - a column nothing reads is tried at a T1 place and at a T2 place: the engine counts the columns removed (no row), the table at the place changes, and the tables and plots built from it are told as
   information; applying it gives an audited table without the column and every table and plot equal to a computation from scratch;
@@ -195,7 +195,7 @@ def test_several_columns_next_to_a_join_key_are_refused_together_and_the_rule_de
 
 
 def test_the_trial_of_a_drop_at_a_table_is_not_stopped_by_the_old_gate_that_wanted_a_plot(monkeypatch, world):
-    """MUTATION D1 fails here: with the old gate `T3:` only, the click at a T1 place ends with the notice "show a plot's Result data" and no trial."""
+    """MUTATION D1 fails here: with the old gate `T3:` only, the click at a T1 place ends with the notice "show the table a plot reads" and no trial."""
     columns = names_at(world, AMR_T1)
     harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, [COLUMN]), columns=columns, shown=AMR_T1, plans=world.plans)
     assert _nodes_of(harness) == [(COLUMN, AMR_T1)] and harness.notes[-1].startswith("The drop is tried")

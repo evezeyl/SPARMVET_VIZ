@@ -746,7 +746,7 @@ def define_server(input, output, session, *,
         return _the_trial().trial_place(node) if trial_state.get() is not None else None
 
     def _trial_plot_reader(plot_id: str):
-        """The Result data (T3) of a plot with the step being tried, or None. Depends on `trial_state`."""
+        """The table a plot reads, with the step being tried, or None. Depends on `trial_state`."""
         return _the_trial().trial_plot(plot_id) if trial_state.get() is not None else None
 
     def _trial_reaches(plot_id: str | None) -> bool:
@@ -938,7 +938,7 @@ def define_server(input, output, session, *,
             return _resolve_t1_lf(spec)
         plot_id = _plot_id_of(spec)
         if chosen == "T3" and plot_id is not None:
-            # the Result data of a plot: the table of the place its `from:` names (D-1425); audit steps are written at that place (D-1466)
+            # the table a plot reads: the table of the place its `from:` names (D-1425); audit steps are written at that place (D-1466)
             node = f"P:{plot_id}"
         else:
             node = place_path.resolve(_open_graph(), plot_id, table, chosen)
@@ -2812,7 +2812,7 @@ def define_server(input, output, session, *,
             lf = _resolve_active_lf(spec)
             # HOM-41 fix: audited drops remove columns from the T3 table in Audit mode only — every other view is the table as it is. The table
             # of the audit copy already lacks them: the chooser lists the columns of the table it is shown with.
-            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the Result data (T3) of a plot (the bar's kind "Drop columns")
+            # D-0878: a column drop is tried at the item shown in Audit mode: a table at T1 or T2, or the table a plot reads (the bar's kind "Drop columns")
             audit_t3 = _in_audit() and _effective_shown_place() is not None
             cols = list(lf.collect_schema().names())
             label_text = (

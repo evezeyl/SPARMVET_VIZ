@@ -601,7 +601,7 @@ def test_the_export_and_the_view_apply_the_steps_they_are_given_a_key_drop_at_a_
 # ---------------------------------------------------------------------------------------------- D-0861: the refusal shows its reason and blocks nothing else
 
 def test_a_refused_key_drop_shows_the_reason_and_the_next_step_can_still_be_tried(monkeypatch):
-    """D-0358 stands, D-0861. HOME offers a drop at the Result data (T3) of a plot and at tables (D-0878); at a plot's T3 the real rule refuses nothing, so the refusal is driven by the rule's own sentence
+    """D-0358 stands, D-0861. HOME offers a drop at the table a plot reads and at tables (D-0878); at a plot's T3 the real rule refuses nothing, so the refusal is driven by the rule's own sentence
     (`key_drop_sentence`, real) through a stand-in verdict for one column: the sentence is shown with "Nothing was tried."; the audit is not blocked: a drop of another column
     is then tried. (As built, a refusal at a T1/T2 place comes only from `audit_copy.add_step`, tested in libs/utils/tests/test_key_drop.py.)"""
     from app.tests.test_trial_panel_dependencies import _flush

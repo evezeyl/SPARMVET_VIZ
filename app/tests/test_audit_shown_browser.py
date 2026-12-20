@@ -17,10 +17,10 @@ built is cleared, with a notice, only when ANOTHER table is shown; the place sho
 
 What a person does and sees, on the demo `1_test_data_ST22_dummy`:
 - "Table to view" exists in Exploration with its own choice, is absent in Audit mode, and Exploration keeps its choice;
-- Path of the data is open when Audit mode is entered; with nothing shown the band names the open plot's Result data (T3);
+- Path of the data is open when Audit mode is entered; with nothing shown the band names the table the open plot reads;
 - a choice changes nothing (band, title, preview rows, columns); the chosen place is listed with Show; Show changes all of them, and the column chooser and the filter form hold that table's columns;
 - two places in two graphs: "Show selection" shows the first clicked and the band says "First clicked shown, 1 other place not shown"; clicking in the other order shows the other;
-- a table no plot reads says so; a plot node shows its Result data (there are no plot tabs in Audit mode, slice 3b: `test_audit_one_plot_browser.py`);
+- a table no plot reads says so; a plot node shows the table it reads (there are no plot tabs in Audit mode, slice 3b: `test_audit_one_plot_browser.py`);
 - a staged condition survives showing the same table again and is cleared, with a notice, when another table is shown;
 - a selection that is not the table shown is refused at "Try" of the Filters panel with "Select individually to show", and nothing is tried;
 - leaving Audit mode forgets the shown item; entering it again shows the open plot's table;

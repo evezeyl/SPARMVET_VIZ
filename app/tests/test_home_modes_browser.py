@@ -120,7 +120,7 @@ def test_audit_mode_has_compare_and_builds_a_condition_to_try_on_any_table_shown
         expect(page.locator("[id$='_cmp_base'].shiny-plot-output").first).to_be_visible(timeout=20_000)
         set_compare(page, False)
         expect(page.locator("[id$='_cmp_base'].shiny-plot-output")).to_have_count(0, timeout=15_000)
-        # the form builds the condition of an audit step: no Apply and no Send to Audit (FLOW-3: a step is tried, then added); Try is offered once a row is staged, on the plot's Result data and on a table too
+        # the form builds the condition of an audit step: no Apply and no Send to Audit (FLOW-3: a step is tried, then added); Try is offered once a row is staged, on the table the plot reads and on a table too
         set_view(page, "T3")
         expect(page.locator("#filter_send_to_audit")).to_have_count(0)
         expect(page.locator("#filter_apply")).to_have_count(0)
