@@ -1086,7 +1086,7 @@ class TestPreviewFiltersOnReferenceViews:
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
         set_view(page, "T2")                         # the one named T2 of this plot
-        img = page.locator(".shiny-plot-output img").first
+        img = page.locator(".shiny-plot-output img[alt='Plot: mlst_bar']")
         expect(img).to_be_visible(timeout=15_000)
         src_before = img.get_attribute("src")
         page.wait_for_selector("#home_data_preview tbody tr", timeout=15_000)
@@ -1102,11 +1102,11 @@ class TestPreviewFiltersOnReferenceViews:
         try:
             expect(page.locator("#home_data_preview_badge .spv-view-note", has_text="preview filter")).to_be_visible(timeout=15_000)    # the table shown IS filtered
             page.wait_for_timeout(1_500)
-            assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, "the plot changed with the filter on the named T2"
+            assert page.locator(".shiny-plot-output img[alt='Plot: mlst_bar']").get_attribute("src") == src_before, "the plot changed with the filter on the named T2"
             for view in ("T1", "T2", "T3"):
                 set_view(page, view)
                 page.wait_for_timeout(500)
-                assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, view
+                assert page.locator(".shiny-plot-output img[alt='Plot: mlst_bar']").get_attribute("src") == src_before, view
         finally:
             set_view(page, "T2")
             if page.locator("#filter_remove_0").count():
