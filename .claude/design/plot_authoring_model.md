@@ -1,6 +1,6 @@
 # Design: Canonical Plot Model & BLUEPRINT Authoring Seam
 # Tracks: BP-PLOT-MODEL-1 (foundation), BP-COMPONENT-FORMS-1 (sits on top)
-# Status: DESIGN — drafted 2026-05-20. Authority: @dasharch.
+# Status: DESIGN — drafted 2026-05-20; the model, the seam and the removal of the old keys are built (`plot_config_resolver.py:325-376`). Authority: @dasharch.
 # Companion: .claude/design/plot_config_cascade.md (the RENDER side; this is the AUTHORING side)
 # Companion ADRs: ADR-083 (this model), ADR-082 (BLUEPRINT feature set), ADR-081 (palette/cascade), ADR-036 (Artist parity)
 
@@ -10,7 +10,7 @@
 
 A plot has exactly **one** internal representation in code: a **canonical grammar-of-graphics model** —
 a data mapping plus an ordered list of layers, where the primary geom is just the first layer. This is
-what `plotnine` itself models (`ggplot(df, aes(...)) + geom_*() + scale_*() + ...`), and it is already
+what `plotnine` itself models (`ggplot(df, aes(...)) + geom_point() + scale_x_log10() + ...`, each a registered component with its prefix: `plotnine_geom_point`), and it is already
 what the render resolver produces internally.
 
 The legacy data analysis recipe keys — `factory_id`, flat `x:`/`y:`/`fill:` — are **input sugar**, not part of the
@@ -26,12 +26,11 @@ and BLUEPRINT each use it.
 
 ## 1. Why this exists (the problem)
 
-Today a plot spec mixes two abstraction levels (verified in real data analysis recipes, e.g.
-`testing/recipes/1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml`):
+The plot spec of the form that ADR-083 removed mixed two abstraction levels (it was the form of
+`testing/recipes/1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml` when this page was written):
 
 ```yaml
 factory_id: "boxplot_logic"   # primary geom HIDDEN behind a chart-type id
-target_dataset: "FastP"
 x: "sample_id"                # mapping is FLAT
 y: "total_reads"
 title: "Total Reads by Sample (QC)"
@@ -46,7 +45,7 @@ Consequences:
 - **`factory_id` is a vestige.** It comes from the original Visualization Factory / `draw_plot(df,x,y,color)`
   pattern (dasharch.md §5), a coarse "pick a chart type" idea that predates the grammar-of-graphics
   `layers:` system (ADR-036) and now coexists awkwardly with it. `plotnine` has no such concept.
-- **Round-trip is lossy.** `factory_id → geom` is one-way; on save you cannot tell whether a `geom_col`
+- **Round-trip is lossy.** `factory_id → geom` is one-way; on save you cannot tell whether a column geom
   came from `factory_id: bar_logic` or an explicit layer.
 
 The fix is **not** a render-path redesign. The render path already normalises this away. The fix is to
@@ -61,21 +60,22 @@ A plot, in code, is this dict. Nothing else is "a plot."
 
 ```python
 {
-    "target_dataset": str,            # which assembled collection feeds this plot
+    "from":           str,            # the place this plot reads: a table, a named T2 or a named T3 (D-1425);
+                                      # an entry key of the app, not plot content: the plot holds no data steps (D-1426)
     "mapping":        dict[str, str], # aesthetic -> column   (the plotnine aes())
     "layers":         list[Layer],    # ORDERED; layers[0] is the primary geom
     "theme":          str | None,     # plot-level scalar (a registered theme component)
     "facet_by":       str | None,     # plot-level scalar
     "palette":        str | None,     # plot-level scalar (resolved by _apply_palette)
-    "labels":         dict,           # {title, x, y, fill, ...}  -> labs()
+    "labels":         dict,           # display names of columns in this plot (the figure text is a plotnine_labs layer, D-0253)
     "guides":         dict,           # legend/colorbar config
     "_meta":          dict,           # PRESERVED passthrough: taxonomy + unknown keys (see §6)
 }
 
 # Layer:
 {
-    "name":    str,    # a registered component: geom_*, stat_*, scale_*, coord_*,
-                       #                          facet_*, theme_*, guides, labs
+    "name":    str,    # a registered component with its prefix (plotnine_, modif_, step_; D-1517):
+                       # the families geom, stat, scale, coord, facet, theme, guide, labs
     "params":  dict,   # component params (the same 8-widget ui_schema params)
     "comment": str,    # free-text intent (BP-COMMENTS-1); preserved, never sent to plotnine
 }
@@ -86,11 +86,12 @@ Key properties:
 - **The geom is `layers[0]`** — a layer like any other. There is no special "geom slot."
 - **`mapping` is explicit** — never flat top-level `x:`/`y:` in the canonical form.
 - **Plot-level scalars** (`theme`, `facet_by`, `palette`) stay scalar because the cascade treats them as
-  winner-takes-all keys (plot_config_cascade.md §2). A `theme_*` *layer* and the `theme:` scalar both
+  winner-takes-all keys (plot_config_cascade.md 3.1). A theme *layer* and the `theme:` scalar both
   resolve to the same effective theme via dedup; authors may use either, but BLUEPRINT writes the scalar
-  for plot-level intent and a `theme_*` layer only when a layer-position matters.
-- **`_meta`** carries everything the model does not interpret (gallery taxonomy `family`/`pattern`/
-  `difficulty`, author notes, future keys) so round-trip is lossless.
+  for plot-level intent and a theme layer only when a layer-position matters.
+- **`_meta`** carries everything the model does not interpret so round-trip is lossless; the keys of the entry
+  that belong to the app (`from`, `ui_label`, `description`, `why`, `comment`, `taxonomy`, `plot_engine`:
+  `recipe_spec.yaml` `entry_keys`) are not plot content.
 
 This mirrors `plotnine` exactly: `mapping` = `aes()`, `layers` = the `+ geom/scale/...` chain.
 
@@ -141,18 +142,18 @@ the canonical model via the seam.
 | **Add a layer** | Component picker filtered by `context: ["plot"]` → `add_node` appends a layer node `{name, params:{}, comment:""}` and opens its form (Add==Edit, ADR-082 §5.1). |
 | **Mapping form** | A small dedicated form (NOT the component picker): column pickers for `x`, `y`, `fill`, `color`, `facet_by`. Mapping is `aes()`, not a component — it needs its own widget set. |
 | **Reorder** | Layer order is the plotnine `+` order. Drag/reorder updates `canonical["layers"]` order. |
-| **Commit** | `serialise_plot_spec(canonical)` → write the plot entry's content keys (its `mapping:` + `layers:` and the others; the entry has no `spec:` key since 2026-11-17). **Never `tier3`** (that legacy dump is the bug fixed here — see §8). |
+| **Commit** | `serialise_plot_spec(canonical)` → write the plot entry's content keys (its `mapping:` + `layers:` and the others; the entry has no `spec:` key since 2026-11-17) and its `from:`. **Never a data step on the plot**: a plot holds no steps (D-1426); its data steps go in the named place it reads (see §8). |
 
 **Starter templates (replaces `factory_id` UX).** "Pick a chart type to begin" survives as a BLUEPRINT
-*template*, not a stored data analysis recipe key: choosing "Bar chart" seeds `layers=[{name: geom_col}]` + empty
+*template*, not a stored data analysis recipe key: choosing "Bar chart" seeds `layers=[{name: plotnine_geom_col}]` + empty
 mapping slots. The template is authoring-time sugar; what gets stored is the explicit canonical model.
 
 ---
 
 ## 5. How HOME works (and why the boundary holds)
 
-HOME does **not** author L4 layers. Per ADR-082 §4, HOME T3 is a *Publication Finisher*, locked to
-filters / exclusions / column-drops. Its one **L5** is the seed pin of a plot (the Reshuffle;
+HOME does **not** author L4 layers. HOME's audit writes filters, exclusions and column drops as audit
+steps at a place (a tier 1, a named T2 or a named T3), never on a plot (D-1456). Its one **L5** is the seed pin of a plot (the Reshuffle;
 plot_config_cascade.md §6): `random_state` only. Only the recipe decides colours, palette and theme (D-1304).
 Session-only, never written to the data analysis recipe.
 
@@ -196,8 +197,8 @@ Following the transformer precedent (decorators renamed to match the Polars API)
 A second representation that lingers "just in case" is exactly the kind of ambiguity that breeds bugs
 (the lossy round-trip in §1 is one). One format, one path.
 
-- **Component names already match plotnine** — `geom_*`, `stat_*`, `scale_*`, `coord_*`, `facet_*`,
-  `theme_*` (ADR-036 parity). No rename needed there.
+- **Component names carry plotnine's name after a prefix** — `plotnine_` (exact), `modif_` (changed),
+  `step_` (own) (D-0091, D-0210; built with D-1517).
 - **`factory_id` has no `plotnine` analogue → it is removed from the model entirely.** Not renamed in
   place (renaming to `chart_type` would keep a non-grammar concept alive). Same for top-level flat
   aesthetics (`x:`/`y:`/`fill:` outside a `mapping:` block).
@@ -227,28 +228,22 @@ The seam survives — only the legacy-expansion logic inside it is removed. Post
 the canonical shape (`mapping` + `layers`, geom present), (b) splits known keys vs `_meta`, (c) raises the
 helpful legacy-format error. `serialise_plot_spec` remains its inverse.
 
-Also delete the **dead** `_standardize_config` (viz_factory.py:455) — its own docstring says the resolver
-replaced it; confirmed uncalled.
+The dead `_standardize_config` is deleted (only a docstring names it, `viz_factory.py:199`).
 
 Net: the grammar is plotnine-faithful, there is exactly one plot format, and any legacy straggler fails
 loud instead of silently rendering through a hidden path.
 
 ---
 
-## 8. The tier3 commit bug (fixed by this model)
+## 8. Where BLUEPRINT writes data steps
 
-Both `_handle_data_analysis_recipe_save_internal` (blueprint_handlers.py:826-828) and `btn_download_data_analysis_recipe`
-(blueprint_handlers.py:971) currently wipe `tier1`/`tier2` and dump the whole logic stack into
-`wrangling.tier3`. This contradicts ADR-082 §4 ("BLUEPRINT never writes T3") and is meaningless for a
-geom node. It is legacy from when this class was the Test Lab "Wrangle Studio."
-
-Under this model the commit path routes by node kind + active component role:
-- **Wrangling action nodes** → the source component's `wrangling.tier1`/`tier2` (the tier they were loaded
-  from), never tier3.
-- **Plot layer nodes** → the plot spec file's `layers:` via `serialise_plot_spec`.
-- **T3 is never written by BLUEPRINT.** It is HOME-only (ADR-082 §4).
-
-This is tracked as part of the commit task (§9), not silently bundled into BP-COMPONENT-FORMS-1.
+The old commit path of BLUEPRINT dumped the whole logic stack into a tier 3 (a legacy of the Test Lab
+"Wrangle Studio"). Under this model and the `from:` form the commit path routes by node kind:
+- **Data step nodes** → the place they were loaded from: the `tier1` of a table or a joined table, or a
+  named T2 or named T3 written inside its table (D-1452). BLUEPRINT may author named T3s (D-1419, D-1426;
+  `spaces/BLUEPRINT.md`).
+- **Plot layer nodes** → the plot entry's `layers:` via `serialise_plot_spec`.
+- **A plot never receives data steps.** The checker refuses `tier3` and `steps` on a plot (F06).
 
 ---
 
@@ -263,7 +258,7 @@ emit canonical. Dependencies are explicit so nothing is forgotten.
 | 2 | **BP-PLOT-LOAD-1** | `[sonnet/high]` | BLUEPRINT plot_spec load → mapping form + layer nodes (geom incl.) via `normalise_plot_spec`. `plot_spec` branch (blueprint_handlers.py:264) currently only visualizes — never sets logic_stack. Read-only first. | 1 |
 | 3 | **BP-COMPONENT-FORMS-1** | `[opus/high]` | Component picker (context `plot`) + `search_components` helper + add/edit layer nodes via the shared 8-widget form. Node-kind discriminator (`{component}` vs `{action}`); branch in `bp_action_form_ui`, `_bp_apply_node_handler`, `logic_stack_ui`. | 1, 2, BP-COMPONENT-SCHEMA-1 (done) |
 | 4 | **BP-MAPPING-FORM-1** | `[sonnet/medium]` | Dedicated mapping form (x/y/fill/color/facet_by column pickers) — `aes()`, not a component. | 1 |
-| 5 | **BP-PLOT-COMMIT-1** | `[opus/high]` | `serialise_plot_spec` → write plot spec `layers:`; route wrangling nodes to their source tier; **kill the tier3 dump** (§8). BLUEPRINT emits canonical only (no factory_id). | 1 |
+| 5 | **BP-PLOT-COMMIT-1** | `[opus/high]` | `serialise_plot_spec` → write plot spec `layers:`; route wrangling nodes to their source place; **kill the tier 3 dump** (§8). BLUEPRINT emits canonical only (no factory_id). | 1 |
 | 6 | **BP-PLOT-MIGRATE-1** | `[sonnet/medium]` | `assets/scripts/migrate_plot_specs.py` (argparse) — rewrite the 19 legacy data analysis recipes (13 plot specs + 6 masters) to canonical: factory_id→explicit geom (bar y-check → geom_col/geom_bar; heatmap color→fill+geom_tile), flat aes→`mapping:`. Scan `tests/` fixtures too. Verify render parity before/after (debug_gallery). **Update generators**: `create_data_analysis_recipe.py:281`, `debug_bootstrap_viz_yamls.py` → emit canonical. | 1 |
 | 7 | **BP-PLOT-DOCS-1** | `[sonnet/medium]` | Rewrite plot-spec format authority to canonical, remove factory_id: `rules_data_analysis_recipe_structure.md §8` (the `factory_id` table + examples), `rules_agent_role_bioscientist.md §3-C`, `docs/appendix/data_analysis_recipe_structure.yaml`, `project_conventions.md`, `testing/recipes/1_test_data_ST22_dummy.yaml` (the §3 structural reference). Confirm `rules_gallery_standards.md` already canonical (it is). | — (do before 8) |
 | 8 | **BP-PLOT-LEGACY-REMOVE-1** | `[sonnet/high]` | Remove factory_id expansion + flat-aes promotion + `_FACTORY_GEOMS` + bar y-check + heatmap remap from `normalise_plot_spec`; replace with a hard helpful `PipelineError` (§7a.4). Update `test_plot_config_resolver.py`: drop expansion tests, add legacy-error tests. **Gate:** `grep -rn factory_id config/ assets/ app/ libs/ tests/` returns only this error code + historical ADRs. | 5, 6, 7 |
@@ -286,8 +281,8 @@ Tasks 1–2 are behaviour-neutral for rendering. 3–5 are the authoring feature
 ## 11. References
 
 - `.claude/design/plot_config_cascade.md` — the five-tier render cascade (the RENDER side)
-- ADR-082 — BLUEPRINT feature set + T1/T2-vs-T3 boundary (BLUEPRINT never writes T3)
+- ADR-082 — BLUEPRINT feature set (its "BLUEPRINT never writes T3" is replaced: BLUEPRINT authors named T3s, D-1419, D-1426)
 - ADR-036 — Artist Parity (component names match plotnine)
 - ADR-075 — 8-widget `ui_schema` form renderer
-- `libs/viz_factory/src/viz_factory/plot_config_resolver.py` — `_normalise_spec` (to be promoted), `_FACTORY_GEOMS`
+- `libs/viz_factory/src/viz_factory/plot_config_resolver.py` — `normalise_plot_spec`, `serialise_plot_spec`
 - `rules_data_analysis_recipe_structure.md §8` — `analysis_groups` + plot spec file structure

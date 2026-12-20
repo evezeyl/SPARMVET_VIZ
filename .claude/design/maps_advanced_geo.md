@@ -12,8 +12,8 @@
 The original `VIZ-GEOM-MAP-1` task was filed as *"blocked — plotnine has no native GeoDataFrame/spatial support."* **That premise is false.** Verified 2026-05-22 against the installed stack:
 
 - plotnine **0.15.4** ships `geom_map` with `REQUIRED_AES = {'geometry'}` — it draws shapely geometries directly (the plotnine analogue of ggplot2 `geom_sf`).
-- The registration is already half-written (commented out) at [geoms/core.py:822](../../libs/viz_factory/src/viz_factory/geoms/core.py#L822).
-- `geom_polygon`, `coord_equal`, `coord_fixed` are **all registered already**.
+- The registration is already half-written (commented out) at [geoms/core.py:818](../../libs/viz_factory/src/viz_factory/geoms/core.py#L818).
+- `plotnine_geom_polygon`, `plotnine_coord_equal`, `plotnine_coord_fixed` are **all registered already** (component names carry their prefix, D-1517).
 
 Maps are therefore not blocked by the plotting library. The real question is **how geometry travels through a Polars/Parquet tabular pipeline** — a data-contract problem, not a rendering problem.
 
@@ -21,7 +21,7 @@ This split gives two solutions:
 
 | | Solution A (separate — shipping now) | **Solution B (this doc)** |
 |---|---|---|
-| Geom | `geom_polygon` (registered) | `geom_map` (uncomment + wire) |
+| Component | `plotnine_geom_polygon` (registered) | `plotnine_geom_map` (uncomment + wire) |
 | Geometry as | x/y/group **numeric columns** | shapely `geometry` objects |
 | New deps | none | geopandas + shapely (+ pyproj) |
 | Projections / CRS | none (flat lat/long) | full |
@@ -94,35 +94,36 @@ Add to `libs/viz_factory/pyproject.toml` as an **optional extra** (so the lib st
 geo = ["geopandas>=1.0", "shapely>=2.0"]   # pyproj pulled transitively
 ```
 
-- VizFactory imports geopandas **lazily** inside the `geom_map` handler — a plain (non-geo) install raises a clear `VisualizationError("geom_map requires the 'geo' extra: pip install viz_factory[geo]")` rather than an ImportError at module load.
+- VizFactory imports geopandas **lazily** inside the `plotnine_geom_map` handler — a plain (non-geo) install raises a clear `VisualizationError("plotnine_geom_map requires the 'geo' extra: pip install viz_factory[geo]")` rather than an ImportError at module load.
 - Keeps the Clear-Lines policy intact: geo deps belong to the Artist pillar only; the data engine never imports them.
 
 ---
 
 ## 5. Data analysis recipe format design (B1)
 
-A map plot spec references a boundary asset and a join key, then maps `fill` to an analytical column:
+A map plot entry reads the place that holds the analytical column with `from:` (a table, a named T2 or a named T3; D-1425), references a boundary asset and a join key, then maps `fill` to the analytical column. The entry holds its content directly (no `spec:` key, D-0237) and no data steps (D-1426). PROPOSAL, not valid today: `geo_source` is not a key of the format and `plotnine_geom_map` is not registered, so the check refuses both until Solution B is decided and built.
 
 ```yaml
-spec:
-  target_dataset: amr_rate_by_county
-  geo_source:                          # NEW block — Solution B only
+amr_rate_map:                          # a plot entry under analysis_groups.<group>.plots
+  ui_label: Resistance rate by county
+  from: amr_rate_by_county             # the place the plot reads
+  geo_source:                          # NEW block — Solution B only (PROPOSAL)
     boundary_asset: "norway_counties"  # named reference in config/geo/boundaries.yaml
-    region_key_data: "county_name"     # column in target_dataset
+    region_key_data: "county_name"     # column of the place named by from:
     region_key_geo: "NAME_1"           # column in the boundary GeoDataFrame
     crs: "EPSG:4326"                    # optional reprojection target
   mapping:
     fill: resistance_rate              # analytical column → choropleth colour
   layers:
-    - name: geom_map
+    - name: plotnine_geom_map          # PROPOSAL: not registered yet
       params: {}
-    - name: coord_equal                # or a projected coord once supported
+    - name: plotnine_coord_equal       # or a projected coord once supported
       params: {}
-    - name: scale_fill_continuous
-      params: {palette: "viridis"}
+    - name: plotnine_scale_fill_continuous
+      params: {}
 ```
 
-- `geo_source` is a new optional spec block, parsed only when a `geom_map` layer is present.
+- `geo_source` is a new optional key of a plot entry, parsed only when a `plotnine_geom_map` layer is present; it would need a ledger line and a change of `recipe_spec.yaml` (D-1259, D-1260).
 - Boundary assets are registered centrally (a new `boundaries.yaml` in `config/geo/`, not created yet: name → path + default keys + provenance), resolved by the bootloader and injected into VizFactory (same pattern as palettes, ADR-081 §6a — never read from disk inside the library).
 - Region-key reconciliation is the user's responsibility (clean join), aided by TEST_LAB's ID-reconciliation tool.
 
@@ -132,19 +133,19 @@ spec:
 
 Single new branch in `VizFactory.render()`:
 
-1. Detect a `geom_map` layer in the resolved config.
+1. Detect a `plotnine_geom_map` layer in the resolved config.
 2. If present and `geo_source` set: load + cache the boundary GeoDataFrame; reproject if `crs` differs; merge the collected pandas frame onto it (left join, geo side as left to preserve all regions); pass the result as the layer `data`.
-3. If `geom_map` present but geo extra missing → `VisualizationError` with install hint.
-4. Predicate-pushdown filters continue to apply to the **tabular** side before the merge (so filtering by year/species still works; filtering by geometry does not — acceptable).
+3. If `plotnine_geom_map` present but geo extra missing → `VisualizationError` with install hint.
+4. The steps of the place the plot reads apply to the **tabular** side before the merge (so filtering by year/species still works; filtering by geometry does not — acceptable).
 
-This is one localized change at the existing single render call site — it composes with the L1–L5 plot-config cascade (`plot_config_cascade.md`) because `geom_map` is just another layer.
+This is one localized change at the existing single render call site — it composes with the L1–L5 plot-config cascade (`plot_config_cascade.md`) because `plotnine_geom_map` is just another layer.
 
 ---
 
 ## 7. Projection / CRS handling
 
-- **v1:** support `coord_equal` (flat lat/long, equal aspect) — adequate for Norway and Europe at surveillance scale.
-- **v2:** add a projected-coordinate option. plotnine has no `coord_sf`; the pragmatic route is to **reproject the GeoDataFrame** (geopandas `.to_crs(...)`) before handing to `geom_map`, so the geometry is already in projected units and `coord_equal` renders it correctly. CRS target comes from `geo_source.crs`.
+- **v1:** support `plotnine_coord_equal` (flat lat/long, equal aspect) — adequate for Norway and Europe at surveillance scale.
+- **v2:** add a projected-coordinate option. plotnine has no `coord_sf`; the pragmatic route is to **reproject the GeoDataFrame** (geopandas `.to_crs(...)`) before handing to `geom_map`, so the geometry is already in projected units and `plotnine_coord_equal` renders it correctly. CRS target comes from `geo_source.crs`.
 
 ---
 
@@ -185,6 +186,6 @@ B2/B3 are only justified if SPARMVET takes on genuine GIS requirements (spatial 
 
 ## 11. Relationship to scheduled work
 
-- **Solution A** (`MAP-A-*` in `tasks.md`) ships choropleths now with zero new deps — `geom_polygon` + a boundary-fortification asset script. It is the prerequisite learning step and may satisfy the real need entirely.
+- **Solution A** (`MAP-A-*` in `tasks.md`) ships choropleths now with zero new deps — `plotnine_geom_polygon` + a boundary-fortification asset script. It is the prerequisite learning step and may satisfy the real need entirely.
 - **`VIZ-GEOM-MAP-1` / `GALLERY-MAP`** are re-pointed to this document as Solution B; they remain deferred (a deliberate architecture choice, not a library block).
-- The commented-out `geom_map` at [geoms/core.py:822](../../libs/viz_factory/src/viz_factory/geoms/core.py#L822) must **not** be uncommented until Solution B is scheduled — registering it without the geo extra + render branch would surface a geom that errors on use.
+- The commented-out `geom_map` at [geoms/core.py:818](../../libs/viz_factory/src/viz_factory/geoms/core.py#L818) must **not** be uncommented until Solution B is scheduled — registering it without the geo extra + render branch would surface a geom that errors on use.
