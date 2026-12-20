@@ -150,6 +150,7 @@ def test_the_open_plot_does_not_depend_on_which_tab_exploration_had_when_a_plot_
 def test_the_words_of_the_plot_area(world):
     assert plot_area_title("AMR Heatmap") == "Plot shown: AMR Heatmap"
     lines = table_shown_lines("ResFinder: Table, T1", ["AMR Heatmap", "MLST"])
+    assert lines[0] == "No figure: ResFinder: Table, T1 is a table. A figure is a plot."
     assert lines[0].startswith("No figure: ResFinder: Table, T1 is a table")
     assert "2 plots are built from it: AMR Heatmap, MLST." in lines and lines[-1].startswith("To see a figure")
     one = table_shown_lines("X", ["P"])

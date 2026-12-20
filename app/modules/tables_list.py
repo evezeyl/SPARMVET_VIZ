@@ -14,7 +14,7 @@ with its own table, and with none it says "No plot for this table". A click on t
 none can be written yet, so the table shown is the table itself (`exploration_view`). The Source choice names the source tables that feed the picked table (D-1414). The words below are PROVISIONAL.
 
 # @deps
-# provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, function:plots_of_table, function:plot_buttons, constant:PICK_PLOTS_WORDS, constant:T3_SAME_WORDS
+# provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, function:plots_of_table, function:plot_buttons, constant:PICK_PLOTS_WORDS
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/handlers/home_theater.py, app/tests/test_tables_list.py
 # doc: .claude/design/spaces/HOME.md (the Tables section), .claude/knowledge/decision_ledger.md (D-1397, D-1398, D-1399, D-1400)
@@ -31,7 +31,6 @@ from utils.recipe_graph import RecipeGraph
 NO_PLOT_WORDS = "No plot for this table"     # D-0808, D-0867: her words, exact
 METADATA_LABEL = "Metadata"                   # PROVISIONAL words
 PICK_PLOTS_WORDS = "Plots built from this table (click one to open it):"               # PROVISIONAL words
-T3_SAME_WORDS = "a table has no Result data of its own: T3 shows the table"                                      # PROVISIONAL words
 AUDIT_NOTE = "In Audit mode a table is chosen in Path of the data."                    # PROVISIONAL words
 
 
@@ -103,6 +102,6 @@ def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
 
 def exploration_view(view: str, offered: Optional[Iterable[str]]) -> str:
     """The data choice the readers use in Exploration: the user's choice, except that while a table is picked (`offered` is the values `place_path.table_choices` gives for it; None when no
-    table is picked) every choice the picked table does not offer reads as T1 of that table: T3 (a table has no Result data of its own: it is the place a plot reads, D-1425, and no plot
+    table is picked) every choice the picked table does not offer reads as T1 of that table: T3 (the place a plot reads, D-1425, and no plot
     is open) and a named place another table or plot had (`T2:x`, `T3:x`). THE one rule: the strip shows the T1 radio then, and the choice is not lost for the table it was made on."""
     return "T1" if offered is not None and view not in set(offered) else view

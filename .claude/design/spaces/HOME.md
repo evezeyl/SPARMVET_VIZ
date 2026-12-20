@@ -325,7 +325,7 @@ How the lineage is computed (the walk, the readings of a step, renames) belongs 
 |---|---|
 | A plot | "Plot shown: <name>", the audited plot, its badge, Reshuffle when the plot has a random layer, and Compare |
 | A table in the lineage of the plot that was open (D-1423; built, words PROVISIONAL) | The plot stays above (with its Compare), the table is shown below in the data preview, and one line says which is which: "Plot: <name>. Table below: <table>, on the way to this plot." The plot is forgotten when a table outside its lineage is shown, a plot is shown, or Audit mode is left |
-| A table plots are built from (not in the lineage of the plot that was open) | A note: "No figure: <name> is a table, not the Result data (T3) of a plot.", the plots built from it named as information, and "To see a figure, choose a plot in Path of the data and press Show." |
+| A table plots are built from (not in the lineage of the plot that was open) | A note: "No figure: <name> is a table. A figure is a plot.", the plots built from it named as information, and "To see a figure, choose a plot in Path of the data and press Show." |
 | A table no plot is built from | An empty plot holder, muted and centred: "No plot for this table". Not an error (D-0867, D-0877; `rules_css_style_spec.md` section 17) |
 
 D-0850 point 1 (a table shows a plot only when it is that plot's own target table) is not built; D-0877 keeps the note for a table with plots. The words are kept short and judged in the UI (D-0809).

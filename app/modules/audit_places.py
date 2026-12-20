@@ -192,7 +192,7 @@ def place_line(place: str, raw: Any) -> str:
     if not name or tier not in PLACE_KINDS:
         return str(place)
     if tier == "T1":
-        return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), False, 1)
+        return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), 1)
     held = named_place_index(raw).get(name)
     label = display_names.readable_name(held[2].get("ui_label"), name) if held else display_names.readable_name(None, name)
     return f"{label}: Place, T{tier_number(tier)}"

@@ -6,7 +6,7 @@ plots whose shown names would be equal are told apart by their id in brackets, a
 PROVISIONAL words and form (the builder's reading of the owner's remark).
 
 # @deps
-# provides: function:readable_name, function:shown_names, function:shown_name, function:kind_tag, function:short_tag, function:tagged_name
+# provides: function:readable_name, function:shown_names, function:shown_name, function:short_tag, function:tagged_name
 # consumes: libs/utils/src/utils/recipe_tiers.py
 # consumed_by: libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, app/modules/audit_places.py, app/handlers/audit_stack.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14
@@ -66,14 +66,9 @@ def shown_name(names: Dict[Tuple[str, str], str], kind: str, ident: str) -> str:
     return names.get((kind, ident)) or readable_name(None, ident)
 
 
-def kind_tag(is_plot: bool) -> str:
-    """"Result data" for a plot, "Table" for a table: the word before the tier tag in a list line."""
-    return "Result data" if is_plot else "Table"
-
-
-def tagged_name(shown: str, is_plot: bool, tier: int) -> str:
-    """The text every place uses for a table or a plot: "<shown name>: Table, T1" or "<shown name>: Result data, T3"."""
-    return f"{shown}: {kind_tag(is_plot)}, {short_tag(tier)}"
+def tagged_name(shown: str, tier: int) -> str:
+    """The text every place uses for a table: "<shown name>: Table, T1". A plot is never a place (D-1425), so there is no form for it."""
+    return f"{shown}: Table, {short_tag(tier)}"
 
 
 def short_tag(tier: int) -> str:

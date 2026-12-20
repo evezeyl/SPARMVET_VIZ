@@ -7,7 +7,7 @@ The **mode** control "Exploration | Audit" sits at the right of the recipe title
 
 | Choice | What it does |
 |---|---|
-| **Mode: Exploration** | Look at the data. One plot per plot tab: the **Result**, drawn from the plot's own table. Filters change the table you view and never the plot. Nothing here is saved or exported. |
+| **Mode: Exploration** | Look at the data. One plot per plot tab, drawn from the plot's table. Filters change the table you view and never the plot. Nothing here is saved or exported. |
 | **Mode: Audit** | Create audit steps (filters and column drops with a reason). The plot becomes the **audited plot**: the Result plus your audited steps. The switch **Compare with the original** (above the plots) shows the original plot and the audited plot side by side. |
 
 | Table to view | What the data preview table shows |
@@ -15,9 +15,9 @@ The **mode** control "Exploration | Audit" sits at the right of the recipe title
 | **Source** | One source table as read from its file, before any step of the recipe. A second list names the source tables that feed the open plot (one table: the list still shows it) |
 | **T1** | The table the open plot reads, after the tier-1 steps of the recipe |
 | **T2** | The same table after the tier-2 steps (T2 = T1 if the recipe has none) |
-| **T3** | The Result data, the table the plot is drawn from: T2 plus the plot's own tier-3 steps of the recipe (T3 = T2 if it has none). In Audit mode, T3 also carries your audited steps |
+| **T3** | The table the plot is drawn from: its named T3, or the place it reads when it has none. In Audit mode the tables carry your audited steps where one changes them |
 
-The badge next to the table says which table it is and when two tables are the same. In Audit mode a step can be written at any table of "Path of the data" or at the Result data (T3) of a plot; T1 and T2 show the audited table where a step changes it, and Source stays the file as read.
+The badge next to the table says which table it is and when two tables are the same. In Audit mode a step can be written at any table of "Path of the data" (the table a plot is drawn from is one of them); T1 and T2 show the audited table where a step changes it, and Source stays the file as read.
 
 ### Filters (left sidebar)
 **A filter is built on the table you are viewing, and it is cleared when that table changes.**
@@ -25,7 +25,7 @@ The badge next to the table says which table it is and when two tables are the s
 - In **Exploration**, a filter changes the **table only**. Use it to check "what is this data?". It does not change any plot, and it is never saved or exported. A badge says "N preview filter(s) on, not saved".
 - When you change what you view (the table to view, the source table, the plot tab, the mode or the recipe), the staged and applied filters are removed and a notice says so. Nothing is carried over silently.
 - In **Audit** mode the form builds the condition of an audit step, not a preview: there is no Apply. In the bar above the table (**Create an audit step**) the button **Try** computes the step at the table you are viewing and at the places you chose in "Path of the data": for each place how many rows it removes, and what is built from it. Nothing is applied, saved or exported yet. You may tick **User verified** on a place (advice only), write the **reason** (required) and press **Add to audit pipeline**: the step is written at every place of the trial, it is applied to the audited plots and to the exported plots and data, and it is recorded in the audit trail. One step at a time.
-- To drop columns in Audit mode, view the Result data (T3) of a plot, deselect the columns in the column chooser and choose **Drop columns** in the bar above the table and press **Try**; it is tried and added the same way.
+- To drop columns in Audit mode, view the table to change (a place of "Path of the data"), deselect the columns in the column chooser and choose **Drop columns** in the bar above the table and press **Try**; it is tried and added the same way.
 
 Operators: **= equals**, **≠ not equal**, **> greater than**, **≥ greater or equal**, **< less than**, **≤ less or equal**, **↔ between** (numbers); **∈ any of**, **∉ none of** (categories). Choosing one value shows as "column = value"; several values show as "any of".
 

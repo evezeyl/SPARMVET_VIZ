@@ -1683,7 +1683,7 @@ def define_server(input, output, session, *,
                         ui.tags.span(
                             ui.output_text("home_data_preview_title", inline=True),
                             ui.output_ui("home_data_preview_badge", inline=True),
-                            title="Preview the Result data (T3) or the table of the selected tier of the open plot",
+                            title="Preview the table shown",
                             class_="me-3",
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
@@ -2058,7 +2058,7 @@ def define_server(input, output, session, *,
         data_choices = {}
         for entry in entries:
             if entry.value == place_path.T3_EQUAL:
-                sub, tip = "the table the plot shows", f"T3: the table the open plot is drawn from. It equals {entry.equals}: the plot's recipe writes no steps of its own after it (a table has no Result data of its own)."
+                sub, tip = "the table the plot shows", f"T3: the table the open plot is drawn from. It equals {entry.equals}: the plot's recipe writes no steps of its own after it."
             else:
                 sub, tip = sub_texts.get(entry.tier, ("", ""))
                 if entry.hover:
