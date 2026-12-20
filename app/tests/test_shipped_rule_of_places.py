@@ -43,7 +43,18 @@ def test_the_rule_holds_on_every_shipped_recipe(path):
 
 
 def test_the_demo_counts_against_the_study():
-    graph = build_graph(_load(str(DEMO)))
-    assert len(graph.nodes()) == 95   # 87 until RECIPES-CONSOLIDATE-ST22 (2026-11-29): +8 = the files of PlasmidFinder and the look-up AMR_phenotype_reference (+2), their tables, PlasmidFinder_with_metadata (+3 tier 1), the tier 2 of the two joins now read by a plot (+2), 3 plots (+3), less Detailed_summary (file and tier 1, -2); 85 before the one big move: the two QA tables made data schemas add their source nodes (D-0610)
-    # the study counts 58 places by its definition (T1 of 28 tables, T2 of the 13 read by a plot, T3 of 17 plots) and 55 where the engine accepts a step
-    assert len(graph.places()) == 64   # 57 until RECIPES-CONSOLIDATE-ST22: +3 tier 1 (PlasmidFinder, its join, the look-up), -1 (Detailed_summary), +2 tier 2 (the two joins read by a plot), +3 plots; 58 by the study's definition, less the metadata table (D-0632: it is not an audit place)
+    """The nodes and places of the demo recipe, counted from the recipe text and again from the graph (the `from:` format: a plot is a node, not a place; tier 2 and tier 3
+    are the named places the recipe writes, D-1424, D-1425)."""
+    raw = _load(str(DEMO))
+    tables = len(raw["data_schemas"]) + len(raw["additional_datasets_schemas"]) + 1       # the data tables, the look-up tables, the metadata
+    joins = len(raw["joins"])
+    bodies = list(raw["data_schemas"].values()) + list(raw["joins"].values())
+    named_t2 = sum(len(b.get("tier2") or {}) for b in bodies)
+    named_t3 = sum(len(b.get("tier3") or {}) for b in bodies)
+    plots = sum(len(g["plots"]) for g in raw["analysis_groups"].values())
+    assert (tables, joins, named_t2, named_t3, plots) == (15, 15, 9, 4, 20)
+    graph = build_graph(raw)
+    # a source node and a tier 1 per table and per join, the named T2 and T3, a node per plot
+    assert len(graph.nodes()) == tables + (tables + joins) + named_t2 + named_t3 + plots == 78
+    # the places: a tier 1 per table and join but the metadata (D-0632: it is not an audit place), the named T2 and T3; a source and a plot are no place
+    assert len(graph.places()) == (tables + joins - 1) + named_t2 + named_t3 == 42
