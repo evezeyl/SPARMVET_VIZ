@@ -3156,7 +3156,7 @@
       "in_session": false,
       "kind": null,
       "location": "load",
-      "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+      "problem": "cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys.",
       "recipe": "v_empty.yaml",
       "table": null,
       "tip": null
@@ -3165,7 +3165,7 @@
     "status": {
      "missing": [],
      "other": [
-      "v_empty.yaml: load: cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable"
+      "v_empty.yaml: load: cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys."
      ],
      "warnings": [],
      "wrong": []
@@ -3181,7 +3181,7 @@
       "in_session": false,
       "kind": null,
       "location": "load",
-      "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+      "problem": "cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys.",
       "recipe": "v_empty.yaml",
       "table": null,
       "tip": null
@@ -3190,7 +3190,7 @@
     "status": {
      "missing": [],
      "other": [
-      "v_empty.yaml: load: cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable"
+      "v_empty.yaml: load: cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys."
      ],
      "warnings": [],
      "wrong": []
@@ -3206,7 +3206,7 @@
       "in_session": false,
       "kind": null,
       "location": "load",
-      "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+      "problem": "cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys.",
       "recipe": "v_empty.yaml",
       "table": null,
       "tip": null
@@ -3215,7 +3215,7 @@
     "status": {
      "missing": [],
      "other": [
-      "v_empty.yaml: load: cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable"
+      "v_empty.yaml: load: cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys."
      ],
      "warnings": [],
      "wrong": []
@@ -3228,7 +3228,7 @@
      "in_session": false,
      "kind": null,
      "location": "load",
-     "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+     "problem": "cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys.",
      "recipe": "v_empty.yaml",
      "table": null,
      "tip": null
@@ -3252,7 +3252,7 @@
      "in_session": false,
      "kind": null,
      "location": "load",
-     "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+     "problem": "cannot load data analysis recipe: The data analysis recipe file is empty; a recipe is a YAML mapping of keys.",
      "recipe": "v_empty.yaml",
      "table": null,
      "tip": null
