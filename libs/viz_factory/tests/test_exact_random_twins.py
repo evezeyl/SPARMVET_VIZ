@@ -107,15 +107,15 @@ def test_same_picture_in_two_processes(data, name):
 @pytest.mark.parametrize("params", [{}, {"random_state": None}, {"random_state": "random"}, {"random_state": True},
                                     {"random_state": "abc"}, {"random_state": 1.5}])
 def test_render_refuses_a_layer_without_a_seed_number(data, name, params):
-    with pytest.raises(Exception) as caught:
+    with pytest.raises(VisualizationError) as caught:
         render(data, _layers(name, params))
     text = str(caught.value)
-    assert f"modif_{name}" in text and "random_state" in text
+    assert "brings no seed of its own" in text and f"modif_{name}" in text and "random_state" in text
 
 
 @pytest.mark.parametrize("name", TWINS)
 def test_refusal_is_not_rescued_by_the_factory_seed(data, name):
-    with pytest.raises(Exception):
+    with pytest.raises(VisualizationError, match="random_state is not written"):
         render(data, _layers(name, {}), factory=VizFactory(random_state=0))
 
 
