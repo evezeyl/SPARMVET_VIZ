@@ -78,6 +78,7 @@ sparmvet/
   recipes/                       # YOUR recipes: the app offers the ones named in the settings
     1_test_data_ST22_dummy.yaml
     1_test_data_ST22_dummy.data.yaml
+    1_test_data_ST22_dummy_readme.md   # the guide of the recipe: the app shows it with the button "?Recipe"
     1_test_data_ST22_dummy/      # the files that recipe includes (same name as the recipe)
     figshare_integration.yaml
     figshare_integration.data.yaml
@@ -102,7 +103,7 @@ sparmvet/
 
 **To add a recipe we develop later** (the example: the shipped recipe `figshare_integration`):
 
-1. Copy into the `recipes` folder the recipe file `figshare_integration.yaml`, **the folder with the same name** that holds the files it includes (`figshare_integration/`), and, if it has one, its example-data file `figshare_integration.data.yaml` (it lists the data files of the recipe: put those files where the list says, or upload them in Data Import). A recipe without data (like `cgmlst_hamming.yaml`) has none: you upload its data in Data Import.
+1. Copy into the `recipes` folder the recipe file `figshare_integration.yaml`, **the folder with the same name** that holds the files it includes (`figshare_integration/`), and, if it has them, its guide (`figshare_integration_readme.md`) and its example-data file `figshare_integration.data.yaml` (it lists the data files of the recipe: put those files where the list says, or upload them in Data Import). A recipe without data (like `cgmlst_hamming.yaml`) has none: you upload its data in Data Import.
 2. Open `sparmvet_settings.yaml` and add its name (the file name without `.yaml`) to the list `listed_data_analysis_recipes`, one per line. A name that is not in the folder stops the app and says so.
 3. Keep the ids short: the recipe id (the file name), its table ids and its plot ids make the names of the files the app stores, and Windows refuses a path longer than 260 characters. A recipe whose longest stored name does not fit is refused, with the name and by how many characters; the limit and the reason are in `current_limits.md`, section "Length of names and folders (the Windows path limit)".
 4. Stop the app and start it again. Choose the recipe in the list on the left of HOME.

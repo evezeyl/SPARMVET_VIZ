@@ -42,6 +42,8 @@ Beside the 34 examples `assets/gallery_data/` holds three files that are not exa
 
 ### 2.2 `example_meta.md` (ADR-061 and ADR-063 records, kept, CONFIRM; D-0397, D-0901)
 
+**It is the guide of the example** (D-1662; built 2026-12-20): `utils.recipe_guide.find_guide` gives it for an example, so no example is said to have no guide, and an example imported into BLUEPRINT takes it along as `<id>_readme.md`. Its form stays the one below; the first line, the fixed sentence and the headings of a recipe's guide (`HOME.md` section 3) are not asked of it. `app/tests/test_gallery_guides.py`.
+
 The format is fixed: `##` the heading (see section 4: a description of the example), then a `>` line, the **tag strip** (six icons with the six values: family, data pattern, difficulty, geom, what it shows, sample size), then `###` sections: Suitability, Data Schema (Tier 1), Transformation Logic (Tier 2), Interpretations, About the data, Inspiration & Resources (read in `bar_simple`). Each guidance text says in "About the data" that the data are invented and names the script that made them when one did (section 6). The pane is styled by `config/ui/theme.css` section 17 (`.gallery-md-pane`).
 
 **The strip is stored in the file and equals the taxonomy by test** (CONFIRM: no ledger line says "stored"; DEC48 says it is built from `taxonomy`). `GalleryManager.submit_example` writes it with `with_tag_strip` (`gallery_manager.py:257`, `taxonomy.py`); the 34 shipped files carry it; `app/tests/test_gallery_examples_are_recipes.py:67` fails when a file's strip differs from its recipe's taxonomy. The screen shows the file's text.

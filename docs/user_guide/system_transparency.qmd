@@ -81,6 +81,20 @@ Two small choices above the plot area say what you look at. The first (the mode,
 
 Each panel states what it shows and when two tables are identical (for example "T3 = T1" or "T3 = T2: &lt;name&gt;"). With a table picked from the Tables list, a choice that table does not have is shown as its T1 and labelled T1. In Audit mode an audit step is written at a place: the T1 of a table, a named T2 or a named T3. Never a figure. T1 and T2 then show the audited table where a step changes it; Source is always the file as read.
 
+### The guide of the recipe (the button "?Recipe")
+
+A filter you add comes after everything the recipe already did. The guide of the recipe tells you what that is, in the words of its author.
+
+- The button **?Recipe** is at the top of the left panel, above **Info**, in Exploration and in Audit mode. It opens the guide in the right panel. **Open larger** shows it in a wide window, **Close** closes it.
+- Under the author's text you find **The places and steps, read from the recipe**. The app reads this list from the recipe itself. When the text and the list disagree, the list is what runs.
+- The guide describes the recipe, not the audit steps you add. You choose those steps, and you are responsible for them.
+- The app tells you when a recipe has no guide, and when the guide names no version or another version than the recipe. It refuses nothing. It cannot check that what the author wrote is true.
+- "No justification given" in a guide means that the recipe gives no reason for that choice. Ask its author before you rely on it.
+- A picture that the guide names by a web address is shown as a link. The app does not load it.
+- A session keeps the guide the recipe had when the session was made. An older session that has none shows the guide of today and says so.
+
+The words on the screen may still change.
+
 ### Filters adapt to what you are looking at
 
 When you switch between sub-tabs (e.g., from "QC Reads Barplot" to "Assembly Quality Dotplot"), the filter controls on the left automatically update to show **only the columns relevant to that plot**. You will never be presented with a filter for a column that does not appear in the current visualization.
