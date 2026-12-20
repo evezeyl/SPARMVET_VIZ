@@ -27,6 +27,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 import yaml
 
 from utils import recipe_tiers
+from utils.strict_yaml import dump_plain
 from utils.recipe_structure import RecipeStructure, build_place_lineage, build_plot_lineage
 
 
@@ -95,5 +96,5 @@ def lineage_recipe_file(recipe_path: str, audit_recipe: dict, scratch: Optional[
     if not audit_recipe or not scratch:
         return recipe_path
     target = Path(scratch) / Path(recipe_path).name
-    target.write_text(yaml.safe_dump(audit_recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    target.write_text(dump_plain(audit_recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return str(target)

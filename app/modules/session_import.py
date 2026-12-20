@@ -48,7 +48,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps
-from utils.strict_yaml import load_no_shortcuts
+from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
 
@@ -171,8 +171,8 @@ def _bundle_commit(zf: zipfile.ZipFile, top: str | None) -> str | None:
     if not top:
         return None
     try:
-        record = yaml.safe_load(zf.read(f"{top}/{RUN_FILE}").decode("utf-8"))
-    except (KeyError, UnicodeDecodeError, yaml.YAMLError):
+        record = load_no_shortcuts(zf.read(f"{top}/{RUN_FILE}").decode("utf-8"))
+    except (KeyError, UnicodeDecodeError, yaml.YAMLError, ShortcutError):
         return None
     value = record.get("git_commit") if isinstance(record, dict) else None
     return str(value) if value and str(value) != "unknown" else None

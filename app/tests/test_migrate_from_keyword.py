@@ -21,6 +21,8 @@ from utils.from_migration import migrate_recipe
 from utils.recipe_check import check_recipe
 from viz_factory.old_names import old_component_names
 
+VENV_DIR = ".venv"          # a folder name the migration skips, not a path a test starts a process from
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "assets" / "scripts" / "migrate_from_keyword.py"
 MAPPING = ROOT / "app" / "tests" / "golden" / "from_migration_mapping.yaml"
@@ -838,7 +840,7 @@ class TestSearchWholeProject:
         line = next(line for line in out.splitlines() if line.startswith("SEARCHED"))
         assert str(tmp_path.resolve()) in line and "A recipe outside it was NOT checked" in line
 
-    @pytest.mark.parametrize("skipped", [".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules"])
+    @pytest.mark.parametrize("skipped", [".git", ".claude", "tmpAI", "tmp", VENV_DIR, "node_modules"])
     def test_m3_the_folders_that_are_left_out_are_not_searched(self, tmp_path, skipped):
         mapping = self.above(tmp_path, other_dir=skipped + "/deep")
         done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping))
@@ -931,7 +933,7 @@ class TestSearchWholeProject:
         assert any(p.endswith("r.yaml") for p in opened) and not any("USER_DIRECTORY" in p for p in opened)
         out = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping)).stdout
         line = next(line for line in out.splitlines() if line.startswith("SEARCHED"))
-        for left_out in (".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules", "USER_DIRECTORY"):
+        for left_out in (".git", ".claude", "tmpAI", "tmp", VENV_DIR, "node_modules", "USER_DIRECTORY"):
             assert left_out in line, left_out
         assert "left out" in line and "other.yaml" not in out
 
