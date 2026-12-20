@@ -26,7 +26,7 @@
 | `app/modules/orchestrator.py` | HOME's build: the session's files, the keys and cache, the audit copies, the tier 3; runs the shared parts and store of `app/shared/build.py` | Data analysis recipe + Data → Parquet | `DataOrchestrator (orchestrator.py)` |
 | `app/shared/build.py` | The build of tables shared by HOME and BLUEPRINT (D-1137): the read of a source table (BP-S8a: the ingestion, the full read check ADR-034, the completion of the ids D-0613); the parts of tier 1, tier 2 and tier 3, the store of a built table into a folder the caller names, the plain error of a failed build (BP-S8b), the tier 3 of a plot run step by step and the draw of a plot (BP-S8c) | File (`SourceFile`) + schema → LazyFrame; parts → engine, steps, assembler; table + path + key → stored file | `read_table`, `ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`, `store_table`, `tier1_path_for`, `explain_table_failure`, `explain_tier3_failure`, `draw_plot`, `draw_plot_proof`, `ReadMemo` |
 | `app/shared/engines.py` | The one place that imports the engine entry files; chooses the library by the data analysis recipe's `data_engine` / `plot_engine` (D-0219, D-0247) | Recipe value → engine entry (`ENTRY`) | `REGISTRY`, `data_entry`, `plot_entry`, `PlotEngines`, `engine_tables` |
-| `libs/utils/src/utils/table_keys.py` | Keys of the stored tables, one key per table, a series of labelled parts (ADR-089, ADR-101; the engine of a tier is an argument of that tier's key, the plot engine is in no table key, cache version 6, D-0240) | Resolved data analysis recipe + data → `tier1_key`, `tier2_key` | `tier1_key`, `tier2_key`, `collection_tier2_key`, `ENGINE_CACHE_VERSION` |
+| `libs/utils/src/utils/table_keys.py` | Keys of the stored tables, one key per table, a series of labelled parts (ADR-089, ADR-101; a key per place, from the key of the place it reads, D-1473; the engine of a tier is an argument of that tier's key, the plot engine is in no table key, cache version 7, D-0240) | Resolved data analysis recipe + data → the key of each table and named place | `tier1_key`, `tier2_key`, `tier3_key`, `place_key`, `ENGINE_CACHE_VERSION` |
 | `libs/ingestion/src/ingestion/ingestor.py` | Reads sources, early validation | File → LazyFrame | `DataIngestor (ingestor.py)`, `scan_csv` |
 | `libs/transformer/src/transformer/data_wrangler.py` | Layer 1 execution (Atomic) | Dataset → LazyFrame | `DataWrangler`, `@register_action` |
 | `libs/transformer/src/transformer/data_assembler.py` | Layer 2 orchestration (Relational) | Multiple LFs → LazyFrame | `DataAssembler`, `sink_parquet` |
@@ -34,7 +34,7 @@
 | `libs/test_lab/src/test_lab/aqua_synthesizer.py` | [ADR-032/ADR-068] Relational Data Synthesis (SDK Core) | Schema → TSV | `clean_header`, `generate_fake_column`, `--generate_only` |
 | `libs/test_lab/src/test_lab/scaffolder.py` | [ADR-084] Data analysis recipe Scaffolding — generates data analysis recipe ZIP from uploaded TSVs | TSV paths + data_analysis_recipe_id → bytes (ZIP) | `DataAnalysisRecipeScaffolder.scaffold(tsv_paths, data_analysis_recipe_id, steps, metadata_path)`. Wired in TEST_LAB handler `tl_scaffold_ui` / `tl_scaffold_download`. |
 | `libs/viz_factory/src/viz_factory/viz_factory.py` | Artist Pillar: Plot Composition | Data + Data analysis recipe → ggplot | `VizFactory`, `Plot Layers` |
-| `libs/viz_factory/src/viz_factory/plot_config_resolver.py` | **Plot config cascade resolver** (VIZFAC-RESOLVER-1, done) | Tiered config dicts → flat resolved dict | Pure function `resolve_plot_config()` resolves L5(T3 override) > L4(plot entry) > L3(optimisation) > L2(plot_defaults) > L1(built-ins), wired into `viz_factory.py`'s render path. L5 holds only the pin of a plot's seed (D-0665, D-1304: `plot_config_cascade.md` section 3.4). See `.claude/design/plot_config_cascade.md`. |
+| `libs/viz_factory/src/viz_factory/plot_config_resolver.py` | **Plot config cascade resolver** (VIZFAC-RESOLVER-1, done) | Tiered config dicts → flat resolved dict | Pure function `resolve_plot_config()` resolves L5(the seed pin of a plot) > L4(plot entry) > L3(optimisation) > L2(plot_defaults) > L1(built-ins), wired into `viz_factory.py`'s render path. L5 holds only the pin of a plot's seed (D-0665, D-1304: `plot_config_cascade.md` section 3.4). See `.claude/design/plot_config_cascade.md`. |
 | `libs/utils/src/utils/pipeline_error.py` | **Runtime error dataclass** (ADR-079; consumer side wired by ADR-094/ADR-095, 2026-11-08) | Library exceptions → structured runtime error | `PipelineError` dataclass; sits alongside `DeploymentError` (ADR-078); audience model adds `analyst`/`data_provider`/`data_analysis_recipe_author`; per-category render surfaces. `SPARMVET_Error` (`libs/utils/src/utils/errors.py`) carries the originating `PipelineError` through the raise (ADR-095 — every library used to discard it, raising a message-only exception); `capture_entry(exc, ...)` reads it back at any catch site, falling back to a plain dict if the exception wasn't built from a `PipelineError`. All 7 production raise points now surface fix/who to the user — HOME's "Processing Issues" panel (data materialization + VizFactory render, including Comparison Mode), all 3 BLUEPRINT catch points (inline, via `render_blueprint_inline()`), T3 Apply (gatekeeper message + a session-ghost-save failure that used to fail silently), and the export bundle's per-plot error stub. `PIPELINE-ERROR-WIRE-2` is closed. Still unwired: 4 `severity="warning"` constructions in `ingestor.py`/`viz_factory.py` that never raise — no exception to catch, so they still only print to console — tracked as `PIPELINE-WARNING-SURFACE-1`. |
 | `assets/scripts/refresh_gallery.py` | [ADR-037] Gallery Indexing & Integrity Refresher | CLI Tool → JSON | `refresh_gallery.py`, Pivot-Index |
 | `app/modules/gallery_viewer.py` | [ADR-033/057] Split-Pane Gallery (full-width) + sidebar filter builder | Main content + sidebar UI | `GalleryViewer.render_explorer_ui()` (main), `GalleryViewer.build_sidebar_ui()` (nav_sidebar accordion — called by home_theater.py sidebar_tools_ui) |
@@ -80,7 +80,7 @@ Critical pattern discovered during Phase 21-F implementation. Violating this cau
   - **Home Mode (Unified)**: Tabs driven exclusively by data analysis recipe `analysis_groups`. Each group tab contains `navset_underline` plot sub-tabs wrapped in a **collapsible accordion**. Data preview in a **separate collapsible accordion below**. No hardcoded tabs. Controlled by the **Tier Toggle** (T1/T2 always; T3-Wrangle/T3-Plot flag-gated). **Comparison Mode** (flag-gated separate toggle) splits the theater into T2-reference (left) and T3-active (right).
   - **Architect Mode (Flight Deck)**: Tri-pane vertical stack (Collapsible TubeMap → Live Plot → Live Table). Unchanged.
 - **Audit/Logic Stack (Right, #c0c0c0)**:
-  - **Home Mode**: Controlled by `workspaces.home.right_sidebar.visible` in app features file (ADR-073). `false` = layout element excluded (theater expands full width). `true` with `audit_stack` panel = shows T2 Violet blueprint nodes + T3 Yellow sandbox nodes (requires `t3_sandbox_enabled=true`).
+  - **Home Mode**: Controlled by `workspaces.home.right_sidebar.visible` in app features file (ADR-073). `false` = layout element excluded (theater expands full width). `true` with `audit_stack` panel = shows the audit steps of the places on the path of the item shown (requires `t3_sandbox_enabled=true`; `spaces/HOME.md`).
   - **Architect Mode**: Active Blueprint Component Logic Stack. Controlled by `workspaces.blueprint.right_sidebar`.
 - **Focus Mode (ADR-038)**: Gallery workspace left sidebar slot list contains only `gallery_search` — operation panels absent by design, not by flag suppression.
 - **Thin UI (ADR-003)**: UI modules MUST NOT implement wrangling or plotting logic. Authoritative GUI specifications rely on `ui_implementation_contract.md`.
@@ -117,8 +117,8 @@ Deployment schema and full documentation: `config/deployment/templates/deploymen
 ## 5. Tiered Data Lifecycle (ADR-024)
 
 - **Tier 1 (Anchor)**: Fully assembled Tidy Table. Materialized via `sink_parquet` in `DataAssembler`.
-- **Tier 2 (Branch)**: Shared summarizes/views derived from Tier 1 for rapid analysis discovery.
-- **Tier 3 (Leaf)**: User-specific reactive transient view. Predicate Pushdown enabled via `scan_parquet` of the Tier 1 file.
+- **Tier 2 (Branch)**: Named T2s, each derived from the Tier 1 of its table (D-1452, D-1515).
+- **Tier 3 (Leaf)**: Named T3s, each derived from a named T2 of its table (D-1470). A plot reads one place with `from:` and holds no steps (D-1425, D-1426). The engine side: `.claude/design/data_engine.md` section 4.
 
 ## 9. Data analysis recipe Construction (ADR-041)
 
@@ -128,7 +128,7 @@ To ensure interoperability between the Blueprint Architect UI and the Polars Bac
 
 - **Target**: `input_fields` (there is no `output_fields` in data analysis recipe format 1: the published columns are the last `polars_select` step of a join's `tier1`).
 - **Format**: **Dictionary** (Key = Slug).
-- **Rule**: Every entry must include `type` (a Polars type name); `original_name` and `label` are optional.
+- **Rule**: Every entry must include `type` (a Polars type name); `original_name` and `ui_label` are optional.
 - **Why**: Enables high-performance $O(1)$ lookup for ingestion and contract validation.
 
 ```yaml
@@ -136,12 +136,12 @@ To ensure interoperability between the Blueprint Architect UI and the Polars Bac
 sample_id:
   original_name: "Raw_Sample_ID"
   type: String
-  label: "Sample ID"
+  ui_label: "Sample ID"
 ```
 
 ### 2. The Logic (Ordered)
 
-- **Target**: `tier1`, `tier2` (tables and joins) and `tier3` (plot entry): each is a key of its own element, a mapping with an optional `data_engine` (first key) and `steps`.
+- **Target**: `tier1` of a table or a joined table: a mapping with an optional `data_engine` (first key) and `steps`; `tier2` and `tier3` of a table or a joined table hold named places, each a mapping with `ui_label`, `from`, an optional `data_engine` and `steps` (D-1452). A plot entry holds no steps (D-1426).
 - **Format**: `steps` is a **Sequential List** of Action Dicts.
 - **Rule**: Tiered keys are mandatory (ADR-024); there is no `wrangling:` container and no `steps:` container (D-0250).
 - **Why**: Order of execution is critical for data pipelining.
