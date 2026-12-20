@@ -145,3 +145,24 @@ def test_a_missing_file_is_named_and_not_told_as_a_changed_file():
     assert "earlier file" in behind and "export is refused" in behind and "reload the page (F5)" in behind and "rebuilt" not in behind
     follows = data_change_notice_for(SESSION, gone, "new", "new")
     assert "cannot be built" in follows and "export is refused" not in follows and "amr (user/session_1/amr.tsv)" in follows
+
+
+def test_the_same_file_with_other_content_keeps_the_old_notice_that_protects_the_result():
+    """A file edited in place under the view: exactly the case the notice was made for (it is not silenced)."""
+    from app.modules.data_change_notice import EDITED, data_change, data_change_notice_for
+    edited = _files(amr=("user/session_1/amr.tsv", "zzz"), meta=("user/session_1/meta.tsv", "bbb"))
+    assert data_change(SESSION, edited) == EDITED
+    assert data_change_notice_for(SESSION, edited, "old", "new").startswith("A source data file of this project changed")
+
+
+def test_nothing_known_about_the_earlier_files_keeps_the_careful_old_notice():
+    from app.modules.data_change_notice import EDITED, data_change
+    assert data_change(None, SESSION) == EDITED and data_change({}, SESSION) == EDITED
+
+
+def test_another_set_of_tables_is_other_data():
+    from app.modules.data_change_notice import OTHER_DATA, data_change, read_other_data_notice
+    fewer = _files(amr=("user/session_1/amr.tsv", "aaa"))
+    assert data_change(SESSION, fewer) == OTHER_DATA
+    words = read_other_data_notice(SESSION, fewer)
+    assert "1 table(s) are not read any more: meta" in words and "hold other content" not in words      # the table that is still read is not counted as different
