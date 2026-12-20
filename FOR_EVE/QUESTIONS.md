@@ -814,6 +814,10 @@ Eve's request: a plain-text readme (markdown) belongs to each recipe. It says wh
 
 Eve's idea: have an AI build a common logical map (a map of the concepts) from the requirements only, and maybe from the code as well. The aim is to extract the logical essence as the AI understands it, to help the refactoring. Not decided and not a task yet; the coordinator puts it in the refactoring plan next to the note of 273 (find ways to make the code more structured, more functional and more efficient). Added by Eve (2026-12-20): the map should also help to see how to make the code more modular, so the app can be developed in a better way and new features can be added more easily.
 
+### 283. Idea for the refactoring: a template system for reports (Eve, 2026-12-20; an idea, not a question)
+
+Eve's idea: a template system for the reports, so that a report can be adjusted to its purpose and to one specific recipe. Not decided and not a task yet; the coordinator puts it in the refactoring plan.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
