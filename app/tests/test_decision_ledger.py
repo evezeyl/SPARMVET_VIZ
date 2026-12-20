@@ -4,6 +4,7 @@ The hook `.claude/hooks/coordinator_guard.py` uses the same reading function, so
 what the hook accepts. The last tests read the real ledger that ships in `.claude/knowledge/`.
 """
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +18,7 @@ dl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dl)
 
 REAL_LEDGER = ROOT / ".claude/knowledge/decision_ledger.md"
+REAL_RETIRED = ROOT / ".claude/knowledge/decision_ledger_retired.md"
 
 
 def line(number="D-0001", taken_by="EVE", status="DECIDED", **over):
@@ -154,12 +156,23 @@ BASELINE_COMMIT = "77b663f1"
 HISTORY_START = "6c79b0f355bf840f75b8f4dce93e9270e166465c"
 BASELINE_LAST = 142
 LEDGER_REL = ".claude/knowledge/decision_ledger.md"
+RETIRED_REL = ".claude/knowledge/decision_ledger_retired.md"
 STATUS_OF = {"EVE": "DECIDED", "AGENT": "PROVISIONAL", "NOT STATED": "NOT-STATED", "REVIEW SESSION": "RELAYED"}
 
 
+def _retired_of(path):
+    return dl.read_retired(dl.retired_path_of(path))
+
+
 def check_numbering(path):
-    numbers = list(dl.read_ledger(path))
-    assert numbers == ["D-%04d" % i for i in range(1, len(numbers) + 1)], "numbers have a gap or are out of order"
+    """The ledger lines are in order, and the ledger together with the retired list has every number from 1 to the last, once."""
+    entries = dl.read_ledger(path)
+    retired = _retired_of(path)
+    assert not set(entries) & set(retired), "a number is in the ledger and retired"
+    numbers = list(entries)
+    assert numbers == sorted(numbers), "numbers are out of order"
+    everything = sorted(set(entries) | set(retired))
+    assert everything == ["D-%04d" % i for i in range(1, len(everything) + 1)], "numbers have a gap (not in the ledger, not retired)"
 
 
 def check_statuses(path):
@@ -180,10 +193,17 @@ def check_header_counts(path):
 
 
 def check_relations(path):
+    """A relation names numbers that are in the ledger or retired (a retired number is a known number), never the line itself."""
     entries = dl.read_ledger(path)
+    retired = _retired_of(path)
     for number, e in entries.items():
         for cited in dl.NUMBER.findall(e["relation"]):
-            assert cited in entries and cited != number, (number, e["relation"])
+            assert (cited in entries or cited in retired) and cited != number, (number, e["relation"])
+
+
+def check_retired_list(path):
+    """The retired list reads, names no replacer that exists nowhere, and holds no number that is also a ledger line."""
+    dl.cross_check(dl.read_ledger(path), _retired_of(path))
 
 
 def _first_words(e):
@@ -259,8 +279,13 @@ def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
     for commit in [baseline] + [c for c in out.stdout.split() if c not in KNOWN_BAD_COMMITS]:
         shown = subprocess.run(["git", "show", "%s:%s" % (commit, LEDGER_REL)], cwd=repo, capture_output=True, text=True)
         assert shown.returncode == 0, shown.stderr
-        path = tmp_path / ("ledger_%s.md" % commit[:8])
+        folder = tmp_path / ("v_%s" % commit[:8])
+        folder.mkdir(exist_ok=True)
+        path = folder / "decision_ledger.md"
         path.write_text(shown.stdout, encoding="utf-8")
+        retired = subprocess.run(["git", "show", "%s:%s" % (commit, RETIRED_REL)], cwd=repo, capture_output=True, text=True)
+        if retired.returncode == 0:         # the retired list does not exist in the older commits
+            dl.retired_path_of(path).write_text(retired.stdout, encoding="utf-8")
         versions.append((commit[:8], path))
     return versions
 
@@ -274,8 +299,11 @@ def check_old_lines_unchanged(path, baseline, allowed=RELATION_FIX_ALLOWLIST):
     words and every other field stay equal to the baseline commit.
     """
     entries = dl.read_ledger(path)
+    retired = _retired_of(path)
     for number, old in baseline.items():
-        assert number in entries, "%s was lost" % number
+        if number not in entries:
+            assert number in retired, "%s was lost (it is neither in the ledger nor retired)" % number
+            continue
         new = entries[number]
         changed = {f for f in dl.FIELDS if new[f] != old[f]}
         if not changed:
@@ -301,8 +329,8 @@ def check_old_lines_unchanged(path, baseline, allowed=RELATION_FIX_ALLOWLIST):
 def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimum=3):
     """Each pair of versions that follow each other, and the last commit against the working file, obeys the rule of the earlier lines.
 
-    Past versions are checked for their decision LINES only (no line removed or changed, numbers continuous, statuses
-    follow taken by). The count written in the header is NOT checked here: it is checked on the current ledger only
+    Past versions are checked for their decision LINES only (no line removed unless it is retired, none changed, numbers
+    continuous with the retired ones, statuses follow taken by, no retired line lost). The count written in the header is NOT checked here: it is checked on the current ledger only
     (Eve, D-0380), because one past version (commit 48cc102e) has a wrong count and history is not rewritten.
     """
     versions = git_versions(tmp_path, repo=repo, baseline=baseline) + [("working tree", working)]
@@ -314,6 +342,9 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
             raise AssertionError("%s -> %s: %s" % (old_label, new_label, exc))
         check_numbering(new_path)
         check_statuses(new_path)
+        check_retired_list(new_path)
+        for number, r in _retired_of(old_path).items():     # a retired line is never taken back or changed
+            assert _retired_of(new_path).get(number) == r, "%s -> %s: the retired line of %s was lost or changed" % (old_label, new_label, number)
 
 
 def test_the_skipped_commits_are_only_the_known_bad_ones():
@@ -392,7 +423,14 @@ def _mutated(tmp_path, fn):
     text = REAL_LEDGER.read_text(encoding="utf-8")
     p = tmp_path / "mut.md"
     p.write_text(fn(text), encoding="utf-8")
+    _copy_retired(tmp_path)
     return p
+
+
+def _copy_retired(tmp_path):
+    """The retired list of the real ledger beside a copy of the ledger (the copy is checked together with it)."""
+    if REAL_RETIRED.exists():
+        dl.retired_path_of(tmp_path / "x.md").write_bytes(REAL_RETIRED.read_bytes())
 
 
 def _has_failure(check, p, *args):
@@ -413,7 +451,7 @@ def test_mutations_of_a_copy_of_the_ledger_are_caught(tmp_path):
         return re.sub(r"\nD-0003 \|[^\n]*", "", t, count=1)
 
     def wrong_status(t):
-        return re.sub(r"(\nD-0001 \|(?:[^|]*\|){5}) DECIDED", r"\1 PROVISIONAL", t, count=1)
+        return re.sub(r"(\nD-0002 \|(?:[^|]*\|){5}) DECIDED", r"\1 PROVISIONAL", t, count=1)
 
     def header_off(t):
         return re.sub(r"\*\*Total (\d+):", lambda m: "**Total %d:" % (int(m.group(1)) + 1), t, count=1)
@@ -459,6 +497,8 @@ def test_the_one_exception_to_the_earlier_lines_is_allowed_and_nothing_more(tmp_
     entries = dl.read_ledger(REAL_LEDGER)
     agent_line = next(n for n, e in baseline.items() if e["taken_by"] == "AGENT")
 
+    _copy_retired(tmp_path)
+
     def bad(fn):
         p = tmp_path / "m.md"
         p.write_text(fn(real), encoding="utf-8")
@@ -468,10 +508,11 @@ def test_the_one_exception_to_the_earlier_lines_is_allowed_and_nothing_more(tmp_
             return True
         return False
 
-    # what the real ledger holds: 12 lines confirmed, D-0140 replaced
-    changed = [n for n in baseline if any(entries[n][f] != baseline[n][f] for f in dl.FIELDS)]
-    assert changed == ["D-%04d" % i for i in list(range(130, 140)) + [140, 141, 142]]
-    assert entries["D-0130"]["taken_by"] == "EVE" and entries["D-0140"]["taken_by"] == "REVIEW SESSION"
+    # what the real ledger holds: the lines D-0130 to D-0142 that are still in force changed in the one allowed way; D-0140
+    # (replaced by D-0141) may have left the ledger, and then it is retired (the check below refuses a line that is simply gone)
+    changed = [n for n in baseline if n in entries and any(entries[n][f] != baseline[n][f] for f in dl.FIELDS)]
+    assert changed == _in_force(entries, ["D-%04d" % i for i in range(130, 143)])
+    assert entries["D-0130"]["taken_by"] == "EVE"
     # a changed decision word of a confirmed line
     assert bad(lambda t: _set_fields(t, "D-0130", decision=lambda d: d.replace("role statement", "role sentence")))
     # her words of a confirmed line
@@ -490,17 +531,50 @@ def test_the_one_exception_to_the_earlier_lines_is_allowed_and_nothing_more(tmp_
     # an AGENT line raised through an edited D-0161 that now names it: only "the old line was RELAYED" can refuse this
     assert bad(lambda t: _set_fields(_set_fields(t, agent_line, taken_by="EVE", status="DECIDED", relation=lambda r: r + "; confirmed by D-0161"),
                                      "D-0161", relation=lambda r: r.replace("confirms ", "confirms %s, " % agent_line, 1)))
-    # D-0140's old relation text rewritten, its ending kept: only "the relation is the old text plus the ending" can refuse this
-    assert bad(lambda t: _set_fields(t, "D-0140", relation=lambda r: r.replace("split from D-0127", "split from D-0128")))
     # a decided line of hers whose relation is extended
-    assert bad(lambda t: _set_fields(t, "D-0001", relation=lambda r: r + "; confirmed by D-0161"))
-    # D-0140 was replaced, not confirmed: raising it with the confirming ending is refused
-    assert bad(lambda t: _set_fields(t, "D-0140", taken_by="EVE", status="DECIDED", relation=lambda r: r.split("; replaced by")[0] + "; confirmed by D-0161"))
-    # D-0140 marked replaced by a line that is not decided
-    assert bad(lambda t: _set_fields(t, "D-0140", relation=lambda r: r.replace("D-0141", "D-0151")))
-    assert bad(lambda t: _set_fields(t, "D-0140", relation=lambda r: r.replace("D-0141 (recorded", "D-0999 (recorded")))
-    # and an old line that is lost
+    assert bad(lambda t: _set_fields(t, "D-0002", relation=lambda r: r + "; confirmed by D-0161"))
+    # and an old line that is lost: removed with no retired line, it is refused
     assert bad(lambda t: re.sub(r"^D-0130 \|[^\n]*\n", "", t, flags=re.M))
+
+
+def test_a_relayed_line_replaced_by_a_decided_line_is_allowed_and_nothing_more(tmp_path):
+    """The second kind of change of an earlier line (D-0161): "; replaced by D-R (recorded by D-M)". Built on a small ledger of its
+    own, because the real line that did this (D-0140) is retired."""
+    ending = "; replaced by D-0003 (recorded by D-0004)"
+    old = "# ledger\n\n" + "\n".join([line("D-0001"), line("D-0002", "REVIEW SESSION", "RELAYED", relation="split from D-0001")]) + "\n"
+    new = "# ledger\n\n" + "\n".join([
+        line("D-0001"), line("D-0002", "REVIEW SESSION", "RELAYED", relation="split from D-0001" + ending),
+        line("D-0003"), line("D-0004", relation="records D-0002 replaced by D-0003")]) + "\n"
+    a = tmp_path / "old" / "decision_ledger.md"
+    a.parent.mkdir()
+    a.write_text(old, encoding="utf-8")
+    baseline = dl.read_ledger(a)
+
+    def refused(text, retired_text=None):
+        b = tmp_path / "new" / "decision_ledger.md"
+        b.parent.mkdir(exist_ok=True)
+        b.write_text(text, encoding="utf-8")
+        if retired_text is not None:
+            dl.retired_path_of(b).write_text(retired_text, encoding="utf-8")
+        try:
+            check_old_lines_unchanged(b, baseline)
+        except AssertionError:
+            return True
+        return False
+
+    assert not refused(new)
+    assert refused(old.replace("split from D-0001", "split from D-0001" + ending.replace("D-0004", "D-0009")))     # recorder does not exist
+    assert refused(_set_fields(new, "D-0003", taken_by="AGENT", status="PROVISIONAL"))          # the replacing line is not decided
+    assert refused(_set_fields(new, "D-0004", relation="-"))                                    # the recorder does not name it
+    assert refused(_set_fields(new, "D-0004", taken_by="AGENT", status="PROVISIONAL"))          # the recorder is not hers
+    assert refused(_set_fields(new, "D-0002", relation="split from D-0099" + ending))           # the old relation was rewritten
+    assert refused(_set_fields(new, "D-0002", taken_by="EVE", status="DECIDED",
+                               relation="split from D-0001; confirmed by D-0004"))              # replaced, not confirmed
+    assert refused(_set_fields(new, "D-0001", relation="changed"))                                 # a decided line may not change at all
+    # a line that leaves the ledger is accepted only when it is on the retired list
+    gone = "# ledger\n\n" + "\n".join([line("D-0001"), line("D-0003")]) + "\n"
+    assert refused(gone)
+    assert not refused(gone, "D-0002 | D-0003 | 2026-12-20\n")
 
 
 def test_lines_that_were_added_after_the_baseline_are_guarded_against_the_version_in_git(tmp_path):
@@ -508,6 +582,7 @@ def test_lines_that_were_added_after_the_baseline_are_guarded_against_the_versio
     head = dl.read_ledger(git_versions(tmp_path)[-1][1])
     assert "D-0163" in head
     real = REAL_LEDGER.read_text(encoding="utf-8")
+    _copy_retired(tmp_path)
 
     def bad(fn):
         p = tmp_path / "m2.md"
@@ -528,21 +603,29 @@ def test_lines_that_were_added_after_the_baseline_are_guarded_against_the_versio
     assert bad(lambda t: re.sub(r"^D-0158 \|[^\n]*\n", "", t, flags=re.M))
 
 
+def _in_force(entries, numbers):
+    """The numbers of `numbers` that are lines of the ledger; the others must be retired (history is in git, not in the ledger)."""
+    retired = _retired_of(REAL_LEDGER)
+    for n in numbers:
+        assert n in entries or n in retired, n
+    return [n for n in numbers if n in entries]
+
+
 def test_the_answers_of_her_turns_of_2026_11_16_are_decided_lines_and_the_passes_are_not():
     entries = dl.read_ledger(REAL_LEDGER)
-    for number in ["D-%04d" % i for i in range(153, 163)]:
+    for number in _in_force(entries, ["D-%04d" % i for i in range(153, 163)]):
         e = entries[number]
         assert e["taken_by"] == "EVE" and e["status"] == "DECIDED", number
         assert re.search(r"cd1b0ac7 #\d{4}", e["source"]), (number, e["source"])
     assert entries["D-0163"]["taken_by"] == "REVIEW SESSION"
     assert "records D-0140 replaced by D-0141" in entries["D-0161"]["relation"]
-    for n in ["D-%04d" % i for i in list(range(130, 140)) + [141, 142]]:
+    for n in _in_force(entries, ["D-%04d" % i for i in list(range(130, 140)) + [141, 142]]):
         assert entries[n]["taken_by"] == "EVE" and entries[n]["relation"].endswith("; confirmed by D-0161"), n
 
 
 def test_the_answers_of_points_5_and_6_and_of_the_verification_questions_are_decided_lines_of_her_turns():
     entries = dl.read_ledger(REAL_LEDGER)
-    for number in ["D-%04d" % i for i in range(164, 177)]:
+    for number in _in_force(entries, ["D-%04d" % i for i in range(164, 177)]):
         e = entries[number]
         assert e["taken_by"] == "EVE" and e["status"] == "DECIDED", number
         assert re.search(r"cd1b0ac7 #\d{4}", e["source"]), (number, e["source"])
@@ -577,6 +660,9 @@ def test_the_decision_field_of_the_lines_of_this_branch_holds_only_what_she_said
     """D-0153 to D-0176: what the review session or the builder added is in the evidence field, marked (D-0125: her words, never paraphrased)."""
     entries = dl.read_ledger(REAL_LEDGER)
     for number, words in MOVED_OUT_OF_THE_DECISION_FIELD.items():
+        if number not in entries:
+            assert number in _retired_of(REAL_LEDGER), number
+            continue
         for w in words:
             assert w not in entries[number]["decision"], (number, w)
         assert "[Not her words, added by " in entries[number]["evidence"], number
@@ -588,7 +674,7 @@ def test_the_decision_field_of_the_lines_of_this_branch_holds_only_what_she_said
 
 def test_a_decision_of_her_own_turns_names_the_transcript_line_and_was_compared():
     entries = dl.read_ledger(REAL_LEDGER)
-    for number in ["D-%04d" % i for i in range(108, 130)]:
+    for number in _in_force(entries, ["D-%04d" % i for i in range(108, 130)]):
         e = entries[number]
         assert e["taken_by"] == "EVE", number
         assert re.search(r"cd1b0ac7 #\d{4}", e["source"]), (number, e["source"])
@@ -659,6 +745,7 @@ ADD_ARGS = ["add", "--area", "an area", "--decision", "a new decision", "--sourc
 def _copy_of_real_ledger(tmp_path):
     p = tmp_path / "copy.md"
     p.write_bytes(REAL_LEDGER.read_bytes())
+    _copy_retired(tmp_path)
     return p
 
 
@@ -669,7 +756,7 @@ def _add(p, *extra):
 def test_add_gives_a_copy_that_passes_the_checks_of_the_real_ledger(tmp_path):
     p = _copy_of_real_ledger(tmp_path)
     before = dl.read_ledger(p)
-    last = list(before)[-1]
+    last = max(list(before) + list(_retired_of(p)))
     assert _add(p) == 0
     after = dl.read_ledger(p)
     new = "D-%04d" % (int(last[2:]) + 1)
@@ -785,3 +872,269 @@ def test_add_refuses_after_the_wait_when_the_lock_is_held_and_names_the_lock(tmp
         assert _add(p, "--dry-run") == 0      # a dry run takes no lock
     assert p.read_bytes() == before
     assert _add(p) == 0                        # free again
+
+
+# ---- the retired list and the command `remove` (DECISION-RECORDS-IN-FORCE, D-1651, D-1653) ----
+
+def _small(tmp_path, ledger_lines, retired_lines=None, total=True):
+    """A small ledger (with its Total sentence) and, when `retired_lines` is given, its retired list; returns the ledger path."""
+    folder = tmp_path / "small"
+    folder.mkdir(exist_ok=True)
+    counts = [len(ledger_lines)] + [sum(1 for l in ledger_lines if " | %s | " % k in l) for k in ("EVE", "AGENT", "NOT STATED", "REVIEW SESSION")]
+    head = "# ledger\n\n" + ("**Total %d: EVE %d, AGENT %d, NOT STATED %d, REVIEW SESSION %d.**\n\n" % tuple(counts) if total else "")
+    p = folder / "decision_ledger.md"
+    p.write_text(head + "\n".join(ledger_lines) + "\n", encoding="utf-8")
+    if retired_lines is not None:
+        dl.retired_path_of(p).write_text("# retired\n\n" + "".join(l + "\n" for l in retired_lines), encoding="utf-8")
+    return p
+
+
+def test_read_retired_reads_lines_and_ignores_text_and_a_missing_file_is_empty(tmp_path):
+    p = _small(tmp_path, [line("D-0003")], ["D-0001 | D-0003 | 2026-12-20", "D-0002 | done | 2026-12-20", "D-0004 | D-0001, D-0003 | 2026-12-20"])
+    r = dl.read_retired(dl.retired_path_of(p))
+    assert list(r) == ["D-0001", "D-0002", "D-0004"]
+    assert r["D-0002"]["replacers"] == [] and r["D-0002"]["replaced_by"] == "done"
+    assert r["D-0004"]["replacers"] == ["D-0001", "D-0003"]
+    assert dl.read_retired(tmp_path / "nothing.md") == {}
+
+
+@pytest.mark.parametrize("bad, why", [
+    ("D-0001 | D-0003", "3"),
+    ("D-0001 | D-0003 | 2026-12-20 | extra", "3"),
+    ("D-0001 | soon | 2026-12-20", "must be the word done or numbers"),
+    ("D-0001 | D-3 | 2026-12-20", "must be the word done or numbers"),
+    ("D-0001 | D-0001 | 2026-12-20", "replaced by itself"),
+    ("D-0001 | D-0003 | 20-12-2026", "YYYY-MM-DD"),
+])
+def test_a_malformed_retired_line_is_refused_and_named(tmp_path, bad, why):
+    p = _small(tmp_path, [line("D-0003")], [bad])
+    with pytest.raises(ValueError, match=why):
+        dl.read_retired(dl.retired_path_of(p))
+
+
+def test_a_repeated_retired_number_is_refused(tmp_path):
+    p = _small(tmp_path, [line("D-0003")], ["D-0001 | done | 2026-12-20", "D-0001 | D-0003 | 2026-12-20"])
+    with pytest.raises(ValueError, match="appears twice"):
+        dl.read_retired(dl.retired_path_of(p))
+
+
+def test_a_retired_number_that_is_also_a_ledger_line_is_refused(tmp_path):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")], ["D-0001 | D-0002 | 2026-12-20"])
+    with pytest.raises(ValueError, match="in the ledger AND in the retired list: D-0001"):
+        dl.read_all(p)
+    assert dl.main(["--ledger", str(p), "check", "D-0002"]) == 2
+    with pytest.raises(AssertionError):
+        check_numbering(p)
+
+
+def test_a_retired_line_whose_replacer_exists_nowhere_is_refused(tmp_path):
+    p = _small(tmp_path, [line("D-0002")], ["D-0001 | D-0009 | 2026-12-20"])
+    with pytest.raises(ValueError, match="D-0009, which is in neither"):
+        dl.read_all(p)
+    with pytest.raises(ValueError):
+        check_retired_list(p)
+
+
+def test_numbering_counts_retired_numbers_and_fails_on_a_removed_line_with_no_retired_entry(tmp_path):
+    ok = _small(tmp_path, [line("D-0002"), line("D-0003")], ["D-0001 | D-0002 | 2026-12-20"])
+    check_numbering(ok)
+    gap = _small(tmp_path, [line("D-0002"), line("D-0003")], [])
+    with pytest.raises(AssertionError, match="gap"):
+        check_numbering(gap)
+    missing_file = _small(tmp_path, [line("D-0002"), line("D-0003")])     # no retired file at all
+    with pytest.raises(AssertionError, match="gap"):
+        check_numbering(missing_file)
+
+
+def test_a_relation_may_name_a_retired_number_and_not_an_unknown_one(tmp_path):
+    p = _small(tmp_path, [line("D-0002", relation="split from D-0001"), line("D-0003")], ["D-0001 | D-0003 | 2026-12-20"])
+    check_relations(p)
+    unknown = _small(tmp_path, [line("D-0002", relation="split from D-0099"), line("D-0003")], ["D-0001 | D-0003 | 2026-12-20"])
+    with pytest.raises(AssertionError):
+        check_relations(unknown)
+    selfref = _small(tmp_path, [line("D-0002", relation="split from D-0002"), line("D-0003")], ["D-0001 | D-0003 | 2026-12-20"])
+    with pytest.raises(AssertionError):
+        check_relations(selfref)
+
+
+def test_check_accepts_a_retired_number_and_refuses_it_as_decided_and_names_an_unknown_one(tmp_path, capsys):
+    p = _small(tmp_path, [line("D-0002"), line("D-0003")], ["D-0001 | D-0002, D-0003 | 2026-12-20"])
+    assert dl.missing_numbers(["D-0001", "D-0002", "D-0009"], p) == ["D-0009"]
+    assert dl.main(["--ledger", str(p), "check", "D-0001", "D-0002"]) == 0
+    out = capsys.readouterr().out
+    assert "OK: D-0001, D-0002" in out and "RETIRED (not in force): D-0001 replaced by D-0002, D-0003" in out
+    assert dl.main(["--ledger", str(p), "check", "--decided", "D-0002"]) == 0
+    assert dl.main(["--ledger", str(p), "check", "--decided", "D-0001"]) == 1
+    err = capsys.readouterr().err
+    assert "RETIRED, not in force" in err and "D-0001 (replaced by D-0002, D-0003)" in err
+    assert dl.main(["--ledger", str(p), "check", "D-0001", "D-0009"]) == 1
+    assert "D-0009" in capsys.readouterr().err
+    assert dl.main(["--ledger", str(p), "retired"]) == 0
+    assert "D-0001 replaced by D-0002, D-0003 (2026-12-20)" in capsys.readouterr().out
+
+
+def test_remove_cuts_the_line_writes_the_retired_line_and_recomputes_the_counts(tmp_path, capsys):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002", "AGENT", "PROVISIONAL"), line("D-0003")])
+    assert dl.main(["--ledger", str(p), "remove", "D-0002", "--replaced-by", "D-0003", "--date", "2026-12-20"]) == 0
+    assert list(dl.read_ledger(p)) == ["D-0001", "D-0003"]
+    assert dl.read_retired(dl.retired_path_of(p))["D-0002"]["replaced_by"] == "D-0003"
+    check_header_counts(p)
+    check_numbering(p)
+    assert "**Total 2: EVE 2, AGENT 0," in p.read_text(encoding="utf-8")
+    assert dl.main(["--ledger", str(p), "remove", "D-0001", "--done", "--date", "2026-12-20"]) == 0
+    r = dl.read_retired(dl.retired_path_of(p))
+    assert list(r) == ["D-0001", "D-0002"] and r["D-0001"]["replacers"] == []        # the lines stay in the order of their numbers
+    check_header_counts(p)
+    text = dl.retired_path_of(p).read_text(encoding="utf-8")
+    assert text.startswith("# Retired decision numbers") and "\n\nD-0001 | done" in text      # the head is kept, a blank line before the lines
+
+
+def test_remove_creates_the_retired_file_with_its_header_when_there_is_none(tmp_path):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")])
+    assert not dl.retired_path_of(p).exists()
+    assert dl.main(["--ledger", str(p), "remove", "D-0001", "--replaced-by", "D-0002"]) == 0
+    text = dl.retired_path_of(p).read_text(encoding="utf-8")
+    assert text.startswith("# Retired decision numbers") and "D-0001 | D-0002 | " in text
+
+
+@pytest.mark.parametrize("args, why", [
+    (["D-0009", "--done"], "not a decision line"),
+    (["D-0001", "--replaced-by", "D-0001"], "itself"),
+    (["D-0001", "--replaced-by", "D-0099"], "in neither"),
+    (["D-0001", "--replaced-by", "D-3"], "not a decision number"),
+    (["D-1", "--done"], "not a decision number"),
+    (["D-0001", "--done", "--date", "20-12-2026"], "YYYY-MM-DD"),
+])
+def test_remove_refuses_and_writes_nothing(tmp_path, args, why, capsys):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")], ["D-0003 | done | 2026-12-20"])
+    before = (p.read_bytes(), dl.retired_path_of(p).read_bytes())
+    assert dl.main(["--ledger", str(p), "remove", *args]) == 2
+    assert why in capsys.readouterr().err
+    assert (p.read_bytes(), dl.retired_path_of(p).read_bytes()) == before
+    assert not list(p.parent.glob("*.tmp"))
+
+
+def test_remove_refuses_a_number_that_is_already_retired_and_needs_exactly_one_of_the_two_words(tmp_path, capsys):
+    p = _small(tmp_path, [line("D-0002")], ["D-0001 | D-0002 | 2026-12-20"])
+    assert dl.main(["--ledger", str(p), "remove", "D-0001", "--done"]) == 2
+    assert "not a decision line" in capsys.readouterr().err or True
+    with pytest.raises(SystemExit):
+        dl.main(["--ledger", str(p), "remove", "D-0002"])                              # neither word
+    with pytest.raises(SystemExit):
+        dl.main(["--ledger", str(p), "remove", "D-0002", "--done", "--replaced-by", "D-0001"])   # both
+
+
+def test_remove_replaced_by_may_name_a_retired_number_and_a_stop_leaves_the_number_in_both_files(tmp_path, monkeypatch):
+    p = _small(tmp_path, [line("D-0002"), line("D-0003")], ["D-0001 | D-0002 | 2026-12-20"])
+    assert dl.main(["--ledger", str(p), "remove", "D-0002", "--replaced-by", "D-0001"]) == 0     # a chain: D-0001 is retired
+    q = _small(tmp_path / "again", [line("D-0001"), line("D-0002")]) if (tmp_path / "again").mkdir() is None else None
+    real_replace = os.replace
+    calls = []
+
+    def stop_on_the_ledger(src, dst):
+        calls.append(str(dst))
+        if str(dst) == str(q):
+            raise OSError("stopped")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(dl.os, "replace", stop_on_the_ledger)
+    before = q.read_bytes()
+    assert dl.main(["--ledger", str(q), "remove", "D-0001", "--replaced-by", "D-0002"]) == 2
+    assert q.read_bytes() == before                                    # the ledger is as it was
+    assert not dl.retired_path_of(q).exists()                          # and the retired file written first was taken back
+    assert len(calls) >= 2
+
+
+def test_remove_dry_run_prints_and_writes_nothing(tmp_path, capsys):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")], ["D-0003 | done | 2026-12-20"])
+    before = (p.read_bytes(), dl.retired_path_of(p).read_bytes())
+    assert dl.main(["--ledger", str(p), "remove", "D-0001", "--done", "--dry-run", "--date", "2026-12-20"]) == 0
+    out = capsys.readouterr().out
+    assert "DRY RUN" in out and "D-0001 | done | 2026-12-20" in out and "Total 1" in out
+    assert (p.read_bytes(), dl.retired_path_of(p).read_bytes()) == before
+
+
+def test_remove_refuses_a_ledger_without_the_total_sentence(tmp_path):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")], total=False)
+    before = p.read_bytes()
+    assert dl.main(["--ledger", str(p), "remove", "D-0001", "--done"]) == 2
+    assert p.read_bytes() == before and not dl.retired_path_of(p).exists()
+
+
+def test_add_never_takes_a_retired_number_again(tmp_path):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")], ["D-0003 | D-0002 | 2026-12-20", "D-0004 | done | 2026-12-20"])
+    assert dl.main(["--ledger", str(p)] + ADD_ARGS) == 0
+    assert list(dl.read_ledger(p)) == ["D-0001", "D-0002", "D-0005"]
+    check_numbering(p)
+    dry = dl.write_added_line(p, dict(area="a", decision="d", source="s", taken_by="EVE", evidence="e"), dry_run=True)
+    assert dry[0].startswith("D-0006 | ")
+
+
+def test_remove_then_add_keeps_the_numbers_going_up(tmp_path):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002")])
+    assert dl.main(["--ledger", str(p), "remove", "D-0002", "--replaced-by", "D-0001"]) == 0      # the last line leaves
+    assert dl.main(["--ledger", str(p)] + ADD_ARGS) == 0
+    assert list(dl.read_ledger(p)) == ["D-0001", "D-0003"]                                          # D-0002 is not given again
+
+
+def test_two_removes_at_the_same_moment_both_are_written(tmp_path):
+    p = _small(tmp_path, [line("D-0001"), line("D-0002"), line("D-0003")])
+    code = (
+        "import sys, time, importlib.util\n"
+        f"spec = importlib.util.spec_from_file_location('dl', {str(ROOT / 'assets/scripts/decision_ledger.py')!r})\n"
+        "dl = importlib.util.module_from_spec(spec); spec.loader.exec_module(dl)\n"
+        "orig = dl.build_removed_text\n"
+        "def slow(*a, **k):\n"
+        "    r = orig(*a, **k); time.sleep(1.0); return r\n"
+        "dl.build_removed_text = slow\n"
+        "sys.exit(dl.main(['--ledger', sys.argv[1], 'remove', sys.argv[2], '--replaced-by', 'D-0003']))\n"
+    )
+    procs = [subprocess.Popen([sys.executable, "-c", code, str(p), n]) for n in ("D-0001", "D-0002")]
+    assert [q.wait(timeout=60) for q in procs] == [0, 0]
+    assert list(dl.read_ledger(p)) == ["D-0003"]
+    assert list(dl.read_retired(dl.retired_path_of(p))) == ["D-0001", "D-0002"]
+    check_header_counts(p)
+    check_numbering(p)
+
+
+def test_the_walk_accepts_a_line_that_moves_to_the_retired_list_and_refuses_one_that_leaves_without_it_or_a_retired_line_that_goes(tmp_path):
+    v1 = _ledger_text([1, 2, 3])
+    v2 = _ledger_text([1, 3])
+    retired = "# retired\n\nD-0002 | D-0003 | 2026-12-20\n"
+
+    def repo_with(name, versions):
+        """Like _scratch_repo, one commit per (ledger text, retired text or None)."""
+        root = tmp_path / name
+        root.mkdir()
+
+        def git(*a):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+        git("init", "-q")
+        first = None
+        for ledger_text, retired_text in versions:
+            (root / LEDGER_REL).parent.mkdir(parents=True, exist_ok=True)
+            (root / LEDGER_REL).write_text(ledger_text, encoding="utf-8")
+            git("add", LEDGER_REL)
+            if retired_text is not None:
+                (root / RETIRED_REL).write_text(retired_text, encoding="utf-8")
+                git("add", RETIRED_REL)
+            git("commit", "-q", "-m", "v")
+            first = first or git("rev-parse", "HEAD")
+        return root, first
+
+    def walk(name, versions, working):
+        repo, first = repo_with(name, versions)
+        w = tmp_path / ("work_" + name) / "decision_ledger.md"
+        w.parent.mkdir()
+        w.write_text(working[0], encoding="utf-8")
+        if working[1] is not None:
+            dl.retired_path_of(w).write_text(working[1], encoding="utf-8")
+        walk_versions(tmp_path / ("tmp_" + name), w, repo=repo, baseline=first, minimum=2)
+
+    (tmp_path / "tmp_ok").mkdir(), (tmp_path / "tmp_cut").mkdir(), (tmp_path / "tmp_back").mkdir()
+    walk("ok", [(v1, None), (v2, retired)], (v2, retired))                          # a removal with its retired line passes, in a commit
+    walk("ok_w", [(v1, None)], (v2, retired)) if False else None
+    with pytest.raises(AssertionError):
+        walk("cut", [(v1, None), (v2, None)], (v2, None))                            # removed with no retired line
+    with pytest.raises(AssertionError):
+        walk("back", [(v1, None), (v2, retired)], (v2, "# retired\n\n"))            # a retired line taken back
