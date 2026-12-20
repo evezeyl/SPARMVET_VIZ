@@ -87,12 +87,20 @@ def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
 
 
 def _testlab_screen() -> list:
-    """The new TEST_LAB screen (slice TL9a: "Prepare and check files"), mounted once in the page and shown only in the user space TEST_LAB. The earlier tools are not removed
-    (slice TL10): they stay below it, folded (`TestLabStudio.render_ui`). Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
+    """The CENTRE of the user space TEST_LAB (slices TL9a and TL9b): only the tool that is open in the menu of the left panel. "Prepare and check files" and the earlier tools (D-1187: they stay until their
+    successors are tested) are each in the page once, shown by a conditional panel, so what a user did in one stays when she uses another. Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
     if not bootloader.is_enabled("test_lab_enabled"):
         return []
-    from app.testlab.screen import testlab_ui
-    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_ui("tl"), class_="theater-container-main")]
+    from app.testlab.screen import earlier_tools_ui, testlab_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_ui("tl"), *earlier_tools_ui(), class_="theater-container-main")]
+
+
+def _testlab_menu() -> list:
+    """The LEFT panel of TEST_LAB: the accordion menu of its tools, mounted once in the frame's left panel above the panels the sidebar file lists (the alerts). Same gate as the centre."""
+    if not bootloader.is_enabled("test_lab_enabled"):
+        return []
+    from app.testlab.screen import testlab_menu_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_menu_ui("tl"), class_="px-2")]
 
 
 def _blueprint_screen() -> list:
@@ -200,6 +208,7 @@ app_ui = ui.page_fillable(
                     ui.output_ui("sidebar_nav_ui"),
                     class_="px-3 py-2 border-bottom bg-white mb-2"
                 ),
+                *_testlab_menu(),
                 ui.div(
                     ui.output_ui("sidebar_tools_ui"),
                     class_="flex-grow-1 overflow-auto"

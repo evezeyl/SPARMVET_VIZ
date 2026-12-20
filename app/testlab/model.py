@@ -28,6 +28,7 @@ import io
 import re
 import shutil
 import tempfile
+import uuid
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,6 +38,7 @@ from test_lab import assistant, cleaning, reading
 from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, WriteRefused, Written
 from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem, Table
 from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWholeNumbers
+from utils import path_length
 from utils import portable_names as pn
 from utils import value_variants as vv
 
@@ -48,6 +50,7 @@ EXCEL_SUFFIXES = reading.EXCEL_SUFFIXES + (reading.OLD_EXCEL_SUFFIX,)
 ENCODINGS = tuple(words.ENCODING_NAMES)
 SEPARATORS = tuple(reading.SEPARATORS)
 ZIP_NAME = "testlab_copies.zip"
+TOKEN_HEX = 12              # the random part of the folder's name (as HOME's intake folder: short on purpose, Windows paths are limited)
 _ZIP_TIME = (2026, 1, 1, 0, 0, 0)         # a fixed time, so that the same copies give the same zip bytes
 
 
@@ -129,6 +132,7 @@ class BulkView:
     lines: tuple[str, ...]
     use_label: str
     keep_label: str
+    title: str = ""      # the kind of the items in the words of the item's own title, so that the screen can say which kind and how many share it (289.5)
 
 
 @dataclass(frozen=True)
@@ -208,10 +212,23 @@ def proposed_separator(path: Path, encoding: str) -> str:
 class PrepareModel:
     """The state of one run of "Prepare and check files" (see the module text). `scratch_parent`: where the model makes its own folder (None: the system's temporary folder)."""
 
-    def __init__(self, scratch_parent: Optional[Path] = None, *, clock: Optional[Callable[[], str]] = None):
+    def __init__(self, scratch_parent: Optional[Path] = None, *, scratch_prefix: Optional[str] = None, name_budget: Optional[int] = None,
+                 windows: Optional[bool] = None, clock: Optional[Callable[[], str]] = None):
         if scratch_parent is not None:
             Path(scratch_parent).mkdir(parents=True, exist_ok=True)
-        self.scratch = Path(tempfile.mkdtemp(prefix="testlab_", dir=str(scratch_parent) if scratch_parent else None))
+        if scratch_parent is not None and scratch_prefix is not None:
+            while True:      # a folder of its own, named for the owner process and a random token (the way HOME names an intake folder); a name that is taken gets another token
+                folder = Path(scratch_parent) / (scratch_prefix + uuid.uuid4().hex[:TOKEN_HEX])
+                try:
+                    folder.mkdir()
+                    break
+                except FileExistsError:
+                    continue
+            self.scratch = folder
+        else:
+            self.scratch = Path(tempfile.mkdtemp(prefix="testlab_", dir=str(scratch_parent) if scratch_parent else None))
+        self._name_budget = name_budget
+        self._windows = windows
         (self.scratch / "in").mkdir()
         self._clock = clock
         self._files: dict[str, FileEntry] = {}
@@ -296,6 +313,8 @@ class PrepareModel:
         if problem:
             raise FileRefused(words.name_problem(name, problem))
         copy = stem + ".tsv"
+        if self._name_budget is not None and path_length.on_windows(self._windows) and max(len(name), len(copy)) > self._name_budget:
+            raise FileRefused(words.name_too_long_for_path(name, self._name_budget))
         if pn.fold_key(copy) in {pn.fold_key(r) for r in RECORD_FILES}:
             raise FileRefused(words.record_name(name, copy))
         for other in self._files:
@@ -660,7 +679,7 @@ class PrepareModel:
             g = i.payload
             first = vv.spelled(g.suggestions[0].value) if g.suggestions else None
             lines.append(words.bulk_line(run.item_number(i.id), g.sentence, words.would_use(first) if first else words.NO_SUGGESTION))
-        return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), words.BULK_USE, words.BULK_KEEP)
+        return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), words.BULK_USE, words.BULK_KEEP, payload.sentence.split(":")[0])
 
     # ---- an id that already exists (the review of the first screen) -----------------------------------------------------------------
     @staticmethod

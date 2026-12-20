@@ -282,6 +282,11 @@ BULK_KEEP = "Keep all of them separate"
 BULK_TITLE = "Apply to every item of this kind"
 
 
+def bulk_summary(title: str, count: int) -> str:
+    """The line that opens the bulk: the old words, then which kind and how many items share it (Eve, 289.5)."""
+    return f"{BULK_TITLE}: {title} ({count} items, this one included)"
+
+
 def use_for_all(value: str) -> str:
     return f"Use {value} for all"
 
@@ -385,6 +390,11 @@ def already_added(name: str) -> str:
 
 def name_problem(name: str, problem: str) -> str:
     return f"{name} cannot be added: {problem}. Rename the file and add it again."
+
+
+def name_too_long_for_path(name: str, budget: int) -> str:
+    return (f"{name} cannot be added: its name is too long for Windows, which stops a path at 260 characters, and the working copy of a file must stay below that "
+            f"(a name of at most {budget} characters fits). Rename the file and add it again.")
 
 
 def record_name(name: str, copy: str) -> str:
@@ -522,9 +532,18 @@ QUESTION_MAKE_ONE = "Make them one sample"      # PROVISIONAL words
 QUESTION_GO_BACK = "Go back"
 QUESTION_CLOSED = "Nothing was decided."
 STEP_NAMES = {"files": "1 Files", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items", "write": "6 Write"}
-PANEL_STEPS = "Steps"
-PANEL_DECISIONS = "Your decisions"
-FOLD = "Fold"
+TOOL_PREPARE = "prepare"                                  # the key of the tool "Prepare and check files" (the value the menu sends)
+MENU_LABEL = "Tools of TEST LAB"                          # for a screen reader
+RIGHT_NO_DECISIONS = "This tool has no decisions."       # PROVISIONAL: one line in the right panel while a tool without decisions is open
+# The earlier tools (D-1187: they stay until their successors are tested): (key, name, one line, the output the earlier handlers fill). Names of the later tools where an earlier tool IS that tool
+# (PROVISIONAL): the panel "Synthetic Data" holds the dummy data tool, "Anonymisation" is Anonymise.
+EARLIER_TOOLS = (
+    ("recon", "ID Reconciliation", "Match and align ID columns across related files before assembling a pipeline.", "tl_reconcile_ui"),
+    ("scaffold", "Data analysis recipe Scaffolding", "Generate boilerplate pipeline data analysis recipe from uploaded files.", "tl_scaffold_ui"),
+    ("dummy", "Dummy data", "Make demo or stress-test datasets: dummy data from your own files with the same fake ids in every file, and the older generator for one file.", "tl_synth_ui"),
+    ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
+    ("reformat", "File Reformatting", "Convert XLSX (multi-sheet) and CSV files to TSV.", "tl_reformat_ui"),
+)
 STEP_NONE = " (none)"
 STEP_READY = " (ready)"
 

@@ -7,7 +7,9 @@ A Shiny MODULE (`testlab_ui`, `testlab_server`), like BLUEPRINT's screen: every 
   they change; the typed boxes and the ticks are read by the click that sends them, in the browser;
 * the whole screen is mounted once and stays mounted: the steps are conditional panels, never swapped in and out.
 
-Three panels, each foldable like HOME's and BLUEPRINT's: the steps (left), the part of the step (centre), the decisions with Undo and "Save my choices so far" (right).
+The three panels are the frame's own (the same left and right panels and widths as every user space; slice TL9b, Eve 2026-12-20): LEFT an accordion menu with one section per tool ("Prepare and check files",
+which opens to its steps, and the earlier tools that still exist, D-1187), CENTRE only the tool that is open, RIGHT only the decisions with Undo and "Save my choices so far". Each piece is a module UI of the same
+module id (`testlab_menu_ui`, `testlab_ui`, `testlab_right_ui`), served by the one `testlab_server`. Each tool can be used alone, in any order; choosing a tool loses nothing of another.
 
 What this slice does not draw (the top bar shows only what works): the other entries (Dummy data, Anonymise, Recipe ids, Stack batches), step 5 "Check for HOME" and the check against a recipe,
 "Look for similar spellings", the reuse of a saved record.
@@ -15,7 +17,7 @@ What this slice does not draw (the top bar shows only what works): the other ent
 Imports only libraries, `app/shared` and `app/testlab` (`test_import_boundary`, rules T1 to T4).
 
 # @deps
-# provides: function:testlab_ui, function:testlab_server
+# provides: function:testlab_ui, function:testlab_menu_ui, function:testlab_right_ui, function:earlier_tools_ui, constant:RIGHT_SLOT, function:testlab_server
 # consumes: app/testlab/model.py, app/testlab/words.py, app/testlab/settings.py, shiny
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/testlab_screen_app.py, app/tests/test_testlab_screen_browser.py
 # doc: .claude/design/spaces/TEST_LAB.md (sections 3, 4, 14), config/ui/theme.css (section 45)
@@ -71,22 +73,41 @@ def _rows(rows, columns) -> str:
     return f'<div class="spv-tl-tablewrap"><table class="spv-tl-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>{more}'
 
 
+def _set(ns_id: str, payload: str) -> str:
+    """The inline handler of a choice that is a state, not an event (the open tool): the page keeps the value, so a conditional panel can follow it."""
+    return f"Shiny.setInputValue({json.dumps(ns_id)}, {payload});"
+
+
+@module.ui
+def testlab_menu_ui():
+    """The LEFT panel of the frame: one section per tool, drawn by the output `menu` (the open tool shows its content: the steps of "Prepare and check files", a line for each earlier tool)."""
+    return ui.div(ui.output_ui("menu"), class_="spv-tl-menu")
+
+
+@module.ui
+def testlab_right_ui():
+    """The RIGHT panel of the frame: the decisions of the tool that is open, with Undo (the output `right_view`). HOME's file for the sidebar mounts the same slot by its page id `tl-right_view`
+    (`RIGHT_SLOT`)."""
+    return ui.output_ui("right_view")
+
+
+RIGHT_SLOT = "tl-right_view"          # the page id of the right panel's slot (the module id `tl` and `right_view`), named by the sidebar of the frame (`home_theater.py`); a test keeps them equal
+
+
 @module.ui
 def testlab_ui():
-    """The whole screen, mounted once. The three panels and the five steps are in the page from the start; the model decides what each shows."""
+    """The CENTRE of the frame, tool "Prepare and check files": the files box and the five steps. It is in the page from the start and shown while this tool is open (a conditional panel on the
+    tool, so what the user did stays when she goes to another tool and comes back). Left and right panels are `testlab_menu_ui` and `testlab_right_ui`."""
     def when(step: str) -> str:
         return f"output.step_name == '{step}'"
 
     accept = [f"{s}" for s in TEXT_SUFFIXES + EXCEL_SUFFIXES]
-    return ui.div(
-        ui.output_ui("top_bar"),
-        ui.output_ui("message_line"),
-        ui.div(ui.output_text("step_name"), style="display:none"),
+    return ui.panel_conditional(
+        "!input.tool || input.tool == 'prepare'",
         ui.div(
-            ui.div(ui.div(ui.span(words.PANEL_STEPS, class_="spv-tl-h"),
-                          ui.tags.button(words.FOLD, type="button", class_="spv-tl-fold", onclick="this.closest('.spv-tl-screen').classList.toggle('spv-tl-left-folded');"),
-                          class_="spv-tl-panelhead"),
-                   ui.output_ui("steps_nav"), class_="spv-tl-left"),
+            ui.output_ui("top_bar"),
+            ui.output_ui("message_line"),
+            ui.div(ui.output_text("step_name"), style="display:none"),
             ui.div(
                 ui.panel_conditional(when("files"), ui.div(
                     ui.input_file("files", words.FILE_BOX, multiple=True, accept=accept, button_label=words.FILE_BUTTON, placeholder=words.FILE_PLACEHOLDER),
@@ -96,20 +117,24 @@ def testlab_ui():
                 ui.panel_conditional(when("items"), ui.output_ui("items_view")),
                 ui.panel_conditional(when("write"), ui.output_ui("write_view")),
                 class_="spv-tl-centre"),
-            ui.div(ui.div(ui.span(words.PANEL_DECISIONS, class_="spv-tl-h"),
-                          ui.tags.button(words.FOLD, type="button", class_="spv-tl-fold", onclick="this.closest('.spv-tl-screen').classList.toggle('spv-tl-right-folded');"),
-                          class_="spv-tl-panelhead"),
-                   ui.output_ui("right_view"), class_="spv-tl-right"),
-            class_="spv-tl-work"),
-        class_="spv-tl-screen")
+            class_="spv-tl-screen"))
+
+
+def earlier_tools_ui() -> list:
+    """The CENTRE of the frame for the earlier tools (D-1187: they stay until their successors are tested): one conditional panel each, shown while that tool is open in the menu. The outputs are the
+    ones the earlier handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
+    return [ui.panel_conditional(f"input['tl-tool'] == '{key}'",
+                                 ui.div(ui.div(ui.span(name, class_="spv-tl-title"), ui.span(note, class_="spv-tl-sub"), class_="spv-tl-bar"), ui.output_ui(output_id), class_="spv-tl-centre"))
+            for key, name, note, output_id in words.EARLIER_TOOLS]
 
 
 @module.server
 def testlab_server(input, output, session, settings: TestLabSettings):
-    model = PrepareModel(settings.scratch_parent)
+    model = PrepareModel(settings.scratch_parent, scratch_prefix=settings.scratch_prefix, name_budget=settings.name_budget)
     session.on_ended(model.close)
     rev = reactive.Value(0)                          # goes up after every change; a render reads it, never sets it
     step = reactive.Value("files")
+    tool = reactive.Value(words.TOOL_PREPARE)         # the open tool: only the page's menu sets it (the effect below); nothing is lost by changing it
     message: reactive.Value[tuple[str, str]] = reactive.Value(("", ""))      # (kind "ok" or "bad", the one result line of the last action)
     confirm_unlock = reactive.Value(False)
     errors: reactive.Value[dict] = reactive.Value({})
@@ -169,6 +194,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         step.set("files")
         say((" ".join(problems) if problems else words.added(added)), "bad" if problems else "ok")
         changed()
+
+    @reactive.effect
+    @reactive.event(input.tool)
+    def _tool_chosen():
+        chosen = str(input.tool())
+        if chosen in {words.TOOL_PREPARE} | {t[0] for t in words.EARLIER_TOOLS} and chosen != tool.get():
+            tool.set(chosen)
 
     @reactive.effect
     @reactive.event(input.remove_file)
@@ -313,10 +345,21 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             return ui.div()
         return ui.div(ui.HTML(_md(text)), class_={"ok": "spv-tl-message", "ask": "spv-tl-message spv-tl-ask"}.get(kind, "spv-tl-message spv-tl-bad"), role="status")
 
+    def _section(key: str, title: str, body, here: str):
+        """One section of the menu (Bootstrap's accordion look, drawn by the server: one is open, the open tool; a click sends the tool)."""
+        is_open = key == here
+        body_id = ns(f"section_{key}")
+        return ui.div(
+            ui.tags.h2(ui.tags.button(title, type="button", class_="accordion-button" + ("" if is_open else " collapsed"), onclick=_set(ns("tool"), json.dumps(key)),
+                                      **{"aria-expanded": "true" if is_open else "false", "aria-controls": body_id}), class_="accordion-header"),
+            ui.div(ui.div(body, class_="accordion-body p-2"), id=body_id, class_="accordion-collapse collapse" + (" show" if is_open else "")),
+            class_="accordion-item")
+
     @render.ui
-    def steps_nav():
+    def menu():
         rev.get()
-        here = step.get()
+        here = tool.get()
+        step_here = step.get()
         run = model.run
         counts = {}
         if run is not None:
@@ -327,11 +370,14 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         for key, name in STEP_NAMES.items():
             label = name + counts.get(key, "")
             enabled = key == "files" or run is not None
-            rows.append(ui.tags.button(label, type="button", class_="spv-tl-node" + (" spv-tl-chosen" if key == here else ""), disabled=None if enabled else True,
-                                       onclick=_send(ns("go"), json.dumps(key)), **{"aria-current": "true" if key == here else "false"}))
+            rows.append(ui.tags.button(label, type="button", class_="spv-tl-node" + (" spv-tl-chosen" if key == step_here else ""), disabled=None if enabled else True,
+                                       onclick=_send(ns("go"), json.dumps(key)), **{"aria-current": "true" if key == step_here else "false"}))
             if key == "items":
                 rows.append(ui.div(words.STEP5_NOTE, class_="spv-tl-nodenote"))      # PROVISIONAL: step 5 of the design is not built (TL9b)
-        return ui.div(*rows, class_="spv-tl-tree")
+        steps = ui.div(*rows, class_="spv-tl-tree", id=ns("steps_nav"))
+        sections = [_section(words.TOOL_PREPARE, words.ENTRY, steps, here)]
+        sections += [_section(key, name, ui.div(note, class_="spv-tl-nodenote"), here) for key, name, note, _out in words.EARLIER_TOOLS]
+        return ui.div(*sections, class_="accordion accordion-flush", role="navigation", **{"aria-label": words.MENU_LABEL})
 
     # -- step 1
     def _file_card(entry: FileEntry, locked: bool):
@@ -471,7 +517,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             b = v.bulk
             lines = "".join(f"<li>{_md(l)}</li>" for l in b.lines)
             parts.append(ui.HTML(
-                f'<details class="spv-tl-details spv-tl-bulk"><summary>{_e(words.BULK_TITLE)} ({b.count})</summary><ul>{lines}</ul>'
+                f'<details class="spv-tl-details spv-tl-bulk"><summary>{_e(words.bulk_summary(b.title, b.count))}</summary><ul>{lines}</ul>'
                 f'<button type="button" class="spv-tl-btn" onclick="{_e(_send_once(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: true}"))}">{_e(b.use_label)}</button> '
                 f'<button type="button" class="spv-tl-btn" onclick="{_e(_send_once(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: false}"))}">{_e(b.keep_label)}</button></details>'))
         if v.open_total > 1:
@@ -531,6 +577,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @render.ui
     def right_view():
         rev.get()
+        if tool.get() != words.TOOL_PREPARE:
+            return ui.div(words.RIGHT_NO_DECISIONS, class_="spv-tl-note")
         if model.run is None:
             return ui.div(words.RIGHT_EMPTY, class_="spv-tl-note")
         decisions = model.decisions()

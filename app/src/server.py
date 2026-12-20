@@ -270,8 +270,9 @@ def server(input, output, session):
     # The new TEST_LAB screen (slice TL9a, "Prepare and check files"): the earlier tools stay as they are until slice TL10. No element and no handler when `test_lab_enabled` is off.
     if bootloader.is_enabled("test_lab_enabled"):
         from app.testlab.screen import testlab_server
+        from app.modules.testlab_work import WORK_FOLDER_KEY, settings_values
         from app.testlab.settings import TestLabSettings
-        testlab_server("tl", TestLabSettings())
+        testlab_server("tl", TestLabSettings(**settings_values(bootloader.get_app_folder(WORK_FOLDER_KEY))))      # the working copies on disk, in the app folder (answer 289.6)
 
     # Gallery: filtering and preview only — static reference browser (rules_ui_dashboard.md §5)
     if bootloader.is_enabled("gallery_enabled"):

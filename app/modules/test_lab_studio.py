@@ -1,5 +1,5 @@
 # @deps
-# provides: class:TestLabStudio (render_ui only), function:scaffold_from_uploads
+# provides: class:TestLabStudio (a handle, no UI), function:scaffold_from_uploads
 # consumes: shiny.ui, libs/test_lab/src/test_lab/scaffolder.py,
 #           libs/id_reconciliation/src/id_reconciliation/recipe_steps.py
 # consumed_by: app/handlers/home_theater.py, app/src/server.py, app/handlers/test_lab_handlers.py,
@@ -9,7 +9,7 @@
 """
 TestLabStudio (test_lab_studio.py)
 
-Module-level orchestrator for the TEST_LAB workspace: the static UI shell (`TestLabStudio`) and the one place where
+Module-level orchestrator for the TEST_LAB workspace: the one place where
 two Test Lab tools meet (`scaffold_from_uploads`: the ID reconciliation hands its cleaning steps to the scaffold).
 
 Two-Category Law (ADR-045 + rules_test_lab.md §6):
@@ -19,8 +19,6 @@ Two-Category Law (ADR-045 + rules_test_lab.md §6):
 
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
-
-from shiny import ui
 
 if TYPE_CHECKING:
     from id_reconciliation import IdTransformation
@@ -77,64 +75,11 @@ def scaffold_from_uploads(
 
 
 class TestLabStudio:
-    """TEST_LAB workspace shell.
+    """TEST_LAB workspace handle: made only when `test_lab_enabled` is on (positive inclusion), handed to the earlier handlers.
 
-    render_ui() returns the central theater area.
-    The five output_ui slots (tl_*_ui) are filled by test_lab_handlers.py.
-    Left sidebar accordion content is in home_theater.py sidebar_tools_ui.
+    It draws nothing: the screen of TEST_LAB (the menu, the open tool, the decisions) is `app/testlab/screen.py`, mounted by `app/src/ui.py`; the five earlier tools' outputs
+    (`tl_*_ui`) are filled by `app/handlers/test_lab_handlers.py` and shown by the menu's choice (`earlier_tools_ui`).
     """
 
     def __init__(self):
         pass
-
-    def render_ui(self):
-        """Central theater: the five tools of the earlier screen, folded under the new screen of TEST_LAB (TL9a; they go in TL10). PROVISIONAL words."""
-        return ui.tags.details(
-            ui.tags.summary("Earlier tools", class_="spv-tl-earlier-summary"),
-            ui.div("The tools of the earlier screen. They stay here until the new screen has taken their place.", class_="spv-tl-note"),
-            self._tools_ui(),
-            class_="spv-tl-earlier",
-        )
-
-    def _tools_ui(self):
-        """Central theater: view title banner + five tool panel slots."""
-        return ui.div(
-            ui.div(
-                ui.span("Test Lab", class_="banner-title"),
-                ui.span(
-                    "Data preparation utilities: ID reconciliation, data analysis recipe scaffolding, "
-                    "synthetic data generation, anonymisation, and file reformatting.",
-                    class_="banner-subtitle",
-                ),
-                class_="view-title-banner",
-            ),
-            ui.accordion(
-                ui.accordion_panel(
-                    "ID Reconciliation",
-                    ui.output_ui("tl_reconcile_ui"),
-                    icon=ui.tags.i(class_="bi bi-link-45deg"),
-                ),
-                ui.accordion_panel(
-                    "Data analysis recipe Scaffolding",
-                    ui.output_ui("tl_scaffold_ui"),
-                    icon=ui.tags.i(class_="bi bi-file-earmark-code"),
-                ),
-                ui.accordion_panel(
-                    "Synthetic Data",
-                    ui.output_ui("tl_synth_ui"),
-                    icon=ui.tags.i(class_="bi bi-table"),
-                ),
-                ui.accordion_panel(
-                    "Anonymisation",
-                    ui.output_ui("tl_anon_ui"),
-                    icon=ui.tags.i(class_="bi bi-person-lock"),
-                ),
-                ui.accordion_panel(
-                    "File Reformatting",
-                    ui.output_ui("tl_reformat_ui"),
-                    icon=ui.tags.i(class_="bi bi-arrow-left-right"),
-                ),
-                id="test_lab_accordion",
-                open=False,
-            ),
-        )

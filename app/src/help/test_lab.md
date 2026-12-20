@@ -8,10 +8,10 @@ Match two ID sets from different files (exact + fuzzy matching, pattern-based tr
 ### Data analysis recipe Scaffolding
 Generate a boilerplate data analysis recipe from uploaded files: inferred field types, primary-key candidate hints, and empty wrangling/plot stubs for you to fill in. Optionally bakes in ID Reconciliation steps produced above.
 
-### Synthetic Data
+### Dummy data
 Generate synthetic test data matching a schema (AquaSynthesizer), including named error scenarios, for testing data analysis recipes without real data.
 
-### Anonymisation
+### Anonymise
 Anonymise a column in an uploaded file, producing an anonymised output plus a mapping file for later de-anonymisation (join the mapping back in Blueprint).
 
 ### File Reformatting

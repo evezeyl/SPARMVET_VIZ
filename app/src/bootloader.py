@@ -297,6 +297,14 @@ class Bootloader:
         except Exception as error:
             print(f"[Bootloader] The leftover intake folders of earlier views could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
 
+        # 5d. The working copies of TEST_LAB's "Prepare and check files" of an earlier run (`app/modules/testlab_work.py`): named by their owner process like an intake folder, swept the same way.
+        try:
+            from app.modules.session_data import clean_intake as _clean_work
+            from app.modules.testlab_work import WORK_FOLDER_KEY
+            _clean_work(self.get_app_folder(WORK_FOLDER_KEY))
+        except Exception as error:
+            print(f"[Bootloader] The leftover working copies of TEST_LAB could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
+
         # 6. Stored tables of another cache version (D-0240): removed here, once, and the user is told in one sentence. A second
         # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.
         self._stored_tables_notice_lock = threading.Lock()

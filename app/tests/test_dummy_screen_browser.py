@@ -1,4 +1,4 @@
-"""TEST_LAB, Synthetic Data panel, dummy data with shared ids, in a real browser (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355).
+"""TEST_LAB, the Dummy data tool (the menu's section, once the panel Synthetic Data), dummy data with shared ids, in a real browser (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355).
 
 Two files are uploaded (a data table and a metadata table whose id columns have different names), the id column of each is chosen, the plan names the columns that
 hold REAL values, and the zip that is downloaded holds dummy files that share their fake ids, keep the headers, and a record file with no real value.
@@ -31,9 +31,9 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.locator(".spv-tl-earlier-summary").click()     # the earlier tools are folded under the new screen (TL9a)
-    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
-    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=30_000)
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.tsv")
@@ -75,9 +75,9 @@ def test_dummy_data_screen_more_lines_gives_new_ids_and_extends_the_metadata(pag
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.locator(".spv-tl-earlier-summary").click()     # the earlier tools are folded under the new screen (TL9a)
-    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
-    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("d.tsv", timeout=30_000)
     page.select_option("#tl_dummy_id_0", label="sample")

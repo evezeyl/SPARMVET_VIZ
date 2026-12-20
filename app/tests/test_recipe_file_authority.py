@@ -198,6 +198,7 @@ UPLOAD_READERS_ALLOWED = {
     "handlers/data_import_handlers.py": "HOME's Data Import (data and metadata files of the open recipe)",
     "handlers/test_lab_handlers.py": "TEST_LAB tools (read the user's files, write only downloads)",
     "modules/test_lab_studio.py": "TEST_LAB tools",
+    "testlab/screen.py": "TEST_LAB's screen 'Prepare and check files': copies the user's files into its own working folder, writes only downloads (added with TL9b for the reviewer to confirm; the same kind as handlers/test_lab_handlers.py)",
 }
 
 
