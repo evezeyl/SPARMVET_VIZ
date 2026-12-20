@@ -26,7 +26,7 @@ in `config/ui/theme.css` section 29; the words and the colours are PROVISIONAL (
 Consumed by: app/handlers/lineage_handlers.py (the panel), app/tests/test_lineage_layout.py. If deleted: HOME's Audit mode has no lineage panel.
 
 # @deps
-# provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:MARGIN, constant:TOP
+# provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:why_line, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:MARGIN, constant:TOP
 # consumes: libs/utils/src/utils/display_names.py (tagged_name, short_tag), libs/utils/src/utils/lineage_data.py (Lineage, LineageNode)
 # consumed_by: app/handlers/lineage_handlers.py, app/tests/test_lineage_layout.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0629, D-0634)
@@ -294,11 +294,18 @@ def built_from_sentence(lineage: Lineage, place: str) -> str:
     return (f"Built from here: {' and '.join(parts)}. They are built again from this place; a step does not necessarily change the entity in each of them.")
 
 
+def why_line(node: LineageNode) -> str:
+    """The line of the recipe's own `why` at a place (D-1655); one line, as the author wrote it. "" when the recipe gives none. PROVISIONAL word "Why"."""
+    return f"Why (written in the recipe): {' '.join(node.why.split())}" if node.why else ""
+
+
 def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> List[str]:
-    """The plain lines of the text area for a node (the same for a hover, a focus and a choice): name and tier, what it is, the columns, the metadata tag, why it cannot be chosen,
+    """The plain lines of the text area for a node (the same for a hover, a focus and a choice): name and tier, what it is, why it exists (the recipe's own `why`, D-1655), the columns, the metadata tag, why it cannot be chosen,
     and, for a node that can be chosen, what is built from it with the steps between it and each result on every path. `shown_steps`: how many steps of a path are listed before "..."."""
     names = {n.id: n for n in lineage.nodes}
     lines = [line_text(node), node.what]
+    if node.why:
+        lines.append(why_line(node))
     def short(i: str) -> str:
         """A node in a path: the shown name, with "(T2)" or "(T3)" for a named place (the table's tier 1 and its named places do not share a name, but the tag says which tier)."""
         n = names[i]
