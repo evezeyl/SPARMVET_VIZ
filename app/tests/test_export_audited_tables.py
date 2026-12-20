@@ -67,12 +67,15 @@ def world_of(root, shared_t3=False):
     return world
 
 
-def export(root, monkeypatch, nodes, shared_t3=False):
+def export(root, monkeypatch, nodes, shared_t3=False, refused=False):
     """The bundle of one export of a fresh world: `{name without the folder of the export: bytes}` and the world."""
     world = world_of(root, shared_t3)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))
     archive = zipfile.ZipFile(io.BytesIO(yielded[0]))
+    if refused:
+        assert "EXPORT_NOT_CREATED.txt" in archive.namelist(), archive.namelist()
+        return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, world
     assert "EXPORT_NOT_CREATED.txt" not in archive.namelist(), archive.namelist()
     return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, world
 
@@ -254,8 +257,17 @@ def test_a_filter_and_a_column_drop_for_one_plot_together_both_reach_the_plot_an
 
 
 def test_a_column_drop_for_one_plot_of_a_shared_named_t3_makes_the_steps_node_and_the_other_plot_keeps_its_table(tmp_path, monkeypatch):
-    nodes = [drop("T3:p_steps_t3", column="sample_id", reason="the id is not shown", for_plot="p_steps")]
+    nodes = [drop("T3:p_steps_t3", column="score", reason="the score is not shown", for_plot="p_steps")]
     members, _ = export(tmp_path, monkeypatch, nodes, shared_t3=True)
     assert audited_names(members) == ["C/PS_audit_for_p_steps_audited.tsv"]
-    assert "sample_id" not in tsv(members, "C/PS_audit_for_p_steps_audited.tsv").columns
-    assert "sample_id" in tsv(members, "C/T3_p_steps_t3.tsv").columns
+    assert "score" not in tsv(members, "C/PS_audit_for_p_steps_audited.tsv").columns
+    assert "score" in tsv(members, "C/T3_p_steps_t3.tsv").columns
+
+
+
+def test_a_column_drop_for_one_plot_of_the_column_that_plot_draws_is_refused_by_the_export_too(tmp_path, monkeypatch):
+    """p_steps draws sample_id: the same rule as for all plots (D-0782 b). The export of a copy that holds such a drop refuses it."""
+    nodes = [drop("T3:p_steps_t3", column="sample_id", reason="the id is not shown", for_plot="p_steps")]
+    members, _ = export(tmp_path, monkeypatch, nodes, shared_t3=True, refused=True)
+    said = members["EXPORT_NOT_CREATED.txt"].decode()
+    assert "sample_id" in said and "p_steps" in said, said
