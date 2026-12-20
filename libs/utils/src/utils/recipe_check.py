@@ -245,6 +245,9 @@ class Result:
 class _Check:
     def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, plans=None, home_gate=False) -> None:
         self.raw = raw
+        # `plot_defaults: random_state` written (any value: a wrong one is told once, PD01) counts as the seed of the exact random layers
+        defaults = raw.get("plot_defaults") if isinstance(raw, dict) else None
+        self.recipe_seed_written = isinstance(defaults, dict) and "random_state" in defaults
         self.plans = plans   # the engine's plan book of the recipe without its audit steps, for the rule of a key drop of an audit step (None: the names the recipe declares)
         self._drop_gate: Optional[key_drop.DropGate] = None   # built on the first audit drop
         self.home_gate = home_gate   # the rules of HOME's gate only (S11); the generic check, BLUEPRINT and the writers leave it off
@@ -1693,7 +1696,7 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
-            unseeded = unseeded_exact(name, params if isinstance(params, dict) else {})
+            unseeded = unseeded_exact(name, params if isinstance(params, dict) else {}, self.recipe_seed_written)
             if unseeded:   # D-1603: an exact random component writes its seed; the modified one brings its own
                 self.add("PS04", f"{where}.params.random_state", unseeded[0], unseeded[1])
             if allowed is not None and isinstance(params, dict):
