@@ -258,7 +258,7 @@ Decision 2026-11-15 (Eve), CATEGORICAL-MIGRATION-1 (ledger D-0057): the shipped 
 |---|---|---|
 | R1 | order of the tier-3 change: `filters` of the plot entry refused once the engine reads tier 3 | done: the engine reads the named T3s, P06 refuses `filters` (`recipe_check.py`, `plot_content`); whether VizFactory's filters and the filter actions treat missing values alike (MISSING-VIZ-FILTERS-1) was not re-checked here |
 | R2 | `modif_over` merges `count_by_group` and `window_agg` | not decided, an agent recommendation (section 21 O9) |
-| R3 | conditional parameters: a `rules` list in `ui_schema` (`when`, `require`, `one_of`, `exclusive`) | not decided, an agent recommendation (section 21 O9); built state not checked |
+| R3 | conditional parameters: a `rules` list in `ui_schema` (`when`, `require`, `one_of`, `exclusive`, `together`) | not decided, an agent recommendation (section 21 O9); built state not checked |
 | R4 | one constants module for action names in `libs/utils` | built: `utils/action_names.py` (rules_runtime_environment.md, engine marks); the test of stray names not re-checked |
 | R5 | security design: formula check by `ast`, path-shape checks, `!include` confinement | built: section 15 (`formula_check.py`, PS06, T11) |
 | R6 | `na` covers null only; NaN is handled by `polars_fill_nan` and `polars_drop_nans` | built as actions; the documentation of the difference is the user guide's |

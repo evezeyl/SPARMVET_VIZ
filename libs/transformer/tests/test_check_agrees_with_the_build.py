@@ -110,7 +110,6 @@ def _keys():
 
 
 KEYS = _keys()
-SEEN = {}
 
 
 @pytest.mark.parametrize("action", ACTIONS)
@@ -128,17 +127,20 @@ def test_without_a_key_the_check_reports_exactly_when_the_build_refuses(action, 
     del steps[index][key]
     refused = _refusal(action, recipe, steps, joins)
     reported = _problems_of(steps[index])
-    SEEN[(action, key)] = bool(refused)
     said = "says " + "; ".join(p.text() for p in reported) if reported else "says nothing"
     assert bool(refused) == bool(reported), f"{action} without {key}: the build {'refuses it (' + refused + ')' if refused else 'accepts it'}, the check {said}"
 
 
 def test_the_sweep_saw_both_kinds_of_key():
-    """A sweep that never saw a refusal, or never saw an optional key, proves nothing (it reads what the cases above recorded, in file order)."""
-    if not SEEN:
-        pytest.skip("run with the cases above")
-    assert sum(SEEN.values()) >= 80 and not all(SEEN.values())
-
+    """A sweep that never saw a refusal, or never saw an optional key, proves nothing. It counts for itself (never from what other cases recorded, so it holds under `-n`):
+    the keys whose removal the build refuses, over the same list the sweep above runs through."""
+    refused = []
+    for action, key in KEYS:
+        recipe, steps, joins, index = _pair(action)
+        steps = copy.deepcopy(steps)
+        del steps[index][key]
+        refused.append(bool(_refusal(action, recipe, steps, joins)))
+    assert sum(refused) >= 80 and not all(refused)
 
 
 # -- 3. the two actions of the report, and the words of a problem ------------------------------------------------------------------
