@@ -120,20 +120,20 @@ def test_nothing_scrolled_nothing_restored(page: Page, shiny_app: ShinyAppProc):
 
 def test_a_scroll_of_the_user_during_the_redraw_wins(page: Page, shiny_app: ShinyAppProc):
     _setup(page, shiny_app.url)
-    # The switch Exploration -> Audit no longer moves the plot area by itself (a mutation of scroll_keep.js that disables the restore leaves it at -30), so the
-    # test cannot tell there whether the restore ran. The way back moves it by about 70 px without the restore: the test goes there.
     _scroll_block_to(page, PLOTS, -30)
-    _switch(page, "audit")
-    _settled(page)
-    _scroll_block_to(page, PLOTS, -30)
-    # the click starts the switch; her wheel comes in the same moment, before the server has answered
-    _press_space_on(page, "exploration")
-    page.evaluate("() => document.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }))")
+    start = page.evaluate("(c) => document.querySelector(c).scrollTop", CENTRE)
+    # the click starts the switch; her wheel comes in the same moment, before the server has answered, and she scrolls up by 120 px
+    _press_space_on(page, "audit")
+    page.evaluate("() => document.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }))")
     assert not page.evaluate("() => window.__spvScrollKeep.active()"), "a wheel ends the restore at once"
+    target = page.evaluate("([c, d]) => { const col = document.querySelector(c); col.scrollTop = col.scrollTop - d; return col.scrollTop; }", [CENTRE, 120])
+    assert start - target >= 60, "the test could not scroll the page up by itself"
     _wait_shiny(page)
     page.wait_for_timeout(1_500)
-    expect(page.locator("#home_mode input[value=exploration]")).to_be_checked()
-    assert abs(_distance(page, PLOTS) - (-30)) > 3 * TOLERANCE_PX, "the restore did not run after her scroll: the plot area is not forced back to its old place"
+    expect(page.locator("#home_mode input[value=audit]")).to_be_checked()
+    # Her place wins: the restore, had it run after her scroll, would put the plot area back at -30 (about `start`); the layout of the page is not what the test relies on.
+    now = page.evaluate("(c) => document.querySelector(c).scrollTop", CENTRE)
+    assert abs(now - target) <= 3 * TOLERANCE_PX, ("the restore ran after her scroll and moved the page", start, target, now)
 
 
 def test_a_key_of_the_user_ends_the_restore(page: Page, shiny_app: ShinyAppProc):
