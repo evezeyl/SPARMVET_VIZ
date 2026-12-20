@@ -1,0 +1,94 @@
+"""Data Import follows its own switches on the server side (ADR-071: what a flag switches off is not registered; D-1322 pattern of `import_switch`).
+
+One control (the file input of the panel) serves both kinds of upload, so its three effects (the capture of the upload, Apply, and the answer of the
+new-session question) exist when `metadata_ingestion_enabled` or `data_ingestion_enabled` is on, and not at all when both are off. A kind that is off and
+reaches a shared effect is refused with one plain line and nothing is kept.
+
+What is tested: the effects that the real `home_theater.define_server` registers per flag combination (through the harness), the same on the handler
+alone, the refusal of each kind, and the case with both on (as before).
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_import_switch.py -q
+"""
+import pytest
+
+import app.handlers.data_import_handlers as handlers
+from app.tests.home_harness import Home, ViewWorld
+from app.tests.test_data_import_session import M_NEW, T_OTHER, Panel, World, _earlier_session_with_a_step
+from utils.table_keys import clear_data_analysis_recipe_cache
+
+META, DATA = "metadata_ingestion_enabled", "data_ingestion_enabled"
+UPLOAD_EFFECTS = {"_handle_multi_upload", "_handle_apply", "_handle_new_session_yes"}
+COMBINATIONS = [((), False), ((META,), True), ((DATA,), True), ((META, DATA), True)]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+@pytest.fixture
+def world(tmp_path):
+    return World(tmp_path)
+
+
+@pytest.mark.parametrize("flags, registered", COMBINATIONS)
+def test_the_upload_effects_exist_only_when_an_ingestion_flag_is_on(world, monkeypatch, flags, registered):
+    panel = Panel(world, monkeypatch, "s", flags=flags)
+    present = UPLOAD_EFFECTS & set(panel.functions)
+    assert present == (UPLOAD_EFFECTS if registered else set()), (flags, present)
+    assert "_forget_the_waiting_files_at_a_recipe_change" in panel.functions, "the effects that are not about the upload stay"
+
+
+@pytest.mark.parametrize("flags, registered", COMBINATIONS)
+def test_home_registers_the_upload_effects_per_flag_combination(tmp_path, monkeypatch, flags, registered):
+    """The real `define_server` of HOME with the harness: the effects of the panel are in its effect list only with a flag on."""
+    boot = type("Boot", (), {})()
+    monkeypatch.setattr(handlers, "bootloader", boot)
+    boot.is_enabled = lambda flag: flag in flags
+    boot.get_default_data_analysis_recipe = lambda: "tiny"
+    home = Home(ViewWorld(tmp_path), monkeypatch, flags=flags)
+    present = UPLOAD_EFFECTS & set(home.effects)
+    assert present == (UPLOAD_EFFECTS if registered else set()), (flags, present)
+
+
+@pytest.mark.parametrize("flags, file_name, text, ds_id, flag_named", [
+    ((META,), "other_T.tsv", T_OTHER, "T", DATA),
+    ((DATA,), "meta.tsv", M_NEW, "metadata_schema", META),
+])
+def test_a_kind_that_is_off_is_refused_in_the_shared_effects_and_nothing_is_kept(world, monkeypatch, flags, file_name, text, ds_id, flag_named):
+    panel = Panel(world, monkeypatch, "s", flags=flags)
+    panel.choose(world.upload(file_name, text, ds_id))
+    panel.apply()
+    assert world.stored() == [] and world.orch.session_files("tiny") == {}, "a kind that is switched off was kept"
+    assert panel.modals == [] and panel.triggered() == 0
+    assert len(panel.texts) == 1 and flag_named in panel.texts[0] and "nothing was imported" in panel.texts[0], panel.texts
+    # the answer of the new-session question refuses the same way when files of that kind were asked
+    panel.run("_handle_new_session_yes")
+    assert world.stored() == []
+
+
+def test_the_yes_of_the_question_refuses_a_kind_that_is_off(world, monkeypatch):
+    """The question is asked with the flag on; the flag goes off before the yes (a deployment that locks it): the yes keeps nothing and says why."""
+    flags = [META, DATA]
+    panel = Panel(world, monkeypatch, _earlier_session_with_a_step(world), flags=flags)
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
+    panel.apply()
+    assert len(panel.modals) == 1, "the question was not asked"
+    flags.remove(DATA)
+    panel.yes()
+    assert world.stored() == [] and any("nothing was imported" in t and DATA in t for t in panel.texts), panel.texts
+
+
+def test_with_both_flags_on_a_file_is_kept_as_before(world, monkeypatch):
+    panel = Panel(world, monkeypatch, "s", flags=(META, DATA))
+    panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert len(world.stored()) == 1 and any("1 file(s) imported and kept by the app" in t for t in panel.texts), panel.texts
+
+
+def test_nothing_to_apply_and_nothing_chosen_does_nothing(world, monkeypatch):
+    panel = Panel(world, monkeypatch, "s", flags=(META,))
+    panel.apply()      # no file waits: no refusal, no note, nothing kept
+    assert panel.texts == [] and world.stored() == []

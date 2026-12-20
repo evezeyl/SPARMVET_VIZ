@@ -325,7 +325,23 @@ def define_data_import_server(input, output, session, *,
 
     # ── Reactive: capture uploaded files ────────────────────────────────────
 
-    @reactive.Effect
+    # Positive inclusion (ADR-071): one control serves both kinds of upload (the data files and the metadata file), so its effects exist when one of the two
+    # flags is on; what a flag that is off would allow is refused with one plain line (`_kind_refusal`). Both off: nothing of the upload is registered.
+    _upload_on = bootloader.is_enabled("metadata_ingestion_enabled") or bootloader.is_enabled("data_ingestion_enabled")
+
+    def _effect_if_on(fn):
+        return reactive.Effect(fn) if _upload_on else fn
+
+    def _kind_refusal(candidates: list) -> str | None:
+        """The plain sentence when a file is assigned to a kind of data whose switch is off here (the control only offers what is on), else None."""
+        for kind, flag, off in (("metadata", "metadata_ingestion_enabled", lambda c: c.ds_id == METADATA_ID),
+                                ("main data", "data_ingestion_enabled", lambda c: c.ds_id and c.ds_id != METADATA_ID)):
+            if not bootloader.is_enabled(flag) and any(off(c) for c in candidates):
+                return (f"This setup does not accept the upload of {kind}, so nothing was imported. "
+                        f"Suggestion: ask the person who runs this app to switch {flag} on in the deployment.")
+        return None
+
+    @_effect_if_on
     @reactive.event(input.data_import_multi_upload)
     def _handle_multi_upload():
         files = input.data_import_multi_upload()
@@ -441,13 +457,17 @@ def define_data_import_server(input, output, session, *,
             update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
                                "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "step_lines": None, "version": None})
 
-    @reactive.Effect
+    @_effect_if_on
     @reactive.event(input.data_import_apply)
     def _handle_apply():
         pending = list(_import_pending.get())
         if not pending:
             return
         _asked.clear()
+        refusal = _kind_refusal(_candidates_of(pending))
+        if refusal:
+            _notify(f"⚠️ {refusal}", type="warning", duration=10)
+            return
 
         _notify(
             f"⏳ Checking {len(pending)} file(s) — please wait…",
@@ -466,13 +486,17 @@ def define_data_import_server(input, output, session, *,
                 return
         _finish(pending, candidates, verdicts)
 
-    @reactive.Effect
+    @_effect_if_on
     @reactive.event(input.data_import_new_session_yes)
     def _handle_new_session_yes():
         ui.modal_remove()
         asked = dict(_asked)
         _asked.clear()
         if not asked:
+            return
+        refusal = _kind_refusal(asked["candidates"])
+        if refusal:
+            _notify(f"⚠️ {refusal}", type="warning", duration=10)
             return
         # checked again: the files are the user's, the recipe may have changed while the dialog was open
         _finish(asked["pending"], asked["candidates"], None)
