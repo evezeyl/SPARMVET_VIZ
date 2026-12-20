@@ -56,8 +56,11 @@ def test_several_blank_last_lines_name_the_first_one(tmp_path):
     assert "line 4" in raised.value.message
 
 
-def test_a_blank_line_between_rows_is_not_the_end_of_file_refusal(tmp_path):
-    assert _read(tmp_path, b"a\tb\tc\n1\t2\t3\n\n4\t5\t6\n").rows()[-1] == ("4", "5", "6")
+def test_a_blank_line_between_rows_is_refused_naming_the_line(tmp_path):
+    """Polars reads it as a row of missing values; a blank line is not a row, so the file is refused (it was read silently before)."""
+    with pytest.raises(IngestionError) as raised:
+        _read(tmp_path, b"a\tb\tc\n1\t2\t3\n\n4\t5\t6\n")
+    assert "data.tsv" in raised.value.message and "blank line inside the table" in raised.value.message and "line 3" in raised.value.message and raised.value.tip
 
 
 def test_an_extra_blank_last_line_is_refused_through_check_file(tmp_path):

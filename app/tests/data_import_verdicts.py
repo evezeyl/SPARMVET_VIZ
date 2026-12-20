@@ -143,7 +143,7 @@ def _metadata(out: Dict[str, dict], work: Path) -> None:
     from app.tests import test_metadata_duplicate_ids as dup
     from app.tests.test_metadata_update import META, World as UpdateWorld
     tmp = str(work)
-    repeats = {"identical": "sample_id\tyear\ns1\t1\ns2\t2\ns1\t1\ns2\t9\n", "spaces": "sample_id\tyear\ns1\t1\n s1 \t1\n", "missing_id": "sample_id\tyear\n\t1\n\t2\ns1\t3\n\ns1\t3\n",
+    repeats = {"identical": "sample_id\tyear\ns1\t1\ns2\t2\ns1\t1\ns2\t9\n", "spaces": "sample_id\tyear\ns1\t1\n s1 \t1\n", "missing_id": "sample_id\tyear\n\t1\n\t2\ns1\t3\n\t\ns1\t3\n",
                "clean": "sample_id\tyear\ns1\t1\ns2\t2\n", "header_only": "sample_id\tyear\n"}
     for name, meta in repeats.items():
         for strip in (False, True):
