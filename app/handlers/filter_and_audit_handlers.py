@@ -3,7 +3,7 @@ The filter builder of the Filters panel (HOME).
 
 Extracted from home_theater.py in Phase 24-D (ADR-051). FLOW-3 (2026-11-27): the old way of creating an audit step is gone from this file (the pop-up that asked "This plot only / All plots /
 All plots except" and the button "Send to Audit", the button of the lineage panel, the column drop of the old way): a step is created in ONE way, show an item, stage the step here, Try, (mark),
-reason, "Add to audit pipeline" (`trial_handlers.py`, D-0662, D-0663, D-0672). This file builds the CONDITION (the staged rows) and applies it in Exploration. The form is mounted here in both modes; in Audit mode the step bar
+reason, "Confirm and add" (`trial_handlers.py`, D-0662, D-0663, D-0672). This file builds the CONDITION (the staged rows) and applies it in Exploration. The form is mounted here in both modes; in Audit mode the step bar
 (`step_bar_handlers.py`) names the staged condition and holds the one button Try.
 
 Two-Category Law (ADR-045): this module contains @render.* / @reactive.*
@@ -889,7 +889,7 @@ def define_filter_audit_server(input, output, session, *,
         never written to the audit log. The data preview applies it to the table of
         the view shown; no plot ever does (home_theater.py). It does not exist in Audit
         mode (the button is not drawn there; the guard below is the second line).
-        Making a step permanent is another path (Try, then "Add to audit pipeline", `trial_handlers`), so
+        Making a step permanent is another path (Try, then "Confirm and add", `trial_handlers`), so
         "look at it" and "make it permanent" are two distinct actions.
         """
         if _in_audit():

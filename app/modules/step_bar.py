@@ -1,7 +1,7 @@
 """The step bar of HOME in Audit mode: the words and the rules of what the bar offers, with no Shiny import (ADR-045, Two-Category Law).
 
 The step bar is the ONE entry that creates an audit step (ledger D-0663, D-0672): it sits with the data preview, names the item it acts on, holds the step being built (a condition or a column
-drop, one at a time) and the button "Try"; the answer of Try (the places, the marks "User verified", the reason, "Add to audit pipeline", "Discard") is its fold-out. The screen is
+drop, one at a time) and the button "Try"; the answer of Try (the places, the marks "User verified", the reason, "Confirm and add", "Discard") is its fold-out. The screen is
 `app/handlers/step_bar_handlers.py`; the effects of Try and Add are `app/handlers/trial_handlers.py`.
 
 All words here are PROVISIONAL (the owner reads them).

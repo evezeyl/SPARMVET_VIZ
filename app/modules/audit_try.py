@@ -116,7 +116,7 @@ def _decisions(scratch_nodes: Sequence[dict], places: Sequence[str], started_fro
 def tried_nodes(rows: Sequence[dict], places: Sequence[str], primary_keys: Iterable[str] = (), started_from: str = "") -> List[dict]:
     """The nodes handed to the engine: one decision (one id) for each staged row, written at each place, in the order: the first row at every place, then the second row, and so on.
 
-    A trial and the step it stands for are the same step: these are the nodes "Add to audit pipeline" writes. No reason (the engine gives a placeholder inside the trial only); nothing is written to
+    A trial and the step it stands for are the same step: these are the nodes "Confirm and add" writes. No reason (the engine gives a placeholder inside the trial only); nothing is written to
     the state."""
     from app.modules.session_manager import make_audit_step
     keys = set(primary_keys)
