@@ -723,14 +723,41 @@ def test_a_reused_id_map_keeps_its_fake_ids_for_the_subset():
     assert sets[0] == sets[1] and len(sets[0]) == 6 and sets[0] <= set(known.values())
 
 
-def test_equal_lines_stay_byte_equal_to_the_run_without_the_option():
-    t = _shared(2, n_ids=10, rows=10)
-    for seed in range(4):
-        a = output_files(make_dummy(t, seed), t)
-        t2 = [table(x.name, x.headers, x.rows, id_column="id", lines=len(x.rows)) for x in t]
-        b = output_files(make_dummy(t2, seed), t2)
-        a.pop("dummy_data.yaml"), b.pop("dummy_data.yaml")
-        assert a == b
+# SHA-256 of the data files (name and bytes of every file but the record, in name order) made by the code of `dev` BEFORE the subset change
+# (`git show dev:libs/test_lab/src/test_lab/dummy.py` into a scratch file, the same three cases and seeds run with it). Fixed values: they
+# cannot move with this branch. Cases: a file with unique ids, one with repeated ids, one with unique ids and a line with an empty id.
+_DEV_SHA = {
+    ("equal", 0): "1fecad8bda1f750153d449536fcdb343a0a6a1e86f6dd17acf759c80a9327431",
+    ("equal", 1): "989306549cb029096a8adee37acd6ecb2c0f676a7388aaaee75adbfc0060f5ab",
+    ("equal", 7): "888b665c1381f8244203ab27e8f1c28ca0c3056d90c874c1f5ffc03b18ee0299",
+    ("more", 0): "2d7c38c09518d5ba72aa0873c93403c06fa69e4acadbf14973c5c454c259a8a0",
+    ("more", 1): "20d602c0e5396d24c08c69d5702c720dd1b43c475b3fe8bb3e890957df9f9e0a",
+    ("more", 7): "eb7ace5350ae7d09f0de9915248fa50b1c2671ce989a267c2422da4f9373964b",
+}
+
+
+def _mixed(repeat_ids=5, repeat_lines=12):
+    def tab(n, rows, **kw):
+        return table(n, ["id", "v"], rows, id_column="id", **kw)
+    uniq = [(f"s{i}", f"v{i % 3}") for i in range(8)]
+    rep = [(f"s{i % repeat_ids}", f"w{i % 4}") for i in range(repeat_lines)]
+    emp = uniq + [("", "e")]
+    return tab, uniq, rep, emp
+
+
+def _sha(tabs, seed):
+    import hashlib
+    files = output_files(make_dummy(tabs, seed), tabs)
+    files.pop("dummy_data.yaml")
+    return hashlib.sha256(b"".join(k.encode() + files[k] for k in sorted(files))).hexdigest()
+
+
+@pytest.mark.parametrize("seed", [0, 1, 7])
+def test_equal_lines_and_more_lines_stay_byte_equal_to_the_code_before_the_change(seed):
+    """Pins a promise: a run without a subset gives the bytes it gave before (D-1159 touches only the runs that use fewer ids)."""
+    tab, uniq, rep, emp = _mixed()
+    assert _sha([tab("a.tsv", uniq), tab("b.tsv", rep), tab("c.tsv", emp)], seed) == _DEV_SHA[("equal", seed)]
+    assert _sha([tab("a.tsv", uniq, lines=11), tab("b.tsv", rep), tab("c.tsv", emp)], seed) == _DEV_SHA[("more", seed)]
 
 
 def test_the_record_says_how_many_ids_were_asked_and_used(tmp_path):
@@ -756,3 +783,141 @@ def test_command_ids_option_and_refusal(tmp_path, capsys):
     err = capsys.readouterr().err
     assert "4 lines" in err and "--ids" in err
     assert main(base + ["--ids", "50", "--overwrite"]) == 2
+
+
+# ---- empty ids take places; no new repeats (D-1159, D-1353) ----------------------------------------------------------------------------------
+
+def _ids_clean(r, i):
+    return [x for x in col(r, i, "id")]
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_a_line_with_an_empty_id_does_not_take_an_id_from_the_subset(seed):
+    ids = [(f"s{i}", "x") for i in range(40)]
+    c = table("c.tsv", ["id", "v"], ids + [("", "y")], id_column="id", lines=20)
+    d = table("d.tsv", ["id", "v"], ids, id_column="id")
+    e = table("e.tsv", ["id", "v"], ids, id_column="id")
+    r = make_dummy([c, d, e], seed)
+    sets = [set(_ids_clean(r, k)) - {""} for k in range(3)]
+    assert sets[0] == sets[1] == sets[2] and len(sets[0]) == r.ids_used == 19
+    assert [len(t.rows) for t in r.tables] == [20, 19, 19]
+    assert _ids_clean(r, 0).count("") == 1 and all(len(set(_ids_clean(r, k))) == len(_ids_clean(r, k)) for k in range(3))   # no id twice
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_empty_ids_in_a_file_with_repeated_ids_keep_the_same_ids_everywhere(seed):
+    rep = [(f"s{i % 10}", "x") for i in range(30)] + [("", "y")] * 3
+    uniq = [(f"s{i}", "x") for i in range(10)] + [("", "z")]
+    a = table("a.tsv", ["id", "v"], rep, id_column="id")
+    b = table("b.tsv", ["id", "v"], uniq, id_column="id")
+    r = make_dummy([a, b], seed, n_ids=6)
+    sa, sb = set(_ids_clean(r, 0)) - {""}, set(_ids_clean(r, 1)) - {""}
+    assert sa == sb and len(sa) == 6
+    assert len(r.tables[1].rows) == 7 and _ids_clean(r, 1).count("") == 1            # 6 ids and its one empty line, nothing repeated
+
+
+def test_the_refusal_counts_the_empty_id_line_and_its_way_out_works():
+    ids = [(f"s{i}", "x") for i in range(10)]
+    t = table("a.tsv", ["id", "v"], ids + [("", "y")], id_column="id", lines=7)
+    with pytest.raises(DummyRefused) as exc:
+        make_dummy([t], 0, n_ids=7)                      # 7 ids and the empty line need 8 places
+    msg = str(exc.value)
+    assert "7 lines cannot hold 7 ids once" in msg and "empty id" in msg and "\n" not in msg
+    t6 = table("a.tsv", ["id", "v"], ids + [("", "y")], id_column="id", lines=7)
+    r = make_dummy([t6], 0, n_ids=6)                     # the way out the message names: fewer ids
+    assert len(set(_ids_clean(r, 0)) - {""}) == 6 and len(r.tables[0].rows) == 7
+    t8 = table("a.tsv", ["id", "v"], ids + [("", "y")], id_column="id", lines=8)
+    assert len(make_dummy([t8], 0, n_ids=7).tables[0].rows) == 8                 # or more lines
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 3])
+def test_a_file_with_one_line_per_id_gets_one_line_per_id_of_the_subset_not_repeats(seed):
+    ids = [(f"s{i}", f"v{i}") for i in range(40)]
+    tab = [table("c.tsv", ["id", "v"], ids, id_column="id"), table("d.tsv", ["id", "v"], ids, id_column="id")]
+    r = make_dummy(tab, seed, n_ids=12)
+    for k in range(2):
+        got = _ids_clean(r, k)
+        assert len(got) == len(set(got)) == 12                                   # 12 lines, 12 ids, none twice
+    assert any("12 line(s) instead of 40" in n and "No id is repeated" in n for n in r.plan.notes)
+    r1 = make_dummy(tab[:1], seed, n_ids=5)
+    assert len(r1.tables[0].rows) == len({x for x in col(r1, 0, "id")}) == 5
+
+
+def test_a_file_that_really_repeats_ids_keeps_its_lines_and_unique_files_follow_the_subset():
+    tab, uniq, rep, emp = _mixed(8, 16)
+    for seed in range(4):
+        r = make_dummy([tab("u.tsv", uniq), tab("r.tsv", rep)], seed, n_ids=3)
+        u, rr = _ids_clean(r, 0), _ids_clean(r, 1)
+        assert len(u) == len(set(u)) == 3 and set(u) == set(rr) and len(rr) == 16 and len(set(rr)) == 3
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_two_files_with_unique_ids_and_a_repeated_one_get_equal_sets_in_every_mix(seed):
+    tab, uniq, rep, emp = _mixed(8, 16)
+    r = make_dummy([tab("u.tsv", uniq, lines=6), tab("r.tsv", rep), tab("e.tsv", emp)], seed)
+    sets = [set(_ids_clean(r, k)) - {""} for k in range(3)]
+    assert sets[0] == sets[1] == sets[2] and len(sets[0]) == 6
+    assert [len(t.rows) for t in r.tables] == [6, 16, 7]                  # 6 ids; e adds its empty line; r keeps the lines it had
+    assert len(_ids_clean(r, 2)) - len(set(_ids_clean(r, 2))) == 0
+
+
+def test_an_explicit_number_of_lines_that_does_not_fit_a_unique_file_is_refused_with_a_way_out():
+    ids = [(f"s{i}", "x") for i in range(10)]
+    c = table("c.tsv", ["id", "v"], ids, id_column="id", lines=5)
+    d = table("d.tsv", ["id", "v"], ids, id_column="id", lines=9)
+    with pytest.raises(DummyRefused) as exc:
+        make_dummy([c, d], 0)
+    msg = str(exc.value)
+    assert "d.tsv" in msg and "9 lines" in msg and "5 lines" in msg and "no new repeats" in msg and "\n" not in msg
+    d5 = table("d.tsv", ["id", "v"], ids, id_column="id", lines=5)                 # way out 1: the number it names
+    assert len(make_dummy([c, d5], 0).tables[1].rows) == 5
+    d_free = table("d.tsv", ["id", "v"], ids, id_column="id")                       # way out 2: no number for this file
+    assert len(make_dummy([c, d_free], 0).tables[1].rows) == 5
+
+
+def test_the_refusal_for_fewer_ids_and_more_lines_names_a_way_out_that_works():
+    ids = [(f"s{i}", "x") for i in range(10)]
+    base = lambda **kw: [table("c.tsv", ["id", "v"], ids, id_column="id", **kw), table("d.tsv", ["id", "v"], ids, id_column="id")]   # noqa: E731
+    with pytest.raises(DummyRefused) as exc:                       # asked by --ids
+        make_dummy(base(lines=14), 0, n_ids=6)
+    msg = str(exc.value)
+    assert "--ids 6" in msg and "--ids 10" in msg and "\n" not in msg
+    assert make_dummy(base(lines=14), 0, n_ids=10).ids_used == 10          # way out 1: all the ids
+    assert len(make_dummy(base(), 0, n_ids=6).tables[0].rows) == 6         # way out 2: no more lines
+    two = [table("c.tsv", ["id", "v"], ids, id_column="id", lines=14), table("d.tsv", ["id", "v"], ids, id_column="id", lines=6)]
+    with pytest.raises(DummyRefused) as exc2:                      # the number of ids follows from fewer lines of another file
+        make_dummy(two, 0)
+    assert "fewer lines" in str(exc2.value) and "more lines" in str(exc2.value)
+    two_ok = [table("c.tsv", ["id", "v"], ids, id_column="id"), table("d.tsv", ["id", "v"], ids, id_column="id", lines=6)]
+    assert len(make_dummy(two_ok, 0).tables[0].rows) == 6                  # way out: no file asked for more lines than it has
+
+
+def test_the_order_of_the_files_changes_the_bytes_and_the_same_order_does_not():
+    """Pins what the help text and TEST_LAB section 8 say: same files, same order, same seed give the same bytes; another order gives other bytes."""
+    tab, uniq, rep, emp = _mixed()
+    ab = [tab("a.tsv", uniq), tab("b.tsv", rep)]
+    assert _sha(ab, 3) == _sha(ab, 3)
+    assert any(_sha(ab, s) != _sha(ab[::-1], s) for s in range(4))
+
+
+def test_the_help_says_the_order_of_the_files_matters_and_names_the_way_out(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "same ORDER" in out and "--ids" in out and "one line per id" in out
+
+
+def test_command_names_the_option_in_the_refusal_and_the_way_out_runs(tmp_path, capsys):
+    paths = []
+    for k in range(2):
+        p = tmp_path / f"f{k}.tsv"
+        p.write_text("id\tv\n" + "".join(f"s{i}\tx\n" for i in range(10)))
+        paths.append(str(p))
+    out = tmp_path / "out"
+    base = paths + ["--out-dir", str(out), "--id-column", "f0.tsv", "id", "--id-column", "f1.tsv", "id", "--seed", "3", "--overwrite"]
+    assert main(base + ["--ids", "6", "--lines", "f0.tsv", "14"]) == 2
+    err = capsys.readouterr().err
+    assert "--ids 6" in err and "--ids 10" in err
+    assert main(base + ["--ids", "10", "--lines", "f0.tsv", "14"]) == 0                  # the way out it names
+    assert main(base + ["--ids", "6"]) == 0
+    assert len((out / "f1_dummy.tsv").read_text().splitlines()) == 7                      # header and 6 lines: no repeats
