@@ -161,6 +161,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     export_kind: reactive.Value[str] = reactive.Value("")                       # "" | "home" | "session": which export box is open
 
     branch_action: reactive.Value[str] = reactive.Value("")
+    place_op: reactive.Value[str] = reactive.Value("")                          # "" | "rename" | "delete": the form of a named place that is open (PLACE-RENAME-DELETE-BLUEPRINT)
     text_wanted: reactive.Value[str] = reactive.Value("")                       # the file the Recipe text tab opens at (the map's "Show in the recipe text")
     chosen_action: reactive.Value[str] = reactive.Value("")                     # the action chosen in the form of a step (the parameters below the choice follow it)
 
@@ -181,7 +182,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def changed() -> None:
         rev.set(rev.get() + 1)
 
-    def finish(result: Any, retry=None) -> bool:
+    def finish(result: Any, retry=None, kind: str = "step") -> bool:
         """Show what a change gave; a Shared answer is kept and asked (design 8.2, "Shared file"). Returns True when the change was made."""
         if isinstance(result, Done):
             pending.set(None)
@@ -189,7 +190,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
             return True
         if isinstance(result, Shared):
-            pending.set({"shared": result, "retry": retry})
+            pending.set({"shared": result, "retry": retry, "kind": kind})
             say("")
             changed()
             return False
@@ -765,6 +766,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         selected.set(key)
         adding.set(False)
         editing.set(None)
+        place_op.set("")
         pending.set(None)
         say("")
         changed()
@@ -774,7 +776,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def _pick():
         pick(str(input.pick()))
 
-    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted)
+    def open_place_op(op: str) -> None:
+        """The map's menu asks for the rename or delete form of the selected named place; the form itself is in the right panel."""
+        place_op.set(op if op in ("rename", "delete") else "")
+        adding.set(False)
+        editing.set(None)
+        pending.set(None)
+        say("")
+        changed()
+
+    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op)
 
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
@@ -1022,6 +1033,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.append(ui.div(line, class_="spv-bp-note"))
         if sel.holder in ("named_t2", "named_t3"):
             out.append(element_panel(m, sel, heading=False))          # the name, the reason and the engine of the place; `from` is shown fixed for a named T2
+            out.append(place_view(m, sel))
         items = []
         for i, step in enumerate(steps):
             items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
@@ -1166,6 +1178,95 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             adding.set(False)
             editing.set(None)
             chosen_action.set("")
+
+    # --- rename and delete a named place (one edit, one undo; PROVISIONAL words)
+    def place_view(m: ScreenModel, sel: Selection):
+        op = place_op.get()
+        rows: List[Any] = [ui.div("The place itself", class_="spv-bp-h")]
+        if op == "rename":
+            rows += [ui.div("The id is the name that `from:` uses (not the name shown, which you change above). Every place that reads this one is changed with it, in the same edit; one Undo brings all back.",
+                            class_="spv-bp-nodenote"),
+                     ui.input_text("place_new_id", "New id (letters, digits, _ or -; one list with the tables and the joins)", value=sel.ident or "", width="100%"),
+                     ui.div(ui.input_action_button("place_rename_do", "Rename", class_="spv-bp-btn spv-bp-primary"),
+                            ui.input_action_button("place_op_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row")]
+        elif op == "delete":
+            question = m.delete_question(sel)
+            if question is None:
+                rows.append(ui.div("This place cannot be deleted here.", class_="spv-bp-note"))
+            else:
+                rows.append(ui.div(question.text, class_="spv-bp-note", id=ns("place_delete_text"), role="alert"))
+                if question.why_not:
+                    rows.append(ui.div(question.why_not, class_="spv-bp-nodenote"))
+                buttons: List[Any] = []
+                if not question.readers:
+                    buttons.append(ui.input_action_button("place_delete_do", "Delete", class_="spv-bp-btn spv-bp-danger"))
+                elif question.can_rewire:
+                    buttons.append(ui.input_action_button("place_delete_rewire", question.rewire_label, class_="spv-bp-btn spv-bp-danger"))
+                buttons.append(ui.input_action_button("place_op_cancel", "Cancel" if question.readers else "Do not delete", class_="spv-bp-btn"))
+                rows.append(ui.div(*buttons, class_="spv-bp-row"))
+        else:
+            rows.append(ui.div(ui.input_action_button("place_rename_open", "Rename this place", class_="spv-bp-btn"),
+                               ui.input_action_button("place_delete_open", "Delete this place", class_="spv-bp-btn"), class_="spv-bp-row"))
+        return ui.div(*rows, class_="spv-bp-form")
+
+    @reactive.effect
+    @reactive.event(input.place_rename_open)
+    def _place_rename_open():
+        open_place_op("rename")
+
+    @reactive.effect
+    @reactive.event(input.place_delete_open)
+    def _place_delete_open():
+        open_place_op("delete")
+
+    @reactive.effect
+    @reactive.event(input.place_op_cancel)
+    def _place_op_cancel():
+        place_op.set("")
+        say("Cancelled. Nothing was changed.")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.place_rename_do)
+    def _place_rename_do():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        new_id = str(val("place_new_id", "") or "").strip()
+
+        def do(both: bool):
+            result = m.rename_place(sel, new_id, change_shared=both)
+            if isinstance(result, Done):
+                place_op.set("")
+                selected.set(m.key_after_rename(sel, new_id))
+            return result
+        finish(do(False), do, kind="change")
+
+    def _delete(rewire: bool) -> None:
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+
+        def do(both: bool):
+            key = m.key_after_delete(sel)
+            result = m.delete_place(sel, rewire=rewire, change_shared=both)
+            if isinstance(result, Done):
+                place_op.set("")
+                selected.set(key)
+            return result
+        finish(do(False), do, kind="change")
+
+    @reactive.effect
+    @reactive.event(input.place_delete_do)
+    def _place_delete_do():
+        _delete(False)
+
+    @reactive.effect
+    @reactive.event(input.place_delete_rewire)
+    def _place_delete_rewire():
+        _delete(True)
 
     # --- branch from the end of a tier (one edit, one undo)
     def branch_view(m: ScreenModel, sel: Selection, offers: Dict[str, Optional[str]]):

@@ -3,7 +3,7 @@
 WHAT THE USER SEES. In the left panel, above the tree of the recipe parts, a foldable "Map of the data": the same picture HOME draws in its panel "Path of the data" (the shared
 layout `utils.lineage_layout`, the shared script `app/src/www/lineage_view.js`). A click on a dot selects that place, exactly as a click on its line in the tree does, and a click on a
 line in the tree moves the mark on the map to the dot: ONE selection (`selected` of the screen), two ways to make it. Under the map, the menu of the selected node: "Branch from here" (the
-branch actions of the end of that tier, the same buttons the right panel offers), "Add a step here", "Show in the recipe text".
+branch actions of the end of that tier, the same buttons the right panel offers), "Add a step here", for a named T2 or named T3 "Rename this place" and "Delete this place" (they open the form in the right panel, PLACE-RENAME-DELETE-BLUEPRINT), "Show in the recipe text".
 
 WHAT IT DOES NOT DRAW. A named place with no steps is not a dot of the map (design 3): it is a place that only the tree reaches. A recipe that cannot be drawn as a graph (a join names a table that
 does not exist) shows "The map cannot be drawn: <why>"; the tree and the forms keep working (D-0009: never blocking).
@@ -175,7 +175,7 @@ def map_ui():
     return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
 
 
-def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text") -> None:
+def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, place_act: Optional[Callable[[str], None]] = None, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text") -> None:
     """Register the map and its menu inside the screen's server. `model`: reactive.Value of the ScreenModel; `rev`: the counter that goes up after each change; `selected`: the key chosen in
     the tree; `pick(key)`: what a click on a tree line does (the screen's own function, so the map and the tree make the same selection); `text_wanted`: reactive.Value the Recipe text tab
     reads to choose its file."""
@@ -266,9 +266,19 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
             else:
                 parts.append(ui.div("Branch from here: " + ("; ".join(f"{BRANCH_LABELS.get(a, a)}: {why}" for a, why in offers.items()) or "nothing starts here."), class_="spv-bp-nodenote"))
             buttons.append(ui.tags.button("Add a step here", type="button", class_="spv-bp-btn", **{"data-menu": "add"}, onclick=_click(ns("add_open"), 1)))
+        if sel.kind == "tier" and m.is_named_place(sel):
+            buttons.append(ui.tags.button("Rename this place", type="button", class_="spv-bp-btn", **{"data-menu": "rename"}, onclick=_click(ns("map_place"), "rename")))
+            buttons.append(ui.tags.button("Delete this place", type="button", class_="spv-bp-btn", **{"data-menu": "delete"}, onclick=_click(ns("map_place"), "delete")))
         buttons.append(ui.tags.button("Show in the recipe text", type="button", class_="spv-bp-btn", **{"data-menu": "text"}, onclick=_click(ns("map_text"), key)))
         parts.append(ui.div(*buttons, class_="spv-bp-row"))
         return ui.div(*parts, class_="spv-bp-mapmenu")
+
+    @reactive.effect
+    @reactive.event(input.map_place)
+    def _place_op():
+        """"Rename this place" and "Delete this place" of the menu: the form opens in the right panel (the screen's own function; the map holds no rule)."""
+        if place_act is not None:
+            place_act(str(input.map_place()))
 
     @reactive.effect
     @reactive.event(input.map_text)
