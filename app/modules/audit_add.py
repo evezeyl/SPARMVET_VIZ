@@ -26,7 +26,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-ADD_LABEL = "Confirm and add"                            # D-0782 point 2
+from app.modules.button_words import ADD_LABEL
+
 REASON_LABEL = "Reason for this step (required, one for all places)"   # PROVISIONAL
 REASON_PLACEHOLDER = "Why is this step needed?"          # PROVISIONAL
 REASON_NEEDED_LINE = "Write a reason to add this step. A step is never added without one."                                                                                 # PROVISIONAL

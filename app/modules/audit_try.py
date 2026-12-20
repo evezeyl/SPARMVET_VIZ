@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.modules.audit_places import step_key
+from app.modules.button_words import ADD_LABEL, DISCARD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
@@ -44,13 +45,11 @@ from utils.recipe_graph import RecipeGraph
 
 KIND_FILTER = "filter"
 KIND_DROP = "drop"
-TRY_LABEL = "Try"                     # PROVISIONAL
-DISCARD_LABEL = "Discard"             # PROVISIONAL
-TRY_SENTENCE = "Try is a test. To apply, press Add."                                # D-0837, PROVISIONAL
+TRY_SENTENCE = f"Try is a test. To apply, press {ADD_LABEL}."                       # D-0837, PROVISIONAL; the word of the button comes from `button_words`, never written again here
 NOT_CHANGED = "The step you are trying does not change this."                              # PROVISIONAL
 PLACE_WARNING = ("Choose the place with care: where a step belongs depends on the reason for it, and the app cannot choose it for you. Check the place and \"This step reaches\" above "
                  "before you add the step.")                                              # D-1613, PROVISIONAL
-NO_CONDITION = "Build a condition first: add a row in the Filters panel (+ Add), then press Try."  # PROVISIONAL
+NO_CONDITION = f"Build a condition first: add a row in the Filters panel ({FILTER_ADD_LABEL}), then press {TRY_LABEL}."  # PROVISIONAL
 NOTHING_SHOWN = "Show an item first: the step is tried at the place shown. Nothing was tried."   # PROVISIONAL
 TRIAL_WORDS = STATE_WORDS[TRIAL]
 COUNTING = "Counting the rows each place loses..."                                         # PROVISIONAL (D-0650)

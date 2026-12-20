@@ -24,6 +24,7 @@ import logging
 from shiny import reactive, render, ui
 
 from app.src.bootloader import bootloader
+from app.modules.button_words import ADD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from app.modules.recipe_start import recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules.t3_audit_engine import (
@@ -782,7 +783,7 @@ def define_filter_audit_server(input, output, session, *,
                 ))
         buttons.append(
             ui.input_action_button(
-                "filter_add_row", "+ Add",
+                "filter_add_row", FILTER_ADD_LABEL,
                 class_="btn-outline-primary btn-sm spv-text-xs",
             )
         )
@@ -794,7 +795,7 @@ def define_filter_audit_server(input, output, session, *,
         )
         # Reminders (Eve, 2026-11-06): in Exploration a filter is a way to understand the data; only what is added to the audit pipeline (with a reason) is exported. PROVISIONAL words.
         if audit:
-            reminder = ui.tags.small("Audit: build the condition here (+ Add), press Try in the bar above the table, then write the reason and add the step to the audit pipeline. An added step changes the plots built from its place and is exported.",
+            reminder = ui.tags.small(f"Audit: build the condition here ({FILTER_ADD_LABEL}), press {TRY_LABEL} in the bar above the table, then write the reason and press {ADD_LABEL}. An added step changes the plots built from its place and is exported.",
                                      class_="text-warning d-block mt-1 spv-text-xxs")
         else:
             reminder = ui.tags.small("Exploration: filters change this table only, never a plot. Nothing here is exported.",

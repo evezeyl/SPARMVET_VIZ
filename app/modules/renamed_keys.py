@@ -4,6 +4,7 @@ Why: an old launch variable or an old key must not work silently (ADR-077, ADR-0
 must not be ignored silently either: the operator gets a message that names the new one.
 Pure module: no Shiny, no I/O. Used by the bootloader at startup and by the validators.
 """
+from app.modules.button_words import ADD_LABEL, TRY_LABEL
 from app.modules.deployment_error import DeploymentError
 
 # old environment variable -> new environment variable (None: removed, no replacement)
@@ -261,7 +262,7 @@ _STEP_NEEDS = {"filter_row": ("column", "op", "value"), "exclusion_row": ("colum
 _NEEDS_WORDS = {"column": "the column", "op": "the operator", "value": "the value"}
 
 # What the user can do in the app (first); a maintainer's pointer to the file comes after it.
-FIX_IN_APP = "start a new session from the recipe and add the filter or the column removal again with Try and Add to audit pipeline"
+FIX_IN_APP = f"start a new session from the recipe and add the filter or the column removal again with {TRY_LABEL} and {ADD_LABEL}"
 
 
 def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, place_required: bool = False) -> str | None:

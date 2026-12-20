@@ -342,7 +342,7 @@ def define_trial_server(input, output, session, *,
         nodes = _for_plot(tried_drop_nodes(to_drop, places), plot)
         _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=(*dict.fromkeys(notes), key_drop.drop_warning(formulas)))
         if trial_state.get() is not None:
-            _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and Add to audit pipeline).", type="message", duration=8)
+            _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and " + ADD_LABEL + ").", type="message", duration=8)
 
     # ── Discard (her own: no notice; one question when places are still pending, D-0782 point 4) ────────────────────────────────────────────────
     _after_leave = [None]       # what to do once the user agrees to leave the pending places out (Discard: nothing more; a new Try: run it)
@@ -676,7 +676,7 @@ def define_trial_server(input, output, session, *,
             body.append(ui.tags.ul(*[ui.tags.li(line, _show_button(node)) for line, node in zip(model.effects, _shown_nodes(record, model.effect_nodes))], class_="spv-trial-effects"))
             if model.readers:
                 body.append(ui.div(ui.tags.b("Before you add the step: who reads this place"), ui.tags.ul(*[ui.tags.li(line) for line in model.readers]), class_="spv-trial-readers", role="note"))
-            body.append(ui.div("Reason and \"Confirm and add\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
+            body.append(ui.div(f"Reason and \"{ADD_LABEL}\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
             body.append(ui.div(model.reach_summary, class_="spv-trial-reach"))
             if model.reach_items:
                 body.append(ui.tags.details(ui.tags.summary("Show what they reach"), ui.tags.ul(*[ui.tags.li(item, _show_button(node)) for item, node in zip(model.reach_items, model.reach_nodes)], class_="spv-trial-items")))

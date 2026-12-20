@@ -285,4 +285,4 @@ def test_a_drop_of_a_column_that_is_not_there_is_the_engines_plain_error(world, 
 
 def test_the_try_sentence_is_decided_words():
     from app.modules.audit_try import TRY_SENTENCE
-    assert TRY_SENTENCE == "Try is a test. To apply, press Add."      # D-0837
+    assert TRY_SENTENCE == "Try is a test. To apply, press Confirm and add."      # D-0837; the word of the button is the button's (walk W4)
