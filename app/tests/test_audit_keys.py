@@ -42,7 +42,7 @@ HEX = "[0-9a-f]{32}"
 T1_AUDIT = re.compile(rf"^E-{HEX}\.rC-{HEX}\.dC-{HEX}\.a1-{HEX}$")
 FILTER_A = {"action": "modif_filter", "column": "group", "op": "eq", "value": "A", "na": "remove"}
 FILTER_B = {"action": "modif_filter", "column": "group", "op": "eq", "value": "B", "na": "remove"}
-DROP = {"action": "polars_drop", "columns": ["group"]}
+DROP = {"action": "polars_drop", "columns": ["note"]}      # a column no plot draws: a column a plot draws cannot be dropped through the audit (D-0782 b, D-0927)
 FILES = {"A": "a1", "B": "b1", "X": "x1"}
 AUD = "1a2b3c4d"
 ID1 = f"audit_{AUD}_1"
@@ -60,7 +60,8 @@ def table(name: str) -> dict:
     return {"ui_label": name, "source": {"type": "local_tsv"}, "null_values": [], "strip": False,
             "completion": {"marker": f"{name}_not_in_original_data", "meaning": "no result for this entity"},
             "input_fields": {"id": {"original_name": "id", "type": "String", "ui_label": "Id", "is_entity_id": True},
-                             "group": {"original_name": "group", "type": "Categorical", "ui_label": "Group"}},
+                             "group": {"original_name": "group", "type": "Categorical", "ui_label": "Group"},
+                             "note": {"original_name": "note", "type": "String", "ui_label": "Note"}},
             "tier1": {"steps": []}}
 
 
