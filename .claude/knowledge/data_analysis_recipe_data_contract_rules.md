@@ -42,10 +42,10 @@ additional_datasets_schemas:  # Extra reference datasets (also Tier 0)
 metadata_schema:     # Singleton metadata source (Tier 0, special)
   ...
 
-joins:  # Joined datasets (Tier 1)
+joins:  # Joined tables: from: [<schema_id>, ...], tier1, and their named places under tier2 / tier3
   <assembly_id>: ...
 
-analysis_groups:     # Grouped plots (Tier 2/3)
+analysis_groups:     # Grouped plots: each reads one place with from: and only draws
   <group_name>:
     plots:
       <plot_id>: ...
@@ -73,7 +73,7 @@ The role `plot_wrangling` (the file named by `pre_plot_wrangling`) and the role 
 
 ### 4.1 Inline (monolithic data analysis recipe)
 
-All field declarations are embedded directly in the YAML:
+All field declarations are embedded directly in the YAML (HISTORICAL example of the form before format 1: `path`, `wrangling`, `output_fields`, `categorical` and `is_primary_key` are refused today; the current form is `.claude/design/recipe_format_spec.md` section 1):
 
 ```yaml
 data_schemas:
@@ -91,7 +91,7 @@ data_schemas:
 
 ### 4.2 File-linked (modular `!include` data analysis recipe)
 
-Fields live in separate YAML files, referenced via `!include`:
+Fields live in separate YAML files, referenced via `!include` (HISTORICAL example: `wrangling` and `output_fields` are refused today; a tier 1 file is `tier1: !include <file>`, a named place `tier2: {<name>: !include <file>}`):
 
 ```yaml
 data_schemas:
@@ -111,13 +111,13 @@ Each field slug maps to a metadata dict:
 ```yaml
 sample_id:
   original_name: Sample_ID   # column name in source file
-  type: categorical           # categorical | numeric | string | boolean | date
-  label: Sample ID            # human-readable label
-  is_primary_key: true        # optional — marks join key
+  type: String                # a Polars type name a text file can hold (String, Int64, Float64, Boolean, Date, Enum, ...)
+  ui_label: Sample ID         # the name of the column shown in the app
+  is_entity_id: true          # optional — marks the column that identifies the entity
 ```
 
 **Shorthand (partial):** `sample_id: {}` means "inherit from input_fields or keep as-is, no override".  
-**Legacy (deprecated):** `sample_id: categorical` (flat string) — triggers warning badge in Blueprint Architect.
+**Legacy (refused):** `sample_id: categorical` (flat string) — refused by the checker (FD06), and `categorical` itself is refused with "this was String" (FD02).
 
 ---
 
