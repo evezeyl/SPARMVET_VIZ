@@ -484,7 +484,7 @@ Call graph by grep (the only way it was checked here: the import lines and the n
 - Whether the Compare pane (`home_theater.py:755`) and the T1/T2 table of the Compare use `table_compare`: no (grep: no import).
 - The restore text "Loaded a legacy T3 ghost ..." and the marker "[Primary key affected]" in the export: grep only, not found in `app/`.
 - The "Recalculating" overlay (rules §3 of `rules_ui_dashboard.md`): not checked in the code for this area.
-- Tests: none run. Test names in the entries are only those named by the files (grep). The test status of `app/tests/test_audit_run.py`, `libs/utils/tests/test_remove_from_all.py` etc. is "test-only" from the grep of imports; that they pass was not checked.
+- Tests: none run. Test names in the entries are only those named by the files (grep). The test status of app/tests/test_audit_run.py (removed on the from: change; now test_audit_run_places.py), `libs/utils/tests/test_remove_from_all.py` etc. is "test-only" from the grep of imports; that they pass was not checked.
 - The ledger status (DECIDED, PROVISIONAL, RELAYED) of the numbers cited was not checked except D-0336 and D-0363 (grep of their lines; the status field of D-0363 was cut off in the grep output). The ledger numbers quoted in the code were taken as the code writes them.
 - Blueprint's use of the lineage and of `join_designer` (BLUEPRINT is not this area): only the imports were noticed.
 - Gallery and Test Lab: out of area.

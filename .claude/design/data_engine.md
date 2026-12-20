@@ -376,7 +376,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | Clean-up | `clean_trials` empties the trial folder at discard, apply, every change of the trial, leaving Audit mode, restore, change of recipe, and every folder at app start |
 | Try is never recorded | Nothing of a try goes into the session, the export, a stored table or the audit copy (D-0837) |
 
-Tests: `app/tests/test_audit_keys.py`, `test_audit_run.py`, `test_audit_trial.py`, `test_audit_shared_folder.py`, `libs/utils/tests/test_audit_copy.py`.
+Tests: `app/tests/test_audit_keys.py`, `test_audit_run_places.py`, `test_audit_trial.py`, `test_audit_shared_folder.py`, `libs/utils/tests/test_audit_copy.py`.
 
 ## 11. The opening of a recipe
 
@@ -395,7 +395,7 @@ Code: `app/modules/opening_build.py` (`collections_of` line 74, `plan_places` 88
 | Data not usable | A recipe whose data file is missing or refused is not opened; HOME says which file (the gate and its words: `spaces/HOME.md`; the gate itself: `app/shared/gate.py`) | D-0763, D-0764, ADR-107 |
 | Words | The wording of the messages is PROVISIONAL | |
 
-Tests: `app/tests/test_opening_build.py`, `test_opening_failures.py`, `test_opening_handler.py`, `test_opening_browser.py`, `test_plan_composer.py`.
+Tests: `app/tests/test_opening_plan_places.py`, `test_opening_failures.py`, `test_opening_handler.py`, `test_opening_browser.py`, `test_plan_composer_places.py`.
 
 Parked, not decided: whether pictures are stored and whether plots are drawn in the background (D-0335, D-0336, "consider later"); the recipe maker counts or aggregates first when there is a lot of data (D-0336).
 
