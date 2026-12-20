@@ -15,7 +15,7 @@ temporary folder of `tmpAI/`; no tracked file is touched. In the qa app features
   form does not offer a dropped column; its test is gone, the engine's refusal of a list that cannot run is `test_audit_step_refused_not_skipped.py` and `test_audit_error_names_the_plot.py`,
   the refusal of the export `test_export_view_consistency.py`);
 - the filter dialog does not offer a column that an earlier audit step dropped (DECIDED 2026-11-15, S2-1 (a));
-- two exports that succeed with audited steps (a filter; a filter then a drop): the `T3_data_<plot>.tsv` of the bundle holds
+- two exports that succeed with audited steps (a filter; a filter then a drop): the audited file of the place the plot reads (`t/T1_audited.tsv`; a plot has no file of its own, D-1458) holds
   the rows and values of a reference built in plain Polars from the raw file, and the plot of the bundle is the picture of a
   direct render of that reference (so a bundle that took an unfiltered frame fails).
 
@@ -50,6 +50,7 @@ REPO = Path(__file__).resolve().parents[2]
 WORK = REPO / "tmpAI" / "browser_step_order"
 PLOT = "per_year"
 OTHER_PLOT = "per_score"
+PLOT_LABEL = "per year"                    # the `ui_label` of PLOT, as the control "This step reaches" names it
 N = 30
 THRESHOLD = 16     # score >= 16 keeps 15 of the 30 rows
 
@@ -171,7 +172,7 @@ def _start(page: Page, url: str) -> None:
     _wait_shiny(page, 30_000)
     _open_filters_panel(page)
     set_mode(page, "audit")                                           # audit steps are made in Audit mode
-    set_view(page, "T3")                                              # and written at the plot's table: the table shows T3, audited
+    show_place(page, "T1:t", keep_chosen=False)                       # and written at the table the plot reads (its `from:` is the tier 1 of `t`): a figure is never a place for a step (D-1456)
     _wait_for_fb_col_option(page, "score")
     _expect_rows(page, N)
 
@@ -209,9 +210,14 @@ def _drop_step(page: Page, nodes: int) -> None:
     page.evaluate("() => $('#preview_col_selector')[0].selectize.removeItem('score')")
     _wait_shiny(page)
     choose_kind(page, "drop")
+    # Two plots read the table and the second one uses `score`: a drop of it is written for this plot only (the choice "Only <plot>" of the control "This step reaches")
+    expect(page.locator("#step_reach")).to_be_visible(timeout=15_000)
+    page.locator("#step_reach").select_option(label=f"Only {PLOT_LABEL}")
+    _wait_shiny(page)
     _press(page, "#step_try")
     _wait_shiny(page, 60_000)
     add_to_pipeline(page, "score is not needed", expected_places=1)
+    _wait_shiny(page, 30_000)
     _wait_shiny(page, 30_000)
 
 
@@ -267,14 +273,14 @@ def _bundle_file(archive: zipfile.ZipFile, suffix: str) -> bytes:
 
 
 def _check_bundle(archive: zipfile.ZipFile, reference: pl.DataFrame, dropped: bool) -> None:
-    """The T3 data file and the plot of the bundle are the reference, not the unfiltered table."""
+    """The audited file of the place the plot reads (`t/T1_audited.tsv`) and the plot of the bundle are the reference, not the unfiltered table."""
     names = archive.namelist()
     assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), "the export was refused"
-    data = pl.read_csv(io.BytesIO(_bundle_file(archive, f"/T3_data_{PLOT}.tsv")), separator="\t", schema_overrides={"sample_id": pl.String})
+    data = pl.read_csv(io.BytesIO(_bundle_file(archive, "/t/T1_audited.tsv")), separator="\t", schema_overrides={"sample_id": pl.String})
     # The marker column of the completion of the ids is an ordinary yes/no column of the table (the flag column is kept, D-0586): the exported T3 table holds it, false on every line of this
     # file (it lacks no id). The picture does not use it.
     expected = (reference.drop("score") if dropped else reference).with_columns(pl.lit(False).alias(MARKER))
-    assert data.height == expected.height < N, f"the T3 data file has {data.height} rows, the reference {expected.height}"
+    assert data.height == expected.height < N, f"the audited file of the plot's place has {data.height} rows, the reference {expected.height}"
     assert data.columns == expected.columns, (data.columns, expected.columns)
     assert data.sort("sample_id").equals(expected.sort("sample_id")), "rows or values differ from the reference"
     picture = Image.open(io.BytesIO(_bundle_file(archive, f"/plots/{PLOT}.png"))).convert("RGB")
