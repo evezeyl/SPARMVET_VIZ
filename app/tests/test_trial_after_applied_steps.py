@@ -144,3 +144,22 @@ def test_a_step_for_one_plot_then_a_step_for_all_plots_at_the_table(tmp_path):
     assert result.error is None, result.error
     assert result.effects[0].place == "T1:T" and result.effects[0].rows_before - result.effects[0].rows_after == 1
     assert {"P:p_plain", "P:p_steps", "P:p_other"} <= {r.node for r in result.reaches}
+
+
+def test_a_step_written_at_the_place_a_one_plot_step_made_needs_that_step(tmp_path):
+    """A regular step written AT the place the audit made for a plot depends on the step that made it: with both the copy builds; with the later one alone (the first removed by the bin) the copy
+    refuses in one sentence that names the place (current_limits.md)."""
+    from app.modules.audit_places import effective_place
+    from app.modules.audit_places import audited_shape
+    from utils.audit_copy import AuditCopyError
+    from utils.recipe_graph import build_graph
+    world = world_of(tmp_path, shared_t3=True)
+    raw = yaml.safe_load((world.data_analysis_recipes_dir / "tiny.yaml").read_text())
+    first = {**tried("T1:C", "p_steps", op="ne", value=5), "reason": "s5 failed"}
+    made = effective_place(build_graph(audited_shape(raw, [first])), first)
+    assert made != "T1:C"
+    later = step(made, op="ne", value=3, reason="s3 failed")
+    assert audit_copy_for(raw, [first, later]).recipe is not None
+    with pytest.raises(AuditCopyError) as refused:
+        audit_copy_for(raw, [later])
+    assert made.split(":", 1)[1] in str(refused.value)

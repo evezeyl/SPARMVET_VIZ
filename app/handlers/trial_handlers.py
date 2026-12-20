@@ -63,7 +63,7 @@ from app.modules.frame_widths import HOME as HOME_SPACE
 from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules import step_reach
-from app.modules.audit_places import nodes_signature, place_words
+from app.modules.audit_places import effective_place, nodes_signature, place_words
 from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused
@@ -429,6 +429,28 @@ def define_trial_server(input, output, session, *,
         if restored_steps is not None and restored_steps.get():
             restored_steps.set(0)
 
+    # A step for one plot makes a place of its own (D-1514, D-1612): when it is added, the item shown follows to that place, so that the table and the plot the user sees are the audited ones.
+    # The made place is a place of the graph only after the shape of the audit has been read again (an effect of HOME), so the wish waits here until the graph holds it (R1: the write is in an effect).
+    _follow = reactive.Value(None)
+
+    @reactive.Effect
+    def _follow_made_place():
+        node = _follow.get()
+        if node is None or shown_item is None:
+            return
+        graph = open_graph()
+        place = effective_place(graph, node)
+        if place == node.get("place") or not graph.has_node(place):
+            return
+        lineage, _why = lineage_calc()
+        if lineage is None:
+            return
+        outcome = request_to_show(place, [], graph, lineage)
+        with reactive.isolate():
+            if outcome.place is not None and shown_item.get() != outcome.place:
+                shown_item.set(outcome.place)
+            _follow.set(None)
+
     def _name(node: str) -> str:
         """The name of a place in the panels: as the lineage writes it, and for a place the audit makes for one plot (it is not in the lineage) its plain words."""
         named = place_name(node)
@@ -570,6 +592,9 @@ def define_trial_server(input, output, session, *,
         steps = [dict(n) for n in ((state or {}).get("audit_pipeline") or [])] + added
         new_state = {**state, "audit_pipeline": steps, "audit_saves_count": int((state or {}).get("audit_saves_count", 0)) + 1}
         home_state.set(new_state)                               # the count is the saves of the session (the session panel reads it)
+        for_one = [n for n in added if n.get("for_plot")]
+        if for_one:
+            _follow.set(for_one[-1])
         if save_session is not None:
             warning = save_session(new_state)
             if warning:
