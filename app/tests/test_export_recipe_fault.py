@@ -73,7 +73,7 @@ def test_an_audit_step_at_or_below_the_faulty_place_cannot_be_judged_and_the_not
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "recipe is at fault" in text and place in text
-    assert "audit_" in text.split("cannot be judged because of it:")[1].splitlines()[0], "the step that cannot be judged is named"
+    assert "audit_" in text.split("The audit step")[1].split("cannot be judged because")[0], "the step that cannot be judged is named"
     assert "not_a_column" in text, "the engine's words"
     assert "BLUEPRINT" in text and "Validate" in text
     assert "remove the step named above" not in text and "not named" not in text and "none found" not in text
@@ -85,7 +85,7 @@ def test_the_notice_of_a_recipe_fault_and_of_a_step_fault_are_told_apart():
     only_fault = blocked_audit_notice([fault])
     assert "remove the step" not in only_fault and "Audit step 1" not in only_fault
     both = blocked_audit_notice([cause, fault])
-    assert "remove the step named above" in both and "Fault of the recipe 1" in both
+    assert "remove the step named above" in both and "cannot be judged because T2:u2 cannot be built" in both
 
 
 # ------------------------------------------------------------------------------------------------------------------ the other kinds of place (the coordinator's cases)
@@ -150,7 +150,7 @@ def test_the_fault_of_each_kind_of_place_is_exported_or_refused_by_the_rule(tmp_
         assert names == ["EXPORT_NOT_CREATED.txt"], names
         text = archive.read("EXPORT_NOT_CREATED.txt").decode()
         assert "recipe is at fault" in text and f"the place {named} cannot be built" in text, text
-        assert "cannot be judged because of it: audit_" in text and "BLUEPRINT" in text and "remove the step named above" not in text
+        assert "cannot be judged because" in text and "BLUEPRINT" in text and "remove the step named above" not in text
     else:
         assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
         assert any(n.endswith("_ERROR.txt") for n in names), "the failed place has its ERROR file"
@@ -241,3 +241,196 @@ def test_a_step_that_breaks_the_good_plot_is_still_refused_and_named_in_home_and
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "Audit step 1: audit_" in text and "not_a_column2" in text
+
+
+def test_a_plot_that_cannot_be_drawn_is_not_listed_among_the_plots_reached_and_the_readme_and_the_report_say_why(tmp_path, monkeypatch):
+    """P4. MUTATION P4: `audited_plots -= set(_undrawn)` removed: p_plain is listed as reached by the step though it was not drawn."""
+    world = two_plot_world(tmp_path)
+    nodes = [step("T1:T", op="ne", value=4, reason="a working step")]
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    readme = archive.read(next(n for n in archive.namelist() if n.endswith("README.txt"))).decode()
+    reached = readme.split("Plots reached by audit steps", 1)[1].split("Plots NOT drawn", 1)[0]
+    assert "p_steps" in reached and "p_plain" not in reached
+    assert "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):" in readme
+    assert "p_plain: " in readme.split("Plots NOT drawn", 1)[1] and "not_a_column" in readme.split("Plots NOT drawn", 1)[1]
+    report = archive.read(next(n for n in archive.namelist() if n.endswith("report.qmd"))).decode()
+    assert "Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step)" in report and "p_plain" in report.split("Not drawn, because", 1)[1]
+
+
+# ------------------------------------------------------------------------------------------------------------------ a look-up table and the metadata table that do not build
+def table_world(root, kind, bad=True):
+    """The staged world where the join C also reads a table `L`: `lookup` (additional_datasets_schemas) or `metadata` (metadata_schema, left-joined from the data table, J16). `L` has a step that fails."""
+    world = world_of(root, False)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    fields = ("    input_fields:\n      sample_id: {original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}\n"
+              "      note: {original_name: note, type: String, ui_label: Note}\n")
+    body = (f"    source: {{type: local_tsv}}\n    null_values: []\n    strip: false\n    completion: {{marker: L_not_in_original_data, meaning: no row}}\n{fields}"
+            f"    tier1: {{steps: [{BAD if bad else ''}]}}\n")
+    block = ("additional_datasets_schemas:\n  L:\n" + body) if kind == "lookup" else ("metadata_schema:\n  ui_label: Metadata\n" + "".join(l[2:] + "\n" for l in body.splitlines()))
+    right = "L" if kind == "lookup" else "metadata_schema"
+    text = text.replace("joins:\n", block + "joins:\n", 1)
+    text = text.replace("  C:\n    from: [T]\n    tier1: {steps: []}\n",
+                        f"  C:\n    from: [T, {right}]\n    tier1: {{steps: [{{action: polars_join, right_ingredient: {right}, 'on': [sample_id], how: left, maintain_order: left_right}}]}}\n", 1)
+    recipe.write_text(text)
+    (world.data_dir / "L.tsv").write_text("sample_id\tnote\ns1\tx\n")
+    data = world.data_analysis_recipes_dir / "tiny.data.yaml"
+    data.write_text(data.read_text() + ("  L: {path: ../data/L.tsv}\n" if kind == "lookup" else "  metadata_schema: {path: ../data/L.tsv}\n"))
+    clear_data_analysis_recipe_cache()
+    return world
+
+
+@pytest.mark.parametrize("kind, faulty", [("lookup", "T1:L"), ("metadata", "T1:metadata_schema")])
+@pytest.mark.parametrize("place, refused", [("T1:T", False), ("T1:C", True), ("T2:c_t2", True)], ids=["step_above", "step_at_the_join_below", "step_two_below"])
+def test_a_lookup_or_metadata_table_that_does_not_build_is_the_recipes_fault_in_the_same_words_as_for_any_other_table(tmp_path, monkeypatch, kind, faulty, place, refused):
+    world = table_world(tmp_path, kind)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    nodes = [step(place, op="ne", value=4, reason="a working step")]
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    names = archive.namelist()
+    if refused:
+        assert names == ["EXPORT_NOT_CREATED.txt"], names
+        text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+        assert f"the place {faulty} cannot be built" in text and "cannot be judged because" in text and "removing an audit step does not help" in text, text
+    else:
+        assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
+
+
+@pytest.mark.parametrize("kind", ["lookup", "metadata"])
+def test_a_good_lookup_or_metadata_table_changes_nothing_in_the_export_with_a_step(tmp_path, monkeypatch, kind):
+    world = table_world(tmp_path, kind, bad=False)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, [step("T1:C", op="ne", value=4, reason="r")])))[0]))
+    assert not any(n.endswith("EXPORT_NOT_CREATED.txt") or n.endswith("_ERROR.txt") for n in archive.namelist()), archive.namelist()
+
+
+# ------------------------------------------------------------------------------------------------------------------ the matrix: fault at each kind of place x step beside, above, at, below
+import polars as pl                                                                  # noqa: E402
+
+from app.tests.plot_table_world import DATA                                          # noqa: E402
+
+FAULT_PLACE = {"u2": "T2:u2", "t1": "T1:T", "join": "T1:C"}
+# the places an audit step is written at, and which of them are at or below the faulty place (so the step cannot be judged): written out, not derived from the code
+BLOCKED = {"u2": {"T2:u2"}, "t1": {"T1:T", "T1:C", "T2:c_t2", "T2:u2"}, "join": {"T1:C", "T2:c_t2", "T2:u2"}, "unread_t1": set()}
+STEP_PLACES = ["T1:T", "T1:C", "T2:c_t2", "T2:u2"]
+
+
+def matrix_world(root, where):
+    if where == "u2":
+        return world_with_faulty_u2(root)
+    world = faulty_world(root, where)
+    if where in ("t1", "join"):         # a plot that is not faulty cannot exist below a faulty T1 or join; u2 is added good so that a step can be written there
+        recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+        text = recipe.read_text()
+        line = next(l for l in text.splitlines() if l.strip().startswith("c_t2:"))
+        recipe.write_text(text.replace(line, line + "\n      u2: {ui_label: Unread, from: C, steps: []}", 1))
+        clear_data_analysis_recipe_cache()
+    return world
+
+
+def matrix_cases():
+    cases = []
+    for where in BLOCKED:
+        for place in STEP_PLACES:
+            if place == "T2:u2" and where == "unread_t1":
+                continue
+            cases.append((where, place))
+    return cases
+
+
+@pytest.mark.parametrize("where, place", matrix_cases(), ids=[f"{w}__step_{p}" for w, p in matrix_cases()])
+def test_matrix_home_and_the_export_give_the_same_verdict_and_words_and_the_same_tables(tmp_path, monkeypatch, where, place):
+    """MUTATION M1 (the probe of `fails_without_audit` for a table never fails: `original_builds` always True): the verdict or the words of HOME differ (P1). MUTATION M2 (the test of the original
+    dropped: a failure is always the recipe's, `recipe_fault_of` ignores `original_builds`): a step that breaks a place is swallowed (P2)."""
+    from app.modules.audit_view import PlaceAudit
+    world = matrix_world(tmp_path, where)
+    nodes = [step(place, op="ne", value=4, reason="a working step")]
+    blocked = place in BLOCKED[where]
+    home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+    try:
+        home.run_of("tiny", nodes)
+        home_refused, home_text = False, ""
+    except Exception as error:      # noqa: BLE001 - the verdict and the words are compared
+        home_refused, home_text = True, str(error)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    export_refused = archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
+    export_text = archive.read("EXPORT_NOT_CREATED.txt").decode() if export_refused else ""
+    assert home_refused == export_refused == blocked, (home_refused, export_refused, blocked, home_text[:300])
+    if blocked:
+        faulty = FAULT_PLACE[where]
+        for text in (home_text, export_text):
+            assert f"The recipe is at fault, not an audit step: the place {faulty} cannot be built" in text, text
+            assert f"cannot be judged because {faulty} cannot be built" in text and "removing an audit step does not help" in text
+            assert "remove the step named above" not in text and "The audit step" in text
+    elif where != "t1":
+        expected = pl.read_csv(io.StringIO(DATA), separator="\t").filter(pl.col("score") != 4) if place == "T1:T" else None
+        audited_home = home.place_lazy("tiny", place, nodes).collect()
+        tail = {"T1:T": "/T/T1_audited.tsv", "T1:C": "/C/T1_audited.tsv", "T2:c_t2": "T2_c_t2_audited.tsv", "T2:u2": "T2_u2_audited.tsv"}[place]
+        audited_file = next(n for n in archive.namelist() if n.endswith(tail))
+        exported = pl.read_csv(io.BytesIO(archive.read(audited_file)), separator="\t")
+        assert exported.height == audited_home.height
+        if expected is not None:
+            assert audited_home.height == expected.height, "the audited table is the plain Polars filter of the data"
+
+
+# ------------------------------------------------------------------------------------------------------------------ P2: a breakage by the step is never swallowed as the recipe's fault
+def test_a_step_that_breaks_an_unread_place_is_named_while_another_unread_place_is_the_recipes_fault(tmp_path, monkeypatch):
+    """MUTATION P2 (`recipe_fault_of` without the test that the original builds worse): the step that leaves too few rows for `w2` (sample 4 of 3) was swallowed with the faulty `u2`."""
+    from app.modules.audit_view import PlaceAudit
+    world = world_with_faulty_u2(tmp_path)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    line = next(l for l in text.splitlines() if l.strip().startswith("u2:"))
+    recipe.write_text(text.replace(line, line + "\n      w2: {ui_label: Sampled, from: C, steps: [{action: polars_sample, n: 4, seed: 1}]}", 1))
+    clear_data_analysis_recipe_cache()
+    nodes = [step("T1:T", op="ge", value=3, reason="keeps three rows")]
+    home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+    with pytest.raises(Exception) as caught:
+        home.run_of("tiny", nodes)
+    assert "audit_" in str(caught.value) and "at T1:T cannot be applied" in str(caught.value), str(caught.value)[:300]
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
+    text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+    assert "Audit step 1: audit_" in text and "remove the step named above" in text, text[:400]
+
+
+# ------------------------------------------------------------------------------------------------------------------ P3: a fault of the machine is never the recipe's
+@pytest.mark.parametrize("where", ["ensure_original", "copy_table", "plot"])
+def test_a_failure_of_the_machine_at_a_place_no_step_needs_is_raised_not_left_out(tmp_path, monkeypatch, where):
+    """MUTATION P3 (no `failure_kind` in the branches that leave a place out): the disk-full error was left out of HOME's run and the other places were shown as if all were well."""
+    import errno
+    from app.modules.audit_view import PlaceAudit
+    world = world_with_faulty_u2(tmp_path)          # u2 is the faulty place; the machine fails while it is built
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    recipe.write_text(recipe.read_text().replace(BAD, "{action: polars_with_columns, named_exprs: {x: pl.lit(1)}}", 1))      # u2 is good: only the machine fails
+    clear_data_analysis_recipe_cache()
+    from app.modules.orchestrator import DataOrchestrator
+    real = DataOrchestrator.materialize_tier2
+
+    def failing(self, recipe_id, place_id, *args, **kwargs):
+        if place_id == "u2":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return real(self, recipe_id, place_id, *args, **kwargs)
+
+    monkeypatch.setattr(DataOrchestrator, "materialize_tier2", failing)
+    home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+    with pytest.raises(OSError):
+        home.run_of("tiny", [step("T1:T", op="ne", value=4, reason="a working step")])
+
+
+def test_a_data_file_that_changes_between_two_audit_runs_gives_tables_equal_to_plain_polars_of_the_new_data(tmp_path):
+    """The data file changes after the original was built and the audit was run once (a faulty unread place is in the recipe): the next run builds from the new data, never from the stored old one."""
+    from app.modules.audit_view import PlaceAudit
+    world = world_with_faulty_u2(tmp_path)
+    nodes = [step("T1:T", op="ne", value=4, reason="a working step")]
+    home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+    assert home.place_lazy("tiny", "T1:T", nodes).collect().height == 4
+    new = DATA + "s6\tA\t6\ns7\tB\t4\n"
+    world.write_data(new)
+    home.forget()
+    got = home.place_lazy("tiny", "T1:T", nodes).collect()
+    expected = pl.read_csv(io.StringIO(new), separator="\t").filter(pl.col("score") != 4)
+    assert sorted(got["sample_id"].to_list()) == sorted(expected["sample_id"].to_list())

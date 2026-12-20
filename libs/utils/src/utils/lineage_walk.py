@@ -207,7 +207,7 @@ class LineageIndex:
         for name in parent_end.names:
             src = (pk[0], pk[1], name)
             if isinstance(child, PlanFailure):
-                self._die(src, node.id, False, Reason(PLAN_FAILED, (("sentence", child.sentence), ("node", node.id), ("step", 0))))
+                self._die(src, node.id, False, Reason(PLAN_FAILED, (("sentence", child.sentence), ("node", node.id), ("step", 0), ("declared", child.declared))))
             elif child.has(name) and child.type_of(name) == parent_end.type_of(name):
                 self._link(_Link(src, (node.id, 0, name), True, UNCHANGED))
             else:
@@ -235,7 +235,7 @@ class LineageIndex:
             effect = fx.Effect(fx.UNREAD, action, why="the join reads a table the recipe does not have")
         failed = [p for p in (before, after, right) if isinstance(p, PlanFailure)]
         if failed:
-            reason = Reason(PLAN_FAILED, (("sentence", failed[0].sentence), ("node", nid), ("step", k)))
+            reason = Reason(PLAN_FAILED, (("sentence", failed[0].sentence), ("node", nid), ("step", k), ("declared", failed[0].declared)))
             self._die_all(nid, k - 1, before, right_node, right, reason, ref)
             return
         assert isinstance(before, Plan) and isinstance(after, Plan)
@@ -603,7 +603,7 @@ class LineageIndex:
         kind = "plot" if tier == "P" else "table"
         end_plan = self.plan_end(last)
         if isinstance(end_plan, PlanFailure):
-            reason = Reason(PLAN_FAILED, (("sentence", end_plan.sentence), ("node", end_plan.node or last), ("step", end_plan.step if end_plan.step is not None else -1)))
+            reason = Reason(PLAN_FAILED, (("sentence", end_plan.sentence), ("node", end_plan.node or last), ("step", end_plan.step if end_plan.step is not None else -1), ("declared", end_plan.declared)))
             return Line(place, covers, tier, kind, (), GREY, reason, (), default_group, place == start_place, reach)
         held = self.at_end(place, chosen)
         if not held:
@@ -691,7 +691,7 @@ class LineageIndex:
         if isinstance(plan, PlanFailure):
             if not self.forward(node_id):
                 return DropFacts(place, column)                      # nothing is built from this node (a plot): no join can need the column, whatever the plan says
-            return DropFacts(place, column, (), (Reason(PLAN_FAILED, (("sentence", plan.sentence), ("node", node_id), ("step", end[1]))),))
+            return DropFacts(place, column, (), (Reason(PLAN_FAILED, (("sentence", plan.sentence), ("node", node_id), ("step", end[1]), ("declared", plan.declared))),))
         if not plan.has(column):
             return DropFacts(place, column)
         return self._facts_at((end[0], end[1], column), place)

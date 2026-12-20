@@ -1164,25 +1164,17 @@ def define_export_server(input, output, session, *,
         # PLOT-TABLE-ORDER-1: check before anything is written. If the audit steps cannot run (in their recorded order), the table, the plot and the exported recipe would differ or
         # fail: nothing is exported. The one read of the export builds the audit copy, which names the step and its place; one error is told, not one per plot.
         _failing: list[StepFailure] = list(_audit_failure)
+        _undrawn: dict = {}      # {plot: why} a plot that reads a place the recipe cannot build: not drawn, so not one of the plots the audit steps reach
         if not _failing and _audit_graph is not None:
             # every audited place the export writes and every audited plot table is read once; a failure of a step is named (step, reason, place, plots) by the audit run's own way of finding
             # the step, a failure of the machine or an unknown one is raised, never told as a fault of a step (`export_audit_check`)
-            def _original_builds(_n: str) -> bool:
-                """True when the ORIGINAL's table of the place builds (the fault of the recipe is then not at this place): names the faulty place of a fault found while the audit is checked."""
-                if not _graph0.has_node(_n):
-                    return True
-                try:
-                    _reader.place(_audit_graph, _n, audited=False).collect()
-                    return True
-                except Exception:      # noqa: BLE001 - any failure of the original's own build says the recipe is at fault there
-                    return False
-
             _reads = [(f"place {_n}", _n, None, (lambda _n=_n: _reader.place(_audit_graph, _n, audited=True).collect())) for _n in sorted(_ep.audited_nodes(_audit_graph))]
             _reads += [(f"plot {_p}", None, _p, (lambda _p=_p: _read_plot_table(_p).collect_schema())) for _p, _s in all_plots if _p in audited_plots]
             _failing = check_reads(
                 _reads,
                 lambda _error, _node, _plot: explain_failure(orchestrator, data_analysis_recipe_id, _audit_recipe, bootloader.get_app_folder("tables"), _audit_dir, _error, node=_node, plot=_plot),
-                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots], builds=_original_builds)
+                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots], _undrawn)
+        audited_plots -= set(_undrawn)
         if _failing:
             with reactive.isolate():
                 _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_f.place or 'a place'}" for _f in _failing)
@@ -1441,6 +1433,8 @@ def define_export_server(input, output, session, *,
                 _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records)
+                for _fact in _step_facts:
+                    _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
@@ -1826,6 +1820,7 @@ def define_export_server(input, output, session, *,
             if _place_records or _plot_seed_steps:
                 qmd_lines += ["### Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
+                              *([f"Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step): {_qp('; '.join(f'{_p} ({_why})' for _p, _why in sorted(_undrawn.items())))}.", ""] if _undrawn else []),
                               "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |",
                               "|--|--------|-------|---------------|-----|-----------|--------|-----|"]
                 for _i, (_r, _f) in enumerate(zip(_place_records, _step_facts), 1):
@@ -2096,6 +2091,8 @@ def define_export_server(input, output, session, *,
                 "Plots reached by audit steps (the steps are always applied to the plot and its data):",
                 *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
                    for _p in sorted(audited_plots)] or ["  none"]),
+                *(["", "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):",
+                   *[f"  {_p}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
                    *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],

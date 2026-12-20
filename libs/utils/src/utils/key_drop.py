@@ -33,8 +33,8 @@ Consumed by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_che
 If deleted: no caller can refuse the drop of a key column by place.
 
 # @deps
-# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate
-# consumes: libs/utils/src/utils/display_names.py (shown_names), libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps)
+# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate, class:FaultSentence
+# consumes: libs/utils/src/utils/recipe_fault.py (recipe_fault_words), libs/utils/src/utils/display_names.py (shown_names), libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps)
 # consumed_by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/handlers/trial_handlers.py (plain_refusal), libs/utils/tests/test_key_drop.py
 # doc: .claude/knowledge/decision_ledger.md (D-0358, D-0297, D-0322, D-0448, D-0460, D-0454, D-0450, D-0452), .claude/design/home_audit_steps.md
 # @end_deps
@@ -51,6 +51,7 @@ from utils.lineage_records import (
 from utils.lineage_sentences import join_phrase
 from utils.lineage_walk import LineageIndex
 from utils.plan_book import PlanBook
+from utils.recipe_fault import recipe_fault_words
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
 
@@ -332,11 +333,37 @@ def _way_out_sentence(column: str, ways: Sequence[Tuple[str, str]]) -> str:
 SCOPE_CLAUSE = "A drop written there removes the column for that plot only; the column stays in the other tables and plots."
 
 
+class FaultSentence(str):
+    """A sentence that says the recipe is at fault at `fault_place`, which cannot be built (`utils.recipe_fault`): it travels with the place."""
+    fault_place: str = ""
+
+
+def _recipe_fault_sentence(found) -> Optional[str]:
+    """The sentence when EVERY reason the walk cannot follow the drop is that the engine could not give the columns of a place (the recipe does not build there): the recipe is the cause, not
+    the drop, and not a join the app does not follow. None when any other reason takes part."""
+    reasons = [(f, r) for f, _, _ in found for r in f.unfollowed]
+    if not reasons or any(r.code != PLAN_FAILED or r.get("declared", False) for _, r in reasons):
+        return None
+    facts, reason = reasons[0]
+    node = str(reason.get("node", facts.place))
+    said = str(reason.get("sentence", ""))
+    for marker in _ENGINE_PLAN_MARKERS:
+        said = said.split(marker, 1)[0]
+    said = " ".join(said.split()).rstrip(".") or "the engine gave no reason"
+    columns = " and ".join(f"the column {f.column!r} at {f.place}" for f, _, _ in found)
+    text = FaultSentence(recipe_fault_words(node, [], said, judged=f"The drop of {columns}"))
+    text.fault_place = node
+    return text
+
+
 def key_drop_unfollowed_sentence(found: Sequence[Tuple[DropFacts, Sequence[Consequence], Sequence[Tuple[str, str]]]], scope_clause: str = SCOPE_CLAUSE) -> str:
     """Two short sentences for a drop the app cannot follow to the end (D-0460: the drop is not written; the line is red and cannot be ticked): the column and the place, the step where
     the app loses it and why, what the walk reads downstream, that the app cannot YET follow it (the capital word, D-0454); then "Suggestion:" with only what the app can prove
     (`DropGate.ways_out`: a plot's own table) and, when one is offered, that the drop there removes the column for that plot only (D-0450). No promise about the build. PROVISIONAL: the
     whole wording is the builder's; the owner reads it."""
+    fault = _recipe_fault_sentence(found)
+    if fault is not None:
+        return fault
     details: List[str] = []
     for facts, consequences, _ in found:
         text = f"{facts.column!r}: {_why_not_followed(facts)}"

@@ -40,13 +40,13 @@ def declared_plan_book(graph: RecipeGraph) -> PlanBook:
         if node.kind == "DS":
             names = graph.column_info(nid).names
             plan: Union[Plan, PlanFailure] = (Plan.of((n, UNKNOWN_TYPE) for n in names) if names is not None
-                                              else PlanFailure(graph.column_info(nid).reason or "the recipe does not declare the columns of this source table", nid, 0))
+                                              else PlanFailure(graph.column_info(nid).reason or "the recipe does not declare the columns of this source table", nid, 0, True))
             entries[(nid, 0)] = ends[nid] = plan
             continue
         parents = graph.parents(nid)
-        start: Union[Plan, PlanFailure] = ends[parents[0]] if parents else PlanFailure(f"{node.path} has no table to start from", nid, 0)
+        start: Union[Plan, PlanFailure] = ends[parents[0]] if parents else PlanFailure(f"{node.path} has no table to start from", nid, 0, True)
         if isinstance(start, PlanFailure):
-            start = PlanFailure(start.sentence, nid, 0)
+            start = PlanFailure(start.sentence, nid, 0, True)
         entries[(nid, 0)] = current = start
         for k, step in enumerate(node.steps, start=1):
             current = _after(graph, node.id, k, step, current, ends)
@@ -58,16 +58,16 @@ def declared_plan_book(graph: RecipeGraph) -> PlanBook:
 def _after(graph: RecipeGraph, nid: str, k: int, step: Any, before: Union[Plan, PlanFailure], ends: Dict[str, Union[Plan, PlanFailure]]) -> Union[Plan, PlanFailure]:
     """The plan after one step: what the reading predicts, checked like the walk checks it (a key the table does not have is a failure); a failure stays a failure."""
     if isinstance(before, PlanFailure):
-        return PlanFailure(before.sentence, nid, k)
+        return PlanFailure(before.sentence, nid, k, True)
     effect = fx.effect_of(step)
     if effect.kind == fx.UNREAD:
-        return PlanFailure(f"the recipe does not say what the step {effect.action or '?'} does to the columns ({effect.why}); only names are read here", nid, k)
+        return PlanFailure(f"the recipe does not say what the step {effect.action or '?'} does to the columns ({effect.why}); only names are read here", nid, k, True)
     right = None
     if effect.kind == fx.JOIN:
         right = ends.get(f"T1:{effect.right}")
         if not isinstance(right, Plan):
-            return PlanFailure(f"the join reads {effect.right!r}, whose columns the recipe does not give here", nid, k)
+            return PlanFailure(f"the join reads {effect.right!r}, whose columns the recipe does not give here", nid, k, True)
     predicted = fx.predict(effect, before, right)
     after = Plan.of((p.name, UNKNOWN_TYPE) for p in predicted)
     problem = fx.agreement_problem(effect, predicted, before, right, after)
-    return PlanFailure(problem, nid, k) if problem else after
+    return PlanFailure(problem, nid, k, True) if problem else after

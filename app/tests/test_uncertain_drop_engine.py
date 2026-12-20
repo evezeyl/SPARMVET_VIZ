@@ -646,15 +646,18 @@ def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_
 
 
 def test_a_plot_that_fails_on_its_own_step_names_the_plot_and_that_step_and_blames_no_audit_step(tmp_path):
-    """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1:T) changes the plot's key so the plot is built. The failure is the author's:
-    the message names the place the plot reads (its named T3) and the step, in one line without the plan, and no audit step."""
+    """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1:T) changes the plot's key. The failure is the author's, and no audit step is at
+    or below the faulty place: the run is not refused (FROM-EXPORT-FIX, the rule of HOME and the export), the plot is left out, and when the plot is asked for, its error names the plot's own
+    place and step, and no audit step."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {},
               {"Q": plot("T", tier3=[{"action": "polars_select", "exprs": ["sample_id", "nope"]}])})
-    error = run_error(w, w.copy_with("T1:T", {"action": "modif_filter", "column": "a", "op": "ne", "value": "zz", "na": "keep"}))
-    text = str(error)
+    result = w.run(w.copy_with("T1:T", {"action": "modif_filter", "column": "a", "op": "ne", "value": "zz", "na": "keep"}))
+    assert not result.plots["Q"].affected, "a plot that cannot be drawn is not one an audit step reached"
+    with pytest.raises(Exception) as raised:
+        result.plot_table("Q")
+    text = str(raised.value)
     assert "'Q_t3'" in text and "polars_select" in text and '"nope"' in text, text
-    assert "audit_1a2b3c4d" not in text and "audit step" not in text and error.step_id is None, text
-    assert_one_line_without_plan(text)
+    assert "audit_1a2b3c4d" not in text and "audit step" not in text, text      # the text is the plot's own error as HOME shows it without any audit step (the engine's words, plan included)
 
 
 def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_plan(tmp_path):
@@ -665,5 +668,6 @@ def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_pla
     with pytest.raises(AuditCopyError) as raised:
         add_step(audit, "T1:T", step_drop("b"), "because", plans=w.plans)
     text = str(raised.value)
-    assert text.startswith("The app cannot YET follow") and '"nope"' in text
+    assert text.startswith("The recipe is at fault, not an audit step: the place T3:Q_t3 cannot be built") and '"nope"' in text, "the engine's own failure is the recipe's fault, said as the export says it"
+    assert "The drop of the column 'b' at T1:T cannot be judged because T3:Q_t3 cannot be built" in text
     assert_one_line_without_plan(text)

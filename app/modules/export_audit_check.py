@@ -13,7 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, Optional, Tuple
 
-from app.modules.audit_run import AuditRunError, steps_judged_through
+from app.modules.audit_run import AuditRunError, RecipeFault, steps_judged_through
+from utils.recipe_fault import recipe_fault_words
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.audit_copy import AuditCopyError, all_audit_steps
 from utils.recipe_graph import RecipeGraph
@@ -35,6 +36,7 @@ class StepFailure:
     found_after: Optional[str] = None      # the id of the step found first, when this one was found after it and judged without it (FROM-EXPORT-FIX point 2)
     recipe_fault: bool = False             # the recipe (or its data) is at fault at this place, no audit step causes it; `blocks` are the audit steps that cannot be judged because of it
     blocks: List[str] = field(default_factory=list)
+    words_told: str = ""                         # a recipe fault whose sentence was already made (the refusal of a drop that the recipe's fault makes impossible to judge): told as it is
 
 
 def is_step_fault(error: BaseException) -> bool:
@@ -68,14 +70,17 @@ def failure_of(error: BaseException, audit_recipe: dict, graph: RecipeGraph, plo
     reason = str(found.step.get("comment", "")) if found else str(getattr(error, "reason", None) or "")
     plots = plots_of_place(graph, place, plot_ids)
     own_plots = [p for p in getattr(error, "plots", None) or [] if p in list(plot_ids)]
+    fault_place = getattr(error, "recipe_fault_place", None)
+    if fault_place:
+        return StepFailure(step_id, fault_place, str(error), words, reason, own_plots or plots, recipe_fault=True, blocks=[step_id] if step_id else [], words_told=str(error))
     return StepFailure(step_id, place, str(error), words, reason, own_plots or plots, getattr(error, "found_after", None))
 
 
 def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callable[[], object]]], explain: Callable[[BaseException, Optional[str], Optional[str]], BaseException],
-                audit_recipe: dict, graph: RecipeGraph, plot_ids: List[str], builds: Optional[Callable[[str], bool]] = None) -> List[StepFailure]:
-    """Run every read `(label, node, plot, read)`; a failing one of the steps is explained by `explain(error, node, plot)` (it names the audit step that causes it) and collected, once per
-    step; a failure that is not a step's is raised. The place of an unnamed failure is the place read (a plot: the place its `from:` names); when `builds(place)` (does the ORIGINAL's table of
-    the place build) is given, the place named is the faulty one: the highest place of the lineage that does not build."""
+                audit_recipe: dict, graph: RecipeGraph, plot_ids: List[str], undrawn: Optional[dict] = None) -> List[StepFailure]:
+    """Run every read `(label, node, plot, read)`; a failing one of the steps is explained by `explain(error, node, plot)` (it names the audit step that causes it, or the place where the recipe
+    is at fault, `audit_run.RecipeFault`) and collected, once per step; a failure that is not a step's is raised. A fault of the recipe stops the export only when an audit step is written at
+    the faulty place or below it; else it is dropped, and a plot that reads it is put in `undrawn` (`{plot: the reason}`): it is not drawn, so it is not one of the plots the steps reach."""
     failures: List[StepFailure] = []
     seen = set()
     for _label, node, plot, read in reads:
@@ -86,18 +91,18 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
                 raise
             named = explain(error, node, plot)
             place = node or (graph.plot_from(plot) if plot else None)
-            item = failure_of(named, audit_recipe, graph, plot_ids, place)
-            if not item.step_id and not getattr(named, "later", None):
-                # a fault of the recipe, caused by no audit step: told as the recipe's, and it stops the export only when an audit step is written at the place or below it
-                # (that step cannot be judged); elsewhere the export goes on and the place has its `_ERROR.txt`, as without audit steps (FROM-EXPORT-FIX, third round)
-                item.recipe_fault = True
-                if builds is not None and place and graph.has_node(place):
-                    faulty = [n for n in [*graph.lineage_back(place), place] if graph.has_node(n) and graph.node(n).kind in ("T1", "T2", "T3", "PS") and not builds(n)]
-                    if faulty:
-                        place = item.place = min(faulty, key=lambda n: len(graph.lineage_back(n)))
-                item.blocks = steps_judged_through(audit_recipe, graph, place)
+            if isinstance(named, RecipeFault):
+                item = StepFailure(None, named.fault_place, named.why, recipe_fault=True, blocks=named.blocks)
                 if not item.blocks:
+                    if plot is not None and undrawn is not None:
+                        undrawn[plot] = named.why
                     continue
+                key = (None, item.place, item.message)
+                if key not in seen:
+                    seen.add(key)
+                    failures.append(item)
+                continue
+            item = failure_of(named, audit_recipe, graph, plot_ids, place)
             for found in [item, *(failure_of(later, audit_recipe, graph, plot_ids, place) for later in getattr(named, "later", None) or [])]:
                 key = (found.step_id, found.place) if found.step_id else (None, found.place, found.message)
                 if key not in seen:
@@ -130,16 +135,11 @@ def blocked_audit_notice(failures: List[StepFailure]) -> str:
         lines += ["Every step above fails by itself, on its own place. A step that is marked as found after another was judged without that other step: audit steps only filter rows and drop columns,",
                   "so the table it was judged on is the table as it was before the earlier step. The steps are listed in the order they were found.", ""]
     if faults:
-        lines += ["The recipe is at fault at or above a place where an audit step is written, so that step cannot be judged and nothing was exported. The audit steps are not the cause.", ""]
-        for number, item in enumerate(faults, start=1):
-            lines.append(f"Fault of the recipe {number}: the place {item.place or 'not known'} cannot be built")
-            lines.append(f"  The audit steps that cannot be judged because of it: {', '.join(item.blocks) if item.blocks else 'none'}")
-            lines.append(f"  The engine says: {item.message}")
+        for item in faults:
+            lines.append(item.words_told or recipe_fault_words(item.place or "a place", item.blocks, item.message))
             lines.append("")
     lines += ["What it means: the table, the plot and the recipe that the export writes would not agree, or the recipe would stop.",
               "In a scientific export that must never happen silently, so nothing was exported.", ""]
     if steps:
         lines.append("What to do: remove the step named above from the audit list (right panel), check the plots, export again.")
-    if faults:
-        lines.append("What to do for a fault of the recipe: correct the recipe at the place named (BLUEPRINT, Validate), then export again. Removing an audit step does not help.")
     return "\n".join(lines)

@@ -212,7 +212,7 @@ class _Composer:
 
     def _steps_agree(self, node: Any, steps: list) -> Optional[PlanFailure]:
         if len(steps) != len(node.steps):
-            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None)
+            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None, True)
         return None
 
     def _tier1_schema(self, node: Any) -> None:

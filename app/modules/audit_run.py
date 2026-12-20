@@ -46,6 +46,8 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import polars as pl
 
 from utils.build_failure import short_engine_text
+from utils.recipe_fault import recipe_fault_words
+from app.shared.failure_kind import MACHINE, failure_kind
 from utils.table_keys import (
     DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, load_data_analysis_recipe, loaded_from_resolved)
 from app.modules.plan_composer import compose_plan_book
@@ -74,6 +76,16 @@ class AuditRunError(Exception):
         self.place = place
         self.later: List["AuditRunError"] = []      # `explain_failure`: the other steps of the same lineage that fail by themselves, judged without this one
         self.found_after: Optional[str] = None      # the id of the step that was found first, when this step was found after it
+
+
+class RecipeFault(AuditRunError):
+    """The recipe (or its data) cannot be built at `fault_place` even with no audit step; `blocks` are the audit steps written there or below it, which cannot be judged because of it."""
+
+    def __init__(self, fault_place: str, blocks: List[str], why: str) -> None:
+        super().__init__(recipe_fault_words(fault_place, blocks, why))
+        self.fault_place = fault_place
+        self.blocks = list(blocks)
+        self.why = why
 
 
 @dataclass(frozen=True)
@@ -286,21 +298,67 @@ class _Run:
         # reads it, and then it says its own error; the audit steps that need it are refused by the copy (`copy_table`), the others are judged (FROM-EXPORT-FIX, third round).
         try:
             self.orch.materialize_tier1(self.recipe_id, table, path, keys=self.keys_original, on_inputs_changed=told)
-        except Exception:
+        except Exception as error:
+            if failure_kind(error) == MACHINE:
+                raise                                                              # a failure of the machine is never the recipe's
             return
         for child in self.original_graph.children(f"T1:{table}"):
             node = self.original_graph.node(child)
             if node.kind == "T2" and recipe_tiers.place_steps(self.original.raw, node.name):
                 try:
                     self.orch.materialize_tier2(self.recipe_id, node.name, path, keys=self.keys_original, on_inputs_changed=told)
-                except Exception:
+                except Exception as error:
+                    if failure_kind(error) == MACHINE:
+                        raise
                     continue
 
     # -- the copy
-    def recipe_fault_unneeded(self, node: str, attempt) -> bool:
-        """True when the place `node` fails by the recipe's own fault (the original fails the same `attempt`) and no audit step is written at it or below it: that step could not be judged, none
-        is, so the fault is not the audit's and must not stop the run of the others (the export tells it the same way, `export_audit_check`). A failure that an audit step above causes is not this."""
-        return not steps_judged_through(self.audit_raw, self.graph, node) and self.fails_without_audit(attempt)
+    def original_builds(self, node: str) -> bool:
+        """True when the ORIGINAL's table of the place `node` really builds (in a scratch folder, no audit step): the one test of whose fault a failure is. A place the original does not have (one
+        the audit made) builds."""
+        if node not in self.original_graph.nodes():
+            return True
+        scratch = Path(tempfile.mkdtemp(prefix=".audit_probe_", dir=self.audit_dir))
+        try:
+            loaded = self.original
+            self.place_frame(node, loaded, self.orch.compute_data_analysis_recipe_keys(self.recipe_id, loaded=loaded), scratch, None).collect()
+            return True
+        except Exception as error:
+            if failure_kind(error) == MACHINE:
+                raise
+            return False
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+    def faulty_place(self, places: List[str]) -> Optional[str]:
+        """The highest place of `places` (a lineage, with the place read) whose original table does not build: where the recipe is at fault."""
+        bad = [n for n in places if n in self.graph.nodes() and self.graph.node(n).kind in recipe_tiers.PLACE_KINDS and not self.original_builds(n)]
+        return min(bad, key=lambda n: len(self.graph.lineage_back(n))) if bad else None
+
+    def lineage_of(self, node: str) -> List[str]:
+        return [*self.graph.lineage_back(node), node] if node in self.graph.nodes() else [node]
+
+    def recipe_fault_of(self, error: BaseException, nodes: List[str]) -> Optional[RecipeFault]:
+        """The recipe's own fault behind the failure `error` found at the place `node`: the place that does not build (the original builds it no better) and the audit steps written at it or below
+        it. None when the original builds the place (an audit step causes it) or when the machine failed (never the recipe's)."""
+        if failure_kind(error) == MACHINE:
+            return None
+        place = self.faulty_place(nodes)
+        if place is None:
+            return None
+        return RecipeFault(place, steps_judged_through(self.audit_raw, self.graph, place), short_engine_text(error, limit=900))
+
+    def recipe_fault_unneeded(self, error: BaseException, node: str) -> bool:
+        """True when the failure `error` at `node` is the recipe's own fault and no audit step is written at the faulty place or below it: no step could be judged on it, so it must not stop the run
+        of the others; reading the place later gives its own error (the export tells it the same way, `export_audit_check`). A failure that an audit step causes, or the machine's, is not this."""
+        fault = self.recipe_fault_of(error, self.lineage_of(node))
+        return fault is not None and not fault.blocks
+
+    def build_node(self, node: str, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out_dir: Path, changed: List[str]) -> None:
+        """The probe of one place: its table is REALLY built (`copy_table` builds nothing when the key is the original's, so it cannot tell a faulty original from a good one). A place that a
+        tried copy does not hold is not probed."""
+        if self.graph_of(loaded).has_node(node):
+            self.place_frame(node, loaded, keys, out_dir, self.told(changed, f"the probe of '{node}'")).collect()
 
     def copy_table(self, table: str, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out_dir: Path, changed: List[str], tolerate: bool = False) -> List[PlaceRun]:
         """Tier 1 and each named T2 of `table` in the copy `loaded` with `keys`: read from the original when the key is its own, else built into `out_dir`. With `tolerate` (the run of the audit,
@@ -312,8 +370,12 @@ class _Run:
             source = FROM_ORIGINAL
         else:
             source = FROM_AUDIT_STORE if _stored(t1_path, TIER1_KEY_META, k1c) else BUILT
-            self.orch.materialize_tier1(self.recipe_id, table, t1_path, keys=keys, loaded=loaded,
-                                        on_inputs_changed=self.told(changed, f"the audit's table '{table}' (tier 1)"))
+            try:
+                self.orch.materialize_tier1(self.recipe_id, table, t1_path, keys=keys, loaded=loaded,
+                                            on_inputs_changed=self.told(changed, f"the audit's table '{table}' (tier 1)"))
+            except Exception as error:
+                _failed_at(error, f"T1:{table}")
+                raise
         found.append(PlaceRun(f"T1:{table}", k1o, k1c, source, t1_path))
         graph = self.graph_of(loaded)
         for child in graph.children(f"T1:{table}"):
@@ -332,8 +394,9 @@ class _Run:
             try:
                 self.orch.materialize_tier2(self.recipe_id, node.name, t1_path, keys=keys, loaded=loaded, tier2_path=path,
                                             on_inputs_changed=self.told(changed, f"the audit's table '{node.name}' (tier 2)"))
-            except Exception:
-                if not tolerate or not self.recipe_fault_unneeded(child, lambda lo, ke, out, ch, child=child: self.place_frame(child, lo, ke, out, None).collect_schema()):
+            except Exception as error:
+                if not tolerate or not self.recipe_fault_unneeded(error, child):
+                    _failed_at(error, child)
                     raise
                 continue
             found.append(PlaceRun(child, k2o, k2c, source, path))
@@ -403,9 +466,14 @@ class _Run:
         """Raise the error of the engine as an `AuditRunError` that names the audit step that causes it. `places` are the lists whose audit steps can
         cause it. One candidate is named at once; several are tried in order, the first N added to the original on their own (ids and reasons kept), in a
         scratch folder, and the first that fails is named. An error that no audit step can cause (the original's own) is raised as it is."""
+        if failure_kind(error) == MACHINE:
+            raise error                                                              # a failure of the machine is never told as a fault of a step or of the recipe
         candidates = [m for m in all_audit_steps(self.audit_raw) if m.place in places]
-        if candidates and self.fails_without_audit(attempt):
-            candidates = []                                                          # the author's own step breaks it: no audit step is blamed
+        if self.fails_without_audit(attempt):                                        # the original fails the same: no audit step is blamed, the recipe is
+            fault = self.recipe_fault_of(error, places)
+            if fault is not None:
+                raise fault from error
+            candidates = []
         if not candidates:
             plain = short_engine_text(error, limit=900)
             if plain == str(error):
@@ -503,18 +571,16 @@ class _Run:
         for table in self.graph.collections():
             self.ensure_original(table)
         for table in self.graph.collections():
-            above = [n for n in self.graph.lineage_back(f"T1:{table}") if self.graph.node(n).kind == "T1"]
-            named = [n for n in self.graph.nodes() if self.graph.node(n).kind in recipe_tiers.NAMED_KINDS and self.graph.node(n).table == table]
-            candidates = above + [f"T1:{table}"] + named
             try:
                 for run in self.copy_table(table, self.audit_loaded, self.keys_audit, self.audit_dir, self.changed, tolerate=True):
                     places[run.node] = run
             except AuditRunError:
                 raise
             except Exception as error:
-                if self.recipe_fault_unneeded(f"T1:{table}", lambda loaded, keys, out, changed, table=table: self.copy_table(table, loaded, keys, out, changed)):
+                node = getattr(error, "failed_place", None) or f"T1:{table}"
+                if self.recipe_fault_unneeded(error, node):
                     continue                                                       # the table's own fault, no audit step at it or below it: left out, read later it says its own error
-                self.refuse(error, candidates, lambda loaded, keys, out, changed, table=table: self.copy_table(table, loaded, keys, out, changed))
+                self.refuse(error, self.lineage_of(node), lambda loaded, keys, out, changed, node=node: self.build_node(node, loaded, keys, out, changed))
         plots: Dict[str, PlotRun] = {}
         failures: List[AuditRunError] = []     # every plot whose table cannot be built from the audit steps is named, not only the first (the export tells them all)
         for plot_id in self.graph.plots():
@@ -525,8 +591,7 @@ class _Run:
             try:
                 table_audit = self.plot_frame(plot_id, self.audit_loaded, self.keys_audit, self.audit_dir, self.changed)
             except Exception as error:
-                attempt_plot = lambda loaded, keys, out, changed, plot_id=plot_id: self.plot_frame(plot_id, loaded, keys, out, changed)      # noqa: E731
-                if self.recipe_fault_unneeded(self.graph.plot_from(plot_id), attempt_plot):
+                if self.recipe_fault_unneeded(error, self.graph.plot_from(plot_id)):
                     plots[plot_id] = PlotRun(plot_id, key_original, key_audit, False, False)      # the plot fails by the recipe's own fault, no step is at its place or below: it says its own error when read
                     continue
                 try:
@@ -576,6 +641,15 @@ def _rollback(folder: Path, before: Dict[str, tuple], created: bool) -> None:
             path.rmdir()
     if created and not any(folder.iterdir()):
         folder.rmdir()
+
+
+def _failed_at(error: BaseException, node: str) -> None:
+    """Remember on the error the place of the copy whose build failed (the first one that does): the run judges THAT place, not the whole table."""
+    if getattr(error, "failed_place", None) is None:
+        try:
+            error.failed_place = node
+        except (AttributeError, TypeError):
+            pass
 
 
 def steps_judged_through(audit_recipe: dict, graph: RecipeGraph, place: Optional[str]) -> List[str]:

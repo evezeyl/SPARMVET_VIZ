@@ -74,8 +74,9 @@ class AuditCopyError(ValueError):
     When the cause is one audit step, the error also carries it as data (`step_id`, `place`, `reason`, `step_words`, `plots`: the id of the step as the user's list holds it, where it is
     written, the reason given for it, the step in a few words, the plots it was sent for), so that a reader (the export's notice) fills in its fields and never says "not named"."""
 
-    def __init__(self, *args, step_id=None, place=None, reason=None, step_words=None, plots=None):
+    def __init__(self, *args, step_id=None, place=None, reason=None, step_words=None, plots=None, recipe_fault_place=None):
         super().__init__(*args)
+        self.recipe_fault_place = recipe_fault_place      # the place that cannot be built when that, and not the step, is the cause (the recipe's fault, `utils.recipe_fault`)
         self.step_id = step_id
         self.place = place
         self.reason = reason
@@ -217,7 +218,7 @@ def _refuse_if_not_allowed(step: Any, recipe: dict, place: str, plans: Optional[
         raise AuditCopyError(f"An audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
     problem = _key_drop(step, recipe, place, plans=plans)
     if problem:
-        raise AuditCopyError(problem)
+        raise AuditCopyError(problem, recipe_fault_place=getattr(problem, "fault_place", None))
 
 
 def _key_drop(step: Any, recipe: dict, place: str, gate: Optional[key_drop.DropGate] = None, plans: Optional[PlanBook] = None) -> Optional[str]:

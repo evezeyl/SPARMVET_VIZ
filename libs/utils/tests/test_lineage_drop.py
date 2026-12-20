@@ -364,7 +364,7 @@ def test_a_place_where_the_column_is_already_gone_is_the_gone_note_and_the_table
 
 def test_a_plan_failure_downstream_makes_the_line_grey_without_a_key_need_and_the_gate_refuses_it_as_not_followed():
     """The engine could not give the plan of J: the walk cannot say whether a later join needs the column. The line is grey with the engine's sentence and no key refusal; the gate
-    (`key_drop`) refuses the drop too, as a column the app cannot YET follow (D-0460: red and not tickable, no step is written): the line and the gate agree."""
+    (`key_drop`) refuses the drop too (D-0460: red and not tickable, no step is written), and tells that the recipe is the cause, as the export does: the line and the gate agree."""
     recipe, tables = F.chain()
     graph, plans = setup(recipe, tables)
     book = {(n, k): plans.get(n, k) for n in graph.nodes() for k in range(len(graph.node(n).steps) + 1)}
@@ -376,7 +376,8 @@ def test_a_plan_failure_downstream_makes_the_line_grey_without_a_key_need_and_th
     x = line(walk, "T1:A")
     assert x.state == "grey" and x.refusal is None and x.reason.code == PLAN_FAILED and "could not plan" in x.reason.get("sentence")
     refusal = key_drop.DropGate(recipe, PlanBook.of(book)).problem("T1:A", ["val"])
-    assert refusal and refusal.startswith("The app cannot YET follow the column 'val' at T1:A") and "could not plan this join" in refusal
+    assert refusal and refusal.startswith("The recipe is at fault, not an audit step: the place T1:J cannot be built (the engine could not plan this join)."), refusal   # the engine's own failure: the recipe is the cause (FROM-EXPORT-FIX, P5)
+    assert "The drop of the column 'val' at T1:A cannot be judged because T1:J cannot be built" in refusal
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- I6: the proof against plain Polars, on every column of every fixture

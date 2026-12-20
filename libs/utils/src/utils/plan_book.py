@@ -56,6 +56,7 @@ class PlanFailure:
     sentence: str
     node: Optional[str] = None
     step: Optional[int] = None
+    declared: bool = False        # True: the app's own limit (it reads the recipe's names only, or was given no plan), not the engine's failure: the recipe is not shown to be at fault
 
 
 class PlanBookIncomplete(KeyError):
