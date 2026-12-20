@@ -166,7 +166,15 @@ def open_phenotype_plot(page: Page, url: str, choose_recipe: bool) -> None:
     page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=90_000)
     _wait_shiny(page, 60_000)
     wait_theater_quiet(page)
-    _navigate_to_phenotype_plot(page)
+    if page.locator("#home_mode").count():
+        _navigate_to_phenotype_plot(page)
+    else:       # a setup with the audit off has no mode control (and only Exploration): open the group and the plot tab without it
+        page.locator(".nav-link:has-text('Curiosity')").first.click()
+        _wait_shiny(page)
+        plot_tab = page.locator(".nav-link:has-text('Phenotype Genome Length Fragmentation')")
+        if plot_tab.count() > 0:
+            plot_tab.first.click()
+            _wait_shiny(page)
     expect(page.locator(f"#plot_group_{PID}")).to_be_visible(timeout=SHINY_WAIT_MS)
     settle(page, f"plot_group_{PID}")
 
