@@ -182,11 +182,11 @@ class PlaceReader:
         folder, keys, loaded = self._side(audited)
         node = graph.node(node_id)
         if node.kind == "T1":
-            return self.orch.materialize_tier1(self.recipe_id, node.name, tier1_path_for(folder, self.recipe_id, node.name), keys, self.told, loaded)
+            return self.orch.materialize_tier1(self.recipe_id, node.name, tier1_path_for(folder, self.recipe_id, node.name), keys=keys, on_inputs_changed=self.told, loaded=loaded)
         if node.kind == "T2":
-            return self.orch.materialize_tier2(self.recipe_id, node.name, tier1_path_for(folder, self.recipe_id, node.table), keys, self.told, loaded)
+            return self.orch.materialize_tier2(self.recipe_id, node.name, tier1_path_for(folder, self.recipe_id, node.table), keys=keys, on_inputs_changed=self.told, loaded=loaded)
         if node.kind in ("T3", "PS"):      # the node "steps for this plot" is stored as a tier 3 place (recipe_tiers.TIER_OF_KIND)
-            return self.orch.materialize_tier3(self.recipe_id, node.name, folder, keys, self.told, loaded)
+            return self.orch.materialize_tier3(self.recipe_id, node.name, folder, keys=keys, on_inputs_changed=self.told, loaded=loaded)
         raise ValueError(f"{node_id!r} is not a place")
 
     def plot(self, plot_id: str, *, audited: bool = False) -> pl.LazyFrame:
