@@ -29,11 +29,30 @@ def _open_home(page: Page, url: str):
     wait_shiny(page, timeout=120_000)
 
 
+def _first_check_has_run(page: Page):
+    """Wait until the app's first gate check has certainly run (`_check_gate`, `app/handlers/recipe_gate_handlers.py`): it runs when the selector's first value reaches the server.
+
+    The page shows the selector long before that value is sent when the machine is loaded, so the selector alone proves nothing. The proof: (1) the client holds
+    the selector's value (so it is sent, and the web socket keeps the order of what is sent); (2) a click on another user space is answered by the server (the
+    selector leaves the page), and the server handled that message after the selector's value; the same check also reads the choice of the user space, so it ran
+    for that click too. Then the page goes back to HOME. After this a file changed on disk is noticed only when the user opens HOME again (D-0768)."""
+    page.wait_for_function("() => { const v = window.Shiny && Shiny.shinyapp && Shiny.shinyapp.$inputValues['data_analysis_recipe_id']; return typeof v === 'string' && v !== ''; }",
+                           timeout=60_000)
+    nav = page.locator("#sidebar_nav")
+    nav.get_by_role("tab", name="Gallery", exact=True).click()
+    page.wait_for_selector("#data_analysis_recipe_id", state="detached", timeout=60_000)
+    nav.get_by_role("tab", name="Home", exact=True).click()
+    page.wait_for_selector("#data_analysis_recipe_id", timeout=60_000)
+    wait_shiny(page, timeout=120_000)
+
+
 def test_a_recipe_edited_on_disk_is_dropped_from_the_selector_when_home_is_opened_again_and_comes_back(page: Page, tmp_path):
     """No Blueprint save here and no poll (D-0768): the check is made when the user opens HOME again."""
     with g.running_app(tmp_path) as (url, log):
         _open_home(page, url)
         page.wait_for_function("() => document.querySelector('#data_analysis_recipe_id') !== null", timeout=30_000)
+        assert g.selector_value(page) == g.STAGE
+        _first_check_has_run(page)
         assert g.selector_value(page) == g.STAGE
         for kind in ("missing_include", "yaml_syntax"):
             good = g.break_on_disk(kind)
