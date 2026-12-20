@@ -46,7 +46,7 @@ A component is registered with `@register_plot_component(name, ui_schema, engine
 
 Each entry carries the field `plotnine`: `exact` (the plotnine object, nothing changed), `modified` (a documented change) or `own` (no plotnine equivalent). A test checks that the field and the facts agree, and that the parameters of an `exact` component are read from plotnine itself (`parameters.exact_parameters`) (ADR-106 V1, V3; D-0092). Every component carries `description` and `yaml_example` in its `ui_schema` (ADR-075).
 
-Built, by a run of the registry on 2026-12-20 (on `task/from-keyword`): 263 components, 263 schemas; `plotnine` field: exact 196, modified 46, own 21; every one has the engine `python-plotnine`.
+Built, by a run of the registry on 2026-12-20: 263 components, 263 schemas; `plotnine` field: exact 196, modified 46, own 21; every one has the engine `python-plotnine`.
 
 ### 2.3 Names
 
@@ -107,7 +107,7 @@ A plot entry is read into one canonical model (`normalise_plot_spec`, `plot_conf
 
 ### 3.4 What remains of L5
 
-D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style panel and its colour, shape and fill pop-up); D-1304 (Eve, 2026-12-13) removed the code that still applied the old keys: no session file holds them (the app is not in production), so nothing converts them. What stays: tier L5 of the cascade holds one thing, the pin of a plot's seed (the Reshuffle), in the dict `t3_plot_overrides` {plot sub-tab id: {`random_state`}} of the session (renamed `plot_overrides` in session format 11 on `task/from-s6-export`, not on this base): one entry per plot, no cross-plot propagation. The resolver reads only `random_state` (`apply_pin_to_layers`; `app/modules/plot_seeds.py`); any other key of the dict is ignored, and only the recipe decides colours, palette, theme and geom settings. Aesthetic changes in the audit may be offered one day (D-0120, D-0145, D-0665(a), D-1304); not now. The export collects and records only the seed pin.
+D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style panel and its colour, shape and fill pop-up); D-1304 (Eve, 2026-12-13) removed the code that still applied the old keys: no session file holds them (the app is not in production), so nothing converts them. What stays: tier L5 of the cascade holds one thing, the pin of a plot's seed (the Reshuffle), in the dict `t3_plot_overrides` {plot sub-tab id: {`random_state`}} of the session (renamed `plot_overrides` in session format 11, `session_register.py` and `session_manager.py`): one entry per plot, no cross-plot propagation. The resolver reads only `random_state` (`apply_pin_to_layers`; `app/modules/plot_seeds.py`); any other key of the dict is ignored, and only the recipe decides colours, palette, theme and geom settings. Aesthetic changes in the audit may be offered one day (D-0120, D-0145, D-0665(a), D-1304); not now. The export collects and records only the seed pin.
 
 ## 4. Seeds and reproducibility
 
@@ -211,7 +211,7 @@ How an error or a warning reaches the user. A file or an export calls `draw_chec
 
 ### 7.4 The draw in the shared build
 
-HOME and BLUEPRINT draw through `app/shared/build.py`: `draw_plot` (line 520) returns the checked figure and `draw_plot_proof` (line 530) draws once and closes it (HOME's opening). At the opening of a recipe every plot is drawn once as the proof that it draws, no picture is stored, and a plot is drawn again when selected (D-0335). A plot that cannot be drawn does not refuse the recipe; the opening goes on and a notice names the plot (ADR-107). A plot receiving more than 1,000,000 rows gets a plain warning and nothing is refused (D-0336, D-0363; `opening_build.py:46`, `large_plot_warning` `:140`). The build is described in `data_engine.md` sections 8 and 11.
+HOME and BLUEPRINT draw through `app/shared/build.py`: `draw_plot` returns the checked figure and `draw_plot_proof` draws once and closes it (HOME's opening). At the opening of a recipe every plot is drawn once as the proof that it draws, no picture is stored, and a plot is drawn again when selected (D-0335). A plot that cannot be drawn does not refuse the recipe; the opening goes on and a notice names the plot (ADR-107). A plot receiving more than 1,000,000 rows gets a plain warning and nothing is refused (D-0336, D-0363; `opening_build.py:46`, `large_plot_warning` `:140`). The build is described in `data_engine.md` sections 8 and 11.
 
 ## 8. Evidence and tests
 

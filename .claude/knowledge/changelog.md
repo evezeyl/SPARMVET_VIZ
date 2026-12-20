@@ -4,13 +4,13 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
-## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517; branch `task/from-keyword`)
+## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517)
 
 - ⚠️ 🔑 **The recipe format changes; the format number stays 1 (D-1525).** A joined table writes `from: [A, B]` in place of `ingredients:` (the first is the base, D-1454); a plot writes `from:` in place of `target_dataset` (D-1425); `tier2:` and `tier3:` of a table hold NAMED places, each with an id, a `ui_label`, a `from:` and its steps (D-1452, D-1515, D-1470); a plot holds no `tier3` and no `steps` (D-1426). The old keys are refused with the new form (checks F02, F06; the `from:` rules are F01 to F12: `.claude/design/recipe_format_spec.md` section 11).
 - ⚠️ 🔑 **Plot components carry a prefix** (`plotnine_`, `modif_`, `step_`; D-1517): an old name is refused and the message names the new one (PS04); `step_coord_lims` is removed for `plotnine_coord_cartesian` (D-1602); an exact jitter or sina component without `random_state` is refused (D-1603).
 - One migration rewrote every shipped recipe, template and Gallery bundle (`assets/scripts/migrate_from_keyword.py`); D-1524 requires that every recipe gives the same values, hashes, row order and pictures as before, checked by tests (not re-run for this entry).
 - The stored tables are one per named place with steps (`<recipe>@<table>__T2_<id>.parquet`, `__T3_<id>`); a plot stores no table; the key of a place is the key of the place it reads plus its own steps (D-1473); the cache version is 7, so every stored table is built once again.
-- The place "steps for this plot" is written only by the audit, in a session's audit copy (D-1514, D-1612); an old export bundle is refused with one message and nothing is converted (D-1459, D-1616). Both are built on `task/from-s6-export`.
+- The place "steps for this plot" is written only by the audit, in a session's audit copy (D-1514, D-1612); an old export bundle is refused with one message and nothing is converted (D-1459, D-1616). Both are built.
 
 ---
 

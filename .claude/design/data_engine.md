@@ -29,7 +29,7 @@ The data engine turns a recipe and its data files into tables that a plot can re
 | The engine never changes the user's data or ids and does no data cleaning. A read problem refuses the FILE, never the recipe | D-0593, D-0595, D-0596, D-0597, D-0763 |
 | The missing-value words and the trim of values are the recipe's, not the app's; a user who does not follow the guidelines of the app has been warned | D-0594, D-0583 |
 
-Words. A **table** is one table of the recipe. A **collection** is a joined table, a table a plot reads (directly or through a named place written in it), or a source table that holds a named place with steps (D-1365): the engine builds the tier 1 of each (`app/modules/opening_build.py:74-85`, `collections_of`). A **place** is what a `from:` can name (D-1424): the tier 1 of a table or a joined table, a named T2 or a named T3 written inside its table (D-1452); in an audit copy also the place "steps for this plot" (D-1612; section 10). A plot is no place of data: it reads one place and stores no table (D-1426). **Stored table** is a Parquet file of the engine in its folder (section 6). **Key** is the text that says what a stored table was built from (section 7).
+Words. A **table** is one table of the recipe. A **collection** is a joined table, a table a plot reads (directly or through a named place written in it), or a source table that holds a named place with steps (D-1365): the engine builds the tier 1 of each (`app/modules/opening_build.py`, `collections_of`). A **place** is what a `from:` can name (D-1424): the tier 1 of a table or a joined table, a named T2 or a named T3 written inside its table (D-1452); in an audit copy also the place "steps for this plot" (D-1612; section 10). A plot is no place of data: it reads one place and stores no table (D-1426). **Stored table** is a Parquet file of the engine in its folder (section 6). **Key** is the text that says what a stored table was built from (section 7).
 
 ## 2. The read of a source table
 
@@ -101,7 +101,7 @@ A step that only plot B needs goes in a named T3 written for B (the place empty 
 
 | Part of the model | Built | Where (verified) |
 |---|---|---|
-| T1 of a table; several named T2s per table, each reading its T1; several named T3s, each reading a named T2 of its table | Built (the `from:` form) | `recipe_graph.py:690-704` (nodes `T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, parents from `from:`); `recipe_tiers.named_place_index` |
+| T1 of a table; several named T2s per table, each reading its T1; several named T3s, each reading a named T2 of its table | Built (the `from:` form) | `recipe_graph.py` (nodes `T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, parents from `from:`); `recipe_tiers.named_place_index` |
 | A plot reads one place | Built: node `P:<plot>`, parent the node its `from:` names | `recipe_graph.py:706-709` |
 | A joined table reads the T1 of source tables only | Built (D-0344); a joined table cannot read a named place or another joined table (F05) | `recipe_check.py:1177-1179` |
 | The place "steps for this plot" | Built in the audit copy only: node `PS:<id>`, parent the shared named T3 | `recipe_graph.py:835`; `utils.step_for_one_plot` |
@@ -121,9 +121,9 @@ Identity. A level with no place is the identity: T2 equals T1 when the table has
 
 Only tier 1 joins. The join actions are tier-1 only (check ST05; `utils.action_names.TIER1_ONLY`). A joined table names only source tables in its `from:`, not another joined table and not a named place (D-0344, F05).
 
-Who reads the data of a plot. `DataOrchestrator.materialize_plot_table` (`app/modules/orchestrator.py:923-951`) is the one reader: it reads the place the plot's `from:` names through `materialize_tier1`, `materialize_tier2` or `materialize_tier3` (`orchestrator.py:732, 827`). HOME's plot, its data, the export and the pictures read through it, so a plot equals the table it reads (D-0343). It returns a lazy frame. Only the leaf is collected into memory before it goes to the plot engine.
+Who reads the data of a plot. `DataOrchestrator.materialize_plot_table` (`app/modules/orchestrator.py`) is the one reader: it reads the place the plot's `from:` names through `materialize_tier1`, `materialize_tier2` or `materialize_tier3` (`orchestrator.py`). HOME's plot, its data, the export and the pictures read through it, so a plot equals the table it reads (D-0343). It returns a lazy frame. Only the leaf is collected into memory before it goes to the plot engine.
 
-Persistence by tier. Tier 1: one Parquet per table. Tier 2: one Parquet per named T2 with steps, read back while its key matches and otherwise recomputed from the valid Tier 1 (`materialize_tier2`; ADR-089 point 6). Tier 3: one Parquet per named T3 with steps, recomputed from the named T2 it reads (`materialize_tier3`). A place with no steps stores nothing; the stored file of a place that lost its steps is removed when found (`orchestrator.py:875-877`), and so is the file of a place that the recipe no longer has (`_remove_orphan_place_files`, `orchestrator.py:718-730`). A plot stores no table (D-1426). The T3 table of an audit copy handed in as a recipe is stored nowhere (`orchestrator.py:881-883`, `store = handed is None`; PROVISIONAL).
+Persistence by tier. Tier 1: one Parquet per table. Tier 2: one Parquet per named T2 with steps, read back while its key matches and otherwise recomputed from the valid Tier 1 (`materialize_tier2`; ADR-089 point 6). Tier 3: one Parquet per named T3 with steps, recomputed from the named T2 it reads (`materialize_tier3`). A place with no steps stores nothing; the stored file of a place that lost its steps is removed when found (`orchestrator.py`, `materialize_tier3`), and so is the file of a place that the recipe no longer has (`_remove_orphan_place_files`, `orchestrator.py`). A plot stores no table (D-1426). The T3 table of an audit copy handed in as a recipe is stored nowhere (`orchestrator.py`, `materialize_tier3`, `store = handed is None`; PROVISIONAL).
 
 Advice: logic that all plots of a source share is put in tier 1 as early as possible, so that recalculation is minimal (`rules_data_engine.md` section 1, Instruction; the advice to recipe makers on names and identity columns is `recipe_format_spec.md` 13.1).
 
@@ -205,9 +205,9 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 |---|---|---|
 | App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
 | App start | Orphan temporary files | `remove_orphan_temporaries` |
-| Opening of a recipe | Tables of the older naming, again (`opening_build.py:230-231`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` at dev 4122f00f, line 24 (the passage is now section 6 of this page) |
-| Opening of a recipe | `__T3_` and `__PS_` files of THIS recipe that no place of the plan owns (a named T3 removed, renamed or without steps) | `opening_build.py:175-203` (`orphan_tier3_files`, `sweep_orphan_tier3`) |
-| Build of a named place | The stored file of a place of that table that the recipe no longer has, or that lost its steps | `orchestrator.py:718-730, 875-877` |
+| Opening of a recipe | Tables of the older naming, again (`opening_build.py`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` at dev 4122f00f, line 24 (the passage is now section 6 of this page) |
+| Opening of a recipe | `__T3_` and `__PS_` files of THIS recipe that no place of the plan owns (a named T3 removed, renamed or without steps) | `opening_build.py` (`orphan_tier3_files`, `sweep_orphan_tier3`) |
+| Build of a named place | The stored file of a place of that table that the recipe no longer has, or that lost its steps | `orchestrator.py`, `_remove_orphan_place_files`, `materialize_tier3` |
 | Engine change | Old results, saved sessions and ghost files before the new engine | D-0090 |
 
 Built differs. The footer key `sparmvet_decision_hash` is still written and read (`anchor.py:198`, read at 91, 122, 230). It is retired in design (D-0025, D-0345): it goes with the export of an audit, when what reads it is replaced and a test fails if anything still reads it (task DECISION-HASH-REMOVE-1).
@@ -233,7 +233,7 @@ plot         = the key of the place its from: names (a plot has no key of its ow
 | `E` | The engine cache version (`ENGINE_CACHE_VERSION`), the polars and transformer versions, and the effective data engine of the table and of everything upstream (`engine_fingerprint`, `tier1_engines`) | D-0025, D-0240 |
 | `rC` | The definition of the table and of everything upstream, from the recipe graph (`utils.recipe_graph`), plus the shared parts that are not a table, plus the completion material; the named places of a table are not in it (each is its own `s2` or `s3`, `table_definition_for_key`) | D-0025, D-1473 |
 | `dC` | The hash of the data files the table reads, the full content (`dataset_file_hashes`) | D-0025 |
-| `s2`, `s3` | The author's steps of a named T2 or a named T3 and the data engine that runs them (`place_key`, `table_keys.py:335-360`); the stored label of a named T2 is `s2` (D-1472) | D-0025, D-1472, D-1473; issue #77 |
+| `s2`, `s3` | The author's steps of a named T2 or a named T3 and the data engine that runs them (`place_key`, `table_keys.py`); the stored label of a named T2 is `s2` (D-1472) | D-0025, D-1472, D-1473; issue #77 |
 | `a1`, `a2`, `a3`, `ap` | The audit steps of the tier 1, the named T2, the named T3 or the place "steps for this plot", in list order, without id, reason, comment or initials (plain steps marked by the audit id, D-1280). `ap` has its own label so that a step for one plot never has the key text of the same step for every plot of the named T3 (`a3`) | D-0025, D-1280, D-1612 |
 
 Rules of the series key:
@@ -245,9 +245,9 @@ Rules of the series key:
 - A table whose source has no data file has NO key (`TableWithoutFile`, `table_keys.py:292`; D-0970).
 - The data hash is the full content of the files, once per session; it is not checked again at every read (D-0025, D-0744; `batch_hash_of`, `table_keys.py:151`). A cheaper size-and-time option for very large deployments is named as a possible later setting, never the default (ADR-089 point 8; not decided).
 - The loaded recipe is revalidated by a content digest of its files, not by size and modification time (`files_signature`, ADR-089 point 5).
-- Where the key is stored: the Parquet footer keys `sparmvet_tier1_key`, `sparmvet_tier2_key` (a named T2), `sparmvet_tier3_key` (a named T3 and the place "steps for this plot") and `sparmvet_cache_version`; the key names are `TIER1_KEY_META`, `TIER2_KEY_META`, `TIER3_KEY_META` and `CACHE_VERSION_META` (`app/shared/build.py`, `table_keys.py:97`).
+- Where the key is stored: the Parquet footer keys `sparmvet_tier1_key`, `sparmvet_tier2_key` (a named T2), `sparmvet_tier3_key` (a named T3 and the place "steps for this plot") and `sparmvet_cache_version`; the key names are `TIER1_KEY_META`, `TIER2_KEY_META`, `TIER3_KEY_META` and `CACHE_VERSION_META` (`app/shared/build.py`, `table_keys.py`).
 
-The cache version changes when the meaning of a key or the form of a stored table changes: 2 deterministic row order; 3 `final_contract` key order; 4 recipe format 1; 5 the engine as an argument, the plot engine in no key; 6 one key per table; 7 the `from:` form, a key per named place (comment in `table_keys.py:83`).
+The cache version changes when the meaning of a key or the form of a stored table changes: 2 deterministic row order; 3 `final_contract` key order; 4 recipe format 1; 5 the engine as an argument, the plot engine in no key; 6 one key per table; 7 the `from:` form, a key per named place (`ENGINE_CACHE_VERSION` in `table_keys.py`).
 
 Properties of the series (D-0025, the hash model of 2026-11-12):
 
@@ -356,12 +356,12 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | An empty tier is not a place, with one exception | A table without a named T2 is the same table at T2 as at T1, a table without a named T3 the same at T3 as at T2; the place is the lowest level of the lineage that really has steps (D-0346, for the dialog tick lines; the dialog is gone, D-0675). **Exception decided later (D-0818, 2026-11-29, later than D-0346, replaces it in part): the T2 of a JOIN with no tier-2 steps is a place, and a step there writes its tier 2.** **Built differs:** the lineage draws a T2 node only when the table has tier-2 steps and the trial refuses a table with no tier 2 (`lineage_data.py:10-12`, `audit_try.py`; test `test_audit_drop_at_tables.py:79`); task HOME-EMPTY-T2-PLACE-1 | D-0346, D-0818 |
 | Keys of the copy | The audit parts `a1`, `a2`, `a3`, `ap` of the series key (section 7.1) | D-0025, ADR-101 point 6 (D-0332 replaced by D-1280) |
 | Every step after a place is recalculated | A stale table is never served | D-0545, D-0560 |
-| Built state on the base of this page | `task/from-keyword` (2026-12-20): `audit_run.py` and the keys read the places of the `from:` form, but `audit_copy.py` still names a plot's own tier as `T3:<plot>` (`audit_copy.py:26-31, 128-139`); the copy that writes at places and makes the place for one plot is on `task/from-s6-export` (`add_step_for_plot`, commits addf0322a, 480c45e20, 48e66829c) | not a decision |
+| Built state | (2026-12-20) `audit_copy.py` writes each audit step at a place (`T1:<table>`, `T2:<named T2 id>`, `T3:<named T3 id>` or `PS:<id>`, `parse_place`), never at a plot; there is no `T3:<plot>` node. `add_step_for_plot` (`audit_copy.py`) makes the place for one plot by the one rule `utils.step_for_one_plot`: `audit_for_<plot id>` (`utils.audit_place_id`) under `tier2`/`tier3`, or the node `PS:<id>` beside a named T3 that other plots read; the plot's `from:` is repointed to it, and it goes with its last audit step. `integrity_errors` refuses an audit step at a place no tier reads. The engine reads the PS place (`orchestrator.py` `materialize_tier3`, `place_kind(...) == PLOT_STEPS`), and its keys are `ap`. | not a decision |
 | The form of the audit recipe | One form: plain steps at their place with the reason in `comment` and the audit id (D-1280; replaces D-0332 and D-0329). Built (task AUDIT-ONE-FORM, 2026-12-12) | D-1280 |
 
 ### 10.2 The audit tables
 
-`app/modules/audit_run.py`. A table whose key equals the original's is read from the original's stored table; any other is built into the audit folder `audit_tables`. A stored audited table is read only when the footer key equals the key wanted now, otherwise it is built again for the steps of the reader; if it still cannot be read there is a plain `AuditRunError` naming the step (`AuditRun._stored_scan`, `read_anchor_if_key`; test `test_audit_shared_folder.py`, because two browser tabs on one recipe and data share the folder). A plot is an "affected plot" when the table of the place it reads differs in content from the original's (`AuditRunResult.affected_plots`, `audit_run.py:109-111`; D-0023, ADR-101 point 6). The audit steps run in the order of the places (tier 1, the named T2s, the named T3s, the places for one plot) and, inside a place, in the order written. The T3 table of an audit copy is stored nowhere and is computed when read (PROVISIONAL).
+`app/modules/audit_run.py`. A table whose key equals the original's is read from the original's stored table; any other is built into the audit folder `audit_tables`. A stored audited table is read only when the footer key equals the key wanted now, otherwise it is built again for the steps of the reader; if it still cannot be read there is a plain `AuditRunError` naming the step (`AuditRun._stored_scan`, `read_anchor_if_key`; test `test_audit_shared_folder.py`, because two browser tabs on one recipe and data share the folder). A plot is an "affected plot" when the table of the place it reads differs in content from the original's (`AuditRunResult.affected_plots`, `audit_run.py`; D-0023, ADR-101 point 6). The audit steps run in the order of the places (tier 1, the named T2s, the named T3s, the places for one plot) and, inside a place, in the order written. The T3 table of an audit copy is stored nowhere and is computed when read (PROVISIONAL).
 
 ### 10.3 The trial
 
@@ -384,7 +384,7 @@ Code: `app/modules/opening_build.py` (`collections_of` line 74, `plan_places` 88
 
 | Point | What it is | Source |
 |---|---|---|
-| What is built | The tier 1 of every collection, then every named T2 with steps, then every named T3 with steps, then every place "steps for this plot", then every plot, in this order (`plan_places`, `opening_build.py:88-102`) | D-0326, D-0343, D-1473 |
+| What is built | The tier 1 of every collection, then every named T2 with steps, then every named T3 with steps, then every place "steps for this plot", then every plot, in this order (`plan_places`, `opening_build.py`) | D-0326, D-0343, D-1473 |
 | The proof | Every plot is drawn once as the proof that it draws (`draw_plot_proof`); no picture is stored, a plot is drawn again when it is selected | D-0335 |
 | A second open | A later open with equal keys rebuilds nothing | D-0326, D-0343 |
 | Progress | The first open shows a progress line in plain words ("tables 12 of 24, plots 5 of 17"; `progress_text`) | D-0334 |
@@ -467,7 +467,7 @@ Nothing is open on this page (2026-12-12). The items O1 to O8 that stood here we
 | O3 (182) | How does the sentence that says where a recipe fails read? | Agent-only (low stakes, no later record): build the one function and the form proposed in D-0342 (plain words first, then "File <name>, line <n>" and "(included from <file>)"), marked PROVISIONAL; Eve judges the text on screen (D-0330). Task RECIPE-FAIL-PLACE-SENTENCE-1 |
 | O4 (175) | The form of the audit recipe (HOME's copy; an export writes none, ES-6) | Settled by Eve: D-1280, one form (replaces D-0329 and D-0332). Built, task AUDIT-ONE-FORM (2026-12-12) |
 | O5 (183) | Which identity hashes are named values? | Settled by Eve on 2026-11-12, recorded as D-1276: `R`, `D`, `E` and the record hash `Rec` are decided (`Rec` is decided and not built); D-0643 and D-0660 are wrong on these four. `AR` is decided (D-0331, D-0333), not built. `c` and `A` stay not decided as values of their own. Section 7.2 is fixed |
-| O7 (184) | The T3 table of an audit copy is recomputed at every read | Agent-only: efficiency, no effect on a result; it is the safest form of D-0560 (a stale stored table is never served). Keep (PROVISIONAL, `orchestrator.py:849`); if a measurement shows it slow, store it by the key `a3` with the footer check as the other tiers do. D-0343 covers only the recipe's own T3 |
+| O7 (184) | The T3 table of an audit copy is recomputed at every read | Agent-only: efficiency, no effect on a result; it is the safest form of D-0560 (a stale stored table is never served). Keep (PROVISIONAL, `orchestrator.py`, `materialize_tier3`); if a measurement shows it slow, store it by the key `a3` with the footer check as the other tiers do. D-0343 covers only the recipe's own T3 |
 | O8 (185) | A recipe bug and a file problem are not always told apart | Agent-only and already recorded: D-0765 decides the need; the way to tell them apart is the task RECIPE-PRODUCTION-TESTING-STUDY (D-0761); the limit is in `current_limits.md`. Nothing for her to choose |
 
 Parked (not a question now): whether the pictures of plots are stored and whether plots are drawn in the background, "consider later" (D-0335, D-0336). This was O6.
@@ -483,7 +483,7 @@ Parked (not a question now): whether the pictures of plots are stored and whethe
 | Footer key `decision_hash` | Retired (D-0025, D-0345) | Still written and read | `libs/transformer/src/transformer/anchor.py:198` (read at 91, 122, 230); task DECISION-HASH-REMOVE-1 |
 | Tier 2 stored "per join" | `rules_data_engine.md` section 1 | Per collection: a join or a table a plot reads directly | `orchestrator.py:709-715`; `opening_build.py:65-72` |
 | Log path with `<recipe id>` | `rules_data_analysis_recipe_structure.md` section 13 | Per session | `recipe_format_spec.md` section 21 O6; D-0894 |
-| Hash schema page: the T3 table is "not stored: provisional" | `docs/foundations/reproducibility_hash_schema.qmd` | A named T3 with steps is stored (an audit copy's is not) | D-0343, D-1473; `orchestrator.py:875-895` |
+| Hash schema page: the T3 table is "not stored: provisional" | `docs/foundations/reproducibility_hash_schema.qmd` | A named T3 with steps is stored (an audit copy's is not) | D-0343, D-1473; `orchestrator.py`, `materialize_tier3` |
 | The `comment` of a step enters the key | `recipe_format_spec.md` 7.5 (a note must not rebuild a table) | Built so: `table_definition_for_key` keeps it | `table_keys.py:190-206` (read, not run); task COMMENT-KEY-ENTERS-THE-TABLE-KEY |
 
 ## Sources consolidated
