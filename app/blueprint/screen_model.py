@@ -962,6 +962,8 @@ class ScreenModel:
         place = self.graph_place(sel)
         if place is None:
             return Refused("A branch starts at the end of a tier: choose a tier.")
+        if action == recipe_branch.NEW_PLOT:   # the layers are refused at once when they name a component by its old name
+            params.setdefault("old_components", self.catalogs.get("old_components"))
         try:
             edit = self.session.branch_edit(action, place, **params)
         except EditRefused as error:

@@ -341,7 +341,8 @@ def _group_edit(raw: dict, group: str, group_label: Optional[str], new_id: str, 
 
 
 def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[str] = None, mapping: Optional[Mapping[str, str]] = None,
-             layers: Optional[Iterable[dict]] = None, group_label: Optional[str] = None) -> Compound:
+             layers: Optional[Iterable[dict]] = None, group_label: Optional[str] = None,
+             old_components: Optional[Mapping[str, str]] = None) -> Compound:
     """A new plot that reads the place `place` (`from:` the table, the named T2 or the named T3 at the end of that tier, D-1425), in `group` (made when it does not
     exist and `group_label` is given), as its own file `<recipe id>/plots/<new_id>.yaml`. One change. A plot only draws: it holds no steps (D-1426). Without `layers` it is a
     bar chart (`plotnine_geom_bar`) and without `mapping` it has no aesthetic yet: the note of the change says that the user still writes it (the recipe check does not)."""
@@ -351,7 +352,10 @@ def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[s
         raise EditRefused(problem)
     rid = _recipe_id(raw)
     rel, include = _fragment(rid, "plots", new_id)
-    entry = minimal_plot(end.name, dict(mapping or {}), layers, label=label)
+    try:
+        entry = minimal_plot(end.name, dict(mapping or {}), layers, label=label, old_components=old_components)
+    except ValueError as err:   # an old component name: refused with the new name, as the recipe check does
+        raise EditRefused(str(err)) from err
     edit, made = _group_edit(raw, group, group_label, new_id, include)
     what = f"branch from the end of {end.name}: new plot {new_id} in {made}group {group}"
     notes: Tuple[str, ...] = ()

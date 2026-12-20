@@ -42,7 +42,7 @@ import yaml
 
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
-from utils.component_names import is_family, plotnine_name_of
+from utils.component_names import is_family, old_name_sentence, plotnine_name_of
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -1690,7 +1690,7 @@ class _Check:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
                 renamed = (self.catalogs or {}).get("old_components", {}).get(name)
                 if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
-                    self.add("PS04", f"{where}.name", f"{name!r} is the old name of the plot component {renamed!r}: every plot component now starts with plotnine_, modif_ or step_", f"write {renamed}")
+                    self.add("PS04", f"{where}.name", old_name_sentence(name, renamed), f"write {renamed}")
                     continue
                 self.add("PS04", f"{where}.name", f"{name!r} is not a registered plot component", f"write {close[0]}" if close else "choose a registered component")
                 continue
