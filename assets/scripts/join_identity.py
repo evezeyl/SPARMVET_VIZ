@@ -17,6 +17,13 @@ holds "NOFILE" is refused (D-0970). Every table must have a file, so the baselin
 
 The baseline was made with commit 6eebaadd, whose script read `source.path`; that version does not run on dev (it builds `DataOrchestrator(folder)` without the data folder), so regenerate the baseline only with a script of the new form.
 
+The golden was regenerated for the `from:` format (FROM-FINISH, 2026-12-20) and compared with the one of `dev`: the Gallery record is equal; the groups of tables
+that read one file and the list of tables with a file are equal in all 9 templates; the rows, ordered columns, types and hash of every plot (33) and of every
+table of tier 1 that exists in both are equal; the joins differ only in the key (`ingredients` is now `from`); the old tier 2 records of tables are now records of
+the named tier 2 places, each with the same hash as the old record it replaces (11 of 13; `one_row_per_sample` and `plasmid_counts` are steps that were written
+in the plots and are now named places, the plots keep their hash); the part `E` and `rC` of the keys differ by design (versions, recipe text) and the keys are
+now listed by place (`places`) instead of by plot.
+
 The content hash depends on the Polars version (recorded): regenerate when Polars changes and say why in the commit.
 
 Usage (from the project root; the data paths are relative to it):
