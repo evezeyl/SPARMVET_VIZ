@@ -80,7 +80,7 @@ Use the column selector (selectize multi-select) above the **Data Preview** tabl
 
 ### How do I make an audit step that reaches only one plot?
 
-In Audit mode, show the table the plot reads, build the condition and press **Try**. When two or more plots are built from that table, the bar has the control **This step reaches**: "Every plot that reads this table (N)" (the default) or "Only <plot>". A line under it says where the step will be written and which plots it reaches, before you add it. Details: [The Audit Pipeline](../user_guide/audit_pipeline.qmd).
+In Audit mode, show the table the plot reads, build the condition and press **Try**. When two or more plots are built from that table, the bar has the control **This step reaches**: "Every plot that reads this table (N)" (the default) or "Only `<plot>`". A line under it says where the step will be written and which plots it reaches, before you add it. Details: [The Audit Pipeline](../user_guide/audit_pipeline.qmd).
 
 ### How do I export my results?
 

@@ -180,7 +180,7 @@ Kind: exact.
 
 #### `modif_filter`
 
-Keep the rows where `column` <op> `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it.
+Keep the rows where `column` `<op>` `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it.
 
 Kind: modified.
 
