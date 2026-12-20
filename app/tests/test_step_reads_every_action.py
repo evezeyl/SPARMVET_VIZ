@@ -43,6 +43,14 @@ def test_every_registered_action_is_in_exactly_one_of_the_two_tables():
     assert not stale, f"named in step_effects but not registered: {stale}"
 
 
+def test_no_table_of_step_effects_names_an_action_that_is_not_registered():
+    """step_effects.py is the one place that spells action names as strings (allowed by test_action_names); a renamed or removed action must fail here, in every table."""
+    for table in ("READINGS", "ALL_COLUMNS_WHEN_ABSENT", "NAMED_READS", "FORMULA_PARAMS"):
+        stale = sorted(set(getattr(fx, table)) - set(SCHEMAS))
+        assert not stale, f"{table} names actions that are not registered: {stale}"
+    assert not sorted(set(fx.NO_NAMED_READS) - set(SCHEMAS))
+
+
 def test_every_parameter_that_holds_column_names_is_read():
     for action, schema in SCHEMAS.items():
         holding = {p for p, v in schema["params"].items() if v.get("widget") in COLUMN_WIDGETS}
