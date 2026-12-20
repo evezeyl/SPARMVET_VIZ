@@ -3,7 +3,7 @@
 provides: class:AppFeaturesValidator
 consumes: config/app_features/*.yaml, app/modules/deployment_error.py, app/shared/helper_deployment.py (the helper keys users, backends, key; BP-S16c)
 consumed_by: app/src/server.py (validate_file with the deployment's app_features_override, D-0018), scripts/validate_app_features_config.py, scripts/audit_app_features_flags.py, app/tests/test_app_features_validator.py
-doc: .claude/knowledge/architecture_decisions.md#adr-077, #adr-078, .claude/rules/rules_app_features_flags.md (Rule 6, D-0018)
+doc: .claude/knowledge/architecture_decisions.md#adr-077, #adr-078, #adr-099 (Consequences: Rule 6c), .claude/rules/rules_app_features_flags.md (Rule 6, D-0018)
 """
 from pathlib import Path
 from typing import Optional
@@ -12,6 +12,9 @@ import yaml
 from app.modules.deployment_error import DeploymentError
 from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYMENT, USERS_ONE, allowed_backends, backends_problem, effective_users,
                                           helper_off_reason, key_problem, users_problem)
+
+# The slot of the right panel of HOME where the reason of an audit step is written (`sidebar_registry.PANEL_REGISTRY`, gate `t3_sandbox_enabled`).
+AUDIT_SLOT = "audit_stack"
 
 # All feature flags that every template must declare
 _REQUIRED_FLAGS = [
@@ -147,6 +150,36 @@ class AppFeaturesValidator:
                 reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
                 related=("comparison_mode_enabled", "t3_sandbox_enabled"),
             ))
+
+        # Rule 6c (ADR-099 "Consequences": the sandbox flag requires the `audit_stack` slot; D-0778, D-1491): the reason of an audit step is written in the right panel of HOME, in the slot
+        # `audit_stack`. With the audit on and no such slot (or the panel not shown) no audit step can be added and nothing says why: refused at start, never rewritten.
+        # Judged on the RESOLVED flag (file plus override). With interactivity off the audit is off at run time and the lines above already speak (one thing said per flag).
+        # A file with no `workspaces:` has no right panel (`Bootloader.get_sidebar_config`: the right panel is not shown by default), so it is refused too. PROVISIONAL words.
+        if features.get("t3_sandbox_enabled", False) and features.get("interactivity_enabled", False):
+            right = ((template.get("workspaces") or {}).get("home") or {}).get("right_sidebar")
+            right = right if isinstance(right, dict) else {}
+            slots = [p.get("type") for p in (right.get("panels") or []) if isinstance(p, dict)]
+            why = None
+            if AUDIT_SLOT not in slots:
+                why = f"the right panel of HOME has no {AUDIT_SLOT} slot"
+            elif not right.get("visible", True):
+                why = f"the right panel of HOME is not shown (workspaces.home.right_sidebar.visible is false), so its {AUDIT_SLOT} slot cannot be seen"
+            if why:
+                errors.append(DeploymentError(
+                    component="AppFeaturesValidator",
+                    problem=(
+                        f"t3_sandbox_enabled is true but {why}: "
+                        "the reason of an audit step is written there, so no audit step could be added"
+                    ),
+                    location=f"workspaces.home.right_sidebar in {template_path}; {_where('t3_sandbox_enabled')}",
+                    fix=(
+                        f"Add '- type: {AUDIT_SLOT}' to workspaces.home.right_sidebar.panels with visible: true "
+                        "(see config/ui/sidebars/home_standard_right.yaml), or set t3_sandbox_enabled: false."
+                    ),
+                    who="operator",
+                    reference=".claude/knowledge/architecture_decisions.md (ADR-099, Consequences) + D-0018",
+                    related=("t3_sandbox_enabled", AUDIT_SLOT),
+                ))
 
         # Rule 6b (D-1535): comparison on while interactivity is off is refused, never switched off silently. Judged on the RESOLVED flags (file plus override).
         if features.get("comparison_mode_enabled", False) and not features.get("interactivity_enabled", False):

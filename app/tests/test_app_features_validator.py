@@ -24,6 +24,8 @@ def _tmpl(overrides=None, ms_visible=True, ms_fixed=None, testing_mode=True, pat
         "flags": {**_FULL_FEATURES, **(overrides or {})},
         "data_analysis_recipe_selector": {"visible": ms_visible},
         "testing_mode": testing_mode,
+        # the right panel of HOME with its audit slot, as the shipped files have it (Rule 6c): the tests of the flags are not about the panel
+        "workspaces": {"home": {"right_sidebar": {"visible": True, "panels": [{"type": "audit_stack"}]}}},
     }
     return t, path
 
@@ -312,3 +314,72 @@ def test_no_shipped_deployment_override_makes_comparison_without_interactivity()
         for af in sorted(Path("config/app_features").glob("*.yaml")):
             problems = [e.problem for e in V.validate_file(str(af), flag_overrides=override) if "needs interactivity" in e.problem]
             assert problems == [], (f.name, af.name)
+
+
+# --- Rule 6c (ADR-099 Consequences): the audit requires the audit_stack slot in the right panel of HOME (PROVISIONAL words) ---
+
+def _without_the_slot(right_sidebar):
+    t, path = _tmpl(overrides=_AUDIT_ON)
+    if right_sidebar is None:
+        del t["workspaces"]
+    else:
+        t["workspaces"]["home"]["right_sidebar"] = right_sidebar
+    return t, path
+
+
+@pytest.mark.parametrize("right_sidebar", [
+    None,                                                        # no workspaces: the right panel is not shown by default
+    {"visible": True, "panels": []},
+    {"visible": True, "panels": [{"type": "data_analysis_recipe_info"}]},
+    {"visible": True},
+])
+def test_the_audit_without_the_audit_slot_refuses_the_start_with_one_line(right_sidebar):
+    t, path = _without_the_slot(right_sidebar)
+    errors = V.validate(t, path)
+    assert len(errors) == 1
+    e = errors[0]
+    assert "t3_sandbox_enabled" in e.problem and "audit_stack" in e.problem and "no audit step could be added" in e.problem
+    assert "audit_stack" in e.fix and "t3_sandbox_enabled: false" in e.fix
+    assert path in e.location and e.related == ("t3_sandbox_enabled", "audit_stack")
+
+
+def test_the_audit_with_the_slot_in_a_panel_that_is_not_shown_is_refused_and_says_so():
+    errors = V.validate(*_without_the_slot({"visible": False, "panels": [{"type": "audit_stack"}]}))
+    assert len(errors) == 1 and "not shown" in errors[0].problem
+
+
+def test_without_the_audit_the_slot_is_not_needed():
+    t, path = _tmpl()
+    del t["workspaces"]
+    assert V.validate(t, path) == []
+
+
+def test_with_interactivity_off_only_the_older_line_speaks():
+    """One thing said per flag: with interactivity off the audit is off at run time; the comparison line is the one that speaks (Rule 6b)."""
+    t, path = _without_the_slot(None)
+    t["flags"]["interactivity_enabled"] = False
+    assert [e.problem for e in V.validate(t, path)] == [
+        "comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity"]
+
+
+def test_an_override_that_turns_the_audit_on_names_the_override_when_the_slot_is_missing():
+    t, path = _tmpl()
+    del t["workspaces"]
+    errors = V.validate(t, path, flag_overrides={**{k: v for k, v in _AUDIT_ON.items()}})
+    assert len(errors) == 1 and "app_features_override of the deployment (t3_sandbox_enabled)" in errors[0].location
+
+
+def test_the_slot_name_is_the_one_of_the_registry_and_is_gated_by_the_audit_flag():
+    from app.modules.app_features_validator import AUDIT_SLOT
+    from app.modules.sidebar_registry import PANEL_REGISTRY
+    assert PANEL_REGISTRY[AUDIT_SLOT]["gate_flag"] == "t3_sandbox_enabled"
+
+
+def test_every_shipped_file_with_the_audit_on_has_the_slot():
+    from pathlib import Path
+    import yaml
+    seen = 0
+    for f in sorted(Path("config/app_features").glob("*.yaml")):
+        assert V.validate_file(str(f)) == [], f.name
+        seen += bool(yaml.safe_load(f.read_text().replace("!include", "")).get("flags", {}).get("t3_sandbox_enabled"))
+    assert seen >= 3, "the shipped files with the audit on were checked"
