@@ -27,10 +27,13 @@ def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monk
         assert stored and built, "the opening built and stored the tables"
 
         open_plot(page, "mlst_bar")   # by id: the group of a plot is found from the page, whatever the order of the groups
-        # every choice the plot offers (`place_path.choices`: Source, T1, the named T2 on its path and `T3`), as written by the page
+        # every choice the plot offers (`place_path.choices`): Source, T1, the named T2 and named T3 on its path; the bare `T3` only when the plot reads a table or a named T2 (a plot that reads
+        # a named T3 has that place, `T3:<id>`, as its T3: test_place_path.py)
         wait_shiny(page)   # the choices are drawn again when the open plot changes: read them when the page is idle
+        page.wait_for_function("() => [...document.querySelectorAll('#data_view input')].some(e => e.value === 'T2:samples_with_era')", timeout=30_000)      # the choices of mlst_bar (its named T2), not those of the plot open before
         offered = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
-        assert len(offered) >= 4 and {"T1", "SRC", "T3"} <= set(offered) and any(v.startswith("T2:") for v in offered), offered
+        assert len(offered) >= 4 and {"T1", "SRC"} <= set(offered) and any(v.startswith("T2:") for v in offered), offered
+        assert any(v == "T3" or v.startswith("T3:") for v in offered), offered      # the T3 of the plot is offered, as `T3` or as the named T3 it reads
         for value in offered:
             set_view(page, value)       # chosen once; the helper fails when the choice is lost or snaps back (no retries)
         # the mode row is drawn again while a mode is entered or left, which can undo a bare click under load (nightly run of 2026-11-29): `set_mode` waits until
