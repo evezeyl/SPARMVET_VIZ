@@ -10,7 +10,10 @@ accumulation on resource-constrained machines where 10+ concurrent sessions
 cause T1 materialization timeouts.
 """
 
+import atexit
 import os
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -25,12 +28,53 @@ REPO = Path(__file__).resolve().parents[2]
 GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
 
 
+_OWN_FOLDER = re.compile(r"^main-(\d+)$")
+
+
+def _state_folder_name(environ=None, pid: int | None = None) -> str:
+    """The name of this process's state folder: the xdist worker id, or `main-<pid>` without xdist.
+
+    Why the pid: two pytest runs in one checkout (a browser file and another, or two agents) both got `main`, and one run emptied the sessions of the other (the app then said "the session's
+    copy of its template is no longer in the session's folder"). The name holds the pid so that a left-over folder of a dead process can be told from the folder of a living one."""
+    environ = os.environ if environ is None else environ
+    worker = environ.get("PYTEST_XDIST_WORKER")
+    return worker if worker else f"main-{os.getpid() if pid is None else pid}"
+
+
+def _process_is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _remove_dead_state_folders(base: Path, own_pid: int | None = None) -> list[str]:
+    """Remove the `main-<pid>` folders of `base` whose process no longer lives (a run that was killed); never the folder of a living process, never one of another name."""
+    own_pid = os.getpid() if own_pid is None else own_pid
+    removed = []
+    if not base.is_dir():
+        return removed
+    for child in sorted(base.iterdir()):
+        match = _OWN_FOLDER.match(child.name)
+        if not match or not child.is_dir() or child.is_symlink():
+            continue
+        pid = int(match.group(1))
+        if pid == own_pid or _process_is_alive(pid):
+            continue
+        shutil.rmtree(child, ignore_errors=True)
+        removed.append(child.name)
+    return removed
+
+
 def _own_state_deployment() -> None:
     """Give each test process its own user data and cache folders (found in parallel runs: browser tests of different files
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
     the sessions of another).
 
-    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/`; the in-process
+    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/` (`main-<pid>` without xdist); the in-process
     bootloader of the tests and the app they start (it inherits the variable) read the same file, so a test that seeds
     sessions through `bootloader.get_location("user_data")` still seeds what its app reads. Runs at import, before any
     test module imports the bootloader. A caller that sets SPARMVET_DEPLOYMENT keeps its own; one inherited from the xdist controller (marked by
@@ -41,9 +85,13 @@ def _own_state_deployment() -> None:
     # pytest-xdist the workers inherit both from the controller, and a worker must not keep the controller's folder
     if inherited and os.environ.get(GENERATED_MARK) != inherited:
         return
-    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
-    folder = REPO / "tmpAI" / "browser_state" / worker
+    worker = _state_folder_name()
+    base = REPO / "tmpAI" / "browser_state"
+    _remove_dead_state_folders(base)
+    folder = base / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
+    if _OWN_FOLDER.match(worker):
+        atexit.register(shutil.rmtree, folder, True)      # a process of its own takes its folder with it; the app it started has ended by then
     config = yaml.safe_load((REPO / "testing" / "deployments" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
     # D2 (D-0741): with the recipe selector visible and no recipe named, HOME opens with NONE chosen. The browser tests were written for an app that opens a

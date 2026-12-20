@@ -38,13 +38,13 @@ def _own_folder() -> Path:
 
 @uses_generated_deployment
 def test_the_state_folder_is_named_after_the_worker():
-    """Under pytest-xdist the folder is the worker's id (`gw0`, ...), without xdist it is `main`.
+    """Under pytest-xdist the folder is the worker's id (`gw0`, ...), without xdist it is `main-<pid>` of the process.
 
     Also records the folder in the file named by SPARMVET_RECORD_STATE_FOLDER when set (used by the test below).
     """
     folder = _own_folder()
     assert folder.parent == REPO / "tmpAI" / "browser_state", folder
-    assert folder.name == os.environ.get("PYTEST_XDIST_WORKER", "main"), folder
+    assert folder.name == os.environ.get("PYTEST_XDIST_WORKER", f"main-{os.getpid()}"), folder
     record = os.environ.get("SPARMVET_RECORD_STATE_FOLDER")
     if record:
         with open(record, "a", encoding="utf-8") as out:
@@ -84,3 +84,54 @@ def test_a_deployment_chosen_by_the_caller_is_kept(tmp_path, monkeypatch):
     monkeypatch.delenv(conftest.GENERATED_MARK)
     conftest._own_state_deployment()
     assert os.environ["SPARMVET_DEPLOYMENT"] == str(chosen)
+
+
+def test_a_process_without_xdist_gets_a_folder_named_by_its_pid_and_two_processes_get_two_folders():
+    from app.tests import conftest
+
+    assert conftest._state_folder_name({}, pid=111) == "main-111"
+    assert conftest._state_folder_name({}, pid=222) == "main-222"
+    assert conftest._state_folder_name({"PYTEST_XDIST_WORKER": "gw3"}, pid=111) == "gw3"
+    assert conftest._state_folder_name({"PYTEST_XDIST_WORKER": ""}, pid=5) == "main-5"
+
+
+def test_two_real_processes_get_two_folders_and_a_child_app_reads_its_parents_folder(tmp_path):
+    """Two pytest processes started at once name two folders; the folder a process generated is the one its environment hands to a child (the app the test starts)."""
+    import subprocess
+    import sys
+
+    code = ("import os; from app.tests import conftest; "
+            "print(os.environ['SPARMVET_DEPLOYMENT']); "
+            "import subprocess, sys; "
+            "print(subprocess.run([sys.executable, '-c', 'import os; print(os.environ[\"SPARMVET_DEPLOYMENT\"])'], capture_output=True, text=True).stdout.strip())")
+    env = {k: v for k, v in os.environ.items() if k not in ("SPARMVET_DEPLOYMENT", GENERATED_MARK, "PYTEST_XDIST_WORKER")}
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
+    procs = [subprocess.Popen([sys.executable, "-c", code], cwd=REPO, env=env, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    outs = [p.communicate(timeout=120)[0].split() for p in procs]
+    assert all(len(o) == 2 and o[0] == o[1] for o in outs), outs               # the child gets the parent's deployment, so the same folder
+    assert outs[0][0] != outs[1][0], outs
+    assert all(f"main-{p.pid}" in o[0] for p, o in zip(procs, outs)), (outs, [p.pid for p in procs])
+    assert not any(Path(o[0]).parent.exists() for o in outs), "the folder of a process that ended is gone"
+
+
+def test_a_dead_processs_folder_is_cleaned_and_a_living_ones_is_not(tmp_path):
+    import subprocess
+    import sys
+
+    from app.tests import conftest
+
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    (tmp_path / f"main-{gone.pid}" / "user").mkdir(parents=True)
+    (tmp_path / f"main-{os.getpid()}" / "user").mkdir(parents=True)                # the test process itself: alive
+    living = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        (tmp_path / f"main-{living.pid}" / "user").mkdir(parents=True)
+        (tmp_path / "gw0").mkdir()                                                   # another name: never touched
+        (tmp_path / "blueprint_map_app").mkdir()
+        removed = conftest._remove_dead_state_folders(tmp_path, own_pid=os.getpid() + 999999)
+        assert removed == [f"main-{gone.pid}"], removed
+        assert sorted(p.name for p in tmp_path.iterdir()) == sorted(["blueprint_map_app", "gw0", f"main-{living.pid}", f"main-{os.getpid()}"])
+    finally:
+        living.kill()
+        living.wait()
