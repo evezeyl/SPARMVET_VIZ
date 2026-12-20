@@ -327,10 +327,23 @@ class PlaceTrial:
                 before = run.original_plot_lazy(node.name)
         else:
             after = run.place_lazy(node_id)
-            before = audited_run.place_lazy(node_id) if audited_run is not None else None
+            # the place the tried step MAKES (a step for one plot, D-1469, D-1612) is not a place of the audited state before it: the table before is the one of the place it reads, which the
+            # plot read until now (the same place, so the two tables are compared where the plot read them)
+            was = PlaceTrial._place_before(graph, audited_run, node_id)
+            before = audited_run.place_lazy(was) if audited_run is not None else None
             if before is None:
                 before = run.original_place_lazy(node_id)
         return before, (before if after is None else after)
+
+    @staticmethod
+    def _place_before(graph: RecipeGraph, audited_run: Optional[AuditRun], node_id: str) -> str:
+        """`node_id` when the audited state before the trial has that place, else the nearest place above it that it has (the place a step for one plot starts from)."""
+        if audited_run is None or audited_run.context is None:
+            return node_id
+        held = audited_run.context.graph
+        while not held.has_node(node_id):
+            node_id = graph.parents(node_id)[0]
+        return node_id
 
     # -- the readers of `audit_place_view.Readers`
     def trial_place(self, node: str) -> Optional[Any]:
