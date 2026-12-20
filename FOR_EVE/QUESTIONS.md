@@ -894,7 +894,12 @@ Her additions (2026-12-20): (1) a rule with no recorded purpose is marked "?why"
 ### 289. The first working TEST_LAB screen: Eve's remarks on the look (2026-12-20; `tmpAI/reports/testlab_first_screen_for_eve.md`)
 
 **289.1 Layout (her suggestion, not yet a decision).** The steps are different tools; it is good that they have an order, because the order helps to choose the order of use, and it is good that one run goes through all the steps. She suggests that the choice of the steps and of the earlier tools (a separate run of one tool) goes into the LEFT panel, which keeps the central screen cleaner, and that the right panel holds the decisions. What is still listed in the right panel (the old tools) is then chosen in the left panel. Her clarification (2026-12-20): the six steps are the steps of the tool "Prepare and check files" (checked by me: not the batch tool, which is a separate entry); the five tools of the earlier screen still exist (D-1187 keeps every function; each is replaced by a successor inside TEST_LAB and the old code is removed after the successors' tests pass), and each tool must be usable individually depending on the use case. Her layout: the LEFT panel is an accordion menu with one section per tool (Prepare and check files with its six steps, Dummy data, Anonymise, Recipe ids, later Stack batches, and the earlier tools while they exist); the centre shows only the tool opened; the RIGHT panel holds the decisions.
-Questions 1 to 5 of the coordinator's page: Your answer: ______
+Questions 1 to 5 of the coordinator's page:
+- 289.2 (look question 1) Write step while items are open: Your answer (Eve, 2026-12-20): a. The step can be opened; the button is off and the text says why.
+- 289.3 (look question 2) The three-column layout at her window size: settled by 289.1 (steps move to the left panel); she judges it on the second slice.
+- 289.4 (look question 3) The right panel lists the old tools: settled by 289.1 (they move to the left accordion; the right panel holds the decisions).
+- 289.5 (look question 4) Wording of the group sentences and of "Apply to every item of this kind": Your answer: ______
+- 289.6 (look question 5) The scratch folder of the screen lives in the system temp (a RAM disk on this machine): Your answer: ______
 
 ## Counts
 
