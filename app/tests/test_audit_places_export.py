@@ -269,3 +269,40 @@ def test_the_note_and_the_date_are_not_in_the_user_verified_record_only_in_the_c
     noted = {**node(), "place_note": "n", "verified_at": WHEN, "user_verified": True}
     baked = audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
     assert "user_verified" not in baked and "verified_at" not in baked and "verified_by" not in baked
+
+
+# ------------------------------------------------------------------ walk W3: the id of a step in the report is the id of audit_steps.yaml, in words
+def _two_nodes():
+    return [node(), node(place="T1:ResFinder", column="identity", op="gt", value=50, reason="and nothing above 50")]
+
+
+def test_every_id_of_the_audit_copy_maps_to_the_node_audit_steps_yaml_holds(world):
+    """The copy writes `audit_<8 hex>_<k>` for every step; `node_of_copy_step` gives back the node whose id audit_steps.yaml holds. The keys are EXACTLY the copy's ids."""
+    from app.modules.audit_places import node_of_copy_step
+    nodes = _two_nodes()
+    copy = audit_copy_for(world["loaded"].raw, nodes, world["plans"])
+    found = node_of_copy_step(nodes)
+    assert set(found) == {s.step_id for s in all_audit_steps(copy.recipe)} and len(found) == 2
+    assert [found[s.step_id] for s in all_audit_steps(copy.recipe)] == [n["id"] for n in nodes]      # the k-th step is the k-th node
+    assert node_of_copy_step([]) == {}
+
+
+def test_the_report_line_names_the_step_by_its_words_and_the_id_audit_steps_yaml_holds(world):
+    from app.modules import export_places as ep
+    from app.modules.audit_steps_table import step_facts
+    nodes = _two_nodes()
+    copy = audit_copy_for(world["loaded"].raw, nodes, world["plans"])
+    audit_graph = build_graph(copy.recipe)
+    place = ep.place_file_of(audit_graph, "T1:ResFinder")
+    index = ep.ExportIndex(world["graph"], [ep.WrittenFile(place, True, "ResFinder/T1_audited.tsv", rows=1, columns=1)], lambda t: t, audit_graph)
+    from app.modules.audit_places import node_of_copy_step
+    records = place_step_records(world["graph"], nodes)
+    facts = dict(zip([r["id"] for r in records], step_facts(records, [])))
+    words = {cid: f"{facts[nid]['what']} at {facts[nid]['where']} (step {nid} in audit_steps.yaml)" for cid, nid in node_of_copy_step(nodes).items()}
+    line = ep.audited_file_sentences(index, step_words=words)[0]
+    assert all(n["id"] in line for n in nodes), "the id audit_steps.yaml holds is in the line"
+    assert "Table ResFinder (tier 1)" in line and "identity" in line, "the place and the condition are in the line"
+    assert not any(s.step_id in line for s in all_audit_steps(copy.recipe)), "the audit recipe's own id is not what the reader gets"
+    # an id that has no words is written as it is and says so, never dropped
+    unknown = ep.audited_file_sentences(index)[0]
+    assert "is not in audit_steps.yaml" in unknown
