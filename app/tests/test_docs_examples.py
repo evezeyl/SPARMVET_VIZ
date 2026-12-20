@@ -414,7 +414,9 @@ def draw_failures(recipe: dict) -> list:
                 except Exception as error:   # noqa: BLE001 - whatever the factory or plotnine says is the finding
                     errors.append(" ".join(str(error).split())[:300])
             if errors:
-                failures.append(f"plot {plot_id}: {errors[0]}")
+                # the tries that lack a column or an aesthetic say nothing about the layer: tell the first error that is about the layer itself
+                about_the_layer = [e for e in errors if "needs the aesthetic" not in e and "is not a column" not in e]
+                failures.append(f"plot {plot_id}: {(about_the_layer or errors)[0]}")
     return failures
 
 
