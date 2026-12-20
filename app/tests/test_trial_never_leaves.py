@@ -321,6 +321,7 @@ def test_the_stored_folders_are_unchanged_by_a_try_and_by_its_discard(tmp_path, 
     spw.export(world, monkeypatch, nodes, manager, sid)           # everything the export needs is built and stored
     audit = PlaceAudit(world.orch, world.root / "user" / "anchors", world.root / "user" / "audit_anchors")
     trial = PlaceTrial(world.orch, audit, world.root / "user" / TRIAL_FOLDER)
+    audit.run_of("tiny", nodes, None)      # HOME builds the audited tables of the applied steps into the audit folder; the export now builds its own in a scratch folder it removes
     before = folders_hashed(world)
     assert before["tables"] and before["audit_anchors"] and before["sessions"], "the folders hold something to compare"
     result = trial.try_step("tiny", nodes, [spw.step("T1:T", reason="", value="B")])
