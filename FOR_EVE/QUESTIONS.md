@@ -878,6 +878,7 @@ Eve's idea: find a way to simplify the defensive steps for the user (the checks,
 **N6 Filter value for exact decimal columns:** Your answer (Eve, 2026-12-20): a. Yes: a recipe may write the value as text for Decimal columns only; for all other number columns a text stays refused. Her note: needing this may mean the type was chosen wrongly, and it is unlikely to happen; so keep the change small.
 **N7 Dummy data, real files that do not hold the same ids:** Your answer (Eve, 2026-12-20): a. The dummy files keep the difference between the real files (as built); gaps between files are what a recipe must be tested with. This reads D-1159 as not meaning "every file gets all ids".
 **N8 Dummy data, fewer ids and more lines in the same run:** Your answer (Eve, 2026-12-20): a. Keep the refusal, with its one line that says what to change; the app does not invent extra ids.
+**N10 One exception to 284.9.4: the automatic copy of every export into the exports folder of the app (D-1095, D-1100):** Your answer (Eve, 2026-12-20): a. If the name already exists the app never overwrites: it adds `_2` to the copy. This is the only exception to "say that the name exists and write nothing"; the rule stays for everything the user names. She asked for the use case; it is rare (the name holds the second of the export).
 
 ### 287. Request: a complete recheck of the documentation when the refactoring is finished (Eve, 2026-12-20; not a question)
 
