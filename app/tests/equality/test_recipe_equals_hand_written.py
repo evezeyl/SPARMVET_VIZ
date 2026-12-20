@@ -51,3 +51,17 @@ def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     assert joined.filter(pl.col("status") == "Detected", pl.col("predicted_phenotype").is_null()).height > 0
     # a sample with no country in the metadata is a group of its own in the figures
     assert "no country" in scenarios.hand_plot_table("dirty", "multi_resistance_by_country")["country"].to_list()
+
+
+@pytest.mark.parametrize("scenario", scenarios.SCENARIOS_WITH_PLACES)
+def test_every_named_place_of_the_covered_tables_has_a_comparison(scenario):
+    """The named places that the recipe of each scenario writes in the covered tables are exactly the places compared with a hand-written one: a new place without a comparison fails here."""
+    from utils.recipe_graph import build_graph
+    from utils.recipe_loader import load_recipe
+    recipes_dir, recipe_id, _, _ = scenarios.SCENARIOS[scenario]
+    raw, _ = load_recipe(str(recipes_dir / f"{recipe_id}.yaml"))
+    graph = build_graph(raw)
+    written = {graph.node(n).name for n in graph.nodes() if graph.node(n).kind in ("T2", "T3") and graph.node(n).table in scenarios.ALL_TABLES}
+    compared = set(scenarios.PLACES) | {pid for pid in scenarios.PLOTS}
+    assert written <= compared, f"named places with no comparison with a hand-written one: {sorted(written - compared)}"
+    assert set(scenarios.PLACES) == written, f"places compared but not written in the recipe: {sorted(set(scenarios.PLACES) - written)}"

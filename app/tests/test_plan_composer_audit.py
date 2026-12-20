@@ -34,10 +34,30 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 
 
+def with_unread_columns(world: FromWorld) -> None:
+    """Two columns that no later step and no plot reads, so that a drop of them is allowed at every place (D-0782 b, D-0927: a drop of a column a later step or a plot reads is
+    refused): `extra` in T (it flows through J, j2 and j3) and `note` in M. The world is the one of `from_s5_world.py`, written again with these two columns."""
+    lines = world.data_file.read_text().splitlines()
+    world.data_file.write_text("\n".join(f"{line}\t{'extra' if i == 0 else 'e' + str(i)}" for i, line in enumerate(lines)) + "\n")
+    m_file = world.data_dir / "M.tsv"
+    lines = m_file.read_text().splitlines()
+    m_file.write_text("\n".join(f"{line}\t{'note' if i == 0 else 'n' + str(i)}" for i, line in enumerate(lines)) + "\n")
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    text = text.replace("      score: {original_name: score, type: Int64, ui_label: Score}\n",
+                        "      score: {original_name: score, type: Int64, ui_label: Score}\n      extra: {original_name: extra, type: String, ui_label: Extra}\n", 1)
+    text = text.replace("      site: {original_name: site, type: String, ui_label: Site}\n",
+                        "      site: {original_name: site, type: String, ui_label: Site}\n      note: {original_name: note, type: String, ui_label: Note}\n", 1)
+    assert "extra:" in text and "note:" in text
+    recipe.write_text(text)
+    clear_data_analysis_recipe_cache()
+
+
 @pytest.fixture()
 def world(tmp_path):
     clear_data_analysis_recipe_cache()
     w = FromWorld(tmp_path / "world")
+    with_unread_columns(w)
     yield w
     clear_data_analysis_recipe_cache()
 
@@ -68,15 +88,15 @@ def same_book(a, b, graph) -> bool:
 def test_the_plan_of_an_audit_copy_follows_its_audit_steps_and_the_originals_does_not_move(world, original):
     base = compose(world.orch, "tiny", original)
     audit = start_audit(original.raw, "1a2b3c4d")
-    add_step(audit, "T1:T", drop("group"), "not needed", plans=base.book)
+    add_step(audit, "T1:T", drop("extra"), "not needed", plans=base.book)
     graph = build_graph(audit.recipe)
     audited = compose_plan_book(world.orch, "tiny", loaded_from_resolved(original, audit.recipe, base.book), graph)
     n = len(graph.node("T1:T").steps)
     assert n == len(base.graph.node("T1:T").steps) + 1
-    assert base.book.get("T1:T", n - 1).has("group") and not audited.get("T1:T", n).has("group") and audited.get("T1:T", n - 1) == base.book.get("T1:T", n - 1)
-    assert not end_of(audited, graph, "T1:J").has("group"), "the join that reads T has no `group` any more"
-    assert not end_of(audited, graph, "P:p_steps").has("group") and end_of(audited, graph, "T1:M") == end_of(base.book, base.graph, "T1:M"), "below it moves, beside it does not"
-    assert end_of(base.book, base.graph, "T1:J").has("group"), "the original's plan did not move"
+    assert base.book.get("T1:T", n - 1).has("extra") and not audited.get("T1:T", n).has("extra") and audited.get("T1:T", n - 1) == base.book.get("T1:T", n - 1)
+    assert not end_of(audited, graph, "T1:J").has("extra"), "the join that reads T has no `extra` any more"
+    assert not end_of(audited, graph, "P:p_steps").has("extra") and end_of(audited, graph, "T1:M") == end_of(base.book, base.graph, "T1:M"), "below it moves, beside it does not"
+    assert end_of(base.book, base.graph, "T1:J").has("extra"), "the original's plan did not move"
     again = compose(world.orch, "tiny", original)
     assert same_book(again.book, base.book, base.graph)
 
@@ -105,10 +125,10 @@ def test_a_candidate_plan_is_the_plan_of_the_recipe_with_one_more_step_and_chang
     base = compose(world.orch, "tiny", original)
     audit = start_audit(original.raw, "1a2b3c4d")
     before = copy.deepcopy((audit.recipe, audit.created))
-    cand = compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:M", drop("site"), base.book)
+    cand = compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:M", drop("note"), base.book)
     assert (audit.recipe, audit.created) == before, "the audit copy given is not changed"
     n = len(base.graph.node("T1:M").steps)
-    assert cand.get("T1:M", n + 1).names == tuple(x for x in base.book.get("T1:M", n).names if x != "site")
+    assert cand.get("T1:M", n + 1).names == tuple(x for x in base.book.get("T1:M", n).names if x != "note")
     assert end_of(cand, base.graph, "T1:T") == end_of(base.book, base.graph, "T1:T"), "a table beside is the same"
 
 
@@ -140,7 +160,7 @@ def candidate_graph(audit, place, step, plans):
     return build_graph(trial.recipe)
 
 
-@pytest.mark.parametrize("place, column", [("T1:T", "group"), ("T1:M", "site"), ("T1:J", "group"), ("T2:j2", "site"), ("T3:j3", "group")])
+@pytest.mark.parametrize("place, column", [("T1:T", "extra"), ("T1:M", "note"), ("T1:J", "extra"), ("T2:j2", "note"), ("T3:j3", "extra")])
 def test_a_candidate_that_reuses_the_composition_gives_the_book_of_a_full_recomposition(world, original, place, column):
     base = compose(world.orch, "tiny", original)
     audit = start_audit(original.raw, "1a2b3c4d")
@@ -159,9 +179,9 @@ def test_the_reuse_reads_only_the_sources_the_place_needs(world, original):
         with mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
             compose_candidate_plan_book(world.orch, "tiny", original, audit, place, drop(column), base.book, **kwargs)
         return sorted(call.args[0] for call in read.call_args_list)
-    assert reads("T2:j2", "site", base=base) == [], "a named T2: no source is read again"
-    assert reads("T1:M", "site", base=base) == ["M"], "a tier 1 of a source: that source only"
-    assert reads("T1:M", "site") == ["M", "T"], "without the base everything is read again"
+    assert reads("T2:j2", "note", base=base) == [], "a named T2: no source is read again"
+    assert reads("T1:M", "note", base=base) == ["M"], "a tier 1 of a source: that source only"
+    assert reads("T1:M", "note") == ["M", "T"], "without the base everything is read again"
 
 
 # ---- the plan for the gate -------------------------------------------------------------------------------------------------------------------------------------------

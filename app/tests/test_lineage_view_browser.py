@@ -317,6 +317,11 @@ def test_a_choice_in_the_list_is_a_choice_in_the_map_and_the_reverse_and_is_in_v
         assert _inside(dot, map_box), "the chosen dot is in view in the map"
         _line(page, target).click()                                 # a second click chooses nothing
     # the reverse: a click on a dot chooses its line, and the line is in view in the list
+    # The map was dragged and then panned to the last choice, so the dot of MLST may lie outside the map (measured in a full run of this file: 23 px left of the map's edge; it is not a place a person
+    # can click). A person takes the map back with the button "Reset view" and then clicks; so does the test, and it checks that the dot is in the map first.
+    page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
+    _wait_shiny(page)
+    assert _inside(_dot(page, "T1:MLST"), map_box), "after Reset view the dot of MLST is in the map: a place a person can click"
     _dot(page, "T1:MLST").click()
     expect(_line(page, "T1:MLST")).to_have_class(__import__("re").compile(r"chosen"))
     assert _inside(_line(page, "T1:MLST"), page.locator("#lineage_root .spv-lin-list")), "the chosen line is in view in the list"

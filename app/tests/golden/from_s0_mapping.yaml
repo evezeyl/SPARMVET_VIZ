@@ -380,6 +380,11 @@ recipes:
         table: ResFinder
         origin: tier2 of the table today
         from: ResFinder
+      resfinder_hits_status_filled:
+        kind: named_t3
+        table: ResFinder
+        origin: the table body of ResFinder carries it into the staged copy; no plot of the copy reads it (the plot amr_heatmap is not staged)
+        from: ResFinder_prepared
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
@@ -431,6 +436,11 @@ recipes:
         table: ResFinder
         origin: tier2 of the table today
         from: ResFinder
+      resfinder_hits_status_filled:
+        kind: named_t3
+        table: ResFinder
+        origin: the table body of ResFinder carries it into the staged copy; no plot of the copy reads it (the plot amr_heatmap is not staged)
+        from: ResFinder_prepared
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
@@ -482,6 +492,11 @@ recipes:
         table: ResFinder
         origin: tier2 of the table today
         from: ResFinder
+      resfinder_hits_status_filled:
+        kind: named_t3
+        table: ResFinder
+        origin: the table body of ResFinder carries it into the staged copy; no plot of the copy reads it (the plot amr_heatmap is not staged)
+        from: ResFinder_prepared
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata

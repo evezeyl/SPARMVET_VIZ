@@ -18,7 +18,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.browser_view import set_mode, set_view, stage_condition, try_staged
+from app.tests.browser_view import set_mode, set_view, stage_condition, try_staged, show_the_plots_table
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel, _wait_shiny
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -34,6 +34,7 @@ def _a_tried_step_with_a_typed_reason(page: Page, url: str, reason: str) -> None
     _navigate_to_mlst_plot(page)
     set_mode(page, "audit")
     set_view(page, "T3")
+    show_the_plots_table(page)               # a figure is shown: the table the plot reads is the place a step is written at (D-1456)
     stage_condition(page, "year", "gt", 2000)
     try_staged(page)
     expect(page.locator("button[id^='place_add_']")).to_be_disabled(timeout=10_000)         # no reason yet
@@ -57,6 +58,7 @@ def test_the_controls_of_a_step_are_in_audit_mode_only(page: Page, shiny_app: Sh
     # Audit: the one button Try is in the step bar, off while nothing is staged (and it says why); the old controls are not there either
     set_mode(page, "audit")
     set_view(page, "T3")
+    show_the_plots_table(page)               # a figure is shown: the table the plot reads is the place a step is written at (D-1456)
     for gone in ("#btn_apply", ".audit-pending-badge", "#filter_send_to_audit"):
         expect(page.locator(gone)).to_have_count(0)
     expect(page.locator("#step_try")).to_be_disabled()                          # nothing staged yet
@@ -82,6 +84,7 @@ def test_a_reason_typed_and_not_added_is_kept_when_the_user_goes_to_exploration_
     expect(page.locator("input[id^='trial_reason_']")).to_have_count(0, timeout=10_000)
     set_mode(page, "audit")
     set_view(page, "T3")
+    show_the_plots_table(page)               # a figure is shown: the table the plot reads is the place a step is written at (D-1456)
     stage_condition(page, "year", "gt", 2000)                                  # a change of mode clears the staged condition (D-0361): it is built again
     try_staged(page)
     expect(page.locator("input[id^='trial_reason_']")).to_have_value("poor quality, notebook 12", timeout=10_000)

@@ -19,15 +19,19 @@ def demo():
 
 
 def test_demo_the_aggregate_has_its_group_columns(demo):
-    assert key_candidates_for(demo, "QA_aggregated_no_key") == [("country", "year_label")]
+    # the aggregate is the named T2 `country_year_counts`; the table that holds it has no aggregation in its tier 1 (D-1463: a table id reads its tier 1 only)
+    assert key_candidates_for(demo, "country_year_counts") == [("country", "year_label")]
+    assert key_candidates_for(demo, "QA_aggregated_no_key") == [("sample_id",)]
 
 
 def test_demo_the_value_over_all_samples_has_the_entity_key(demo):
     assert key_candidates_for(demo, "QA_population_zscore") == [("sample_id",)]
+    assert key_candidates_for(demo, "n50_with_zscore") == [("sample_id",)]
 
 
 def test_demo_the_per_sample_table_offers_the_group_columns_then_the_entity_key(demo):
-    assert key_candidates_for(demo, "QA_AMR_per_sample") == [("sample_id", "country"), ("sample_id",)]
+    assert key_candidates_for(demo, "amr_genes_per_sample") == [("sample_id", "country"), ("sample_id",)]
+    assert key_candidates_for(demo, "QA_AMR_per_sample") == [("sample_id",)]      # its tier 1 alone has no aggregation
 
 
 def test_demo_a_long_table_with_an_unreadable_step_offers_nothing(demo):

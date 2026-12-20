@@ -380,6 +380,11 @@
    "rgba_sha256": "1587a212efa0f1bd8e28b21b230379c0c42ce0cb9fa438458cd37353bba3635f",
    "width": 960
   },
+  "plotnine_geom_jitter": {
+   "height": 600,
+   "rgba_sha256": "f21e15a5a754797d0afc45c563316caebe45cb7b23b511a4ba8e93907ba33b6d",
+   "width": 960
+  },
   "plotnine_geom_label": {
    "height": 600,
    "rgba_sha256": "0865780c1e6efa5936e3b538cb74d7abb2ad20f14b29ba1bc3056c0ccbd645cc",
@@ -458,6 +463,11 @@
   "plotnine_geom_segment": {
    "height": 600,
    "rgba_sha256": "0acb574f6b903bae6095c33ba5c090df2a4d1d470dead35b78971aa312530f38",
+   "width": 960
+  },
+  "plotnine_geom_sina": {
+   "height": 600,
+   "rgba_sha256": "0b96e8f31e32adf5ef1076086952c9e092f6566845466f7dff1812eca910e779",
    "width": 960
   },
   "plotnine_geom_smooth": {
@@ -1071,6 +1081,11 @@
   "plotnine_stat_quantile": {
    "height": 600,
    "rgba_sha256": "a5c9b7f4773391d026a95b460a971431aa432b5f7ce7c88e93df8b4c798e507a",
+   "width": 960
+  },
+  "plotnine_stat_sina": {
+   "height": 600,
+   "rgba_sha256": "0b96e8f31e32adf5ef1076086952c9e092f6566845466f7dff1812eca910e779",
    "width": 960
   },
   "plotnine_stat_smooth": {

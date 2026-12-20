@@ -11,13 +11,13 @@ import contextlib
 import copy
 import io
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
 from utils.config_loader import ConfigManager
-from utils.recipe_tiers import step_list, tier2_steps, tier3_steps
 
 ROOT = Path(__file__).resolve().parents[2]
 MAPPING = ROOT / "app" / "tests" / "golden" / "from_s0_mapping.yaml"
@@ -59,23 +59,21 @@ def _raw(path: str) -> dict:
         return ConfigManager(str(ROOT / path)).raw_config
 
 
-def _plots(raw: dict) -> list[tuple[str, str]]:
-    found = []
-    for group in (raw.get("analysis_groups") or {}).values():
-        for plot_id, entry in (group.get("plots") or {}).items():
-            found.append((plot_id, entry.get("target_dataset")))
-    return found
+def _graph(path: str):
+    """The recipe graph of a migrated recipe: the nodes T1:<table>, T2:<id>, T3:<id> and P:<plot> (the `from:` format, D-1424 to D-1426)."""
+    from utils.recipe_graph import build_graph
+    from utils.recipe_loader import load_recipe
+    raw, _ = load_recipe(str(ROOT / path))
+    assert raw, f"{path} loads as no recipe"
+    return build_graph(raw)
 
 
-def _collections(raw: dict) -> set:
-    """Every table of the recipe: data tables, look-up tables, the metadata, the joins, and what a plot targets."""
-    found = set((raw.get("joins") or {}).keys())
-    found |= set((raw.get("data_schemas") or {}).keys())
-    found |= set((raw.get("additional_datasets_schemas") or {}).keys())
-    if raw.get("metadata_schema"):
-        found.add("metadata_schema")
-    found |= {t for _, t in _plots(raw)}
-    return found
+def _merged(mapping: dict, key: str, table: str) -> str:
+    """The table after the join merges the study names (cgmlst_hamming: typing_qc and pairs became pairs_with_information, D-1462, D-1464)."""
+    for merge in mapping.get("join_merges") or []:
+        if merge["recipe"] == key and table in merge["joins"]:
+            return merge["into"]
+    return table
 
 
 def _tracked_recipes() -> dict[str, str]:
@@ -94,7 +92,11 @@ def _tracked_recipes() -> dict[str, str]:
 
 
 def problems(mapping: dict) -> list[str]:
-    """Every way in which the mapping disagrees with the recipes as they are today (empty list: it agrees)."""
+    """Every way in which the migrated recipes disagree with the mapping of the study (empty list: they agree).
+
+    The mapping was written before the migration (old plot id -> where its steps go, what the plot reads). The place names in it were placeholders and the real
+    names came with the migration, so the names are not compared: what is compared is the structure the mapping decided: which plots exist, what KIND of place each
+    plot reads (a table, a named T2, a named T3), on which table, and how many named T2 and named T3 each recipe has per table."""
     out: list[str] = []
     recipes = _tracked_recipes()
     entries = mapping["recipes"]
@@ -103,83 +105,50 @@ def problems(mapping: dict) -> list[str]:
     for key, path in recipes.items():
         if key not in entries:
             continue
-        raw = _raw(path)
+        graph = _graph(path)
         entry = entries[key]
         places, plots = entry["places"], entry["plots"]
-        today = dict(_plots(raw))
-        if set(plots) != set(today):
-            out.append(f"{key}: plots differ: mapping {sorted(plots)} recipe {sorted(today)}")
-        names = {c.casefold() for c in _collections(raw)}
-        for place_id, place in places.items():
-            if place["kind"] not in ("named_t2", "named_t3"):
-                out.append(f"{key}: place {place_id} has kind {place['kind']}")
-            if place_id.casefold() in names:
-                out.append(f"{key}: place {place_id} clashes with a table or join id (one name space, D-1463)")
-            if place["table"] not in _collections(raw):
-                out.append(f"{key}: place {place_id} is on {place['table']}, which is no table of the recipe")
-            if place["kind"] == "named_t3":
-                parent = places.get(place["from"])
-                if not parent or parent["kind"] != "named_t2" or parent["table"] != place["table"]:
-                    out.append(f"{key}: named T3 {place_id} must read a named T2 of its own table (D-1470), it reads {place['from']!r}")
-            elif place["from"] != place["table"]:
-                out.append(f"{key}: named T2 {place_id} must write from: {place['table']} (the T1 of its table, Eve answer 264), it has {place['from']!r}")
-        # every table that has tier-2 steps today has exactly one named T2 for them (study 11.1)
-        for table in sorted(_collections(raw)):
-            if tier2_steps(raw, table):
-                named = [p for p, v in places.items() if v["table"] == table and v["kind"] == "named_t2" and v["origin"] == "tier2 of the table today"]
-                if len(named) != 1:
-                    out.append(f"{key}: table {table} has tier-2 steps today and {len(named)} named T2 for them")
-        multi_here = [p for p in MULTI if p in today]
-        for plot_id, target in today.items():
-            if plot_id not in plots:
+        if set(plots) != set(graph.plots()):
+            out.append(f"{key}: plots differ: mapping {sorted(plots)} recipe {sorted(graph.plots())}")
+        wanted = sorted((v["kind"], _merged(mapping, key, v["table"])) for v in places.values())
+        have = sorted(({"T2": "named_t2", "T3": "named_t3"}[graph.node(n).kind], graph.node(n).table) for n in graph.nodes() if graph.node(n).kind in ("T2", "T3"))
+        if wanted != have:
+            out.append(f"{key}: named places differ: mapping {wanted}, recipe {have}")
+        for plot_id, row in plots.items():
+            if plot_id not in graph.plots():
                 continue
-            row = plots[plot_id]
-            if row["table"] != target:
-                out.append(f"{key}: {plot_id} reads {target} today, the mapping says {row['table']}")
             if row["kind"] not in KINDS:
                 out.append(f"{key}: {plot_id} has kind {row['kind']}")
                 continue
-            own = bool(tier3_steps(raw, plot_id))
-            has_t2 = bool(tier2_steps(raw, target))
-            expected_read = "T3 own" if own else ("T2" if has_t2 else "T1")
-            if row["reads_today"] != expected_read:
-                out.append(f"{key}: {plot_id} reads {expected_read} today, the mapping says {row['reads_today']}")
-            moved = row.get("moved_by") == "D-1469"
-            if not own:
-                expected_kind = "none"
-            elif moved:
-                expected_kind = "named_t3"          # D-1469: a table with only a T1, the shared step first
+            read = graph.plot_from(plot_id)
+            kind = read.split(":")[0]
+            table = _merged(mapping, key, row["table"])
+            if row["kind"] == "named_t3":
+                if kind != "T3":
+                    out.append(f"{key}: {plot_id} must read a named T3 (rule 5.1), it reads {read}")
+                else:
+                    parent = graph.parents(read)[0]
+                    if row.get("moved_by") == "D-1469" and not parent.startswith("T2:"):
+                        out.append(f"{key}: {plot_id} must read a named T3 on a named T2 (D-1469), its T3 reads {parent}")
+            elif row["kind"] == "named_t2":
+                if kind != "T2":
+                    out.append(f"{key}: {plot_id} must read a named T2 (rule 5.1), it reads {read}")
             else:
-                expected_kind = "named_t3" if has_t2 else "named_t2"          # rule 5.1 (D-1450)
-            if row["kind"] != expected_kind:
-                out.append(f"{key}: {plot_id} must be {expected_kind} by rule 5.1, the mapping says {row['kind']}")
-            if moved != (own and plot_id in multi_here and len(multi_here) == 2):
-                out.append(f"{key}: {plot_id}: the move of D-1469 is {'set' if moved else 'missing'} against the recipe")
-            if row["kind"] == "none":
-                if row["place"] is not None:
-                    out.append(f"{key}: {plot_id} has no steps and names a place")
-                table_t2 = [p for p, v in places.items() if v["table"] == target and v["origin"] == "tier2 of the table today"]
-                want = table_t2[0] if has_t2 and table_t2 else target
-                if row["from"] != want:
-                    out.append(f"{key}: {plot_id} must read {want}, the mapping says {row['from']}")
-            else:
-                place = places.get(row["place"])
-                if not place or place["kind"] != row["kind"] or row["from"] != row["place"]:
-                    out.append(f"{key}: {plot_id}: place {row['place']!r} is missing or of another kind")
-                elif place["from"] != row["place_from"]:
-                    out.append(f"{key}: {plot_id}: place_from {row['place_from']!r} differs from the place's from {place['from']!r}")
-        # the move of D-1469: both plots, the same step 2 today, one shared named T2 first
+                want = "T1" if row["from"] == row["table"] else "T2"          # no own steps: the table, or the table's named T2
+                if kind != want:
+                    out.append(f"{key}: {plot_id} has no steps and must read a {want} place, it reads {read}")
+            if graph.node(read).table != table:
+                out.append(f"{key}: {plot_id} reads {read}, which is on {graph.node(read).table}, the mapping says {table}")
+        # the move of D-1469: both multi-resistance plots read a named T3, written on the one shared named T2 of their table
+        multi_here = [p for p in MULTI if p in graph.plots()]
         if len(multi_here) == 2:
-            a, b = (step_list(_plot_entry(raw, p), "tier3") for p in MULTI)
-            if a[1] != b[1] or a[1].get("action") != "polars_unique":
-                out.append(f"{key}: step 2 of the two multi-resistance plots is not the same polars_unique")
-            shared = places.get(SHARED)
-            if not shared or shared["kind"] != "named_t2" or shared["table"] != "ResFinder_with_metadata":
-                out.append(f"{key}: the shared named T2 {SHARED} is missing (D-1469)")
-            for p in MULTI:
-                row = plots.get(p, {})
-                if row.get("kind") != "named_t3" or row.get("place_from") != SHARED or row.get("moved_by") != "D-1469":
-                    out.append(f"{key}: {p} must be a named T3 on {SHARED} (D-1469)")
+            parents = {graph.parents(graph.plot_from(p))[0] for p in multi_here}
+            if len(parents) != 1 or not next(iter(parents)).startswith("T2:"):
+                out.append(f"{key}: the two multi-resistance plots must read named T3 on ONE shared named T2 (D-1469), they read {sorted(parents)}")
+            else:
+                shared = graph.node(next(iter(parents)))
+                if shared.table != "ResFinder_with_metadata" or shared.steps[0].get("action") != "polars_unique":
+                    out.append(f"{key}: the shared named T2 must be the polars_unique step of ResFinder_with_metadata (D-1469)")
     return out
 
 
@@ -210,7 +179,8 @@ def test_every_plot_is_present_once(mapping):
 
 
 def test_the_counts_of_the_places(mapping):
-    """The recount of study 11.1: shipped recipes 13 named T2 and 7 named T3; equality copies 9 and 6 (3 per copy: ResFinder's table tier 2, plus the 2 from the plots)."""
+    """The recount of study 11.1: shipped recipes 13 named T2 and 7 named T3; equality copies 9 and 9 (per copy: 3 named T2, ResFinder's and the 2 from the plots, and 3 named T3: the 2 on the shared one and the
+    ResFinder one that the table body of the staged copy carries without a plot reading it, D-1424)."""
     def count(folder_prefix):
         t2 = t3 = 0
         for key, entry in mapping["recipes"].items():
@@ -220,7 +190,7 @@ def test_the_counts_of_the_places(mapping):
         return t2, t3
     shipped = [count("testing/recipes"), count("testing/recipes/retest")]
     assert (sum(c[0] for c in shipped), sum(c[1] for c in shipped)) == (13, 7)
-    assert count("app/tests/equality/recipes") == (9, 6)
+    assert count("app/tests/equality/recipes") == (9, 9)
     assert count("app/tests/fixtures") == (0, 0) and count(GALLERY) == (0, 0)
 
 
@@ -250,22 +220,16 @@ def _mutated(mapping, change):
     return problems(other)
 
 
-def test_a_missing_table_tier_two_place_in_a_copy_is_seen(mapping):
+def test_a_missing_named_place_in_a_copy_is_seen(mapping):
     def change(m):
         del m["recipes"]["app/tests/equality/recipes::1_test_data_ST22_dummy_dirty"]["places"]["ResFinder_prepared"]
-    assert any("ResFinder has tier-2 steps today" in line for line in _mutated(mapping, change))
-
-
-def test_a_named_t2_without_its_table_as_from_is_seen(mapping):
-    def change(m):
-        m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["places"]["ResFinder_prepared"]["from"] = None
-    assert any("ResFinder_prepared" in line and "from:" in line for line in _mutated(mapping, change))
+    assert any("named places differ" in line for line in _mutated(mapping, change))
 
 
 def test_a_wrong_kind_is_seen(mapping):
     def change(m):
         m["recipes"]["testing/recipes::cgmlst_hamming"]["plots"]["pct_typed"]["kind"] = "named_t2"
-    assert any("pct_typed" in line and "rule 5.1" in line for line in _mutated(mapping, change))
+    assert any("pct_typed" in line and "named T2" in line for line in _mutated(mapping, change))
 
 
 def test_a_missing_plot_is_seen(mapping):
@@ -274,18 +238,33 @@ def test_a_missing_plot_is_seen(mapping):
     assert any("plots differ" in line for line in _mutated(mapping, change))
 
 
-def test_a_missing_move_of_d_1469_is_seen(mapping):
+def test_a_plot_on_the_wrong_table_is_seen(mapping):
+    def change(m):
+        m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["plots"]["miaou"]["table"] = "ResFinder"
+    assert any("miaou" in line for line in _mutated(mapping, change))
+
+
+def test_a_plot_that_reads_a_table_in_the_mapping_but_a_place_in_the_recipe_is_seen(mapping):
     def change(m):
         row = m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["plots"]["multi_resistance_by_source"]
-        row["kind"], row["place_from"] = "named_t2", None
-        row.pop("moved_by")
+        row["kind"], row["from"] = "none", row["table"]
     assert any("multi_resistance_by_source" in line for line in _mutated(mapping, change))
 
 
-def test_a_plot_that_reads_the_wrong_place_is_seen(mapping):
-    def change(m):
-        m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["plots"]["miaou"]["from"] = "ResFinder"
-    assert any("miaou" in line for line in _mutated(mapping, change))
+def test_a_recipe_whose_plots_do_not_share_the_named_t2_is_seen(tmp_path, monkeypatch, mapping):
+    """The move of D-1469 is checked on the recipe: break the shared named T2 of a copy and the check says so."""
+    import shutil
+    key = "app/tests/equality/recipes::1_test_data_ST22_dummy_emptied"
+    source = ROOT / "app/tests/equality/recipes/1_test_data_ST22_dummy_emptied.yaml"
+    text = source.read_text(encoding="utf-8")
+    assert "one_row_per_sample" in text
+    copy_path = tmp_path / source.name
+    shutil.copy(source, copy_path)
+    copy_path.write_text(text.replace("action: polars_unique", "action: polars_head"), encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "_tracked_recipes", lambda: {key: str(copy_path)})
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", Path("/"))
+    only = {"recipes": {key: mapping["recipes"][key]}, "join_merges": []}
+    assert any("shared named T2" in line for line in problems(only))
 
 
 def test_a_repeated_plot_key_does_not_load(tmp_path):

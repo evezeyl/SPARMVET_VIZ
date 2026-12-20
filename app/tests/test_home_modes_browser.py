@@ -53,7 +53,7 @@ def test_the_strip_starts_in_exploration_on_t3_with_no_compare(page: Page, shiny
     _ready(page, shiny_app.url)
     expect(page.locator("#home_mode input[value=exploration]")).to_be_checked()
     expect(page.locator("#data_view input[value=T3]")).to_be_checked()
-    assert [e for e in page.locator("#data_view input").evaluate_all("els => els.map(e => e.value)")] == ["SRC", "T1", "T2", "T3"]
+    assert [e for e in page.locator("#data_view input").evaluate_all("els => els.map(e => e.value)")] == ["SRC", "T1", "T3"], "the choices are the places on the path of this plot (place_path.choices): this plot reads the tier 1 of its table, so there is no named T2 and `T3` is the entry that equals T1"
     assert page.locator("#audit_compare").count() == 0, "Compare lives in Audit mode only"
     assert page.locator("#plot_view, #tier_toggle").count() == 0, "the two old choices are gone"
     body = page.locator("body").inner_text()
@@ -100,7 +100,7 @@ def test_a_filter_is_cleared_with_a_notice_when_the_viewed_table_changes(page: P
 def test_no_notice_when_there_is_no_filter_to_clear(page: Page, shiny_app: ShinyAppProc):
     _ready(page, shiny_app.url)
     _close_notices(page)
-    for view in ("T1", "T2", "SRC", "T3"):
+    for view in ("T1", "SRC", "T3"):          # every choice this plot offers (no named T2 on its path)
         set_view(page, view)
     set_mode(page, "audit")
     set_mode(page, "exploration")

@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 
 from app.modules.t3_audit_engine import column_is_in_frame, filters_cleared_notice
-from app.tests.browser_view import preview_rows, set_mode, set_view
+from app.tests.browser_view import preview_rows, set_mode, set_view, show_the_plots_table
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
@@ -247,6 +247,7 @@ class TestRecipeSwitchClearsFilters:
         _open_plot(page, A)
         set_mode(page, "audit")                  # an audit step is made in Audit mode, on T3
         set_view(page, "T3")
+        show_the_plots_table(page)               # the figure of the open plot is shown: the table it reads is the place for the step (D-1456)
         _choose_column_firmly(page, "year")
         _choose_operator(page, "lt")
         page.locator("#fb_value").fill("2050")
