@@ -35,7 +35,7 @@ REGISTRATION_MARKERS = [
 ]
 
 SEARCH_ROOTS = ["libs", "app"]
-EXCLUDE_DIRS = {"__pycache__", ".venv", "tests", "tmp", "tmpAI", "assets"}
+EXCLUDE_DIRS = {"__pycache__", ".venv", "tests", "tmp", "tmpAI", "assets", "build"}
 
 
 def find_project_root(start: Path) -> Path:

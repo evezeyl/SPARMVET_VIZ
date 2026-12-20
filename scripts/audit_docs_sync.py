@@ -179,6 +179,8 @@ def check_violet_law(project_root: Path) -> list[dict]:
         root = project_root / search_root
         if root.exists():
             for py_file in root.rglob("*.py"):
+                if "build" in py_file.relative_to(root).parts:      # the copy a package build leaves (git-ignored)
+                    continue
                 known_py_names.add(py_file.name)
 
     seen = set()

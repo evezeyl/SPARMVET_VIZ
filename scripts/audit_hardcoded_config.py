@@ -42,7 +42,7 @@ from pathlib import Path
 # Directories to scan (relative to project root)
 SCAN_DIRS = ["app", "libs"]
 # Subdirectories to skip (matched against any path component)
-SKIP_DIRS = {"tests", "tmpAI", "tmp", "__pycache__", ".venv", "archives"}
+SKIP_DIRS = {"tests", "tmpAI", "tmp", "__pycache__", ".venv", "archives", "build"}
 # Files to skip entirely
 SKIP_FILES = {
     "bootloader.py",       # owns deployment/app features/env-var reads — intentional
