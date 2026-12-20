@@ -15611,7 +15611,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT (ES-2): one Export button, no tick boxes (D-1315 replaces D-0298). Every bundle holds the results (plots, tables, report, audit steps list, logs, README, run record) and the whole session part (session/<session id>/). It can be imported again. Old box texts: 'Mode 1: Publication'."
+							"documentation": "BUILT (ES-2): one Export button, no tick boxes (D-1315). Every bundle holds the results (plots, tables, report, audit steps list, logs, README, run record) and the whole session part (session/<session id>/). It can be imported again. Old box texts: 'Mode 1: Publication'."
 						},
 						{
 							"_type": "FCDocument",
@@ -15830,7 +15830,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "Original recipe copy, in the session part",
-							"documentation": "BUILT (ES-2; D-0324, D-1267 as replaced by D-1292): the original recipe is always in the bundle, once, as the session's copy, with no audit step in it. The README says so in the paragraph 'The session (session/<session id>/)'."
+							"documentation": "BUILT (ES-2; D-1267 as replaced by D-1292, D-1315): the original recipe is always in the bundle, once, as the session's copy, with no audit step in it. The README says so in the paragraph 'The session (session/<session id>/)'."
 						},
 						{
 							"_type": "FCDocument",
@@ -20031,7 +20031,7 @@
 								"$ref": "AAAAAAGhyqKxRUVTBvw="
 							},
 							"name": "right panel: steps of the item, per tier",
-							"documentation": "Original box text:\nstep list of the Pipeline Audit panel: the steps the open plot is built from, with the reason and a bin to remove any step (no remove-last, no remove-all, D-0314)"
+							"documentation": "Original box text:\nstep list of the Pipeline Audit panel: the steps the open plot is built from, with the reason and a bin to remove any step (no remove-last, no remove-all, D-0780, D-0782)"
 						},
 						{
 							"_type": "FCProcess",
@@ -22963,7 +22963,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "Reason once, Confirm and add per place",
-							"documentation": "The reason is typed once for the decision, then Confirm and add at each place; the tried result is reused, no second calculation (D-0656). A place at which the step cannot be written is named and cannot be confirmed (D-0648, D-0782).",
+							"documentation": "The reason is typed once for the decision, then Confirm and add at each place; the tried result is reused, no second calculation (D-0656). A place at which the step cannot be written is named and cannot be confirmed (D-0662, D-0782).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -25465,7 +25465,7 @@
 											"top": 130,
 											"width": 380,
 											"height": 13,
-											"text": "ORIGINAL CACHE (anchors/), exists today",
+											"text": "ORIGINAL CACHE (tables/), exists today",
 											"wordWrap": true
 										}
 									],
@@ -25505,7 +25505,7 @@
 											"top": 130,
 											"width": 380,
 											"height": 13,
-											"text": "AUDIT CACHE (audit_anchors, PROVISIONAL)",
+											"text": "AUDIT CACHE (audit_tables, PROVISIONAL)",
 											"wordWrap": true
 										}
 									],
@@ -25693,8 +25693,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy69iEln95Is="
 							},
-							"name": "ORIGINAL CACHE (anchors/), exists today",
-							"documentation": "Original box text:\nORIGINAL CACHE (folder anchors/), exists today. Only the normal build writes here"
+							"name": "ORIGINAL CACHE (tables/), exists today",
+							"documentation": "Original box text:\nORIGINAL CACHE (folder SPARMVET-VIZ_APP/tables), exists today. Only the normal build writes here"
 						},
 						{
 							"_type": "FCTerminator",
@@ -25702,8 +25702,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy69iEln95Is="
 							},
-							"name": "AUDIT CACHE (audit_anchors, PROVISIONAL)",
-							"documentation": "Original box text:\nAUDIT CACHE (a separate folder, audit_anchors, built, PROVISIONAL). Only an audit run writes here"
+							"name": "AUDIT CACHE (audit_tables, PROVISIONAL)",
+							"documentation": "Original box text:\nAUDIT CACHE (a separate folder, audit_tables, built, PROVISIONAL). Only an audit run writes here"
 						}
 					]
 				},
@@ -107090,7 +107090,7 @@
 											"top": 570,
 											"width": 254,
 											"height": 13,
-											"text": "Key of Result data (T3) = key(T2).[s3].[a3]",
+											"text": "Key of a named T3 = key(T2).[s3].[a3]",
 											"wordWrap": true
 										}
 									],
@@ -108056,7 +108056,7 @@
 											"top": 960,
 											"width": 240,
 											"height": 34,
-											"text": "REPLACED D-0333: no audit recipe file",
+											"text": "REPLACED by D-1292: no audit recipe file",
 											"wordWrap": true
 										}
 									],
@@ -110336,7 +110336,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Key of tier 2 (table_keys.py:300 tier2_key, :305 collection_tier2_key). With no tier-2 steps and no audit step it is the T1 key and nothing is stored twice. Footer: sparmvet_tier2_key.",
+							"documentation": "BUILT. Key of tier 2: the key of the table's tier 1, then the s2 part and the audit part a2 (table_keys.py tier2_key; place_key for a named T2). With no steps and no audit step it is the T1 key and nothing is stored twice. Footer: sparmvet_tier2_key.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -110356,7 +110356,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "libs/utils/src/utils/table_keys.py:collection_tier2_key"
+									"value": "libs/utils/src/utils/table_keys.py:tier2_key"
 								},
 								{
 									"_type": "Tag",
@@ -110376,7 +110376,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
-							"name": "Key of Result data (T3) = key(T2).[s3].[a3]",
+							"name": "Key of a named T3 = key(T2).[s3].[a3]",
 							"ownedElements": [
 								{
 									"_type": "FCFlow",
@@ -110393,7 +110393,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Key of the table a plot reads (table_keys.py:321 tier3_key, :327 plot_tier3_key; DataAnalysisRecipeKeys.plot_key_of). With no tier-3 steps and no audit step it is the T2 key. The table is stored only for a plot with its own tier-3 steps (app/modules/orchestrator.py:820-855, D-0343): footer sparmvet_tier3_key.",
+							"documentation": "BUILT. Key of the table of a named T3: the key of the named T2 it reads, then s3 (its steps) and the audit part a3 (table_keys.py tier3_key, place_key). The key of the table a plot reads is the key of the place its from: names (DataAnalysisRecipeKeys.plot_key_of); a plot stores no table of its own (D-1426). With no steps and no audit step a place has the key of the place before it. Footer: sparmvet_tier3_key.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -110413,7 +110413,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "libs/utils/src/utils/table_keys.py:plot_tier3_key"
+									"value": "libs/utils/src/utils/table_keys.py:tier3_key"
 								},
 								{
 									"_type": "Tag",
@@ -110434,7 +110434,7 @@
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
 							"name": "Stored table, key in its file footer",
-							"documentation": "BUILT. One Parquet file per table in <user_data>/anchors with its key in the footer: sparmvet_tier1_key, sparmvet_tier2_key, sparmvet_tier3_key and sparmvet_cache_version (orchestrator.py:28-32; table_keys.py:97). The old name sparmvet_decision_hash is written with the same value (anchor.py:154); its retirement is D-0345, not built.",
+							"documentation": "BUILT. One Parquet file per table in <user_data>/SPARMVET-VIZ_APP/tables with its key in the footer: sparmvet_tier1_key, sparmvet_tier2_key, sparmvet_tier3_key and sparmvet_cache_version (app/shared/build.py TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META). The old name sparmvet_decision_hash is written with the same value (anchor.py:154); its retirement is D-0345, not built.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -110955,7 +110955,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. A table whose key in the copy equals its key in the original is read from the original's stored table; a different key is built into <user_data>/audit_anchors under that key (audit_run.py:59-61, 205-226); a table that is the original's again is taken out of that folder at once (audit_run.py:331). The tier 3 table of a copy is stored nowhere (PROVISIONAL, orchestrator.py:808-818). Protects from: rebuilding what the audit did not touch, and from the audit changing the original.",
+							"documentation": "BUILT. A table whose key in the copy equals its key in the original is read from the original's stored table; a different key is built into <user_data>/SPARMVET-VIZ_APP/audit_tables under that key (audit_run.py:59-61, 205-226); a table that is the original's again is taken out of that folder at once (audit_run.py:331). Protects from: rebuilding what the audit did not touch, and from the audit changing the original.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -111247,7 +111247,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. README.txt and report.qmd list, per table, the tier 1 and tier 2 keys and the key of the Result data (T3) of a plot with its own tier-3 steps (export_handlers.py:1970-1980, 2356-2360); every picture and table file carries R, D and these keys in its metadata (:439-480). These are the ORIGINAL's keys; the keys of the audit tables (a1, a2, a3) are not recorded.",
+							"documentation": "BUILT. README.txt and report.qmd list, per table, the tier 1 and tier 2 keys and the key of each named place (named T2, named T3) that has steps (export_handlers.py:1970-1980, 2356-2360); every picture and table file carries R, D and these keys in its metadata (:439-480). These are the ORIGINAL's keys; the keys of the audit tables (a1, a2, a3) are not recorded.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -111383,8 +111383,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
-							"name": "REPLACED D-0333: no audit recipe file",
-							"documentation": "REPLACED by D-1292 and D-1311: no audit recipe file is exported, so there is no hash of it and no audit record beside it. The README says which file is the original recipe: the copy in the session part. Old text: 'DECIDED, not built (D-0333)'.",
+							"name": "REPLACED by D-1292: no audit recipe file",
+							"documentation": "REPLACED by D-1292 and D-1311: no audit recipe file is exported, so there is no hash of it and no audit record beside it. The README says which file is the original recipe: the copy in the session part. Old text: 'DECIDED, not built' (the decision D-0333 is retired).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -135105,7 +135105,7 @@
 											},
 											"name": "test",
 											"kind": "string",
-											"value": "app/tests/test_audit_place_view.py"
+											"value": "app/tests/test_audit_place_view_places.py"
 										}
 									],
 									"description": "The one reader of what is on screen in Audit mode: the item shown, original, audited or trial."
@@ -135289,7 +135289,7 @@
 											},
 											"name": "test",
 											"kind": "string",
-											"value": "app/tests/test_opening_build.py"
+											"value": "app/tests/test_opening_promises.py"
 										},
 										{
 											"_type": "Tag",
@@ -135478,7 +135478,7 @@
 											},
 											"name": "test",
 											"kind": "string",
-											"value": "app/tests/test_audit_run.py"
+											"value": "app/tests/test_audit_run_promises.py"
 										}
 									],
 									"description": "Runs the audit copy of the recipe into its own tables and plots; one plain error for a step that cannot run."
