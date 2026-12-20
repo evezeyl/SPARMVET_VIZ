@@ -202,6 +202,17 @@ def test_the_place_the_audit_made_for_one_plot_is_recorded_like_any_other_place(
     assert set(record["tables"]["J"]["places"]) == {"j2", "j3", "audit_for_p"}
 
 
+def test_a_place_whose_only_steps_are_audit_steps_is_recorded_with_its_engine_and_not_as_not_run():
+    """The audit copy of a recipe puts the audit steps in the steps of the place (an `audit_` id, D-1280): the place then ran them, so the record names its engine. It was held by a test of the
+    deleted tier 3 reader. MUTATION E1: `engine_record` leaves a step with an audit id out when it asks whether the place has steps."""
+    audit_step = {**FILTER_A, "id": "audit_1a2b3c4d_1", "comment": "why"}
+    raw = {"data_engine": "python-polars", "plot_engine": "python-plotnine",
+           "data_schemas": {"A": {"tier1": {"steps": []}, "tier2": {"a2": _place("A", "engine-2", steps=(audit_step,)), "a_empty": _place("A", "engine-3", steps=())}}}}
+    record = record_of(raw, {"p": "a2", "q": "a_empty"})
+    assert record["tables"]["A"]["places"]["a2"] == {"kind": "T2", "reads": "A", "engine": "engine-2"}
+    assert record["tables"]["A"]["places"]["a_empty"]["engine"] == NOT_RUN
+
+
 def test_every_place_of_the_recipe_that_a_plot_reads_is_in_the_record_with_the_engine_written():
     """The set check: a recipe with a named T2 and a named T3 that each set their own engine, one plot on each of the two places."""
     raw = {"data_engine": "python-polars", "plot_engine": "python-plotnine",
