@@ -230,7 +230,7 @@ The report is written from one source with the recipe and the audit steps, with 
 
 ## 12. Where the bundle goes
 
-The browser download stays. When an export is complete (the results bundle and the session zip) the same file is also written on the server in `SPARMVET-VIZ_APP/exports` inside the user data folder; there is no setting of its own (D-1095, D-1100; confirmed 2026-12-07; built, `docs/deployment/container.qmd`). The Export panel is bound to the loaded recipe and session (D-0288, D-0289).
+The browser download stays. When an export is complete (the results bundle and the session zip) the same file is also written on the server in `SPARMVET-VIZ_APP/exports` inside the user data folder; there is no setting of its own (D-1095, D-1100; confirmed 2026-12-07; built, `docs/deployment/container.qmd`). If the name of this automatic copy is already taken, the copy takes `_2` (then `_3`) before the extension and nothing is overwritten (D-1673, her answer 286 N10; built, `app/modules/export_copy.py`); the use case is two exports of one session within the same second, which give the same file name (the name holds the second of the export). The rule 'say that the name exists and write nothing' (D-1646) stays for every name the user chooses. The Export panel is bound to the loaded recipe and session (D-0288, D-0289).
 
 ---
 
