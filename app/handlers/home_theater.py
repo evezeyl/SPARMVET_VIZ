@@ -581,6 +581,22 @@ def define_server(input, output, session, *,
         open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
         open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
 
+    def _place_words_of(place: str) -> str:
+        """A place as the screen names it (`place_path.place_text_with_table`: "T3: <ui_label>"); "" when there is no place or the recipe cannot be read now."""
+        if not place:
+            return ""
+        try:
+            return place_path.place_text_with_table(_open_graph(), active_cfg().raw_config, place)
+        except Exception:
+            return ""
+
+    def _plot_reads(p_id: str) -> str:
+        """The node the plot `p_id` reads (its `from:`), "" when the recipe cannot say."""
+        try:
+            return place_path.plot_place(_open_graph(), p_id)
+        except Exception:
+            return ""
+
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
         decision once. THE one list every reader of the audited plot asks (HOME's plot and tables, the badge, the dialog); the table itself is the audit copy's (`_audited_t3_lf`)."""
@@ -1400,7 +1416,7 @@ def define_server(input, output, session, *,
             if audit and _trial_reaches(p_id):
                 # FLOW-1: the figure is drawn from the trial (the step being tried, not applied): the badge says so in words
                 return _badge_ui(ViewBadge("PLOT", "TRIAL, not applied", (audit_try.TRIAL_WORDS,), "trial"))
-            return _badge_ui(plot_badge("audit" if audit else "exploration",
+            return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id)),
                                         preview_filters=len(_applied_for_view()), audited_steps=_audited_step_count(f"subtab_{p_id}"),
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
                                         table_changed=_plot_table_changed(p_id) if audit and _audited_step_count(f"subtab_{p_id}") else None))
@@ -3575,13 +3591,14 @@ def define_server(input, output, session, *,
             icon   = "🚫" if nt == "exclusion_row" else "🔍"
             pk_pfx = "⚠️" if n.get("primary_key_warning") else ""
             reason = (n.get("reason") or "").strip() or "no reason yet"
+            written_at = _place_words_of(n.get("place") or "")      # the place the step is written at, never a fixed "T3" (walk W2)
             rows.append(ui.tooltip(
                 ui.div(
                     ui.span(f"{pk_pfx}{icon} {col} {op} {val} · {no_value_words(na_of(p), col)}", style=_MONO),
-                    ui.span("T3", style=_BADGE_T3),
+                    ui.span(written_at or "audit", style=_BADGE_T3),
                     style=_ROW,
                 ),
-                f"T3 audit | {col} {op} {val} | {no_value_words(na_of(p), col)} | Reason: {reason}",
+                f"Audit step at {written_at or 'an unknown place'} | {col} {op} {val} | {no_value_words(na_of(p), col)} | Reason: {reason}",
                 placement="left",
             ))
 

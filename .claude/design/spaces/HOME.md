@@ -228,7 +228,7 @@ One filter form, mounted once, in the left panel, in both modes (D-0893; built).
 
 The same preview serves both modes. In Exploration it shows the table of "Table to view"; in Audit mode the item shown (section 10).
 
-**The title and the badge** (D-0488; built, words PROVISIONAL). The title names what is shown ("Data Preview: <name>"). A badge says what the panel shows ("Viewing: T2", "Plot: Result", "Plot: Audited") with "identical to" lines ("T2 identical to T1"). In Audit mode the badge says original, audited or "TRIAL, not applied". The badge is never part of an exported image.
+**The title and the badge** (D-0488; built, words PROVISIONAL). The title names what is shown ("Data Preview: <name>"). A badge says what the panel shows ("Viewing: T2", "Plot reads <place>", "Plot: Audited") with "identical to" lines ("T2 identical to T1"). In Audit mode the badge says original, audited or "TRIAL, not applied". The badge of a plot names the place the plot reads as the data choice does ("T3: <ui_label>"), and the tag beside a step in "Active Filters" names the place the step is written at in the same form (walk W2; words PROVISIONAL). The badge is never part of an exported image.
 
 **The two facts of every preview** (D-0488; built). The row count ("N rows", or "Showing 100 of N rows" when "All rows" is off), counted on the same table the grid is cut from. When the column chooser hides columns: "N column(s) hidden; add them back in the column chooser". In Audit mode an unselected column is a drop candidate: "N column(s) not shown, not dropped; ...". The hidden-columns sentence is shown only when the chooser belongs to the table now shown (D-0050).
 
