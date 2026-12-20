@@ -21,8 +21,6 @@ ENTRY = "Prepare and check files"
 EARLIER_TOOLS = "Earlier tools"              # PROVISIONAL: the five tools of the old screen, kept until TL10
 EARLIER_TOOLS_NOTE = "The tools of the earlier screen. They stay here until the new screen has taken their place."      # PROVISIONAL
 
-STEPS = ("1 Files", "2 Automatic", "3 Inside values", "4 Items", "6 Write")       # step 5 "Check for HOME" is not built (TL9b)
-
 ENCODING_NAMES = {"utf-8": "UTF-8", "windows-1252": "Windows-1252", "latin-1": "Latin-1", "utf-16": "UTF-16"}
 SEPARATOR_NAMES = {"\t": "Tab", ",": "Comma", ";": "Semicolon"}
 
@@ -97,8 +95,10 @@ def refusal(open_numbers: Sequence[int], kinds_pending: int) -> str:
     return f"Nothing written yet: {' and '.join(parts)}. Decide them, or save your choices so far."
 
 
-def write_line(files: int, changes: int, ids: int) -> str:
-    """The words of step 6 (design 4.2, PROVISIONAL there)."""
+def write_line(files: int, changes: "int | None", ids: "int | None") -> str:
+    """The words of step 6 (design 4.2, PROVISIONAL there); the counts are given once nothing is open."""
+    if changes is None or ids is None:
+        return f"Write the corrected copies: {_n(files, 'file')}, a change table, an id change table, the decision record. Your files are not changed."
     return (f"Write the corrected copies: {_n(files, 'file')}, a change table ({_n(changes, 'change')}), an id change table ({_n(ids, 'id')}), the decision record. "
             f"Your files are not changed.")
 

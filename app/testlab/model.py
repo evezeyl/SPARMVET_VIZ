@@ -496,9 +496,9 @@ class PrepareModel:
         run = self._run
         n = len(run.sources)
         count = run.open_count()
-        total_items = count.items_open + count.items_decided
+        made = len(run.active_decisions())
         return (f"{words._n(n, 'file')} read. {self.automatic_text()} Inside values: {words._n(len(run.panel), 'kind')} offered (ticked). "
-                f"{words._n(count.items_open, 'item')} to decide of {total_items}. Nothing is written until every item is decided.")
+                f"{words._n(count.items_open, 'item')} still to decide, {words._n(made, 'decision')} made. Nothing is written until every item is decided.")
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:
@@ -672,7 +672,14 @@ class PrepareModel:
                 text = f"Every item of one kind ({len(e.bulk)}): " + ("use the first suggestion" if e.choice == assistant.USE else "keep separate")
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:4]) + (", ..." if len(e.names) > 4 else "")
-                text = f"{_choice_words(e)} {shown}".strip()
+                if e.choice == assistant.USE and e.value:
+                    text = f"Use `{vv.spelled(e.value)}` for {shown}"
+                elif e.choice == assistant.TYPE and e.typed:
+                    text = "Typed value " + ", ".join(f"`{vv.spelled(t)}` for `{vv.spelled(m)}`" for m, t in e.typed[:3]) + (", ..." if len(e.typed) > 3 else "")
+                elif e.choice == assistant.TYPE and e.value:
+                    text = f"Typed value `{vv.spelled(e.value)}` for {shown}"
+                else:
+                    text = f"{_choice_words(e)} {shown}".strip()
             out.append(DecisionView(e.number, text))
         return tuple(out)
 
@@ -704,7 +711,14 @@ class PrepareModel:
 
     def write_plan(self) -> str:
         run = self._need_run()
-        return words.write_line(len(run.sources), 0, 0)
+        if self.refusal():
+            return words.write_line(len(run.sources), None, None)
+        plan = self.scratch / "plan"
+        if plan.exists():
+            shutil.rmtree(plan)
+        counted = run.write(plan)          # a trial pass into the model's own folder, to give the true counts before the user writes
+        shutil.rmtree(plan, ignore_errors=True)
+        return words.write_line(len(run.sources), counted.changes, counted.id_changes)
 
     def write(self) -> str:
         """Write the corrected copies, the two change tables, the report and the decision record into a new folder of the model, and keep the zip of them. Refused while anything is

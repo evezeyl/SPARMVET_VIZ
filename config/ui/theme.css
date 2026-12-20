@@ -1527,3 +1527,56 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-lin-shown:empty { display: none; }
 .spv-lin-shownbg { fill: #1e7e34; pointer-events: none; }
 .spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #ffffff; pointer-events: none; }
+
+/* ── 45. TEST_LAB screen: "Prepare and check files" (TL9a, design TEST_LAB.md section 4; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1d, 1e, 2, 3, 4, 9a) ──── */
+/* The same frame as the BLUEPRINT screen (section 37): a bar, then three white cards, the side two foldable. No new colour, no new size. */
+.spv-tl-screen { display: flex; flex-direction: column; gap: 10px; font-size: 0.8rem; color: #1a1a1a; }
+.spv-tl-bar { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 14px; }
+.spv-tl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
+.spv-tl-title { font-size: 1.0rem; font-weight: 700; color: #345beb; }
+.spv-tl-sub { font-size: 0.75rem; color: #6c757d; }
+.spv-tl-entry { font-size: 0.8rem; font-weight: 600; color: #ffffff; background: #345beb; border: 1px solid #345beb; border-radius: 6px; padding: 2px 10px; }
+.spv-tl-check { font-size: 0.8rem; font-weight: 700; color: #1a1a1a; }
+.spv-tl-h { font-size: 0.85rem; font-weight: 700; color: #1a1a1a; }
+.spv-tl-message { font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #d5efec; border-left: 3px solid #0b6358; border-radius: 4px; padding: 6px 10px; }
+.spv-tl-message.spv-tl-bad, .spv-tl-bad { background: #ffe0e0; color: #d62828; border-radius: 4px; padding: 4px 8px; margin: 4px 0; font-weight: 600; }
+.spv-tl-btn, .spv-tl-fold { height: 28px; padding: 0 10px; font-size: 0.75rem; font-weight: 600; color: #345beb; background: #ffffff; border: 1px solid #dee2e6; border-radius: 6px; }
+.spv-tl-btn:hover, .spv-tl-fold:hover { border-color: #345beb; }
+.spv-tl-btn:disabled { color: #6c757d; cursor: not-allowed; }
+.spv-tl-btn.spv-tl-primary { height: 32px; color: #ffffff; background: #345beb !important; border-color: #345beb; }
+.spv-tl-btn.spv-tl-primary:hover { background: #2a4bc4 !important; }
+.spv-tl-btn.spv-tl-primary:disabled { background: #b0b0b0 !important; border-color: #b0b0b0; color: #ffffff; }
+.spv-tl-btn.spv-tl-danger { height: 32px; color: #000; font-weight: 700; background: #ffc107; border-color: #ffc107; }
+.spv-tl-work { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: 10px; align-items: start; }
+.spv-tl-screen.spv-tl-left-folded .spv-tl-work { grid-template-columns: 0 minmax(0, 1fr) 300px; }
+.spv-tl-screen.spv-tl-right-folded .spv-tl-work { grid-template-columns: 220px minmax(0, 1fr) 0; }
+.spv-tl-screen.spv-tl-left-folded .spv-tl-left > :not(.spv-tl-panelhead),
+.spv-tl-screen.spv-tl-right-folded .spv-tl-right > :not(.spv-tl-panelhead) { display: none; }
+.spv-tl-screen.spv-tl-left-folded .spv-tl-left, .spv-tl-screen.spv-tl-right-folded .spv-tl-right { overflow: hidden; padding: 0; border: 0; }
+.spv-tl-left, .spv-tl-centre, .spv-tl-right { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px; min-width: 0; }
+.spv-tl-panelhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.spv-tl-tree { display: flex; flex-direction: column; }
+.spv-tl-node { text-align: left; font-size: 0.8rem; background: transparent; border: 0; border-left: 3px solid transparent; padding-top: 2px; padding-bottom: 2px; color: #1a1a1a; }
+.spv-tl-node:hover { outline: 2px solid #345beb; }
+.spv-tl-node:disabled { color: #6c757d; outline: none; cursor: not-allowed; }
+.spv-tl-node.spv-tl-chosen { background: #eef0fb; border-left-color: #345beb; font-weight: 700; }
+.spv-tl-nodenote { font-size: 0.75rem; color: #6c757d; margin: 2px 0; }
+.spv-tl-note { font-size: 0.8rem; color: #1a1a1a; margin: 4px 0; }
+.spv-tl-sentence { font-size: 0.8rem; }
+.spv-tl-sentence code, .spv-tl-note code { font-size: 0.8rem; color: #1a1a1a; background: #f1f5f9; border-radius: 3px; padding: 0 3px; }
+.spv-tl-step { font-size: 0.85rem; font-weight: 700; margin: 4px 0 6px 0; }
+.spv-tl-filecard { border: 1px solid #dee2e6; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.spv-tl-file { font-size: 0.85rem; font-weight: 700; }
+.spv-tl-lab { font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.spv-tl-select, .spv-tl-typed { height: 26px; padding: 0 6px; font-size: 0.75rem; border: 1px solid #dee2e6; border-radius: 4px; }
+.spv-tl-typed { min-width: 180px; }
+.spv-tl-kind { border-top: 1px solid #e9ecef; padding: 4px 0; }
+.spv-tl-decision { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-bottom: 1px solid #e9ecef; padding: 3px 0; }
+.spv-tl-details { margin: 4px 0; font-size: 0.8rem; }
+.spv-tl-details summary { cursor: pointer; font-weight: 600; color: #345beb; }
+.spv-tl-bulk { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 4px 8px; margin-top: 8px; }
+.spv-tl-tablewrap { max-height: 40vh; overflow: auto; border: 1px solid #cbd5e1; }
+.spv-tl-table { border-collapse: collapse; font-size: 0.75rem; }
+.spv-tl-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; text-align: left; }
+.spv-tl-table td { border: 1px solid #cbd5e1; padding: 2px 6px; }
+.spv-tl-table tbody tr:nth-child(even) { background: #f8fafc; }
