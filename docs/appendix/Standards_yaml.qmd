@@ -281,8 +281,13 @@ sample_id:
   original_name: sample_id
   type: String
   ui_label: Sample ID
+```
 
-# NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, T13):
+NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, T13):
+
+<!-- example: refused T13 -->
+```yaml
+# amr_input_fields.yaml
 input_fields:
   sample_id:
     original_name: sample_id

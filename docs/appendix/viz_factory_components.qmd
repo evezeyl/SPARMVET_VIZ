@@ -290,7 +290,6 @@ Automatically calculates and plots mean, median, or custom summaries without pre
   params:
     fun_data: "mean_cl_boot" # 95% Confidence Interval
     geom: "errorbar"
-    width: 0.1
 ```
 
 ---

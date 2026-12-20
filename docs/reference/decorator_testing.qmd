@@ -39,6 +39,7 @@ Add a small TSV file at `libs/transformer/tests/data/<action>_test.tsv`. Write s
 ### Step B: Create a Test Data Analysis Recipe
 Create `libs/transformer/tests/data/<action>_data_analysis_recipe.yaml` in format 1. A standalone test recipe holds the schema keys at its top level. Every key is written, nothing is a default: the `source`, `null_values` (a list, `[]` is allowed), `strip`, a Polars `type` for every field, and the step.
 
+<!-- example: not a recipe -->
 ```yaml
 id: polars_new_action
 spec_version: 1
