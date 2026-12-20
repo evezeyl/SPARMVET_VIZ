@@ -198,18 +198,13 @@ def gate_problems(path: Path) -> List[str]:
 
 
 def plots_of(raw: dict) -> list:
-    """(group id, plot id, target collection) of every plot, in file order. The one place that knows the recipe shape."""
+    """(group id, plot id, table the plot reads) of every plot, in file order. The one place that knows the recipe shape (`from:` names a table or a named place, D-1425)."""
+    from utils.recipe_tiers import plot_table_of
     found = []
     for group_id, group in (raw.get("analysis_groups") or {}).items():
         for plot_id, entry in ((group or {}).get("plots") or {}).items():
-            found.append((str(group_id), str(plot_id), (entry or {}).get("target_dataset")))
+            found.append((str(group_id), str(plot_id), plot_table_of(raw, entry)))
     return found
-
-
-def collections_of(raw: dict) -> list:
-    found = set((raw.get("joins") or {}).keys())
-    found.update(target for _, _, target in plots_of(raw) if target)
-    return sorted(found)
 
 
 def load_palettes(path: Path) -> Optional[dict]:
@@ -242,7 +237,6 @@ def draw_recipe(recipe_id: str, path: Path, palettes: Optional[dict], out: Path,
     import polars as pl
     from utils.table_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator
-    from app.shared.build import tier1_path_for
     from utils.config_loader import ConfigManager
     from app.shared.engines import PlotEngines
 
@@ -262,28 +256,30 @@ def draw_recipe(recipe_id: str, path: Path, palettes: Optional[dict], out: Path,
                 keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
         except BaseException as error:  # noqa: BLE001 - a recipe that cannot load is part of the record
             return [failure("", "", "error", "load: " + short(error))]
-        tables: dict = {}
-        table_errors: dict = {}
-        for collection in collections_of(raw):
+        # the tables, in the order the app's opening builds them (`opening_build.plan_places`: tier 1, named T2, named T3, then the plots); a table that fails is told on the plots below it
+        from app.modules.opening_build import PLOT, TIER1, TIER2, TIER3, build_plan
+        from app.shared.build import tier1_path_for
+        failed: dict = {}
+        plot_tables: dict = {}
+        for item in build_plan(raw, keys):
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
-                    anchor = tier1_path_for(work, recipe_id, collection)
-                    orchestrator.materialize_tier1(recipe_id, collection, anchor, keys=keys)
-                    tables[collection] = orchestrator.materialize_tier2(recipe_id, collection, anchor, keys=keys)
-            except BaseException as error:  # noqa: BLE001
-                table_errors[collection] = short(error)
+                    if item.kind == TIER1:
+                        orchestrator.materialize_tier1(recipe_id, item.ident, tier1_path_for(work, recipe_id, item.ident), keys=keys)
+                    elif item.kind == TIER2:
+                        orchestrator.materialize_tier2(recipe_id, item.ident, tier1_path_for(work, recipe_id, item.target), keys=keys)
+                    elif item.kind == TIER3:
+                        orchestrator.materialize_tier3(recipe_id, item.ident, work, keys=keys)
+                    elif item.kind == PLOT:
+                        plot_tables[item.ident] = orchestrator.materialize_plot_table(recipe_id, item.ident, work, keys=keys)
+            except BaseException as error:  # noqa: BLE001 - one table that cannot be built must not stop the others
+                failed[item.ident] = short(error)
         records = []
         for group, plot, target in plots_of(raw):
-            if target not in tables:
-                records.append(failure(group, plot, "error", f"no table for collection {target!r}: " + table_errors.get(target, "not built")))
+            if plot not in plot_tables:
+                records.append(failure(group, plot, "error", failed.get(plot) or f"no table for the plot (table {target!r})"))
                 continue
-            try:
-                # the table the plot reads: the Tier 2 of its target plus the plot's own tier-3 steps (the one reader, DataOrchestrator.materialize_tier3)
-                with contextlib.redirect_stdout(io.StringIO()):
-                    plot_table = orchestrator.materialize_tier3(recipe_id, plot, work, keys=keys)
-            except BaseException as error:  # noqa: BLE001 - one plot whose table cannot be built must not stop the others
-                records.append(failure(group, plot, "error", short(error)))
-                continue
+            plot_table = plot_tables[plot]
             file_name = f"{recipe_id}__{group}__{plot}.png".replace("/", "_").replace(" ", "_")
             try:
                 hashes, arrays = [], []
