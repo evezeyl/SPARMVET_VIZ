@@ -94,8 +94,8 @@ def _seed_random_components(layer_name: str, params: dict, random_state) -> dict
 
 def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str, recipe_seed_written: bool = False) -> None:
     """Raise when a random layer writes a `random_state` that is not a number: null, the word random, other text
-    (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"). A layer that writes nothing
-    takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
+    (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"), and when an exact random layer writes no seed at all
+    (D-1603). A `modif_` layer that writes nothing takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
     not a layer and is not refused. `where` is how an error names the layer (`layer 2 (geom_point)`)."""
     unseeded = unseeded_exact(layer_name, params, recipe_seed_written)
     if unseeded:   # D-1603: an exact random component writes its seed (on the layer, or once in plot_defaults); no factory default is given to it
