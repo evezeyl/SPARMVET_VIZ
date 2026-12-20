@@ -85,7 +85,15 @@ def set_view(page: Page, view: str) -> None:
         assert not area.count() or "No figure" not in area.inner_text(), (
             "A table is shown and no figure is: name the plot whose table the test needs with show_plot(page, '<plot id>').")
         return
-    # quoted: a place id such as `T2:<id>` holds a colon (the choices are place ids, `place_path.choices`)
+    # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot reads
+    # a table or a named T2. A test that asks for "T3" means the Result data of the open plot: when the plot reads a named T3 that is the one `T3:<id>` entry. A test that asks for "T2" with no
+    # entry `T2` gets the first named T2 on the path. Any other value is looked for as written, so a wrong name still fails.
+    values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+    if view not in values and view in ("T2", "T3"):
+        named = [v for v in values if v.startswith(f"{view}:")]
+        assert named, f"The data choice has no {view!r} and no named {view}: it offers {values}."
+        view = named[-1] if view == "T3" else named[0]
+    # quoted: a place id such as `T2:<id>` holds a colon
     page.locator(f'#data_view input[value="{view}"]').check(force=True)
     wait_shiny(page)
     expect(page.locator(f'#data_view input[value="{view}"]')).to_be_checked()
