@@ -62,12 +62,12 @@ LATER_USE_CODES = (STEP_NAMES_COLUMN, STEP_READS_SET, PLOT_USES_COLUMN, BUILD_FA
 
 # What a step that reads EVERY column does with them, by action: (what the user calls the step, what it does, what removing one column changes). PROVISIONAL words.
 ALL_COLUMNS_WORDS: Dict[str, Tuple[str, str, str]] = {
-    "polars_unique": ("remove duplicates", "compares all columns", "which rows are kept"),
-    "polars_drop_nulls": ("drop rows with missing values", "looks at all columns", "which rows are kept"),
-    "polars_drop_nans": ("drop rows with NaN", "looks at all columns of decimal numbers", "which rows are kept"),
-    "polars_pivot": ("pivot", "uses all columns that it does not name", "its rows or its columns"),
-    "polars_unpivot": ("unpivot", "stacks all columns that it does not name", "its rows"),
-    "polars_unnest": ("open the struct columns", "opens all struct columns", "its columns"),
+    action_names.UNIQUE: ("remove duplicates", "compares all columns", "which rows are kept"),
+    action_names.DROP_NULLS: ("drop rows with missing values", "looks at all columns", "which rows are kept"),
+    action_names.DROP_NANS: ("drop rows with NaN", "looks at all columns of decimal numbers", "which rows are kept"),
+    action_names.PIVOT: ("pivot", "uses all columns that it does not name", "its rows or its columns"),
+    action_names.UNPIVOT: ("unpivot", "stacks all columns that it does not name", "its rows"),
+    action_names.UNNEST: ("open the struct columns", "opens all struct columns", "its columns"),
 }
 
 
