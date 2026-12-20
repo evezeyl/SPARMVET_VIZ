@@ -121,6 +121,26 @@ def test_other_files_with_other_content_are_told_in_true_words():
     words = data_change_notice_for(SESSION, template, "old", "new")
     assert "other data files" in words and "amr" in words and "1 of its 2 table" in words and "Suggestion:" in words
     assert "A source data file of this project changed" not in words, "no file of this project changed: the view reads other files"
+    assert "for example" not in words and "recipe" not in words, "the cause is not one case: an upload, a metadata update and a Restore reach this sentence too"
+
+
+def test_other_files_say_the_view_is_behind_when_its_keys_are_those_of_the_earlier_files():
+    """A pipeline hands in a file at another path while the page is open: the keys of the view are still the earlier ones, so the tables on screen are too (the same test as for an edited file)."""
+    from app.modules.data_change_notice import data_change_notice_for
+    other = _files(amr=("pipeline/amr.tsv", "zzz"), meta=("user/session_1/meta.tsv", "bbb"))
+    behind = data_change_notice_for(SESSION, other, "old", "new")
+    assert "reload the page (F5)" in behind and "export is refused" in behind and "can still come from the earlier files" in behind
+    assert data_change_notice_for(SESSION, other, None, "new") == behind, "keys unreadable: the careful answer"
+    follows = data_change_notice_for(SESSION, other, "new", "new")
+    assert "reload" not in follows and "built from these files" in follows
+
+
+def test_a_missing_file_is_not_told_as_a_changed_file():
+    """The data check names the file that is missing; "a file changed ... rebuilt from the new files" would be a second, untrue thing."""
+    from app.modules.data_change_notice import MISSING_FILE, data_change, data_change_notice_for
+    gone = _files(amr=("user/session_1/amr.tsv", "MISSING:amr"), meta=("user/session_1/meta.tsv", "bbb"))
+    assert data_change(SESSION, gone) == MISSING_FILE
+    assert data_change_notice_for(SESSION, gone, "old", "new") is None
 
 
 def test_the_same_file_with_other_content_keeps_the_old_notice_that_protects_the_result():

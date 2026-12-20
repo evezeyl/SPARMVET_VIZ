@@ -51,15 +51,18 @@ SAME = "same"
 EDITED = "edited"          # the same files are read and their content is not the same: a file changed under the view
 OTHER_DATA = "other_data"   # the view reads other files than before and their content is not the same
 NO_DATA = "no_data"         # the view reads no file now: the data went away (a session deleted, no example data yet); no file changed
+MISSING_FILE = "missing_file"   # a file the view reads is not there (hash `MISSING:<id>`): HOME's data check names it; "a file changed ... rebuilt" would be untrue
 
 
 def data_change(previous: Mapping[str, Mapping[str, str]] | None, now: Mapping[str, Mapping[str, str]]) -> str:
-    """Which of the four cases the files read before and now (`{table: {"path", "sha256"}}`, `session_manager.files_now`) are in.
+    """Which of the cases the files read before and now (`{table: {"path", "sha256"}}`, `session_manager.files_now`) are in.
 
     No file now: `NO_DATA`. The same content in every table that is read now: `SAME` (whatever the paths: nothing a result is made from changed). Otherwise, when the tables and their paths are the
     same as before: `EDITED`; when the view reads other tables or other paths: `OTHER_DATA`. Nothing known about the earlier files: `EDITED` (the careful answer: the old notice)."""
     if not now:
         return NO_DATA
+    if any(str(v.get("sha256", "")).startswith("MISSING:") for v in now.values()):
+        return MISSING_FILE
     if previous is None or not previous:
         return EDITED
     if set(previous) == set(now) and all(previous[t].get("sha256") == now[t].get("sha256") for t in now):
@@ -68,8 +71,9 @@ def data_change(previous: Mapping[str, Mapping[str, str]] | None, now: Mapping[s
     return EDITED if same_files else OTHER_DATA
 
 
-def read_other_data_notice(previous: Mapping[str, Mapping[str, str]], now: Mapping[str, Mapping[str, str]]) -> str:
-    """The words for `OTHER_DATA`: the view reads other files now, which tables hold other content, and which tables are not read any more (PROVISIONAL words)."""
+def read_other_data_notice(previous: Mapping[str, Mapping[str, str]], now: Mapping[str, Mapping[str, str]], view_follows_the_data: bool = True) -> str:
+    """The words for `OTHER_DATA`: the view reads other files now (an upload, a metadata update, a Restore, a pipeline file at another path, a session deleted so that the recipe's own files are read),
+    which tables hold other content, and which tables are not read any more. When the view is behind the data (its keys are those of the earlier files) the words say so, as the notice of an edited file does (PROVISIONAL words)."""
     differing = sorted(t for t in now if t not in previous or previous[t].get("sha256") != now[t].get("sha256"))
     gone = sorted(t for t in previous if t not in now)
 
@@ -80,16 +84,19 @@ def read_other_data_notice(previous: Mapping[str, Mapping[str, str]], now: Mappi
         parts.append(f"{len(differing)} of its {len(now)} table(s) hold other content: {listed(differing)}")
     if gone:
         parts.append(f"{len(gone)} table(s) are not read any more: {listed(gone)}")
-    return ("This view now reads other data files than before (for example the data of the recipe instead of the data of a session): " + "; ".join(parts)
-            + ". The tables and plots are built from these files. Suggestion: check the values in the data table.")
+    head = "This view now reads other data files than before: " + "; ".join(parts) + ". "
+    if view_follows_the_data:
+        return head + "The tables and plots are built from these files. Suggestion: check the values in the data table."
+    return (head + "The tables and plots on screen can still come from the earlier files, and the export is refused until the page is reloaded. "
+            "Suggestion: reload the page (F5) to read the current files.")
 
 
 def data_change_notice_for(previous: Mapping[str, Mapping[str, str]] | None, now: Mapping[str, Mapping[str, str]],
                            view_data_batch_hash: str | None, new_data_batch_hash: str) -> str | None:
-    """The notice a change of the files read deserves, or None when nothing a result is made from changed or when no file is read now (the deletion or the question of the example data says that)."""
+    """The notice a change of the files read deserves, or None when nothing a result is made from changed or when no file is read now (the deletion or the question of the example data says that) or when a file is missing (the data check names it)."""
     kind = data_change(previous, now)
     if kind == EDITED:
         return notice_after_data_change(view_data_batch_hash, new_data_batch_hash)
     if kind == OTHER_DATA:
-        return read_other_data_notice(previous or {}, now)
+        return read_other_data_notice(previous or {}, now, view_data_batch_hash is not None and view_data_batch_hash == new_data_batch_hash)
     return None
