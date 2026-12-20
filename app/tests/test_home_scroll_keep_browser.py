@@ -50,7 +50,7 @@ def _scroll_block_to(page: Page, selector: str, distance: float) -> None:
 
 def _settled(page: Page) -> None:
     """The server is idle and the restore has ended (no sleep: the page says when it is done)."""
-    _wait_shiny(page, 60_000)
+    _wait_shiny(page)
     page.wait_for_function("() => !window.__spvScrollKeep.active()", timeout=30_000)
 
 
@@ -125,7 +125,7 @@ def test_a_scroll_of_the_user_during_the_redraw_wins(page: Page, shiny_app: Shin
     _press_space_on(page, "audit")
     page.evaluate("() => document.dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true }))")
     assert not page.evaluate("() => window.__spvScrollKeep.active()"), "a wheel ends the restore at once"
-    _wait_shiny(page, 60_000)
+    _wait_shiny(page)
     page.wait_for_timeout(1_500)
     expect(page.locator("#home_mode input[value=audit]")).to_be_checked()
     assert abs(_distance(page, PLOTS) - (-30)) > 3 * TOLERANCE_PX, "the restore did not run after her scroll: the plot area is not forced back to its old place"
@@ -137,7 +137,7 @@ def test_a_key_of_the_user_ends_the_restore(page: Page, shiny_app: ShinyAppProc)
     _press_space_on(page, "audit")
     page.keyboard.press("PageDown")
     assert not page.evaluate("() => window.__spvScrollKeep.active()")
-    _wait_shiny(page, 60_000)
+    _wait_shiny(page)
 
 
 def test_a_change_of_recipe_or_user_space_ends_the_restore(page: Page, shiny_app: ShinyAppProc):
@@ -151,7 +151,7 @@ def test_a_change_of_recipe_or_user_space_ends_the_restore(page: Page, shiny_app
         # the page's own event for a changed input of that name (the real input is not touched)
         page.evaluate("(n) => window.jQuery(document).trigger(window.jQuery.Event('shiny:inputchanged', { name: n, value: 'x' }))", name)
         assert not page.evaluate("() => window.__spvScrollKeep.active()"), name
-        _wait_shiny(page, 60_000)
+        _wait_shiny(page)
         page.wait_for_timeout(1_500)
 
 

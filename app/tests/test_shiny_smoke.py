@@ -1078,3 +1078,37 @@ class TestPreviewFiltersOnReferenceViews:
             if page.locator("#filter_remove_0").count():
                 page.locator("#filter_remove_0").click()
                 _wait_shiny(page)
+
+    def test_a_preview_filter_never_changes_a_plot_that_reads_a_named_t2(self, page: Page, shiny_app: ShinyAppProc):
+        """The same guarantee on a plot that offers a NAMED T2 (D-1410, D-1420; the plot `mlst_bar` reads the named T2 `samples_with_era`, so its choices are Source, T1, `T2:samples_with_era`
+        and `T3` = that T2): an Applied filter changes the table shown, never the plot, whichever of these places is viewed. The first test above covers a plot with no named T2."""
+        _load_data_analysis_recipe(page, shiny_app.url)
+        _open_filters_panel(page)
+        _navigate_to_mlst_plot(page)
+        set_view(page, "T2")                         # the one named T2 of this plot
+        img = page.locator(".shiny-plot-output img").first
+        expect(img).to_be_visible(timeout=15_000)
+        src_before = img.get_attribute("src")
+        page.wait_for_selector("#home_data_preview tbody tr", timeout=15_000)
+        page.locator("#fb_col").select_option(index=1)
+        _wait_shiny(page)
+        page.locator("#fb_op").select_option("ne")
+        _wait_shiny(page)
+        give_a_value(page)
+        page.locator("#filter_add_row").click()
+        expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
+        page.locator("#filter_apply").click()
+        _wait_shiny(page)
+        try:
+            expect(page.locator("#home_data_preview_badge .spv-view-note", has_text="preview filter")).to_be_visible(timeout=15_000)    # the table shown IS filtered
+            page.wait_for_timeout(1_500)
+            assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, "the plot changed with the filter on the named T2"
+            for view in ("T1", "T2", "T3"):
+                set_view(page, view)
+                page.wait_for_timeout(500)
+                assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, view
+        finally:
+            set_view(page, "T2")
+            if page.locator("#filter_remove_0").count():
+                page.locator("#filter_remove_0").click()
+                _wait_shiny(page)
