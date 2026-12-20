@@ -54,8 +54,8 @@ def test_home_registers_the_upload_effects_per_flag_combination(tmp_path, monkey
 
 
 @pytest.mark.parametrize("flags, file_name, text, ds_id, flag_named", [
-    ((META,), "other_T.tsv", T_OTHER, "T", DATA),
-    ((DATA,), "meta.tsv", M_NEW, "metadata_schema", META),
+    ((META,), "other_T.tsv", T_OTHER, "T", "upload of data files"),
+    ((DATA,), "meta.tsv", M_NEW, "metadata_schema", "upload of a metadata file"),
 ])
 def test_a_kind_that_is_off_is_refused_in_the_shared_effects_and_nothing_is_kept(world, monkeypatch, flags, file_name, text, ds_id, flag_named):
     panel = Panel(world, monkeypatch, "s", flags=flags)
@@ -63,7 +63,7 @@ def test_a_kind_that_is_off_is_refused_in_the_shared_effects_and_nothing_is_kept
     panel.apply()
     assert world.stored() == [] and world.orch.session_files("tiny") == {}, "a kind that is switched off was kept"
     assert panel.modals == [] and panel.triggered() == 0
-    assert len(panel.texts) == 1 and flag_named in panel.texts[0] and "nothing was imported" in panel.texts[0], panel.texts
+    assert len(panel.texts) == 1 and flag_named in panel.texts[0] and "nothing was imported" in panel.texts[0] and "ask the person who runs" in panel.texts[0] and "_enabled" not in panel.texts[0], panel.texts
     # the answer of the new-session question refuses the same way when files of that kind were asked
     panel.run("_handle_new_session_yes")
     assert world.stored() == []
@@ -78,7 +78,7 @@ def test_the_yes_of_the_question_refuses_a_kind_that_is_off(world, monkeypatch):
     assert len(panel.modals) == 1, "the question was not asked"
     flags.remove(DATA)
     panel.yes()
-    assert world.stored() == [] and any("nothing was imported" in t and DATA in t for t in panel.texts), panel.texts
+    assert world.stored() == [] and any("nothing was imported" in t and "upload of data files" in t for t in panel.texts), panel.texts
 
 
 def test_with_both_flags_on_a_file_is_kept_as_before(world, monkeypatch):
