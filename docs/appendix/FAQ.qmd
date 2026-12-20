@@ -18,10 +18,10 @@ This FAQ captures the strategic "Whys" and "How-To" patterns discovered during t
 
 ## 🏛️ 1. Architecture & The "Why"
 
-### Why do we use "Tiered" Wrangling (Tier 1 vs. Tier 2)?
+### Why do we use "Tiered" Wrangling (T1, named T2, named T3)?
 **Answer**: Efficiency at scale. 
 - **Tier 1 (Anchor)** is your "Single Source of Truth"—a clean, wide Parquet file shared by all analysts. 
-- **Tier 2 (Branch)** is the "Plot-Specific reduction"—where we unpivot or aggregate data specifically for a visualization. 
+- **A named T2 (Branch)** is a table made from a T1 with steps of its own, for example where we unpivot or aggregate data for a visualization; a named T3 is made from a named T2 in the same way. A plot only draws: it reads one of these places with `from:` and holds no steps. 
 - **Strategy**: By splitting them, we ensure that adding a new plot doesn't require re-cleaning the entire raw dataset.
 
 ### What is the "Short-Circuit" execution?
@@ -36,9 +36,9 @@ This FAQ captures the strategic "Whys" and "How-To" patterns discovered during t
 ## 📈 2. Engineering Strategy (The "How-To")
 
 ### What is the "Backbone Rule" in Assembly?
-**Strategy**: The `DataAssembler (data_assembler.py)` uses **Position-Based Initialization**. It always treats the very first entry in your `ingredients` list as the "Backbone" of the assembly.
-- Any action in your step list that isn't a `join` (like `filter_eq` or `rename`) is automatically applied to this evolving Backbone.
-- **Tip**: You can control the base of your assembly simply by changing the order of your ingredients.
+**Strategy**: The `DataAssembler (data_assembler.py)` uses **Position-Based Initialization**. It always treats the very first entry in the `from:` list of a joined table as the "Backbone" of the assembly.
+- Any action in your step list that isn't a `polars_join` (like `modif_filter` or `polars_rename`) is automatically applied to this evolving Backbone.
+- **Tip**: You can control the base of your assembly simply by changing the order of the `from:` list.
 
 ### What is the "Mirror Strategy" for splitting data?
 **Strategy**: In SPARMVET, data flows linearly. To "split" a dataset and rejoin it later (e.g., to handle both Genotypes and Plasmids from the same source), you define the source **twice** in your data analysis recipe under different IDs.
@@ -77,6 +77,10 @@ Use the column selector (selectize multi-select) above the **Data Preview** tabl
 | Affects plots? | Yes | No |
 | Affects data preview? | Yes | Yes |
 | Purpose | Subset rows | Subset visible columns |
+
+### How do I make an audit step that reaches only one plot?
+
+In Audit mode, show the table the plot reads, build the condition and press **Try**. When two or more plots are built from that table, the bar has the control **This step reaches**: "Every plot that reads this table (N)" (the default) or "Only <plot>". A line under it says where the step will be written and which plots it reaches, before you add it. Details: [The Audit Pipeline](../user_guide/audit_pipeline.qmd).
 
 ### How do I export my results?
 

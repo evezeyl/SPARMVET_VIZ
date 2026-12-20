@@ -87,7 +87,7 @@
 │ │  accordion panel      │ │ │  │  │  ui.navset_card_tab       │  │  │ │ │                   │ │
 │ └───────────────────────┘ │ │  │  │  id=subtabs_{group_id}    │  │  │ │ │  ── hr ────────── │ │
 │                           │ │  │  └───────────────────────────┘  │  │ │ │                   │ │
-│ ┌───────────────────────┐ │ │  └─────────────────────────────────┘  │ │ │  Tier 3 — h6      │ │
+│ ┌───────────────────────┐ │ │  └─────────────────────────────────┘  │ │ │  Place — h6       │ │
 │ │  Filters              │ │ └───────────────────────────────────────┘ │ │  .audit-node-tier3│ │
 │ │  accordion panel      │ │                                           │ │  (repeats)        │ │
 │ └───────────────────────┘ │ ┌───────────────────────────────────────┐ │ │                   │ │
@@ -126,9 +126,9 @@
 | Data preview body | `#acc_home_data .accordion-body` | `overflow:visible` (§11 — keeps dropdown unclipped) |
 | Audit sidebar card | `#audit_sidebar .card` | Whole right card |
 | Audit card header | `#audit_sidebar .card-header` | "Pipeline Audit" title bar, white bg, `#345beb` text |
-| Audit card body | `#audit_sidebar .card .card-body` | Tier 2 / Tier 3 content |
+| Audit card body | `#audit_sidebar .card .card-body` | One accordion per place on the path of the item shown ("Tier 1", "T2: <ui_label>", "T3: <ui_label>"), `app/modules/audit_tiers.py` |
 | Tier 2 node | `.audit-node-tier2` | Blue tint bg `#eef0fb` |
-| Tier 3 node | `.audit-node-tier3` | Teal tint bg `#e6f7f5` |
+| Audit step node (the class keeps the old name) | `.audit-node-tier3` | Teal tint bg `#e6f7f5` |
 | Pending badge | `.audit-pending-badge` | Amber chip |
 | Apply button | `#btn_apply` | Bottom of audit sidebar |
 

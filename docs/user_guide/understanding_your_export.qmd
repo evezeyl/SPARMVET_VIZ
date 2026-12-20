@@ -13,6 +13,29 @@ The export shows what you see. The plots and tables in the archive are the Resul
 
 **Every bundle holds your whole session, and so your raw data files.** The folder `session/<session id>/` of the bundle is the session exactly as the app keeps it: the register, the copy of your template as the session works on it (unchanged, with no audit step), the data files and every save of your audit steps, each with its checksum, and a copy of the audit log and of the log of the ids. There is no tick box: the bundle is always whole, and it can always be imported again as a session (see [Importing an export](#importing-an-export) below). Because the data files are in it, check that they may be shared before you send the bundle on (the Export panel says so beside the button).
 
+## What is in the zip
+
+The zip holds one folder, named with the date, the time and your user name. In it:
+
+| File | What it is |
+|---|---|
+| `<table>/T1.tsv` | The table as your recipe builds it. Every table of the recipe has one, also a table no plot reads. |
+| `<table>/T2_<id>.tsv`, `<table>/T3_<id>.tsv` | A named T2 or named T3 of that table that has steps. A place with no steps has no file: it equals the place before it, and the README says so. |
+| `<table>/T1_audited.tsv`, `T2_<id>_audited.tsv`, `T3_<id>_audited.tsv` | The same table with your audit steps applied, beside the original. Only for a place an audit step reaches. |
+| `<table>/PS_<id>_audited.tsv` | The place "steps for this plot", made by the audit for a step meant for one plot only. It has no original. |
+| `<table>/plots/<plot>.png` (or `.svg`, `.pdf`) | One picture per plot. A plot has no table file of its own: the README and the report say which place it reads and which file is its table. |
+| `<table>/..._ERROR.txt` | In place of a table or a picture that could not be written: the reason. The rest is made. |
+| `README.txt` | What was exported, with which settings, and what each table file is. |
+| `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. |
+| `audit_steps.yaml` | Your audit steps, each at its place, with the reason (when the session holds an audit step). |
+| `audit_log.jsonl`, `audit_log.md` | The audit log and its readable view. |
+| `id_log.yaml` | The log of the ids (see below). |
+| `effective_run.yaml` | The verification record (this page). |
+| `lineage/lineage_graph.json` | What fed what (see below). |
+| `session/<session id>/` | Your session: the register, the recipe copy, the data files and every save of the audit steps. |
+
+**An export that could not be made.** If the recipe is not available, the data or the recipe changed on disk after you opened the view, an audit step cannot run, or the computer fails (no memory, disk full, no right to write), nothing is exported. You get a zip that holds only `EXPORT_NOT_CREATED.txt`. It says what happened and what to do. For an audit step that cannot run it lists every step that fails, with the step in words, your reason, its place, the plots it concerns and the engine's words; when an earlier step took the column away, it names that step. A fault of the recipe or its data is told in plain words ("the recipe or its data could not be used"), not as an unexpected error. A file name that appears twice in the zip also stops the export.
+
 Every bundle contains a file called **`effective_run.yaml`** at its top level. This is the full verification record: hashes, per-plot random seeds, a fingerprint of every other file of the bundle, and environment details. This page explains what each entry means and why it is there.
 
 ```yaml
@@ -80,7 +103,7 @@ This is the fingerprint of your **raw source data files** — the TSV files that
 
 ### 3. audit_steps_sha256 — "Which audit decisions were applied?"
 
-This is the fingerprint of your full T3 audit trail — every filter, exclusion and column drop you added to the audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
+This is the fingerprint of your full audit trail — every filter, exclusion and column drop you added to the audit, with its reason, exactly as it appears in `audit_steps.yaml` and the report's Methods section.
 
 **What it guarantees:** If this hash matches between two exports, the exact same set of audited decisions was applied, in the same order, with the same reasons. A single word changed in a reason text, or one more filter added to the audit, changes this fingerprint.
 
@@ -88,11 +111,11 @@ This is the fingerprint of your full T3 audit trail — every filter, exclusion 
 
 ---
 
-### 4. Tier 1 key and Tier 2 key — "Which processing was used?"
+### 4. The keys of the tables — "Which processing was used?"
 
-These keys are written in the README and the report, in the image metadata of each plot (`sparmvet:tier1_key`, `sparmvet:tier2_key`), and inside the stored data files (file metadata keys `sparmvet_tier1_key` and `sparmvet_tier2_key`).
+These keys are written in the README and the report, in the image metadata of each plot (`sparmvet:tier1_key` and `sparmvet:table_key`, the key of the table the plot was drawn from), and inside the stored data files (file metadata keys `sparmvet_tier1_key`, `sparmvet_tier2_key` and `sparmvet_tier3_key`).
 
-The **Tier 1 key** is made for each table. It is built from the processing rules of that table and of the tables it reads, the content of the data files that table reads, the engine version and the engine that runs the tier. A change in one table changes its key and that of the tables built from it, not the keys of the others. The **Tier 2 key** is built from the Tier 1 key, the Tier 2 steps of the dataset and the engine that runs that tier, so a change upstream always changes it. A plot whose recipe writes `tier3` steps also has a **Tier 3 key** (README, report and image metadata `sparmvet:tier3_key`): the Tier 2 key of its dataset and the plot's own steps; a plot with no `tier3` steps reads its dataset as it is and has no Tier 3 key. The engine that draws a plot is in no table key: a plot is drawn from a stored table. A dataset without Tier 2 steps shows "none (T2 equals T1)".
+The **Tier 1 key** is made for each table. It is built from the processing rules of that table and of the tables it reads, the content of the data files that table reads, the engine version and the engine that runs the tier. A change in one table changes its key and that of the tables built from it, not the keys of the others. A **named T2** and a **named T3** each have a key of their own (the README lists them as `place <id>: key=...`): it is built from the key of the place it reads, the steps of the place and the engine that runs it, so a change upstream always changes it. A plot has no key of its own: it reads a place, and its picture carries the key of that table (`sparmvet:table_key`). The engine that draws a plot is in no table key: a plot is drawn from a stored table.
 
 **What it guarantees:** The system uses these keys to check that its stored data still matches the data analysis recipe and the data. If you edit a wrangling step and reload, the keys differ and the data is recomputed automatically — you never see stored data presented as if it were current.
 
@@ -117,7 +140,7 @@ The **Tier 1 key** is made for each table. It is built from the processing rules
 A data analysis recipe names its engines: `data_engine` and `plot_engine` at its top are the defaults, and a tier or a plot may name its own. `effective_run.yaml` is the place where the engine of the export is written, beside the recipe copy of the session part. The entry `engines` holds:
 
 - `recipe_default`: the two engines the data analysis recipe writes at its top;
-- `tables`: for every table or join the exported plots read, the engine of each tier that ran (tier 2 is "none (T2 equals T1)" when it has no steps);
+- `tables`: for every table or join the exported plots read, the engine of tier 1 and, under `places`, the engine of each named T2 and named T3 (with what it reads);
 - `plots`: for every plot, the engine that drew it, whether it was drawn, and the **theme as it was applied** (the theme components with their values and where they came from, or "plotnine's own default" when the data analysis recipe names no theme). A plot that could not be drawn says so and gives the first line of the reason;
 - `library_versions`: for every engine that appears, the installed versions of the libraries behind it (for `python-polars`: Polars and the transformer; for `python-plotnine`: plotnine, matplotlib and the plot library).
 
@@ -141,7 +164,7 @@ Checking field by field, rather than one collapsed summary, tells you exactly *w
 
 ## What the session part is for
 
-Every export always contains the plots, the Tier 1/Tier 2 data tables, the audit trail, `effective_run.yaml` and the session part. The first group is enough for a reader to **verify** your results: check the hashes, read the Methods section, see what was filtered and why. The session part is for the reader who wants to **work on** your analysis again, a collaborator continuing the work or a reviewer who wants to reproduce a number: they import the zip as a session and the app rebuilds the same tables and plots from the same data and the same audit steps (the T3 and audited files it makes equal the ones in the zip).
+Every export always contains the plots, the tables of the places, the audit trail, `effective_run.yaml` and the session part. The first group is enough for a reader to **verify** your results: check the hashes, read the Methods section, see what was filtered and why. The session part is for the reader who wants to **work on** your analysis again, a collaborator continuing the work or a reviewer who wants to reproduce a number: they import the zip as a session and the app rebuilds the same tables and plots from the same data and the same audit steps (the files of the places and the audited files it makes equal the ones in the zip).
 
 `effective_run.yaml` also holds, under `fingerprints`, the checksum of `audit_steps.yaml`, of every output file and of every file of the session part, and, under `session_part`, the folder of the session and whether it was saved or built when you exported. If you never saved your session, the export builds the session part for you at export time (the README says "built at export") and removes the scratch copy afterwards.
 
@@ -180,7 +203,7 @@ The fingerprints together answer:
 | Did I use the same pipeline configuration? | `data_analysis_recipe_sha256` |
 | Did I use the same batch of raw results? | `data_batch_hash` |
 | Did I make the same editorial (audit) decisions? | `audit_steps_sha256` |
-| Did the data cleaning logic change? | Tier 1 key and Tier 2 key |
+| Did the data cleaning logic change? | The keys of the tables and places |
 | Did the software itself change between two runs? | `engine_fingerprint` / `git_commit` |
 
 When you publish a figure, these values together are your audit trail. Anyone who imports your export (the session part holds the recipe copy and the data) can regenerate the same result — and anyone who only reads it can verify it using the fingerprints in `effective_run.yaml`. The fingerprints show a change made by hand; they cannot stop someone who recomputes them.
@@ -189,7 +212,7 @@ When you publish a figure, these values together are your audit trail. Anyone wh
 
 ## The lineage graph: what connected what
 
-Your export bundle contains a `lineage/` folder with a file called `lineage_graph.json`. This file describes, in machine-readable form, the full chain of steps that produced every plot in your export: which raw data files fed in, what wrangling transformations were applied, how datasets were joined, and which plots came out the other end.
+Your export bundle contains a `lineage/` folder with a file called `lineage_graph.json`. This file describes, in machine-readable form, the full chain of steps that produced every plot in your export: which raw data files fed in, what wrangling transformations were applied, how datasets were joined, and which plots came out the other end. With audit steps, every place an audit made (for example "steps for this plot") is a node too, and the report diagram draws it.
 
 The same information appears visually as a **flowchart** and as a **step summary table** inside your `report.qmd` report. The JSON file is for tooling and programmatic use — most users can rely on the diagram in the report.
 
@@ -200,7 +223,7 @@ The flowchart in your report uses shape-coding to distinguish steps:
 | Shape | Meaning |
 |---|---|
 | Cylinder `[(...)]` | **Data source** — a raw TSV file from the pipeline |
-| Rounded rectangle `(...)` | **Wrangling** — cleaning and transformation steps applied to one source |
+| Rounded rectangle `(...)` | **Wrangling** — the steps of the tier 1 of one table, or a named T2 or named T3 |
 | Rhombus `{...}` | **Join / Assembly** — where multiple sources are combined |
 | Rectangle `[...]` | **Plot** — the final visualisation produced |
 
@@ -254,7 +277,7 @@ If you rerun an export and the fingerprints differ from a previous one, it means
 | `data_analysis_recipe_sha256` | The data analysis recipe YAML file was edited |
 | `data_batch_hash` | A source data file was updated (pipeline rerun) |
 | `audit_steps_sha256` | A filter, exclusion, column drop or its reason text was added to the audit, changed, or removed |
-| Tier 1 key / Tier 2 key | The processing changed: a wrangling step (Tier 1 changes both keys, a Tier 2 step only the Tier 2 key), the data, or the engine version |
+| The key of a table or place | The processing changed: a step of the table (a change at T1 changes the keys of every place built from it), a step of a named T2 or named T3 (only the places below it), the data, or the engine version |
 | `engine_fingerprint` / `git_commit`, everything else unchanged | The software itself was updated between the two runs — worth checking release notes or recent fixes before assuming your analysis logic changed |
 
 Differences are not errors — they are informative. They tell you exactly which part of the analysis changed between two runs.
