@@ -372,9 +372,12 @@ def test_a_copy_with_no_step_builds_nothing_new_for_every_shipped_recipe(tmp_pat
     anchors, audit_dir = tmp_path / "anchors", tmp_path / "audit"
     copy = start_audit(original.raw, "1a2b3c4d").recipe
     if recipe_id in REFUSED_ON_PURPOSE:
+        # A fault of the recipe at a place no audit step needs does not stop the audit of the copy (the decision of c8964abfc): the copy with no step builds and writes nothing, and the
+        # faulty original itself is still refused where it is built: said, never a table served.
+        done = run_audit(orch, recipe_id, copy, anchors, audit_dir)
+        assert done.built_tables == [] and not audit_dir.exists() or not any(audit_dir.rglob("*.parquet")), "no table was written in the audit's folder"
         with pytest.raises(SPARMVET_Error):
-            run_audit(orch, recipe_id, copy, anchors, audit_dir)       # the original itself cannot be built: said, never a table served
-        assert not audit_dir.exists(), "a refused run leaves nothing"
+            orch.materialize_plot_table(recipe_id, next(iter(graph.plots())), anchors)
         return
     done = run_audit(orch, recipe_id, copy, anchors, audit_dir)
     tables = [nid for nid in graph.nodes() if graph.node(nid).kind == "T1"]

@@ -113,7 +113,7 @@ def mapping_key(path: Path, project: Path) -> str:
 
 
 def current_branch(project: Path) -> str:
-    out = subprocess.run(["git", "-C", str(project), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True)
+    out = subprocess.run(["git", "-C", str(project), "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True, encoding="utf-8")
     return out.stdout.strip()
 
 

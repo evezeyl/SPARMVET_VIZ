@@ -41,6 +41,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 
 from utils.recipe_migration import _content_end
+from utils.strict_yaml import dump_plain
 from utils.text_encoding import text_by_bytes
 
 SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")
@@ -715,7 +716,7 @@ class Migration:
                     merged[k] = v
             if la is not None:
                 first, last = doc.pair_lines(*la)
-                body = yaml.safe_dump(merged, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip("\n").split("\n")
+                body = dump_plain(merged, default_flow_style=False, allow_unicode=True, sort_keys=False).rstrip("\n").split("\n")
                 doc.replace_lines(first, last, [f"{indent}labels:"] + [f"{indent}  {line}" for line in body])
             else:
                 raise NotPlaced(f"{b_id} writes labels and {a_id} none: merge them by hand")

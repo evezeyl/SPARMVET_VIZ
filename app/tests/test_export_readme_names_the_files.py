@@ -2,6 +2,7 @@
 
 Before: the "Tiers" line said "every plot has a T3 file" while a named place with no steps has no file and a plot has no table file of its own. The words "T3-steps hashes" named
 what is the hash of the audit steps (and the Reshuffle seed pins, D-1330).
+Third round: the list is read from the section 'Tables and plots' only (before, the backticked files of other sections hid an omission); MUTATION R3: the audited files are left out of that list.
 
 Mutation index (each seen failing): MUTATION R1 the README lists a file the zip does not hold; MUTATION R2 the old sentence "every plot has a T3 file" is back.
 
@@ -36,15 +37,15 @@ def readme_and_files(tmp_path, monkeypatch, nodes, shared):
 
 
 def listed_tables(readme: str) -> set:
-    """The table files the README names: the lines of 'Tables and plots' under their folder, and every file written with its folder in backticks."""
+    """The table files the README names in its list 'Tables and plots' (under their folder), and nowhere else: a sentence elsewhere in the page that names an audited file must not hide an omission
+    from the list."""
     found, folder = set(), None
-    section = readme.split("Tables and plots", 1)[1].split("\nPlots reached by audit steps", 1)[0].split("\n  plot ", 1)[0]
+    section = readme.split("Tables and plots\n" + "-" * 20 + "\n", 1)[1].split("\nPlots reached by audit steps", 1)[0].split("\n  plot ", 1)[0]
     for line in section.splitlines():
         if re.fullmatch(r"  [^\s]+/", line):
             folder = line.strip()
         elif folder and (m := re.match(r"    (\S+\.tsv)\b", line)):
             found.add(folder + m.group(1))
-    found |= set(re.findall(r"`([^`\s]+\.tsv)`", readme))
     return found
 
 
@@ -60,5 +61,22 @@ def test_the_readme_names_exactly_the_table_files_of_the_zip(tmp_path, monkeypat
 def test_the_readme_does_not_say_that_every_plot_has_a_t3_file(tmp_path, monkeypatch, name):
     nodes, shared = CASES[name]
     readme, files = readme_and_files(tmp_path, monkeypatch, nodes, shared)
-    assert "every plot has a T3 file" not in readme and "T3-steps" not in readme
+    assert "every plot has a T3 file" not in readme and "T3-steps" not in readme and "audit-steps hash" not in readme
     assert "only for a named place that has steps" in readme
+
+
+def test_the_list_of_tables_fails_when_the_audited_files_are_left_out_of_the_section(tmp_path, monkeypatch):
+    """The reader must read the section only: the page names the audited files in other sentences, which must not fill the gap (the mutation that survived)."""
+    nodes, shared = CASES["step_at_a_table"]
+    readme, files = readme_and_files(tmp_path, monkeypatch, nodes, shared)
+    audited = {f for f in files if f.endswith("_audited.tsv")}
+    assert audited and audited <= listed_tables(readme)
+    names = {a.rsplit("/", 1)[1] for a in audited}
+    cut = "\n".join(l for l in readme.splitlines() if not (l.startswith("    ") and any(l.strip().startswith(n) for n in names) and "audit steps applied" in l))
+    assert listed_tables(cut) != files, "the omission must be seen"
+    assert audited & listed_tables(cut) == set()
+
+
+def test_the_hash_is_named_for_what_it_covers(tmp_path, monkeypatch):
+    readme, _files = readme_and_files(tmp_path, monkeypatch, *CASES["no_steps"])
+    assert "audit steps and Reshuffle seed pins" in readme and "audit-steps/engine" not in readme

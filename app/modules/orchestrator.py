@@ -960,12 +960,12 @@ class DataOrchestrator:
             raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{data_analysis_recipe_id}' names no `from:`, so it has no table.")
         held = named_place_index(loaded.raw).get(source)
         if held is not None and held[0] == "tier3":
-            return self.materialize_tier3(data_analysis_recipe_id, source, anchors_dir, keys, on_inputs_changed, handed, tier2_path)
+            return self.materialize_tier3(data_analysis_recipe_id, source, anchors_dir, keys=keys, on_inputs_changed=on_inputs_changed, loaded=handed, tier2_path=tier2_path)
         if held is not None:
-            return self.materialize_tier2(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, held[1]), keys, on_inputs_changed, handed, tier2_path)
+            return self.materialize_tier2(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, held[1]), keys=keys, on_inputs_changed=on_inputs_changed, loaded=handed, tier2_path=tier2_path)
         if source not in schema_bodies(loaded.raw) and source not in (loaded.raw.get("joins") or {}):
             raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{data_analysis_recipe_id}' reads '{source}', which is no table and no named place of the recipe.")
-        return self.materialize_tier1(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, source), keys, on_inputs_changed, handed)
+        return self.materialize_tier1(data_analysis_recipe_id, source, tier1_path_for(anchors_dir, data_analysis_recipe_id, source), keys=keys, on_inputs_changed=on_inputs_changed, loaded=handed)
 
     def source_files_of_raw(self, data_analysis_recipe_id: str, recipe: dict) -> dict[str, Path]:
         """`get_source_files` for a recipe dictionary given (the template being imported into a session, `recipe_copy.CopyOpener`): the same lookup (`locate_dataset_file`, the

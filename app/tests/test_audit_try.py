@@ -228,17 +228,17 @@ def test_the_drop_is_told_in_words_and_says_that_no_row_is_removed():
 # D-0758 (2026-11-29): ResFinder's identity and overlap now reach ST22_Anchor, so a drop of them at T1:ResFinder breaks the join; the drop is tried at a table whose columns no later step reads.
 def test_the_columns_a_drop_removes_are_the_engines_count_rows_are_unchanged_and_the_panel_says_columns_not_rows(world, tmp_path):
     trial = PlaceTrial(world.orch, PlaceAudit(world.orch, world.anchors, tmp_path / "audit_anchors"), tmp_path / TRIAL_FOLDER)
-    result = trial.try_step(RECIPE_ID, [], tried_drop_nodes(["proportion_1"], ["T1:Bracken"]), world.plans)
+    result = trial.try_step(RECIPE_ID, [], tried_drop_nodes(["taxon_1"], ["T1:Bracken"]), world.plans)
     assert result.error is None
     original = world.orch.materialize_tier1(RECIPE_ID, "Bracken", world.anchors / "Bracken.parquet").collect()
     effect = result.effects[0]
     assert effect.rows_before == effect.rows_after == original.height, "a drop removes no row"
     assert effect.columns_before == original.width and effect.columns_after == original.width - 1 and effect.columns_removed == 1
     assert effect.state == "table changed", "the columns differ, so the table is not the same one although the rows are"
-    model = panel_model(result, drop_condition_lines(["proportion_1"]), name_of(world), KIND_DROP)
+    model = panel_model(result, drop_condition_lines(["taxon_1"]), name_of(world), KIND_DROP)
     assert model.effects[0] == f"Bracken: Table, T1: the step drops 1 column of {original.width} here (table changed)."
     assert "removes" not in model.effects[0] and "row" not in model.effects[0], "MUTATION Y6: the words of a drop never speak of rows"
-    assert trial.trial_place("T1:Bracken").collect_schema().names() == [c for c in original.columns if c != "proportion_1"], "the table shown with the trial lacks the column"
+    assert trial.trial_place("T1:Bracken").collect_schema().names() == [c for c in original.columns if c != "taxon_1"], "the table shown with the trial lacks the column"
     trial.discard()
 
 

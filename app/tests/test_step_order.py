@@ -399,8 +399,8 @@ CONCORDANCE_CASES = {
     "one-removal": lambda removed, thr: [exclusion("n1", [removed])],
     "removal-then-threshold": lambda removed, thr: [exclusion("n1", [removed]), filter_row("n2", "n50", "ge", thr)],
     "threshold-then-removal": lambda removed, thr: [filter_row("n2", "n50", "ge", thr), exclusion("n1", [removed])],
-    "drop-then-removal": lambda removed, thr: [drop_column("n3", "country"), exclusion("n1", [removed])],
-    "removal-then-drop": lambda removed, thr: [exclusion("n1", [removed]), drop_column("n3", "country")],
+    "drop-then-removal": lambda removed, thr: [drop_column("n3", "n50"), exclusion("n1", [removed])],
+    "removal-then-drop": lambda removed, thr: [exclusion("n1", [removed]), drop_column("n3", "n50")],
     "country-one-of": lambda removed, thr: [filter_row("n4", "country", "in", ["Norway", "France"])],
 }
 
@@ -441,7 +441,7 @@ def test_the_exported_recipe_rerun_equals_the_audit_data(run_plot, world, raw_co
     assert rerun.columns == home.columns, f"{case}: columns differ: {rerun.columns} vs {home.columns}"
     assert rerun.equals(home), f"{case}: the re-run of the exported recipe differs from the audit data"
     if nodes:
-        assert home.height < tier2.height or "country" not in home.columns, f"{case}: the audit steps changed nothing"
+        assert home.height < tier2.height or "n50" not in home.columns, f"{case}: the audit steps changed nothing"
 
 
 @pytest.fixture(scope="module")
