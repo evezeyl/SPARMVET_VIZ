@@ -161,7 +161,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     argument is not changed. `plans`: the engine's plan book of the open recipe (`app/modules/plan_composer.py`); without it the rule reads only the names the recipe declares and
     a drop it cannot follow is refused too, with the sentence "The app cannot YET follow ..." (D-0460, `utils.key_drop`); a key that a join reads behind a step it cannot read is named as a key only when the plan is there.
     """
-    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) else None
+    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
     for node in steps or []:

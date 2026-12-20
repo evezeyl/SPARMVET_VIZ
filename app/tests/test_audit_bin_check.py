@@ -128,3 +128,10 @@ def test_the_check_of_the_steps_names_the_step_that_fails(world, monkeypatch):
         assert home.open_recipe["check"]([DROP, LATER]) is None
         problem = home.open_recipe["check"]([LATER])
     assert problem is not None and problem.step_id == "f9"
+
+
+def test_a_restore_judges_nothing_while_the_recipe_is_not_open_yet():
+    """The recipe that is not usable yet is an empty stand-in; a stored step for one plot must not be refused as "the recipe has no plot" then (it was, at a Restore at the start: the step was lost)."""
+    from app.modules.session_manager import split_key_drops
+    kept, refused = split_key_drops([DROP, OTHER], {}, None)
+    assert [n["id"] for n in kept] == ["d0", "f1"] and refused == []
