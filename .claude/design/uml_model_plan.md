@@ -418,6 +418,8 @@ Remember: `audit_uml_model.py` checks tags against the repository only, not whet
 check, "no effect" status, warnings), and show the entity counts in the project overview. Until then those two diagrams
 show the levels of section 5 as agreed earlier.
 
+**The `from:` change (2026-12-20, task UML-AFTER-FROM):** `HOME-AUDIT-LINEAGE` and `HOME-AUDIT-EFFECT` still show a T2 per table and a T3 per plot. Their first box says "OLD FORM, TO REDRAW" until they are redrawn with named T2 and named T3 places, a plot that reads one place with `from:`, and the place the audit makes for one plot (D-1426, D-1452, D-1456, D-1514, D-1612). The three HOME wireframes show the button "?Recipe" above the Info panel (D-1635, D-1658); add its `code` tag (`app/handlers/recipe_guide_handlers.py:guide_button_ui`) when the branch is merged.
+
 **Added 2026-11-11 (guard rails, issue #64):** `HOME-AUDIT-GUARDRAILS` (info, warning, confirm with a reason, block, with
 the check ids of `home_audit_steps.md` section 19); `HOME-AUDIT-FLOW` now shows the guard rails, the reason category, the
 acknowledged warnings and the read-only lineage map (own renderer in HOME; data from `blueprint_arch`; Blueprint
