@@ -18,7 +18,7 @@ libs/utils/src/utils/recipe_check.py, app/handlers/filter_and_audit_handlers.py.
 If deleted: the table, the plot and the action do not filter, and the export cannot type an old value.
 """
 # @deps
-# provides: function:kind_of, function:type_words, function:read_filter_value, function:check_filter_value, function:filter_condition, function:check_filter, function:unit_and_zone, function:duration_ns, constant:UNIT_NS, class:FilterValueError
+# provides: function:kind_of, function:is_decimal, function:type_words, function:read_filter_value, function:check_filter_value, function:filter_condition, function:check_filter, function:unit_and_zone, function:duration_ns, constant:UNIT_NS, class:FilterValueError
 # consumes: polars
 # consumed_by: app/modules/t3_audit_engine.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/transformer/src/transformer/actions/modified.py, libs/utils/src/utils/t3_translator.py, libs/utils/src/utils/recipe_check.py, app/handlers/filter_and_audit_handlers.py, libs/utils/tests/test_filter_values.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-104
@@ -158,7 +158,7 @@ _DECIMAL_NUMBER = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 _DECIMAL_POWER_LIMIT = 1000   # a value written with a power of ten beyond this is refused (a Decimal column holds 38 digits at most)
 
 
-def _is_decimal(dtype: Any) -> bool:
+def is_decimal(dtype: Any) -> bool:
     return dtype is not None and str(dtype).startswith("Decimal")
 
 
@@ -261,7 +261,9 @@ def _decimal_expr(column: str, op: str, value: Any, dtype: Any, closed: str) -> 
         raw = list(value) if isinstance(value, (list, tuple)) else [value]
         numbers = [_decimal_of(v, dtype) for v in raw]
         # a value the column cannot hold (finer than its scale, or too large) equals no row: it is left out of the list
-        holdable = [n for n in numbers if abs(n) <= top and len(set(grid(n))) == 1]
+        # every kept value is brought to the scale of the column first, as `compare` does: Polars reads the scale of a list from its first
+        # item, so "1.0" before a value that uses all the digits would turn that value into a missing one
+        holdable = [grid(n)[0] for n in numbers if abs(n) <= top and len(set(grid(n))) == 1]
         expr = col.is_in(pl.Series(holdable, dtype=column_dtype).implode()) if holdable else constant(False)
         return expr if op == "in" else ~expr
     return compare(op, _decimal_of(value, dtype))
@@ -277,7 +279,7 @@ def read_filter_value(value: Any, dtype: Any) -> Any:
     a number written as text as a float when the float keeps every digit and as its exact text when it does not.
     """
     kind = kind_of(dtype)
-    if kind == "float" and _is_decimal(dtype):
+    if kind == "float" and is_decimal(dtype):
         return _decimal_value(value, dtype)
     if kind in ("int", "float"):
         if isinstance(value, bool) or value is None or isinstance(value, (list, tuple, dict)):
@@ -340,7 +342,7 @@ def check_filter_value(value: Any, dtype: Any) -> None:
     """
     kind = kind_of(dtype)
     is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
-    if kind == "float" and _is_decimal(dtype) and (is_number or isinstance(value, (Decimal, str))):
+    if kind == "float" and is_decimal(dtype) and (is_number or isinstance(value, (Decimal, str))):
         # A Decimal column takes a number, a Decimal and a number written as text (the only way to write a digit a float cannot hold);
         # text that is no number, nan and infinity are refused here in the plain words of every number column.
         _decimal_of(value, dtype)
@@ -508,7 +510,7 @@ def filter_condition(column: str, op: str, value: Any, dtype: Any, closed: str =
     if isinstance(value, (list, tuple)) and op in ("eq", "ne"):
         op = "in" if op == "eq" else "not_in"
     _refuse_operator(op, value, dtype)
-    if kind == "float" and _is_decimal(dtype):
+    if kind == "float" and is_decimal(dtype):
         # exact: a Decimal column is compared as Decimals, never through a float
         if op == "between":
             return _decimal_condition(column, op, [_operand(v, dtype, strict) for v in value], dtype, closed)
