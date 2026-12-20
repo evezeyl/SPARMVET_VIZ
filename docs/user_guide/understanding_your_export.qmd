@@ -34,7 +34,7 @@ The zip holds one folder, named with the date, the time and your user name. In i
 | `lineage/lineage_graph.json` | What fed what (see below). |
 | `session/<session id>/` | Your session: the register, the recipe copy, the data files and every save of the audit steps. |
 
-**An export that could not be made.** If the recipe is not available, the data or the recipe changed on disk after you opened the view, an audit step cannot run, or the computer fails (no memory, disk full, no right to write), nothing is exported. You get a zip that holds only `EXPORT_NOT_CREATED.txt`. It says what happened and what to do. For an audit step that cannot run it lists every step that fails, with the step in words, your reason, its place, the plots it concerns and the engine's words. A file name that appears twice in the zip also stops the export.
+**An export that could not be made.** If the recipe is not available, the data or the recipe changed on disk after you opened the view, an audit step cannot run, or the computer fails (no memory, disk full, no right to write), nothing is exported. You get a zip that holds only `EXPORT_NOT_CREATED.txt`. It says what happened and what to do. For an audit step that cannot run it lists every step that fails, with the step in words, your reason, its place, the plots it concerns and the engine's words; when an earlier step took the column away, it names that step. A fault of the recipe or its data is told in plain words ("the recipe or its data could not be used"), not as an unexpected error. A file name that appears twice in the zip also stops the export.
 
 Every bundle contains a file called **`effective_run.yaml`** at its top level. This is the full verification record: hashes, per-plot random seeds, a fingerprint of every other file of the bundle, and environment details. This page explains what each entry means and why it is there.
 
@@ -212,7 +212,7 @@ When you publish a figure, these values together are your audit trail. Anyone wh
 
 ## The lineage graph: what connected what
 
-Your export bundle contains a `lineage/` folder with a file called `lineage_graph.json`. This file describes, in machine-readable form, the full chain of steps that produced every plot in your export: which raw data files fed in, what wrangling transformations were applied, how datasets were joined, and which plots came out the other end.
+Your export bundle contains a `lineage/` folder with a file called `lineage_graph.json`. This file describes, in machine-readable form, the full chain of steps that produced every plot in your export: which raw data files fed in, what wrangling transformations were applied, how datasets were joined, and which plots came out the other end. With audit steps, every place an audit made (for example "steps for this plot") is a node too, and the report diagram draws it.
 
 The same information appears visually as a **flowchart** and as a **step summary table** inside your `report.qmd` report. The JSON file is for tooling and programmatic use — most users can rely on the diagram in the report.
 

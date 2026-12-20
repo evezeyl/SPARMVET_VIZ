@@ -71,7 +71,7 @@ Paths are as the sources state them (this page, the user guide `understanding_yo
 | `report.qmd` and the rendered `report.<html|pdf|docx>` | The report (section 11). | P | built |
 | `report_RENDER_FAILED.txt` | When Quarto could not render the chosen format; `report.qmd` stays. | P | built |
 | `lineage/lineage_graph.json` | The lineage of every plot as a shared-node graph (`lineage_per_plot` maps a plot to its chain). | P | built (`export_handlers.py`, nodes and edges from `app/modules/export_lineage.py`: every place of the recipe is a node, also one that no plot reads, and the edges are the edges of the recipe graph, so a named place has its parents and children; test `app/tests/test_export_lineage_graph.py`). **Decided (D-1273):** the bundle keeps this file now; when a file made from the recipe graph is built, it replaces this file, so the bundle never loses the lineage (task EXPORT-LINEAGE-GRAPH-KEEP) |
-| `EXPORT_NOT_CREATED.txt` | The ONLY file of a refused export: what changed and what to do. | - | built (section 9) |
+| `EXPORT_NOT_CREATED.txt` | The ONLY file of a refused export: what changed and what to do. A fault of the recipe or its data has its own plain line (not "unexpected"); a failing audit step that an earlier step made fail names that step. | - | built (section 9); the two lines: `task/from-export-fix`, commits 28d0241a3 and f2d86b3de (`export_fault.py`, `audit_run.py`) |
 
 The size of the zip is watched: above 500 MB the export warns, never blocks (D-1004, D-0972; the limit is a deployment setting).
 
@@ -210,7 +210,7 @@ Every bundle holds at its top level `audit_log.jsonl` and `audit_log.md` (D-0478
 - **Contact, version, engine, theme:** in `effective_run.yaml` and README (section 6).
 - **Per-source-file hashes and keys:** README and report.
 - **Metadata provenance:** when a custom metadata file was uploaded, its original file name is recorded in the README and in the report front-matter (this page).
-- **The lineage:** `lineage/lineage_graph.json` and the Data Lineage diagram in the report (shapes: cylinder source, rounded rectangle wrangling, rhombus join, rectangle plot; a shared dataset appears once, with an arrow to each plot that uses it).
+- **The lineage** (a place an audit made is a node too, read from the audit copy when there is one; branch `task/from-export-fix`, commit 11ac447f5, D-1514): `lineage/lineage_graph.json` and the Data Lineage diagram in the report (shapes: cylinder source, rounded rectangle wrangling, rhombus join, rectangle plot; a shared dataset appears once, with an arrow to each plot that uses it).
 
 ---
 
