@@ -175,7 +175,7 @@
 - **Role:** `info`
 - **provides:** `function:parse_path`, `function:form_node`, `class:FormNode`
 - **consumes:** `libs/utils/src/utils/recipe_check.py (spec)`
-- **consumed_by:** `app/blueprint/check_service.py`, `app/tests/test_blueprint_problem_form.py`
+- **consumed_by:** `app/blueprint/check_service.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`
 
 ## `app/blueprint/scaffold.py`
@@ -391,7 +391,7 @@
 - **Role:** `ref`
 - **provides:** `function:entity_id_columns`, `function:log_of`, `function:record_added`, `function:record_removed`, `function:record_restored`, `function:record_export`, `function:warning_of`
 - **consumes:** `app/modules/audit_log.py`, `app/modules/app_root.py (app_folder)`
-- **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_audit_log_use.py`
+- **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0679`, `D-0748`, `D-0817)`
 
 ## `app/modules/audit_place_view.py`
@@ -471,6 +471,11 @@
 - **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/audit_trial.py`, `app/tests/test_audit_view.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 8`, `11`, `13`, `.claude/knowledge/architecture_decisions.md#adr-101`
 
+## `app/modules/button_words.py`
+- **Role:** `ref`
+- **provides:** `constant:ADD_LABEL`, `constant:TRY_LABEL`, `constant:DISCARD_LABEL`, `constant:FILTER_ADD_LABEL`
+- **consumed_by:** `app/modules/audit_add.py`, `app/modules/audit_try.py`, `app/modules/step_bar.py`, `app/modules/renamed_keys.py`, `app/handlers/trial_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/tests/test_button_words.py`
+
 ## `app/modules/data_analysis_recipe_validator.py`
 - **Role:** `ref`
 - **provides:** `function:load_uploaded_recipe`, `function:load_config_or_problems`, `function:uploaded_recipe_report`, `function:find_data_analysis_recipes`, `function:fragment_tiers`, `function:fragment_old_shape`, `function:read_data_analysis_recipe_header`, `function:resolve_contact`, `function:export_contact_record`, `function:export_contact_readme_line`, `function:rejected_recipe_text (GATE-GAP-1)`, `function:data_status_of + class:DataStatus + function:data_status_text (D-0760`, `D-0763`, `D-0764)`
@@ -480,7 +485,7 @@
 
 ## `app/modules/data_change_notice.py`
 - **Role:** `ref`
-- **provides:** `function:data_files_changed_notice`, `function:notice_after_data_change`
+- **provides:** `function:data_files_changed_notice`, `function:notice_after_data_change`, `function:data_change_notice_for`, `function:read_other_data_notice`, `const:EDITED`, `const:OTHER_DATA`, `const:NO_DATA`, `const:SAME`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/tests/test_data_change_notice.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#adr-089`
 
@@ -715,7 +720,7 @@
 
 ## `app/modules/place_path.py`
 - **Role:** `ref`
-- **provides:** `function:plot_path`, `function:path_of`, `function:choices`, `function:table_choices`, `function:start_choice`, `function:resolve`, `function:place_text`, `function:plot_place`, `function:is_choice`, `class:Choice`, `constant:SRC`, `constant:T1`, `constant:T3_EQUAL`
+- **provides:** `function:plot_path`, `function:path_of`, `function:choices`, `function:table_choices`, `function:start_choice`, `function:resolve`, `function:place_text`, `function:place_text_with_table`, `function:plot_place`, `function:is_choice`, `class:Choice`, `constant:SRC`, `constant:T1`, `constant:T3_EQUAL`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`, `libs/utils/src/utils/display_names.py (shown_names`, `shown_name)`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/modules/audit_place_view.py`, `app/modules/tables_list.py`, `app/tests/test_place_path.py`
 - **doc:** `.claude/design/studies/from_keyword_2026-12/DESIGN.md sections 7.1`, `9.1`
@@ -763,7 +768,7 @@
 - **Role:** `ref`
 - **provides:** `module:recipe_banner`
 - **consumes:** `-`
-- **consumed_by:** `app/handlers/home_theater.py`, `app/tests/test_recipe_banner.py`
+- **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0410`, `D-0470`, `D-0474`, `D-0482)`
 
 ## `app/modules/recipe_copy.py`
@@ -795,7 +800,7 @@
 ## `app/modules/report_render.py`
 - **Role:** `ref`
 - **provides:** `function:render_command`, `function:render_timeout`
-- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_report_render.py`
+- **consumed_by:** `app/handlers/export_handlers.py`
 - **doc:** `.claude/design/export_specification.md`
 
 ## `app/modules/session_choice.py`
@@ -1078,7 +1083,7 @@
 ## `app/tests/browser_view.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/lineage_view.js (the chosen places and their Show buttons)`
-- **consumed_by:** `app/tests/test_audit_add_browser.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_shiny_na_tick.py`, `app/tests/test_shiny_step_order.py`, `app/tests/test_tier_decides_filter_form.py`, `app/tests/test_filter_form_survives_rerender.py`, `app/tests/test_shiny_plot_tier3.py`, `app/tests/test_shiny_seed_places.py`, `app/tests/test_shiny_plot_errors.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_shiny_session_restore.py`, `app/tests/test_shiny_apply_blocked.py`, `app/tests/test_export_download.py`, `app/tests/test_shiny_smoke.py`
+- **consumed_by:** `app/tests/test_audit_add_browser.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_shiny_na_tick.py`, `app/tests/test_shiny_step_order.py`, `app/tests/test_tier_decides_filter_form.py`, `app/tests/test_filter_form_survives_rerender.py`, `app/tests/test_shiny_plot_tier3.py`, `app/tests/test_shiny_seed_places.py`, `app/tests/test_shiny_plot_errors.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_shiny_session_restore.py`, `app/tests/test_export_download.py`, `app/tests/test_shiny_smoke.py`
 
 ## `app/tests/data_import_verdicts.py`
 - **Role:** `info`
@@ -2257,8 +2262,8 @@
 
 ## `libs/utils/src/utils/component_names.py`
 - **Role:** `ref`
-- **provides:** `constant:COMPONENT_PREFIXES`, `function:split_component_name`, `function:plotnine_name_of`, `function:component_family`, `function:scale_aesthetic`, `function:is_family`, `function:has_component_prefix`
-- **consumed_by:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/errors.py`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/random_layers.py`, `app/shared/catalogues.py`
+- **provides:** `constant:COMPONENT_PREFIXES`, `function:split_component_name`, `function:plotnine_name_of`, `function:component_family`, `function:scale_aesthetic`, `function:is_family`, `function:has_component_prefix`, `function:old_name_sentence`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/old_names.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/errors.py`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/random_layers.py`, `app/shared/catalogues.py`
 - **doc:** `.claude/rules/rules_viz_factory.md`
 
 ## `libs/utils/src/utils/config_loader.py`
@@ -2285,7 +2290,7 @@
 - **Role:** `ref`
 - **provides:** `function:declared_plan_book`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/step_effects.py`, `libs/utils/src/utils/plan_book.py`
-- **consumed_by:** `libs/utils/src/utils/key_drop.py`, `libs/utils/tests/test_declared_plans.py`
+- **consumed_by:** `libs/utils/src/utils/key_drop.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0358`, `D-0351`, `D-0325)`
 
 ## `libs/utils/src/utils/deployment_error.py`
@@ -2386,7 +2391,7 @@
 ## `libs/utils/src/utils/formula_check.py`
 - **Role:** `ref`
 - **provides:** `function:formula_problems`, `function:evaluate_formula`, `function:exponent_columns`, `function:function_string_problems`, `function:smoother_formula_problems`, `constant:SMOOTHER_FUNCTIONS`, `function:denied_methods`, `function:member_refusal`, `function:refused_members`, `constant:REFUSED_BY_NAME`, `constant:REFUSED_BY_NAME_SUGGESTION`, `constant:RANDOM_REFUSAL`, `constant:REFUSED_DTYPES`, `constant:MODULE_FUNCTIONS`, `constant:MATH_FUNCTIONS`, `constant:PLOT_FUNCTION_MODULES`, `constant:PLOT_FUNCTION_NAMES`, `constant:PYTHON_MATH_FUNCTIONS`, `constant:MATH_CONSTANTS`, `class:FormulaError`
-- **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`, `libs/id_reconciliation/src/id_reconciliation/core.py`, `libs/viz_factory/tests/test_stat_function_names_drawn.py`
+- **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`, `libs/id_reconciliation/src/id_reconciliation/core.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 15; check ST06)`
 
 ## `libs/utils/src/utils/from_migration.py`
@@ -2558,7 +2563,7 @@
 - **Role:** `ref`
 - **provides:** `function:check_recipe`, `function:spec`, `function:plot_keys`, `function:actions_at`, `function:step_place_problems`, `function:engine_problems`, `class:Problem`, `class:Result`, `constant:RECIPE_ID_FORM`, `constant:AU05_TEXT`, `constant:AU05_FIX`
 - **consumes:** `libs/utils/src/utils/portable_names.py (id_problem`, `is_snake`, `collision_groups`, `IdForm: N01`, `N02`, `P03`, `I04)`, `libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07)`, `libs/utils/src/utils/recipe_spec.yaml`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/action_names.py`, `libs/utils/src/utils/ui_schema.py`, `libs/utils/src/utils/formula_check.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/polars_types.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/fix_text.py (split_fix`, `with_fix)`, `libs/utils/src/utils/key_drop.py (DropGate: the key-drop rule of an audit step`, `ST08)`
-- **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM)`, `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/convert_gallery_examples.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
+- **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM)`, `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 3 to 11`, `14; S12)`, `.claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3`, `6: the codes F01 to F09)`
 
 ## `libs/utils/src/utils/recipe_edit.py`
@@ -2912,24 +2917,10 @@
 - **consumed_by:** `libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py`, `HOME`, `the export`, `Blueprint and the gallery through PlotEngines)`, `app/handlers/home_theater.py (show_draw_errors)`, `app/tests/test_render_every_plot.py`, `libs/viz_factory/tests/`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-081`, `ADR-090`, `ADR-094`, `ADR-106)`
 
-## `libs/viz_factory/tests/debug_audit.py`
-- **Role:** `plot`
-- **provides:** `script:debug_audit (viz_factory)`
-- **consumes:** `libs/viz_factory/src/viz_factory/`, `libs/viz_factory/tests/test_data/`
-- **consumed_by:** `manual component audit`
-- **doc:** `.claude/rules/rules_data_engine.md`
-
-## `libs/viz_factory/tests/debug_bulk_sync.py`
-- **Role:** `plot`
-- **provides:** `script:debug_bulk_sync`
-- **consumes:** `libs/viz_factory/src/viz_factory/`, `assets/gallery_data/`
-- **consumed_by:** `manual gallery bulk-sync testing`
-- **doc:** `.claude/rules/rules_data_engine.md`
-
 ## `libs/viz_factory/tests/debug_distiller.py`
 - **Role:** `plot`
 - **provides:** `script:debug_distiller`
-- **consumes:** `libs/viz_factory/tests/test_data/`
+- **consumes:** `plotnine`
 - **consumed_by:** `manual distiller testing`
 - **doc:** `.claude/rules/rules_data_engine.md`
 
@@ -2939,19 +2930,6 @@
 - **consumes:** `libs/transformer/tests/debug_assembler.py (output: tmp/EVE_contracted_*.parquet)`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/src/utils/recipe_tiers.py (plot_from)`
 - **consumed_by:** `testing/recipes/*/README.md`
 - **doc:** `.claude/rules/rules_agent_role_bioscientist.md#7`
-
-## `libs/viz_factory/tests/debug_runner.py`
-- **Role:** `plot`
-- **provides:** `script:debug_runner (viz_factory)`
-- **consumes:** `libs/viz_factory/src/viz_factory/`, `libs/viz_factory/tests/test_data/`
-- **consumed_by:** `libs/viz_factory/tests/viz_factory_integrity_suite.py`
-- **doc:** `.claude/rules/rules_data_engine.md`
-
-## `libs/viz_factory/tests/debug_viz_factory_audit.py`
-- **Role:** `plot`
-- **provides:** `script:debug_viz_factory_audit`
-- **consumes:** `.claude/tasks/tasks.md`, `libs/viz_factory/src/`, `libs/viz_factory/tests/test_data/`, `tmp/`
-- **doc:** `.claude/rules/workspace_standard.md#5`
 
 ## `libs/viz_factory/tests/debug_viz_factory_tier3.py`
 - **Role:** `plot`
@@ -3042,13 +3020,6 @@
 ## `libs/viz_factory/tests/test_warnings_reach_the_user.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings`, `show_draw_errors)`
-
-## `libs/viz_factory/tests/viz_factory_integrity_suite.py`
-- **Role:** `plot`
-- **provides:** `script:viz_factory_integrity_suite`
-- **consumes:** `libs/viz_factory/tests/debug_runner.py`, `libs/viz_factory/tests/test_data/`, `libs/viz_factory/src/viz_factory/`
-- **consumed_by:** `CI / manual audit`
-- **doc:** `.claude/rules/rules_data_engine.md`
 
 ## `libs/viz_gallery/src/viz_gallery/example_recipe.py`
 - **Role:** `info`

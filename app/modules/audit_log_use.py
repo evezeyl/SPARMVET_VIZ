@@ -6,7 +6,7 @@ A log that cannot be written never stops the step (D-0581: nothing blocks): ever
 # @deps
 # provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_restored, function:record_export, function:warning_of
 # consumes: app/modules/audit_log.py, app/modules/app_root.py (app_folder)
-# consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/tests/test_audit_log_use.py
+# consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0679, D-0748, D-0817)
 # @end_deps
 """

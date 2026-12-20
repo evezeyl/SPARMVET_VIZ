@@ -9,7 +9,7 @@ If deleted: HOME has no banner rule and each reader would write its own.
 # @deps
 # provides: module:recipe_banner
 # consumes: -
-# consumed_by: app/handlers/home_theater.py, app/tests/test_recipe_banner.py
+# consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/decision_ledger.md (D-0410, D-0470, D-0474, D-0482)
 # @end_deps
 from typing import Any, Optional
