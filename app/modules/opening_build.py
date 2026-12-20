@@ -220,6 +220,12 @@ def _tables_read(raw: dict, ident: str) -> list:
     return join_from(body) if body is not None else []
 
 
+def _unchecked_sources(raw: dict, ident: str, failed_tables: set) -> list:
+    """The source tables (read from a file) that the joined table `ident` reads and that have not failed: their own reasons are not known yet."""
+    sources = raw.get("data_schemas") or {}
+    return [n for n in _tables_read(raw, ident) if n in sources and n not in failed_tables]
+
+
 def _plain(error: BaseException) -> str:
     """A build error as one plain sentence: its text and its tip (the engine's plan is left out)."""
     text = short_engine_text(error, limit=900)
@@ -299,6 +305,25 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     anchors_dir = Path(anchors_dir)
     told = lambda change: result.inputs_changed.append(change.text)   # noqa: E731
 
+    def tell_sources(item, sources):
+        """Each source that failed is told ONCE with its own reason; one caused by a table already told goes under 'Not checked' (`skipped`)."""
+        def caused_by(source, source_error):
+            cause = getattr(source_error, "cause_table", None)        # a table whose ids could not be made equal because ANOTHER table could not be read
+            return cause if cause and cause != source else None
+        own_first = [s for s in sources if caused_by(*s) is None] + [s for s in sources if caused_by(*s) is not None]
+        for source, source_error in own_first:
+            if source in told_sources:
+                continue
+            cause = caused_by(source, source_error)
+            failed_tables.add(source)
+            failed_items[source] = item if source == item.ident else BuildItem(TIER1, source, "")
+            if cause is not None and cause in told_sources:
+                skipped[source] = (failed_items[source], cause)         # fails only because of the table that was told: "Not checked"
+                continue
+            told_sources.add(source)
+            result.problems.append(f"Dataset '{source}' could not be loaded: {_plain(source_error)}")
+
+
     try:
         check_store(anchors_dir)
         from transformer.anchor import remove_tables_without_separator
@@ -315,8 +340,19 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             if item.kind == TIER1 and item.ident in told_sources:
                 pass                                   # a source that failed and was told by a table that read it: its reason is told once
             elif item.kind == TIER1 and any(n in failed_tables for n in _tables_read(raw, item.ident)):
-                # a table that reads a failed table is not built again: the same cause would be told a second time (the reason is the one already told)
+                # a table that reads a failed table is not built again: the same cause would be told a second time (the reason is the one already told). The sources it reads that nobody
+                # has tried yet ARE read, each alone (a file is read once): one may fail for its own reason, which is told once like any other
                 waited = next(n for n in _tables_read(raw, item.ident) if n in failed_tables)
+                own = []
+                for source in _unchecked_sources(raw, item.ident, failed_tables):
+                    try:
+                        orchestrator.materialize_tier1(recipe_id, source, tier1_path_for(anchors_dir, recipe_id, source), keys=keys, on_inputs_changed=told)
+                    except Exception as source_error:
+                        if failure_kind(source_error) != RECIPE:
+                            raise
+                        own.extend(getattr(source_error, "failed_sources", None) or [(source, source_error)])      # the source's own error, not its wrapper
+                if own:
+                    tell_sources(item, own)
                 failed_tables.add(item.ident)
                 skipped[item.ident] = (item, waited)
             elif item.kind == TIER1:
@@ -357,21 +393,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
                 result.problems.append(_plot_problem(item.ident, error))
             elif sources:
                 # a table that could not read its sources: each source that failed is told ONCE with its own reason; the table itself only fails because of them (told under "Not checked")
-                def caused_by(source, source_error):
-                    cause = getattr(source_error, "cause_table", None)        # a table whose ids could not be made equal because ANOTHER table could not be read
-                    return cause if cause and cause != source else None
-                own_first = [s for s in sources if caused_by(*s) is None] + [s for s in sources if caused_by(*s) is not None]
-                for source, source_error in own_first:
-                    if source in told_sources:
-                        continue
-                    cause = caused_by(source, source_error)
-                    failed_tables.add(source)
-                    failed_items[source] = item if source == item.ident else BuildItem(TIER1, source, "")
-                    if cause is not None and cause in told_sources:
-                        skipped[source] = (failed_items[source], cause)         # fails only because of the table that was told: "Not checked"
-                        continue
-                    told_sources.add(source)
-                    result.problems.append(f"Dataset '{source}' could not be loaded: {_plain(source_error)}")
+                tell_sources(item, sources)
                 if item.ident not in told_sources:
                     skipped[item.ident] = (item, sources[0][0])
             else:

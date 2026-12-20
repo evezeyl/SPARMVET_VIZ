@@ -450,6 +450,13 @@ def _state_of(home: Home) -> tuple:
     return checked, shown, title
 
 
+def _rows_of_choice(world, monkeypatch, choice: str, subtab: str) -> list:
+    """The ids of the table that HOME shows when the choice is set outright (a fresh page: nothing carried over, the recipe file as it is now)."""
+    fresh = Home(world, monkeypatch, view=choice, subtab=subtab, inputs={})
+    with reactive.isolate():
+        return ids(fresh.outputs["home_data_preview"]().data)
+
+
 def test_a_choice_that_is_not_offered_now_is_read_as_the_choice_the_radio_shows_through_every_change(world, monkeypatch):
     """A sequence: pick a table with a T2, pick one without, end the pick, open another plot, change the recipe. After each step the radio shows ONE choice, the rows are that
     table and there is never an error row (the choice in force is one function: `exploration_view`). MUTATION: `exploration_view` returns the view as it is: the steps after the
@@ -473,11 +480,13 @@ def test_a_choice_that_is_not_offered_now_is_read_as_the_choice_the_radio_shows_
         home.effects["_clear_pick_on_tab"]()
     checked, shown, _ = _state_of(home)
     assert len(checked) == 1 and checked != [T2_VIEW] and shown.height > 0, checked
+    assert ids(shown) == _rows_of_choice(world, monkeypatch, checked[0], "subtab_p_table"), "the rows are the rows of the place the radio shows"
     one_choice = checked
     # 4. another plot, on the T2: it offers the T2 again, and the radio shows a choice it offers
     home.set(subtab="subtab_p_join")
     checked, shown, _ = _state_of(home)
     assert len(checked) == 1 and shown.height > 0
+    assert ids(shown) == _rows_of_choice(world, monkeypatch, checked[0], "subtab_p_join"), "the rows are the rows of the place the radio shows"
     # 5. the recipe changes: p_join now reads J, not its T2: the carried T2 is no longer offered at all
     home.set(view=T2_VIEW)
     text = (world.data_analysis_recipes_dir / "tiny.yaml").read_text()
@@ -488,4 +497,5 @@ def test_a_choice_that_is_not_offered_now_is_read_as_the_choice_the_radio_shows_
     home.cfg = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml").config
     checked, shown, _ = _state_of(home)
     assert len(checked) == 1 and checked != [T2_VIEW] and shown.height > 0, checked
+    assert ids(shown) == _rows_of_choice(world, monkeypatch, checked[0], "subtab_p_join"), "the rows are the rows of the place the radio shows (the recipe as it is now)"
     assert one_choice

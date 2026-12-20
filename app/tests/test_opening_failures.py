@@ -374,12 +374,13 @@ def test_a_step_of_a_named_t3_that_failed_is_named_once_in_the_problem(tmp_path)
     assert "no_such_b" in problem and problem.count("step 1 ('modif_filter') failed") == 1, problem
 
 
-def _two_sources_world(tmp_path, *, a_column="nonexistent_a", c_column="nonexistent_c"):
+def _two_sources_world(tmp_path, *, a_column="nonexistent_a", c_column="nonexistent_c", extra=(), joins=(("J", "A, C"), ("J2", "A"))):
     """Sources A and C (each declares a column its file lacks, unless a name is given that exists), joins J (from A and C) and J2 (from A), a plot on each join and one on A."""
     world = Tier3World(tmp_path)
-    for name in ("A", "C"):
+    for name in ("A", "C", *(n for n, _ in extra)):
         (world.data_dir / f"{name}.tsv").write_text("sample_id\tgroup\ns1\tx\ns2\ty\n")
-    (world.data_analysis_recipes_dir / "tiny.data.yaml").write_text("recipe_id: tiny\\ntables:\\n  A: {path: ../data/A.tsv}\\n  C: {path: ../data/C.tsv}\\n".replace("\\n", "\n"))
+    listed = "recipe_id: tiny\ntables:\n  A: {path: ../data/A.tsv}\n  C: {path: ../data/C.tsv}\n" + "".join(f"  {n}: {{path: ../data/{n}.tsv}}\n" for n, _ in extra)
+    (world.data_analysis_recipes_dir / "tiny.data.yaml").write_text(listed)
 
     def schema(name, column):
         return f"""  {name}:
@@ -393,26 +394,20 @@ def _two_sources_world(tmp_path, *, a_column="nonexistent_a", c_column="nonexist
     tier1: {{steps: []}}
 """
     plot = "        ui_label: {n}\n        from: {t}\n        mapping: {{x: sample_id}}\n        layers:\n          - name: plotnine_geom_bar\n            params: {{}}\n"
+    sources = schema("A", a_column) + schema("C", c_column) + "".join(schema(n, col) for n, col in extra)
+    join_text = "".join(f"  {n}:\n    from: [{r}]\n    tier1: {{steps: []}}\n" for n, r in joins)
+    plots = "".join(f"      p{n.lower()}:\n" + plot.format(n="P" + n, t=n) for n, _ in joins) + "      pa:\n" + plot.format(n="Pa", t="A")
     (world.data_analysis_recipes_dir / "tiny.yaml").write_text(f"""id: tiny
 info: {{ui_label: Tiny}}
 data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
-{schema("A", a_column)}{schema("C", c_column)}joins:
-  J:
-    from: [A, C]
-    tier1: {{steps: []}}
-  J2:
-    from: [A]
-    tier1: {{steps: []}}
-analysis_groups:
+{sources}joins:
+{join_text}analysis_groups:
   g:
     ui_label: G
     plots:
-      pj:
-{plot.format(n="Pj", t="J")}      pj2:
-{plot.format(n="Pj2", t="J2")}      pa:
-{plot.format(n="Pa", t="A")}""")
+{plots}""")
     clear_data_analysis_recipe_cache()
     return world
 
@@ -444,3 +439,31 @@ def test_one_broken_source_among_two_is_told_once_and_the_join_that_does_not_rea
     result = opening_of(world)
     told = _unreadable_texts(result)
     assert len(told) == 1 and told[0].startswith("Dataset 'A'") and "nonexistent_a" in told[0], result.problems
+
+
+def test_a_source_read_by_a_join_that_failed_first_is_still_told_when_a_later_join_reads_it(tmp_path):
+    """J reads A and B, J2 reads A and C; A and C are both broken. J fails first on A; J2 is not built (A failed), but C is still read and told with its OWN reason, once.
+    Before: only A was told, C nowhere. MUTATION: a join that reads a failed table is skipped without reading its other sources."""
+    world = _two_sources_world(tmp_path, extra=(("B", "group"),), joins=(("J", "A, B"), ("J2", "A, C")))
+    result = opening_of(world)
+    assert result.stopped is None
+    told = _unreadable_texts(result)
+    assert len(told) == 2, result.problems
+    assert sum("nonexistent_a" in t for t in told) == 1 and sum("nonexistent_c" in t for t in told) == 1, told
+    assert all(t.count("could not be loaded") == 1 for t in told), told      # the reason is not wrapped twice
+    below = " ".join(p for p in result.problems if p.startswith("Not checked"))
+    assert "'J'" in below and "'J2'" in below, result.problems
+
+
+def test_three_sources_with_two_failing_each_told_once_and_each_file_read_once(tmp_path, monkeypatch):
+    """A and C fail, B is fine; J reads A and B, J2 reads A and C, J3 reads B and C. Two reasons, each once; the good source B is read, not told."""
+    from app.shared import build
+    reads = []
+    original = build.read_table
+    monkeypatch.setattr(build, "read_table", lambda file, *a, **k: (reads.append(file.path.name), original(file, *a, **k))[1])
+    world = _two_sources_world(tmp_path, extra=(("B", "group"),), joins=(("J", "A, B"), ("J2", "A, C"), ("J3", "B, C")))
+    result = opening_of(world)
+    assert sorted(reads) == ["A.tsv", "B.tsv", "C.tsv"], reads      # no file is read twice
+    told = _unreadable_texts(result)
+    assert len(told) == 2 and not any("Dataset 'B'" in t for t in told), result.problems
+    assert sum("nonexistent_a" in t for t in told) == 1 and sum("nonexistent_c" in t for t in told) == 1, told
