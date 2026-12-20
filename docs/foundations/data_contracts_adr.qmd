@@ -198,7 +198,7 @@ data_schemas:
     tier1:         !include my_pipeline/wrangling/resfinder_tier1.yaml
 ```
 
-A fragment file holds the content of the key it is included under and does not repeat that key; the data analysis recipe check refuses a file that repeats it (F01):
+A fragment file holds the content of the key it is included under and does not repeat that key; the data analysis recipe check refuses a file that repeats it (T13):
 ```yaml
 # resfinder_input_fields.yaml: the form to write
 sample_id:

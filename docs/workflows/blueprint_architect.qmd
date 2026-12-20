@@ -34,7 +34,7 @@ This page is the architecture reference: how the screen is built and why. For th
 | Centre, tabs | Table, Plot, Recipe text (editable only with `data_analysis_recipe_edit_enabled`), and Claude (with `blueprint_agent_enabled`) |
 | Right panel | The form of the chosen part: its steps and the fields of a step |
 
-**Tiers.** A plot holds no steps: BLUEPRINT writes the data steps in the table, in `tier1` or in a named place of `tier2` or `tier3`, and the plot names that place in `from:`. Steps that only one plot needs go in a named place that only that plot reads; steps that several plots need go in the lowest place that serves all of them. HOME's audit steps are HOME's and are not written here.
+**Tiers.** A plot holds no steps: BLUEPRINT writes the data steps in the table, in `tier1` or in a named place of `tier2` or `tier3`, and the plot names that place in `from:`. Steps that only one plot needs go in a named place that only that plot reads; When all the plots descend from the same node and nothing else depends on it, write the steps once, in the table of that common level. When plots share some steps and each also needs steps of its own, give each plot its own named T3, write the shared steps again in each, and say in `why:` that they are repeated and for what reason. HOME's audit steps are HOME's and are not written here.
 
 **Branching.** A branch is made at the end of a tier: a new join, a new plot, or a copy of a plot.
 

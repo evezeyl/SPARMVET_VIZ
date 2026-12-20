@@ -63,12 +63,12 @@ A few frequently-used examples:
 
 | Component | Category | Core params |
 |---|---|---|
-| `plotnine_geom_boxplot` | `distribution` | alpha, fill, colour, size, width, notch, linetype, position, stat, outlier_colour/shape/size |
-| `plotnine_geom_point` | `correlation` | alpha, colour, fill, size, shape, stroke, na_rm |
-| `plotnine_geom_line` | `evolution` | alpha, colour, size, linetype, lineend, linejoin, na_rm |
-| `plotnine_geom_bar` | `comparison` | alpha, fill, colour, size, stat (count/identity), position (stack/dodge/fill), width |
-| `plotnine_geom_histogram` | `distribution` | alpha, fill, colour, bins, binwidth, stat, position |
-| `plotnine_geom_tile` | `correlation` | alpha, fill, colour, width, height, linejoin |
+| `plotnine_geom_boxplot` | `distribution` | alpha, fill, color, size, width, notch, linetype, position, stat, outlier_color/shape/size |
+| `plotnine_geom_point` | `correlation` | alpha, color, fill, size, shape, stroke, na_rm |
+| `plotnine_geom_line` | `evolution` | alpha, color, size, linetype, lineend, linejoin, na_rm |
+| `plotnine_geom_bar` | `comparison` | alpha, fill, color, size, stat (count/identity), position (stack/dodge/fill), width |
+| `plotnine_geom_histogram` | `distribution` | alpha, fill, color, bins, binwidth, stat, position |
+| `plotnine_geom_tile` | `correlation` | alpha, fill, color, width, height |
 | `plotnine_labs` | `annotation` | title, subtitle, caption, x, y, fill, colour, size, shape, alpha |
 
 The count changes as the registry grows (ADR-035/036 parity mandate): run the lines above for the exact figure.
@@ -280,7 +280,6 @@ Draws a boundary around the outermost points of a group. Great for PCA/UMAP clus
 ```yaml
 - name: plotnine_stat_hull
   params:
-    fill: "lightblue"
     alpha: 0.3
 ```
 
@@ -315,8 +314,7 @@ Automatically applies the highly readable Viridis palette to categorical fills.
 ```yaml
 - name: step_scale_fill_viridis_d
   params:
-    option: "plasma"  # Options: magma, inferno, plasma, viridis
-    alpha: 0.9
+    option: "plasma"  # Options: viridis, magma, inferno, plasma, cividis
 ```
 
 ### `modif_scale_x_continuous` (Numeric Axis Controls)
@@ -444,14 +442,14 @@ Based on Edward Tufte's principles of maximizing data-ink ratio.
 ### Legend Management (via `step_theme_custom`)
 `step_theme_custom` is the registered "arbitrary theme override" component — there is no generic
 `type: "theme"` component in the registry. Use it to pass any plotnine `theme()` kwarg directly, or
-nest an `modif_element_text`/`modif_element_line`/`modif_element_rect`/`modif_element_blank` block for a specific element:
+nest an `element_text`/`element_line`/`element_rect`/`element_blank` block for a specific element (inside `step_theme_custom` these names are written without a prefix):
 ```yaml
 - name: step_theme_custom
   params:
     legend_position: "bottom"
-    legend_title: {name: modif_element_blank}     # Hides the legend title
+    legend_title: {name: element_blank}     # Hides the legend title
     axis_text_x:
-      name: modif_element_text
+      name: element_text
       params:
         angle: 45               # Rotates bottom text for easy reading
         hjust: 1
@@ -498,7 +496,7 @@ Every example in the Viz Gallery is tagged across **six axes** that drive the si
 
 **📈 Difficulty:** `Simple` · `Intermediate` · `Advanced`
 
-**⚙️ Primary Geom:** read from the first `plotnine_geom_*`, `plotnine_stat_*` or `modif_geom_*` layer of the plot; it is shown as the plotnine function name, e.g. `geom_histogram`, `geom_violin`, `geom_point` (see §2 for the geometries). It is not typed.
+**⚙️ Primary Geom:** read from the first `geom_*` or `stat_*` layer of the plot, whatever its prefix (`plotnine_geom_*`, `modif_geom_*`, `plotnine_stat_*`, `modif_stat_*`); it is shown as the plotnine function name, e.g. `geom_histogram`, `geom_violin`, `geom_point` (see §2 for the geometries). It is not typed.
 
 **🎯 What it Shows:** `change` · `comparison` · `distribution` · `frequency` · `normality` · `proportion` · `ranking` · `relationship` · `trend` · `uncertainty`
 

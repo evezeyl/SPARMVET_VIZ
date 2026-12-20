@@ -19,9 +19,12 @@ data_schemas:
         - action: "polars_rename"
           mapping: { "old": "new" }
     tier2:
-      steps:
-        - action: "polars_group_by"
-          # Aggregations go here
+      grouped:
+        ui_label: "Grouped"
+        from: test_dataset
+        steps:
+          - action: "polars_group_by"
+            # Aggregations go here
 ```
 
 ## Test Runners

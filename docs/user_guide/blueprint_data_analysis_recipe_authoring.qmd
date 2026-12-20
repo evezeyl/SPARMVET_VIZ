@@ -69,7 +69,7 @@ data_schemas:
       sample_id:
         type: String
         ui_label: "Sample ID"
-      year:
+      Year:
         type: Int64
         ui_label: "Year collected"
       predicted_phenotype:
@@ -83,7 +83,7 @@ data_schemas:
 
 | Field | Required | Purpose |
 |---|---|---|
-| `label` | Yes | Short name shown in the app |
+| `ui_label` | Yes | Short name shown in the app |
 | `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file (W5): the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
 | `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
 | `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
@@ -202,6 +202,7 @@ The `joins` block combines your data schemas into a single table. This is where 
 ```yaml
 joins:
   AMR_Profile_Joint:
+    ui_label: "Resistance profile"
     from: [Summary, Metadata]     # the table ids; the first is the base
     tier1:
       steps:
@@ -272,7 +273,7 @@ A join is a step like the others. Choose the table on the map, click **Branch fr
 
 ## Named places — steps that only some plots need
 
-A table can hold more steps after `tier1`, in **named places**. A named place has an id, a `ui_label`, a `from:` and its own `steps` (at least one). Tier 2 places read the `tier1` of the table they sit in, so their `from:` is the table id. Tier 3 places read a named place of tier 2 of the same table. A plot (or another place) reads a named place by its id.
+A table can hold more steps after `tier1`, in **named places**. A named place has an id, a `ui_label`, a `from:` and its own `steps` (at least one). A place without steps is refused (F08). Tier 2 places read the `tier1` of the table they sit in, so their `from:` is the table id. Tier 3 places read a named place of tier 2 of the same table. A table with no named tier 2 cannot have a tier 3 (refused, F05); write the steps as a tier 2 place. A plot (or another place) reads a named place by its id.
 
 ```yaml
 joins:
@@ -322,7 +323,7 @@ analysis_groups:
         from: AMR_Profile_Joint
         mapping:
           x: Year
-          fill: Multiresistant
+          fill: Country
         layers:
           - name: plotnine_geom_bar
             params: {}
@@ -356,7 +357,7 @@ The content of the plot is written in the plot entry itself: there is no `spec:`
 
 ### Adding labels
 
-The text of the figure (its title, the axis names, the legend names) is written only in a `labs` layer; there is no `title:` key in the plot.
+The text of the figure (its title, the axis names, the legend names) is written only in a `plotnine_labs` layer; there is no `title:` key in the plot.
 
 ```yaml
 layers:

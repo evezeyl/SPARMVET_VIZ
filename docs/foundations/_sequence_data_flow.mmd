@@ -5,6 +5,7 @@ sequenceDiagram
     participant Server (Orchestrator)
     participant Polars (Wrangler)
     participant Plotnine (Viz Factory)
+    Note over User: Exploration view of a table: only the table view changes; a plot is drawn from the table of the place it reads
 
     User->>Shiny UI: Updates Slider (e.g. Year > 2002)
     Shiny UI->>Server: Sends filter dictionary: {"Year": ">2002"}

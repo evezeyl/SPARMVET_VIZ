@@ -111,10 +111,10 @@ Write every replacement rule you need and nothing more: a replace action changes
 This renders every plot in your data analysis recipe into PNGs for bulk verification (default folder `tmpAI/<date>/<recipe>/plots/`, set with `--output_root`; run `debug_assembler.py` first, it writes the data the plots read).
 
 ### How do I add Titles and Subtitles to my charts?
-**Answer**: Add a `labs` layer to your plot specification in the data analysis recipe:
+**Answer**: Add a `plotnine_labs` layer to your plot specification in the data analysis recipe:
 ```yaml
 layers:
-  - name: "labs"
+  - name: "plotnine_labs"
     params:
       title: "AMR Distribution"
       subtitle: "Focus on ST22 isolates"

@@ -7,7 +7,7 @@ The `VizFactory (viz_factory.py)` and its implementation in `scales/core.py` wer
 During the Phase 4 and Phase 5 implementation, several deviations from the initial task list were made for technical and architectural consistency:
 
 ### A. Explicit Categorization (`_discrete` vs `_manual`)
-The initial requirement included several `_manual` scales (e.g., `scale_size_manual`). We prioritized the implementation of `_discrete` and `_identity` versions first.
+The initial requirement included several `_manual` scales (e.g., `plotnine_scale_size_manual`). We prioritized the implementation of `_discrete` and `_identity` versions first.
 - **Why**: `_discrete` scales provide automatic categorical mapping (e.g., selecting distinct sizes from a range based on group count), which is more robust for a declarative metadata engine than requiring the user to specify every manual value.
 - **Why Identity**: Identity scales were expanded to all aesthetics to ensure that data containing direct visual instructions (e.g., a "Shape" column with 'o' or 's') could be rendered without intermediate transformation.
 
@@ -23,12 +23,12 @@ The following components were part of the initial plan but have been deferred to
 
 | Component | Category | Reason for Deferral |
 | :--- | :--- | :--- |
-| `scale_color_binned` | Binned Scales | Advanced quantization; defer until user interaction phase. |
-| `scale_size_binned` | Binned Scales | High-complexity legend mapping; defer. |
-| `scale_size_manual` | Manual Mapping | Superseded by `_discrete` and `_identity` for now. |
-| `scale_shape_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
-| `scale_alpha_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
-| `scale_linetype_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
+| plotnine's `scale_color_binned` (not registered) | Binned Scales | Advanced quantization; defer until user interaction phase. |
+| plotnine's `scale_size_binned` (not registered) | Binned Scales | High-complexity legend mapping; defer. |
+| `plotnine_scale_size_manual` | Manual Mapping | Superseded by `_discrete` and `_identity` for now. |
+| `plotnine_scale_shape_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
+| `plotnine_scale_alpha_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
+| `plotnine_scale_linetype_manual` | Manual Mapping | Explicit dictionary mapping required; defer. |
 
 ## 4. Technical Parity Verification
 Every implemented scale (Color, Fill, Axis, Size, Shape, Alpha, Identity) has been verified using the **Unified Test Runner** and individual YAML data analysis recipes, ensuring that any future implementation of the deferred tasks follows the same verified registry pattern.
@@ -37,7 +37,7 @@ Every implemented scale (Color, Fill, Axis, Size, Shape, Alpha, Identity) has be
 During the transition across Plotnine 0.15.x point releases (pinned `>=0.15.4,<0.16.0` in pyproject.toml), we encountered a visual failure where facets were registered but did not render correctly in 2D grid layouts.
 
 ### A. Root Cause: Signature Drift
-- **Issue**: Standard `facet_grid` formerly accepted a formula-style positional argument (`rows ~ cols`). In later versions, the component registry prefers explicit keyword arguments (`rows=None, cols=None`).
+- **Issue**: Standard `plotnine_facet_grid` formerly accepted a formula-style positional argument (`rows ~ cols`). In later versions, the component registry prefers explicit keyword arguments (`rows=None, cols=None`).
 - **Symptom**: Data analysis recipes using the string `"facets: row ~ col"` resulted in a `TypeError` or were ignored if passed positionally through the decorator.
 
 ### B. Resolution: The Formula Parser
@@ -49,16 +49,16 @@ We implemented an internal formula parser within `handle_facet_grid`:
 We implemented the coordinate layer with a "Silent Default" policy to maintain the SPARMVET declarative standard.
 
 ### A. The Silent Cartesian Fallback
-- **Logic**: If a data analysis recipe lacks a `coord_` entry, the `VizFactory` explicitly injects `coord_cartesian()`. This ensures that every plot has a defined coordinate system before rendering, preventing ambiguity.
-- **Facet Default**: Similarly, `facet_null()` is injected as the default layout if no `facet_` layer is found, standardizing the single-panel entry point.
+- **Logic**: If a data analysis recipe lacks a `coord_` entry, the `VizFactory` explicitly injects `plotnine_coord_cartesian`. This ensures that every plot has a defined coordinate system before rendering, preventing ambiguity.
+- **Facet Default**: Similarly, `plotnine_facet_null` is injected as the default layout if no `facet_` layer is found, standardizing the single-panel entry point.
 
 ### B. Polar System Deferral
-- **Deviation**: `coord_polar` has been deferred.
+- **Deviation**: plotnine's `coord_polar` (not registered) has been deferred.
 - **Reason**: The current Plotnine build (0.15.x, pinned `>=0.15.4,<0.16.0`) in the environment does not expose the `coord_polar` component. To maintain stability, we have logged this as a Phase 3 requirement once the underlying library is updated or patched.
 
 ### C. Zoom Limits (`plotnine_coord_cartesian`)
 - **Pattern**: a recipe writes `plotnine_coord_cartesian` with `xlim` and `ylim` (D-0211, answer 277.1). There is no separate zoom alias.
-- **Rationale**: `coord_cartesian` zooms the view at the coordinate level: data outside the limits is kept and still counts in statistics, unlike limits at the scale level, which remove data points from the calculation.
+- **Rationale**: `plotnine_coord_cartesian` zooms the view at the coordinate level: data outside the limits is kept and still counts in statistics, unlike limits at the scale level, which remove data points from the calculation.
 
 ## 7. Data analysis recipe Omission & Default Layer Policy (ADR-024)
 The `VizFactory (viz_factory.py)` now supports **partial data analysis recipes** — layers that are not explicitly defined in the YAML are silently injected with sensible defaults.
@@ -66,10 +66,10 @@ The `VizFactory (viz_factory.py)` now supports **partial data analysis recipes**
 | Layer Category | Default | Injection Condition |
 | :--- | :--- | :--- |
 | **Theme** | *(none)* | **No theme is injected** (D-0258): a plot with no theme written is drawn with plotnine's own default (`theme_gray`). Write `theme: modif_theme_bw` (or another) in the plot entry or in `plot_defaults` |
-| **Coord** | `coord_cartesian` | Injected if no `coord_*` layer present |
-| **Facet** | `facet_null` | Injected if no `facet_*` layer present |
-| **Position** | `position_identity` | ggplot2 geom-level default; no VizFactory injection needed |
-| **Stat** | `stat_identity` | ggplot2 geom-level default; no VizFactory injection needed |
+| **Coord** | `plotnine_coord_cartesian` | Injected if no `coord_*` layer present |
+| **Facet** | `plotnine_facet_null` | Injected if no `facet_*` layer present |
+| **Position** | `modif_position_identity` | ggplot2 geom-level default; no VizFactory injection needed |
+| **Stat** | `plotnine_stat_identity` | ggplot2 geom-level default; no VizFactory injection needed |
 | **Geom** | *(none)* | **No default geom.** Every data analysis recipe MUST define at least one geom. |
 
 **Rationale**: This simplifies data analysis recipe authoring significantly. A minimal valid data analysis recipe is (root-level `plots:` was removed, LEGACY-FLAT-PLOTS-1 — every plot must live inside
@@ -89,7 +89,7 @@ analysis_groups:
           - name: plotnine_geom_point
             params: {}
 ```
-The factory will automatically apply `coord_cartesian` and `facet_null`; with no theme written the plot is drawn with plotnine's own default theme.
+The factory will automatically apply `plotnine_coord_cartesian` and `plotnine_facet_null`; with no theme written the plot is drawn with plotnine's own default theme.
 
 ## 8. Components Deferred: Feature Not Yet Implemented in Plotnine
 The following components are confirmed absent from the installed Plotnine source build (pinned
@@ -97,7 +97,7 @@ The following components are confirmed absent from the installed Plotnine source
 
 | Component | Category | Note |
 | :--- | :--- | :--- |
-| `coord_polar` | Coordinates | Requires Plotnine version with polar coordinate support |
+| plotnine's `coord_polar` (not registered) | Coordinates | Requires Plotnine version with polar coordinate support |
 | `guide_bins` | Guides | Binned guide type; not yet implemented in Plotnine |
 | `guide_ticks` | Guides | Tick-based guide customization; not yet implemented |
 

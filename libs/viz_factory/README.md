@@ -15,7 +15,7 @@ The `VizFactory (viz_factory.py)` is agnostic to the analytical depth of the inc
 
 - **Standard Flow**: The factory consumes **Tier 2** data, which has been pre-reshaped (e.g., pivoted to long format) and filtered for a specific functional group of plots.
 - **Identity Fallback**: If no Tier 2 logic is defined (e.g., for a raw metadata table), the factory consumes **Tier 1** "As-Is", applying visual aesthetics directly to the wide tidy data.
-- **Interactive Recalculation (Tier 3)**: When a user applies interactive filters in the UI, the factory re-processes the specific **Leaf** view derived from the active Branch, ensuring sub-second response times on large datasets.
+- **Tier 3 (named place)**: the steps of a named T3 are run by the engine before the plot is drawn; the plot holds no steps.
 
 ## Architectural Features
 
@@ -60,7 +60,7 @@ The resolver is the single merge point for all configuration tiers. It implement
 | **L4** | The plot entry in `analysis_groups` (its content keys) | Data analysis recipe author |
 | **L3** | Optimisation layer (axis text, panel spacing — visual only) | VizFactory |
 | **L2** | Data analysis recipe `plot_defaults:` block | Data analysis recipe author |
-| **L1** | VizFactory built-in defaults (`coord_cartesian`, `facet_null`; no theme: a plot with no theme written is drawn with plotnine's own default, `theme_gray`, D-0258) | Developer |
+| **L1** | VizFactory built-in defaults (`plotnine_coord_cartesian`, `plotnine_facet_null`; no theme: a plot with no theme written is drawn with plotnine's own default, `theme_gray`, D-0258) | Developer |
 
 `layers:` lists are deduplicated by `(layer_kind, target)` — highest tier wins for the same kind. `geom_*`/`stat_*` layers are never deduplicated (stack in order).
 
@@ -87,9 +87,9 @@ Which layers are random is one rule, `utils.random_layers.is_random_layer` (jitt
 
 | Palette name | Scale injected |
 |---|---|
-| Deployment palette name (in registry) | `scale_fill_manual` / `scale_color_manual` with hex list |
-| Viridis family (`viridis`, `plasma`, `magma`, `inferno`, `cividis`) | `scale_fill_cmap_d` / `scale_color_cmap_d` for a discrete column, `scale_fill_cmap` / `scale_color_cmap` for a numeric one, with `cmap_name` set to the palette name (plotnine has no `scale_*_viridis_*`) |
-| Any other string | `scale_fill_brewer` / `scale_color_brewer` |
+| Deployment palette name (in registry) | `plotnine_scale_fill_manual` / `plotnine_scale_color_manual` with hex list |
+| Viridis family (`viridis`, `plasma`, `magma`, `inferno`, `cividis`) | `plotnine_scale_fill_cmap_d` / `plotnine_scale_color_cmap_d` for a discrete column, `plotnine_scale_fill_cmap` / `plotnine_scale_color_cmap` for a numeric one, with `cmap_name` set to the palette name (plotnine has no `scale_*_viridis_*`) |
+| Any other string | `plotnine_scale_fill_brewer` / `plotnine_scale_color_brewer` |
 | Unknown name | Warning with list of valid palette names; no scale injected |
 
 Scale injection is skipped when:
@@ -104,11 +104,11 @@ The `VizFactory (viz_factory.py)` implements a tiered default injection policy t
 
 1. **Plot-Level Specs**: Explicit layers defined in the plot's `layers` block take absolute priority.
 2. **Data analysis recipe-Level Defaults**: The factory automatically merges the top-level `plot_defaults` block from the active data analysis recipe into each plot's configuration. This allows you to define a global theme or color scheme once for an entire pipeline.
-3. **Library-Hardcoded Fallbacks**: If no coordinate system or facet is specified at either data analysis recipe level, the factory injects `coord_cartesian` and `facet_null`. It injects no theme: with none written the plot is drawn with plotnine's own default (`theme_gray`).
+3. **Library-Hardcoded Fallbacks**: If no coordinate system or facet is specified at either data analysis recipe level, the factory injects `plotnine_coord_cartesian` and `plotnine_facet_null`. It injects no theme: with none written the plot is drawn with plotnine's own default (`theme_gray`).
 
-## Tier 3 Predicate Pushdown (UI Filters)
+## Tier 3 Predicate Pushdown (library level)
 
-`VizFactory.render()` accepts a `filters` list in the plot config (injected by `home_theater.py` from `applied_filters`). Filters are applied to the Polars LazyFrame **before** Pandas materialisation, preserving the Polars-first mandate.
+`VizFactory.render()` still accepts a `filters` list in the plot config it is handed (`libs/viz_factory/src/viz_factory/viz_factory.py`), but a recipe cannot hold one (P06) and HOME passes none (D-0327): a filter of a recipe is a step of a named place that the plot reads. Filters handed to the library are applied to the Polars LazyFrame **before** Pandas materialisation, preserving the Polars-first mandate.
 
 Supported ops: `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in`, `not_in`, `between`.
 
@@ -122,7 +122,7 @@ Both filter paths (this one + `_apply_filter_rows` in `home_theater.py`) impleme
 
 ## Auto Axis Label Adjustment (IU-7, 2026-04-23)
 
-The axis text is adjusted automatically in every `render()` call, by the L3 optimisation layer (`compute_optimisation_layer` in `plot_config_resolver.py`, which gives `element_text` layers for `axis_text_x` and `axis_text_y`), unless the data analysis recipe already has an explicit `element_text` layer targeting that axis (a higher tier wins). It changes only the size, rotation and alignment of the tick text, never a title or a value.
+The axis text is adjusted automatically in every `render()` call, by the L3 optimisation layer (`compute_optimisation_layer` in `plot_config_resolver.py`, which gives `modif_element_text` layers for `axis_text_x` and `axis_text_y`), unless the data analysis recipe already has an explicit `modif_element_text` layer targeting that axis (a higher tier wins). It changes only the size, rotation and alignment of the tick text, never a title or a value.
 
 **X-axis rules (categorical only — numeric/datetime left untouched):**
 
@@ -140,14 +140,14 @@ The axis text is adjusted automatically in every `render()` call, by the L3 opti
 | `n_unique > 20` or `max_len > 20` | size 7 |
 | `n_unique > 12` or `max_len > 12` | size 8 |
 
-To suppress auto-adjustment for a specific axis, add an `element_text` layer targeting `axis_text_x` or `axis_text_y` in the data analysis recipe — the auto-adjuster skips axes already addressed by the data analysis recipe.
+To suppress auto-adjustment for a specific axis, add a `modif_element_text` layer targeting `axis_text_x` or `axis_text_y` in the data analysis recipe — the auto-adjuster skips axes already addressed by the data analysis recipe.
 
 ## Default axis and legend titles (D-0892)
 
 When a plot has no title written for an axis or a legend, the title shown is the column name with its underscores written as spaces (`mean_resistance` is shown as "mean resistance"). The rule is `default_titles` in `plot_config_resolver.py`, applied by `VizFactory.render` before every layer, for the aesthetics `x`, `y`, `color`, `fill`, `size`, `shape`, `alpha`, `linetype` and `stroke`:
 
 - Only TITLES change. Tick values, legend entries and facet labels are data (ids, gene names, species) and keep their underscores; the column names of the data are never touched.
-- A title the author writes always wins: a `labs`, `xlab`, `ylab` or `ggtitle` layer, a scale `name`, a guide `title`, the spec's `labels` block.
+- A title the author writes always wins: a `plotnine_labs`, `modif_xlab`, `modif_ylab` or `modif_ggtitle` layer, a scale `name`, a guide `title`, the spec's `labels` block.
 - A column with no underscore in its name is shown as plotnine shows it (its name); no title is added.
 - The title is no longer equal to the column name: say so to a user who looks for the column. Tests: `libs/viz_factory/tests/test_default_titles.py`.
 
@@ -166,7 +166,7 @@ Every error of the factory, and every error of plotnine that appears while the f
 
 - `layer N` is the position of the layer in the author's `layers:` list; a default or automatic layer is named by where it came from (`built-in layer (coord_cartesian)`).
 - The structured record (`pipeline_error`: who fixes it, where it is shown) and the fix alone (`tip`) travel with the error.
-- A component that cannot act fails: `element_*` without `target`, `guide_*` without `mapping` (and without its value for `guide_nrow`, `guide_ncol`, `guide_title`), `position_*` with no layer before it, `annotate` without `geom`, and a plot spec key that is not part of the format (`theem: theme_bw`). A component raises `CannotAct(what, fix)`; the factory adds the plot and the layer. The two filter paths (an unknown column is skipped, an unknown operator is ignored) are not covered yet: they wait for FILTER-UNIFY-1.
+- A component that cannot act fails: `modif_element_*` without `target`, `step_guide_*` without `mapping` (and without its value for `guide_nrow`, `guide_ncol`, `guide_title`), `position_*` with no layer before it, `modif_annotate` without `geom`, and a plot spec key that is not part of the format (`theem: theme_bw`). A component raises `CannotAct(what, fix)`; the factory adds the plot and the layer. The two filter paths (an unknown column is skipped, an unknown operator is ignored) are not covered yet: they wait for FILTER-UNIFY-1.
 - plotnine builds a plot lazily, so a wrong value is found when the plot is drawn. `VizFactory.render` therefore returns a `CheckedPlot` (a `ggplot`); when drawing fails it draws the plot again layer by layer, finds the layer and the parameter, and raises the form above. A plot that draws is drawn once.
 - `draw_checked(plot)` draws a plot once and returns its figure; `plot.save(...)` and Shiny's own draw are checked the same way. `show_draw_errors(plot, on_error=...)` is for a screen: a failing plot draws the message in the place of the plot and calls `on_error` (the alerts panel) instead of raising. A file that is exported never uses it.
 
@@ -176,7 +176,7 @@ An error is raised by `draw_checked(plot)` (a file, an export). A screen calls `
 
 ### Theme rule (decided by Eve, D-0244, 2026-11-17)
 
-A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a complete theme: the one written last wins, whatever its tier. A partial theme setting (`theme_legend_position` and the other components that wrap plotnine's `theme`) is added to the theme and replaces nothing; when it is written before a complete theme, the complete theme is moved before it, because plotnine drops what was set before when a complete theme is added. This is how the code works (`_dedupe_layers` in `plot_config_resolver.py`) and it is the decided rule (D-0244, 2026-11-17): a complete theme replaces a complete theme, a partial one is added. A plot that writes its own complete theme therefore loses the font and the legend that the recipe's default theme sets; this matches plotnine. Tests: `tests/test_theme_slots.py`.
+A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a complete theme: the one written last wins, whatever its tier. A partial theme setting (`step_theme_legend_position` and the other components that wrap plotnine's `theme`) is added to the theme and replaces nothing; when it is written before a complete theme, the complete theme is moved before it, because plotnine drops what was set before when a complete theme is added. This is how the code works (`_dedupe_layers` in `plot_config_resolver.py`) and it is the decided rule (D-0244, 2026-11-17): a complete theme replaces a complete theme, a partial one is added. A plot that writes its own complete theme therefore loses the font and the legend that the recipe's default theme sets; this matches plotnine. Tests: `tests/test_theme_slots.py`.
 
 ## Documentation
 >
@@ -194,8 +194,8 @@ A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a compl
 
 - **VizFactory (viz_factory.py)**: Central orchestration class that handles data analysis recipe parsing and ggplot composition. Supports explicit `title`, `subtitle`, and `caption` mapping from the data analysis recipe via the `labs` layer.
 - **GeomFactory (geoms/core.py)**: Registry for 40+ geometric and statistical layers (Point, Line, Bar, Density, Sina, etc.) including the boxplot/violin family.
-- **ScaleFactory (scales/core.py)**: Handles visual scaling, axis naming, and math/date transformations (log10, sqrt, datetime). DECO-2 (2026-04-30) added the aesthetic-generic family: `scale_alpha[_manual]`, `scale_size[_manual|_area]`, `scale_shape[_manual]`, `scale_linetype[_manual]`, `scale_color_hue` / `scale_fill_hue`, `scale_color_continuous` / `scale_fill_continuous`.
-- **ThemeFactory (themes/core.py)**: Manages stylistic presets including 3rd-party themes (538, Seaborn, XKCD), the multi-label `labs` component, and DECO-2 single-axis label helpers `xlab` / `ylab` / `ggtitle` / `annotate` (free-form text/segment/rect/point overlays).
+- **ScaleFactory (scales/core.py)**: Handles visual scaling, axis naming, and math/date transformations (log10, sqrt, datetime). DECO-2 (2026-04-30) added the aesthetic-generic family: `modif_scale_alpha` / `plotnine_scale_alpha_manual`, `modif_scale_size` / `plotnine_scale_size_manual` / `plotnine_scale_size_area`, `plotnine_scale_shape` / `plotnine_scale_shape_manual`, `plotnine_scale_linetype` / `plotnine_scale_linetype_manual`, `modif_scale_color_hue` / `modif_scale_fill_hue`, `plotnine_scale_color_continuous` / `plotnine_scale_fill_continuous`.
+- **ThemeFactory (themes/core.py)**: Manages stylistic presets including 3rd-party themes (538, Seaborn, XKCD), the multi-label `plotnine_labs` component, and DECO-2 single-axis label helpers `modif_xlab` / `modif_ylab` / `modif_ggtitle` / `modif_annotate` (free-form text/segment/rect/point overlays).
 - **FacetFactory (facets/core.py)**: Orchestrates layout partitioning (Wrap, Grid).
 - **headless art audit (libs/viz_factory/tests/debug_gallery.py)**: [Audit Utility] Cross-pillar tool for materializing all plots in a data analysis recipe into Layer 3 PNGs for bulk verification.
 - **IntegritySuite (viz_factory_integrity_suite.py)**: [Orchestrator] Programmatically audits all 193+ registered components for 1:1:1 evidence (was 176 before DECO-2).
@@ -311,7 +311,7 @@ Components do `p + geom_bar(**spec)` — the spec dict passes through directly t
 `allowed_arguments(name)` returns
 what the component accepts: for a geom or stat exactly what plotnine accepts (aesthetics and parameters of its geom and
 stat, plus the layer arguments), for any other plotnine class or function its signature together with the schema, and
-`None` when the names are free-form (`annotate`, `element_*`, `theme_custom`). `unknown_arguments(name, names)` lists
+`None` when the names are free-form (`modif_annotate`, `modif_element_*`, `step_theme_custom`). `unknown_arguments(name, names)` lists
 the names a layer uses that the component does not accept; `argument_catalog()` returns all of it as plain data for
 the recipe checker. `libs/viz_factory/tests/test_component_arguments.py` asks plotnine itself about every enumerated name.
 

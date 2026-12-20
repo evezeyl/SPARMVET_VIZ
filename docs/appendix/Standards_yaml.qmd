@@ -273,7 +273,7 @@ data_schemas:
     tier1: !include fragments/amr_tier1.yaml     # the file holds data_engine (optional) and steps
 ```
 
-A fragment file holds the content of the key it is included under and does not repeat the key. The data analysis recipe check refuses a file that repeats it (F01), so HOME does not accept such a data analysis recipe:
+A fragment file holds the content of the key it is included under and does not repeat the key. The data analysis recipe check refuses a file that repeats it (T13), so HOME does not accept such a data analysis recipe:
 
 ```yaml
 # amr_input_fields.yaml: the form to write:
@@ -282,7 +282,7 @@ sample_id:
   type: String
   ui_label: Sample ID
 
-# NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, F01):
+# NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, T13):
 input_fields:
   sample_id:
     original_name: sample_id

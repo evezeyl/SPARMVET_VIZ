@@ -286,7 +286,7 @@ The choice is carried to the audit step, the export and the report ("between 90 
 | `eq`      | `=`    | selectize multi-pick    | (auto-promoted to `in` when multiple values selected) |
 | `ne`      | `≠`    | selectize multi-pick    | (auto-promoted to `not_in` when multiple values selected) |
 
-Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
+Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `plotnine_scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
 
 ### Auto-promotion rules
 

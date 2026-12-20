@@ -4,19 +4,19 @@ This directory contains visual validation tests for the Electronic Artist Pillar
 
 ## Tiered Data Integration (ADR-024)
 
-The test runner (`debug_runner.py`) has been synchronized to support the tiered data lifecycle. While VizFactory primarily focuses on Tier 3 (Plot Layers), it can now execute upstream wrangling defined in the data analysis recipe:
+The test runner (`debug_runner.py`) has been synchronized to support the tiered data lifecycle. While VizFactory primarily focuses on Tier 3 (Plot Layers), the table a plot names in `from:` is built from the steps written in the tables of the data analysis recipe (a plot holds no steps):
 
 ```yaml
-id: "geom_point_test"
-data_path: "./geom_point_test.tsv"
-wrangling:
-  tier1: [] # Relational cleanup (Identity by default)
-  tier2: [] # Plot-specific reshaping (Identity by default)
-plots:
+analysis_groups:
   example:
-    mapping: { x: "x", y: "y" }
-    layers:
-      - name: "geom_point"
+    ui_label: "Example"
+    plots:
+      example_plot:
+        ui_label: "Example"
+        from: geom_point_test
+        mapping: { x: "x", y: "y" }
+        layers:
+          - name: plotnine_geom_point
 ```
 
 ## Test Runners

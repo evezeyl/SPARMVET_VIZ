@@ -34,8 +34,17 @@ A plot only draws: it holds no filter and no data step. A plot that needs filter
 ```yaml
 joins:
   Records_joined:
+    ui_label: "Records"
     from: [records, metadata]
     tier1: !include Records_tier1.yaml
+    tier2:
+      records_by_type:
+        ui_label: "Records by type"
+        from: Records_joined
+        steps:
+          - action: polars_sort
+            by: [record_type]
+            maintain_order: true
     tier3:
       controls_only:
         ui_label: "Normal and control records"
@@ -53,8 +62,10 @@ joins:
             na: remove
 analysis_groups:
   records:
+    ui_label: "Records"
     plots:
       record_distribution:
+        ui_label: "Record distribution"
         from: controls_only
         mapping: {x: record_type, y: total}
         layers:
@@ -67,6 +78,7 @@ analysis_groups:
 - `lt` (<), `le` (<=)
 - `in` (Membership check — value must be a list)
 - `not_in` (Exclusion check — value must be a list)
+- `between` (value must be [lo, hi]; the optional `closed` is both, left, right or none)
 
 `na` is required: `remove` drops the rows where the value is missing, `keep` keeps them.
 
@@ -203,7 +215,7 @@ To maximize user success and ensure a "Fail-Soft" experience, the `VizFactory` i
 The factory automatically collapses three layers of configuration into every plot:
 1.  **Plot Specifics**: Defined in the individual `plots:` entry.
 2.  **Data analysis recipe Tier**: The top-level `plot_defaults` block (if present in the YAML) is merged into every plot. This is the ideal place to define project-wide themes (e.g., `theme: modif_theme_minimal`).
-3.  **Library Fallbacks**: Hardcoded safe anchors (`plotnine_coord_cartesian`, `plotnine_facet_null`) apply if neither of the above are defined. No theme is added: a plot with no theme written is drawn with plotnine's own default (`modif_theme_gray`).
+3.  **Library Fallbacks**: Hardcoded safe anchors (`plotnine_coord_cartesian`, `plotnine_facet_null`) apply if neither of the above are defined. No theme is added: a plot with no theme written is drawn with plotnine's own default (`plotnine_theme_gray`).
 
 ### 6.2 The Validation Gate
 The factory performs a "Pre-Flight" scan of all mapping aesthetics.
