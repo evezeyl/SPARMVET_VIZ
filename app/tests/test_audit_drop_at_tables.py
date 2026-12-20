@@ -250,9 +250,9 @@ def test_the_export_writes_the_audited_table_without_the_column_lists_the_step_a
     clear_data_analysis_recipe_cache()
 
 
-def test_a_column_a_plot_maps_dropped_at_t1_changes_the_table_of_the_plot_and_says_so(tmp_path, monkeypatch):
-    """`group` is the x of the plot `p` (built from T through C): the engine applies the drop (never guessed) and the plot's table lacks the column, so the plot cannot be drawn; HOME shows that as
-    the plot's own error, as for any step that breaks a plot. Here: the table the plot reads has lost the column, and the trial tells that the plot is reached."""
+def test_a_column_a_plot_maps_cannot_be_dropped_at_t1_and_the_trial_says_which_plot_reads_it(tmp_path, monkeypatch):
+    """`group` is the x of the plot `p` (built from T through C): a drop of a column a plot draws is refused at every place (D-0782 b), by the trial too: the sentence names the column and the
+    plot, and nothing is built from the drop. (Before the rule was the same at every door the trial applied it and the plot showed its own error.)"""
     clear_data_analysis_recipe_cache()
     from app.modules.audit_view import PlaceAudit
     world = Wide(tmp_path)
@@ -260,7 +260,5 @@ def test_a_column_a_plot_maps_dropped_at_t1_changes_the_table_of_the_plot_and_sa
     audit = PlaceAudit(world.orch, world.root / "user" / "anchors", world.root / "user" / "audit_anchors")
     trial = PlaceTrial(world.orch, audit, tmp_path / "audit_trial")
     result = trial.try_step("tiny", [], [node], None)
-    assert result.error is None and result.effects[0].columns_removed == 1 and "P:p" in {r.node for r in result.reaches}
-    mapped = audit.plot_lazy("tiny", "p", [{**node, "reason": "r"}], None)
-    assert mapped is not None and "group" not in mapped.collect().columns, "the plot reads the table without the column: its figure shows its own error"
+    assert result.error and "group" in result.error and "draws" in result.error, result.error
     clear_data_analysis_recipe_cache()

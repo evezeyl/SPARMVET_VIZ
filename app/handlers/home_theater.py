@@ -447,16 +447,27 @@ def define_server(input, output, session, *,
         except Exception:
             return None
 
-    def _exploration_view() -> str:
-        """The data choice of Exploration (`tables_list.exploration_view`): the user's choice, or T1 when a table is picked and does not offer it."""
+    def _view_offer():
+        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and T1, an open plot the places on its path and
+        the start choice; (None, "T3") when nothing is shown."""
         picked = _picked_table()
-        offered = None
-        if picked is not None:
-            try:
-                offered = [c.value for c in place_path.table_choices(_open_graph(), active_cfg().raw_config, picked)]
-            except Exception:
-                offered = [place_path.SRC, place_path.T1]
-        return tables_list.exploration_view(data_view.get(), offered)
+        try:
+            graph, raw = _open_graph(), active_cfg().raw_config
+            if picked is not None:
+                return [c.value for c in place_path.table_choices(graph, raw, picked)], place_path.T1
+            plot = _open_plot_id()
+            if plot and graph.has_node(f"P:{plot}"):
+                return [c.value for c in place_path.choices(graph, raw, plot)], place_path.start_choice(graph, plot)
+        except Exception:
+            if picked is not None:
+                return [place_path.SRC, place_path.T1], place_path.T1
+        return None, "T3"
+
+    def _exploration_view() -> str:
+        """The data choice in force in Exploration (`tables_list.exploration_view`): the user's choice, or what the radio shows when what is shown does not offer it. The one value the radio,
+        the rows, the label and the filters read."""
+        offered, fallback = _view_offer()
+        return tables_list.exploration_view(data_view.get(), offered, fallback)
 
     def _resolve_view_spec(p_id: str | None) -> dict | None:
         """The "spec" the data preview reads: the open plot's, or with a table picked a bare `{"from": table}` (the readers of the tables need only that key). Plots never use it
@@ -2070,17 +2081,11 @@ def define_server(input, output, session, *,
             # No plot is open yet (the first draw, before the tab is known) or the recipe has no plot: there is no place to choose from. A radio with no entry cannot be drawn (it raises), so
             # the strip says what to do; this output is drawn again when a plot is open or a table is picked. PROVISIONAL words.
             return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
-        start = "T3"
-        try:
-            if not picked and plot and graph.has_node(f"P:{plot}"):
-                start = place_path.start_choice(graph, plot)
-        except Exception:
-            pass
         with reactive.isolate():
-            _cur_data_view = _exploration_view()
+            _cur_data_view = _exploration_view()        # the choice in force: what the rows, the label and the filters read
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
-            selected=_cur_data_view if _cur_data_view in data_choices else (start if start in data_choices else None), inline=True)
+            selected=_cur_data_view if _cur_data_view in data_choices else None, inline=True)
         return ui.div(
             ui.div(
                 ui.tags.span("Table to view:", class_="fw-semibold me-3 spv-strip-label"),

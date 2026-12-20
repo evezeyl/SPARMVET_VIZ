@@ -82,11 +82,23 @@ def test_a_hand_made_copy_with_the_refused_drop_is_refused_by_the_check():
     assert any("group" in e and "Cannot drop" in e for e in errors), errors
 
 
-def test_the_step_for_all_the_plots_is_not_judged_again_by_the_copy_check():
-    """A step written before (a restored session, D-0371) is never judged again by the later-use rule: only a place made for one plot is."""
+def test_an_ordinary_place_is_judged_by_the_same_rule_at_every_door(monkeypatch):
+    """D-0782 b at every place and by every door: a drop of a column the plots that read an ORDINARY place draw is refused by `add_step`, and by the check of a copy edited by hand
+    (the place was not made by the audit). MUTATION: the later-use rule only where the audit made the place: the hand-made copy passes."""
     copy_ = audit()
-    add_step(copy_, "T3:t3a", drop("group"), "an old step")        # `add_step` has no later-use rule: Try asks it for the new ones
-    assert integrity_errors(copy_.recipe, recipe()) == []
+    with pytest.raises(AuditCopyError, match="group"):
+        add_step(copy_, "T3:t3a", drop("group"), "a drop of a drawn column")
+    good = audit()
+    with monkeypatch.context() as m:           # every column of this recipe is drawn: the copy that is edited by hand starts from a step written without the rule
+        m.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)
+        add_step(good, "T3:t3a", drop("site"), "written before the rule")
+    bad = copy.deepcopy(good.recipe)
+    for _id, (_tier, _table, place) in audit_copy.recipe_tiers.named_place_index(bad).items():
+        for step in place.get("steps") or []:
+            if step.get("id") and step["action"] == "polars_drop":
+                step["columns"] = ["group"]           # edited by hand to a column the plots draw
+    errors = integrity_errors(bad, recipe())
+    assert any("group" in e and "Cannot drop" in e for e in errors), errors
 
 
 # ---- the door of HOME's Try (the real `_try_drop` of the real trial server; the choice of the plot, the lineage and the engine are stand-ins, the rule is the real one) ----------------

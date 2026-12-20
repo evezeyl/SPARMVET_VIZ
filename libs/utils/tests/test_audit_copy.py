@@ -60,6 +60,7 @@ CATALOGS = {
 FILTER_V = {"action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "remove"}
 FILTER_W = {"action": "modif_filter", "column": "w", "op": "gt", "value": 2, "na": "remove"}
 DROP_V = {"action": "polars_drop", "columns": ["v"]}
+DROP_W = {"action": "polars_drop", "columns": ["w"]}      # no plot draws w; v is drawn, and a drop of a drawn column is refused (D-0782 b)
 AUD = "1a2b3c4d"   # the audit id (8 hex) the tests give to start_audit
 ID1, ID2, ID3, ID4 = f"audit_{AUD}_1", f"audit_{AUD}_2", f"audit_{AUD}_3", f"audit_{AUD}_4"
 WHY = "the reason"
@@ -217,7 +218,7 @@ def test_a_step_is_written_after_the_own_steps_of_its_place_and_they_are_not_tou
 def test_the_number_counts_the_order_in_which_the_steps_were_created_in_the_audit_whatever_the_place(base):
     audit = start(base)
     assert add_step(audit, "T1:A", FILTER_V, WHY) == ID1
-    assert add_step(audit, "T3:ab_t3", DROP_V, WHY) == ID2
+    assert add_step(audit, "T3:ab_t3", DROP_W, WHY) == ID2
     assert add_step(audit, "T1:A", FILTER_W, WHY) == ID3
     assert [s["id"] for s in audit_of(audit.recipe, "T1:A")] == [ID1, ID3], "the place holds them in the order they were added"
     assert audit.created == 3

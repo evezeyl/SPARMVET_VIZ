@@ -190,3 +190,43 @@ def test_in_audit_mode_the_section_says_where_tables_are_chosen_and_the_metadata
     open_plot(page, "qc_reads_horizontal_barplot")
     expect(page.locator(".spv-no-plot-holder:visible")).to_have_count(0, timeout=30_000)
     assert _marked(page) == "QC_Reads_Anchor"
+
+
+@NEEDS_AUDIT
+def test_a_choice_that_is_not_offered_any_more_is_read_as_the_radio_shows_it_through_pick_tab_and_pick_again(ready: Page):
+    """The round trip of the data choice: pick a table and choose T2, pick the metadata, click a plot tab (the pick ends), pick again, click the tab again. After each step the radio
+    holds exactly ONE checked choice, the preview shows rows and no error row ('is not a place'); the data choice in force is the one the radio shows."""
+    page = ready
+
+    def consistent() -> None:
+        wait_shiny(page)
+        assert page.locator("#data_view input:checked").count() == 1, "the radio shows one choice"
+        assert _preview_headers(page), "the preview shows a table"
+        assert "is not a place" not in page.locator("#home_data_preview").inner_text()
+
+    def offered() -> list:
+        wait_shiny(page)
+        return page.locator("#data_view input").evaluate_all("els => els.map(e => e.value)")
+
+    # walk the list until a table offers a named T2 (the demo recipe has some), choose it, then pick a table that offers none
+    tables = page.locator("#tables_pick input").evaluate_all("els => els.map(e => e.value)")
+    carried = None
+    for table in tables:
+        if page.locator("#tables_pick input:checked").get_attribute("value") != table:
+            _pick(page, table)
+        here = [v for v in offered() if v.startswith("T2:")]
+        if carried is None and here:
+            carried = here[0]
+            page.locator(f"#data_view input[value='{carried}']").check(force=True)
+            consistent()
+        elif carried is not None and not here:
+            assert carried not in offered()
+            consistent()           # the carried choice is not offered here: the radio shows another, the rows are this table, no error row
+            break
+    assert carried is not None, "no table of the demo recipe offers a named T2: the test cannot run"
+    open_plot(page, "mlst_bar")
+    consistent()
+    open_plot(page, "qc_reads_horizontal_barplot")
+    consistent()
+    _pick(page, UNREAD)
+    consistent()

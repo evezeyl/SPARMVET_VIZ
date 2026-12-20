@@ -100,8 +100,8 @@ def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
     return out
 
 
-def exploration_view(view: str, offered: Optional[Iterable[str]]) -> str:
-    """The data choice the readers use in Exploration: the user's choice, except that while a table is picked (`offered` is the values `place_path.table_choices` gives for it; None when no
-    table is picked) every choice the picked table does not offer reads as T1 of that table: T3 (the place a plot reads, D-1425, and no plot
-    is open) and a named place another table or plot had (`T2:x`, `T3:x`). THE one rule: the strip shows the T1 radio then, and the choice is not lost for the table it was made on."""
-    return "T1" if offered is not None and view not in set(offered) else view
+def exploration_view(view: str, offered: Optional[Iterable[str]], fallback: str = "T1") -> str:
+    """The data choice in force in Exploration: the user's choice when what is shown offers it, else `fallback` (what the radio shows then: T1 of a picked table, the start choice of an open plot).
+    `offered` is the values of the choices of what is shown (`place_path.table_choices` of the picked table, `place_path.choices` of the open plot); None when nothing is shown, and the choice
+    is left as it is. THE one rule: the radio, the rows, the label and the filters all read this value, so they cannot differ (a picked table, an open plot, a change of plot or recipe, a return to HOME)."""
+    return fallback if offered is not None and view not in set(offered) else view
