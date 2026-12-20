@@ -1,8 +1,8 @@
 """S0b of the `from:` keyword study: the pictures that the plot-component rename must not move.
 
 `app/tests/golden/from_s0b_pictures.json` holds the decoded RGBA pixels (size and sha256) of the picture of every plot of the shipped recipe sets
-(testing/recipes, its retest folder, the equality copies, the fixtures; 43 plots, 3 of them recorded as the failure they have today) drawn by the
-app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (190 before the rename, 260 with the exact twins). The 34 Gallery
+(testing/recipes, its retest folder, the equality copies, the fixtures; some of them recorded as the failure they have today) drawn by the
+app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (with the exact twins). The 34 Gallery
 pictures are in `from_s0_golden.json` (test_golden_s0.py). The table values hold the tables only: a rename that writes other arguments, or an exact
 plotnine component with other defaults in place of a shortcut, moves a picture and no table, so this test compares pixels.
 

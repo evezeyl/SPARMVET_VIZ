@@ -30,6 +30,9 @@ ALL_TABLES = SCHEMA_TABLES + JOIN_TABLES
 PLOTS = reference.PLOT_TARGETS
 # table -> the id of its named T2 that the hand-written side has a counterpart for. A table with no named T2 has no T2 (D-1424): its old "T2" was its T1.
 NAMED_T2 = reference.NAMED_T2
+# every named place of the covered tables with the table and the tier it is written in: each has its own comparison (and a test says so)
+PLACES = reference.PLACES
+SCENARIOS_WITH_PLACES = ("clean", "dirty", "emptied")
 
 
 def files_of(scenario: str) -> dict[str, Path]:
@@ -47,6 +50,16 @@ def _hand_table(scenario: str, name: str, tier: int):
     return fn(name, files_of(scenario), SCENARIOS[scenario][3], scenario in COMPLETED)
 
 
+def hand_place(scenario: str, place: str):
+    """One named place of the recipe, written by hand."""
+    return _hand_place(scenario, place)
+
+
+@lru_cache(maxsize=None)
+def _hand_place(scenario: str, place: str):
+    return reference.reference_place(place, files_of(scenario), SCENARIOS[scenario][3], scenario in COMPLETED)
+
+
 def hand_plot_table(scenario: str, plot_id: str):
     """The table a plot draws from (its tier 3), written by hand from the join of its target."""
     return _hand_plot_table(scenario, plot_id)
@@ -60,4 +73,4 @@ def _hand_plot_table(scenario: str, plot_id: str):
 @lru_cache(maxsize=None)
 def engine_result(scenario: str) -> EngineResult:
     recipes_dir, recipe_id, _, _ = SCENARIOS[scenario]
-    return run_engine(recipes_dir, recipe_id, ALL_TABLES, PLOTS, NAMED_T2)
+    return run_engine(recipes_dir, recipe_id, ALL_TABLES, PLOTS, NAMED_T2, PLACES)

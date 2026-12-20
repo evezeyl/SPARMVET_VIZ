@@ -27,7 +27,7 @@ REFUSED = {
 @dataclass(frozen=True)
 class Case:
     scenario: str
-    kind: str  # t1 | t2 | order | plot_table | plot_data | plot_built | plot_isolated | refused
+    kind: str  # t1 | t2 | place | order | plot_table | plot_data | plot_built | plot_isolated | refused
     name: str
 
     @property
@@ -42,6 +42,8 @@ def all_cases() -> list[Case]:
             cases.append(Case(scenario, "t1", name))
             if name in scenarios.NAMED_T2:      # a table with no named T2 has none: its old "T2" comparison was the T1 one again
                 cases.append(Case(scenario, "t2", name))
+        for place in scenarios.PLACES:
+            cases.append(Case(scenario, "place", place))
         for name in sorted(UNSTATED_ORDER):
             cases.append(Case(scenario, "order", name))
         for plot_id in scenarios.PLOTS:
@@ -75,6 +77,12 @@ def check(case: Case) -> None:
         got = engine.t1[case.name]
         assert isinstance(got, BaseException), (
             f"the hand-written side refuses {case.name} but the engine built it: {got.height} rows")
+        return
+    if case.kind == "place":
+        got = engine.places[case.name]
+        if isinstance(got, BaseException):
+            raise AssertionError(f"engine failed on the place {case.name}: {_describe(got)}")
+        assert_frame_equal(got, scenarios.hand_place(case.scenario, case.name))
         return
     if case.kind in ("t1", "t2", "order"):
         hand = scenarios.hand_table(case.scenario, case.name, 2 if case.kind == "t2" else 1)

@@ -29,11 +29,12 @@ class EngineResult:
     t2: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)
     t3: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)  # plot id -> the table the plot reads (the place its `from:` names)
     plots: dict[str, object] = field(default_factory=dict)  # a plotnine ggplot, or the exception
+    places: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)  # named place id -> its table
     log: str = ""  # what the engine printed while it worked (for FINDINGS: did it tell the user anything?)
 
 
 def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict[str, str],
-               named_t2: dict[str, str] | None = None) -> EngineResult:
+               named_t2: dict[str, str] | None = None, places: dict[str, tuple[str, int]] | None = None) -> EngineResult:
     """Tier 1 of every named table, the named T2 of the tables in `named_t2` (table -> the id of its T2), and every plot (plot id -> its table, for the
     record only: the table a plot reads is the place its `from:` names, found by the orchestrator), by the orchestrator."""
     named_t2 = named_t2 or {}
@@ -58,6 +59,16 @@ def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict
                     result.t1.setdefault(name, exc)
                     if name in named_t2:
                         result.t2.setdefault(name, exc)
+            for place, (table, tier) in (places or {}).items():
+                try:
+                    folder = work / f"place_{place}"
+                    folder.mkdir(exist_ok=True)
+                    if tier == 2:
+                        result.places[place] = orchestrator.materialize_tier2(recipe_id, place, work / f"{table}.parquet", keys=keys).collect()
+                    else:
+                        result.places[place] = orchestrator.materialize_tier3(recipe_id, place, folder, keys=keys).collect()
+                except BaseException as exc:  # noqa: BLE001
+                    result.places[place] = exc
             for plot_id, target in plots.items():
                 try:
                     # the table the plot reads: the place its `from:` names (one reader for HOME, the export and the pictures)
