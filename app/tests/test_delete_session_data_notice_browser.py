@@ -15,6 +15,7 @@ from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_delete_open_session_browser import _LAUNCH_APP_FEATURES, _clean, _delete_open_session, _start_on_a_session_with_a_step
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _wait_shiny
 
+ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the helper of the other module answers the question by hand (conftest.py `page`, example_data_page.MODULE_FLAG)
 pytestmark = [pytest.mark.usefixtures("no_stored_sessions"),
               pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")]
 

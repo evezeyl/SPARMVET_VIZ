@@ -51,7 +51,7 @@ SAME = "same"
 EDITED = "edited"          # the same files are read and their content is not the same: a file changed under the view
 OTHER_DATA = "other_data"   # the view reads other files than before and their content is not the same
 NO_DATA = "no_data"         # the view reads no file now: the data went away (a session deleted, no example data yet); no file changed
-MISSING_FILE = "missing_file"   # a file the view reads is not there (hash `MISSING:<id>`): HOME's data check names it; "a file changed ... rebuilt" would be untrue
+MISSING_FILE = "missing_file"   # a file the view reads is not there (hash `MISSING:<id>`): "a file changed ... rebuilt" would be untrue. HOME's gate names a missing file only when a recipe is chosen (bootloader.data_status), so this sentence names it
 
 
 def data_change(previous: Mapping[str, Mapping[str, str]] | None, now: Mapping[str, Mapping[str, str]]) -> str:
@@ -91,12 +91,25 @@ def read_other_data_notice(previous: Mapping[str, Mapping[str, str]], now: Mappi
             "Suggestion: reload the page (F5) to read the current files.")
 
 
+def missing_file_notice(now: Mapping[str, Mapping[str, str]], view_follows_the_data: bool) -> str:
+    """The words for `MISSING_FILE`: which file is not there, what that does to the tables on screen, what to do (PROVISIONAL words)."""
+    gone = sorted(t for t, f in now.items() if str(f.get("sha256", "")).startswith("MISSING:"))
+    named = ", ".join(f"{t} ({now[t].get('path')})" for t in gone[:3]) + (f" and {len(gone) - 3} more" if len(gone) > 3 else "")
+    head = f"A data file of this project is missing: {named}. "
+    if view_follows_the_data:
+        return head + "The tables that read it cannot be built. Suggestion: put the file back, then reload the page (F5)."
+    return (head + "The tables and plots on screen can still come from the earlier file, and the export is refused until the file is back and the page is reloaded. "
+            "Suggestion: put the file back, then reload the page (F5).")
+
+
 def data_change_notice_for(previous: Mapping[str, Mapping[str, str]] | None, now: Mapping[str, Mapping[str, str]],
                            view_data_batch_hash: str | None, new_data_batch_hash: str) -> str | None:
-    """The notice a change of the files read deserves, or None when nothing a result is made from changed or when no file is read now (the deletion or the question of the example data says that) or when a file is missing (the data check names it)."""
+    """The notice a change of the files read deserves, or None when nothing a result is made from changed or when no file is read now (the deletion or the question of the example data says that)."""
     kind = data_change(previous, now)
     if kind == EDITED:
         return notice_after_data_change(view_data_batch_hash, new_data_batch_hash)
+    if kind == MISSING_FILE:
+        return missing_file_notice(now, view_data_batch_hash is not None and view_data_batch_hash == new_data_batch_hash)
     if kind == OTHER_DATA:
         return read_other_data_notice(previous or {}, now, view_data_batch_hash is not None and view_data_batch_hash == new_data_batch_hash)
     return None
