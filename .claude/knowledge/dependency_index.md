@@ -1089,7 +1089,7 @@
 ## `app/tests/from_s5_world.py`
 - **Role:** `info`
 - **consumes:** `app/modules/orchestrator.py (DataOrchestrator)`
-- **consumed_by:** `app/tests/test_audit_run_places.py`, `app/tests/test_home_from_places.py`
+- **consumed_by:** `app/tests/test_audit_run_places.py`, `app/tests/test_audit_run_promises.py`, `app/tests/test_condition_fits_by_type.py`, `app/tests/test_plan_composer_audit.py`, `app/tests/test_plan_composer_places.py`, `app/tests/test_removed_step_recompute.py`, `app/tests/test_steps_for_one_plot_build.py`
 
 ## `app/tests/home_harness.py`
 - **Role:** `info`
