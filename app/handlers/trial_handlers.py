@@ -314,7 +314,7 @@ def define_trial_server(input, output, session, *,
         if problem:
             _notify(problem, type="warning", duration=12)
             return
-        notes, formulas = [], []
+        notes, found = [], []             # `found`: per judged place, the later steps that hold a formula (None: the place was not judged)
         if recipe_raw is not None:
             # the gate judges at the place that will really hold the step: for ALL the plots the places tried; for ONE plot the place the audit writes it at (made when the plot shares its place),
             # so a column that plot draws is refused as it is for all the plots (D-0782 point b; the same rule `DropGate` asks the audit copy)
@@ -335,7 +335,10 @@ def define_trial_server(input, output, session, *,
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return
                 notes += gate.notes(place, to_drop)
-                formulas += gate.formula_steps(place, to_drop)
+                found.append(gate.formula_steps(place, to_drop))
+        formulas = [step for steps in found for step in steps or ()]
+        if not formulas and (not found or None in found):
+            formulas = None                # not everything was judged: the warning does not say that no such step was found
         nodes = _for_plot(tried_drop_nodes(to_drop, places), plot)
         _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=(*dict.fromkeys(notes), key_drop.drop_warning(formulas)))
         if trial_state.get() is not None:

@@ -204,7 +204,7 @@ def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64
         later_use = later_use or (lambda place, columns: None)
         # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
         monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans, action_labels: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns),
-                                                                                                         notes=lambda place, columns: tuple(notes), formula_steps=lambda place, columns: tuple(formulas)))
+                                                                                                         notes=lambda place, columns: tuple(notes), formula_steps=formulas if callable(formulas) else lambda place, columns: tuple(formulas)))
     w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: _NoPlaces(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
     _flush()
@@ -282,6 +282,50 @@ def test_what_the_gate_knows_about_an_accepted_drop_is_shown_in_the_panel_and_ke
     _try_drop(w, ["length"])
     assert _peek(w.trial_state).notes == ("Without 'x', 'x' holds the values of the table B.", drop_warning([])), "the note of the gate, then the one warning"
     assert "holds the values of the table B." in _html(w)
+
+
+NONE_FOUND = "No later step with a formula was found."
+
+
+def _the_warning(w):
+    assert len(w.trial.tried) == 1 and _peek(w.trial_state) is not None, "the drop is tried"
+    return _peek(w.trial_state).notes[-1]
+
+
+def test_the_warning_says_that_no_step_with_a_formula_was_found_only_when_every_place_was_judged(monkeypatch):
+    """The normal case says it. Without the recipe, or at a place the gate could not judge, nothing was checked and the sentence is left out; a step found at another place is named all the same.
+    MUTATION: `_try_drop` hands an empty list on when nothing was judged."""
+    from utils.key_drop import drop_warning
+    accepts = lambda place, columns: None  # noqa: E731 - the gate that refuses nothing
+    two = (("T3:p", "T3:q"), "")
+    normal = _drop_world(monkeypatch, gate=accepts)
+    _try_drop(normal, ["length"])
+    assert NONE_FOUND in _the_warning(normal) and _the_warning(normal) == drop_warning([])
+    for case in (dict(gate=None), dict(gate=accepts, formulas=lambda place, columns: None), dict(gate=accepts, places=two, formulas=lambda place, columns: () if place == "T3:p" else None)):
+        w = _drop_world(monkeypatch, **case)
+        _try_drop(w, ["length"])
+        assert NONE_FOUND not in _the_warning(w) and _the_warning(w) == drop_warning(None), case
+    w = _drop_world(monkeypatch, gate=accepts, places=two, formulas=lambda place, columns: ("'x' (Y)",) if place == "T3:p" else None)
+    _try_drop(w, ["length"])
+    assert "This later step holds a formula: 'x' (Y)." in _the_warning(w)
+
+
+def test_the_warning_claims_nothing_about_later_steps_when_no_place_can_take_the_step_for_one_plot(monkeypatch):
+    """The step is for one plot and no place can be made for it: the gate is asked nothing. MUTATION: as above."""
+    from utils.key_drop import drop_warning
+    from utils.step_for_one_plot import NoPlaceError
+    asked = []
+
+    def no_place(raw, plot):
+        raise NoPlaceError("no place")
+    reach = trial_handlers.step_reach
+    for name, answer in (("effective_choice", "p"), ("choice_problem", ""), ("plot_of_choice", "p"), ("recipe_after", {}), ("plan_for", SimpleNamespace(problem="", sentence=""))):
+        monkeypatch.setattr(reach, name, lambda *a, _answer=answer, **k: _answer)
+    monkeypatch.setattr(_NoPlaces, "plot_from", lambda self, plot: "T3:p", raising=False)
+    monkeypatch.setattr(trial_handlers, "with_place_for_one_plot", no_place)
+    w = _drop_world(monkeypatch, gate=lambda place, columns: asked.append(place))
+    _try_drop(w, ["length"])
+    assert asked == [] and NONE_FOUND not in _the_warning(w) and _the_warning(w) == drop_warning(None)
 
 
 def test_the_fold_out_says_which_kind_of_step_the_open_trial_is(monkeypatch):

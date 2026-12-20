@@ -108,11 +108,18 @@ def test_a_formula_is_not_read_and_the_one_warning_names_every_later_step_that_h
     steps = gate.formula_steps("T1:T", ["a"])
     assert gate.plain_refusal("T1:T", ["a"]) is None and gate.later_use_problem("T1:T", ["a"]) is None and gate.notes("T1:T", ["a"]) == ()
     assert steps == ("'polars_with_columns' (Two)", "'group rows' (Three)") and gate.formula_steps("T1:T", ["a", "a"]) == steps
-    assert gate.formula_steps("T2:t3", ["a"]) == () and gate.formula_steps("T1:T", "a") == () and gate.formula_steps("T1:none", ["a"]) == ()
+    assert gate.formula_steps("T2:t3", ["a"]) == () and gate.formula_steps("T1:T", "a") is None and gate.formula_steps("T1:none", ["a"]) is None and key_drop.DropGate({}).formula_steps("T1:T", ["a"]) is None
     said = key_drop.drop_warning(steps)
     assert "cannot see whether a formula reads the dropped column" in said and "These later steps hold a formula: 'polars_with_columns' (Two), 'group rows' (Three)." in said
     assert "The result can change or a step can fail. Look at the result of Try before you add the step." in said
     assert "This later step holds a formula: 'x' (Y)." in key_drop.drop_warning(["'x' (Y)", "'x' (Y)"]) and "No later step with a formula was found." in key_drop.drop_warning([])
+
+
+def test_the_warning_says_nothing_about_later_steps_that_were_not_judged():
+    """MUTATION: `drop_warning(None)` says the sentence of an empty list."""
+    said = key_drop.drop_warning(None)
+    assert "later step" not in said.lower() and "  " not in said
+    assert "cannot see whether a formula reads the dropped column" in said and "The result can change or a step can fail. Look at the result of Try before you add the step." in said
 
 
 def test_a_refused_step_changes_nothing_and_does_not_use_up_a_number():

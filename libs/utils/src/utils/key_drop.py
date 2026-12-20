@@ -243,11 +243,11 @@ class DropGate:
             said += [f"Without {column!r}, {words}. No later step and no plot uses it." for words in self._clash_words(place, column)]
         return tuple(dict.fromkeys(said))
 
-    def formula_steps(self, place: str, columns: Any) -> Tuple[str, ...]:
+    def formula_steps(self, place: str, columns: Any) -> Optional[Tuple[str, ...]]:
         """The later steps that hold a formula and that the dropped columns reach, in the names the user sees, in the order the recipe runs: the app does not read the formulas (D-0356, D-0444), so each may
-        need a dropped column. They go into `drop_warning`."""
-        if self._index is None or not isinstance(columns, list):
-            return ()
+        need a dropped column. They go into `drop_warning`. None when nothing was judged (the recipe cannot be drawn, or it has no such place), which is not "no such step"."""
+        if self._index is None or not self.has_place(place) or not isinstance(columns, list):
+            return None
         found = [c.step for column in columns if isinstance(column, str) and self.facts(place, column) is not None
                  for c in self._index.drop_consequences(place, column) if c.code == FORMULA_NOT_READ and c.step is not None]
         assert self.graph is not None
@@ -334,14 +334,14 @@ class DropGate:
         return tuple(places)
 
 
-def drop_warning(steps: Sequence[str]) -> str:
+def drop_warning(steps: Optional[Sequence[str]]) -> str:
     """The ONE warning of a column drop that the app accepts (D-0781, D-0927): the app cannot see whether a formula reads the column, what can happen and what to do; `steps`: the later steps that hold a
-    formula (`DropGate.formula_steps`), all of them named. PROVISIONAL words."""
-    known = list(dict.fromkeys(steps))
-    where = ("No later step with a formula was found." if not known else
-             f"These later steps hold a formula: {', '.join(known)}." if len(known) > 1 else f"This later step holds a formula: {known[0]}.")
+    formula (`DropGate.formula_steps`), all of them named; None when the later steps were not judged: nothing is then said about them. PROVISIONAL words."""
+    known = list(dict.fromkeys(steps or ()))
+    where = ("" if steps is None else "No later step with a formula was found. " if not known else
+             f"These later steps hold a formula: {', '.join(known)}. " if len(known) > 1 else f"This later step holds a formula: {known[0]}. ")
     return ("The app cannot see whether a formula reads the dropped column: it does not read the formulas inside the steps. " + where +
-            " The result can change or a step can fail. Look at the result of Try before you add the step. A step that is added can be removed again.")
+            "The result can change or a step can fail. Look at the result of Try before you add the step. A step that is added can be removed again.")
 
 
 def _listed(names: Any, limit: int = 2) -> str:
