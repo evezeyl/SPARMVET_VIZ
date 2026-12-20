@@ -19,14 +19,12 @@ from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _open_filters_panel, _wait_shiny
 
 NOTICE = "#shiny-notification-panel"
-PLOT_TAB = ".nav-link:has-text('QC Reads Horizontal Barplot')"
 
 
 def _ready(page: Page, url: str) -> None:
     _load_data_analysis_recipe(page, url)
     _open_filters_panel(page)
-    page.locator(PLOT_TAB).first.click()
-    _wait_shiny(page)
+    open_plot(page, "qc_reads_horizontal_barplot")      # by id, from whatever group the page is on (an earlier test may have left another plot open)
     set_mode(page, "exploration")
     set_view(page, "T3")
     page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")
