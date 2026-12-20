@@ -1,31 +1,14 @@
-# Handoff: active state (last update 2026-12-19)
+# Handoff: active state (last update 2026-12-20)
 
-## OPEN STATE 2026-12-19 (coordinator b536ea45; read first, supersedes every block below)
+## OPEN STATE 2026-12-20 (scribe, after the merge of combined-10; read first)
 
-- **State 2026-12-19 (scribe):** EXAMPLE-DATA-PATH-LIMIT running on task/data-path-limit (no open question); FROM-KEYWORD-FORMAT: S0, S0b, S1, S2 and the component rename done on task/from-keyword (c0f169fcf), S3, S5, S6, S7 running since 12:25; RECIPE-TEXT-AND-LIMITS-BUILD built (07714b0b9), in review. coordinator note: tmpAI/coordinator/progress_2026-12-18.md
-- **Rule texts and safety choices (her answers 272 and 273, recorded D-1594 to D-1597):** branch task/rules-texts-pass1 holds the accepted rule texts, the server.py rule (wiring only, no number), no editor named, the workspace title; ready to merge. New tasks in tasks.md: RECIPE-TEXT-AND-LIMITS-BUILD (running), EXAMPLE-DATA-PATH-LIMIT, CSS-DEAD-RULES-1, TEST-YAML-UNQUOTED-ON-1, REFACTORING-REVIEW-NOTE. join/ or assembly/ waits for the `from:` change.
-- **Gallery taxonomy (her answer 270, recorded 2026-12-19):** D-1585 to D-1589 decided (one filter "Question", sample-size bands, difficulty for the user, "(Faceted)" out and the visual tag "Panels", the filter "what a mark is"); D-0402 and D-0903 marked as replaced in part. Task GALLERY-TAXONOMY-2 sits beside GALLERY-PANEL-TAXONOMY-AND-CHECK. Waits for her reading of `.claude/design/studies/gallery_merged_2026-12/DIFFICULTY_TABLE.md`; the 34 recipes change only in the one correction pass after the migration.
-- **Crash of 2026-12-18 21:54:** the kernel log shows memory (30 GB) and swap full: test runs (about 8 GB) and VS Code (about 10 GB) ran together, and the tests ran inside the VS Code service group, so the OOM kill stopped VS Code and this session. Nothing ran from 22:22 to 07:20 on 2026-12-19.
-- **What prevents it now:** `assets/scripts/run_capped.py` (every test run in its own memory-limited scope, 8 GB; refuses to start below limit plus 3 GB free; `--heavy` = one heavy run at a time), `assets/scripts/machine_monitor.py` (one status line, OK/WARN/STOP, `--watch`), and the coordinator's page `.claude/workflows/eve-test-env.md` (steps, limits, leftovers rule D-1528). Merged 743e8891 (pushed). Limits D-1526; the one hook exception D-1527.
-- **dev:** at 2faa7a41, pushed. Records of 266, 267 and 259.5k: D-1519 to D-1535 (commits 09458bc9, 2faa7a41).
-- **Running now (2026-12-19):** combined-9 headless run done (5 failures analysed); next, the import clean-up joins it and ONE whole browser run follows; the from: branch: the SV rename is near its end, then review, then S3.
-- **Branches in work:**
-  - task/small-fixes-1218: reviewed MERGE (ADD-KEY-TRAILING-COMMENT, INGEST-TWO-BLANK-LINES, stale col-drop wording). NOT merged: waits for one combined heavy run.
-  - task/from-s0b-pictures: in review (S0b: 43 plots, 191 component examples; the 6 failures are re-checked).
-  - task/from-sv: plot-component rename (plotnine_, modif_, step_) in build (SV).
-  - task/from-keyword: integration branch of FROM-KEYWORD-FORMAT. It goes to dev in one merge after S9. S0, S1 (with follow-up), S2 are merged here. The shipped recipes fail the new check on this branch until S4.
-- **Order of work (FROM-KEYWORD-FORMAT, from the progress note):** S0, S1, S2 with S3, S4, S5 with S7, S6, S8, S9. S3 (migration tool for `from:` and the rename) waits for SV and S0b. Merge to dev only after S9.
-- **After from::** HOME-AUDIT-ENTRY-MOVE (its part 1, the scroll fix, is built NOW, D-1584), then HOME-TRIAL-IN-EXPLORATION-DESIGN (the Exploration/Audit switch stays; trial live in Exploration, follows into Audit; D-1580 to D-1583; the earlier "one mode, option C" was a misreading and is replaced). SETUP-COMPARISON-WITHOUT-INTERACTIVITY-1 (D-1535) is a small independent task. OPEN: "lost when she leaves" against "the trial follows into Audit" (D-1581, D-1583).
-- **Waiting for Eve now, only:** three security questions (M-coord-security), the rule texts (M-coord-rule-texts), the difficulty table (M-coord-gallery-difficulty), what leaving a trial means (M-coord-trial-leave), the import checks in the session record (M-coord-import-legs). Answered 2026-12-19 and closed: the Gallery axes (D-1585 to D-1589), the names of the 20 new places (D-1590 to D-1593), 249.31 (D-1575), 249.32 (D-1574); GO for independent work D-1578.
-- **Older list of the answers (history; the line above is the current list):**
-  - (249.52 recorded: D-1573; 249.50 and 249.51 recorded: D-1569 to D-1572; 249.49 recorded: D-1567, PLOT-ID-BRANCH-VERIFY and PARKED-BRANCHES-KEEP-OR-DELETE closed; PANEL-SECURITY-AGENT answered: D-1568, merged bd619467a, RECIPE-SECURITY-REVIEW in progress; 249.48 recorded: D-1566; 249.46 and 249.47 recorded 2026-12-19: D-1563, D-1564; RECIPE-SECURITY-REVIEW open; PANEL-SECURITY-AGENT created on a branch, merge waits for Eve's word (D-1565); PYPI-INVESTIGATE dropped (D-1566); 249.45 recorded 2026-12-19: D-1562, the three studies wait for the recipe reformatting; DOC-HOUSEKEEPING-2026-12 open for item 33 and 36; 249.40 is void, D-1561: the help stays the popup; 249.38 and 249.39 are recorded 2026-12-19: D-1559, D-1560, task GALLERY-PANEL-TAXONOMY-AND-CHECK; 249.36 and 249.37 are recorded 2026-12-19: D-1557, D-1558; 249.21 to 249.26, 249.28, 249.30, 249.41 to 249.44 are recorded on 2026-12-19: D-1536 to D-1546; 249.27 is recorded as D-1548, INGEST-HANDLER-DELETE; 249.33 and 249.35 are recorded 2026-12-19 (D-1549 to D-1555: pattern answered, TB1b buildable now, TB3 waits for TB1b and TL9; RECIPE-NAME-RULE dropped; WRITE-FIRST-ERROR-1 new; WRITE-TEST-AT-START waits, part 2; scikit-misc D-1556); 249.47: the sharing part is closed, RECIPE-SECURITY-REVIEW is open; PANEL-SECURITY-AGENT (part of 249.47) is created on a branch; its merge waits for Eve's word).
-  - Release (D-1547, 2026-12-19): a new release is made when Eve judges we are ready for a new deployment; NEXT-RELEASE in tasks.md is the checklist (preparation only), it waits for her word.
-  - The `-n 3` test limit (PROVISIONAL).
-  - The agents-at-once goal (D-0287 and D-0935 conflict; the limit of 3 agents).
-  - N4 to N8 of the `from:` study (`.claude/design/studies/from_keyword_2026-12/DESIGN.md`).
-  - Whether HOME-AUDIT-ENTRY-MOVE leaves out D-1488 (the scroll kept on a switch of Exploration and Audit): C removes the switch, so the coordinator proposes to leave it out.
-- **Open small tasks:** BLUEPRINT-RAGGED-UPLOAD-BROWSER, FLAKY-SOURCE-VIEW-SESSION (act only if it recurs), FLAKY-EXPORT-READY-BUSY (after the reviewer's browser run), RULE-SECTION-8-RECHECK.
-- **Earlier blocks:** the open state of 2026-12-18 (coordinator b536ea45) is moved to `.claude/logs/handoffs/archive/handoff_archive_2026-12-18.md`. The later blocks of 2026-12-18 and the older blocks below are superseded by this block; they stay in place until a later cleanup.
+- **dev is de9682497**: combined-10 merged and pushed. Headless suite 18946 passed; 23 browser files green on this head; the whole browser list was run on 8f412080c.
+- **Next, in order:** the new recipe format (`from:`) is on task/from-finish, being finished; then task/from-keyword; then ONE full retest; then dev.
+- **Then:** the next Cline pieces, on task/combined-11.
+- **Details:** `tmpAI/coordinator/progress_2026-12-18.md` (the coordinator's note; not in git).
+- **Open small tasks from this merge** (`tasks.md`): FLAKY-EXPORT-READY-BUSY (page-state capture; reviewer check of the changed assertion); EXAMPLE-DATA-PATH-LIMIT (the D-1225 row of `workspace_standard.md` waits for Eve's yes to the exact sentences); PLACE-RENAME-DELETE-BLUEPRINT, RESHUFFLE-AFTER-RECIPE-SWITCH, PAGE-CONNECTION-OTHER-SERVERS, BROWSER-MAP-TOO-COARSE (new).
+- **Closed by this merge:** RECIPE-TEXT-AND-LIMITS-BUILD.
+- **Eve's open questions** are in `FOR_EVE/QUESTIONS.md`; nothing is waiting on an agent.
 
 ## OPEN STATE 2026-12-18 (coordinator c610056c; superseded by the block above)
 
