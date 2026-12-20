@@ -192,3 +192,52 @@ def test_home_refuses_a_step_written_at_the_faulty_place_as_the_export_does(tmp_
     with pytest.raises(Exception) as caught:
         home.place_lazy("tiny", "T2:u2", [step("T2:u2", reason="keep the higher scores")]).collect()
     assert "u2" in str(caught.value) and "not_a_column" in str(caught.value)
+
+
+# ------------------------------------------------------------------------------------------------------------------ a plot that reads a faulty place, a step above it (HOME and the export agree)
+def two_plot_world(root):
+    """p_plain reads the faulty T2 `u2`; p_steps reads the good chain (c_t2, p_steps_t3). The step is written at T1:T, above both."""
+    world = world_with_faulty_u2(root)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    head, tail = text.split("      p_plain:", 1)
+    recipe.write_text(head + "      p_plain:" + tail.replace("from: c_t2", "from: u2", 1))
+    clear_data_analysis_recipe_cache()
+    return world
+
+
+def test_home_and_the_export_apply_a_step_above_to_the_good_plot_and_show_the_fault_of_the_other(tmp_path, monkeypatch):
+    """MUTATION P1 (the plot loop of `run` without the test of the original): HOME's whole audit failed because p_plain's own table does not build, while the export was made."""
+    from app.modules.audit_view import PlaceAudit
+    world = two_plot_world(tmp_path)
+    nodes = [step("T1:T", op="ne", value=4, reason="a working step")]
+    home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+    good = home.plot_lazy("tiny", "p_steps", nodes).collect()
+    assert good.height > 0, "the good plot is shown audited"
+    with pytest.raises(Exception) as caught:
+        home.plot_lazy("tiny", "p_plain", nodes).collect()
+    assert "u2" in str(caught.value) and "not_a_column" in str(caught.value), "the faulty plot shows the recipe's own words"
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    names = archive.namelist()
+    assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
+    assert any(n.endswith("_ERROR.txt") for n in names)
+    audited = [n for n in names if n.endswith("_audited.tsv")]
+    assert audited, "the export holds the audited tables of the places that build"
+    exported_good = archive.read(next(n for n in audited if n.endswith("T1_audited.tsv"))).decode()
+    assert exported_good.count("\n") - 1 == home.place_lazy("tiny", "T1:T", nodes).collect().height, "the audited table is the same in HOME and in the export"
+
+
+def test_a_step_that_breaks_the_good_plot_is_still_refused_and_named_in_home_and_the_export(tmp_path, monkeypatch):
+    from app.modules.audit_view import PlaceAudit
+    world = two_plot_world(tmp_path)
+    nodes = [step("T1:T", column="not_a_column2", reason="breaks the good plot")]
+    home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
+    with pytest.raises(Exception) as caught:
+        home.plot_lazy("tiny", "p_steps", nodes).collect()
+    assert "audit_" in str(caught.value) and "not_a_column2" in str(caught.value)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
+    text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+    assert "Audit step 1: audit_" in text and "not_a_column2" in text

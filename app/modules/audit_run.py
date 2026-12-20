@@ -525,6 +525,10 @@ class _Run:
             try:
                 table_audit = self.plot_frame(plot_id, self.audit_loaded, self.keys_audit, self.audit_dir, self.changed)
             except Exception as error:
+                attempt_plot = lambda loaded, keys, out, changed, plot_id=plot_id: self.plot_frame(plot_id, loaded, keys, out, changed)      # noqa: E731
+                if self.recipe_fault_unneeded(self.graph.plot_from(plot_id), attempt_plot):
+                    plots[plot_id] = PlotRun(plot_id, key_original, key_audit, False, False)      # the plot fails by the recipe's own fault, no step is at its place or below: it says its own error when read
+                    continue
                 try:
                     self.refuse(error, self.plot_places(plot_id), lambda loaded, keys, out, changed, plot_id=plot_id: self.plot_frame(plot_id, loaded, keys, out, changed))
                 except AuditRunError as refused:
