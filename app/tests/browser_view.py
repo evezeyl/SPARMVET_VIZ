@@ -88,16 +88,27 @@ def set_view(page: Page, view: str) -> None:
     # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot reads
     # a table or a named T2. A test that asks for "T3" means the Result data of the open plot: when the plot reads a named T3 that is the one `T3:<id>` entry. A test that asks for "T2" with no
     # entry `T2` gets the first named T2 on the path. Any other value is looked for as written, so a wrong name still fails.
-    wait_shiny(page)   # the choices are redrawn when the open plot changes: read them when the page is idle
-    values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
-    if view not in values and view in ("T2", "T3"):
-        named = [v for v in values if v.startswith(f"{view}:")]
-        assert named, f"The data choice has no {view!r} and no named {view}: it offers {values}."
-        view = named[-1] if view == "T3" else named[0]
-    # quoted: a place id such as `T2:<id>` holds a colon
-    page.locator(f'#data_view input[value="{view}"]').check(force=True)
-    wait_shiny(page)
-    expect(page.locator(f'#data_view input[value="{view}"]')).to_be_checked()
+    # The strip is drawn again by the server when the open plot changes (and after the opening): a click that lands in that redraw is lost, and the values read before it can be those of the
+    # plot before. So: wait for Shiny to be idle, read what is offered NOW, click, and look again at the page; try again a few times, and fail plainly when the radio never stays checked.
+    last = None
+    for _ in range(5):
+        wait_shiny(page)
+        values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+        want = view
+        if want not in values and want in ("T2", "T3"):
+            named = [v for v in values if v.startswith(f"{want}:")]
+            assert named, f"The data choice has no {want!r} and no named {want}: it offers {values}."
+            want = named[-1] if want == "T3" else named[0]
+        try:
+            # quoted: a place id such as `T2:<id>` holds a colon
+            page.locator(f'#data_view input[value="{want}"]').check(force=True, timeout=8_000)
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            continue
+        wait_shiny(page)
+        if page.locator(f'#data_view input[value="{want}"]').count() and page.locator(f'#data_view input[value="{want}"]').is_checked():
+            return
+    raise AssertionError(f"The view {view!r} never stayed checked after 5 tries; the page offers {values} (last error: {last})")
 
 
 def show_the_plots_table(page: Page) -> None:
