@@ -475,3 +475,15 @@ def test_copy_steps_into_a_shared_fragment_is_told_unless_the_user_chooses_to_ch
     assert [fc.file.name for fc in change.files] == ["b_c_tier1.yaml"]
     after = _raw(path)["data_schemas"]
     assert after["b"]["tier1"]["steps"] == [HEAD] and after["c"]["tier1"]["steps"] == [HEAD]
+
+
+def test_the_place_steps_for_this_plot_is_named_so_and_not_called_a_file_or_a_figure(rec, monkeypatch):
+    """The place "steps for this plot" is written only by the audit: the refusal says that, not "the file as read and a figure have no steps"."""
+    from types import SimpleNamespace
+    from utils.recipe_edit import EditRefused
+    monkeypatch.setattr(rb, "_node", lambda graph, place: SimpleNamespace(kind="PS", name="p", table="samples"))
+    with pytest.raises(EditRefused) as got:
+        rb._steps_holder(_raw(rec), None, "PS:p")
+    said = str(got.value)
+    assert "steps for this plot" in said and "only by the audit" in said and "figure" not in said and "file as read" not in said
+    assert rb._words("PS:p") == "steps for this plot"

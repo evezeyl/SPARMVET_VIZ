@@ -278,7 +278,7 @@ def key_drop_sentence(found: Sequence[DropFacts]) -> str:
     """The plain sentence for the refused drops: the column, the place, which join step needs it and what to do instead. PROVISIONAL wording (D-0297: plain words; the owner reads it)."""
     parts: List[str] = []
     for facts in found:
-        joins = ", ".join(_where(n) for n in facts.needs if n.certain)
+        joins = ", ".join(dict.fromkeys(_where(n) for n in facts.needs if n.certain))   # a table joined twice reaches one step by two sides: said once
         parts.append(f"the column {facts.column!r} at {facts.place}: it is read as a join key by {joins}")
     return ("Cannot drop " + "; ".join(parts) + ". A join needs its key column, so a key column cannot be dropped before that join through the audit. "
             "Use a row filter or a removal by key instead, or drop the column after the join (a plot's own steps are after every join).")
