@@ -48,7 +48,8 @@ from app.modules.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import audit_copy, recipe_tiers
-from utils.plan_book import Plan, PlanBook, PlanFailure
+from app.shared.failure_kind import RECIPE, failure_kind
+from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, Plan, PlanBook, PlanFailure
 from utils.errors import RecipeLoadError
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
@@ -87,10 +88,12 @@ def _plan_of(lf: Any) -> Plan:
 
 
 def _failure(error: BaseException, node: str, step: Optional[int]) -> PlanFailure:
-    """The engine's sentence as data: the plain error of the build when it is one (it names the table, tier and step), else the error's text."""
+    """The engine's sentence as data: the plain error of the build when it is one (it names the table, tier and step), else the error's text. The cause is decided HERE, once: a kind
+    `failure_kind` knows as a fault of the recipe or its data is CAUSE_RECIPE; a failure of the machine and anything else (a bug of the app) is CAUSE_OTHER, never blamed on the recipe."""
     text = str(error).strip()
     tip = getattr(error, "tip", None)
-    return PlanFailure(f"{text} ({tip})" if tip and str(tip) not in text else text, node, step)
+    cause = CAUSE_RECIPE if failure_kind(error) == RECIPE else CAUSE_OTHER
+    return PlanFailure(f"{text} ({tip})" if tip and str(tip) not in text else text, node, step, cause)
 
 
 @dataclass(frozen=True)
@@ -212,7 +215,7 @@ class _Composer:
 
     def _steps_agree(self, node: Any, steps: list) -> Optional[PlanFailure]:
         if len(steps) != len(node.steps):
-            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None, True)
+            return PlanFailure(f"The build runs {len(steps)} step(s) at {node.id} and the recipe graph counts {len(node.steps)}; the plan of this place is not given.", node.id, None, CAUSE_LIMIT)
         return None
 
     def _tier1_schema(self, node: Any) -> None:

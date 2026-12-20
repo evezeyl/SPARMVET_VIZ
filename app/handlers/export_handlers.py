@@ -71,7 +71,7 @@ from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, failure_of
 from app.modules.audit_run import AuditRunError, explain_failure
 from app.modules.plan_composer import compose_plan_book
-from utils.audit_copy import integrity_errors
+from utils.audit_copy import integrity_errors, integrity_refusal
 from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions
 from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
@@ -1131,7 +1131,7 @@ def define_export_server(input, output, session, *,
                 _audit_copy = audit_copy_for(_original.raw, _place_nodes_all, _plans)
                 _integrity = integrity_errors(_audit_copy.recipe, _original.raw, _plans)
                 if _integrity:
-                    raise AuditRunError("The audit copy is not the original plus audit steps, so it is not run: " + " ".join(_integrity))
+                    raise AuditRunError(integrity_refusal(_integrity))
                 _audit_loaded = loaded_from_resolved(_original, _audit_copy.recipe, _plans)
                 _audit_keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id, loaded=_audit_loaded)
                 _audit_graph = build_graph(_audit_copy.recipe)

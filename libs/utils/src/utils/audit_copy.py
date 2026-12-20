@@ -468,6 +468,15 @@ def _made_place_errors(audit_recipe: dict, original_recipe: dict) -> List[str]:
     return errors
 
 
+def integrity_refusal(problems: List[str]) -> str:
+    """The one sentence a caller (HOME's run, the export) raises for the problems of `integrity_errors`: when one of them is a fault of the RECIPE (a place that cannot be built, said by
+    `utils.recipe_fault`), that sentence alone, never under "The audit copy is not the original plus audit steps"; else that sentence and the problems."""
+    fault = next((p for p in problems if isinstance(p, key_drop.FaultSentence)), None)
+    if fault is not None:
+        return str(fault)
+    return "The audit copy is not the original plus audit steps, so it is not run: " + " ".join(problems)
+
+
 def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[PlanBook] = None) -> List[str]:
     """Plain sentences about what makes the copy different from the original other than by audit steps and the places they need; empty when the copy is sound.
 
@@ -509,7 +518,7 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 gate = gate or key_drop.DropGate(audit_recipe, plans)
             problem = _key_drop(step, audit_recipe, place, gate)
             if problem:
-                errors.append(f"The audit {where}: {problem}")
+                errors.append(problem if isinstance(problem, key_drop.FaultSentence) else f"The audit {where}: {problem}")   # a fault of the recipe is said alone, in its one set of words
     for place, container, key, _ in _holders(audit_recipe):
         for step in recipe_tiers.audit_before_own(container, key):
             errors.append(f"The audit step {step.get('id')} of {place} stands before one of the recipe's own steps; an audit step stands after every one of them (D-1294).")

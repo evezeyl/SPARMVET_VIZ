@@ -55,7 +55,7 @@ from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
 from utils import action_names
-from utils.audit_copy import AuditStep, all_audit_steps, base_of, integrity_errors, with_audit_steps, without_empty_made_places
+from utils.audit_copy import AuditStep, all_audit_steps, base_of, integrity_errors, integrity_refusal, with_audit_steps, without_empty_made_places
 from utils.plan_book import PlanBook
 from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraph, build_graph
@@ -677,7 +677,7 @@ def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict
     plans = compose_plan_book(orchestrator, recipe_id, original)   # the engine's plan of the original (LBFB step 0b): nothing is built or stored by it
     problems = integrity_errors(audit_recipe, original.raw, plans)
     if problems:
-        raise AuditRunError("The audit copy is not the original plus audit steps, so it is not run: " + " ".join(problems))
+        raise AuditRunError(integrity_refusal(problems))
     created = not audit_dir.exists()
     before = _snapshot(audit_dir)
     audit_dir.mkdir(parents=True, exist_ok=True)

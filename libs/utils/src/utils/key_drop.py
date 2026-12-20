@@ -44,6 +44,7 @@ from __future__ import annotations
 from typing import Any, List, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
+from utils.plan_book import CAUSE_RECIPE
 from utils.declared_plans import declared_plan_book
 from utils.display_names import PLOT, TABLE, kind_tag, short_tag, shown_name, shown_names
 from utils.lineage_records import (
@@ -155,6 +156,9 @@ class DropGate:
             return self._refusal_sentence(place, parts)
         unsure = [f for f in every if f.uncertain]
         if unsure:
+            fault = _recipe_fault_sentence([(f, (), ()) for f in unsure])      # the same function as the audit copy and the export: one drop, one cause, the same words
+            if fault is not None:
+                return fault
             said = self._refusal_sentence(place, [(f.column, "cannot YET be followed to the end by the app: " + self._plain_why_not_followed(f)) for f in unsure])
             return said + self._plain_suggestion(place, unsure)
         parts = []
@@ -342,7 +346,7 @@ def _recipe_fault_sentence(found) -> Optional[str]:
     """The sentence when EVERY reason the walk cannot follow the drop is that the engine could not give the columns of a place (the recipe does not build there): the recipe is the cause, not
     the drop, and not a join the app does not follow. None when any other reason takes part."""
     reasons = [(f, r) for f, _, _ in found for r in f.unfollowed]
-    if not reasons or any(r.code != PLAN_FAILED or r.get("declared", False) for _, r in reasons):
+    if not reasons or any(r.code != PLAN_FAILED or r.get("cause") != CAUSE_RECIPE for _, r in reasons):
         return None
     facts, reason = reasons[0]
     node = str(reason.get("node", facts.place))

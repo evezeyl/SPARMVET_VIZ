@@ -657,7 +657,11 @@ def test_a_plot_that_fails_on_its_own_step_names_the_plot_and_that_step_and_blam
         result.plot_table("Q")
     text = str(raised.value)
     assert "'Q_t3'" in text and "polars_select" in text and '"nope"' in text, text
-    assert "audit_1a2b3c4d" not in text and "audit step" not in text, text      # the text is the plot's own error as HOME shows it without any audit step (the engine's words, plan included)
+    assert "audit_1a2b3c4d" not in text and "audit step" not in text, text      
+    from app.modules.plot_error_figure import plot_error_line
+    line = plot_error_line(w.original.raw, "Q", raised.value)                    # what the data preview and the figure show: ONE plain line, the engine's sentence without its plan
+    assert '"nope"' in line, line
+    assert_one_line_without_plan(line)
 
 
 def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_plan(tmp_path):

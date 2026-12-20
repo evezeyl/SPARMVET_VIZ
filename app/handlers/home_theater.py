@@ -72,7 +72,7 @@ from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
-from app.modules.plot_error_figure import error_figure, readable_error
+from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, plot_badge, view_badge
 from app.modules.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
@@ -1101,7 +1101,7 @@ def define_server(input, output, session, *,
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)
-                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
+                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
 
         return _group_plot_handler
 
@@ -1159,7 +1159,7 @@ def define_server(input, output, session, *,
                                         on_error=_report_cmp_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_cmp_error(e)
-                return error_figure("Render error", readable_error(plot_read_error_text(cfg.raw_config, p_id, e)))
+                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
 
         return _cmp_baseline_handler
 
@@ -2779,7 +2779,7 @@ def define_server(input, output, session, *,
                 # the source table could not be read or listed: the plain text of the error, in the Alerts panel as well as in the table's place
                 _report_plot_exception(e, "DataOrchestrator", f"read_source(plot_id='{p_id}')")
             return render.DataGrid(
-                pl.DataFrame({"Error": [plot_read_error_text(active_cfg().raw_config, p_id, e) if p_id else str(e)]}),
+                pl.DataFrame({"Error": [plot_error_line(active_cfg().raw_config, p_id, e) if p_id else readable_error(e)]}),
                 filters=False
             )
 
