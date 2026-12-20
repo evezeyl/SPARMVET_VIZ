@@ -235,12 +235,13 @@ def test_the_same_plot_that_draws_the_key_is_told_it_cannot_be_drawn():
 
 # ----------------------------------------------------------------------------------------------------------------------------- what a drop breaks that is not a key
 
-def test_a_non_key_column_that_a_plot_draws_is_not_refused_and_the_consequence_names_the_plot():
+def test_a_non_key_column_that_a_plot_draws_is_not_refused_and_the_consequence_names_the_plot_and_the_step_that_filters_on_it():
     recipe, tables = counting_plot()
     walk = run(recipe, tables, "T1:A", "country", kind="drop")
     assert walk.refused == 0 and line(walk, "T1:A").state == "tick"
     got = {(c.code, c.get("plot")) for c in line(walk, "T1:A").consequences}
-    assert got == {(PLOT_USES_COLUMN, "Pc")}                                           # P1 draws `year`; only Pc draws `country`
+    # P1 draws `year`; only Pc draws `country`; the filter of Pc's own steps (`keep("country", ...)`) names it too: a step that names a column is read in every argument that holds names (D-0927)
+    assert got == {(PLOT_USES_COLUMN, "Pc"), (STEP_NAMES_COLUMN, None)}
     assert all(not x.consequences_checked for x in walk.lines)                          # no candidate plan: stated, never silent
     assert line(walk, "P:Pc").consequences[0].place == "P:Pc"
 

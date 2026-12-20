@@ -39,7 +39,7 @@ Consumed by: libs/utils/src/utils/lineage_walk.py, libs/utils/tests/test_step_ef
 If deleted: the walk cannot follow a column across a step.
 
 # @deps
-# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
+# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, function:names_read, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
 # consumes: libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/plan_book.py
 # consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/declared_plans.py, libs/utils/tests/test_step_effects.py, libs/utils/tests/test_lineage_walk_follow.py
 # doc: .claude/knowledge/decision_ledger.md (D-0351, D-0353, D-0356, D-0357, D-0452, D-0454, D-0460, D-0486), .claude/design/home_audit_steps.md
@@ -81,6 +81,90 @@ CHANGE_RENAME, CHANGE_KEY_OTHER_NAME, CHANGE_SUFFIX = "rename", "key_other_name"
 CHANGE_RECOMPUTE, CHANGE_CAST, CHANGE_AGGREGATE, CHANGE_GROUP_KEY = "recompute", "cast", "aggregate", "group_key"
 VALUE_CHANGES = (CHANGE_RECOMPUTE, CHANGE_CAST, CHANGE_AGGREGATE)       # the plan decides the type of the column (its values or type are written by the step)
 NOTE_CHANGES = VALUE_CHANGES + (CHANGE_GROUP_KEY,)                      # the changes that are a note under the line
+
+
+# The column names a step READS, by action: the arguments that hold column names (D-0782 b, D-0927: a drop of a column that a later step names is refused). ONE place, for every registered
+# action (a test over the registry in `app/tests/test_step_reads_every_action.py` fails for an action that is in none of the three tables and for a parameter of the form that holds column
+# names and is missing here). This is the second use of the readings: the list of D-0351 above says what the walk follows ACROSS a step; this says which names a step needs to find in its table.
+NAMED_READS: Dict[str, Tuple[str, ...]] = {
+    "modif_filter": ("column",),
+    "polars_all_horizontal": ("exprs",),
+    "polars_any_horizontal": ("exprs",),
+    "polars_bottom_k": ("by",),
+    "polars_cast": ("columns",),
+    "polars_coalesce": ("exprs",),
+    "polars_cum_count": ("columns",),
+    "polars_cum_sum": ("columns",),
+    "polars_drop": ("columns",),
+    "polars_drop_nans": ("subset",),
+    "polars_drop_nulls": ("subset",),
+    "polars_dt_truncate": ("columns",),
+    "polars_explode": ("columns",),
+    "polars_fill_nan": ("columns",),
+    "polars_fill_null": ("columns",),
+    "polars_group_by": ("by",),
+    "polars_group_by_dynamic": ("index_column", "group_by"),
+    "polars_interpolate": ("columns",),
+    "polars_join": ("on", "left_on", "right_on"),
+    "polars_join_asof": ("left_on", "right_on", "on", "by_left", "by_right", "by"),
+    "polars_list_join": ("columns",),
+    "polars_list_slice": ("columns",),
+    "polars_max_horizontal": ("exprs",),
+    "polars_mean_horizontal": ("exprs",),
+    "polars_min_horizontal": ("exprs",),
+    "polars_pivot": ("on", "index", "values"),
+    "polars_rank": ("columns",),
+    "polars_rename": ("mapping",),
+    "polars_rolling": ("index_column", "group_by"),
+    "polars_round": ("columns",),
+    "polars_select": ("exprs",),
+    "polars_shift": ("columns",),
+    "polars_sort": ("by",),
+    "polars_str_extract": ("columns",),
+    "polars_str_replace_all": ("columns",),
+    "polars_str_split": ("columns",),
+    "polars_str_splitn": ("columns",),
+    "polars_str_strip_chars": ("columns",),
+    "polars_sum_horizontal": ("exprs",),
+    "polars_top_k": ("by",),
+    "polars_unique": ("subset",),
+    "polars_unnest": ("columns",),
+    "polars_unpivot": ("on", "index"),
+    "step_top_n_other": ("column", "count_distinct"),
+}
+# The actions that read no column by name: whole-table summaries, row limits, and the actions whose only column use is a formula (see FORMULA_PARAMS).
+NO_NAMED_READS: Tuple[str, ...] = (
+    "modif_join_where", "polars_count", "polars_describe", "polars_first", "polars_gather_every", "polars_head", "polars_last", "polars_limit", "polars_max", "polars_mean",
+    "polars_median", "polars_min", "polars_null_count", "polars_quantile", "polars_remove", "polars_reverse", "polars_sample", "polars_slice", "polars_std", "polars_sum",
+    "polars_tail", "polars_var", "polars_with_columns", "polars_with_row_index",
+)
+# The arguments that hold FORMULAS (text in which a column name may stand): the walk never reads a formula (D-0356), so a drop of a column used only inside one is not seen at Try;
+# the build of the audited table fails and says so (the net). Written so that the limit is a named fact, not an omission.
+FORMULA_PARAMS: Dict[str, Tuple[str, ...]] = {
+    "modif_join_where": ("predicates",),
+    "polars_group_by": ("named_aggs",),
+    "polars_group_by_dynamic": ("named_aggs",),
+    "polars_remove": ("predicates",),
+    "polars_rolling": ("named_aggs",),
+    "polars_with_columns": ("named_exprs",),
+}
+
+
+def names_read(step: Any) -> Tuple[str, ...]:
+    """The plain column names a step names in the arguments of `NAMED_READS` (a string, a list of strings, the old names of a rename). A name that is an expression or a pattern is not a
+    name and is not returned (the build is the net). Nothing for a step that is not a mapping or whose action is not in the table."""
+    if not isinstance(step, Mapping):
+        return ()
+    found: List[str] = []
+    for param in NAMED_READS.get(step.get("action"), ()):
+        value = step.get(param)
+        if isinstance(value, Mapping):
+            found.extend(k for k in value if isinstance(k, str) and k)
+            continue
+        for one in ([value] if isinstance(value, str) else value if isinstance(value, list) else []):
+            if _plain_names([one]) is not None:
+                found.append(one)
+    return tuple(dict.fromkeys(found))
 
 
 @dataclass(frozen=True)

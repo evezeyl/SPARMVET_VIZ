@@ -773,7 +773,7 @@ class LineageIndex:
             if k0 < len(node.steps):
                 step = node.steps[k0]
                 effect = fx.effect_of(step)
-                if name in self._reads_of(effect):
+                if name in self._reads_of(effect) or (step.get("action") not in join_keys.JOIN_ACTIONS and name in fx.names_read(step)):
                     ref = StepRef(nid, k0 + 1, effect.action, f"{node.steps_path}[{k0 + 1}]", step.get("id") if isinstance(step, dict) and isinstance(step.get("id"), str) else None)
                     found.append(Consequence(STEP_NAMES_COLUMN, self.place_of[nid], ref, FROM_READING, (("name", name), ("node", nid), ("step", k0 + 1), ("action", effect.action))))
                 if effect.kind == fx.JOIN and effect.how not in fx.NO_COPY_JOINS and name not in effect.left_keys:       # only a kind that copies the second table's columns can give a suffix

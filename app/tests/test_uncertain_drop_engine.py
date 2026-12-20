@@ -297,18 +297,24 @@ def test_the_steps_after_a_drop_end_as_a_plain_error_where_they_need_the_column_
         tmp_path, name, tier1, tier2, dropped, needs_it, unsure):
     """Case e. A step after the drop that NAMES the dropped column stops the build, named; one that does not name it passes the drop through: the column gone, the rest holds. Of these
     steps only the unpivot is one the walk does not follow for the column: its drop is refused (the engine's answer is kept through `drop_built`); the others are followed (the column is
-    found through them), so the drop is written and the run says the same plain thing."""
+    found through them), a drop of a column that a later step names is refused (the decided rule, D-0782 b); a drop of another column is written and passes through."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": tier1, "tier2": tier2}, "B": {}}, {}, {"Q": plot("T")})
     assert w.facts("T1:T", dropped).uncertain is unsure
     before = w.original_built()
     if unsure:
         refusal(w, "T1:T", dropped)
         after = w.drop_built("T1:T", dropped)
+    elif needs_it:
+        # the decided rule (D-0782 b, D-0927): a step after the drop that names the column makes the gate refuse the drop, at Try and in the run of a hand-made copy; the engine's answer is kept as a fact
+        with pytest.raises(AuditCopyError, match="A column that a later step or a plot reads cannot be dropped through the audit") as refused:
+            w.copy_with("T1:T", step_drop(dropped))
+        assert "names " + repr(dropped) in str(refused.value)
+        error = str(run_error(w, w.hand_made_audit("T1:T", step_drop(dropped))))
+        assert "A column that a later step or a plot reads cannot be dropped through the audit" in error and "\n" not in error
+        after = w.drop_built("T1:T", dropped)
     else:
         audit = w.copy_with("T1:T", step_drop(dropped))
         after = w.audit_built(audit)
-        if needs_it:
-            assert_plain(run_error(w, audit), dropped)
     if needs_it:
         assert after.error and f'"{dropped}"' in after.error, after.error
         return
@@ -336,11 +342,11 @@ def test_a_pivot_after_an_unpivot_needs_the_column_the_index_names_and_the_drop_
 # ------------------------------------------------------------------------------------------------------------------- the refusal names the columns it could not follow; the audit is undone by removing the step
 
 def test_removing_a_written_audit_step_gives_the_recipe_and_its_tables_back(tmp_path):
-    """A drop the app CAN follow (the column `c` passes the unpivot as an index) is written; removing the step gives the recipe back unchanged."""
-    w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [unpivot(["b"], ["sample_id", "c"])]}, "B": {}}, {}, {"Q": plot("T")})
+    """A drop the app CAN follow (the column `a` that the later step does not name) is written; removing the step gives the recipe back unchanged."""
+    w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [{"action": "polars_fill_null", "columns": ["b"], "value": "zz"}]}, "B": {}}, {}, {"Q": plot("T")})
     audit = start_audit(w.original.raw, "1a2b3c4d")
-    assert not w.facts("T1:T", "c").uncertain
-    step_id = add_step(audit, "T1:T", step_drop("c"), "because", plans=w.plans)
+    assert not w.facts("T1:T", "a").uncertain
+    step_id = add_step(audit, "T1:T", step_drop("a"), "because", plans=w.plans)
     assert audit.recipe != w.original.raw
     remove_step(audit, step_id)
     assert audit.recipe == w.original.raw
