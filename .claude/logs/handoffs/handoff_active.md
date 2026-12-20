@@ -1,14 +1,17 @@
-# Handoff: active state (last update 2026-12-20)
+# Handoff: active state (last update 2026-12-20, midday)
 
-## OPEN STATE 2026-12-20 (scribe, after the merge of combined-10; read first)
+## OPEN STATE 2026-12-20, midday (records pass; read first; detail: `tmpAI/coordinator/progress_2026-12-18.md`, not in git)
 
-- **dev is de9682497**: combined-10 merged and pushed. Headless suite 18946 passed; 23 browser files green on this head; the whole browser list was run on 8f412080c.
-- **Next, in order:** the new recipe format (`from:`) is on task/from-finish, being finished; then task/from-keyword; then ONE full retest; then dev.
-- **Then:** the next Cline pieces, on task/combined-11.
-- **Details:** `tmpAI/coordinator/progress_2026-12-18.md` (the coordinator's note; not in git).
-- **Open small tasks from this merge** (`tasks.md`): FLAKY-EXPORT-READY-BUSY (page-state capture; reviewer check of the changed assertion); EXAMPLE-DATA-PATH-LIMIT (the D-1225 row of `workspace_standard.md` waits for Eve's yes to the exact sentences); PLACE-RENAME-DELETE-BLUEPRINT, RESHUFFLE-AFTER-RECIPE-SWITCH, PAGE-CONNECTION-OTHER-SERVERS, BROWSER-MAP-TOO-COARSE (new).
-- **Closed by this merge:** RECIPE-TEXT-AND-LIMITS-BUILD.
-- **Eve's open questions** are in `FOR_EVE/QUESTIONS.md`; nothing is waiting on an agent.
+- **dev is cf50b1a97** (combined-11 and the records of Eve's answers 284 to 289 are in dev; ledger up to D-1682). **task/from-finish** (new recipe format `from:`) is at dffcc0cb9: headless gate corrected (28 reds fixed), doc links compared with dev, dependency index regenerated.
+- **Running now:** the whole browser list on from-finish 575b40932 (worktree `nightly`, no failure so far; four tests skipped by app features are asked to run in their own setting, see BROWSER-TESTS-SKIPPED-UNDER-QA); the TEST_LAB second slice (her layout suggestion 289.1: tools as an accordion on the left, only the open tool in the centre, decisions on the right; NOT a decision, she decides when she has seen it) in worktree `testlab-fix`; a check of the promises of four deleted test files (report `from_deleted_tests_promises.md`, includes the lost D-1285 test).
+- **Next, in order:** end of the browser list, retest walkthrough, docs rendered, then from-finish into dev (UML 5 tags, doc-link count against dev); then task/from-keyword; then ONE full retest. The merge of the TEST_LAB branch waits for Eve to look at the second slice.
+- **Waiting for Eve:** her exact yes for the rule sentences S3, S4, S5, S7 and the N3 sentence (`agent_dispatch_howto.md`); the private vulnerability report form on GitHub, then SECURITY.md (task SECURITY-MD); the small list N9 (for example the scroll jump when Audit mode is drawn, a restored session shows no warning for a drop that only a formula reads); TEST_LAB choices (Write after a skipped check, a second press for an existing id, file limits). Cline is off until she says so; the queue is empty.
+- **New tasks of this records pass** (`tasks.md`, section 2026-12-20): HANDLERS-REGISTERED-BY-FLAG, PLOT-RENDER-MOVE-TEST-GIT-EXCLUDED, FILTER-TYPES-IN-TEXT-TEST, TESTLAB-RUN-STATE-ACCESSOR, BROWSER-TESTS-SHARED-FOLDERS, OLD-FORM-VIZ-TEST-YAMLS, DEAD-LINKS-LIVE-DESIGN-PAGES, MEASURE-MEMORY-OF-TEST-SELECTIONS, BROWSER-TESTS-SKIPPED-UNDER-QA. The page `data_lifecycle_theater.qmd` is deleted by the `from:` branch (still in dev until the merge).
+- **Eve's open questions** are in `FOR_EVE/QUESTIONS.md`.
+
+## OPEN STATE 2026-12-20, morning (superseded by the block above)
+
+- Next in order was: `from:` on task/from-finish, then task/from-keyword, then one full retest, then dev. Open small tasks from combined-10: FLAKY-EXPORT-READY-BUSY, EXAMPLE-DATA-PATH-LIMIT (the D-1225 row of `workspace_standard.md` waits for Eve's yes), PLACE-RENAME-DELETE-BLUEPRINT, RESHUFFLE-AFTER-RECIPE-SWITCH, PAGE-CONNECTION-OTHER-SERVERS, BROWSER-MAP-TOO-COARSE.
 
 ## OPEN STATE 2026-12-18 (coordinator c610056c; superseded by the block above)
 
