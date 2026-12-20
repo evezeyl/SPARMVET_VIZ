@@ -23,6 +23,7 @@ from app.modules import plot_issue_reporter, reader_fault
 from app.modules.recipe_copy import CopyError
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
 from app.tests.home_harness import Home, ViewWorld
+from app.tests.test_plot_issue_reporter import FakeSession
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 AUDIT = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled", "export_enabled")
@@ -32,6 +33,7 @@ HANDLERS = Path(__file__).resolve().parents[1] / "handlers"
 @pytest.fixture(autouse=True)
 def _fresh_cache():
     clear_data_analysis_recipe_cache()
+    reader_fault._memories.clear()      # the memory of the causes is per session; no session of one test is the session of the next
     yield
     clear_data_analysis_recipe_cache()
 
@@ -42,6 +44,11 @@ def reports(monkeypatch):
     told = []
     monkeypatch.setattr(plot_issue_reporter, "make_issue_reporter", lambda session, issues, log: (lambda entry, message, kind="error": told.append((entry, message, kind))))
     return told
+
+
+def _lines(log):
+    with reactive.isolate():
+        return [e["msg"] for e in log.get()]
 
 
 def _recipe_fault(world, monkeypatch, make):
@@ -150,7 +157,7 @@ def test_a_fault_of_the_app_is_answered_the_same_and_told_once(tmp_path, monkeyp
     assert len(reports) == 1, reports
     entry, message, kind = reports[0]
     assert kind == "error" and entry["location"] == where
-    assert "A fault of the app, not of your recipe" in message and "ValueError: boom" in message
+    assert "Fault in the app, not in your recipe" in message and "ValueError: boom" in message
 
 
 def test_no_recipe_chosen_is_the_empty_choice_and_not_a_fault(tmp_path, monkeypatch, reports):
@@ -316,7 +323,7 @@ def test_the_trial_effects_that_open_the_graph_keep_the_session_and_tell_a_fault
             effects["_follow_made_place"]()
         assert len(reports) == told, reports
         assert any("cannot be opened now" in n for n in w.notes) == (told == 0)
-    assert [r[0]["location"] for r in reports] == ["trial._show", "trial._follow_made_place"]
+    assert {r[0]["location"] for r in reports} == {"trial._show"}      # one cause: the line and the entry are the first reader's
 
 
 def closure_of(fn, name):
@@ -338,18 +345,22 @@ def test_the_opening_effect_tells_a_fault_of_the_keys_once_and_not_a_recipe_that
 
     def view_keys():
         raise error["make"]()
+    session, log = FakeSession(), reactive.Value([])
     opening_handlers.define_server(
-        mock.MagicMock(), mock.MagicMock(), mock.MagicMock(), bootloader=bootloader, orchestrator=mock.MagicMock(), viz_factory=mock.MagicMock(),
+        mock.MagicMock(), mock.MagicMock(), session, bootloader=bootloader, orchestrator=mock.MagicMock(), viz_factory=mock.MagicMock(),
         safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d, view_keys=view_keys, recipe_gate_version=reactive.Value(0), opening_state=reactive.Value({}),
-        notify=lambda text, **k: said.append(text))
+        notify=lambda text, **k: said.append(text), reader_fault=reader_fault.reader_fault_for(session, log))
     with reactive.isolate():
         effects["_open_recipe"]()
-    assert said == []
+    session.flush()
+    assert said == [] and _lines(log) == []
     error["make"] = A_FAULT
     with reactive.isolate():
         effects["_open_recipe"]()
         effects["_open_recipe"]()
-    assert len(said) == 1 and "the recipe was not opened" in said[0] and "ValueError: boom" in said[0]
+    session.flush()
+    lines = _lines(log)
+    assert len(lines) == 1 and "the recipe was not opened" in lines[0] and "ValueError: boom" in lines[0]
 
 
 def test_the_lineage_marks_tell_a_fault_of_the_graph_and_not_a_recipe_that_cannot_be_opened(monkeypatch, reports):
@@ -403,7 +414,7 @@ def test_the_audit_cards_tell_a_fault_of_the_graph_and_the_bin_a_click_that_cann
 
     reports.clear()
     name = f"t3_delete_{audit_stack._delete_suffix(DROP)}"
-    monkeypatch.setattr(type(clicks), "__getattr__", lambda self, n: (lambda: (_ for _ in ()).throw(ValueError("boom"))) if n == name else (lambda: None))
+    monkeypatch.setattr(type(clicks), "__getattr__", lambda self, n: (lambda: (_ for _ in ()).throw(ValueError("the click"))) if n == name else (lambda: None))
     with reactive.isolate():
         home.effects["_handle_delete"]()
     assert [r[0]["location"] for r in reports] == ["audit_stack._handle_delete"]
@@ -413,7 +424,7 @@ def test_the_audit_cards_tell_a_fault_of_the_graph_and_the_bin_a_click_that_cann
 
 READER_HANDLERS = ["home_theater.py", "trial_handlers.py", "step_bar_handlers.py", "lineage_handlers.py", "audit_stack.py", "filter_and_audit_handlers.py", "opening_handlers.py",
                    "recipe_gate_handlers.py", "template_notice_handlers.py"]
-TELLERS = {"_reader_fault", "_notify", "_notify_session", "_notify_data_changed", "_report_plot_exception", "_report_draw_error", "_report_cmp_error", "_report_issue"}
+TELLERS = {"_reader_fault", "reader_fault", "_notify", "_notify_session", "_notify_data_changed", "_report_plot_exception", "_report_draw_error", "_report_cmp_error", "_report_issue"}
 
 
 def _wide(handler):
@@ -464,3 +475,200 @@ def test_the_teller_is_silent_for_the_expected_case_and_for_shinys_own_signal():
     assert got == []
     told(ValueError("boom"), "w", "the list is empty")
     assert len(got) == 1 and "the list is empty" in got[0]
+
+# ---- one line per cause, whichever reader met it (the REAL reporter, not a list)
+
+@pytest.fixture
+def real_reporter(monkeypatch):
+    """`make_issue_reporter` is the real one (its queue, its removal of a repeated line, its two panels); every handler of the test gets the same fake session and the same two panels."""
+    real = plot_issue_reporter.make_issue_reporter
+    session, issues, alerts = FakeSession(), reactive.Value([]), reactive.Value([])
+    monkeypatch.setattr(plot_issue_reporter, "make_issue_reporter", lambda _session, _issues, _log: real(session, issues, alerts))
+    return SimpleNamespace(session=session, issues=issues, alerts=alerts)
+
+
+def test_one_cause_met_by_every_graph_reader_is_one_line(tmp_path, monkeypatch, real_reporter):
+    home = _home(tmp_path, monkeypatch)
+    monkeypatch.setattr(home_theater, "place_nodes", lambda steps: [{"id": "n1", "place": "T1:T"}])
+    _recipe_fault(home.world, monkeypatch, A_FAULT)
+    calls = [p.values[0] for p in GRAPH_READERS]
+    for _redraw in range(2):                       # the page asks again at every redraw
+        for call in calls:
+            with reactive.isolate():
+                call(home)
+        real_reporter.session.flush()
+    assert len(_lines(real_reporter.alerts)) == 1, _lines(real_reporter.alerts)
+    with reactive.isolate():
+        assert len(real_reporter.issues.get()) == 1
+    line = _lines(real_reporter.alerts)[0]
+    assert line.startswith("Fault in the app, not in your recipe.") and "Detail: ValueError: boom" in line
+    # the cause goes away and comes back: the line is still in the Alerts panel, so it is not added again ...
+    _recipe_fault(home.world, monkeypatch, THE_RECIPE)
+    with reactive.isolate():
+        calls[0](home)
+    _recipe_fault(home.world, monkeypatch, A_FAULT)
+    with reactive.isolate():
+        calls[1](home)
+    real_reporter.session.flush()
+    assert len(_lines(real_reporter.alerts)) == 1
+    # ... and after the user cleared the Alerts it is told again
+    with reactive.isolate():
+        real_reporter.alerts.set([])
+    with reactive.isolate():
+        calls[2](home)
+    real_reporter.session.flush()
+    assert len(_lines(real_reporter.alerts)) == 1
+
+
+def test_a_cause_met_by_a_reader_and_by_the_opening_is_one_line(real_reporter):
+    session = real_reporter.session
+    tell_a = reader_fault.reader_fault_for(session, real_reporter.alerts, real_reporter.issues)
+    tell_b = reader_fault.reader_fault_for(session, real_reporter.alerts)       # another handler of the same session
+    tell_a(ValueError("boom"), "_place_words_of", "the name of a place")
+    tell_b(ValueError("boom"), "trial._show", "a place", reader_fault.TOLD_BY_THE_TABLE)
+    session.flush()
+    assert len(_lines(real_reporter.alerts)) == 1
+    tell_b(ValueError("another"), "trial._show", "a place")
+    session.flush()
+    assert len(_lines(real_reporter.alerts)) == 2
+
+
+def test_the_memory_is_per_session_and_bounded():
+    a, b = object.__new__(type("S", (), {})), object.__new__(type("S", (), {}))
+    assert reader_fault.memory_for(a) is reader_fault.memory_for(a) and reader_fault.memory_for(a) is not reader_fault.memory_for(b)
+    memory = reader_fault.ReaderFaultMemory()
+    for n in range(reader_fault.CAUSE_CAP + 30):
+        memory.line_for(("ValueError", str(n)), lambda: (None, "x"))
+    assert len(memory._causes) == reader_fault.CAUSE_CAP
+
+
+def test_every_reader_that_met_a_cause_is_in_the_log(caplog):
+    told = reader_fault.make_reader_fault_teller(lambda *a: None)
+    with caplog.at_level("ERROR", logger=reader_fault.__name__):
+        told(ValueError("boom"), "reader_one", "one")
+        told(ValueError("boom"), "reader_two", "two")
+        told(ValueError("boom"), "reader_two", "two")
+    assert [r.getMessage().split(":")[0] for r in caplog.records] == ["a reader of HOME failed in reader_one", "a reader of HOME failed in reader_two"]
+
+
+# ---- whose fault: a removed data file is not a fault of the app
+
+def test_a_data_file_removed_after_the_build_is_told_once_as_a_fault_of_a_file(tmp_path, monkeypatch, real_reporter):
+    home = _home(tmp_path, monkeypatch)
+    shown = closure(home, "_shown_columns")
+    gone = pl.scan_csv(tmp_path / "removed.tsv", separator="\t")
+    for _ in range(3):
+        assert shown(gone) == [("?", "error")]
+    real_reporter.session.flush()
+    lines = _lines(real_reporter.alerts)
+    assert len(lines) == 1 and lines[0].startswith("A file or the machine failed, not your recipe.") and "Fault in the app" not in lines[0]
+    assert "FileNotFoundError" in lines[0]
+
+
+def test_a_fault_of_the_recipe_data_is_silent_here_and_a_fault_of_the_code_is_not():
+    got = []
+    told = reader_fault.make_reader_fault_teller(lambda entry, message, kind: got.append(message))
+    told(pl.exceptions.ComputeError("data"), "w", "m", reader_fault.TOLD_BY_THE_TABLE)
+    told(pl.exceptions.ColumnNotFoundError("c"), "w", "m", reader_fault.TOLD_BY_THE_TABLE)
+    assert got == []
+    told(OSError(28, "No space left on device"), "w", "m", reader_fault.TOLD_BY_THE_TABLE)
+    told(ValueError("boom"), "w2", "m2", reader_fault.TOLD_BY_THE_TABLE)
+    assert len(got) == 2 and got[0].startswith("A file or the machine failed") and got[1].startswith("Fault in the app")
+
+
+def test_shinys_cancel_signal_is_not_a_fault():
+    from shiny.types import SilentCancelOutputException
+    got = []
+    told = reader_fault.make_reader_fault_teller(lambda entry, message, kind: got.append(message))
+    told(SilentCancelOutputException(), "w", "m", ())
+    assert got == []
+
+
+# ---- the choice of the `expected` set at every site
+
+SITES = {      # (file, the `where` of the call, the `expected` written there): how many calls; the choice of the set is a decision per site (a wrong one hides a fault or shouts at a recipe case)
+    ('audit_stack.py', 'audit_stack._graph_of_open_recipe', 'RECIPE_CANNOT_OPEN'): 1,
+    ('audit_stack.py', 'audit_stack._handle_delete', 'RECIPE_CANNOT_OPEN'): 1,
+    ('audit_stack.py', 'audit_stack._raw_of_open_recipe', 'RECIPE_CANNOT_OPEN'): 1,
+    ('filter_and_audit_handlers.py', 'filter._active_frame', 'TOLD_BY_THE_TABLE'): 1,
+    ('filter_and_audit_handlers.py', 'filter._dialog_table', 'TOLD_BY_THE_TABLE'): 1,
+    ('filter_and_audit_handlers.py', 'filter._remove', 'RECIPE_CANNOT_OPEN'): 1,
+    ('filter_and_audit_handlers.py', 'filter.filter_value_ui', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_audit_nodes_for', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_audit_view_state', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_audit_viewed_safe', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_badge_words', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_chooser_key', '()'): 2,
+    ('home_theater.py', '_chooser_key', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_chooser_key', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_columns_at_place', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_current_view_key', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_held_files_ui', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_home_gate', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_open_plot_from_pick', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_picked_table', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_place_of_choice', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_place_words_of', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_plot_reads', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_plot_table_changed', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_shown_columns', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_sync_anchor_path', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_sync_session_provenance', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_track_held_plot', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_track_table_pick', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_upstream_step_count', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_view_offer', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', '_view_source_table', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', 'data_analysis_recipe_info_ui', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', 'data_strip_ui', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', 'home_col_selector_ui', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', 'home_data_preview_badge', 'RECIPE_CANNOT_OPEN'): 1,
+    ('home_theater.py', 'home_data_preview_badge', 'TOLD_BY_THE_TABLE'): 3,
+    ('home_theater.py', 'home_data_preview_title', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', 'shown_band_ui', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', 'sidebar_tools_ui', '()'): 1,
+    ('lineage_handlers.py', 'lineage._send_marks', 'RECIPE_CANNOT_OPEN'): 1,
+    ('opening_handlers.py', '_open_recipe', 'TOLD_BY_THE_TABLE'): 1,
+    ('step_bar_handlers.py', 'step_bar._columns_of_shown', 'TOLD_BY_THE_TABLE'): 1,
+    ('step_bar_handlers.py', 'step_bar._graph', 'RECIPE_CANNOT_OPEN'): 1,
+    ('step_bar_handlers.py', 'step_bar._plan', 'RECIPE_CANNOT_OPEN'): 1,
+    ('step_bar_handlers.py', 'step_bar.step_reach_line_ui', 'RECIPE_CANNOT_OPEN'): 1,
+    ('step_bar_handlers.py', 'step_bar.step_reach_ui', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._end', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._follow_made_place', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._reach_choice', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._show', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._world_now', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._world_now', 'TOLD_BY_THE_TABLE'): 1,
+    ('trial_handlers.py', 'trial.trial_panel_ui', 'RECIPE_CANNOT_OPEN'): 1,
+}
+
+
+def _sites():
+    found = {}
+    for name in READER_HANDLERS:
+        tree = ast.parse((HANDLERS / name).read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("_reader_fault", "reader_fault"):
+                expected = ast.unparse(node.args[3]) if len(node.args) > 3 else "RECIPE_CANNOT_OPEN"
+                for kw in node.keywords:
+                    if kw.arg == "expected":
+                        expected = ast.unparse(kw.value)
+                key = (name, ast.literal_eval(node.args[1]), expected)
+                found[key] = found.get(key, 0) + 1
+    return found
+
+
+def test_every_site_names_the_set_of_what_is_told_elsewhere_that_was_decided_for_it():
+    """A wrong set cannot be seen by the other tests: `()` at a table site would shout at a recipe that fails, `RECIPE_CANNOT_OPEN` at a pure read would hide nothing but mean something else.
+    MUTATION (seen failing, then restored): `expected=()` at `_chooser_key` (table site) and at `_home_gate`."""
+    assert _sites() == SITES
+
+
+def test_the_table_sites_are_silent_for_the_recipe_and_its_data_and_the_pure_sites_are_not():
+    sets = {"RECIPE_CANNOT_OPEN": RECIPE_CANNOT_OPEN, "TOLD_BY_THE_TABLE": reader_fault.TOLD_BY_THE_TABLE, "()": ()}
+    for (_file, _where, expected) in SITES:
+        silent = sets[expected]
+        assert isinstance(CopyError("x"), silent) == (expected != "()")
+        assert isinstance(pl.exceptions.ComputeError("d"), silent) == (expected == "TOLD_BY_THE_TABLE")
+        assert not isinstance(ValueError("boom"), silent)

@@ -104,7 +104,7 @@ from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_p
 from utils.lineage_data import lineage_of
 from utils import display_names, portable_names
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
-from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller, memory_for
 from app.modules import tables_list
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
@@ -284,7 +284,7 @@ def define_server(input, output, session, *,
         _report_issue(capture_entry(exc, component, location), str(exc), "error")
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
-    _reader_fault = make_reader_fault_teller(_report_issue)
+    _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
 
     def _report_plot_warning(warning):
         _report_issue(warning.with_timestamp().to_audit_row(), plot_warning_text(warning), "warning")
@@ -3704,6 +3704,7 @@ def define_server(input, output, session, *,
             recipe_gate_version=recipe_gate_version,
             opening_state=opening_state,
             notify=_notify,
+            reader_fault=_reader_fault,
             recipe_run_version=recipe_run_version,
             shown_recipe=shown_recipe,
             id_run_state=id_run_state,
