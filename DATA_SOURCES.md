@@ -31,7 +31,7 @@ did not review or endorse this adaptation):
 1. The three original CSV files (comma separated) were converted to tab separated files (`.tsv`) with Polars
    (`assets/scripts/figshare_triple_integration.py`, commit 4c4eaabc, 2026-03-29). Only the separator and the way a value
    is quoted changed. Checked on 2026-12-07 by reading both forms with a CSV parser: every cell of `fg_genotypes`,
-   `fg_phenotypes` and `fg_metadata` is equal in the TSV and in the CSV (`app/tests/test_data_sources.py` repeats the check).
+   `fg_phenotypes` and `fg_metadata` is equal in the TSV and in the CSV (a test that repeats the check was named here, `test_data_sources.py`, but there is no such file in the repository: the check was done by hand).
 2. In `fg_metadata` (CSV and TSV) 20 carriage return bytes (ten CR CR LF sequences inside nine quoted values of the columns
    `specimen_source_tissue` and `final_diagnosis`) were removed on 2026-11-20 (commit 7946e5f2, ledger D-0364). The line
    break inside each value stays. This is why the MD5 of our `fg_metadata.csv` (16188041ce4d54447a58c53de9495218, 105,157 bytes)

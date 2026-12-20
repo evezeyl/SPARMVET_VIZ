@@ -226,7 +226,7 @@ One test file on the pattern of `libs/utils/tests/test_engine_boundary.py` (impo
 2. `app/shared/**` imports nothing from `app.modules`, `app.handlers` or `app.src` (so it cannot carry HOME in);
 3. HOME's files import nothing of BLUEPRINT (`blueprint_arch`, `app.blueprint`, the old BLUEPRINT modules); today's imports are in a named allow-list (below), each with the slice that removes it; the test fails when an entry is stale, and the list is empty after S21;
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept). No test enforces Clear Lines today (verified: none found by grep).
-The old BLUEPRINT files (`app/handlers/blueprint_handlers.py`, `app/modules/wrangle_studio.py` and the modules they alone use) are excluded by name until S21 deletes them; rule 1 applies to the new code from its first line.
+The old BLUEPRINT files (`blueprint_handlers.py`, `wrangle_studio.py` and the modules they alone used) were deleted in S21 (commit cc7132093); `app/tests/test_import_boundary.py` now checks that no file of HOME's tree names them (rule 5); rule 1 applies to the new code from its first line.
 
 **The allow-list of rule 3, from a grep of every HOME import of BLUEPRINT code (verified 2026-12-10):**
 
@@ -335,7 +335,7 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 2. **The value form of `facet_by`, `palette`, `labels`, `guides`, `filters` of a plot is not described as data** (spec 7.8 says two forms of `facet_by` and of `filters` are both read today). Until it is, the form shows them as YAML text checked by the checker. Palette names come from the deployment's `config/palettes.yaml` (assumed reading of `PlotEngines` factory arguments).
 3. **No aesthetic list for `mapping`**: the allowed aesthetic names are not in a catalogue (not found by grep in the spec); the form offers free names checked by the checker, or the plot library publishes the list (PROPOSAL).
 4. **No description per parameter in `ui_schema`**: 205 action parameters and 2,072 component parameters have a `label` and no `description` (verified count, `probe2.py`; one parameter has a `hint`). The action and the component have a description; their parameters do not. **DECIDED D-1140 (i):** an optional `help` per parameter, filled first for the actions the shipped recipes use (WORKBENCH weakness A2: 9 actions and 34 components used).
-5. **`context` contradicts the checker** (F3). Either it is removed and the checker's rule is the one source, or the checker reads `context` (which would make HOME refuse recipes it accepts today). **DECIDED D-1140 (ii a): removed for actions**; the checker's `TIER1_ONLY` and ST05 are the one rule; a `context` hint of the plot components may stay. Readers today (verified by grep): only old BLUEPRINT code (`schema_registry.py:91, 112`, `agent_context.py:105`, `agent_tools.py:108`) and registry tests (`libs/transformer/tests/test_ui_schemas.py`, `libs/blueprint_arch/tests/test_schema_registry.py`); HOME does not read it. The field and its old readers go together in S21 (no half state: until then the new code never reads it, a test in S11).
+5. **`context` contradicts the checker** (F3). Either it is removed and the checker's rule is the one source, or the checker reads `context` (which would make HOME refuse recipes it accepts today). **DECIDED D-1140 (ii a): removed for actions**; the checker's `TIER1_ONLY` and ST05 are the one rule; a `context` hint of the plot components may stay. Readers today (verified by grep): only old BLUEPRINT code (`schema_registry.py:91, 112`, `agent_context.py:105`, `agent_tools.py:108`) and registry tests (`libs/transformer/tests/test_ui_schemas.py`; the file `test_schema_registry.py` of `libs/blueprint_arch/tests` was removed with the old screen in S21); HOME does not read it. The field and its old readers go together in S21 (no half state: until then the new code never reads it, a test in S11).
 6. Which optional field keys apply to which type (`categories` for Enum, `precision` for Decimal, `format` for dates) is a checker rule in code (FD05, not re-read); a `shown_when` in the `keys:` block would let the form show only what applies, from the same data (PROPOSAL).
 
 ### 2.4 Tests (each can fail; break the code once and see it fail)
@@ -1153,6 +1153,6 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
 
 **From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
-- The Joint Designer pane (BP-JOINT-1, ADR-082 Q5) (rules line 195): `libs/blueprint_arch/src/blueprint_arch/join_designer.py`
-- YAML escape hatch (rules line 204): `app/handlers/blueprint_handlers.py:1426-1439`, `bootloader.is_enabled("data_analysis_recipe_edit_enabled")`
+- The Joint Designer pane (BP-JOINT-1, ADR-082 Q5) (rules line 195): the file `join_designer.py` of `libs/blueprint_arch` was removed in S21 (commit cc7132093); the join form is generated from the specification (section 2.2)
+- YAML escape hatch (rules line 204): `blueprint_handlers.py:1426-1439` (file removed in S21), `bootloader.is_enabled("data_analysis_recipe_edit_enabled")`
 

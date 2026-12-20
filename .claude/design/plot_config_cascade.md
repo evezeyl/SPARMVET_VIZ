@@ -192,7 +192,7 @@ Decided (D-1326, D-1329): an order with a meaning is set on the column as an ord
 
 ### 7.1 Text in a plot is data, never code
 
-PS06 and `utils/plot_text_check.py`: a `modif_stat_function` whose function is written as text is refused with a plain message (D-0273, D-0274; the question of a safe replacement, the Polars way, stays open and is deferred by D-0275); a smoother formula is checked against an allow-list; a facet variable must be a plain column name; `get_component` runs the check on every component call (`registry.py:39`, `refuse_unsafe_texts`). The plot environment offers math names only (`checked_plot.plot_environment`). Evidence of the study: `.claude/design/evidence/plot_text_code_execution_2026-11-16.md` (cited by the code). Test: `test_plot_text_runs_no_code.py`.
+PS06 and `utils/plot_text_check.py`: a `modif_stat_function` whose function is written as text is refused with a plain message (D-0273, D-0274; the question of a safe replacement, the Polars way, stays open and is deferred by D-0275); a smoother formula is checked against an allow-list; a facet variable must be a plain column name; `get_component` runs the check on every component call (`registry.py:39`, `refuse_unsafe_texts`). The plot environment offers math names only (`checked_plot.plot_environment`). Evidence of the study: `.claude/design/decisions_2026-11-14/evidence/plot_text_code_execution_2026-11-16.md` (cited by the code). Test: `test_plot_text_runs_no_code.py`.
 
 ### 7.2 Predicate pushdown
 
@@ -215,7 +215,7 @@ HOME and BLUEPRINT draw through `app/shared/build.py`: `draw_plot` returns the c
 
 ## 8. Evidence and tests
 
-The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts as verified without a YAML recipe that uses it, a TSV with the columns it needs and a rendered PNG. Today the loop is run by pytest: `test_every_yaml_example_renders.py` renders the `yaml_example` of every component, `test_registry_audit_vs_plotnine.py` (2.4), `test_exact_parameters_equal_plotnine.py`, `test_component_*`, `test_plot_config_resolver.py` (3), `test_plot_engine.py` (2.1), `test_theme_slots.py`, `test_applied_theme.py`, `test_palette_viridis_family.py`, `test_plot_defaults_keys.py`. The library integrity suite `libs/viz_factory/tests/viz_factory_integrity_suite.py` and `debug_gallery.py` exist as command-line runners; the suite cannot pass today because the old test recipes of `libs/viz_factory/tests/test_data` (219 files on 2026-12-20) remain in the old form (see "Built differs" 4).
+The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts as verified without a YAML recipe that uses it, a TSV with the columns it needs and a rendered PNG. Today the loop is run by pytest: `test_every_yaml_example_renders.py` renders the `yaml_example` of every component, `test_registry_audit_vs_plotnine.py` (2.4), `test_exact_parameters_equal_plotnine.py`, `test_component_*`, `test_plot_config_resolver.py` (3), `test_plot_engine.py` (2.1), `test_theme_slots.py`, `test_applied_theme.py`, `test_palette_viridis_family.py`, `test_plot_defaults_keys.py`. The old library integrity suite and the 192 hand-written test recipes of the components were removed (ADR-106 V10, D-0051; commits d1034b879 and e330f03ce, 2026-12-20): the `yaml_example` of each component is its test (`test_every_yaml_example_renders.py`). `debug_gallery.py` stays as a command-line runner; the `.tsv` files of `libs/viz_factory/tests/test_data` stay because another test reads them.
 
 ## 9. Where it lives
 
@@ -239,7 +239,7 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 | Point | Settled by | Remaining note |
 |---|---|---|
 | Parity: the 30 plotnine objects that need no extra package are registered (D-0212) and both spellings of the 15 pairs (D-0213). Built with the rename: the audit test now lists 7 known gaps (`geom_map`, the 4 labellers, `xlim`, `ylim`; `test_registry_audit_vs_plotnine.py:72-80`) | D-0212, D-0213 | `xlim` and `ylim` are marked "open for Eve" in the test (positional arguments) |
-| V10 of ADR-106: the 194 old test recipes are dropped and the integrity suite is rewritten | D-0051 (V1 to V10 as recommended); `tasks.md:157`, `:434` (V10-B queued) | Build order only (Built differs 4) |
+| V10 of ADR-106: the 194 old test recipes are dropped, the yaml_example of each component is its test | D-0051 (V1 to V10 as recommended) | Built 2026-12-20 (commits d1034b879, e330f03ce) |
 | The rename and the names (D-0091, D-0210, D-0218, D-0254) are decided | D-0091 and the lines named; D-1517 and D-1518 (built with the `from:` change, in one migration) | Built (2.3) |
 
 ## Code names and carried statements from the rules files (D-1260)
@@ -292,7 +292,7 @@ Parked (not a question now): other plot engines (R, maps, interactive plots) are
 |---|---|---|---|---|
 | 1 | Names | `plotnine_`, `modif_`, `step_` prefixes; both spellings; the 30 objects (D-0091, D-0210, D-0212, D-0213) | Prefixes and both spellings built; 7 plotnine objects stay known gaps (`geom_map`, 4 labellers, `xlim`, `ylim`) | run of the registry 2026-12-20; `test_registry_audit_vs_plotnine.py:72-80` |
 | 3 | Pushdown | "an unknown operator is ignored" (`libs/viz_factory/README.md`) | An unknown operator raises a raw `KeyError` | `filter_values.py:411-412` (run) |
-| 4 | Integrity suite | Run by the library as the 1:1:1 check (older rule text) | the old test recipes and data (219 files on 2026-12-20); the suite cannot pass | `libs/viz_factory/tests/test_data`; README "library integrity status" |
+| 4 | Integrity suite | Run by the library as the 1:1:1 check (older rule text: `rules_viz_factory.md` section 3 still names a recipe, a TSV and a PNG per component) | removed 2026-12-20 (commits d1034b879, e330f03ce); the 1:1:1 check is `test_every_yaml_example_renders.py` | `libs/viz_factory/README.md` "Test recipes" |
 | 5 | `plot_defaults` unknown key | Refused by the checker (PD01) | The factory only warns | `plot_config_resolver.py:611-629`; `viz_factory.py` step 4 |
 | 6 | HOME passes `filters` | README says `filters` are injected by `home_theater.py` | HOME passes none (D-0327) | grep in `app/handlers` finds no injection |
 | 7 | Viridis | ADR-081 says `scale_*_viridis_d` | The code uses plotnine's `scale_*_cmap` and `scale_*_cmap_d` | `viz_factory.py:499-513` |

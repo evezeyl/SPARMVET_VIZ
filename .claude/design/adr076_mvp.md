@@ -1,6 +1,9 @@
 # ADR-076 MVP-1 Scope — BLUEPRINT AI Agent Helper
 
 **Status:** SCOPED 2026-05-09 — implementation not yet started
+
+
+> **Status note (2026-12-20): a record of the old helper, not today's.** The old chat panel and its files named below (`blueprint_handlers.py`, `agent_adapter.py`, `agent_tools.py`, `agent_tool_parser.py`, the file `blueprint_default.md`) were removed with the old BLUEPRINT screen at S21 (commit cc7132093; BP-S16a replaced the instructions file, commit 73a8968f0). The helper today is the last tab of the BLUEPRINT centre panel: `app/blueprint/helper_tab.py`, `helper_adapters.py`, `helper_request.py`, `helper_proposal.py`; its instructions are `config/ui/agents/recipe_agent.md` and `recipe_agent.generated.md`; design: `.claude/design/spaces/BLUEPRINT.md` section 7 and `.claude/design/app_features_scoping_guide.md` section 7. Read this page only for the history of the choices.
 **Authority:** ADR-076 §1–§11. This document narrows that ADR to a Phase-1 minimum that is shippable, demoable, and gives concrete signal on whether the agent surface is worth investing further in.
 
 **Why scope an MVP:** ADR-076 spans 11 sections, 9 implementation tasks, and three adapter backends. Built end-to-end without slicing it down, it is a 4–6 week sink before anyone uses it. MVP-1 strips it to a single read-only conversational loop that proves the architectural seams are right. If MVP-1 lands and the conversational tempo + tool surface feel useful, MVP-2 adds `propose_data_analysis_recipe_diff` and the apply gate.
