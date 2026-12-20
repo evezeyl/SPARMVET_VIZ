@@ -128,7 +128,7 @@ def test_a_tier_file_that_holds_only_steps_is_not_unnested_into_a_bare_list(tmp_
     """D-0250: `tier1: !include f.yaml` where f.yaml is `steps: [...]`. The wrapper-key rule of the tolerant loader used to remove a
     root key `steps` (the old join fragment wrapper); now `steps` is the content of the tier, so the tier must keep it (the old
     behaviour gave `tier1: [...]` and the assembler said "No step list and no ingredients"). A fragment of `input_fields` is
-    still unwrapped (the strict loader refuses it, F01)."""
+    still unwrapped (the strict loader refuses it, T13)."""
     (tmp_path / "t1.yaml").write_text("steps:\n- {action: polars_sort, by: [id]}\n")
     (tmp_path / "fields.yaml").write_text("input_fields:\n  id: {type: String}\n")
     path = _write_yaml(tmp_path, "tier_recipe.yaml", """
@@ -153,7 +153,7 @@ def test_a_tier_file_that_holds_only_steps_is_not_unnested_into_a_bare_list(tmp_
 def test_a_file_that_holds_only_output_fields_is_not_unwrapped_and_the_strict_loader_refuses_it(tmp_path):
     """`output_fields` is not a key of a recipe any more (FD01). The tolerant loader used to remove a wrapper `output_fields`
     from an included file and load it as if it were right; now the wrapper stays (a double nesting nobody reads) and the strict
-    loader, which HOME's gate uses, refuses the file with F01 and its fix."""
+    loader, which HOME's gate uses, refuses the file with T13 and its fix."""
     from utils.recipe_loader import load_recipe
     (tmp_path / "o.yaml").write_text("output_fields:\n  id: {type: String}\n")
     path = _write_yaml(tmp_path, "old_recipe.yaml", """
@@ -171,7 +171,7 @@ def test_a_file_that_holds_only_output_fields_is_not_unwrapped_and_the_strict_lo
     """)
     assert ConfigManager(str(path)).raw_config["data_schemas"]["A"]["output_fields"] == {"output_fields": {"id": {"type": "String"}}}
     _, problems = load_recipe(path)
-    assert [p.code for p in problems] == ["F01"]
+    assert [p.code for p in problems] == ["T13"]
 
 
 # ---------------------------------------------------------------------------
