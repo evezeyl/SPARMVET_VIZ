@@ -835,6 +835,10 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 **284.8 The sketch of the new TEST_LAB screen:** Your answer: ______
 **284.9 Twelve questions about old decisions (tmpAI/reports/decisions_in_force_part_read.md):** Your answer: ______
 
+### 285. Idea for the refactoring: simplify the defensive steps for the user (Eve, 2026-12-20; an idea, not a question)
+
+Eve's idea: find a way to simplify the defensive steps for the user (the checks, warnings, refusals and confirmations that guard a result), and analyse the complexity of the code that belongs to them. Not decided and not a task yet; the coordinator puts it in the refactoring plan. Careful: the guardrails protect results (`.claude/design/home_guardrails.md`), so the study must show, for each one, what it protects from before anything is simplified or removed.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
