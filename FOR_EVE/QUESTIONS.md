@@ -848,7 +848,7 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 - 284.9.4 Writing to a file name that already exists (D-0437, D-0438): Your answer (Eve, 2026-12-20): a. For data files the question is gone (an upload goes into the session's own folder). For files the app writes elsewhere (for example an export of BLUEPRINT) the rule stays: say that the name exists and write nothing.
 - 284.9.5 Undo in the audit (D-0314, D-0782): Your answer (Eve, 2026-12-20): a. Keep it: one way to undo, remove a chosen step; no "remove last", no "remove all".
 - 284.9.6 Deleting old sessions (D-0722, D-1034): Your answer (Eve, 2026-12-20): a. Keep it: the user deletes sessions by hand; the app never deletes a session by itself and only warns when they grow.
-- 284.9.7 The name of the session in the export (D-0333): Your answer: ______
+- 284.9.7 The name of the session in the export (D-0333): Your answer (Eve, 2026-12-20): a. Keep the session id and its name in the export (in the record file of the export).
 - 284.9.8 Numbers of samples in the right panel of HOME (D-0097, D-1277): Your answer: ______
 - 284.9.9 Keeping track when old decisions leave the list (D-1573): Your answer: ______
 - 284.9.10 A decision that holds only in part (about 120 lines): Your answer: ______
