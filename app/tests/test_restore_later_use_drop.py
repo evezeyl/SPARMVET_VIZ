@@ -4,7 +4,7 @@
 into the audit copy): there is no second copy of the rule. The refused step is told once (`key_drop_notice`) and every other step is kept, so the audit view works.
 The recipe is the one of `test_one_plot_drop_gate.py`: `p_3` draws `group`, `score`, `site`; `p_3b` draws `sample_id`.
 
-Mutation index (each seen failing): R1 `_later_use_refusal` returns None; R2 `split_key_drops` does not ask it.
+Mutation index (each seen failing): R1 `_copy_refusal` returns None; R2 `split_key_drops` does not ask it.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_later_use_drop.py -q
 """
@@ -52,3 +52,39 @@ def test_a_drop_of_a_column_no_plot_draws_is_kept_and_the_key_rule_is_unchanged(
     kept, refused = split_key_drops([ok], recipe())
     assert [n["id"] for n in kept] == ["d1"] and refused == []
     assert split_key_drops([ok], None) == ([ok], [])      # without a recipe nothing is judged
+
+
+def _try_refuses(raw, place, column, plot):
+    """What Try does (`trial_handlers._try_drop`): the gate judges at the place that will hold the step; for one plot at the place the audit writes it at."""
+    from utils import key_drop
+    from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
+    judged = [place]
+    if plot:
+        try:
+            raw, plan = with_place_for_one_plot(raw, plot)
+            judged = [plan.node]
+        except NoPlaceError:
+            judged = []
+    gate = key_drop.DropGate(raw)
+    return any(gate.plain_refusal(p, [column]) for p in judged)
+
+
+def test_restore_refuses_a_stored_drop_if_and_only_if_try_refuses_it():
+    """Every (place, column, whole place or one plot) of a small recipe with a join: refused at restore exactly when Try refuses it. MUTATION: for a step for one plot ask the key rule at
+    the stored place first (the older, stricter form): a step Try accepts is lost at restore."""
+    raw = recipe()
+    raw["joins"]["J"]["tier1"]["steps"] = [{"action": "polars_join", "right_ingredient": "U", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}]      # a join key
+    places = ["T1:T", "T1:U", "T1:J", "T2:t2a", "T3:t3a", "T3:t3b"]
+    columns = ["sample_id", "group", "score", "site"]
+    plots = [None, "p_t", "p_a", "p_3", "p_3b", "p_b", "p_j"]
+    seen_accept = seen_refuse = 0
+    for place in places:
+        for column in columns:
+            for plot in plots:
+                step = node("d1", {"column": column}, place=place, **({"for_plot": plot} if plot else {}))
+                at_restore = bool(split_key_drops([step], raw)[1])
+                at_try = _try_refuses(raw, place, column, plot)
+                assert at_restore == at_try, (place, column, plot, at_restore, at_try)
+                seen_refuse += at_try
+                seen_accept += not at_try
+    assert seen_accept and seen_refuse
