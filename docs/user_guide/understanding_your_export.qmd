@@ -38,6 +38,7 @@ The zip holds one folder, named with the date, the time and your user name. In i
 
 Every bundle contains a file called **`effective_run.yaml`** at its top level. This is the full verification record: hashes, per-plot random seeds, a fingerprint of every other file of the bundle, and environment details. This page explains what each entry means and why it is there.
 
+<!-- example: not a recipe -->
 ```yaml
 data_analysis_recipe_sha256: 8b2b554ec00a6c2b0e2485750255812a30fb37c9...
 data_batch_hash:             d980020899395837fdce2847d1b762a0e2e0f77e...

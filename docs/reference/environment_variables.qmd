@@ -110,6 +110,7 @@ SPARMVET_APP_FEATURES=/my/configs/amr_pipeline_app_features.yaml \
 
 Alternatively, embed `default_app_features` in each deployment (pointing to a path) so that only `SPARMVET_DEPLOYMENT` needs to be set at launch:
 
+<!-- example: not a recipe -->
 ```yaml
 # /deployments/amr_profile.yaml
 default_app_features: /deployments/amr_app_features.yaml
@@ -150,6 +151,7 @@ The following fields are set inside the deployment file, not as environment vari
 
 ### `default_app_features`, `default_data_analysis_recipe`
 
+<!-- example: not a recipe -->
 ```yaml
 default_app_features: pipeline-static          # the app features file to use (SPARMVET_APP_FEATURES overrides)
 default_data_analysis_recipe: amr_overview     # file name without .yaml in the data analysis recipes location
@@ -162,6 +164,7 @@ Without a name here and with the selector visible, HOME opens with no recipe cho
 
 ### `listed_data_analysis_recipes`
 
+<!-- example: not a recipe -->
 ```yaml
 listed_data_analysis_recipes:                  # PROVISIONAL name (D-0872)
   - amr_overview                               # file names without .yaml, in the data analysis recipes location
@@ -171,6 +174,7 @@ Optional. It narrows the data analysis recipes HOME offers to the ones named, so
 
 ### `app_features_override`
 
+<!-- example: not a recipe -->
 ```yaml
 app_features_override:
   data_ingestion_enabled: false     # an operator lock: this flag is set whatever the app features file says
@@ -178,6 +182,7 @@ app_features_override:
 
 ### `users`
 
+<!-- example: not a recipe -->
 ```yaml
 users: one            # one | many; a missing line counts as many (D-1157; PROVISIONAL words)
 ```
@@ -186,6 +191,7 @@ Optional. Who uses the deployment, for BLUEPRINT's Claude helper. `one`: one per
 
 ### `branding`
 
+<!-- example: not a recipe -->
 ```yaml
 branding:
   theme_css: testing/branding/web_demo.css     # layered over the default stylesheet config/ui/theme.css; holds only the differences
@@ -197,6 +203,7 @@ branding:
 
 The three folders a release needs, and its address and port, can be set by the variables of the table above instead of the settings file (D-1096, D-1101; `utils/location_overrides.py`). The rules: a variable **wins over the settings file** and an option of the start (`--host`, `--port`) wins over a variable; an empty variable counts as not set; a path may use `~` and `${VAR}` and a relative one is relative to the folder the app runs from; the variables are applied **before** the connector checks that the folders exist, so that the check is made on the final paths; the start text (and the line `[Bootloader] folder <name>: <path>   (from the ...)` of the app) says for every folder where the value came from: the environment variable, the settings file or the default. A deployment locks a folder with
 
+<!-- example: not a recipe -->
 ```yaml
 locked_locations: [gallery]      # the names are user_data, data_analysis_recipes, gallery
 ```
@@ -209,6 +216,7 @@ Every folder of the deployment (`project_root`, `locations`, `irida.local_cache`
 
 ### `pipeline_data`
 
+<!-- example: not a recipe -->
 ```yaml
 pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
 ```

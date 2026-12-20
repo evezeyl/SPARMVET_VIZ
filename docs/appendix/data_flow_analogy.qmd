@@ -52,6 +52,7 @@ Individual data contracts (`.yaml`) are structured to reflect these stages:
 tier1:
   steps:
     - action: polars_rename   # Foundational
+      mapping: {old_name: new_name}
     # joins have their own tier1 (polars_join, ...), written the same way
 tier2:
   counts_per_species:         # a named place: its id
@@ -59,7 +60,15 @@ tier2:
     from: my_table            # the table it sits in
     steps:
       - action: polars_group_by # Specific to this visual
+        by: [species, source]
+        maintain_order: true
+        named_aggs:
+          n: "pl.len()"
       - action: polars_pivot    # Specific to this visual
+        'on': [source]
+        index: [species]
+        values: [n]
+        aggregate_function: first
 ```
 
 > [!TIP]

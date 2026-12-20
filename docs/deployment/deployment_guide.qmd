@@ -33,6 +33,7 @@ The deployment is a YAML file that fully describes one deployment instance. It r
 
 ## 1.1 Minimal example (filesystem-based deployments)
 
+<!-- example: not a recipe -->
 ```yaml
 # /etc/sparmvet/deployment.yaml  ← placed here for a server deployment
 # AMR Surveillance - Institute Server (a comment: a deployment has no name key)
@@ -56,6 +57,7 @@ A path under `locations` is relative to `project_root`, or absolute (an absolute
 
 ## 1.2 IRIDA example
 
+<!-- example: not a recipe -->
 ```yaml
 # AMR Pipeline - IRIDA (a comment: a deployment has no name key)
 deployment_type: irida
@@ -163,6 +165,7 @@ An admin deploys the Docker image once (or as a Docker Compose service) and plac
 
 **One deployment per pipeline** (recommended for clarity):
 
+<!-- example: not a recipe -->
 ```yaml
 # Docker Compose — two separate services, one image
 services:

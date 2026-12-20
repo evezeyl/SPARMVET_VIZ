@@ -26,6 +26,7 @@ YAML uses exactly two simple structures to organize information: **Dictionaries*
 A dictionary maps a name to a value, separated by a colon `:`.
 *Analogy: A label on a moving box.*
 
+<!-- example: not a recipe -->
 ```yaml
 author: Eve
 year: 2026
@@ -35,6 +36,7 @@ year: 2026
 A list is a collection of items, where each item starts with a dash `-`.
 *Analogy: A grocery list.*
 
+<!-- example: not a recipe -->
 ```yaml
 countries:
   - Norway
