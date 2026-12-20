@@ -887,6 +887,8 @@ Eve's request: when the refactoring is finished, the documentation is rechecked 
 
 Eve's wish: when the development phase is finished, the goal and the context are added to ALL rules, and the goal and context of each workspace are added to the workspace. A rule can serve several contexts. She thinks a full review of why each rule exists will show what is coherent and what is not, may reveal more general rules, and may show better ways to refactor the app. Not started; the rule of 286 N2 (every NEW rule text carries its purpose) holds from now on.
 
+Her additions (2026-12-20): (1) a rule with no recorded purpose is marked "?why": the mark is the honest state, because no rule exists without a purpose; a good way to handle the mark is needed. (2) Clarifying the purposes may itself be a goal of the refactoring. (3) The job is big, so it needs a system that works step by step, is verified by several agents, and uses agents with enough capacity (the second-model check of N3 applies). (4) A workspace has its own goal and its own context, written in the workspace's own definition, not tied to the rules; it may not exist yet. READING, flagged: "workspace" means each user space (HOME, BLUEPRINT, TEST_LAB, GALLERY), whose definition is its design page in `.claude/design/spaces/`.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
