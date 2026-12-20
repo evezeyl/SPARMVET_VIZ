@@ -818,6 +818,18 @@ Eve's idea: have an AI build a common logical map (a map of the concepts) from t
 
 Eve's idea: a template system for the reports, so that a report can be adjusted to its purpose and to one specific recipe. Not decided and not a task yet; the coordinator puts it in the refactoring plan.
 
+### 284. Coordinator's questions of 2026-12-19 and 2026-12-20 (asked 2026-12-20)
+
+**284.1 A column as the exponent in a recipe formula (`2 ** -dCt`; D-0064).** Your answer (Eve, 2026-12-20): a. Allow a column, or minus a column, as exponent. When the exponent column holds whole numbers the check says so in one line and tells the user to cast it to decimal numbers first. The limits on written-out numbers stay.
+**284.2 `.clinerules` (the rules file Cline reads) is out of date:** Your answer: ______
+**284.3 BLUEPRINT and comma files (`.csv`):** Your answer: ______
+**284.4 Three documentation page choices (risks page, data_lifecycle_theater page, a paragraph on the lead developer):** Your answer: ______
+**284.5 Other exact components that draw random numbers; a seed written once for the plot:** Your answer: ______
+**284.6 The recipe readme, five choices (tmpAI/reports/recipe_readme_for_eve.md):** Your answer: ______
+**284.7 Dropping a column when a formula reads it:** Your answer: ______
+**284.8 The sketch of the new TEST_LAB screen:** Your answer: ______
+**284.9 Twelve questions about old decisions (tmpAI/reports/decisions_in_force_part_read.md):** Your answer: ______
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
