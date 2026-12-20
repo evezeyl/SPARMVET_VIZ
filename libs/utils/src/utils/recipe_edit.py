@@ -14,10 +14,10 @@ The new text of an element is made by the one writer of recipe text, `utils.reci
 `inline_text` for a value on one line; D-1135, D-1155): this module only places it. It is not a second writer.
 
 Layers:
-- text edits on the text of one file (`set_value`, `add_key`, `remove_key`, `insert_item`, `remove_item`, `move_item`):
+- text edits on the text of one file (`set_value`, `add_key`, `remove_key`, `rename_key`, `insert_item`, `remove_item`, `move_item`):
   pure functions, text in, `TextEdit` out (the new text and the region of the old text it replaced, so that a test can
   prove every byte outside it is unchanged);
-- edits of a recipe and its included fragments (`SetValue`, `AddKey`, `RemoveKey`, `InsertItem`, `RemoveItem`, `MoveItem`,
+- edits of a recipe and its included fragments (`SetValue`, `AddKey`, `RemoveKey`, `RenameKey`, `InsertItem`, `RemoveItem`, `MoveItem`,
   `ReplaceFile`, `AddFile`, `SplitInclude`; `change_for` computes the `Change`, writes nothing): a path in the RESOLVED
   recipe is followed through its `!include` files; a fragment included at more than one place is not changed silently
   (`SharedFragment` names the places; the caller chooses "change all" or `SplitInclude`);
@@ -44,7 +44,7 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: class:Compound, function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: class:Compound, function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
@@ -585,6 +585,39 @@ def remove_key(text: str, path: Sequence[PathPart]) -> TextEdit:
     return _finish(doc, line_start, _line_end(text, value_end), "", intended, "remove")
 
 
+def rename_key(text: str, path: Sequence[PathPart], new_key: PathPart) -> TextEdit:
+    """Rename the key at `path` (its last part) to `new_key`; its value, its place in the mapping, the comment beside it and every other byte stay. The quote
+    style of the key is kept (a quoted key stays quoted). Refused when the mapping has `new_key` already."""
+    _plain(new_key)
+    path = tuple(path)
+    if not path:
+        raise EditRefused("say which key to rename")
+    doc = _doc(text)
+    steps = _chain(doc, path)
+    if not isinstance(steps[-1].parent, yaml.MappingNode):
+        raise EditRefused(f"{_path_words(path)} is a list item, not a key")
+    intended = copy.deepcopy(doc.value)
+    mapping = _get(intended, path[:-1])
+    if any(same_recipe(k, new_key) for k in mapping if not same_recipe(k, path[-1])):
+        raise EditRefused(f"the key {new_key!r} is already at {_path_words(path[:-1])}")
+    _rename_in(mapping, path[-1], new_key)
+    flow = _outermost_flow(steps, len(steps) - 1)
+    if flow is not None:
+        return _rewrite_flow(doc, steps, flow, path, intended)
+    key = steps[-1].key
+    piece = inline_text(new_key)
+    if key.style in ('"', "'") and isinstance(new_key, str) and piece == new_key:
+        piece = f"{key.style}{new_key}{key.style}"
+    return _finish(doc, key.start_mark.index, key.end_mark.index, piece, intended, "rename")
+
+
+def _rename_in(mapping: dict, old: Any, new: Any) -> None:
+    """Rename a key of `mapping` in place, keeping the order of the keys."""
+    items = [(new if same_recipe(k, old) else k, v) for k, v in mapping.items()]
+    mapping.clear()
+    mapping.update(items)
+
+
 def _list_steps(doc: _Doc, path: RecipePath) -> Tuple[List[_Step], yaml.Node]:
     steps = _chain(doc, path)
     node = steps[-1].node
@@ -727,6 +760,13 @@ class RemoveKey:
 
 
 @dataclass(frozen=True)
+class RenameKey:
+    """Rename the key at `path` (its last part) to `new_key`; the value stays where it is."""
+    path: RecipePath
+    new_key: Any
+
+
+@dataclass(frozen=True)
 class InsertItem:
     path: RecipePath
     index: int
@@ -780,7 +820,7 @@ class Compound:
     notes: Tuple[str, ...] = ()
 
 
-Edit = Union[SetValue, AddKey, RemoveKey, InsertItem, RemoveItem, MoveItem, ReplaceFile, AddFile, SplitInclude, Compound]
+Edit = Union[SetValue, AddKey, RemoveKey, RenameKey, InsertItem, RemoveItem, MoveItem, ReplaceFile, AddFile, SplitInclude, Compound]
 
 
 @dataclass(frozen=True)
@@ -939,6 +979,8 @@ def _text_edit(edit: Edit, text: str, inner: RecipePath) -> TextEdit:
         return add_key(text, inner, edit.key, edit.value, edit.before)
     if isinstance(edit, RemoveKey):
         return remove_key(text, inner)
+    if isinstance(edit, RenameKey):
+        return rename_key(text, inner, edit.new_key)
     if isinstance(edit, InsertItem):
         return insert_item(text, inner, edit.index, edit.value)
     if isinstance(edit, RemoveItem):
@@ -960,6 +1002,8 @@ def _mutate(value: Any, edit: Edit, path: RecipePath) -> Any:
         _put_key(_get(value, path), edit.key, edit.value, edit.before)
     elif isinstance(edit, RemoveKey):
         del _get(value, path[:-1])[path[-1]]
+    elif isinstance(edit, RenameKey):
+        _rename_in(_get(value, path[:-1]), path[-1], edit.new_key)
     elif isinstance(edit, InsertItem):
         _get(value, path).insert(edit.index, copy.deepcopy(edit.value))
     elif isinstance(edit, RemoveItem):
@@ -977,6 +1021,8 @@ def _what(edit: Edit) -> str:
         return f"add {edit.key} to {_path_words(edit.path)}"
     if isinstance(edit, RemoveKey):
         return f"remove {_path_words(edit.path)}"
+    if isinstance(edit, RenameKey):
+        return f"rename {_path_words(edit.path)} to {edit.new_key}"
     if isinstance(edit, InsertItem):
         return f"insert an item at position {edit.index + 1} of {_path_words(edit.path)}"
     if isinstance(edit, RemoveItem):
@@ -1059,9 +1105,9 @@ def change_for(recipe_file: Union[str, Path], edit: Edit, *, change_shared: bool
                                     FileChange(new_file, None, content.encode("utf-8"))))
 
     path = tuple(edit.path)
-    if isinstance(edit, RemoveKey):
+    if isinstance(edit, (RemoveKey, RenameKey)):
         if not path:
-            raise EditRefused("say which key to remove")
+            raise EditRefused("say which key to " + ("remove" if isinstance(edit, RemoveKey) else "rename"))
         file, inner_parent = _locate(recipe_file, path[:-1], texts_now, follow_last=True)
         inner = inner_parent + (path[-1],)
     else:
