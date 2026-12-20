@@ -5,7 +5,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_random_laye
 """
 import pytest
 
-from utils.random_layers import ALWAYS_RANDOM, is_random_layer, is_seed_value, position_of, stat_of
+from utils.random_layers import ALWAYS_RANDOM, is_random_layer, is_seed_value, needs_written_seed, position_of, stat_of, unseeded_exact
 
 
 @pytest.mark.parametrize("name", ALWAYS_RANDOM)
@@ -135,3 +135,48 @@ def test_a_stat_written_with_its_prefix_is_random(params):
 ])
 def test_the_prefixed_spellings_that_are_not_random_stay_not_random(params):
     assert not is_random_layer("geom_pointrange", params)
+
+
+# -- the exact random components need a written seed: jitter, sina, a position jitter, a resampled summary (D-1603, 2026-12-20) --
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_geom_jitter", {}), ("plotnine_geom_sina", {}), ("plotnine_stat_sina", {}),
+    ("plotnine_geom_point", {"position": "jitter"}), ("plotnine_geom_point", {"position": "position_jitter"}),
+    ("plotnine_geom_boxplot", {"position": "jitterdodge"}), ("plotnine_position_jitter", {}),
+    ("plotnine_stat_summary", {}), ("plotnine_stat_summary", {"fun_data": "mean_cl_boot"}),
+    ("plotnine_stat_summary_bin", {"fun_data": "mean_cl_boot"}),
+    ("plotnine_geom_pointrange", {"stat": "summary"}),
+])
+def test_an_exact_random_layer_without_a_seed_is_refused(name, params):
+    assert needs_written_seed(name, params)
+    what, fix = unseeded_exact(name, params)
+    assert "random_state" in what and "random_state" in fix and "plot_defaults" in fix   # the two ways are named
+
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_stat_summary", {"fun_data": "mean_se"}), ("plotnine_stat_summary", {"fun_data": "median_hilow"}),
+    ("plotnine_stat_summary_bin", {}),                      # its default is not a resampling
+    ("plotnine_geom_point", {}), ("plotnine_geom_point", {"position": "dodge"}), ("plotnine_geom_point", None),
+    ("modif_geom_jitter", {}), ("modif_position_jitter", {}),   # the modified neighbour brings its own seed
+    ("modif_stat_summary", {}), (None, {}), (5, {}),
+])
+def test_what_draws_no_random_number_or_brings_a_seed_is_not_refused(name, params):
+    assert unseeded_exact(name, params) is None and not needs_written_seed(name, params)
+
+
+@pytest.mark.parametrize("written", [0, 7, "5"])
+def test_a_layer_seed_is_a_seed_zero_included(written):
+    assert unseeded_exact("plotnine_stat_summary", {"random_state": written}) is None
+    assert unseeded_exact("plotnine_geom_point", {"position": "jitter", "random_state": written}) is None
+
+
+@pytest.mark.parametrize("name, params", [("plotnine_stat_summary", {}), ("plotnine_geom_point", {"position": "jitter"}), ("plotnine_geom_jitter", {})])
+def test_a_seed_in_plot_defaults_counts_but_the_layer_wins(name, params):
+    assert unseeded_exact(name, params, recipe_seed_written=True) is None
+    # a layer that writes a wrong value is still refused: the layer's own word wins over the recipe's seed
+    assert unseeded_exact(name, {**params, "random_state": None}, recipe_seed_written=True) is not None
+
+
+@pytest.mark.parametrize("written", [None, "random", True, "abc", 1.5, -1, 2 ** 32])
+def test_a_layer_seed_that_is_not_a_number_is_refused(written):
+    assert unseeded_exact("plotnine_stat_summary", {"random_state": written}) is not None

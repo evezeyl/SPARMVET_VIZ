@@ -92,13 +92,13 @@ def _seed_random_components(layer_name: str, params: dict, random_state) -> dict
     return params
 
 
-def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str) -> None:
+def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str, recipe_seed_written: bool = False) -> None:
     """Raise when a random layer writes a `random_state` that is not a number: null, the word random, other text
     (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"). A layer that writes nothing
     takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
     not a layer and is not refused. `where` is how an error names the layer (`layer 2 (geom_point)`)."""
-    unseeded = unseeded_exact(layer_name, params)
-    if unseeded:   # D-1603: an exact random component writes its seed; no factory default is given to it
+    unseeded = unseeded_exact(layer_name, params, recipe_seed_written)
+    if unseeded:   # D-1603: an exact random component writes its seed (on the layer, or once in plot_defaults); no factory default is given to it
         raise plot_failure(plot_id, unseeded[0], unseeded[1], layer=where,
                            evidence={"random_state": params.get("random_state")}, reference="rules_viz_factory.md section 8")
     if "random_state" in params and is_random_layer(layer_name, params):
@@ -359,7 +359,7 @@ class VizFactory:
                 raise plot_failure(plot_id, "a layer has no name", "write name: plotnine_geom_point (or another component) for every layer",
                                    layer=where)
             if layer_name not in BATCHED_COMPONENTS:
-                _refuse_unseeded_layer(layer_name, layer_params, plot_id, where)
+                _refuse_unseeded_layer(layer_name, layer_params, plot_id, where, "random_state" in plot_defaults)
                 layer_params = _seed_random_components(layer_name, layer_params, recipe_seed)
             try:
                 component_func = get_component(layer_name)

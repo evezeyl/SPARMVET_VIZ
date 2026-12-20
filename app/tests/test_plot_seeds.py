@@ -53,8 +53,13 @@ def df():
 
 
 def jl(**params):
-    """One jittered point layer."""
-    return {"name": "plotnine_geom_point", "params": {"position": "jitter", **params}}
+    """One jittered point layer. The modified component brings its default seed; the exact `plotnine_geom_point` with
+    `position: jitter` is refused when no seed is written (D-1603, 2026-12-20), so a layer that writes none is a modified one."""
+    return {"name": "modif_geom_jitter", "params": dict(params)}
+
+
+def is_jitter(layer):
+    return layer["name"] == "modif_geom_jitter" or (layer.get("params") or {}).get("position") == "jitter"
 
 
 def jitter_layers(**params):
@@ -73,7 +78,7 @@ def explicit(layers, seeds):
     """The same layers with the given numbers written on the jitter layers (in order)."""
     out, it = copy.deepcopy(layers), iter(seeds)
     for layer in out:
-        if (layer.get("params") or {}).get("position") == "jitter":
+        if is_jitter(layer):
             layer["params"]["random_state"] = next(it)
     return out
 
@@ -100,7 +105,7 @@ def render_layers(layers, seeds):
     """The same layers with the given numbers written on the random layers (in order)."""
     out, it = copy.deepcopy(layers), iter(seeds)
     for layer in out:
-        if (layer.get("params") or {}).get("position") == "jitter" or layer["name"] == "geom_sina":
+        if is_jitter(layer) or layer["name"] == "geom_sina":
             layer.setdefault("params", {})["random_state"] = next(it)
     return out
 
@@ -206,8 +211,8 @@ def test_the_record_per_layer_names_each_layer_its_seed_and_its_source():
     layers = [{"name": "plotnine_geom_bar"}, jl(random_state=11), jl()]
     plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
     assert seeds_per_layer_record(plan) == {"p": [
-        {"layer_index": 1, "layer": "plotnine_geom_point", "seed": 11, "source": "recipe"},
-        {"layer_index": 2, "layer": "plotnine_geom_point", "seed": DEFAULT, "source": "default"},
+        {"layer_index": 1, "layer": "modif_geom_jitter", "seed": 11, "source": "recipe"},
+        {"layer_index": 2, "layer": "modif_geom_jitter", "seed": DEFAULT, "source": "default"},
     ]}
     assert seeds_per_plot_record(plan) == {"p": [11, DEFAULT]}
     assert seed_sources_per_plot(plan) == {"p": "mixed"}
