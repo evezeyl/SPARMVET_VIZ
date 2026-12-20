@@ -56,8 +56,8 @@ We implemented the coordinate layer with a "Silent Default" policy to maintain t
 - **Deviation**: `coord_polar` has been deferred.
 - **Reason**: The current Plotnine build (0.15.x, pinned `>=0.15.4,<0.16.0`) in the environment does not expose the `coord_polar` component. To maintain stability, we have logged this as a Phase 3 requirement once the underlying library is updated or patched.
 
-### C. Zoom Limits (`plotnine_coord_cartesian`, formerly the alias `coord_lims`)
-- **Pattern**: The alias `coord_lims` (`step_coord_lims`) was removed (D-0211, answer 277.1): a recipe writes `plotnine_coord_cartesian` with `xlim` and `ylim`, the same call and the same picture. Both old names are refused with the new name.
+### C. Zoom Limits (`plotnine_coord_cartesian`)
+- **Pattern**: a recipe writes `plotnine_coord_cartesian` with `xlim` and `ylim` (D-0211, answer 277.1). There is no separate zoom alias.
 - **Rationale**: `coord_cartesian` zooms the view at the coordinate level: data outside the limits is kept and still counts in statistics, unlike limits at the scale level, which remove data points from the calculation.
 
 ## 7. Data analysis recipe Omission & Default Layer Policy (ADR-024)
@@ -65,7 +65,7 @@ The `VizFactory (viz_factory.py)` now supports **partial data analysis recipes**
 
 | Layer Category | Default | Injection Condition |
 | :--- | :--- | :--- |
-| **Theme** | *(none)* | **No theme is injected** (D-0258): a plot with no theme written is drawn with plotnine's own default (`theme_gray`). Write `theme: theme_bw` (or another) in the plot entry or in `plot_defaults` |
+| **Theme** | *(none)* | **No theme is injected** (D-0258): a plot with no theme written is drawn with plotnine's own default (`theme_gray`). Write `theme: modif_theme_bw` (or another) in the plot entry or in `plot_defaults` |
 | **Coord** | `coord_cartesian` | Injected if no `coord_*` layer present |
 | **Facet** | `facet_null` | Injected if no `facet_*` layer present |
 | **Position** | `position_identity` | ggplot2 geom-level default; no VizFactory injection needed |
@@ -81,12 +81,12 @@ analysis_groups:
     plots:
       minimal_scatter:
         ui_label: "Minimal Scatter"
-        target_dataset: my_dataset
+        from: my_dataset
         mapping:
           x: column_a
           y: column_b
         layers:
-          - name: geom_point
+          - name: plotnine_geom_point
             params: {}
 ```
 The factory will automatically apply `coord_cartesian` and `facet_null`; with no theme written the plot is drawn with plotnine's own default theme.
@@ -111,7 +111,7 @@ This philosophy data analysis recipes in three ways:
 
 1. **Declarative Data analysis recipes are the Brush**: A user does not write Python code to produce a plot. They write a YAML step list that describes *what* they want to see. The factory translates intent into pixels.
 
-2. **Sensible Defaults Reduce Friction**: The Default Layer Injection Policy (Section 7 / ADR-024) ensures that minimal data analysis recipes produce coherent plots. A single `geom_point` layer is sufficient to get a scatter plot; with no theme written it is drawn in plotnine's own default theme (`theme_gray`).
+2. **Sensible Defaults Reduce Friction**: The Default Layer Injection Policy (Section 7 / ADR-024) ensures that minimal data analysis recipes produce coherent plots. A single `plotnine_geom_point` layer is sufficient to get a scatter plot; with no theme written it is drawn in plotnine's own default theme (`theme_gray`).
 
 3. **Copy-Modify-Render Workflow**: The planned **Gallery & Example Pattern** (ADR-025) will provide a Visual Cookbook where each registered component is shown with its exact data analysis recipe and resulting image — enabling self-service plot customization.
 

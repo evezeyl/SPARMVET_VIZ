@@ -23,28 +23,28 @@ The `VizFactory (viz_factory.py)` is agnostic to the analytical depth of the inc
 
 ## Canonical Plot Format (ADR-083)
 
-As of ADR-083, all plots use the grammar-of-graphics format: explicit `geom_*` layers in `layers:`, aesthetics in `mapping:`. The `factory_id` shorthand key is **removed** — any plot containing it receives a hard `VisualizationError` at normalisation time.
+As of ADR-083, all plots use the grammar-of-graphics format: explicit `plotnine_geom_*` (or `modif_geom_*`) layers in `layers:`, aesthetics in `mapping:`. The `factory_id` shorthand key is **removed** — any plot containing it receives a hard `VisualizationError` at normalisation time.
 
-Since 2026-11-17 the content of a plot is written in the plot entry itself (`analysis_groups.<group>.plots.<id>`): there is no `spec:` key. The keys that belong to the app and not to the plot content (`plot_engine`, `ui_label`, `ui_title`, `description`, `comment`, `taxonomy`, `tier3`) are listed as `entry_keys` of `libs/utils/src/utils/recipe_spec.yaml`; the factory takes the other keys of the entry as the content of the plot and refuses a key that is on neither list. The text of the figure, its title too, is written only in the `labs` layer (there is no `title:` key).
+Since 2026-11-17 the content of a plot is written in the plot entry itself (`analysis_groups.<group>.plots.<id>`): there is no `spec:` key. The keys that belong to the app and not to the plot content (`plot_engine`, `ui_label`, `description`, `comment`, `taxonomy`, `from`, `why`) are listed as `entry_keys` of `libs/utils/src/utils/recipe_spec.yaml`; the factory takes the other keys of the entry as the content of the plot and refuses a key that is on neither list. The text of the figure, its title too, is written only in the `plotnine_labs` layer (there is no `title:` key).
 
 ```yaml
 ui_label: Resistance by Year        # the short name of the tab (not read by the factory)
-target_dataset: AMR_Profile_Joint
+from: AMR_Profile_Joint            # the table or named place the plot reads; a plot holds no steps
 mapping:
   x: Year
   fill: Multiresistant
-theme: theme_light
+theme: modif_theme_light
 layers:
-  - name: geom_bar
+  - name: plotnine_geom_bar
     params: {}
-  - name: labs
+  - name: plotnine_labs
     params:
       title: "Resistance by Year"
 ```
 
 **The engine.** This library is the plot engine `python-plotnine`: every registered plot component carries the field `engine` (set by the decorator, default `python-plotnine`; an engine the app has no library for is refused at registration), and the entry file `engine_python_plotnine.py` names the engine and exposes `ENTRY` (`PlotEngineEntry`). The app chooses the library by the value of `plot_engine` (the plot entry's own, else the data analysis recipe's); the library does not import another engine library. The theme as applied (component names and values, or plotnine's own default) is reported per plot for the export record (`effective_run.yaml`).
 
-**Migration:** A plot that still uses `factory_id` (or flat aesthetics such as `x:` at the top of the plot) is rewritten by hand: write an explicit `geom_*` layer in `layers:` and the aesthetics under `mapping:`. No script converts it (`assets/scripts/migrate_plot_specs.py` refuses to run). A recipe in an older file shape is converted by `assets/scripts/migrate_recipe_engine_keys.py`.
+**Migration:** A plot that still uses `factory_id` (or flat aesthetics such as `x:` at the top of the plot) is rewritten by hand: write an explicit `plotnine_geom_*` layer in `layers:` and the aesthetics under `mapping:`. No script converts it (`assets/scripts/migrate_plot_specs.py` refuses to run). A recipe in an older file shape is converted by `assets/scripts/migrate_recipe_engine_keys.py`.
 
 ---
 
@@ -77,7 +77,7 @@ from viz_factory.plot_config_resolver import (
 
 ### The seed of the random layers (SEED-HOLDS-1, ADR-104)
 
-Which layers are random is one rule, `utils.random_layers.is_random_layer` (jitter, `geom_sina`/`stat_sina`, a geom with `position: jitter`/`jitterdodge`, a bootstrapped summary, and any geom with `stat: sina`): the factory seeds exactly those and the recipe checker accepts `random_state` on exactly those. Order of precedence, per random layer, in `resolve_layer_seeds`: a seed pinned by an audit step (`seed_pin["random_state"]`, L5) > the number written on that layer in the recipe > PROVISIONAL (S3) `plot_defaults: random_state`, the one seed of the whole recipe > the factory's seed (`DEFAULT_RANDOM_STATE`, 0) when it writes none. No caller offers or draws a seed (Eve, 2026-11-15). A number written in the recipe is never replaced, and a layer that writes none never takes another layer's number. PROVISIONAL (S1): `random_state: null` and `random` in a layer are refused (`VisualizationError`, checker PS04); `VizFactory(random_state=None)` stays as the handle for tests. `libs/viz_factory/tests/test_every_component_randomness.py` draws every registered component to prove none is random once seeded.
+Which layers are random is one rule, `utils.random_layers.is_random_layer` (jitter, `plotnine_geom_sina`/`plotnine_stat_sina`, a geom with `position: jitter`/`jitterdodge`, a bootstrapped summary, and any geom with `stat: sina`): the factory seeds exactly those and the recipe checker accepts `random_state` on exactly those. Order of precedence, per random layer, in `resolve_layer_seeds`: a seed pinned by an audit step (`seed_pin["random_state"]`, L5) > the number written on that layer in the recipe > PROVISIONAL (S3) `plot_defaults: random_state`, the one seed of the whole recipe > the factory's seed (`DEFAULT_RANDOM_STATE`, 0) when it writes none. No caller offers or draws a seed (Eve, 2026-11-15). A number written in the recipe is never replaced, and a layer that writes none never takes another layer's number. PROVISIONAL (S1): `random_state: null` and `random` in a layer are refused (`VisualizationError`, checker PS04); `VizFactory(random_state=None)` stays as the handle for tests. `libs/viz_factory/tests/test_every_component_randomness.py` draws every registered component to prove none is random once seeded.
 
 ---
 
@@ -162,7 +162,7 @@ To prevent silent failures, the factory performs a "Pre-Flight" check before ren
 
 Every error of the factory, and every error of plotnine that appears while the factory builds or draws a plot, is one `VisualizationError` that says what, which plot and layer, and how to fix it:
 
-    Plot 'p', layer 2 (geom_point): the value 'big' for 'size' is not a number. Fix: write a number, for example size: 3.
+    Plot 'p', layer 2 (plotnine_geom_point): the value 'big' for 'size' is not a number. Fix: write a number, for example size: 3.
 
 - `layer N` is the position of the layer in the author's `layers:` list; a default or automatic layer is named by where it came from (`built-in layer (coord_cartesian)`).
 - The structured record (`pipeline_error`: who fixes it, where it is shown) and the fix alone (`tip`) travel with the error.
@@ -176,7 +176,7 @@ An error is raised by `draw_checked(plot)` (a file, an export). A screen calls `
 
 ### Theme rule (decided by Eve, D-0244, 2026-11-17)
 
-A complete theme (`theme_bw`, `theme_minimal`, ...) replaces a complete theme: the one written last wins, whatever its tier. A partial theme setting (`theme_legend_position` and the other components that wrap plotnine's `theme`) is added to the theme and replaces nothing; when it is written before a complete theme, the complete theme is moved before it, because plotnine drops what was set before when a complete theme is added. This is how the code works (`_dedupe_layers` in `plot_config_resolver.py`) and it is the decided rule (D-0244, 2026-11-17): a complete theme replaces a complete theme, a partial one is added. A plot that writes its own complete theme therefore loses the font and the legend that the recipe's default theme sets; this matches plotnine. Tests: `tests/test_theme_slots.py`.
+A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a complete theme: the one written last wins, whatever its tier. A partial theme setting (`theme_legend_position` and the other components that wrap plotnine's `theme`) is added to the theme and replaces nothing; when it is written before a complete theme, the complete theme is moved before it, because plotnine drops what was set before when a complete theme is added. This is how the code works (`_dedupe_layers` in `plot_config_resolver.py`) and it is the decided rule (D-0244, 2026-11-17): a complete theme replaces a complete theme, a partial one is added. A plot that writes its own complete theme therefore loses the font and the legend that the recipe's default theme sets; this matches plotnine. Tests: `tests/test_theme_slots.py`.
 
 ## Documentation
 >

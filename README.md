@@ -82,19 +82,22 @@ tier1: # Relational Foundations: a key of the table, then `steps`
     - action: polars_rename
       mapping: { old: new }
 
-tier2: # Plot-Ready Reshaping (Optional)
-  steps:
-    - action: polars_group_by
-      by: [sample_id]
-      maintain_order: true
-      named_aggs:
-        counts: "pl.col('gene').count()"
+tier2: # Plot-Ready Reshaping (Optional): named places, each with an id
+  counts_per_sample:
+    ui_label: "Counts per sample"
+    from: my_table            # the table the place sits in
+    steps:
+      - action: polars_group_by
+        by: [sample_id]
+        maintain_order: true
+        named_aggs:
+          counts: "pl.col('gene').count()"
 ```
 
-A tier is its own key of the table (there is no `wrangling:` key). A join is written in the `joins` block, with its own tiers (`tier1: {steps: [polars_join, ..., polars_select]}`). The two engines (`data_engine`, `plot_engine`) are written at the top of the data analysis recipe and are the defaults of every tier and every plot; a tier or a plot entry may name its own. A plot entry holds its content directly (`target_dataset`, `mapping`, `layers`, ...; there is no `spec:` key) and is named in the app by `ui_label`. Every action name starts with `polars_`, `modif_` or `step_`, and a parameter that changes the result is written in the data analysis recipe: there is no hidden default. See `docs/foundations/data_contracts_adr.qmd`.
+A tier is its own key of the table (there is no `wrangling:` key). A join is written in the `joins` block with `from: [A, B]` (the table ids; the first is the base) and its own `tier1: {steps: [polars_join, ..., polars_select]}`; `tier2` and `tier3` hold named places. The two engines (`data_engine`, `plot_engine`) are written at the top of the data analysis recipe and are the defaults of every tier and every plot; a tier or a plot entry may name its own. A plot entry holds its content directly (`from:`, the table or named place it reads, `mapping`, `layers`, ...; there is no `spec:` key, and a plot holds no steps) and is named in the app by `ui_label`. Every action name starts with `polars_`, `modif_` or `step_`, and a parameter that changes the result is written in the data analysis recipe: there is no hidden default. See `docs/foundations/data_contracts_adr.qmd`.
 
 > [!NOTE]
-> If `tier2` is omitted, the system invokes **Identity Logic (ADR-014)**, passing the refined Tier 1 data directly to the visualization engine.
+> If a plot names a table in `from:` and the table has no named place, the system passes the refined Tier 1 data directly to the visualization engine (Identity Logic, ADR-014).
 
 ## 🛠️ Library Ecosystem
 

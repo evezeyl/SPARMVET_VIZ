@@ -70,7 +70,7 @@ analysis_groups_structure:
     #   Value: a) deployment palette from config/palettes.yaml → scale_*_manual (hex list)
     #          b) matplotlib name (e.g. "Blues", "viridis") → scale_*_brewer / scale_*_viridis_d
     #   Only injected for aesthetics in the plot mapping (fill / color).
-    #   Never injected when data analysis recipe already declares scale_fill_* or scale_color_* layer.
+    #   Never injected when data analysis recipe already declares a scale_fill_* or scale_color_* layer (plotnine_, modif_ or step_ prefix).
     #
     plot_defaults:
       palette: nvi_official              # Named palette from config/palettes.yaml (or matplotlib)
@@ -101,7 +101,7 @@ analysis_groups_structure:
           fill: "Legend Label"
   forbidden_flat_keys:
     - "position: dodge  # FORBIDDEN — must be in layers:"
-    - "labels:          # FORBIDDEN — must be in layers: as 'name: labs'"
+    - "labels:          # FORBIDDEN — must be in layers: as 'name: plotnine_labs'"
 
 palette_registry:
   file: "config/palettes.yaml"
