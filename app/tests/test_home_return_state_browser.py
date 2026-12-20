@@ -27,6 +27,7 @@ LAUNCH = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUNCH == "pipeline-exploration-simple", reason="needs the audit")
 RECIPE = "1_test_data_ST22_dummy"
 PLOT = "amr_heatmap"
+PLACE = "T3:hits_no_hit_labelled"            # the named T3 the plot reads: a figure is never a place that is chosen (D-1456)
 
 _SNAPSHOT_JS = r"""() => {
   const q = (s) => document.querySelector(s);
@@ -202,16 +203,18 @@ def _audit_state(page: Page, with_trial: bool) -> None:
     set_mode(page, "audit")
     _open_panel(page)
     _clear_choice(page)
-    show_place(page, f"T3:{PLOT}", keep_chosen=True)
+    show_place(page, PLACE, keep_chosen=True)
     if not with_trial:
         _line(page, "T1:Quality_metrics").click()          # a second chosen place, in another graph: chosen and not shown (a trial needs the condition to fit every chosen place)
         wait_shiny(page)
     _close_notices(page)
-    page.locator("#audit_compare").set_checked(True, force=True)
-    wait_shiny(page)
     if with_trial:
         stage_condition(page, "identity", "lt", 95)
         try_staged(page)
+    # Compare belongs to a plot: its switch is drawn only while a plot is open (slice 3b), so the figure is shown now; its own Show clears nothing, so the place stays chosen and the trial stays
+    show_place(page, f"P:{PLOT}", keep_chosen=True)
+    page.locator("#audit_compare").set_checked(True, force=True)
+    wait_shiny(page)
     page.locator("#acc_home_data > .accordion-item > .accordion-header .accordion-button").click()          # fold the data panel
     page.wait_for_timeout(900)
     if with_trial:
@@ -226,7 +229,7 @@ def test_audit_with_a_trial_comes_back_as_it_was(home: Page, space: str):
     page = home
     _audit_state(page, with_trial=True)
     before = snapshot(page)
-    assert before["mode"] == "audit" and before["compare"] is True and before["trial_panel"] == "present" and before["chosen_places"] == [f"T3:{PLOT}"], before
+    assert before["mode"] == "audit" and before["compare"] is True and before["trial_panel"] == "present" and before["chosen_places"] == [PLACE], before
     assert before["data_panel_open"] is False, before
     _assert_back(page, space, before)
 
@@ -236,7 +239,7 @@ def test_audit_with_places_chosen_and_not_shown_comes_back_as_it_was(home: Page)
     page = home
     _audit_state(page, with_trial=False)
     before = snapshot(page)
-    assert len(before["chosen_places"]) == 2 and before["shown_place"] == [f"T3:{PLOT}"], before
+    assert len(before["chosen_places"]) == 2 and before["shown_place"] == [f"P:{PLOT}"], before
     _assert_back(page, "Gallery", before)
 
 
@@ -263,8 +266,8 @@ def test_leaving_audit_mode_forgets_the_places_chosen(home: Page):
     set_mode(page, "audit")
     _open_panel(page)
     _clear_choice(page)
-    show_place(page, f"T3:{PLOT}", keep_chosen=True)
-    assert snapshot(page)["chosen_places"] == [f"T3:{PLOT}"]
+    show_place(page, PLACE, keep_chosen=True)
+    assert snapshot(page)["chosen_places"] == [PLACE]
     set_mode(page, "exploration")
     set_mode(page, "audit")
     _open_panel(page)

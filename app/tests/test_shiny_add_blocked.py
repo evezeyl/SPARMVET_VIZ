@@ -13,7 +13,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import add_to_pipeline, set_mode, set_view, stage_condition, try_staged
+from app.tests.browser_view import add_to_pipeline, set_mode, set_view, stage_condition, try_staged, show_the_plots_table
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _reasons, _seen
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel
@@ -29,6 +29,7 @@ def test_a_forced_add_without_a_reason_keeps_the_page_alive_and_adds_nothing(pag
     _navigate_to_mlst_plot(page)
     set_mode(page, "audit")                  # an audit step is made in Audit mode, on the Result data (T3) of the plot shown
     set_view(page, "T3")
+    show_the_plots_table(page)               # the figure of the open plot is shown: the table it reads is the place for the step
     stage_condition(page, "year", "gt", 2000)
     try_staged(page)
 
