@@ -1,0 +1,65 @@
+---
+title: "Security: what the app protects and what the operator protects"
+subtitle: "Two layers, stated plainly, for the people who run the app and the people who use it"
+---
+
+```{css, echo=FALSE}
+code:not(.sourceCode) {
+  background-color: #3a2a4d !important;
+  color: #e0cffc !important;
+  padding: 0.2rem 0.4rem;
+  border-radius: 3px;
+}
+```
+
+# What this page is for
+
+SPARMVET-VIZ has two layers of protection. They do different jobs, and one does not replace the other.
+
+1. **Inside the app.** The app is built so that a recipe, a file or an upload is limited to a list of allowed data operations. This is done with lists of what is allowed and with checks that run before anything is used. The checks do not limit how much time or memory a recipe asks for.
+2. **Where the app runs.** Who may put new recipes in the recipe folder, and which options a user has, is decided by the system where the app is deployed, and by the operator. The checks of the app do not replace controlling who may add recipes.
+
+Why this matters for you: the checks of layer 1 are a safety net. The first line of defence is that only people you trust can put recipes into the folders that the app reads. If you run the app on a shared server, read layer 2 with care.
+
+The aim is to keep security problems as few as we can. If you find one, see "Reporting a problem" at the end.
+
+# Layer 1: inside the app
+
+What the app does for you, with no setting to make:
+
+- **A formula in a recipe may only build a data expression.** The text of a formula (for example a new column) is read as text and checked against a list of allowed names and operations before it is used. Anything else is refused: other names, functions that read or write files, functions that take a function of your own, and the Python tricks that reach outside. The check reads the text and does not run it. A test fails when a library update adds something that nobody has judged yet.
+- **Texts in a plot are checked the same way.** A smoother formula and a facet variable are read as text and checked before the plot is drawn. A function written as text in a plot is refused.
+- **A recipe cannot read files outside its project through `!include`.** An `!include` must be a relative path and must end inside the project folder (the nearest folder above the recipe that holds a `pyproject.toml`, else the folder of the recipe), also after links are followed. An absolute path, or a path that leaves the project, is refused with a plain line.
+- **A data file named by an example-data list must lie in an allowed folder.** These are the project folder, the folders that the deployment file names under `locations`, and the folder of the pipeline data file. A recipe cannot add a folder to this list. A file that ends outside, after `..` and links, is refused with a line that names it.
+- **An uploaded session zip or results bundle is checked before anything is written.** The app checks the size of the file and of what it would unpack to, and the names of the members (a name that goes up a folder, an absolute name or a link is refused and named). Only when every check has passed is the session stored. If anything fails, nothing is written.
+- **Some modules that are switched off are not registered on the server.** The Gallery, the audit stack, BLUEPRINT, TEST_LAB and the upload of Data Import are registered only when their flag is on, so a request for them has nothing to reach. It is not only hidden. For example, the December 2026 demo deployment does not load BLUEPRINT or TEST_LAB at all. The Session panel, the export and the comparison are different: their code is always present, the controls are not drawn when the flag is off, and the import of a session or a bundle is refused on the server with a plain line.
+- **The page needs no outside network.** The scripts, styles and icons of the page are shipped with the app. A logo web address that the operator sets, a picture that a recipe or Gallery note names by web address, IRIDA and the Claude helper do use the network.
+- **No secret is kept in the settings file.** The IRIDA token is given through an environment variable only. The key of the Claude helper can also be typed in the panel (kept in memory) or, on a deployment with one user, remembered in the system keyring of the account that runs the app.
+
+# Layer 2: where the app runs
+
+The app can only check what it is shown. These things belong to the system where it runs:
+
+- **Who may put a recipe in a recipe folder.** A recipe is a text file that sets what the app computes and draws. The checks of layer 1 look at every recipe when it is opened, but a person who can write into the recipe folder decides what the app is asked to do. Give that right only to people you trust. The app does not limit how much time or memory a recipe uses; a recipe from someone you do not trust can slow or stop the app for everybody who uses it.
+- **Who may open the app and who may read the data.** The server, the reverse proxy or the platform in front of the app (Posit Connect, Galaxy, IRIDA, an institution login) controls this.
+- **Who may read and write the folders of the app.** The app writes sessions, tables, logs and exports in the user data folder ([the list is in the container page, section 9](container.qmd)). The folder must be writable by the account that runs the app and, on a shared computer, readable only by the people who should see it. If the data are sensitive, protect the data folders and the local cache with the same rules as the project they come from.
+- **The account that runs the app.** Use an account that has only the rights the app needs, not an administrator.
+- **Secrets.** Keep tokens and passwords out of the deployment file, which may be kept in version control. Give them through environment variables, as the [deployment guide](deployment_guide.qmd) says.
+
+# What the operator decides
+
+The deployment file fixes options for every user of that deployment.
+
+| What you decide | Where | What it does |
+|---|---|---|
+| Which features exist | `app_features_override:` in the deployment file | A flag written here is set whatever the app features file says, for example `data_ingestion_enabled: false` removes the data import section. A feature that is off is hidden; the Gallery, the audit stack, BLUEPRINT, TEST_LAB and the data upload are also not registered on the server (see layer 1). |
+| Which folders the app uses and may read data from | `locations:` in the deployment file, and `locked_locations:` | Names the folders. A locked folder cannot be changed by an environment variable. A data file of a recipe may lie only in the project folder, in these folders, or in the folder of the pipeline data file. |
+| One user or many users | `users: one` or `users: many` (no line counts as `many`) | The Claude helper of BLUEPRINT may use the login of the account that runs the app only when there is one user. With `many` and the command-line helper allowed, the app starts with the helper off and says why. |
+| Who may add recipes | The permissions of the recipe folder on your system | Not an app setting. See layer 2. |
+| The size limit of an imported zip | `session_import:` (`max_zip_mb`, `max_unpacked_mb`) in the deployment file | A zip over the limit is refused with both sizes. |
+
+The details of each key are in the [deployment guide](deployment_guide.qmd) and in the [list of environment variables](../reference/environment_variables.qmd).
+
+# Reporting a problem
+
+If you think you found a security problem, open an issue in the repository: <https://github.com/evezeyl/SPARMVET_VIZ/issues>. This is the way to reach the maintainer, as in the contributing guide. Say what you did and what you saw, so that someone else can repeat it. Please do not paste data that is not public, and do not put a token or a password in the issue.

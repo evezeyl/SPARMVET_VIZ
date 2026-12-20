@@ -240,7 +240,10 @@ def _later_line_records(entries, number, later, verb, *cited):
 # The set holds exactly these three commits (test_the_skipped_commits_are_only_the_known_bad_ones).
 KNOWN_BAD_COMMITS = frozenset({"6df6ce51e474d790f1f2ceb0b91cb6840592cab3",
                                "df35bdbd752dfc5a52ebcbe88cdb9eb92b786230",
-                               "1104656f4f32750f5fc42a806cabb38bcafd443d"})
+                               "1104656f4f32750f5fc42a806cabb38bcafd443d",
+                               # merge commit of task/combined-11: its ledger holds the same refused D-1624 as df35bdbd7
+                               # (differs from the repaired version only in D-1624 and the count line, checked 2026-12-20)
+                               "89939f6a299e6996c01c1413aecd2e2f56982cfa"})
 
 
 def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
@@ -316,7 +319,8 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
 def test_the_skipped_commits_are_only_the_known_bad_ones():
     assert KNOWN_BAD_COMMITS == {"6df6ce51e474d790f1f2ceb0b91cb6840592cab3",
                                  "df35bdbd752dfc5a52ebcbe88cdb9eb92b786230",
-                                 "1104656f4f32750f5fc42a806cabb38bcafd443d"}
+                                 "1104656f4f32750f5fc42a806cabb38bcafd443d",
+                                 "89939f6a299e6996c01c1413aecd2e2f56982cfa"}
 
 
 def test_every_version_of_the_ledger_in_git_follows_the_one_before_it(tmp_path):

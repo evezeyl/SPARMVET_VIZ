@@ -30,7 +30,7 @@ import polars as pl
 from utils import action_names
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from utils.filter_values import (
-    UNIT_NS, FilterValueError, duration_ns, filter_condition, kind_of, read_filter_value, type_words, unit_and_zone,
+    UNIT_NS, FilterValueError, duration_ns, filter_condition, is_decimal, kind_of, read_filter_value, type_words, unit_and_zone,
 )
 from utils.missing_values import keep_missing
 from utils.filter_words import no_value_words, value_text
@@ -241,7 +241,10 @@ def all_whole_decimals(values) -> bool:
 def whole_column_range_text(lf, column: str, lo, hi) -> tuple:
     """The two ends of "The column runs from .. to .." as text. Whole numbers only when EVERY value of the column is a whole decimal
     (the rule of `value_choices`, so the line and the list agree); else as Python writes them. Display only (D-0812)."""
-    kind = kind_of(column_types(lf).get(column))
+    dtype = column_types(lf).get(column)
+    kind = kind_of(dtype)
+    if kind == "float" and is_decimal(dtype):
+        return format(lo, "f"), format(hi, "f")   # a Decimal column: the exact ends, every digit of the scale, never a float of them
     if kind == "float":
         values = lf.select(pl.col(column).drop_nulls().unique()).collect()[column].to_list()
         if all_whole_decimals(float(v) for v in values if not math.isnan(v)):
@@ -263,6 +266,11 @@ def value_choices(lf, column: str) -> dict:
         texts = lf.select(pl.col(column).drop_nulls().unique().sort().cast(pl.String)).collect()[column].to_list()
         return {t: t for t in texts}
     values = lf.select(pl.col(column).drop_nulls().unique()).collect()[column].to_list()
+    if kind == "float" and is_decimal(column_types(lf).get(column)):
+        # A Decimal column: label and value are the exact value as text (every digit of the scale, never a float); the order is that of
+        # the numbers, not of the texts. The filter reads the text back exactly (`filter_condition`).
+        texts = [format(v, "f") for v in sorted(values)]
+        return {t: t for t in texts}
     if kind == "float":
         values = [float(v) for v in values if not (isinstance(v, float) and math.isnan(v))]
     if kind in ("int", "float", "bool", "date"):
@@ -310,8 +318,8 @@ def range_line_text(lf, column: str) -> str:
     No number (no rows, all missing, all NaN): "No number in this column (all missing)."; one distinct number: "All values are X.";
     else "The column runs from X to Y."; missing values and NaN that exist are counted after it. It never reads a widget setting.
     """
-    kind = kind_of(column_types(lf).get(column))
-    is_float = kind == "float"
+    dtype = column_types(lf).get(column)
+    is_float = kind_of(dtype) == "float" and not is_decimal(dtype)   # a Decimal column holds no NaN, and `is_nan` is not defined on it
     counts = lf.select(
         pl.col(column).null_count().alias("nulls"),
         (pl.col(column).is_nan().sum() if is_float else pl.lit(0)).alias("nans"),
@@ -334,7 +342,10 @@ def range_line_text(lf, column: str) -> str:
 
 def number_widget_limits(lf, column: str):
     """(min, max, step) for a Shiny number box of this column; only for the widget, never printed. min and max are None when the
-    column has no number; otherwise they are the real smallest and largest value (never narrower than the data)."""
+    column has no number; otherwise they are the real smallest and largest value (never narrower than the data). A Decimal column has
+    no number box (its form uses text boxes, `value_widget_for`): it gets no limits, and never a Decimal object a widget cannot take."""
+    if is_decimal(column_types(lf).get(column)):
+        return None, None, 0.01   # a Decimal column is typed in a text box (a number box would cut digits); no Decimal object goes to a widget
     rng = number_range(lf, column)
     is_int_col = "Int" in str(column_types(lf).get(column))
     if rng is None:
@@ -346,8 +357,8 @@ def number_widget_limits(lf, column: str):
 
 def number_range(lf, column: str):
     """(smallest, largest) of the whole column for the number box, or None when it has no number."""
-    kind = kind_of(column_types(lf).get(column))
-    expr = pl.col(column).drop_nans() if kind == "float" else pl.col(column)
+    dtype = column_types(lf).get(column)
+    expr = pl.col(column).drop_nans() if kind_of(dtype) == "float" and not is_decimal(dtype) else pl.col(column)
     row = lf.select(expr.min().alias("lo"), expr.max().alias("hi")).collect().row(0)
     return None if row[0] is None else (row[0], row[1])
 
@@ -449,16 +460,18 @@ def not_offered_line(column: str, dtype) -> str:
 def value_widget_for(dtype, discrete_axis: bool, op: str) -> str:
     """The widget of the value, by type and operator.
 
-    "list" (pick values), "number" and "range" (number boxes, `between`), "bool" (two choices), and per type "date",
+    "list" (pick values), "number" and "range" (number boxes, `between`), "decimal" and "decimal_range" (text boxes of a Decimal column), "bool" (two choices), and per type "date",
     "datetime", "time", "duration" (one control) with the suffix "_range" for `between` (two controls).
     """
     kind = kind_of(dtype)
     if kind in ("int", "float"):
+        # A Decimal column is typed in a text box ("decimal", "decimal_range"): a number box delivers a float and loses the digits after about 15.
+        exact = "decimal" if is_decimal(dtype) else None
         if op == "between":
-            return "range"
+            return "decimal_range" if exact else "range"
         if op in ("in", "not_in") or (op in ("eq", "ne") and discrete_axis):
             return "list"
-        return "number"
+        return exact or "number"
     if kind == "bool":
         return "bool"
     if kind in ("date", "datetime", "time", "duration"):
@@ -593,10 +606,13 @@ def compose_duration(number, unit) -> str:
     return f"{_plain_number(number)} {unit}"
 
 
-def _order_key(kind: str, value):
-    """What puts two bounds of `between` in order: texts of one layout compare as written, a duration by its length."""
+def _order_key(kind: str, value, dtype=None):
+    """What puts two bounds of `between` in order: texts of one layout compare as written, a duration by its length, the ends of a
+    Decimal column by their exact value (one end may be a float and the other the exact text; a float is taken by the digits written)."""
     if kind == "duration":
         return duration_ns(value)
+    if is_decimal(dtype):
+        return Decimal(repr(value)) if isinstance(value, float) else Decimal(value)
     return value
 
 
@@ -690,12 +706,12 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
     widget = value_widget_for(dtype, discrete_axis, op) if dtype is not None else "text"
     kind = kind_of(dtype)
     ends = closed if closed in CLOSED_CHOICES else "both"
-    if widget == "range" or widget.endswith("_range"):
+    if widget in ("range", "decimal_range") or widget.endswith("_range"):
         if kind == "date":
             between_ends(lambda: compose_date(low), lambda: compose_date(high))   # validates only; the values stay as given
         low, high = between_ends(lambda: low, lambda: high)   # D-0504: both ends given by the user, never a default; no silent "nothing chosen"
         low, high = typed_operand(low, dtype), typed_operand(high, dtype)
-        swap = _order_key(kind, low) > _order_key(kind, high)
+        swap = _order_key(kind, low, dtype) > _order_key(kind, high, dtype)
         value = [high, low] if swap else [low, high]
         filter_condition(column, op, value, dtype, ends)   # the rule judges the whole value now: a time that does not exist is refused here, not at Apply
         return op, value, ends
@@ -704,11 +720,11 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
         if not labels:
             return None
         return {"eq": "in", "ne": "not_in"}.get(op, op), pick_values(value_choices(lf, column), labels), "both"
-    if widget in ("number", "bool", "date", "datetime", "time", "duration"):
+    if widget in ("number", "decimal", "bool", "date", "datetime", "time", "duration"):
         if kind == "date":
             compose_date(operand)
         if operand is None:
-            if widget == "number":
+            if widget in ("number", "decimal"):
                 return None
             raise FilterValueError(f"No value is chosen for {type_words(dtype)}, so no filter is added", "choose it in the box")
         value = typed_operand(operand, dtype)

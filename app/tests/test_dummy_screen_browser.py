@@ -94,3 +94,32 @@ def test_dummy_data_screen_more_lines_gives_new_ids_and_extends_the_metadata(pag
     d = [r.split("\t")[0] for r in zf.read("d_dummy.tsv").decode().splitlines()[1:]]
     m = [r.split("\t")[0] for r in zf.read("m_dummy.tsv").decode().splitlines()[1:]]
     assert len(d) == len(set(d)) == 7 and len(m) == len(set(m)) == 7 and set(d) == set(m)
+
+
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")
+def test_dummy_data_screen_passes_the_seed_to_the_plan(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """Two files whose ids differ (12 of 20 in common), 10 lines asked for the first, seed 7: the refusal stands in the plan BEFORE Generate, and the same text in the status after it."""
+    a = tmp_path / "a.tsv"
+    a.write_text("id\tv\n" + "".join(f"{i}\tx\n" for i in [f"a{k}" for k in range(8)] + [f"c{k}" for k in range(12)]), encoding="utf-8")
+    b = tmp_path / "b.tsv"
+    b.write_text("id\tv\n" + "".join(f"{i}\tx\n" for i in [f"b{k}" for k in range(8)] + [f"c{k}" for k in range(12)]), encoding="utf-8")
+    page.goto(shiny_app.url)
+    page.wait_for_selector("#sidebar_nav", timeout=60_000)
+    page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
+    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
+    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.set_input_files("#tl_dummy_files", [str(a), str(b)])
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("b.tsv", timeout=30_000)
+    page.select_option("#tl_dummy_id_0", label="id")
+    page.select_option("#tl_dummy_id_1", label="id")
+    page.fill("#tl_dummy_lines_0", "10")
+    page.fill("#tl_dummy_seed", "7")
+    _wait_shiny(page)
+    plan = page.locator("#tl_dummy_plan_ui")
+    expect(plan).to_contain_text("it gets 9 lines (no new repeats)", timeout=30_000)   # the refusal of seed 7 (the default seed gives another number) is in the plan before Generate
+    refusal = plan.inner_text().strip()
+    assert "10 lines were asked" in refusal and "What will happen to each column" not in refusal
+    page.click("#tl_dummy_generate")
+    status = page.locator("#tl_dummy_status_ui")
+    expect(status).to_contain_text("no new repeats", timeout=30_000)
+    assert status.inner_text().strip() == refusal
