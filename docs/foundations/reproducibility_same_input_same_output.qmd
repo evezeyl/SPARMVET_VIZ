@@ -32,7 +32,7 @@ Real example (2026-11-05, data analysis recipe `1_test_data_ST22_dummy`): two bu
 
 ### 2. Random scatter (jitter)
 
-Jitter moves points by a small random amount so they do not overlap. Without a seed the amount is different on **every render**: the same data gives a different picture each time. It reaches a plot in five ways: `position: jitter` or `position: jitterdodge` on a geometry, `geom_jitter`, and the layers `position_jitter` and `position_jitterdodge`.
+Jitter moves points by a small random amount so they do not overlap. Without a seed the amount is different on **every render**: the same data gives a different picture each time. It reaches a plot in five ways: `position: jitter` or `position: jitterdodge` on a geometry, `modif_geom_jitter`, and the layers `modif_position_jitter` and `modif_position_jitterdodge`.
 
 ## What the engine does
 
@@ -50,8 +50,8 @@ Jitter moves points by a small random amount so they do not overlap. Without a s
 
 ```yaml
 layers:
-  - name: geom_point
-  - name: position_jitter
+  - name: plotnine_geom_point
+  - name: modif_position_jitter
     params:
       random_state: 123      # another number gives another arrangement
 ```

@@ -281,7 +281,7 @@ input_fields: !include '1_test_data_ST22_dummy/input_fields/MLST_input_fields.ya
 
 #### Auto-unnesting of wrapper keys
 
-`ConfigManager` strips a redundant top-level wrapper key only for `input_fields` and `source` (a file whose only key is `output_fields`, `wrangling`, `steps` or `spec` is NOT unwrapped; the strict loader and the data analysis recipe check refuse any wrapper key, F01). **Flat fragments (no wrapper) are the rule** (ADR-041): a tier 1 file holds `steps` (and an optional `data_engine`), a named place file holds the whole place, a plot file holds the whole plot entry.
+`ConfigManager` strips a redundant top-level wrapper key only for `input_fields` and `source` (a file whose only key is `output_fields`, `wrangling`, `steps` or `spec` is NOT unwrapped; the strict loader and the data analysis recipe check refuse any wrapper key, T13). **Flat fragments (no wrapper) are the rule** (ADR-041): a tier 1 file holds `steps` (and an optional `data_engine`), a named place file holds the whole place, a plot file holds the whole plot entry.
 
 - ctx_map stores rel_paths as keys: `ctx_map["1_test_data_ST22_dummy/wrangling/amr_data.yaml"] = {...}`
 - `inc_map` maps rel_path → absolute file path

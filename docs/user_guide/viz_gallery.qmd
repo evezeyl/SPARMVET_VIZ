@@ -65,7 +65,7 @@ Every example is classified across **six axes**. These axes power the sidebar fi
 | 📊 | **Family (Purpose)** | The analytical purpose: `Comparison`, `Distribution`, `Correlation`, `Evolution`, `Part-to-Whole`, `Ranking` |
 | 🔢 | **Data Pattern** | The shape of the input data (e.g. `1 Numeric, 1 Categorical`) |
 | 📈 | **Difficulty** | `Simple` / `Intermediate` / `Advanced` |
-| ⚙️ | **Primary Geom** | The main plotnine layer (e.g. `geom_violin`, `geom_bar`, `geom_point`) |
+| ⚙️ | **Primary Geom** | The plotnine name of the first geom or stat layer of the plot (e.g. `geom_violin`, `geom_bar`, `geom_point`); it is read from the layer, not typed |
 | 🎯 | **What it Shows** | The chart's primary message: `distribution`, `trend`, `ranking`, `relationship`, … |
 | 📏 | **Sample Size** | Whether the example needs large n (`large`, `medium+`) or works on any aggregated data (`any`) |
 

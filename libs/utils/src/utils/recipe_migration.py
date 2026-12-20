@@ -6,7 +6,7 @@ What it does to a recipe in format 0 (the unversioned recipes before 2026-11-13)
 - turns every field type into its Polars name (`categorical` was always a String);
 - writes into every schema the settings the hidden sanitiser applied (`null_values` with its 14 texts and `strip: true`),
   so no table changes (spec 7.3);
-- unwraps an `input_fields` fragment that repeats its own key (F01).
+- unwraps an `input_fields` fragment that repeats its own key (T13).
 - converts every step of every `tier1`, `tier2` and `tier3` list to the steps of format 1 (`utils.step_migration`: new
   action names, every silent default written into the step); a step that needs a decision stays as it is and is reported.
 Run B (`final_contract`, `keep_columns`, `drop_columns`) is separate.
@@ -118,7 +118,7 @@ def _field_edits(text: str, fields: yaml.Node, report: List[str], where: str) ->
 
 
 def _unwrap(text: str, report: List[str]) -> str:
-    """Remove a line `input_fields:` that wraps the whole fragment and dedent what it held (F01)."""
+    """Remove a line `input_fields:` that wraps the whole fragment and dedent what it held (T13)."""
     root = yaml.compose(text, Loader=yaml.SafeLoader)
     if not (isinstance(root, yaml.MappingNode) and len(root.value) == 1):
         return text
@@ -134,7 +134,7 @@ def _unwrap(text: str, report: List[str]) -> str:
     lines = []
     for line in block.split("\n"):
         lines.append(line[indent:] if line[:indent].strip() == "" and len(line) >= indent and line.strip() else line)
-    report.append("input_fields: removed the wrapper line and dedented the fragment (F01)")
+    report.append("input_fields: removed the wrapper line and dedented the fragment (T13)")
     return kept + "\n".join(lines)
 
 

@@ -27,7 +27,7 @@ As of **April 2026**, the system has achieved **100% Test Integrity**:
 - **Viz Factory**: 172/172 components validated via the 1:1:1 evidence loop (TSV/YAML/PNG).
 - **Clean-Room Verification**: All system outputs are reproducible using library-native CLI runners.
 
-### Filter Message Flow
+### Filter and audit flow
 
 ::: {.lightbox}
 ```{mermaid}

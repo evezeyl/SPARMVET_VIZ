@@ -12,7 +12,7 @@ The central engine for data wrangling and Phase 4 relational assembly. It enforc
 ## Key Components
 
 - `DataWrangler (data_wrangler.py)`: Core engine that executes atomic cleaning actions against single datasets using declarative YAML pipelines.
-- `DataAssembler (data_assembler.py)`: Relational join orchestrator. Implements **Strict Assembly Enforcement**: requires all ingredients explicitly defined in a step list, otherwise triggers a controlled crash to protect data integrity.
+- `DataAssembler (data_assembler.py)`: Relational join orchestrator. Implements **Strict Assembly Enforcement**: requires every table a join step names (`right_ingredient`) to be in the `from:` of the join, otherwise triggers a controlled crash to protect data integrity.
 - `ActionRegistry (registry.py)`: Central dictionary mapping YAML action keys to Python function logic.
 - `test_action_recipe_pairs.py` - [Test]: every registered action has its 1:1:1 pair (recipe and data file in `tests/data/`); the pair runs through ingestion and the wrangler and equals the direct Polars call.
 - `tests/debug_wrangler.py` - [Dev Tool]: CLI runner that wrangles one format 1 recipe and writes the result as a TSV (`@verify` evidence). Entry: `main()`.
@@ -35,23 +35,26 @@ tier1: # THE TRUNK: Tidy, Clean, Wide Data (Shared foundation)
     - action: polars_str_strip_chars
       columns: [gene_slug]
 
-tier2: # THE BRANCH: Plot-Ready, Long Data (Optional; runs on any schema, plotted or not)
-  steps:
-    - action: polars_unpivot
-      index: [sample_id, country]
-      'on': [n50, total_length]
-      variable_name: metric
+tier2: # THE BRANCH: named places, Plot-Ready, Long Data (Optional; runs on any table, plotted or not)
+  long_metrics:                # the id of the place
+    ui_label: "Metrics in long form"
+    from: my_table             # the table the place sits in
+    steps:
+      - action: polars_unpivot
+        index: [sample_id, country]
+        'on': [n50, total_length]
+        variable_name: metric
 ```
 
 **The engine.** The library is the data engine `python-polars`. Every registered action carries the field `engine` (set by the decorator, default `python-polars`; an engine the app has no library for is refused at registration), and `engine_python_polars.py` names the engine and exposes `ENTRY` (`DataEngineEntry`: the wrangler and the assembler). `app/shared/engines.py` joins the entry files; the orchestrator chooses the entry by the tier's `data_engine`, else the data analysis recipe's. `DataWrangler.tier_steps(body, "tier1")` reads the written shape of a tier and refuses an older one (`wrangling`, a list) with a message.
 
-Joins are written in the `joins` block, where `tier1` (and `tier2`) are written the same way:
+Joins are written in the `joins` block, where `from:` lists the table ids (the first is the base) and `tier1` is written the same way as in a table:
 
 ```yaml
 joins:
   Combined:
     ui_label: Combined table
-    ingredients: [{dataset_id: Anchor}, {dataset_id: metadata}]
+    from: [Anchor, metadata]
     tier1:
       steps:
         - action: polars_join
@@ -71,7 +74,7 @@ joins:
 
 ### Identity Logic (ADR-014)
 
-- **Automatic Fallback**: If the `tier2` block is omitted or left empty, the system automatically uses the Tier 1 output for visualization.
+- **Automatic Fallback**: If a table has no named place, a plot that names the table in `from:` reads its Tier 1 output.
 - **Recommendation**: Only utilize Tier 2 when the plot requires data transformations (e.g., pivoting to long format or aggregation) that differ from the tidy Tier 1 table.
 
 ## Short-Circuit & Freshness Guard (ADR-024 Refinement)

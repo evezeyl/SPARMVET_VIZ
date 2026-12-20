@@ -25,7 +25,7 @@ Every data analysis recipe follows the same three-step structure:
 ```
 Step 1: data_schema  →  describe each input file
 Step 2: joins  →  combine them into a joined table
-Step 3: analysis_groups  →  define plots from the joined table
+Step 3: analysis_groups  →  define plots; each plot says in `from:` which table it reads
 ```
 
 ---
@@ -69,7 +69,7 @@ data_schemas:
       sample_id:
         type: String
         ui_label: "Sample ID"
-      year:
+      Year:
         type: Int64
         ui_label: "Year collected"
       predicted_phenotype:
@@ -83,7 +83,7 @@ data_schemas:
 
 | Field | Required | Purpose |
 |---|---|---|
-| `label` | Yes | Short name shown in the app |
+| `ui_label` | Yes | Short name shown in the app |
 | `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file (W5): the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
 | `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
 | `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
@@ -202,9 +202,8 @@ The `joins` block combines your data schemas into a single table. This is where 
 ```yaml
 joins:
   AMR_Profile_Joint:
-    ingredients:
-      - dataset_id: Summary
-      - dataset_id: Metadata
+    ui_label: "Resistance profile"
+    from: [Summary, Metadata]     # the table ids; the first is the base
     tier1:
       steps:
         - action: polars_join
@@ -216,7 +215,7 @@ joins:
           exprs: [sample_id, Year, Country]
 ```
 
-The steps of a join are written in its `tier1` (and `tier2`), the same way as in a table. The last step is a `polars_select` (or `polars_drop`) that publishes the columns of the joined table, in the order of its list. `how` and `maintain_order` are required: the order of the rows is part of your data analysis recipe.
+`from:` lists the tables of the join; the first is the base. The steps of a join are written in its `tier1`, the same way as in a table. Steps that only some plots need are written in a named place (see "Named places" below). The last step is a `polars_select` (or `polars_drop`) that publishes the columns of the joined table, in the order of its list. `how` and `maintain_order` are required: the order of the rows is part of your data analysis recipe.
 
 ::: {.callout-warning}
 **`'on'` must be quoted.** In YAML, `on` without quotes is read as `True` (a boolean). Always write it as `'on': [sample_id]` with single quotes; `on` takes a list.
@@ -249,7 +248,7 @@ A column that both tables carry, other than the key, stops the data analysis rec
 
 ### Derived columns after joining
 
-Add computed columns after the join (columns from the right ingredient are available after the join step):
+Add computed columns after the join (columns of the right table are available after the join step):
 
 ```yaml
         - action: polars_join
@@ -272,9 +271,48 @@ A join is a step like the others. Choose the table on the map, click **Branch fr
 
 ---
 
+## Named places — steps that only some plots need
+
+A table can hold more steps after `tier1`, in **named places**. A named place has an id, a `ui_label`, a `from:` and its own `steps` (at least one). A place without steps is refused (F08). Tier 2 places read the `tier1` of the table they sit in, so their `from:` is the table id. Tier 3 places read a named place of tier 2 of the same table. A table with no named tier 2 cannot have a tier 3 (refused, F05); write the steps as a tier 2 place. A plot (or another place) reads a named place by its id.
+
+```yaml
+joins:
+  AMR_Profile_Joint:
+    from: [Summary, Metadata]
+    ui_label: "Resistance profile"
+    tier1: !include AMR_Profile_Joint_tier1.yaml
+    tier2:
+      one_row_per_sample:
+        ui_label: "One row per sample"
+        from: AMR_Profile_Joint
+        steps:
+          - action: polars_unique
+            subset: [sample_id]
+            keep: first
+            maintain_order: true
+    tier3:
+      samples_per_year:
+        ui_label: "Samples per year"
+        from: one_row_per_sample
+        steps:
+          - action: polars_group_by
+            by: [Year]
+            maintain_order: true
+            named_aggs:
+              n_samples: pl.len()
+```
+
+A plot then writes `from: samples_per_year`. A plot never holds steps.
+
+Rule of thumb: when all plots descend from the same node and nothing else depends on it, write the steps once, in the table of that common level. When plots share a step and each also needs steps of its own, each plot gets its own named place; the shared steps are written again in each. A step that changes a place changes every plot that reads it.
+
+A real recipe with named places is `testing/recipes/cgmlst_hamming.yaml`.
+
+---
+
 ## Step 3 — Define plots
 
-Plots live inside `analysis_groups`. Each plot references the joined table produced in Step 2.
+Plots live inside `analysis_groups`. Each plot says in `from:` which table or named place it reads. A plot holds no steps: the steps are written in the table or in a named place.
 
 ### Minimal example
 
@@ -285,14 +323,14 @@ analysis_groups:
     plots:
       resistance_by_year:
         ui_label: "Resistance by Year"
-        target_dataset: AMR_Profile_Joint
+        from: AMR_Profile_Joint
         mapping:
           x: Year
-          fill: Multiresistant
+          fill: Country
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {}
-        theme: theme_light
+        theme: modif_theme_light
 ```
 
 The content of the plot is written in the plot entry itself: there is no `spec:` key. `ui_label` is the name of the plot: the tab in HOME and the heading in the export report show the same text. A plot that is long can be put in its own file, which then holds the whole entry, and is included as `resistance_by_year: !include my_recipe/plots/resistance_by_year.yaml`.
@@ -301,34 +339,34 @@ The content of the plot is written in the plot entry itself: there is no `spec:`
 
 | Field | Purpose |
 |---|---|
-| `target_dataset` | Must match a `joins` key exactly |
+| `from` | The place the plot reads: a table id, a `joins` key, or a named place of a table |
 | `mapping.x` | Column for the X axis |
-| `mapping.y` | Column for the Y axis (required for `geom_col`, optional for `geom_bar`) |
+| `mapping.y` | Column for the Y axis (required for `plotnine_geom_col`, optional for `plotnine_geom_bar`) |
 | `mapping.fill` | Column for bar/area fill color |
 | `mapping.facet_by` | Column to split into faceted panels |
-| `layers[0].name` | Primary plot type — e.g. `geom_bar`, `geom_boxplot`, `geom_point` |
-| `theme` | Visual theme — e.g. `theme_light`, `theme_bw`, `theme_minimal`. With no theme written the plot is drawn with plotnine's own default (`theme_gray`) |
+| `layers[0].name` | Primary plot type — e.g. `plotnine_geom_bar`, `plotnine_geom_boxplot`, `plotnine_geom_point` |
+| `theme` | Visual theme — e.g. `modif_theme_light`, `modif_theme_bw`, `modif_theme_minimal`. With no theme written the plot is drawn with plotnine's own default (`theme_gray`) |
 
 ### Common plot types
 
 | `name` in layers | Use when |
 |---|---|
-| `geom_bar` | Count rows per category (no `y` needed) |
-| `geom_col` | Bar height from a column (requires `y`) |
-| `geom_boxplot` | Distribution of a numeric column by group |
-| `geom_violin` | Like boxplot, shows density shape |
-| `geom_point` | Scatter plot of two numeric columns |
-| `geom_tile` | Heatmap (requires `x`, `y`, and `fill`) |
+| `plotnine_geom_bar` | Count rows per category (no `y` needed) |
+| `plotnine_geom_col` | Bar height from a column (requires `y`) |
+| `plotnine_geom_boxplot` | Distribution of a numeric column by group |
+| `plotnine_geom_violin` | Like boxplot, shows density shape |
+| `plotnine_geom_point` | Scatter plot of two numeric columns |
+| `plotnine_geom_tile` | Heatmap (requires `x`, `y`, and `fill`) |
 
 ### Adding labels
 
-The text of the figure (its title, the axis names, the legend names) is written only in a `labs` layer; there is no `title:` key in the plot.
+The text of the figure (its title, the axis names, the legend names) is written only in a `plotnine_labs` layer; there is no `title:` key in the plot.
 
 ```yaml
 layers:
-  - name: geom_bar
+  - name: plotnine_geom_bar
     params: {}
-  - name: labs
+  - name: plotnine_labs
     params:
       title: "Resistance profile by year"
       x: "Year"
@@ -396,7 +434,7 @@ Suppose you have a working recipe and want to add a bar chart of resistance coun
 1. In BLUEPRINT, import the recipe (**Import recipe**); it opens as a new session.
 2. On the map, choose the joined table, then **Branch from here** and **New plot**.
 3. Give the plot an id that is unique in this recipe (for example `resistance_by_country`) and a name.
-4. In the form, set `target_dataset` to your joined table, `mapping.x` to `Country`, `mapping.fill` to `Multiresistant`, and add the layer `geom_bar`.
+4. In the form, set `from` to your joined table, `mapping.x` to `Country`, `mapping.fill` to `Multiresistant`, and add the layer `plotnine_geom_bar`.
 5. Open the **Plot** tab to see the figure, and read the check line.
 6. Click **Export for HOME**, move the folder into HOME's recipe folder, and choose the recipe in HOME: your new tab appears.
 
@@ -416,12 +454,13 @@ Suppose you have a working recipe and want to add a bar chart of resistance coun
 |---|---|
 | `data_schema` | One source file — describes its columns and cleaning |
 | `input_fields` | The columns you declare for ingestion (must match TSV headers) |
-| `wrangling` | Cleaning and transformation steps (`tier1` shared; `tier2` plot-specific) |
+| `wrangling` | Cleaning and transformation steps (`tier1` of a table; named places in `tier2` and `tier3`) |
 | `labels` | On a join: the display name of columns, shown in the audit dialog and as plot titles |
 | `joins` | A named joined table assembled from multiple data schemas |
-| `steps` | The `tier1` (and `tier2`) lists of join and derivation steps for a joined table; the last step publishes the columns |
+| `steps` | The list of join and derivation steps of `tier1` (or of a named place); in a joined table the last step of `tier1` publishes the columns |
+| `from` | Where a table, a named place or a plot reads its data: a list of table ids for a join, one id for the others |
+| named place | An entry of `tier2` or `tier3` of a table, with its own `from:` and `steps`; plots and other places read it by its id |
 | `analysis_groups` | Named groups of plots shown as tabs in HOME |
-| `target_dataset` | The joined table a plot reads from |
 | `mapping` | Column-to-aesthetic assignments (`x`, `y`, `fill`, `facet_by`) |
 | `layers` | Plot components in grammar-of-graphics order (geom first) |
 | branch | A split of the lineage made at the end of a tier (a new join or plot) |

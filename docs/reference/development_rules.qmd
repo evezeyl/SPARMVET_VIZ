@@ -143,7 +143,7 @@ The join is the Polars join, registered as `polars_join` (`libs/transformer/src/
 
 Assemblies are defined in the `joins` block of the pipeline YAML.
 
-- **Ingredients**: A list of `dataset_id`s that the assembler must fetch from the Ingestor before processing.
+- **`from`**: The list of table ids of the join (the first is the base) that the assembler must fetch from the Ingestor before processing.
 - **Step list**: A sequential list of actions in the `steps` of the join's `tier1`. An example that builds a sample-to-gene map:
     1. `polars_join` metadata to MLST (`how: left`).
     2. `polars_join` Virulence hits (`how: left`).
