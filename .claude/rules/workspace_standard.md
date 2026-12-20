@@ -71,7 +71,7 @@ This file is the **Sole Source of Authority** for agentic behavior in the SPARMV
 
   Symbolic links inside the project structure stay forbidden.
 
-  The project folder is the folder of the app itself and the deployment's `project_root`; the folder the app is started from is not allowed. A caller may name more folders (the recipes folder of a view, a BLUEPRINT draft's own folder, the upload folder of a new recipe); a list or a recipe never does. Sessions, imported bundles and BLUEPRINT sessions read their own copies. (Her yes to these sentences, 2026-12-20, D-1664; follows D-1596, a limit and not a warning. Purpose: not recorded by her in the ledger; marked ?why until she names it, rule of D-1666.)
+  The project folder is the folder of the app itself and the deployment's `project_root`; the folder the app is started from is not allowed. A caller may name more folders (the recipes folder of a view, a BLUEPRINT draft's own folder, the upload folder of a new recipe); a list or a recipe never does. Sessions, imported bundles and BLUEPRINT sessions read their own copies. (D-1596, D-1664)
 - Background Mandate: for any script execution (unless specified otherwise) you MUST use background execution flags to ensure the UI remains responsive.
 - **@sync Guardrail:** If the agent detects a discrepancy between what was discussed in chat and the actual state of files on disk (e.g., a rule says X but the code does Y, or a file referenced in chat no longer exists), the agent MUST stop and surface the discrepancy explicitly before continuing. Do not silently resolve ambiguity by choosing one side. The correct response is: "HALT: @sync required — [description of discrepancy]. Please confirm which is authoritative: the chat intent or the disk state."
 
