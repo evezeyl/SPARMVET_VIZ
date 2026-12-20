@@ -43,7 +43,8 @@ def test_a_rename_changes_the_place_and_its_reader_in_one_edit_and_one_undo_brin
     result = m.rename_place(sel, "c_done")
     assert isinstance(result, Done) and "c_final" in result.what and "c_done" in result.what and "plot p" in result.what
     assert _plot_from(m) == "c_done" and "c_final" not in m.raw()["joins"]["C"]["tier3"]
-    assert m.selection(m.key_after_rename(sel, "c_done")) is not None and m.selection("tier:named_t3:c_final:tier3") is None
+    after = m.selection(m.key_after_rename(sel, "c_done"))
+    assert after is not None and after.kind == "tier" and after.ident == "c_done" and m.selection("tier:named_t3:c_final:tier3") is None
     assert _errors(m) == before_errors                                           # the check line is as right as before
     assert any("recipe guide" in n for n in result.notes)
     assert isinstance(m.undo(), Done)
@@ -85,7 +86,7 @@ def test_a_place_nothing_reads_is_deleted_after_a_plain_question_in_one_undoable
     key = m.key_after_delete(sel)
     before = _texts(m)
     assert isinstance(m.delete_place(sel), Done)
-    assert "tier2" not in m.raw()["data_schemas"]["T"] and m.selection(key) is not None and key == "tier:schema:T:tier1"
+    assert "tier2" not in m.raw()["data_schemas"]["T"] and key == "tier:schema:T:tier1" and m.selection(key).kind == "tier"
     assert isinstance(m.undo(), Done) and _texts(m) == before
 
 
@@ -102,7 +103,7 @@ def test_a_place_that_is_read_is_never_deleted_without_the_answer(tmp_path):
     key = m.key_after_delete(sel)
     assert key == "tier:named_t2:c_clean:tier2"
     assert isinstance(m.delete_place(sel, rewire=True), Done)
-    assert _plot_from(m) == "c_clean" and "tier3" not in m.raw()["joins"]["C"] and m.selection(key) is not None
+    assert _plot_from(m) == "c_clean" and "tier3" not in m.raw()["joins"]["C"] and m.selection(key).ident == "c_clean"
     assert _errors(m) == _errors(_model(tmp_path / "again"))
     assert isinstance(m.undo(), Done) and _texts(m) == before
 
