@@ -148,6 +148,10 @@ def _wrong(value: Any, dtype: Any, fix: str) -> FilterValueError:
     return FilterValueError(f"The value {shown} is {_given(value)}, but this column holds {type_words(dtype)} ({dtype})", fix)
 
 
+# A Decimal column also takes a number written as text: a YAML number loses the digits after about 16, a text keeps every one.
+_DECIMAL_FIX = "write the value as a number, for example 90; to keep every digit of a long one, write it as text in quotes, for example \"0.100000000000000001\""
+
+
 def _number_fix(kind: str) -> str:
     return "write the value as a number without quotes, for example 90" if kind in ("int", "float") else "write a value of that type"
 
@@ -177,7 +181,7 @@ def _decimal_of(value: Any, dtype: Any) -> Decimal:
     of every number column.
     """
     if isinstance(value, bool) or value is None or isinstance(value, (list, tuple, dict)):
-        raise _wrong(value, dtype, _number_fix("float"))
+        raise _wrong(value, dtype, _DECIMAL_FIX)
     if isinstance(value, Decimal):
         number = value
     elif isinstance(value, int):
@@ -187,9 +191,9 @@ def _decimal_of(value: Any, dtype: Any) -> Decimal:
     elif isinstance(value, str) and _DECIMAL_NUMBER.match(value.strip()):
         number = Decimal(value.strip())
     else:
-        raise _wrong(value, dtype, _number_fix("float"))
+        raise _wrong(value, dtype, _DECIMAL_FIX)
     if not number.is_finite():
-        raise _wrong(value, dtype, _number_fix("float"))
+        raise _wrong(value, dtype, _DECIMAL_FIX)
     if number != 0 and abs(number.adjusted()) > _DECIMAL_POWER_LIMIT:
         raise FilterValueError(f"The value {str(value)[:40]!r} is written with a power of ten beyond {_DECIMAL_POWER_LIMIT}, but this column holds "
                                f"{type_words(dtype)} ({dtype})", "write a number this column can hold")
@@ -348,6 +352,8 @@ def check_filter_value(value: Any, dtype: Any) -> None:
         _decimal_of(value, dtype)
         is_number = True
     if kind in ("int", "float") and not is_number:
+        if is_decimal(dtype):
+            raise _wrong(value, dtype, _DECIMAL_FIX)
         raise _wrong(value, dtype, _number_fix(kind))
     if kind in ("text", "category") and not isinstance(value, str):
         raise _wrong(value, dtype, "write the value as text, in quotes")
