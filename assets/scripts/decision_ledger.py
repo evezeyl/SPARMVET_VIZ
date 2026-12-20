@@ -19,7 +19,7 @@ Examples:
   ./.venv/bin/python assets/scripts/decision_ledger.py list
   ./.venv/bin/python assets/scripts/decision_ledger.py list --status PROVISIONAL
   ./.venv/bin/python assets/scripts/decision_ledger.py check D-0001 D-0108
-  ./.venv/bin/python assets/scripts/decision_ledger.py check --decided D-0001 D-0108   (the hook's rule: only lines she decided)
+  ./.venv/bin/python assets/scripts/decision_ledger.py check --decided D-0002 D-0108   (the hook's rule: only lines she decided)
   ./.venv/bin/python assets/scripts/decision_ledger.py --ledger /path/to/other_ledger.md check D-0001
   ./.venv/bin/python assets/scripts/decision_ledger.py add --area "HOME" --decision "..." --source "channel block M1" --taken-by EVE --evidence "her words" --dry-run
 
