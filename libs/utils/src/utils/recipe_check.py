@@ -43,6 +43,7 @@ import yaml
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of
+from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -1665,6 +1666,7 @@ class _Check:
         components = (self.catalogs or {}).get("components")
         arguments = (self.catalogs or {}).get("component_arguments", {})
         kinds = (self.catalogs or {}).get("component_kinds", {})
+        list_only = (self.catalogs or {}).get("component_list_only", {})
         has_geom = False
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
@@ -1715,6 +1717,10 @@ class _Check:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
+                        continue
+                    text = text_for_list(name, key, params[key], list_only.get(name, ()))      # a text where plotnine takes a list (same rule as the plot factory)
+                    if text:
+                        self.add("PS04", f"{where}.params.{key}", *text)
         if needs_geom and not has_geom:
             self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
 

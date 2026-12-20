@@ -2,7 +2,7 @@
 Which arguments a plot component accepts: its schema's parameters plus what the wrapped plotnine function accepts.
 
 # @deps
-# provides: function:allowed_arguments, function:unknown_arguments, function:argument_catalog
+# provides: function:allowed_arguments, function:unknown_arguments, function:argument_catalog, function:list_only_arguments, function:list_only_catalog
 # consumes: libs/viz_factory/src/viz_factory/registry.py (COMPONENT_SCHEMAS), libs/viz_factory/src/viz_factory/parameters.py (accepted_names), plotnine
 # consumed_by: app/modules/data_analysis_recipe_validator.py (the recipe checker's catalogs), libs/viz_factory/tests/test_component_arguments.py
 # doc: .claude/design/recipe_format_spec.md (section 8, RG5; check PS04), libs/viz_factory/README.md (allow_extra_params)
@@ -25,10 +25,11 @@ What a component accepts, by what it wraps (`wraps` of its schema):
 The result is plain data (`argument_catalog`), so the recipe checker in `libs/utils` can receive it without
 importing this library (spec section 14).
 """
+import functools
 import importlib
 from typing import Iterable, Optional
 
-from viz_factory.parameters import accepted_names, is_geom, is_layer
+from viz_factory.parameters import accepted_names, is_geom, is_layer, list_only_parameters
 from viz_factory.registry import COMPONENT_SCHEMAS
 
 
@@ -74,3 +75,18 @@ def argument_catalog() -> dict:
         allowed = allowed_arguments(name)
         catalog[name] = None if allowed is None else sorted(allowed)
     return catalog
+
+
+@functools.lru_cache(maxsize=None)
+def list_only_arguments(name: str) -> frozenset:
+    """The arguments of a component that take a list and no text (read from plotnine's annotation, `parameters.list_only_parameters`): a text written there
+    is refused by the recipe check and by the plot factory (`utils.list_params`). Empty for a component that wraps nothing. KeyError if unknown."""
+    schema = COMPONENT_SCHEMAS[name]
+    if _wrapped_object(name) is None:
+        return frozenset()
+    return list_only_parameters(name, schema)
+
+
+def list_only_catalog() -> dict:
+    """{component: sorted argument names that take a list and no text} for the components that have any: plain data for the recipe checker."""
+    return {name: sorted(found) for name in sorted(COMPONENT_SCHEMAS) if (found := list_only_arguments(name))}
