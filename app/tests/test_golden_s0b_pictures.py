@@ -70,8 +70,8 @@ def test_the_baseline_covers_the_plots_and_the_components(expected):
     assert len(drawn) == 40            # the three others are the failures recorded in from_s0_golden.json (bad_select, broken_header, simple_recipe)
     assert all((p["width"], p["height"]) == (960, 600) for p in drawn)
     assert not [p for p in drawn if p.get("deterministic") is False]
-    assert len(expected["components"]) == 260
-    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 258       # step_guide_label has its known defect, plotnine_scale_size_datetime is a twin that is not drawn; geom_smooth (loess) is drawn since scikit-misc is a dependency
+    assert len(expected["components"]) == 263          # 260 plus the exact plotnine_geom_jitter, plotnine_geom_sina and plotnine_stat_sina (commit c7a46ba56), added to the record on 2026-12-20
+    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 261       # step_guide_label has its known defect, plotnine_scale_size_datetime is a twin that is not drawn; geom_smooth (loess) is drawn since scikit-misc is a dependency
     assert "rgba_sha256" in expected["components"]["plotnine_geom_smooth"], "plotnine_geom_smooth is judged: its default (loess) is drawn"
     assert "scikit-misc" in expected["versions"]
     assert not [c for c in expected["components"].values() if c.get("deterministic") is False]
