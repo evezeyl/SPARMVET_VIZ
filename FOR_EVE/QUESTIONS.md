@@ -841,7 +841,19 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 - 284.6.5 Does the readme go into the export: Your answer (Eve, 2026-12-20): a. Yes, in the export, with the audit steps, so that a reader of the figure can follow it.
 **284.7 Dropping a column when a formula reads it (D-0356, D-0444, D-0927; branch of the migration):** Your answer (Eve, 2026-12-20, changed): b. Names only, as decided (D-0444): the lineage reads names, not formulas; a drop is accepted with the warning that the app cannot read formulas, and the user sees a failure or a change at Try. Her reason: the user is warned and the check is the user's responsibility; a step can always be reverted, so it is not a problem. (Her first answer a is withdrawn.) The change of the migration branch (reading the names inside formulas to judge a drop) is taken back; the warning text must say clearly that a result can change.
 **284.8 The sketch of the new TEST_LAB screen (`.claude/design/spaces/TEST_LAB.md` section 4.1; `data_matching.md` section 3.2):** Your answer (Eve, 2026-12-20): a. Build it like this, and she reviews the FIRST working screen before more is built. She wants to look at the UI before proposing changes; she assumes it resembles the earlier one and follows her requirements. I checked that the sketch uses the three-panel frame of HOME and BLUEPRINT and cites her decisions; I did not compare it with the old TEST_LAB.
-**284.9 Twelve questions about old decisions (tmpAI/reports/decisions_in_force_part_read.md):** Your answer: ______
+**284.9 Twelve questions about old decisions (tmpAI/reports/decisions_in_force_part_read.md, section "Questions for Eve"; the figures are the coordinator's, not checked by me):**
+- 284.9.1 A resistance gene with no phenotype stated (D-0172, D-0792): Your answer (Eve, 2026-12-20): a. Yes, still left out; the sentence goes into the decision that stays.
+- 284.9.2 BLUEPRINT used to make recipes: is the old limit gone (D-0848, D-1166): Your answer: ______
+- 284.9.3 Uploading a recipe under a name that already exists (D-0390, D-1548, D-1552): Your answer: ______
+- 284.9.4 Writing to a file name that already exists (D-0437, D-0438): Your answer: ______
+- 284.9.5 Undo in the audit (D-0314, D-0782): Your answer: ______
+- 284.9.6 Deleting old sessions (D-0722, D-1034): Your answer: ______
+- 284.9.7 The name of the session in the export (D-0333): Your answer: ______
+- 284.9.8 Numbers of samples in the right panel of HOME (D-0097, D-1277): Your answer: ______
+- 284.9.9 Keeping track when old decisions leave the list (D-1573): Your answer: ______
+- 284.9.10 A decision that holds only in part (about 120 lines): Your answer: ______
+- 284.9.11 Two kinds of text in the removal (D-1573): Your answer: ______
+- 284.9.12 The older architecture documents about Exploration and Audit (ADR-085, 086, 098, 099, 105; 040, 076, 082, 097): Your answer: ______
 
 ### 285. Idea for the refactoring: simplify the defensive steps for the user (Eve, 2026-12-20; an idea, not a question)
 
