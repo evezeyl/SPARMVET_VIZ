@@ -662,10 +662,12 @@ class DataOrchestrator:
         if broken:
             ds, error = broken[0]
             others = f" (and {len(broken) - 1} more: {', '.join(d for d, _ in broken[1:])})" if len(broken) > 1 else ""
-            raise IngestionError(
+            refusal = IngestionError(
                 f"Dataset '{ds}' could not be loaded{'' if ds == collection_id else f' for {collection_id!r}'}{others}: {error}",
                 tip=getattr(error, "tip", None) or "Check the file and the input_fields of this dataset in the data analysis recipe.",
             )
+            refusal.failed_sources = broken      # every source that failed, each with its own error: the opening tells each once (opening_build.run_opening)
+            raise refusal
         built_key = built_from.tier1_key_of(collection_id)      # after the reads: a table with no file has no key, and the read above named why
 
         # Path A: bare data_schema / additional_dataset / metadata_schema

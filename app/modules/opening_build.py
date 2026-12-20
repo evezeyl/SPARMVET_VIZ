@@ -293,6 +293,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     failed_tables: set = set()
     failed_places: set = set()   # named T2, named T3 and steps for one plot that failed: what reads them is skipped
     failed_plots: set = set()
+    told_sources: set = set()  # the sources whose failure was told, each once, with its own reason
     failed_items: dict = {}    # id -> the item, of every table and place that failed
     skipped: dict = {}         # id (or "plot:<id>") -> (the item, the id it waited for): what was not built because something it reads failed
     anchors_dir = Path(anchors_dir)
@@ -311,7 +312,9 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     for item in items:
         stage = "build"
         try:
-            if item.kind == TIER1 and any(n in failed_tables for n in _tables_read(raw, item.ident)):
+            if item.kind == TIER1 and item.ident in told_sources:
+                pass                                   # a source that failed and was told by a table that read it: its reason is told once
+            elif item.kind == TIER1 and any(n in failed_tables for n in _tables_read(raw, item.ident)):
                 # a table that reads a failed table is not built again: the same cause would be told a second time (the reason is the one already told)
                 waited = next(n for n in _tables_read(raw, item.ident) if n in failed_tables)
                 failed_tables.add(item.ident)
@@ -349,8 +352,28 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             if kind != RECIPE:
                 result.stopped = stopped_text(recipe_id, error, anchors_dir, kind)
                 break
+            sources = getattr(error, "failed_sources", None) if item.kind == TIER1 else None
             if item.kind == PLOT:
                 result.problems.append(_plot_problem(item.ident, error))
+            elif sources:
+                # a table that could not read its sources: each source that failed is told ONCE with its own reason; the table itself only fails because of them (told under "Not checked")
+                def caused_by(source, source_error):
+                    cause = getattr(source_error, "cause_table", None)        # a table whose ids could not be made equal because ANOTHER table could not be read
+                    return cause if cause and cause != source else None
+                own_first = [s for s in sources if caused_by(*s) is None] + [s for s in sources if caused_by(*s) is not None]
+                for source, source_error in own_first:
+                    if source in told_sources:
+                        continue
+                    cause = caused_by(source, source_error)
+                    failed_tables.add(source)
+                    failed_items[source] = item if source == item.ident else BuildItem(TIER1, source, "")
+                    if cause is not None and cause in told_sources:
+                        skipped[source] = (failed_items[source], cause)         # fails only because of the table that was told: "Not checked"
+                        continue
+                    told_sources.add(source)
+                    result.problems.append(f"Dataset '{source}' could not be loaded: {_plain(source_error)}")
+                if item.ident not in told_sources:
+                    skipped[item.ident] = (item, sources[0][0])
             else:
                 result.problems.append(_table_problem(raw, item, error))
                 failed_items[item.ident] = item

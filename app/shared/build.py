@@ -183,9 +183,11 @@ def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, me
             else:
                 read.append(_ids_of(recipe, p, schemas[p.table], locate(p.table, schemas[p.table]), memo))
         except Exception as exc:
-            raise IngestionError(
+            refusal = IngestionError(
                 f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
-                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.") from exc
+                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.")
+            refusal.cause_table = p.table      # the table that could not be read: a table that only fails because of it is told under it (opening_build.run_opening)
+            raise refusal from exc
     return read
 
 
