@@ -144,6 +144,8 @@ def test_nothing_sticks_out_of_the_real_panels_at_1100(page: Page, shiny_app: Sh
     wait_shiny(page)
     set_mode(page, "audit")
     _wait_right(page, True)
+    from app.tests.browser_view import add_to_pipeline, show_the_plots_table, try_staged
+    show_the_plots_table(page)                     # a figure is never a place for a step (D-1456)
     _choose_column_firmly(page, "year")
     _choose_fb_op(page, "gt")
     wait_shiny(page)
@@ -152,7 +154,6 @@ def test_nothing_sticks_out_of_the_real_panels_at_1100(page: Page, shiny_app: Sh
     page.locator("#filter_add_row").click()
     wait_shiny(page)
     assert page.evaluate(OVERFLOW, "#nav_sidebar") == []
-    from app.tests.browser_view import add_to_pipeline, try_staged
     try_staged(page)
     assert page.evaluate(OVERFLOW, "#nav_sidebar") == [], "the panel of the trial does not overflow the left panel"
     add_to_pipeline(page, "the widths: a step card in the right panel", expected_places=1)
