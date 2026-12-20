@@ -445,6 +445,17 @@ def define_server(input, output, session, *,
         except Exception:
             return None
 
+    def _exploration_view() -> str:
+        """The data choice of Exploration (`tables_list.exploration_view`): the user's choice, or T1 when a table is picked and does not offer it."""
+        picked = _picked_table()
+        offered = None
+        if picked is not None:
+            try:
+                offered = [c.value for c in place_path.table_choices(_open_graph(), active_cfg().raw_config, picked)]
+            except Exception:
+                offered = [place_path.SRC, place_path.T1]
+        return tables_list.exploration_view(data_view.get(), offered)
+
     def _resolve_view_spec(p_id: str | None) -> dict | None:
         """The "spec" the data preview reads: the open plot's, or with a table picked a bare `{"from": table}` (the readers of the tables need only that key). Plots never use it
         (a plot is drawn from its own spec, D-0327)."""
@@ -562,7 +573,7 @@ def define_server(input, output, session, *,
             except Exception:
                 lf = None
             return view_identity(shown, recipe_id, _shown_columns(lf))
-        view = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        view = _exploration_view()
         p_id = _open_plot_id()
         spec = _resolve_view_spec(p_id) if view != "SRC" else None
         # D-0505, D-0506, D-1466: the key holds the place the data choice shows, not the plot: two plots that read one place share it
@@ -837,7 +848,7 @@ def define_server(input, output, session, *,
             if shown is not None and shown.tier == "Source":
                 return "SRC"
             return ("T3" if shown.tier == "PS" else shown.tier) if shown is not None and shown.tier in ("T1", "T2", "T3", "PS") else "T3"
-        return tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        return _exploration_view()
 
     # a handle with the one method the filter handlers call on the data choice
     _view_for_handlers = SimpleNamespace(get=_effective_view)
@@ -919,7 +930,7 @@ def define_server(input, output, session, *,
             if lf is None:
                 raise RuntimeError(facts.why_original)
             return lf
-        chosen = tier or tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+        chosen = tier or _exploration_view()
         if chosen == "SRC":
             return _read_source_lf(spec)
         table = _spec_table(spec)
@@ -2064,7 +2075,7 @@ def define_server(input, output, session, *,
         except Exception:
             pass
         with reactive.isolate():
-            _cur_data_view = tables_list.exploration_view(data_view.get(), picked is not None)
+            _cur_data_view = _exploration_view()
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
             selected=_cur_data_view if _cur_data_view in data_choices else (start if start in data_choices else None), inline=True)
@@ -2630,7 +2641,7 @@ def define_server(input, output, session, *,
             # no quotation mark in the key: it travels in an HTML attribute (the chooser emits it with itself)
             return "|".join((recipe_part, "audit", repr(_current_view_key()).replace("'", ""), audited.replace("'", "")))
         picked = _picked_table()
-        view = tables_list.exploration_view(data_view.get(), picked is not None)
+        view = _exploration_view()
         try:
             table = _effective_source_table(p_id) if view == "SRC" else (picked or "")
         except Exception:
@@ -2683,7 +2694,7 @@ def define_server(input, output, session, *,
             except Exception:
                 audit_state = None
         else:
-            view_value = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
+            view_value = _exploration_view()
             view = "SRC" if view_value == "SRC" else ("T3" if view_value[:3] == "PS:" else view_value[:2]) if view_value[:3] in ("T2:", "T3:", "PS:") else view_value
             node = _place_of_choice(spec, view_value)
             equals, place_text = _badge_words(view_value, node)

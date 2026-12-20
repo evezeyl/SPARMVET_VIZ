@@ -23,7 +23,7 @@ none can be written yet, so the table shown is the table itself (`exploration_vi
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any, Iterable, Optional, Sequence, Tuple
 
 from utils import display_names
 from utils.recipe_graph import RecipeGraph
@@ -101,7 +101,8 @@ def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
     return out
 
 
-def exploration_view(view: str, picked: bool) -> str:
-    """The data choice the readers use in Exploration: the user's choice, except that T3 reads as T1 while a table is picked (a table has no Result data of its own: T3 is the place a plot
-    reads, D-1425, and no plot is open)."""
-    return "T1" if picked and view == "T3" else view
+def exploration_view(view: str, offered: Optional[Iterable[str]]) -> str:
+    """The data choice the readers use in Exploration: the user's choice, except that while a table is picked (`offered` is the values `place_path.table_choices` gives for it; None when no
+    table is picked) every choice the picked table does not offer reads as T1 of that table: T3 (a table has no Result data of its own: it is the place a plot reads, D-1425, and no plot
+    is open) and a named place another table or plot had (`T2:x`, `T3:x`). THE one rule: the strip shows the T1 radio then, and the choice is not lost for the table it was made on."""
+    return "T1" if offered is not None and view not in set(offered) else view
