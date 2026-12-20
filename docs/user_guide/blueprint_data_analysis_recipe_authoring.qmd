@@ -279,6 +279,7 @@ A table can hold more steps after `tier1`, in **named places**. A named place ha
 joins:
   AMR_Profile_Joint:
     from: [Summary, Metadata]
+    ui_label: "Resistance profile"
     tier1: !include AMR_Profile_Joint_tier1.yaml
     tier2:
       one_row_per_sample:
@@ -288,6 +289,7 @@ joins:
           - action: polars_unique
             subset: [sample_id]
             keep: first
+            maintain_order: true
     tier3:
       samples_per_year:
         ui_label: "Samples per year"
@@ -295,6 +297,7 @@ joins:
         steps:
           - action: polars_group_by
             by: [Year]
+            maintain_order: true
             named_aggs:
               n_samples: pl.len()
 ```

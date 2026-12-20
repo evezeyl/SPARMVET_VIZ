@@ -5,13 +5,16 @@ sequenceDiagram
     participant Server (Orchestrator)
     participant Polars (Wrangler)
     participant Plotnine (Viz Factory)
-    Note over User: Exploration view of a table: only the table view changes; a plot is drawn from the table of the place it reads
-
-    User->>Shiny UI: Updates Slider (e.g. Year > 2002)
-    Shiny UI->>Server: Sends filter dictionary: {"Year": ">2002"}
-    Server->>Polars: Appends condition to LazyFrame plan and collects()
-    Polars-->>Server: Returns tiny filtered DataFrame in memory
-    Server->>Plotnine: Passes DataFrame & Config mapping
-    Plotnine-->>Server: Generates updated Static Plot
-    Server-->>Shiny UI: Returns new image
-    Shiny UI-->>User: Displays updated plot
+    User->>Shiny UI: Filters the table in Exploration (e.g. Year > 2002)
+    Shiny UI->>Server: Sends the filter
+    Server->>Polars: Filters a copy of the table
+    Polars-->>Server: Returns the filtered rows
+    Server-->>Shiny UI: Shows the filtered table only (plots do not change)
+    User->>Shiny UI: Adds an audit step with a reason
+    Shiny UI->>Server: Sends the step and the reason
+    Server->>Polars: Applies the step to the table the plot reads
+    Polars-->>Server: Returns the new table
+    Server->>Plotnine: Passes the table and the plot recipe
+    Plotnine-->>Server: Draws the plot again
+    Server-->>Shiny UI: Returns the new image and the audit entry
+    Shiny UI-->>User: Shows the changed plot

@@ -34,7 +34,7 @@ If you edit your `.yaml` data analysis recipe file and upload it...
 - **Why?**: The system has to throw out the old "pre-chopped onions" and prepare new ones based on your new audit trail. This wipes the Tier 2 cache and rebuilds it. It takes time, but ensures your visuals perfectly match your new rules.
 
 ### Fast vs Slow Interactions
-- **Fast:** Changing a dropdown to filter a plot, or changing the table you view. This relies on the ultra-fast cache.
+- **Fast:** Filtering the table you look at in Exploration, or changing the table you view. A filter changes only the table that is shown, never a plot; a plot changes only by a step added to the audit with a reason. This relies on the ultra-fast cache.
 - **Slow:** Executing a `Join` command, or uploading a completely new dataset. This requires rebuilding the foundation.
 
 ## 3. Detecting Abnormal Behavior (When to ask for help)
