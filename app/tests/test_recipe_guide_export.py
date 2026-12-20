@@ -115,3 +115,40 @@ def test_a_fault_of_the_machine_while_the_guide_is_read_is_not_hidden(tmp_path, 
     members, yielded = _exported(tmp_path, monkeypatch, b"Written for recipe version: 1\n")
     assert NAME not in members and "audit_steps.yaml" not in members, "no half export that looks complete"
     assert "ran out of memory" in " ".join(m.decode(errors="replace") for m in members.values())
+
+
+# -- the import of an export bundle that holds `<id>_readme.md` (RECIPE-GUIDE-FIXES S6) ----------------------------------------------------------------------------------------------------------
+def test_importing_a_bundle_gives_the_session_the_guide_of_its_session_part_and_a_root_file_changed_by_hand_is_refused_by_name(tmp_path, monkeypatch):
+    """What HOME shows after an import: the guide the session was made with, from the session part of the bundle (`session/<id>/`), with no note. The copy at the root of the bundle is covered by the
+    fingerprints of `effective_run.yaml` like every file of the export: one changed by hand makes the import refuse, naming the file, and nothing is written (the import never reads a guide as a guide
+    of its own, which is text from somebody else)."""
+    import io
+    import zipfile
+    from app.modules import recipe_copy as rc
+    from app.modules.session_import import import_zip
+    from app.modules.session_manager import SessionImportLimits, SessionImportRefused, SessionManager
+    world = Wide(tmp_path)
+    beside = Path(world.orch.recipe_file("tiny")).with_name(NAME)
+    own = b"Written for recipe version: 1\n\nthe session's own guide\n"
+    beside.write_bytes(own)
+    nodes = [step("T1:T")]
+    manager, sid = make_session(world, nodes)
+    members, yielded = export(world, monkeypatch, nodes, manager, sid)
+    assert members[NAME] == own == members[f"session/{sid}/{NAME}"]
+    limits = SessionImportLimits(max_zip_bytes=10**8, max_unpacked_bytes=10**9, where="the test")
+    source = zipfile.ZipFile(io.BytesIO(yielded[0]))
+    root_name = next(n for n in source.namelist() if n.endswith("/" + NAME) and "/session/" not in n)
+    changed = io.BytesIO()
+    with zipfile.ZipFile(changed, "w") as out:
+        for info in source.infolist():
+            out.writestr(info.filename, b"an invented guide at the root" if info.filename == root_name else source.read(info.filename))
+    refused = SessionManager(tmp_path / "refused")
+    with pytest.raises(SessionImportRefused, match=f"{NAME} of this export does not match its fingerprint"):
+        import_zip(refused, changed.getvalue(), limits=limits, expect="bundle")
+    assert not list((tmp_path / "refused").rglob("*.json")), "nothing was written"
+    other = SessionManager(tmp_path / "elsewhere")
+    key = import_zip(other, yielded[0], limits=limits, expect="bundle")
+    assert (other.folder_of(key) / NAME).read_bytes() == own, "the session holds the guide of its session part"
+    beside.write_bytes(b"the recipe has another guide now\n")
+    shown = rc.guide_for(world.orch, "tiny", other.run_of_session(other.read_register(key)))
+    assert shown.guide.data == own and shown.note == "", "HOME shows the session's guide and says nothing about another"
