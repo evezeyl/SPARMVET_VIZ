@@ -845,7 +845,7 @@ Eve's idea: a template system for the reports, so that a report can be adjusted 
 - 284.9.1 A resistance gene with no phenotype stated (D-0172, D-0792): Your answer (Eve, 2026-12-20): a. Yes, still left out; the sentence goes into the decision that stays.
 - 284.9.2 BLUEPRINT used to make recipes: is the old limit gone (D-0848, D-1166): Your answer (Eve, 2026-12-20): a. Yes, the old limit is gone.
 - 284.9.3 Uploading a recipe under a name that already exists (D-0390, D-1548, D-1552): Your answer (Eve, 2026-12-20): b. Keep it for a later upload: "a recipe with this name exists; give another name". An upload never silently replaces a recipe in the shared recipe folder.
-- 284.9.4 Writing to a file name that already exists (D-0437, D-0438): Your answer: ______
+- 284.9.4 Writing to a file name that already exists (D-0437, D-0438): Your answer (Eve, 2026-12-20): a. For data files the question is gone (an upload goes into the session's own folder). For files the app writes elsewhere (for example an export of BLUEPRINT) the rule stays: say that the name exists and write nothing.
 - 284.9.5 Undo in the audit (D-0314, D-0782): Your answer: ______
 - 284.9.6 Deleting old sessions (D-0722, D-1034): Your answer: ______
 - 284.9.7 The name of the session in the export (D-0333): Your answer: ______
