@@ -18,7 +18,7 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.tests import example_data_page as edp
-from app.tests.browser_view import add_condition_step, open_plot, set_mode, show_plot
+from app.tests.browser_view import add_condition_step, open_plot, set_mode, show_plot, show_the_plots_table
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _open_filters_panel, _wait_shiny
 
@@ -65,6 +65,7 @@ def test_work_reload_choose_continue_brings_the_plots_and_the_step_back(page: Pa
     _open_filters_panel(page)
     set_mode(page, "audit")
     show_plot(page, "mlst_bar")
+    show_the_plots_table(page)                   # a figure is never a place for a step (D-1456): the step is written at the table the plot reads
     add_condition_step(page, "year", "gt", 1900, REASON, 1)      # 2
     assert len(_registers(app)) == 1
 
