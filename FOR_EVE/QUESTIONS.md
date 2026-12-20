@@ -898,7 +898,7 @@ Questions 1 to 5 of the coordinator's page:
 - 289.2 (look question 1) Write step while items are open: Your answer (Eve, 2026-12-20): a. The step can be opened; the button is off and the text says why.
 - 289.3 (look question 2) The three-column layout at her window size: settled by 289.1 (steps move to the left panel); she judges it on the second slice.
 - 289.4 (look question 3) The right panel lists the old tools: settled by 289.1 (they move to the left accordion; the right panel holds the decisions).
-- 289.5 (look question 4) Wording of the group sentences and of "Apply to every item of this kind": Your answer: ______
+- 289.5 (look question 4) Wording of the group sentences and of "Apply to every item of this kind": Your answer (Eve, 2026-12-20): a. Keep the wording for now. Her reason: "Apply to every item of this kind" depends on the context, and she cannot judge now how the grouping of items by kind is done; she judges it on the second slice.
 - 289.6 (look question 5) The scratch folder of the screen lives in the system temp (a RAM disk on this machine): Your answer: ______
 
 ## Counts
