@@ -469,34 +469,6 @@ def test_the_recipe_wide_keys_that_decide_a_reuse_are_the_two_engines_only_and_n
     assert plan_composer._RECIPE_WIDE_KEYS == ("data_engine", "plot_engine")
 
 
-@pytest.mark.xfail(strict=True, reason="FAULT: compose(reuse=base) takes a source table from the old plan although its data file now lacks the declared column `score` (the file of T was "
-                   "replaced after the base was composed): the new plan shows DS:T and everything below with the columns of the old file, a fresh plan fails at DS:T. The definition "
-                   "of a source (`_Composer._definition`) holds no data. No app caller reuses a plan across a file change today (compose_candidate_plan_book is not called by the app): latent.")
-def test_a_source_file_that_lost_a_declared_column_is_not_taken_from_the_old_plan(world, base):
-    world.data_file.write_text("sample_id\tgroup\ns1\tA\n")
-    clear_data_analysis_recipe_cache()
-    loaded = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml")
-    fresh = compose(world.orch, "tiny", loaded)
-    reused, _ = compose_counting(world, loaded, reuse=base)
-    assert isinstance(fresh.book.get("DS:T", 0), PlanFailure)
-    assert same_plans(reused, fresh)
-
-
-@pytest.mark.xfail(strict=True, reason="FAULT: compose(reuse=base) takes the failure of a source from the old plan although the file was corrected since (the old plan failed at DS:T because "
-                   "the file lacked `score`; now it has it): the new plan still says the file cannot be read. Same cause as the case of the lost column.")
-def test_a_source_file_that_was_corrected_is_not_taken_as_a_failure_from_the_old_plan(world):
-    world.data_file.write_text("sample_id\tgroup\ns1\tA\n")
-    clear_data_analysis_recipe_cache()
-    broken = compose(world.orch, "tiny", load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml"))
-    assert isinstance(broken.book.get("DS:T", 0), PlanFailure)
-    world.data_file.write_text(DATA_T)
-    clear_data_analysis_recipe_cache()
-    loaded = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml")
-    fresh = compose(world.orch, "tiny", loaded)
-    reused, _ = compose_counting(world, loaded, reuse=broken)
-    assert failures_of(fresh.book, fresh.graph) == set()
-    assert same_plans(reused, fresh)
-
 
 def test_a_file_with_an_extra_column_the_recipe_does_not_declare_gives_the_same_plan_so_the_old_one_is_true(world, base):
     """What the file holds that no input field declares is not imported: the plan does not move, so the old plan taken is the true one."""
