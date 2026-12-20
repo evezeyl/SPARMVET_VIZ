@@ -52,6 +52,7 @@ from app.modules.plan_composer import compose_plan_book
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
+from utils import action_names
 from utils.audit_copy import AuditStep, all_audit_steps, base_of, integrity_errors, with_audit_steps, without_empty_made_places
 from utils.plan_book import PlanBook
 from utils import recipe_tiers
@@ -396,7 +397,27 @@ class _Run:
         if culprit is None:
             ids = ", ".join(f"{m.step_id} at {m.place}" for m in candidates)
             raise AuditRunError(f"An audit step cannot be applied; it is one of these, which together cannot be applied: {ids}. The engine says: {why}") from error
+        why += self.removed_note(culprit, candidates, attempt)
         raise AuditRunError(f"The audit step {culprit.step_id} at {culprit.place} cannot be applied: {why}", culprit.step_id, culprit.place) from error
+
+    def removed_note(self, culprit: AuditStep, ordered: List[AuditStep], attempt, skip=()) -> str:
+        """FROM-EXPORT-FIX (the review's F2a): " Column 'x' was removed by step ID at PLACE." when the step `culprit` fails because an earlier step of `ordered` dropped
+        the column it names, and nothing else; else "". Said only when it is certain: the earlier step is a column drop of that column, upstream of (or at) the place of the culprit, and
+        the steps WITHOUT that drop (`skip` are the steps judged without) apply, run through `attempt`. Never guessed: a step whose column never existed gets no such line."""
+        named = culprit.step.get("columns") if isinstance(culprit.step.get("columns"), list) else [culprit.step.get("column")]
+        wanted = {c for c in named if isinstance(c, str)}
+        if not wanted:
+            return ""
+        upstream = set(self.graph.lineage_back(culprit.place)) | {culprit.place} if culprit.place in self.graph.nodes() else {culprit.place}
+        for earlier in ordered[:ordered.index(culprit)] if culprit in ordered else []:
+            drops = earlier.step.get("columns") if earlier.step.get("action") == action_names.DROP else None
+            hit = wanted & set(drops or [])
+            if not hit or earlier.place not in upstream:
+                continue
+            rest = [m for m in ordered if m is not earlier and m.step_id not in skip]
+            if rest and self.first_failing_with_error(rest, attempt) is None:
+                return f" Column {sorted(hit)[0]!r} was removed by the step {earlier.step_id} at {earlier.place}."
+        return ""
 
     def fails_without_audit(self, attempt) -> bool:
         """True when the original recipe, with no audit step, fails the same attempt: the failure is the author's, not an audit step's."""
@@ -445,6 +466,8 @@ class _Run:
                 return found
             step, error = hit
             why = short_engine_text(error, limit=900) + (f" ({error.tip})" if getattr(error, "tip", None) else "")
+            ordered = [m for m in all_audit_steps(self.audit_raw) if m.place in places]
+            why += self.removed_note(step, ordered, attempt, skip=gone)
             later = AuditRunError(f"The audit step {step.step_id} at {step.place} cannot be applied: {why}", step.step_id, step.place)
             later.found_after = first_step_id
             found.append(later)

@@ -207,3 +207,34 @@ def test_the_probe_of_the_run_leaves_out_a_made_place_that_no_tried_step_fills(t
     nodes = [step("T1:T", op="ne", value=4, reason="the working step"), step("T2:c_t2", column="not_a_column", reason="the failing one-plot step", for_plot="p_plain")]
     text = refused(tmp_path, monkeypatch, nodes, False).read("EXPORT_NOT_CREATED.txt").decode()
     assert "the failing one-plot step" in text and "the working step" not in text and text.count("Audit step ") == 1, text
+
+
+# -------------------------------------------------------------------------------------------------- a step that fails because an earlier valid step took its column (the review's F2a)
+def _keep_group(place, reason, column="group"):
+    from app.tests.test_export_audited_tables import make_audit_step
+    return make_audit_step("filter_row", {"column": column, "op": "eq", "value": "A", "dtype": "String", "na": "remove"}, reason=reason, place=place, started_from="subtab_p_plain")
+
+
+def _drop(place, column, reason="drop it"):
+    from app.tests.test_export_audited_tables import make_audit_step
+    return make_audit_step("drop_column", {"column": column}, reason=reason, place=place, started_from="subtab_p_plain")
+
+
+@pytest.mark.parametrize("order", ["drop_first", "filter_first"])
+def test_a_step_that_fails_because_a_valid_step_before_it_took_its_column_names_that_step(tmp_path, monkeypatch, order):
+    drop = _drop("T1:T", "group", reason="drop the group")
+    keep = _keep_group("T2:c_t2", "keep the high ones")
+    nodes = [drop, keep] if order == "drop_first" else [keep, drop]
+    text = refused(tmp_path, monkeypatch, nodes, False).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "keep the high ones" in text
+    assert "Column 'group' was removed by the step" in text and "at T1:T" in text, text
+    first = text.split("Audit step 2:")[0]
+    assert "keep the high ones" in first and "Column 'group' was removed by the step" in first, "the note is on the step that lost its column"
+    assert text.count("Column 'group' was removed") == 1, "said once, on the step that lost the column, not on the drop"
+
+
+def test_nothing_is_said_about_a_removing_step_when_the_column_never_existed(tmp_path, monkeypatch):
+    """Not certain, so nothing is said: the column was never there, the drop of another column is no cause."""
+    nodes = [_drop("T1:T", "group", reason="drop the group"), _keep_group("T2:c_t2", "the missing one", column="not_a_column")]
+    text = refused(tmp_path, monkeypatch, nodes, False).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "the missing one" in text and "was removed by the step" not in text, text
