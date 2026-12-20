@@ -13,7 +13,7 @@ from typing import List, Mapping
 
 # @deps
 # provides: function:render_command, function:render_timeout
-# consumed_by: app/handlers/export_handlers.py, app/tests/test_report_render.py
+# consumed_by: app/handlers/export_handlers.py
 # doc: .claude/design/export_specification.md
 # @end_deps
 

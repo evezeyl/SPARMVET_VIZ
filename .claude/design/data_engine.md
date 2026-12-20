@@ -349,7 +349,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | Allowed steps | A filter, a column drop or a removal by key; any other step is refused with a plain line; the list is kept in one place so it can be widened (`AUDIT_ACTIONS`) | D-0322 |
 | Integrity | The copy minus its audit steps, minus the places the audit made (each holds only audit steps), with each repointed `from:` set back, equals the original (`integrity_errors`) | D-0102, D-1456, D-1612 |
 | A step for one plot | Goes to the place the plot reads when that plot is its only reader; else to a place the audit makes: a named T2 (`from:` the table) when the plot read a table, a named T3 when it read a named T2, the place "steps for this plot" beside a named T3 that other plots read (D-1456, D-1469, D-1514, D-1612). Its id is `audit_for_<plot id>` (made unique in the one name space, D-1463), its `ui_label` "steps for this plot" (PROVISIONAL), and the plot's `from:` is repointed to it; it goes again with its last audit step (D-0314). The one rule: `utils.step_for_one_plot` | D-1456, D-1514, D-1612 |
-| Key drops | A drop of a column that a later join still uses as a key is refused by place; a recipe's own steps are never refused (`libs/utils/src/utils/key_drop.py`) | D-0297, D-0358, D-0371 |
+| Key drops | A drop of a column that a later join still uses as a key is refused by place; a recipe's own steps are never refused (`libs/utils/src/utils/key_drop.py`) | D-0358, D-0861, D-0371 |
 | The metadata is not a place | No audit step is written at the metadata, and a step stored there is refused at its first read with one plain line | D-0632 |
 | Where a step is written | At the end of the list of its place: a tier-1 audit step comes after the table's last `polars_select` (the published columns), and a step is written only at a tier 1 or a named place, never on a plot (DEC23; D-1456). A filter is `modif_filter` (`column`, `op`, `value`, `na`), a drop is `polars_drop` | D-0034 (DEC37, DEC39) |
 | A step at the T2 of a join with no named T2 | May create a named T2 (the step is written there): her reason is that a filter may need to be in tier 2 while it is not possible in tier 1 | D-0818, D-1456 |
@@ -365,7 +365,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 
 ### 10.3 The trial
 
-`app/modules/audit_trial.py`, `PlaceTrial`. A trial is the effect of a step computed before the step is applied (D-0656, D-0662, D-0669).
+`app/modules/audit_trial.py`, `PlaceTrial`. A trial is the effect of a step computed before the step is applied (D-0656, D-0662, D-0782).
 
 | Point | What it is |
 |---|---|

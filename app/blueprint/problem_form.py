@@ -11,7 +11,7 @@ Pure: no Shiny, no disk. Consumed by: `app/blueprint/check_service.py`, the scre
 # @deps
 # provides: function:parse_path, function:form_node, class:FormNode
 # consumes: libs/utils/src/utils/recipe_check.py (spec)
-# consumed_by: app/blueprint/check_service.py, app/tests/test_blueprint_problem_form.py
+# consumed_by: app/blueprint/check_service.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (section 5)
 # @end_deps
 """
