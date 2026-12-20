@@ -42,7 +42,8 @@ from pathlib import Path
 import yaml
 
 from utils.from_migration import (PENDING_SUFFIX, NotPlaced, finish_pending, included_files, migrate_recipe, pending_file, pending_problem, read_manifest,
-                                  sha_of, starter_mapping, text_by_bytes, write_problem, write_run)
+                                  sha_of, starter_mapping, write_problem, write_run)
+from utils.text_encoding import text_by_bytes
 from viz_factory.old_names import old_component_names
 
 DEFAULT_MAPPING = "app/tests/golden/from_migration_mapping.yaml"

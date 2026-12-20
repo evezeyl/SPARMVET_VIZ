@@ -18,14 +18,13 @@ form this module does not place, is refused whole with the reason, and nothing i
 the mapping names. A second run finds nothing to do.
 
 # @deps
-# provides: function:migrate_recipe, function:write_outcome, function:write_run, function:finish_pending, function:text_by_bytes, class:Outcome
+# provides: function:migrate_recipe, function:write_outcome, function:write_run, function:finish_pending, class:Outcome
 # consumes: libs/utils/src/utils/recipe_migration.py (_content_end)
 # consumed_by: assets/scripts/migrate_from_keyword.py, libs/utils/tests/test_from_migration.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (11.4, 11.5)
 # @end_deps
 """
 import bisect
-import codecs
 import copy
 import errno
 import hashlib
@@ -42,6 +41,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 
 from utils.recipe_migration import _content_end
+from utils.text_encoding import text_by_bytes
 
 SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")
 TIER_KEYS = {"steps", "data_engine"}
@@ -1551,22 +1551,6 @@ def finish_pending(recipe: Path) -> List[Path]:
 # -- the files a recipe includes (for the check of a file that two recipes include) -----------------------------------------------------------------------------
 
 INCLUDE_RE = re.compile(r"""!include\s+(?:'([^']*)'|"([^"]*)"|([^\s#,\]}]+))""")
-
-
-def text_by_bytes(raw: bytes) -> str:
-    """The text of a file read BY BYTES, for a search: a byte order mark (UTF-8 or UTF-16) is taken off, and bytes that are not UTF-8 are read as Latin-1 (that
-    never fails), so that a file saved in another encoding is still searched and never hidden. Not for editing: a file that is edited must be UTF-8."""
-    if raw.startswith(codecs.BOM_UTF8):
-        raw = raw[len(codecs.BOM_UTF8):]
-    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        try:
-            return raw.decode("utf-16")
-        except UnicodeDecodeError:
-            pass
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("latin-1")
 
 
 def included_files(recipe: Path) -> set:

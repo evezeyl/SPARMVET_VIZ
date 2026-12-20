@@ -30,7 +30,7 @@ analysis_groups:
       p:
         ui_label: P
         description: d
-        target_dataset: A
+        from: A
         mapping: {x: id}
         layers: [{name: plotnine_geom_col}]
 """

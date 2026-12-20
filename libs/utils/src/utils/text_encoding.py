@@ -27,7 +27,7 @@ Consumed by: libs/ingestion/src/ingestion/ingestor.py (`check_text_encoding`), l
 If deleted: HOME no longer refuses a file that is not UTF-8 before the column check.
 """
 # @deps
-# provides: function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
+# provides: function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, function:text_by_bytes, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
 # consumes: standard library only (codecs, re, pathlib, dataclasses)
 # consumed_by: libs/ingestion/src/ingestion/ingestor.py, libs/test_lab/src/test_lab/reading.py, libs/utils/tests/test_text_encoding.py, libs/ingestion/tests/test_ingest_encoding_line.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4.2, .claude/design/studies/testlab_2026-12/round4/design.md#6.3, .claude/design/current_limits.md, D-1164, D-1190, D-1199
@@ -314,6 +314,22 @@ def preview(path, encoding: str, max_lines: int = PREVIEW_LINES) -> Optional[Pre
             base += len(data)
     line = _locate(path, first)[0] if first is not None else None
     return Preview(encoding, tuple(shown), tuple(sorted(found)), line)
+
+
+def text_by_bytes(raw: bytes) -> str:
+    """The text of a file read BY BYTES, for a search: a byte order mark (UTF-8 or UTF-16) is taken off, and bytes that are not UTF-8 are read as Latin-1 (that
+    never fails), so that a file saved in another encoding is still searched and never hidden. Not for editing: a file that is edited must be UTF-8."""
+    if raw.startswith(codecs.BOM_UTF8):
+        raw = raw[len(codecs.BOM_UTF8):]
+    elif raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        try:
+            return raw.decode("utf-16")
+        except UnicodeDecodeError:
+            pass
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
 
 
 def propose(path) -> Proposal:

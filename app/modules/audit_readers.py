@@ -21,7 +21,7 @@ from utils.recipe_graph import RecipeGraph
 from utils.recipe_tiers import NAMED_KINDS
 
 # The actions after which a row filter does not change the numbers the aggregation made (D-1520). PROVISIONAL list; widen here.
-AGGREGATING_ACTIONS = frozenset({action_names.GROUP_BY, "polars_group_by_dynamic", "polars_rolling", "step_top_n_other"})
+AGGREGATING_ACTIONS = frozenset({action_names.GROUP_BY, action_names.GROUP_BY_DYNAMIC, action_names.ROLLING, action_names.TOP_N_OTHER})
 
 _JOIN_ACTIONS = frozenset({action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE})
 

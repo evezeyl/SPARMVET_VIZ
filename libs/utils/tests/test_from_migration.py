@@ -392,6 +392,7 @@ class TestSafety:
 # -- a recipe the tool has never seen (the reviewer's cases; Eve runs it on her own private recipe) ---------------------------
 
 from utils import from_migration as fm
+from utils import text_encoding as te
 
 
 class TestUnknownRecipes:
@@ -1220,6 +1221,6 @@ class TestNotUtf8:
         assert out.refused and "frag.yaml" in out.refused and "UTF-8" in out.refused and out.files == {}
 
     def test_a_search_by_bytes_reads_a_byte_order_mark_and_another_encoding(self):
-        assert fm.text_by_bytes(b"\xef\xbb\xbfid: r\n").startswith("id: r")
-        assert fm.text_by_bytes("id: r\n# caf\u00e9\n".encode("latin-1")).startswith("id: r")
-        assert fm.text_by_bytes("id: r\n".encode("utf-16")).startswith("id: r")
+        assert te.text_by_bytes(b"\xef\xbb\xbfid: r\n").startswith("id: r")
+        assert te.text_by_bytes("id: r\n# caf\u00e9\n".encode("latin-1")).startswith("id: r")
+        assert te.text_by_bytes("id: r\n".encode("utf-16")).startswith("id: r")
