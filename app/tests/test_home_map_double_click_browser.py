@@ -79,12 +79,12 @@ def test_a_single_click_chooses_and_shows_nothing_and_a_double_click_shows_witho
     page = ready
     _enter_audit(page)
     band = page.locator("#shown_band_ui")
-    expect(band).to_contain_text("Shown: AMR Heatmap: Result data, T3", timeout=30_000)
+    expect(band).to_contain_text("Shown: AMR Heatmap: Figure", timeout=30_000)
     _dot(page, "T1:MLST").click()
     wait_shiny(page)
     _settle(page)
     assert _chosen(page) == ["T1:MLST"], "a single click chooses"
-    expect(band).to_contain_text("Shown: AMR Heatmap: Result data, T3")
+    expect(band).to_contain_text("Shown: AMR Heatmap: Figure")
     # a double click on another node: it is shown, and the choice is as it was before the double click (MUTATION D1)
     _dot(page, "T1:ResFinder").dblclick()
     _shown_ok(page, "T1:ResFinder")
@@ -147,8 +147,8 @@ def test_a_table_in_the_open_plots_lineage_keeps_the_plot_above_and_a_table_outs
     _shown_ok(page, "T1:Quality_metrics")
     expect(page.locator(f"{AREA} .spv-no-plot-holder")).to_be_visible(timeout=30_000)
     # a double click on a plot shows it, and a table of ITS lineage keeps it
-    _dot(page, "T3:mlst_bar").dblclick()
-    _shown_ok(page, "T3:mlst_bar")
+    _dot(page, "P:mlst_bar").dblclick()
+    _shown_ok(page, "P:mlst_bar")
     expect(area).to_contain_text("Plot shown: MLST Bar", timeout=30_000)
     _dot(page, "T1:MLST").dblclick()
     _shown_ok(page, "T1:MLST")

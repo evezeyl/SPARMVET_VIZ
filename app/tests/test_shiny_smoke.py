@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import give_a_value, open_plot, preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import give_a_value, open_plot, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -340,6 +340,7 @@ class TestAuditGate:
         # Switch to Audit mode on T3 — Try only renders in Audit mode (slice B).
         set_mode(page, "audit")
         set_view(page, "T3")
+        show_the_plots_table(page)    # a figure is never a place for a step (D-1456): show the table the plot reads
 
         stage_condition(page, "year", "gt", 2000)
         try_staged(page)
@@ -1024,7 +1025,7 @@ class TestPreviewFiltersOnReferenceViews:
             page.wait_for_timeout(1_500)
             assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before
             expect(page.locator("[id^='plot_badge_'] .spv-view-note", has_text="table only")).to_be_visible()
-            for view in ("T1", "T2", "T3"):          # whatever table is viewed, the plot is the Result
+            for view in ("T1", "T3"):                # whatever table the plot offers is viewed (this plot offers no named T2), the plot is the Result
                 set_view(page, view)
                 page.wait_for_timeout(500)
                 assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, view
