@@ -276,7 +276,12 @@ def _check_bundle(archive: zipfile.ZipFile, reference: pl.DataFrame, dropped: bo
     """The audited file of the place the plot reads (`t/T1_audited.tsv`) and the plot of the bundle are the reference, not the unfiltered table."""
     names = archive.namelist()
     assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), "the export was refused"
-    data = pl.read_csv(io.BytesIO(_bundle_file(archive, "/t/T1_audited.tsv")), separator="\t", schema_overrides={"sample_id": pl.String})
+    # The place the plot reads: `T1_audited.tsv`; after a drop "Only <plot>" it is the place the audit made for that plot (D-1514, D-1612), a named place with its own file.
+    reads = "/t/T2_audit_for_per_year_audited.tsv" if dropped else "/t/T1_audited.tsv"
+    data = pl.read_csv(io.BytesIO(_bundle_file(archive, reads)), separator="\t", schema_overrides={"sample_id": pl.String})
+    if dropped:    # the shared table keeps the column for the other plot, with the filtered rows
+        shared = pl.read_csv(io.BytesIO(_bundle_file(archive, "/t/T1_audited.tsv")), separator="\t", schema_overrides={"sample_id": pl.String})
+        assert shared.sort("sample_id").equals(reference.with_columns(pl.lit(False).alias(MARKER)).sort("sample_id")), "the shared table of the other plot is not the filtered table with its column"
     # The marker column of the completion of the ids is an ordinary yes/no column of the table (the flag column is kept, D-0586): the exported T3 table holds it, false on every line of this
     # file (it lacks no id). The picture does not use it.
     expected = (reference.drop("score") if dropped else reference).with_columns(pl.lit(False).alias(MARKER))

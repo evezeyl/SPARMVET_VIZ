@@ -206,6 +206,7 @@ def server(input, output, session):
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server
+    open_recipe = {}          # the graph and the recipe of the places of the open mode: HOME fills it, the audit panel reads it (D-1514, D-1612)
     _define_home_theater_server(
         input, output, session,
         bootloader=bootloader,
@@ -233,6 +234,7 @@ def server(input, output, session):
         shown_recipe=shown_recipe,
         audit_initials=audit_initials,
         recipe_run_version=recipe_run_version,
+        open_recipe=open_recipe,
     )
 
     # Pipeline Audit: the recipe's tier 2 steps and the audit steps that were added (requires t3_sandbox_enabled)
@@ -249,6 +251,7 @@ def server(input, output, session):
             bootloader=bootloader,
             session_processing_issues=session_processing_issues,
             audit_initials=audit_initials,
+            open_recipe=open_recipe,
         )
 
     from app.shared.notices import make_source_alert
