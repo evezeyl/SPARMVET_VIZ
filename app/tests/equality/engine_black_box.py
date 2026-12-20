@@ -1,7 +1,8 @@
 """Run the engine on a recipe as a black box and return the tables it builds (EQUALITY-CHECK-1, PROVISIONAL).
 
-Same calls as `assets/scripts/golden_baseline.py`: `DataOrchestrator.materialize_tier1/2` for a table and
-`DataOrchestrator.materialize_tier3` (the table a plot reads: its Tier 2 plus its own tier3 steps) and `VizFactory().render` for a plot. Nothing is read from inside the engine. A table or plot that fails is returned as
+Same calls as `assets/scripts/golden_baseline.py`: `DataOrchestrator.materialize_tier1` for a table, `materialize_tier2` for a named T2 (a table that has
+none has no T2: the old "T2 equals T1" comparison was a duplicate of the T1 one) and `DataOrchestrator.materialize_plot_table` (the table a plot reads: the
+place its `from:` names, D-1425) and `VizFactory().render` for a plot. Nothing is read from inside the engine. A table or plot that fails is returned as
 the exception, so a test can say what the engine did instead of crashing the collection.
 """
 import contextlib
@@ -26,13 +27,16 @@ RAW_DATA = Path("testing/data")
 class EngineResult:
     t1: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)
     t2: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)
-    t3: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)  # plot id -> the table the plot reads
+    t3: dict[str, "pl.DataFrame | BaseException"] = field(default_factory=dict)  # plot id -> the table the plot reads (the place its `from:` names)
     plots: dict[str, object] = field(default_factory=dict)  # a plotnine ggplot, or the exception
     log: str = ""  # what the engine printed while it worked (for FINDINGS: did it tell the user anything?)
 
 
-def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict[str, str]) -> EngineResult:
-    """Tier 1 and tier 2 of every named table, and every plot (plot id -> its target table), by the orchestrator."""
+def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict[str, str],
+               named_t2: dict[str, str] | None = None) -> EngineResult:
+    """Tier 1 of every named table, the named T2 of the tables in `named_t2` (table -> the id of its T2), and every plot (plot id -> its table, for the
+    record only: the table a plot reads is the place its `from:` names, found by the orchestrator), by the orchestrator."""
+    named_t2 = named_t2 or {}
     import matplotlib
     matplotlib.use("Agg")
     result = EngineResult()
@@ -44,22 +48,22 @@ def run_engine(recipes_dir: Path, recipe_id: str, tables: list[str], plots: dict
             raw = ConfigManager(str(recipes_dir / f"{recipe_id}.yaml")).raw_config
             orchestrator = DataOrchestrator(recipes_dir)
             keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
-            lazy: dict[str, pl.LazyFrame] = {}
             for name in tables:
                 anchor = work / f"{name}.parquet"
                 try:
                     result.t1[name] = orchestrator.materialize_tier1(recipe_id, name, anchor, keys=keys).collect()
-                    lazy[name] = orchestrator.materialize_tier2(recipe_id, name, anchor, keys=keys)
-                    result.t2[name] = lazy[name].collect()
+                    if name in named_t2:
+                        result.t2[name] = orchestrator.materialize_tier2(recipe_id, named_t2[name], anchor, keys=keys).collect()
                 except BaseException as exc:  # noqa: BLE001 - what the engine does is the result
                     result.t1.setdefault(name, exc)
-                    result.t2.setdefault(name, exc)
+                    if name in named_t2:
+                        result.t2.setdefault(name, exc)
             for plot_id, target in plots.items():
                 try:
-                    # the table the plot reads: the Tier 2 of its target plus the plot's own tier3 steps (one reader for HOME, the export and the pictures)
+                    # the table the plot reads: the place its `from:` names (one reader for HOME, the export and the pictures)
                     plot_dir = work / f"plot_{plot_id}"
                     plot_dir.mkdir(exist_ok=True)
-                    table = orchestrator.materialize_tier3(recipe_id, plot_id, plot_dir, keys=keys)
+                    table = orchestrator.materialize_plot_table(recipe_id, plot_id, plot_dir, keys=keys)
                     result.t3[plot_id] = table.collect()
                     result.plots[plot_id] = VizFactory().render(table, raw, plot_id)
                 except BaseException as exc:  # noqa: BLE001

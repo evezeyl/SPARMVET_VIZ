@@ -40,7 +40,8 @@ def all_cases() -> list[Case]:
     for scenario in EQUAL_SCENARIOS:
         for name in scenarios.ALL_TABLES:
             cases.append(Case(scenario, "t1", name))
-            cases.append(Case(scenario, "t2", name))
+            if name in scenarios.NAMED_T2:      # a table with no named T2 has none: its old "T2" comparison was the T1 one again
+                cases.append(Case(scenario, "t2", name))
         for name in sorted(UNSTATED_ORDER):
             cases.append(Case(scenario, "order", name))
         for plot_id in scenarios.PLOTS:
@@ -87,7 +88,7 @@ def check(case: Case) -> None:
         return
     plot = engine.plots[case.name]
     if case.kind == "plot_table":
-        # the table the plot reads (its tier 3: the counts of samples) equals the hand-written one
+        # the table the plot reads (the place its `from:` names: the counts of samples) equals the hand-written one
         got = engine.t3[case.name]
         if isinstance(got, BaseException):
             raise AssertionError(f"engine failed on the table of {case.name}: {_describe(got)}")

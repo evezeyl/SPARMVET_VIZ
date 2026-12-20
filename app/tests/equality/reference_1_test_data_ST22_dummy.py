@@ -204,8 +204,13 @@ def reference_table(name: str, files: dict[str, Path], null_values: list[str], c
     raise KeyError(name)
 
 
+# table -> the id of its named T2 in the recipe (tier2: hits_by_gene_count, wrangling/ResFinder_wrangling_tier2.yaml). The other tables have no named T2 that this file
+# writes by hand (the named T2 of the two joins is a step of the plot tables below).
+NAMED_T2 = {"ResFinder": "hits_by_gene_count"}
+
+
 def reference_table_t2(name: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
-    """The tier 2: ResFinder has a tier 2 (sorted, with total_gene_count); every other table is its tier 1."""
+    """The named T2 `hits_by_gene_count` of ResFinder (sorted, with total_gene_count); only the tables of `NAMED_T2` have one."""
     if name == "ResFinder":
         return schema_table(name, files, null_values, complete, tier=2)
     return reference_table(name, files, null_values, complete)

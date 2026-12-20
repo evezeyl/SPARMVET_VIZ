@@ -28,6 +28,8 @@ SCHEMA_TABLES = ["metadata_schema", "ResFinder", "PlasmidFinder", "AMR_phenotype
 JOIN_TABLES = ["ResFinder_with_metadata", "PlasmidFinder_with_metadata"]
 ALL_TABLES = SCHEMA_TABLES + JOIN_TABLES
 PLOTS = reference.PLOT_TARGETS
+# table -> the id of its named T2 that the hand-written side has a counterpart for. A table with no named T2 has no T2 (D-1424): its old "T2" was its T1.
+NAMED_T2 = reference.NAMED_T2
 
 
 def files_of(scenario: str) -> dict[str, Path]:
@@ -58,4 +60,4 @@ def _hand_plot_table(scenario: str, plot_id: str):
 @lru_cache(maxsize=None)
 def engine_result(scenario: str) -> EngineResult:
     recipes_dir, recipe_id, _, _ = SCENARIOS[scenario]
-    return run_engine(recipes_dir, recipe_id, ALL_TABLES, PLOTS)
+    return run_engine(recipes_dir, recipe_id, ALL_TABLES, PLOTS, NAMED_T2)
