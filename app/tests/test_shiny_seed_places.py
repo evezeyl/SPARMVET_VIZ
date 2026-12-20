@@ -61,9 +61,9 @@ def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe
     if recipe_seed is not None:                 # PROVISIONAL (S3): the one seed of the whole recipe
         recipe_file = recipes / "1_test_data_ST22_dummy.yaml"
         text = recipe_file.read_text()
-        assert "plot_defaults:\n  theme: theme_minimal\n" in text
-        recipe_file.write_text(text.replace("plot_defaults:\n  theme: theme_minimal\n",
-                                            f"plot_defaults:\n  random_state: {recipe_seed}\n  theme: theme_minimal\n"))
+        assert "plot_defaults:\n  theme: modif_theme_minimal\n" in text
+        recipe_file.write_text(text.replace("plot_defaults:\n  theme: modif_theme_minimal\n",
+                                            f"plot_defaults:\n  random_state: {recipe_seed}\n  theme: modif_theme_minimal\n"))
     text = (REPO / deployment).read_text()
     text, n = re.subn(r'(?m)^(\s*data_analysis_recipes:\s*).*$', lambda m: f'{m.group(1)}"{recipes}/"', text)
     assert n == 1
