@@ -905,7 +905,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None:
             return ui.div()
         if pid is None:
-            return ui.div("Choose a plot, or the tier 3 of a plot, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
+            return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
         drawn = m.draw(pid)
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
