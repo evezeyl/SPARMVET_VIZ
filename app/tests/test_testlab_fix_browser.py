@@ -1,0 +1,126 @@
+"""The corrections after the review of the first TEST_LAB screen, in a browser: a real double press does not end the session, a value that is another sample's id asks first, a file name that
+cannot exist is refused when the file is added, and a similar-spelling check that was not made is said where the items are and at Write.
+
+The screen is mounted alone (`testlab_screen_app.py`). Every file is invented here.
+
+Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_testlab_fix_browser.py -q
+
+# @deps
+# consumes: app/tests/testlab_screen_app.py, app/testlab/screen.py
+# doc: .claude/design/spaces/TEST_LAB.md (section 16.3)
+# @end_deps
+"""
+import os
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+from shiny.pytest import create_app_fixture
+
+FOLDER = Path(__file__).resolve().parents[2] / "tmpAI" / "browser_state" / "testlab_fix_browser"
+os.environ["SPARMVET_TEST_TESTLAB_FOLDER"] = str(FOLDER)
+
+screen_app = create_app_fixture(str(Path(__file__).parent / "testlab_screen_app.py"), scope="module")
+
+A = b"id\tv\nS001\t1\nT001\t2\nU001\t3\nS002\t4\n"
+B = b"id\tw\ns001\t1\nt001\t2\nu001\t3\nS002\t4\n"
+
+
+def _wait(page: Page) -> None:
+    page.wait_for_timeout(300)
+    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30000)
+    page.wait_for_timeout(300)
+
+
+def _alive(page: Page) -> None:
+    assert page.locator("#shiny-disconnected-overlay").count() == 0, "the session ended"
+
+
+def _upload(page: Page, tmp_path: Path, files: dict) -> None:
+    paths = []
+    for name, data in files.items():
+        p = tmp_path / name
+        p.write_bytes(data)
+        paths.append(str(p))
+    page.set_input_files("#tl-files", paths)
+    _wait(page)
+
+
+def _to_items(page: Page) -> None:
+    n = page.locator(".spv-tl-filecard").count()
+    for i in range(n):
+        page.locator("button:has-text('Use the proposal')").nth(i).click()
+        _wait(page)
+    page.click("button:has-text('Read the files')")
+    _wait(page)
+    for i in range(n):
+        page.locator(".spv-tl-filecard").nth(i).locator("select").nth(2).select_option(label="id")
+        _wait(page)
+    page.click("button:has-text('Check the files')")
+    _wait(page)
+    page.click(".spv-tl-node:has-text('4 Items')")
+    _wait(page)
+
+
+@pytest.fixture()
+def page(browser, screen_app):
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    p = browser.new_page(accept_downloads=True)
+    p.goto(screen_app.url)
+    p.wait_for_selector("#tl-steps_nav .spv-tl-node")
+    yield p
+    p.close()
+
+
+def test_a_name_that_cannot_exist_is_refused_when_the_file_is_added(page: Page, tmp_path):
+    _upload(page, tmp_path, {"changes.tsv": A})
+    expect(page.locator(".spv-tl-message")).to_contain_text("a name TEST_LAB uses for its record")
+    expect(page.locator(".spv-tl-filecard")).to_have_count(0)
+    _upload(page, tmp_path, {"a.tsv": A, "A.tsv": B})
+    expect(page.locator(".spv-tl-message")).to_contain_text("under one name")
+    expect(page.locator(".spv-tl-filecard")).to_have_count(1)
+
+
+def test_a_double_press_does_not_end_the_session_and_loses_nothing(page: Page, tmp_path):
+    _upload(page, tmp_path, {"a.tsv": A, "b.tsv": B})
+    _to_items(page)
+    # a value that is the id of another sample asks first (S002 is in both files), and the same press again counts
+    page.locator(".spv-tl-typed").fill("S002")
+    page.locator(".spv-tl-choice:has-text('Use the typed value for all')").click()
+    _wait(page)
+    expect(page.locator(".spv-tl-ask")).to_contain_text("already an id in a.tsv and b.tsv")
+    expect(page.locator(".spv-tl-decision")).to_have_count(0)
+    page.locator(".spv-tl-choice:has-text('Use the typed value for all')").click()
+    _wait(page)
+    expect(page.locator(".spv-tl-decision")).to_have_count(1)
+    # two presses of the very same button in one instant: the second names an item that is decided already
+    page.evaluate("() => { const b = document.querySelector('.spv-tl-centre .spv-tl-choice'); b.click(); b.click(); }")
+    _wait(page)
+    _alive(page)
+    expect(page.locator(".spv-tl-decision")).to_have_count(2)
+    # a real double click by the browser (the second click may reach the next item, which is a press of its own; the session stays and nothing is lost)
+    page.locator(".spv-tl-centre .spv-tl-choice").first.dblclick()
+    _wait(page)
+    _alive(page)
+    assert page.locator(".spv-tl-decision").count() in (3, 4)
+    before = page.locator(".spv-tl-decision").count()
+    page.locator(".spv-tl-decision").first.locator("button:has-text('Undo')").dblclick()      # a double Undo
+    _wait(page)
+    _alive(page)
+    assert page.locator(".spv-tl-decision").count() in (before - 1, before - 2)
+    page.locator(".spv-tl-centre .spv-tl-choice").first.click()                                # the screen still works
+    _wait(page)
+    _alive(page)
+
+
+def test_a_check_that_was_not_made_is_said_where_the_items_are_and_at_write(page: Page, tmp_path):
+    a = "id\tv\n" + "".join(f"A{n:05d}\t1\n" for n in range(1500))
+    b = "id\tw\n" + "".join(f"B{n:05d}\t1\n" for n in range(1500))
+    _upload(page, tmp_path, {"a.tsv": a.encode(), "b.tsv": b.encode()})
+    _to_items(page)
+    expect(page.locator(".spv-tl-centre")).to_contain_text("not looked for")
+    expect(page.locator("#tl-summary_line")).to_contain_text("not looked for")
+    page.click(".spv-tl-node:has-text('6 Write')")
+    _wait(page)
+    expect(page.locator(".spv-tl-centre")).to_contain_text("not looked for")
+    expect(page.locator("button:has-text('Write the corrected copies')")).to_be_enabled()

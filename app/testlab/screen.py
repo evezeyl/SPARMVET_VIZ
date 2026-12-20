@@ -117,11 +117,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     def changed() -> None:
         rev.set(rev.get() + 1)
 
-    def attempt(action, ok: Optional[str] = None, *, keep: bool = False) -> bool:
+    def attempt(action, ok: Optional[str] = None, *, keep: bool = False, redraw_refused: bool = True) -> bool:
         """Run an action of the model and show its result as the one result line. Returns True when it was made.
 
         Whatever the model or the libraries refuse is ONE plain line, never a stack trace and never the end of the session (Shiny closes a session on an unhandled error of an effect).
-        A press of something that is no longer there (a second click) changes nothing, says nothing and only draws the page again from the model. `keep`: a success leaves the line as it is."""
+        A press of something that is no longer there (a second click) changes nothing, says nothing and only draws the page again from the model. `keep`: a success leaves the line as it is.
+        `redraw_refused=False` (the buttons of an item): a refusal or a question changes nothing, so the item is NOT drawn again; the text the user typed in its box stays, which she needs
+        to press the same button a second time (R4: a control is not redrawn by what it sends)."""
         try:
             result = action()
         except StaleItem:
@@ -129,11 +131,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             return False
         except NeedsConfirm as ask:
             say(str(ask), "ask")
-            changed()
             return False
         except (FileRefused,) + LIBRARY_REFUSALS as error:
             say(str(error), "bad")
-            changed()
+            if redraw_refused:
+                changed()
             return False
         if not keep:
             say(ok if ok is not None else (result if isinstance(result, str) else ""), "ok")
@@ -243,13 +245,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.decide)
     def _decide():
         v = input.decide()
-        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", "")), words.DECIDED)
+        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", "")), words.DECIDED, redraw_refused=False)
 
     @reactive.effect
     @reactive.event(input.decide_bulk)
     def _decide_bulk():
         v = input.decide_bulk()
-        attempt(lambda: model.press_bulk(v["kind"], v["scope"], bool(v["use"])))
+        attempt(lambda: model.press_bulk(v["kind"], v["scope"], bool(v["use"])), redraw_refused=False)
 
     @reactive.effect
     @reactive.event(input.undo)
