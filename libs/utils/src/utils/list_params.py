@@ -12,12 +12,21 @@ against that set and words the refusal. It names no parameter and no component.
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Iterable, Optional, Tuple
+
+import yaml
 
 
 def _list_form(key: str, value: str) -> str:
-    plain = value and not any(c in value for c in ",:[]{}#&*!|>'\"%@`") and value == value.strip()
-    return f"write {key}: [{value}]" if plain else f"write {key}: [\"{value}\"]"
+    """`write key: [value]`, quoted when YAML would read the plain text as something else (2020, 1.10, yes, null, ~, a date, a colon, a quote mark): decided by a
+    round trip, so that what the user copies into the recipe is the same text."""
+    plain = f"[{value}]"
+    try:
+        same = yaml.safe_load(plain) == [value]
+    except yaml.YAMLError:
+        same = False
+    return f"write {key}: " + (plain if same else f"[{json.dumps(value, ensure_ascii=False)}]")
 
 
 def text_for_list(component: str, key: str, value: Any, list_only: Iterable[str]) -> Optional[Tuple[str, str]]:
@@ -26,4 +35,4 @@ def text_for_list(component: str, key: str, value: Any, list_only: Iterable[str]
     if not isinstance(value, str) or key not in set(list_only):
         return None
     return (f"{key} is the text {value!r}, but {component} takes a list there: plotnine would read the text letter by letter and draw a different picture",
-            _list_form(key, value) + " (a list with one item)")
+            _list_form(key, value))

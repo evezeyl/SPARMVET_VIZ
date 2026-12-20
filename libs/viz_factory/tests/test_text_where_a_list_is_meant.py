@@ -123,3 +123,16 @@ def test_a_date_scale_keeps_its_text_breaks():
     frame = pl.DataFrame({"d": [__import__("datetime").date(2024, m, 1) for m in (1, 2, 3, 4)], "v": [1.0, 2.0, 3.0, 4.0]})
     draw([{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_x_datetime", "params": {"date_breaks": "1 month"}}], {"x": "d", "y": "v"}, frame)
     draw([{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_x_datetime", "params": {"breaks": "1 month"}}], {"x": "d", "y": "v"}, frame)
+
+
+TRICKY = ["abc", "2020", "1.10", "yes", "no", "on", "off", "null", "~", "2024-01-01", "-", "a, b", "a: b", "#x", "[x]", "say \"hi\"", "it's", "back\\slash", "ä ö", " pad ", "", "0x10", "1e3", "true"]
+
+
+@pytest.mark.parametrize("value", TRICKY)
+def test_the_advice_gives_back_the_same_text_when_it_is_copied_into_the_recipe(value):
+    """YAML reads 2020 as a number, yes as a boolean, 2024-01-01 as a date: the advice must not change the type of the text it advises."""
+    import yaml
+    from utils.list_params import text_for_list
+    _, fix = text_for_list("c", "limits", value, ["limits"])
+    assert fix.startswith("write ")
+    assert yaml.safe_load(fix.removeprefix("write ")) == {"limits": [value]}
