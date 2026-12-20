@@ -13,7 +13,7 @@ themselves (a filter or a column drop written at a tier) are not applied here: t
 from __future__ import annotations
 
 # @deps
-# provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:range_line_text, function:number_widget_limits, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:inapplicable_filter_rows, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
+# provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:range_line_text, function:number_widget_limits, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:stale_filter_rows, function:stale_filters_notice, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
 # consumes: polars, app/shared/build.py (TIER1_KEY_META), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/filter_words.py, libs/utils/src/utils/na_choice.py
 # consumed_by: app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/tests/test_filter_dialog_values.py, app/tests/test_filter_four_way_pickers.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_filter_value_kept.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-051
@@ -730,13 +730,39 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
     return (op, text, "both") if text else None
 
 
-def inapplicable_filter_rows(lf, filter_rows: list) -> list:
-    """Filter rows whose column is absent from lf; they are skipped, not applied (issue #56)."""
-    try:
-        names = set(lf.collect_schema().names())
-    except Exception:
+def stale_filter_rows(rows: list, types: dict) -> list:
+    """The filter rows the table `types` (column name -> dtype, `column_types`) can no longer take, each with the plain reason: [(row, reason)].
+
+    A row is stale when its column is not in the table, or when the table now holds it with another type than the one the row was built on
+    (the `dtype` the row carries; a row with no `dtype` is judged on the column alone). A value that no longer exists in the data is NOT stale:
+    the table with no row left is a valid answer (D-0050, ADR-104 point 1). An empty `types` says nothing (the table could not be read): nothing is stale then.
+    PROVISIONAL words (the owner reads them).
+    """
+    if not types:
         return []
-    return [f for f in filter_rows if f.get("column") is not None and f.get("column") not in names]
+    stale = []
+    for row in rows:
+        col = row.get("column")
+        if col is None:
+            continue
+        if col not in types:
+            stale.append((row, f"the table no longer has the column {col}"))
+            continue
+        built, now = row.get("dtype"), str(types[col])
+        if built and str(built) != now:
+            stale.append((row, f"the column {col} is now of another type ({now}, it was {built} when the filter was built)"))
+    return stale
+
+
+# PROVISIONAL words (the builder's; the owner reads them): told when filters were removed because the table behind the same view changed.
+def stale_filters_notice(removed: list) -> str | None:
+    """The one plain notice when exploration filters were removed because the table behind the view no longer fits them; None when nothing was removed.
+    `removed` is the list of (row, reason) of `stale_filter_rows`. Each filter is named with `describe_filter`, so the user can find it again."""
+    if not removed:
+        return None
+    lines = "; ".join(f"{describe_filter(r.get('column', ''), r.get('op', 'eq'), r.get('value', ''), na_of(r), r.get('closed'))}: {why}" for r, why in removed)
+    return ("These filters were removed because the data of the table you view changed, so they cannot be applied any more: "
+            f"{lines}. A filter is built on the columns of the table. Audited steps are kept.")
 
 
 def staged_filter_row(column: str, op: str, value, dtype: str, na_tick: bool | None, closed: str = "both", view: tuple | None = None) -> dict:
@@ -805,10 +831,12 @@ def _apply_filter_rows(lf, filter_rows: list) -> "pl.LazyFrame":
         col = f.get("column")
         if col is None:
             continue
-        # Issue #56: T1 is wide and T2 may be long, so a filter built on one view can name a
-        # column the active view does not have. Skip it (see inapplicable_filter_rows) rather than crash.
+        # Never skipped (D-0050; ADR-104 point 1; issue #56 first skipped it): a filter on a column the table does not have stops with a plain error that names
+        # the column. The handlers remove such a filter, with a notice, as soon as the table changes (`stale_filter_rows`); this is the last net, so that no filter
+        # that does not act is ever counted as acting. PROVISIONAL words.
         if actual_dtypes and col not in actual_dtypes:
-            continue
+            raise FilterValueError(f"The filter on the column {col} cannot be applied: the table you view has no column {col}",
+                                   "remove the filter, or show the table it was built on")
         dtype = actual_dtypes.get(col) or f.get("dtype")
         condition = filter_condition(col, f.get("op", "eq"), f.get("value"), dtype, f.get("closed", "both"))
         # NA-RULE-63: "keep" adds the rows with no value; a row without `na` removes them
