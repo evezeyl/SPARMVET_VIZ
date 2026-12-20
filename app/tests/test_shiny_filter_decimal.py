@@ -41,7 +41,7 @@ def decimal_app():
     (WORK / "t.tsv").write_text("sample_id\td\n" + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "d": {"type": "Decimal", "precision": 20, "scale": 18}}, entity_key="sample_id", label="t")
     schema["description"] = "One row per sample."
-    plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "geom_bar", "params": {}}], label="Samples")
+    plot = minimal_plot("t", {"x": "d"}, [{"name": "geom_bar", "params": {}}, {"name": "scale_x_discrete", "params": {}}], label="Samples")   # d on a discrete axis: the list operators are offered
     plot["description"] = "Samples."
     recipe = minimal_recipe("dec", label="Dec", schemas={"t": schema}, plots={"dec_plot": plot})
     recipe["info"]["description"] = "A Decimal column in the filter form, for a browser test."
@@ -101,14 +101,24 @@ def test_between_shows_the_exact_range_line_and_two_text_boxes(page: Page, decim
 
 
 def test_an_18_digit_value_keeps_only_the_row_that_is_equal(page: Page, decimal_app):
+    # `d` is on a discrete axis, so `eq` is the list: pick the one value, only its row stays (a float of it would match three rows)
     _open_form(page, decimal_app, "eq")
-    assert page.locator("#fb_value").get_attribute("type") == "text"
-    page.locator("#fb_value").fill("0.100000000000000001")
-    page.locator("#fb_value").press("Tab")
+    page.wait_for_function("() => { const e = document.getElementById('fb_value'); return e && e.selectize && Object.keys(e.selectize.options).length === 4; }", timeout=15_000)
+    page.evaluate("() => document.getElementById('fb_value').selectize.addItem('0.100000000000000001')")
     _wait_shiny(page)
     _add_and_apply(page)
     expect(page.locator("#filter_rows_ui")).to_contain_text("0.100000000000000001", timeout=10_000)
     wait_preview_rows(page, 1)
+
+
+def test_a_greater_or_equal_text_keeps_every_digit(page: Page, decimal_app):
+    _open_form(page, decimal_app, "ge")
+    assert page.locator("#fb_value").get_attribute("type") == "text"
+    page.locator("#fb_value").fill("0.100000000000000002")
+    page.locator("#fb_value").press("Tab")
+    _wait_shiny(page)
+    _add_and_apply(page)
+    wait_preview_rows(page, 2)   # 0.100000000000000002 and 5.5; a float of the text would keep the row 0.1 too
 
 
 def test_text_that_is_no_number_adds_nothing_and_says_why(page: Page, decimal_app):
@@ -120,3 +130,15 @@ def test_text_that_is_no_number_adds_nothing_and_says_why(page: Page, decimal_ap
     _wait_shiny(page)
     expect(page.locator(".shiny-notification-error")).to_contain_text("holds decimal numbers", timeout=8_000)
     expect(page.locator("#filter_rows_ui")).to_contain_text("No filters yet")
+
+
+def test_picking_two_values_from_the_list_keeps_both_rows(page: Page, decimal_app):
+    _open_form(page, decimal_app, "in")
+    first, second = "0.100000000000000001", "0.100000000000000002"
+    page.wait_for_function("() => { const e = document.getElementById('fb_value'); return e && e.selectize && Object.keys(e.selectize.options).length === 4; }", timeout=15_000)
+    options = page.evaluate("() => Object.keys(document.getElementById('fb_value').selectize.options)")
+    assert first in options and second in options              # every value of the column is in the list, none merged by a float
+    page.evaluate("(v) => { const s = document.getElementById('fb_value').selectize; v.forEach(x => s.addItem(x)); }", [first, second])
+    _wait_shiny(page)
+    _add_and_apply(page)
+    wait_preview_rows(page, 2)
