@@ -983,7 +983,10 @@ def test_ask_for_n_lines_followed_once_is_accepted_when_the_files_share_most_ids
     if kind == "ok":
         return
     n = int(re.search(r"Ask for (\d+) lines", text).group(1))
-    assert _outcome(lambda: make_dummy([dataclasses.replace(tables[0], lines=n), tables[1]], seed))[0] == "ok"
+    followed = _outcome(lambda: make_dummy([dataclasses.replace(tables[0], lines=n), tables[1]], seed))[0]
+    assert followed == "ok" or "can change" in text          # the search is bounded: when it finds none, the text says the number can change
+    if "the run is accepted" in text:
+        assert followed == "ok"                                # a promise made in the text is kept
 
 
 def test_parse_seed():
@@ -995,3 +998,49 @@ def test_parse_seed():
 def test_wrong_seed_text_gives_the_plan_without_a_seed():
     tables = _two_files_with_shared_ids(lines_a=None)
     assert plan(tables, seed=dummy.parse_seed("abc")) == plan(tables)
+
+
+@pytest.mark.parametrize("text", ["--3", "\u00b2", "3-", "+3", "- 3", "3 3", "1e3", "\u0663", "9" * 5000, "-" + "9" * 5000, 7, [1]])
+def test_parse_seed_never_raises_and_refuses_what_is_not_a_plain_whole_number(text):
+    assert dummy.parse_seed(text) is None
+
+
+def test_parse_seed_accepts_one_optional_minus_and_ascii_digits():
+    assert dummy.parse_seed("007") == 7 and dummy.parse_seed("-0") == 0 and dummy.parse_seed(" -12 ") == -12
+    assert dummy.parse_seed("9" * 100) == int("9" * 100)
+
+
+def _count_resolves(monkeypatch):
+    calls = []
+    real = dummy._resolve
+    monkeypatch.setattr(dummy, "_resolve", lambda *a, **k: (calls.append(1), real(*a, **k))[1])
+    return calls
+
+
+def test_the_search_for_an_accepted_number_is_bounded(monkeypatch):
+    """A seed for which no number is accepted: the refusal costs a few plans, not one per line of the file (150 numbers could be tried here)."""
+    mk = lambda name, ids, **kw: table(name, ["id", "v"], [(i, "x") for i in ids], id_column="id", **kw)
+    a = [f"a{i}" for i in range(100)] + [f"c{i}" for i in range(150)]
+    b = [f"b{i}" for i in range(100)] + [f"c{i}" for i in range(150)]
+    tables = [mk("a.tsv", a, lines=240), mk("b.tsv", b)]
+    calls = _count_resolves(monkeypatch)
+    texts = {s: _outcome(lambda s=s: plan(tables, seed=s))[1] for s in range(6)}
+    assert any("this number can change" in t for t in texts.values())      # a seed with no accepted number among the tries exists here
+    assert len(calls) <= 6 * 10                               # a few plans per refusal, never one per line of the file
+
+
+def test_without_a_seed_nothing_is_searched_and_no_run_is_promised(monkeypatch):
+    tables = _two_files_with_shared_ids()
+    tables[1] = dataclasses.replace(tables[1], lines=5)        # refused for every pick, with or without a seed
+    calls = _count_resolves(monkeypatch)
+    kind, text = _outcome(lambda: plan(tables))
+    assert kind == "refused" and "no new repeats" in text
+    assert len(calls) == 1                                       # no search
+    assert "the run is accepted" not in text and "this number can change" not in text
+    assert plan(_two_files_with_shared_ids(lines_a=None)) is not None and len(calls) == 2
+
+
+def test_an_empty_seed_text_gives_the_plan_without_a_search(monkeypatch):
+    calls = _count_resolves(monkeypatch)
+    plan(_two_files_with_shared_ids(), seed=dummy.parse_seed(""))
+    assert len(calls) == 1
