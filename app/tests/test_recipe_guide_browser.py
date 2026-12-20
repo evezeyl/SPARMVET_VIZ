@@ -175,6 +175,7 @@ def test_the_panel_folded_by_hand_while_the_guide_is_open_opens_again_at_the_nex
             page.locator("#btn_recipe_guide").click()
             page.wait_for_function("() => !document.querySelector('#audit_sidebar').closest('.bslib-sidebar-layout').classList.contains('sidebar-collapsed')", timeout=30_000)
             _guide_stays_open(page)
+            page.wait_for_function("() => { const e = document.querySelector('#audit_sidebar'); return e.getBoundingClientRect().width > 50 && getComputedStyle(e).visibility !== 'hidden'; }", timeout=30_000)      # the panel slides open
             assert _panel_is_open(page) and not g.server_errors(log)
         finally:
             page.close()
