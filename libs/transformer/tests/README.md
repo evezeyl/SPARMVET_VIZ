@@ -37,7 +37,7 @@ data_schemas:
 ## Test Runners
 
 - **debug_wrangler.py**: Dedicated runner for Layer 1 actions.
-  - usage: `python debug_wrangler.py --data-analysis-recipe path/to/data_analysis_recipe.yaml --tier [tier1|tier2|all]`
+  - usage: `python debug_wrangler.py --data-analysis-recipe path/to/data_analysis_recipe.yaml --output <file or folder> --tier [tier1|tier2|all]`
 - **test_action_recipe_pairs.py**: pytest check of the 1:1:1 pairs of every registered action (replaces the old integrity suite).
 
 ## Materialization Gate (@verify)
@@ -51,4 +51,4 @@ PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests/ -v
 ```
 
 Test modules:
-- `test_ui_schemas.py` — verifies all 19 `@register_action(ui_schema=...)` entries in `ACTION_SCHEMAS` (440+ assertions). Checks required fields, valid widget types, context tags, and that `params` keys match the actual `spec.get()` call signatures in each action function.
+- `test_ui_schemas.py` — verifies the `@register_action(ui_schema=...)` entries in `ACTION_SCHEMAS`. Checks required fields, valid widget types, context tags, and that `params` keys match the actual `spec.get()` call signatures in each action function.
