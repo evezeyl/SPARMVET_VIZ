@@ -74,10 +74,10 @@ def test_two_sessions_have_two_folders_and_one_cannot_see_the_files_of_the_other
 def test_the_sweep_removes_the_folder_of_a_process_that_is_gone_and_keeps_a_live_one(tmp_path):
     work = tmp_path / "w"
     live = _model(work)
-    dead = work / "pzik0zj-1-an_earlier_run"          # the name of a folder made by a process that no longer runs (as in test_session_intake_lifecycle)
+    dead = work / ("pzik0zj-1-" + "ab" * 6)          # the name of a folder made by a process that no longer runs (as in test_session_intake_lifecycle)
     (dead / "in").mkdir(parents=True)
     (dead / "in" / "a.tsv").write_bytes(A)
-    removed = session_data.clean_intake(work)
+    removed = testlab_work.sweep(work)
     assert dead.name in removed and not dead.exists()                                                  # MUTATION W3 fails here
     assert live.scratch.is_dir(), "a folder of the running process is not touched"
     live.close()
@@ -92,7 +92,7 @@ def test_the_start_of_the_app_sweeps_the_folder_of_screen_too(tmp_path, monkeypa
         first = Bootloader()
     work = first.get_app_folder(testlab_work.WORK_FOLDER_KEY)
     assert work.is_dir() and work.parent.name == APP_ROOT_NAME, "the folder is made with the others, from the bootloader's location"
-    left = work / "pzik0zj-1-an_earlier_run" / "in"
+    left = work / ("pzik0zj-1-" + "ab" * 6) / "in"
     left.mkdir(parents=True)
     (left / "a.tsv").write_bytes(A)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -138,3 +138,48 @@ def test_on_windows_a_name_over_the_budget_is_refused_in_plain_words_and_off_win
     assert too_long in {f.name for f in other.files}
     windows.close()
     other.close()
+
+
+def test_no_folder_is_made_until_the_first_file_is_added(tmp_path):
+    work = tmp_path / "never"
+    m = _model(work)
+    assert not work.exists(), "a started screen with no file makes nothing on disk"
+    m.close()
+    assert not work.exists()
+    m.add("a.tsv", A)
+    assert m.scratch.is_dir()
+    m.close()
+
+
+def test_a_working_folder_that_cannot_be_made_refuses_the_file_in_one_plain_sentence_and_nothing_else_stops(tmp_path):
+    import os
+    if os.geteuid() == 0:
+        pytest.skip("root can write in a read-only folder")
+    parent = tmp_path / "ro"
+    parent.mkdir()
+    parent.chmod(0o500)
+    try:
+        m = _model(parent / "testlab_work")                      # the parent cannot be written: the folder cannot be made
+        assert m.files == [] or list(m.files) == []             # creating the model did not fail (HOME starts)
+        with pytest.raises(FileRefused) as raised:
+            m.add("a.tsv", A)
+        assert "working folder" in str(raised.value) and str(parent) in str(raised.value) and "\n" not in str(raised.value)    # MUTATION W6 fails here
+        assert not m.files, "the refused file is not listed"
+        m.close()
+    finally:
+        parent.chmod(0o700)
+
+
+def test_the_sweep_leaves_what_is_not_a_working_folder_of_the_app_and_says_so_once(tmp_path, capsys):
+    work = tmp_path / "w"
+    work.mkdir()
+    (work / "notes.txt").write_text("mine")
+    (work / "my_folder").mkdir()
+    (work / "my_folder" / "x.tsv").write_bytes(A)
+    dead = work / ("pzik0zj-1-" + "cd" * 6)
+    (dead / "in").mkdir(parents=True)
+    removed = testlab_work.sweep(work)
+    assert removed == [dead.name] and not dead.exists()
+    assert (work / "notes.txt").read_text() == "mine" and (work / "my_folder" / "x.tsv").is_file()         # MUTATION W7 fails here
+    out = capsys.readouterr().out
+    assert out.count("[Bootloader]") == 1 and "notes.txt" in out and "my_folder" in out

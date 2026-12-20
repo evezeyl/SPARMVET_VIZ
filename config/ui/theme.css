@@ -1536,7 +1536,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-tl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
 .spv-tl-title { font-size: 1.0rem; font-weight: 700; color: #345beb; }
 .spv-tl-sub { font-size: 0.75rem; color: #6c757d; }
-.spv-tl-entry { font-size: 0.8rem; font-weight: 600; color: #ffffff; background: #345beb; border: 1px solid #345beb; border-radius: 6px; padding: 2px 10px; }
+.spv-tl-entry { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; }
 .spv-tl-check { font-size: 0.8rem; font-weight: 700; color: #1a1a1a; }
 .spv-tl-message { font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #d5efec; border-left: 3px solid #0b6358; border-radius: 4px; padding: 6px 10px; }
 .spv-tl-message.spv-tl-bad, .spv-tl-bad { background: #ffe0e0; color: #d62828; border-radius: 4px; padding: 4px 8px; margin: 4px 0; font-weight: 600; }
@@ -1565,7 +1565,13 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-tl-select, .spv-tl-typed { height: 26px; padding: 0 6px; font-size: 0.75rem; border: 1px solid #dee2e6; border-radius: 4px; }
 .spv-tl-typed { min-width: 180px; }
 .spv-tl-kind { border-top: 1px solid #e9ecef; padding: 4px 0; }
-.spv-tl-decision { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-bottom: 1px solid #e9ecef; padding: 3px 0; }
+.spv-tl-rightcard { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 10px; min-width: 0; }
+.spv-tl-rightcard .spv-tl-btn { height: auto; min-height: 28px; padding: 4px 10px; white-space: normal; }
+.spv-tl-decision { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 3px 0; }
+.spv-tl-decisionwrap { border-bottom: 1px solid #e9ecef; padding: 4px 0; }
+.spv-tl-settled { font-size: 0.75rem; color: #6c757d; margin: 2px 0 2px 8px; }
+.spv-tl-settled ul { margin: 2px 0; padding-left: 16px; }
+.spv-tl-settled summary { font-size: 0.75rem; }
 .spv-tl-details { margin: 4px 0; font-size: 0.8rem; }
 .spv-tl-details summary { cursor: pointer; font-weight: 600; color: #345beb; }
 .spv-tl-bulk { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 4px 8px; margin-top: 8px; }

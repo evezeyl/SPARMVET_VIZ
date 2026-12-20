@@ -175,3 +175,57 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     with zipfile.ZipFile(io.BytesIO(target.read_bytes())) as zf:
         assert {"metadata.tsv", "amr.tsv", "lookup.tsv", "changes.tsv", "id_changes.tsv", "decisions.yaml"} <= set(zf.namelist())
     assert {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files.values()} == before, "her files are byte-identical afterwards"
+
+
+@SKIP
+def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_back_at_1100_px(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    files = write_example(tmp_path)
+    page.set_viewport_size({"width": 1100, "height": 900})
+    _open_test_lab(page, shiny_app)
+    page.set_input_files("#tl-files", [str(p) for p in files.values()])
+    _wait(page)
+    for i in range(3):
+        page.locator("button:has-text('Use the proposal')").nth(i).click()
+        _wait(page)
+    page.click("button:has-text('Read the files')")
+    _wait(page)
+    cards = page.locator(".spv-tl-filecard")
+    cards.nth(0).locator("select").nth(2).select_option(label="sample_id")
+    _wait(page)
+    cards.nth(0).locator("input[type=radio]").check()
+    _wait(page)
+    cards.nth(1).locator("select").nth(2).select_option(label="sample_id")
+    _wait(page)
+    cards.nth(2).locator("select").nth(2).select_option(index=1)
+    _wait(page)
+    page.click("button:has-text('Check the files')")
+    _wait(page)
+    nav = page.locator("#nav_sidebar #tl-steps_nav")
+    nav.locator(".spv-tl-node:has-text('3 Inside')").click()
+    _wait(page)
+    page.locator(".theater-container-main .spv-tl-primary").click()
+    _wait(page)
+    nav.locator(".spv-tl-node:has-text('4 Items')").click()
+    _wait(page)
+    centre = page.locator(".theater-container-main:visible")
+    expect(centre).to_contain_text("16 items to decide. Decisions made: 0.")
+    page.locator(".theater-container-main .spv-tl-choice").first.click()
+    _wait(page)
+    expect(centre).to_contain_text("This also settled 6 other items and 1 new item appeared")      # said after the decision
+    expect(centre).to_contain_text("10 items to decide. Decisions made: 1.")                       # the top line and the card agree
+    right = page.locator("#audit_sidebar")
+    expect(right.locator(".spv-tl-rightcard")).to_have_count(1)
+    expect(right).to_contain_text("Decisions made: 1.")
+    expect(right.locator(".spv-tl-decision")).to_contain_text("1. s008 becomes S008")
+    right.locator(".spv-tl-settled summary").click()                                               # foldable: more than two items
+    expect(right.locator(".spv-tl-settled li")).to_have_count(7)
+    undo = right.locator("button:has-text('Undo')")
+    box, panel = undo.bounding_box(), right.locator(".spv-tl-rightcard").bounding_box()
+    assert box["x"] >= panel["x"] and box["x"] + box["width"] <= panel["x"] + panel["width"], "Undo is inside the card, not cut"
+    undo.click()
+    _wait(page)
+    expect(centre).to_contain_text("16 items to decide. Decisions made: 0.")                       # Undo brings the 6 and the 1 back
+    expect(right.locator(".spv-tl-decision")).to_have_count(0)
+    # the entry line is plain text, not a control
+    assert page.locator(".theater-container-main .spv-tl-entry:visible").evaluate("e => e.tagName") == "SPAN"
+    assert page.locator(".theater-container-main .spv-tl-entry:visible").evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"

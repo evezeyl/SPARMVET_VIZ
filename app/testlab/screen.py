@@ -331,7 +331,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         locked = model.locked
         return ui.div(
             ui.div(ui.span(words.TITLE, class_="spv-tl-title"), ui.span(words.SUBTITLE, class_="spv-tl-sub"),
-                   ui.span(words.ENTRY, class_="spv-tl-entry", **{"aria-current": "true"}),
+                   ui.span(words.ENTRY, class_="spv-tl-entry"),
                    ui.tags.button(words.CHANGE_FILES, type="button", class_="spv-tl-btn", onclick=_send(ns("change_files"), "Date.now()")) if locked else ui.span(),
                    class_="spv-tl-row"),
             ui.div(ui.span(model.summary(), class_="spv-tl-check", id=ns("summary_line")), class_="spv-tl-row"),
@@ -499,8 +499,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
 
     # -- step 4
     def _item_html(v: ItemView) -> list:
-        parts = [ui.div(f"Item {v.number}: {v.title}", class_="spv-tl-step"),
-                 ui.div(words.item_progress(v.decided_total, v.total, v.open_total), class_="spv-tl-nodenote")]
+        parts = [ui.div(words.item_heading(v.position, v.open_total, v.title), class_="spv-tl-step"),
+                 ui.div(words.counts_line(v.open_total, v.decisions), class_="spv-tl-nodenote")]
         parts += [ui.div(ui.HTML(_md(line)), class_="spv-tl-note spv-tl-sentence") for line in v.lines]
         if v.note:
             parts.append(ui.div(ui.HTML(_md(v.note)), class_="spv-tl-note"))
@@ -578,16 +578,25 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     def right_view():
         rev.get()
         if tool.get() != words.TOOL_PREPARE:
-            return ui.div(words.RIGHT_NO_DECISIONS, class_="spv-tl-note")
+            return ui.div(ui.div(words.RIGHT_NO_DECISIONS, class_="spv-tl-note"), class_="spv-tl-rightcard")
         if model.run is None:
-            return ui.div(words.RIGHT_EMPTY, class_="spv-tl-note")
+            return ui.div(ui.div(words.RIGHT_EMPTY, class_="spv-tl-note"), class_="spv-tl-rightcard")
         decisions = model.decisions()
-        parts = [ui.div(words.decisions_so_far(len(decisions)), class_="spv-tl-nodenote")]
+        parts = [ui.div(words.decisions_so_far(model.counts().decisions), class_="spv-tl-nodenote")]
         for d in decisions:
-            parts.append(ui.div(ui.span(ui.HTML(_md(f"{d.number}. {d.text}")), class_="spv-tl-note"),
-                                ui.tags.button(words.UNDO, type="button", class_="spv-tl-btn", onclick=_send_once(ns("undo"), str(d.number))), class_="spv-tl-decision"))
+            inner = [ui.div(ui.span(ui.HTML(_md(f"{d.ordinal}. {d.text}")), class_="spv-tl-note"),
+                            ui.tags.button(words.UNDO, type="button", class_="spv-tl-btn", onclick=_send_once(ns("undo"), str(d.number))), class_="spv-tl-decision")]
+            if d.settled and (d.settled.gone or d.settled.new):
+                st = d.settled
+                items = "".join(f"<li>{_md(what)}: {_e(why)}</li>" for what, why in st.gone) + "".join(f"<li>New: {_md(n)}</li>" for n in st.new)
+                head = _e(words.settled_summary(len(st.gone), len(st.new), listed_on_the_right=False))
+                if len(st.gone) + len(st.new) <= 2:
+                    inner.append(ui.HTML(f'<div class="spv-tl-settled"><div>{head}</div><ul>{items}</ul></div>'))
+                else:
+                    inner.append(ui.HTML(f'<details class="spv-tl-details spv-tl-settled"><summary>{head}</summary><ul>{items}</ul></details>'))
+            parts.append(ui.div(*inner, class_="spv-tl-decisionwrap"))
         parts.append(ui.div(ui.download_button("record", words.SAVE_CHOICES, class_="spv-tl-btn"), class_="spv-tl-row"))
-        return ui.div(*parts)
+        return ui.div(*parts, class_="spv-tl-rightcard")
 
     @render.download(filename="decisions.yaml")
     def record():

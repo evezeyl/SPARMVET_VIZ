@@ -8,7 +8,7 @@ The path budget (D-1165, `utils.path_length`): the longest path the app writes b
 for the file name is `name_budget()`; on Windows a file name longer than that is refused when it is added, with the sentence of `words.name_too_long_for_path`.
 
 # @deps
-# provides: constant:WORK_FOLDER_KEY, function:name_budget, function:settings_values, function:longest_scratch_name
+# provides: constant:WORK_FOLDER_KEY, function:sweep, function:name_budget, function:settings_values, function:longest_scratch_name
 # consumes: app/modules/app_root.py, app/modules/session_data.py, app/modules/session_manager.py, libs/utils/src/utils/path_length.py
 # consumed_by: app/src/server.py, app/src/bootloader.py, app/tests/test_testlab_work.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 16.3)
@@ -16,6 +16,8 @@ for the file name is `name_budget()`; on Windows a file name longer than that is
 """
 from __future__ import annotations
 
+import re
+import shutil
 from pathlib import Path
 
 from app.modules import session_data
@@ -44,3 +46,27 @@ def settings_values(work_folder: Path) -> dict:
     """The fields of `TestLabSettings` that say where the working copies go: `work_folder`, a folder name that starts with this process's owner part (so the sweep can tell whose it is), and the name
     budget. A plain dict: HOME's files import nothing of `app.testlab` (rule T3), so `server.py` (the composition root) builds the settings with it."""
     return {"scratch_parent": Path(work_folder), "scratch_prefix": session_data.intake_owner_prefix(), "name_budget": name_budget()}
+
+
+_OWN_FORM = re.compile(r"^p[0-9a-z]+-[0-9a-z?]+-[0-9a-f]{%d}$" % INTAKE_TOKEN_HEX)    # what `settings_values` and the model name a folder: owner part + token
+
+
+def sweep(work_root: Path) -> list[str]:
+    """Remove the working folders of a process that is gone (the bootloader runs it at start). Only a child that has the form the app gives its folders is judged; anything else in the folder
+    (a file, a folder of another name: not ours) is left where it is and ONE line says so, so that nothing the user put there is deleted. Returns the names removed."""
+    root = Path(work_root)
+    removed: list[str] = []
+    if not root.is_dir():
+        return removed
+    foreign: list[str] = []
+    for child in sorted(root.iterdir()):
+        if not child.is_dir() or not _OWN_FORM.match(child.name):
+            foreign.append(child.name)
+            continue
+        if session_data.intake_owner_alive(child.name):
+            continue
+        shutil.rmtree(child, ignore_errors=True)
+        removed.append(child.name)
+    if foreign:
+        print(f"[Bootloader] TEST_LAB's working folder {root} holds {len(foreign)} item(s) that are not its own working folders and were left alone: " + ", ".join(foreign[:5]) + (", ..." if len(foreign) > 5 else "") + ".")
+    return removed

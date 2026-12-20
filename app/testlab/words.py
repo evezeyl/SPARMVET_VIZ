@@ -337,8 +337,14 @@ def unknown_choice(key: str) -> str:
 CANNOT_DECIDE = "This item cannot be decided here."
 
 
-def item_progress(decided: int, total: int, open_: int) -> str:
-    return f"{decided} of {total} decided. {open_} still open."
+def counts_line(items_open: int, decisions: int) -> str:
+    """The one sentence of the counts: the top line and the item card say exactly this (one source, `PrepareModel.counts`)."""
+    return f"{_n(items_open, 'item')} to decide. Decisions made: {decisions}."
+
+
+def item_heading(position: int, open_total: int, title: str) -> str:
+    """The heading of the item in hand: its place among the items still open (the numbers of the others change when one is decided, so no fixed number is shown)."""
+    return f"Open item {position} of {open_total}: {title}"
 
 
 def nothing_open(decisions: int) -> str:
@@ -346,7 +352,7 @@ def nothing_open(decisions: int) -> str:
 
 
 def decisions_so_far(count: int) -> str:
-    return f"{_n(count, 'decision')} so far"
+    return f"Decisions made: {count}."
 
 
 def change_counts(changes: int, ids: int) -> str:
@@ -364,7 +370,7 @@ def could_not_read(name: str, why: str) -> str:
 def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: int) -> str:
     """The second line of the top bar once the files are checked (design 4.1)."""
     return (f"{_n(files, 'file')} read. {auto_text} Inside values: {_n(kinds, 'kind')} offered (ticked). "
-            f"{_n(items_open, 'item')} still to decide, {_n(made, 'decision')} made. Nothing is written until every item is decided.")
+            f"{counts_line(items_open, made)} Nothing is written until every item is decided.")
 
 
 def encoding_line(encoding: str, separator: str) -> str:
@@ -484,8 +490,12 @@ def decision_bulk(count: int, use: bool) -> str:
     return f"Every item of one kind ({count}): " + ("use the first suggestion" if use else "keep separate")
 
 
-def decision_use(value: str, shown: str) -> str:
-    return f"Use `{value}` for {shown}"
+def decision_use(value: str, changed: Sequence[str]) -> str:
+    """"`s008` becomes `S008`": the value that changes, then what it becomes (a value that already is the chosen one is not named)."""
+    if not changed:
+        return f"`{value}` is kept as it is"
+    names = ", ".join(f"`{c}`" for c in changed)
+    return f"{names} {'becomes' if len(changed) == 1 else 'become'} `{value}`"
 
 
 def decision_typed_many(pairs: Sequence[tuple], more: bool) -> str:
@@ -506,6 +516,45 @@ def keep_line_words(line: int) -> str:
 
 def undone_more(numbers: Sequence[int]) -> str:
     return "Undone. Also undone, because it named values that are not there now: " + "; ".join(f"decision {n}" for n in numbers) + "."
+
+
+# what a decision settles besides its own items (the library re-checks the files after every decision)
+REASON_VALUES_CHANGED = "the values it asked about were changed by this decision"
+
+
+def reason_value_changed(value: str) -> str:
+    return f"`{value}` is written another way now"
+
+
+def reason_in_every_file(value: str) -> str:
+    return f"`{value}` is now in every file it was missing from, so it is no longer an id to check against another"
+
+
+def settled_summary(gone: int, new: int, listed_on_the_right: bool = True) -> str:
+    parts = []
+    if gone:
+        parts.append(f"This also settled {_n(gone, 'other item')}")
+    if new:
+        parts.append(f"{_n(new, 'new item')} appeared")
+    text = " and ".join(parts) if gone else parts[0].capitalize()
+    return text + (" (listed under the decision on the right)." if listed_on_the_right else ".")
+
+
+def settled_back(count: int) -> str:
+    return f"The {_n(count, 'item')} it had settled {'is' if count == 1 else 'are'} open again."
+
+
+def record_settled(number: int, text: str, gone: Sequence[str], new: Sequence[str]) -> str:
+    parts = []
+    if gone:
+        parts.append(f"settled {len(gone)} other items: " + "; ".join(gone))
+    if new:
+        parts.append(f"{len(new)} new items appeared: " + "; ".join(new))
+    return f"the decision with log number {number} ({text}) also " + ", and ".join(parts)
+
+
+def work_folder_refused(folder: str, why: str) -> str:
+    return f"The file cannot be added: TEST_LAB cannot make its working folder in {folder} ({why}). Nothing was changed; the rest of the app works. Check that the folder can be written to."
 
 
 # the three things the review asked for

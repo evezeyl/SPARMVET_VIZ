@@ -139,10 +139,9 @@ class BulkView:
 class ItemView:
     item_id: str
     number: int
-    position: int            # the place of this item among the open items, from 1
+    position: int            # the place of this item among the open items, from 1 (the only item number the user reads)
     open_total: int
-    decided_total: int
-    total: int
+    decisions: int
     title: str
     lines: tuple[str, ...]
     buttons: tuple[Button, ...]
@@ -173,9 +172,25 @@ class InsideLine:
 
 
 @dataclass(frozen=True)
+class Settled:
+    """What one decision did to the OTHER items (the library re-checks the files after every decision): `gone` are (what the item asked, why it is settled), `new` are what appeared."""
+    gone: tuple[tuple[str, str], ...] = ()
+    new: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Counts:
+    """The one source of the numbers on the screen: the top line, the item card and the right panel all read this."""
+    open_items: int
+    decisions: int
+
+
+@dataclass(frozen=True)
 class DecisionView:
-    number: int
+    number: int                 # the log's number: what Undo takes
     text: str
+    ordinal: int = 0            # 1, 2, 3 in the order the decisions in force were made: what the user reads
+    settled: Optional[Settled] = None
 
 
 def _quoted(text: str) -> str:
@@ -214,22 +229,11 @@ class PrepareModel:
 
     def __init__(self, scratch_parent: Optional[Path] = None, *, scratch_prefix: Optional[str] = None, name_budget: Optional[int] = None,
                  windows: Optional[bool] = None, clock: Optional[Callable[[], str]] = None):
-        if scratch_parent is not None:
-            Path(scratch_parent).mkdir(parents=True, exist_ok=True)
-        if scratch_parent is not None and scratch_prefix is not None:
-            while True:      # a folder of its own, named for the owner process and a random token (the way HOME names an intake folder); a name that is taken gets another token
-                folder = Path(scratch_parent) / (scratch_prefix + uuid.uuid4().hex[:TOKEN_HEX])
-                try:
-                    folder.mkdir()
-                    break
-                except FileExistsError:
-                    continue
-            self.scratch = folder
-        else:
-            self.scratch = Path(tempfile.mkdtemp(prefix="testlab_", dir=str(scratch_parent) if scratch_parent else None))
+        self._scratch_parent = Path(scratch_parent) if scratch_parent is not None else None
+        self._scratch_prefix = scratch_prefix
+        self._scratch: Optional[Path] = None      # made at the first file (an unwritable folder must not stop the rest of the app at the start of a session)
         self._name_budget = name_budget
         self._windows = windows
-        (self.scratch / "in").mkdir()
         self._clock = clock
         self._files: dict[str, FileEntry] = {}
         self._run: Optional[Run] = None
@@ -240,10 +244,35 @@ class PrepareModel:
         self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
         self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
         self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files), ...) the user confirmed would join samples
+        self._settled: dict[int, Settled] = {}                                 # decision number (the log's) -> the items it settled and the items it brought
+
+    @property
+    def scratch(self) -> Path:
+        """The model's own working folder, made when it is first needed. Refused, in one plain sentence, when it cannot be made."""
+        if self._scratch is None:
+            try:
+                if self._scratch_parent is not None:
+                    self._scratch_parent.mkdir(parents=True, exist_ok=True)
+                if self._scratch_parent is not None and self._scratch_prefix is not None:
+                    while True:      # a folder of its own, named for the owner process and a random token (the way HOME names an intake folder); a taken name gets another token
+                        folder = self._scratch_parent / (self._scratch_prefix + uuid.uuid4().hex[:TOKEN_HEX])
+                        try:
+                            folder.mkdir()
+                            break
+                        except FileExistsError:
+                            continue
+                else:
+                    folder = Path(tempfile.mkdtemp(prefix="testlab_", dir=str(self._scratch_parent) if self._scratch_parent else None))
+                (folder / "in").mkdir()
+            except OSError as error:
+                raise FileRefused(words.work_folder_refused(str(self._scratch_parent or tempfile.gettempdir()), error.strerror or type(error).__name__)) from error
+            self._scratch = folder
+        return self._scratch
 
     def close(self) -> None:
         """Remove the model's own folder (only that: the user's files were never here)."""
-        shutil.rmtree(self.scratch, ignore_errors=True)
+        if self._scratch is not None:
+            shutil.rmtree(self._scratch, ignore_errors=True)
         self._closed = True
 
     # ---- the files (step 1) ---------------------------------------------------------------------------------------------------
@@ -562,20 +591,25 @@ class PrepareModel:
         skipped = self._run.findings.similar.skipped
         return words.similar_not_looked(skipped) if skipped else ""
 
+    def counts(self) -> Counts:
+        """The items still to decide and the decisions in force, counted once: the top line, the item card and the right panel read this and nothing else."""
+        run = self._need_run()
+        return Counts(len(run.open_items()), len(run.active_decisions()))
+
     def summary(self) -> str:
         """The second line of the top bar (design 4.1)."""
         if self._run is None:
             return words.TOP_SUMMARY_EMPTY
         run = self._run
-        count = run.open_count()
-        text = words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), count.items_open, len(run.active_decisions()))
+        counts = self.counts()
+        text = words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions)
         note = self.similar_note()
         return f"{text} {note}" if note else text
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:
         run = self._need_run()
-        return [run.item_number(i.id) for i in run.open_items()]
+        return list(range(1, len(run.open_items()) + 1))
 
     def current_item(self) -> str:
         """The id of the item in hand: the one the user went to, else the first open one; "" when none is open."""
@@ -607,10 +641,8 @@ class PrepareModel:
         open_ids = [i.id for i in run.open_items()]
         payload = item.payload
         title, lines, buttons, typed_label, note = self._describe(run, item)
-        count = run.open_count()
         bulk = self._bulk(run, payload)
-        return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), count.items_decided,
-                        count.items_open + count.items_decided, title, tuple(lines), tuple(buttons), typed_label, bulk, note,
+        return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), len(run.active_decisions()), title, tuple(lines), tuple(buttons), typed_label, bulk, note,
                         self._back[1] if self._back[0] == item_id else "")
 
     def _describe(self, run: Run, item) -> tuple:
@@ -675,10 +707,11 @@ class PrepareModel:
         if len(same) < 2:
             return None
         lines = []
+        open_ids = [o.id for o in run.open_items()]
         for i in same:
             g = i.payload
             first = vv.spelled(g.suggestions[0].value) if g.suggestions else None
-            lines.append(words.bulk_line(run.item_number(i.id), g.sentence, words.would_use(first) if first else words.NO_SUGGESTION))
+            lines.append(words.bulk_line(open_ids.index(i.id) + 1, g.sentence, words.would_use(first) if first else words.NO_SUGGESTION))
         return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), words.BULK_USE, words.BULK_KEEP, payload.sentence.split(":")[0])
 
     # ---- an id that already exists (the review of the first screen) -----------------------------------------------------------------
@@ -765,8 +798,55 @@ class PrepareModel:
             self._ask(item_id, ("item", item_id, key, typed), meets, typed)
         return self._decide_item(run, item_id, key, typed, meets)
 
+    # ---- what a decision settles besides its own items --------------------------------------------------------------------------
+    def _snapshot(self, run: Run) -> dict:
+        """{item id: (what the item asks, the item's payload)} of the open items, to find what a decision changes."""
+        return {i.id: (self._label(run, i), i.payload) for i in run.open_items()}
+
+    def _label(self, run: Run, item) -> str:
+        p = item.payload
+        title = self._describe(run, item)[0]
+        if isinstance(p, GroupItem):
+            names = ", ".join(_quoted(vv.spelled(m.value)) for m in p.group.members)
+        elif isinstance(p, SimilarPair):
+            names = f"{_quoted(p.first.spelled)} and {_quoted(p.second.spelled)}"
+        elif isinstance(p, SingleItem):
+            names = _quoted(p.spelled)
+        elif isinstance(p, Repeat):
+            names = f"{_quoted(vv.spelled(p.value))} in {p.table}"
+        elif isinstance(p, ColumnItem):
+            names = f"column {_quoted(p.column)} in {p.table}"
+        else:
+            names = ""
+        return f"{title}: {names}" if names else title
+
+    def _why_gone(self, run: Run, payload, ids_now: dict) -> str:
+        """Why an item that nobody decided is settled now, from the files as the copies would hold them (earlier decisions applied)."""
+        if isinstance(payload, SimilarPair):
+            for member in (payload.first, payload.second):
+                if not any(member.value in ids for ids in ids_now.values()):
+                    return words.reason_value_changed(member.spelled)
+            for member in (payload.first, payload.second):
+                if member.missing_from and all(member.value in ids_now.get(t, ()) for t in member.missing_from):
+                    return words.reason_in_every_file(member.spelled)
+        return words.REASON_VALUES_CHANGED
+
+    def _record_settled(self, run: Run, before: dict, targets: set) -> Settled:
+        after = self._snapshot(run)
+        ids_now = self._ids_now(run)
+        gone = tuple((before[k][0], self._why_gone(run, before[k][1], ids_now)) for k in before if k not in after and k not in targets)
+        new = tuple(after[k][0] for k in after if k not in before)
+        settled = Settled(gone, new)
+        if run.log:
+            self._settled[run.log[-1].number] = settled
+        return settled
+
+    def _settled_tail(self, settled: Settled) -> str:
+        return " " + words.settled_summary(len(settled.gone), len(settled.new)) if (settled.gone or settled.new) else ""
+
     def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list) -> str:
         p = run.item(item_id).payload
+        before = self._snapshot(run)
         try:
             if isinstance(p, GroupItem):
                 if key.startswith("use:"):
@@ -812,7 +892,7 @@ class PrepareModel:
             if made:
                 self._merges[made[-1].number] = tuple(meets)
         self._written = None
-        return words.DECIDED
+        return words.DECIDED + self._settled_tail(self._record_settled(run, before, {item_id}))
 
     def press_bulk(self, kind: str, scope: str, use: bool) -> str:
         """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised. When no item of the kind is open
@@ -837,6 +917,7 @@ class PrepareModel:
         return self._decide_bulk(run, kind, scope, use, meets)
 
     def _decide_bulk(self, run: Run, kind: str, scope: str, use: bool, meets: list) -> str:
+        before = self._snapshot(run)
         try:
             entry = run.decide_kind(kind, scope, assistant.USE if use else assistant.KEEP)
         except AssistantError as error:
@@ -844,27 +925,27 @@ class PrepareModel:
         if meets:
             self._merges[entry.number] = tuple(meets)
         self._written = None
-        return words.bulk_done(len(entry.bulk))
+        return words.bulk_done(len(entry.bulk)) + self._settled_tail(self._record_settled(run, before, {b[0] for b in entry.bulk}))
 
     # ---- the decisions (the right panel) ---------------------------------------------------------------------------------------
     def decisions(self) -> tuple[DecisionView, ...]:
         """The decisions in force, each with its number (Undo takes the number)."""
         run = self._need_run()
         out = []
-        for e in run.active_decisions():
+        for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
                 text = words.decision_bulk(len(e.bulk), e.choice == assistant.USE)
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:4]) + (", ..." if len(e.names) > 4 else "")
                 if e.choice == assistant.USE and e.value:
-                    text = words.decision_use(vv.spelled(e.value), shown)
+                    text = words.decision_use(vv.spelled(e.value), [s for v, s, _p in e.names if v != e.value])
                 elif e.choice == assistant.TYPE and e.typed:
                     text = words.decision_typed_many([(vv.spelled(m), vv.spelled(t)) for m, t in e.typed[:3]], len(e.typed) > 3)
                 elif e.choice == assistant.TYPE and e.value:
                     text = words.decision_typed_one(vv.spelled(e.value), shown)
                 else:
                     text = f"{_choice_words(e)} {shown}".strip()
-            out.append(DecisionView(e.number, text))
+            out.append(DecisionView(e.number, text, ordinal, self._settled.get(e.number)))
         return tuple(out)
 
     def undo(self, number: int) -> str:
@@ -874,6 +955,7 @@ class PrepareModel:
         if number not in {e.number for e in run.active_decisions()}:
             self._drop_question()
             raise StaleItem(words.STALE)
+        ordinals = {d.number: d.ordinal for d in self.decisions()}
         try:
             entries = run.undo(number)
         except AssistantError as error:
@@ -881,13 +963,19 @@ class PrepareModel:
         self._written = None
         self._current = ""
         self._drop_question()
-        return self._said_undone(entries[1:])
+        back = 0
+        for e in entries:
+            settled = self._settled.pop(e.undoes, None) if e.undoes is not None else None
+            back += len(settled.gone) if settled else 0
+            self._merges.pop(e.undoes, None) if e.undoes is not None else None
+        return self._said_undone([ordinals.get(e.undoes, e.undoes) for e in entries[1:]]) + (" " + words.settled_back(back) if back else "")
 
     @staticmethod
     def _said_undone(more: Sequence) -> str:
+        """`more`: the numbers, as the user reads them, of the later decisions undone with this one."""
         if not more:
             return words.UNDONE
-        return words.undone_more([e.undoes for e in more])
+        return words.undone_more(list(more))
 
     # ---- write (step 6) ---------------------------------------------------------------------------------------------------------
     def refusal(self) -> Optional[str]:
@@ -921,6 +1009,9 @@ class PrepareModel:
         run = self._need_run()
         active = {e.number for e in run.active_decisions()}
         lines = [words.merge_confirmed(n, vv.spelled(v), f) for n, meets in sorted(self._merges.items()) if n in active for v, f in meets]
+        for d in self.decisions():
+            if d.settled and (d.settled.gone or d.settled.new):
+                lines.append(words.record_settled(d.number, d.text, [f"{what} ({why})" for what, why in d.settled.gone], list(d.settled.new)))
         note = self.similar_note()
         if note:
             lines.append(words.SIMILAR_RECORD_PREFIX + note)
