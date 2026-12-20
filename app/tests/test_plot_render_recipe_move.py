@@ -4,8 +4,15 @@ provides: test:plot_render_recipe_move
 consumes: libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py (plot_entries)
 @end_deps
 
-BP-S4 (D-1136): `plot_render_recipe` lives in utils, is pure, and gives for every plot of every shipped recipe and Gallery example the dictionary recorded before the move
-(`app/tests/golden/plot_render_recipes.json`).
+BP-S4 (D-1136): `plot_render_recipe` lives in utils, is pure, and gives for every plot of every shipped recipe and Gallery example the dictionary recorded in
+`app/tests/golden/plot_render_recipes.json`.
+
+The record was rewritten for the `from:` format (FROM-FINISH, 2026-12-20). It was compared plot by plot with the record made before the move (62 plots): every
+difference was (a) a component or theme name that gained its prefix `plotnine_`, `modif_` or `step_` (247 values, each a registered name of the old name),
+(b) `target_dataset` written as `from` with the same table (44 plots), or (c) a plot that now reads a named place (T2 or T3): the steps of the plot are the
+last steps of the chain below the place, the older steps of the chain are the old tier 2 of the table it read (the tier2 of `typing_qc` is the named T2 `isolates`;
+the unique of `multi_resistance_by_*` is the named T2 `one_row_per_sample`, written before the fill of nulls, which does not change which row of a sample is kept).
+Nothing else differed.
 """
 import contextlib
 import glob
