@@ -16,7 +16,7 @@ outside quotes); the single field "Type a value" of a group (applied to every me
 words that `words.py` marks PROVISIONAL.
 
 # @deps
-# provides: class:PrepareModel, class:FileEntry, class:TableEntry, class:ItemView, class:Button, class:BulkView, class:AutoCount, class:InsideLine, class:FileRefused, class:StaleItem, class:NeedsConfirm, class:ReadFailed, function:merge_check, function:merge_problem, constant:LIBRARY_REFUSALS, constant:NO_ID
+# provides: class:PrepareModel, class:FileEntry, class:TableEntry, class:ItemView, class:Button, class:BulkView, class:AutoCount, class:InsideLine, class:FileRefused, class:StaleItem, class:NeedsConfirm, class:Question, class:ReadFailed, function:merge_check, function:merge_problem, constant:LIBRARY_REFUSALS, constant:NO_ID
 # consumes: libs/test_lab/src/test_lab/reading.py, cleaning.py, assistant.py, libs/utils/src/utils/value_variants.py, libs/utils/src/utils/portable_names.py, app/testlab/words.py
 # consumed_by: app/testlab/screen.py, app/tests/test_testlab_model.py, app/tests/test_testlab_fixes.py, app/tests/test_testlab_screen_browser.py
 # doc: .claude/design/spaces/TEST_LAB.md (sections 4, 5, 6), D-1175, D-1179, D-1180, D-1181, D-1189, D-1192, D-1193
@@ -61,7 +61,17 @@ class StaleItem(FileRefused):
 
 
 class NeedsConfirm(FileRefused):
-    """The press is not made yet: the sentence says what it would do to ids that already exist, and the user presses the same button again to confirm (PROVISIONAL, a question for Eve)."""
+    """The press is not made: it would join samples (its value is the id of another sample). The model holds a `Question` with its own two controls; pressing the same button again
+    never confirms (PROVISIONAL, a question for Eve)."""
+
+
+@dataclass(frozen=True)
+class Question:
+    """The open question of a press that would make samples ONE: its sentence (the id, the files, the samples), the labels of its two controls, and the item it belongs to."""
+    text: str
+    confirm_label: str
+    back_label: str
+    item_id: str
 
 
 LIBRARY_REFUSALS = (AssistantError, CleaningInputError, ReadRefused)      # what the libraries raise for a request they refuse; the screen shows each as one plain line
@@ -135,6 +145,7 @@ class ItemView:
     typed_label: str
     bulk: Optional[BulkView]
     note: str = ""
+    typed_value: str = ""      # the text of the box when a question was closed with "Go back"
 
 
 @dataclass(frozen=True)
@@ -209,7 +220,8 @@ class PrepareModel:
         self._current: str = ""                                               # the item in hand
         self._closed = False
         self._metadata = ""
-        self._confirm: Optional[tuple] = None                                  # the press that waits for its second press (NeedsConfirm)
+        self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
+        self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
         self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files), ...) the user confirmed would join samples
 
     def close(self) -> None:
@@ -451,7 +463,7 @@ class PrepareModel:
             raise FileRefused(str(error)) from error
         self._written = None
         self._current = ""
-        self._confirm = None
+        self._drop_question()
         self._merges = {}
         return self._run
 
@@ -460,7 +472,7 @@ class PrepareModel:
         self._run = None
         self._written = None
         self._current = ""
-        self._confirm = None
+        self._drop_question()
         self._merges = {}
 
     # ---- what the screen shows after the check -------------------------------------------------------------------------------
@@ -562,7 +574,7 @@ class PrepareModel:
             return
         here = open_ids.index(self.current_item())
         self._current = open_ids[(here + step) % len(open_ids)]
-        self._confirm = None
+        self._drop_question()
 
     def item_view(self, item_id: Optional[str] = None) -> Optional[ItemView]:
         run = self._need_run()
@@ -579,7 +591,8 @@ class PrepareModel:
         count = run.open_count()
         bulk = self._bulk(run, payload)
         return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), count.items_decided,
-                        count.items_open + count.items_decided, title, tuple(lines), tuple(buttons), typed_label, bulk, note)
+                        count.items_open + count.items_decided, title, tuple(lines), tuple(buttons), typed_label, bulk, note,
+                        self._back[1] if self._back[0] == item_id else "")
 
     def _describe(self, run: Run, item) -> tuple:
         p = item.payload
@@ -677,26 +690,64 @@ class PrepareModel:
             return []
         return merge_check(self._ids_now(run), own, new)
 
-    def _confirm_or_raise(self, signature: tuple, meets: list) -> None:
-        """The first press of something that meets an id of another sample is not made: it says which id, in which files, and waits for the same press again."""
-        if meets and self._confirm != signature:
-            self._confirm = signature
-            raise NeedsConfirm(" ".join(words.merge_problem(v, f) for v, f in meets))
-        self._confirm = None
+    def _drop_question(self) -> None:
+        self._question = None
+        self._back = ("", "")
+
+    def question(self) -> Optional[Question]:
+        """The open question (a press that would make samples ONE), or None. It has two controls of its own; the buttons of the item only close it."""
+        return self._question[0] if self._question else None
+
+    def _ask(self, item_id: str, hold: tuple, meets: list, typed: str = "") -> None:
+        text = " ".join(words.merge_problem(v, f) for v, f in meets)
+        self._question = (Question(text, words.QUESTION_MAKE_ONE, words.QUESTION_GO_BACK, item_id), hold, meets)
+        self._back = (item_id, typed)
+        raise NeedsConfirm(text)
+
+    def cancel_question(self) -> str:
+        """"Go back": the question is closed, nothing was decided, the item is as it was (its typed text is back in the box)."""
+        had = self._question is not None
+        self._question = None
+        return words.QUESTION_CLOSED if had else ""
+
+    def confirm_question(self) -> str:
+        """"Make them one sample": the press the question holds is made now, once. Nothing open (a second click) raises `StaleItem`."""
+        held = self._question
+        if held is None:
+            raise StaleItem(words.STALE)
+        question, hold, meets = held
+        self._drop_question()
+        run = self._need_run()
+        if hold[0] == "item":
+            _kind, item_id, key, typed = hold
+            if item_id not in {i.id for i in run.open_items()}:
+                raise StaleItem(words.STALE)
+            return self._decide_item(run, item_id, key, typed, meets)
+        _kind, kind, scope, use = hold
+        return self._decide_bulk(run, kind, scope, use, meets)
 
     def press(self, item_id: str, key: str, typed: str = "") -> str:
         """Decide an item with one of its buttons (`ItemView.buttons`); returns a plain sentence of what was decided. A refusal of the library is raised as `FileRefused` with its words.
         An item that is not open (decided already, gone, renumbered: a second click) raises `StaleItem` and changes nothing."""
         run = self._need_run()
         if item_id not in {i.id for i in run.open_items()}:
+            self._drop_question()
             raise StaleItem(words.STALE)
-        item = run.item(item_id)
-        p = item.payload
+        if self._question is not None:
+            self._question = None                      # while a question is open the buttons of the item only close it, whichever is pressed and however often
+            return words.QUESTION_CLOSED
+        self._back = ("", "")
+        p = run.item(item_id).payload
         try:
             meets = self._meets_ids(run, p, key, typed)
         except (KeyError, IndexError, ValueError) as error:
             raise FileRefused(words.unknown_choice(key)) from error
-        self._confirm_or_raise((item_id, key, typed), meets)
+        if meets:
+            self._ask(item_id, ("item", item_id, key, typed), meets, typed)
+        return self._decide_item(run, item_id, key, typed, meets)
+
+    def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list) -> str:
+        p = run.item(item_id).payload
         try:
             if isinstance(p, GroupItem):
                 if key.startswith("use:"):
@@ -746,18 +797,27 @@ class PrepareModel:
 
     def press_bulk(self, kind: str, scope: str, use: bool) -> str:
         """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised. When no item of the kind is open
-        any more (a second click) it raises `StaleItem`."""
+        any more (a second click) it raises `StaleItem`. When it would make samples ONE it asks first, like `press`."""
         run = self._need_run()
         groups = [i.payload for i in run.open_items() if isinstance(i.payload, GroupItem) and i.payload.group.kind == kind and i.payload.scope == scope]
         if not groups:
+            self._drop_question()
             raise StaleItem(words.STALE)
+        if self._question is not None:
+            self._question = None
+            return words.QUESTION_CLOSED
+        self._back = ("", "")
         meets = []
         if use and scope == "ids":
             existing = self._ids_now(run)
             for g in groups:
                 if g.suggestions:
                     meets += merge_check(existing, {m.value for m in g.group.members}, [g.suggestions[0].value])
-        self._confirm_or_raise(("bulk", kind, scope, use), meets)
+        if meets:
+            self._ask(self.current_item(), ("bulk", kind, scope, use), meets)
+        return self._decide_bulk(run, kind, scope, use, meets)
+
+    def _decide_bulk(self, run: Run, kind: str, scope: str, use: bool, meets: list) -> str:
         try:
             entry = run.decide_kind(kind, scope, assistant.USE if use else assistant.KEEP)
         except AssistantError as error:
@@ -793,6 +853,7 @@ class PrepareModel:
         raises `StaleItem`."""
         run = self._need_run()
         if number not in {e.number for e in run.active_decisions()}:
+            self._drop_question()
             raise StaleItem(words.STALE)
         try:
             entries = run.undo(number)
@@ -800,7 +861,7 @@ class PrepareModel:
             raise FileRefused(str(error)) from error
         self._written = None
         self._current = ""
-        self._confirm = None
+        self._drop_question()
         return self._said_undone(entries[1:])
 
     @staticmethod

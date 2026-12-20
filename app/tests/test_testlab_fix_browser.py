@@ -84,33 +84,65 @@ def test_a_name_that_cannot_exist_is_refused_when_the_file_is_added(page: Page, 
 def test_a_double_press_does_not_end_the_session_and_loses_nothing(page: Page, tmp_path):
     _upload(page, tmp_path, {"a.tsv": A, "b.tsv": B})
     _to_items(page)
-    # a value that is the id of another sample asks first (S002 is in both files), and the same press again counts
-    page.locator(".spv-tl-typed").fill("S002")
-    page.locator(".spv-tl-choice:has-text('Use the typed value for all')").click()
-    _wait(page)
-    expect(page.locator(".spv-tl-ask")).to_contain_text("already an id in a.tsv and b.tsv")
-    expect(page.locator(".spv-tl-decision")).to_have_count(0)
-    page.locator(".spv-tl-choice:has-text('Use the typed value for all')").click()
-    _wait(page)
-    expect(page.locator(".spv-tl-decision")).to_have_count(1)
-    # two presses of the very same button in one instant: the second names an item that is decided already
+    decisions = page.locator(".spv-tl-decision")
+    # two presses of the very same button in one instant (no `detail`, as a script or an old page would send them): the second names an item that is decided already
     page.evaluate("() => { const b = document.querySelector('.spv-tl-centre .spv-tl-choice'); b.click(); b.click(); }")
     _wait(page)
     _alive(page)
-    expect(page.locator(".spv-tl-decision")).to_have_count(2)
-    # a real double click by the browser (the second click may reach the next item, which is a press of its own; the session stays and nothing is lost)
+    expect(decisions).to_have_count(1)
+    # a real double click decides EXACTLY one item: the second click is not sent (it could land on the next item, which has the same buttons in the same place)
     page.locator(".spv-tl-centre .spv-tl-choice").first.dblclick()
     _wait(page)
     _alive(page)
-    assert page.locator(".spv-tl-decision").count() in (3, 4)
-    before = page.locator(".spv-tl-decision").count()
-    page.locator(".spv-tl-decision").first.locator("button:has-text('Undo')").dblclick()      # a double Undo
+    expect(decisions).to_have_count(2)
+    # a real double Undo takes back exactly one decision
+    decisions.first.locator("button:has-text('Undo')").dblclick()
     _wait(page)
     _alive(page)
-    assert page.locator(".spv-tl-decision").count() in (before - 1, before - 2)
-    page.locator(".spv-tl-centre .spv-tl-choice").first.click()                                # the screen still works
+    expect(decisions).to_have_count(1)
+    # the keyboard still decides (Enter on a focused button has no `detail`)
+    page.locator(".spv-tl-centre .spv-tl-choice").first.focus()
+    page.keyboard.press("Enter")
+    _wait(page)
+    expect(decisions).to_have_count(2)
+
+
+def test_a_double_click_on_a_value_that_is_another_id_asks_and_does_not_decide(page: Page, tmp_path):
+    _upload(page, tmp_path, {"a.tsv": A, "b.tsv": B})
+    _to_items(page)
+    decisions = page.locator(".spv-tl-decision")
+    typed_button = page.locator(".spv-tl-choice:has-text('Use the typed value for all')")
+    page.locator(".spv-tl-typed").fill("S002")
+    typed_button.dblclick()                                                 # S002 is in both files
     _wait(page)
     _alive(page)
+    question = page.locator(".spv-tl-ask[role=alertdialog]")
+    expect(question).to_contain_text("already an id in a.tsv and b.tsv")
+    expect(question.locator("button")).to_have_text(["Make them one sample", "Go back"])
+    expect(decisions).to_have_count(0)                                      # the item is still OPEN, the question is still on the screen
+    expect(typed_button).to_be_visible()
+    # the button that was pressed only closes the question, however often
+    typed_button.click()
+    _wait(page)
+    expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
+    expect(decisions).to_have_count(0)
+    # ask again; "Go back" leaves everything as it was and the typed text is back in the box
+    typed_button.click()
+    _wait(page)
+    page.locator("button:has-text('Go back')").click()
+    _wait(page)
+    expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
+    expect(decisions).to_have_count(0)
+    expect(page.locator(".spv-tl-typed")).to_have_value("S002")
+    # ask again; "Make them one sample" decides, once, even when it is double clicked, and does not touch the next item
+    typed_button.click()
+    _wait(page)
+    page.locator("button:has-text('Make them one sample')").dblclick()
+    _wait(page)
+    _alive(page)
+    expect(decisions).to_have_count(1)
+    expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
+    expect(page.locator(".spv-tl-centre .spv-tl-choice").first).to_be_visible()
 
 
 def test_a_check_that_was_not_made_is_said_where_the_items_are_and_at_write(page: Page, tmp_path):

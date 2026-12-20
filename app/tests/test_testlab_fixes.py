@@ -110,7 +110,7 @@ def test_keep_separate_for_every_item_of_a_kind_decides_them_without_a_value(tmp
 
 
 def test_apply_to_every_item_asks_first_when_a_result_meets_the_id_of_another_sample(tmp_path, monkeypatch):
-    """The wiring of the bulk press to the merge check (the check itself is `merge_check`, tested below): the first press says it, the same press again decides and is marked in the record."""
+    """The wiring of the bulk press to the merge check (the check itself is `merge_check`, tested below): the press asks, only the question's own control decides, and it is marked in the record."""
     import app.testlab.model as model_module
     m = _capitals(tmp_path)
     monkeypatch.setattr(model_module, "merge_check", lambda existing, own, new: [("S900", ["z.tsv"])])
@@ -118,8 +118,12 @@ def test_apply_to_every_item_asks_first_when_a_result_meets_the_id_of_another_sa
     with pytest.raises(NeedsConfirm) as caught:
         m.press_bulk(view.bulk.kind, view.bulk.scope, True)
     assert "`S900`" in str(caught.value) and "z.tsv" in str(caught.value)
-    assert m.decisions() == ()
-    m.press_bulk(view.bulk.kind, view.bulk.scope, True)
+    assert m.decisions() == () and m.question() is not None
+    m.press_bulk(view.bulk.kind, view.bulk.scope, True)         # the same press again never confirms: it closes the question
+    assert m.decisions() == () and m.question() is None
+    with pytest.raises(NeedsConfirm):
+        m.press_bulk(view.bulk.kind, view.bulk.scope, True)
+    m.confirm_question()
     assert len(m.decisions()) == 1 and "confirmed" in m.record_bytes().decode("utf-8")
 
 
@@ -159,23 +163,89 @@ def test_a_typed_value_that_is_an_existing_id_asks_before_it_counts_and_is_marke
         m.press(first.item_id, "type", typed="S002")
     said = str(caught.value)
     assert "`S002`" in said and "a.tsv" in said and "b.tsv" in said and "ONE" in said
+    q = m.question()
+    assert q.text == said and q.confirm_label == "Make them one sample" and q.back_label == "Go back"
     assert m.decisions() == (), "nothing was decided by the first press"
-    m.press(first.item_id, "type", typed="S002")            # the second, same press confirms
-    assert len(m.decisions()) == 1
+    m.confirm_question()
+    assert len(m.decisions()) == 1 and m.question() is None
     record = m.record_bytes().decode("utf-8")
     assert "S002" in record and "confirmed" in record
     m.undo(m.decisions()[0].number)
     assert "confirmed" not in m.record_bytes().decode("utf-8"), "the mark goes with the decision"
 
 
-def test_another_press_between_the_two_cancels_the_confirmation(tmp_path):
+@pytest.mark.parametrize("again", [1, 2, 5])
+def test_the_same_press_again_never_confirms_however_often(tmp_path, again):
     m = _capitals(tmp_path)
     first = m.item_view()
     with pytest.raises(NeedsConfirm):
         m.press(first.item_id, "type", typed="S002")
-    m.go(1)
+    for _ in range(again):
+        m.press(first.item_id, "type", typed="S002")         # while the question is open the item's buttons only close it (and the next press asks again)
+        assert m.decisions() == ()
+        with pytest.raises(NeedsConfirm):
+            m.press(first.item_id, "type", typed="S002")
+    assert m.decisions() == () and m.question() is not None
+
+
+def test_any_button_of_the_item_only_closes_an_open_question(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()
     with pytest.raises(NeedsConfirm):
         m.press(first.item_id, "type", typed="S002")
+    m.press(first.item_id, "keep")                           # another button: closes, decides nothing
+    assert m.decisions() == () and m.question() is None
+    assert m.item_view().item_id == first.item_id, "the item is still open"
+
+
+def test_go_back_leaves_everything_as_it_was_and_gives_the_text_back(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()
+    with pytest.raises(NeedsConfirm):
+        m.press(first.item_id, "type", typed="S002")
+    m.cancel_question()
+    assert m.question() is None and m.decisions() == ()
+    back = m.item_view()
+    assert back.item_id == first.item_id and back.typed_value == "S002" and back.open_total == first.open_total
+    with pytest.raises(StaleItem):
+        m.confirm_question()                                 # nothing is held any more: a late click on "Make them one sample" does nothing
+
+
+def test_confirm_question_decides_once(tmp_path):
+    m = _capitals(tmp_path)
+    first = m.item_view()
+    with pytest.raises(NeedsConfirm):
+        m.press(first.item_id, "type", typed="S002")
+    m.confirm_question()
+    with pytest.raises(StaleItem):
+        m.confirm_question()
+    assert len(m.decisions()) == 1
+
+
+def test_what_else_the_user_does_ends_an_open_question(tmp_path):
+    def asked():
+        m = _capitals(tmp_path)
+        item = m.item_view()
+        with pytest.raises(NeedsConfirm):
+            m.press(item.item_id, "type", typed="S002")
+        return m, item
+    m, item = asked()
+    m.go(1)
+    assert m.question() is None                              # another item
+    m, item = asked()
+    m.press(item.item_id, "type", typed="S900")               # another typed value: it only closes the question
+    assert m.question() is None and m.decisions() == ()
+    m, item = asked()
+    with pytest.raises(StaleItem):
+        m.press("no-such-item", "keep")                      # a stale press
+    assert m.question() is None
+    m, item = asked()
+    with pytest.raises(StaleItem):
+        m.undo(99)                                           # an Undo of something that is not in force
+    assert m.question() is None
+    m, item = asked()
+    m.unlock()                                               # changed files
+    assert m.question() is None
 
 
 def test_a_typed_value_that_is_a_new_id_needs_no_confirmation(tmp_path):

@@ -511,13 +511,16 @@ def merge_problem(value: str, files: Sequence[str]) -> str:
     """A typed value, or a suggestion, that is already the id of another sample (PROVISIONAL, a question for Eve): which id, in which files, and that the samples become ONE."""
     listed = files[0] if len(files) == 1 else ", ".join(files[:-1]) + " and " + files[-1]
     return (f"`{value}` is already an id in {listed}. Using it makes the samples you are changing and the sample that already has this id ONE sample in every file. "
-            f"Press the same button again to confirm, or type another value.")
+            f"Make them one sample, or go back and nothing is decided.")
 
 
 def merge_confirmed(number: int, value: str, files: Sequence[str]) -> str:
     return f"decision {number}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one"
 
 STALE = "That is no longer open."
+QUESTION_MAKE_ONE = "Make them one sample"      # PROVISIONAL words
+QUESTION_GO_BACK = "Go back"
+QUESTION_CLOSED = "Nothing was decided."
 STEP_NAMES = {"files": "1 Files", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items", "write": "6 Write"}
 PANEL_STEPS = "Steps"
 PANEL_DECISIONS = "Your decisions"

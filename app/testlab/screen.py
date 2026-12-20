@@ -58,6 +58,12 @@ def _send(ns_id: str, payload: str) -> str:
     return f"Shiny.setInputValue({json.dumps(ns_id)}, {payload}, {{priority: 'event'}});"
 
 
+def _send_once(ns_id: str, payload: str) -> str:
+    """`_send` for the buttons that decide: only the FIRST click of a double click is sent (the click event's `detail` is above 1 for the second), so that one double click decides at most
+    one item and never a question or the next item. A press with the keyboard (Enter, Space) has `detail` 0 and is sent."""
+    return "if (event.detail > 1) { return; } " + _send(ns_id, payload)
+
+
 def _rows(rows, columns) -> str:
     head = "".join(f"<th>{_e(c)}</th>" for c in columns)
     body = "".join("<tr>" + "".join(f"<td>{_e(v)}</td>" for v in r[:len(columns)]) + "</tr>" for r in rows[:LIST_SHOWN])
@@ -129,8 +135,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         except StaleItem:
             changed()
             return False
-        except NeedsConfirm as ask:
-            say(str(ask), "ask")
+        except NeedsConfirm:
+            say("", "ok")                       # the question is drawn from the model (`items_view`), with controls of its own; no second line
+            changed()
             return False
         except (FileRefused,) + LIBRARY_REFUSALS as error:
             say(str(error), "bad")
@@ -227,6 +234,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.go)
     def _go():
         target = str(input.go())
+        model.cancel_question()
         if target == "files" or model.run is not None:
             step.set(target)
 
@@ -245,13 +253,23 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.decide)
     def _decide():
         v = input.decide()
-        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", "")), words.DECIDED, redraw_refused=False)
+        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", "")), redraw_refused=False)
 
     @reactive.effect
     @reactive.event(input.decide_bulk)
     def _decide_bulk():
         v = input.decide_bulk()
         attempt(lambda: model.press_bulk(v["kind"], v["scope"], bool(v["use"])), redraw_refused=False)
+
+    @reactive.effect
+    @reactive.event(input.confirm_question)
+    def _confirm_question():
+        attempt(model.confirm_question, words.DECIDED)
+
+    @reactive.effect
+    @reactive.event(input.cancel_question)
+    def _cancel_question():
+        attempt(model.cancel_question)
 
     @reactive.effect
     @reactive.event(input.undo)
@@ -445,17 +463,17 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         buttons = []
         for b in v.buttons:
             extra = f", typed: {typed_js}.value" if b.kind == "typed" else ""
-            buttons.append(ui.tags.button(b.label, type="button", class_="spv-tl-btn spv-tl-choice", onclick=_send(ns("decide"), f"{{item: {item}, key: {json.dumps(b.key)}{extra}}}")))
+            buttons.append(ui.tags.button(b.label, type="button", class_="spv-tl-btn spv-tl-choice", onclick=_send_once(ns("decide"), f"{{item: {item}, key: {json.dumps(b.key)}{extra}}}")))
         if v.typed_label:
-            buttons.insert(0, ui.HTML(f'<input type="text" class="spv-tl-typed" placeholder="{_e(v.typed_label)}" aria-label="{_e(v.typed_label)}">'))
+            buttons.insert(0, ui.HTML(f'<input type="text" class="spv-tl-typed" placeholder="{_e(v.typed_label)}" aria-label="{_e(v.typed_label)}" value="{_e(v.typed_value)}">'))
         parts.append(ui.div(*buttons, class_="spv-tl-row"))
         if v.bulk:
             b = v.bulk
             lines = "".join(f"<li>{_md(l)}</li>" for l in b.lines)
             parts.append(ui.HTML(
                 f'<details class="spv-tl-details spv-tl-bulk"><summary>{_e(words.BULK_TITLE)} ({b.count})</summary><ul>{lines}</ul>'
-                f'<button type="button" class="spv-tl-btn" onclick="{_e(_send(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: true}"))}">{_e(b.use_label)}</button> '
-                f'<button type="button" class="spv-tl-btn" onclick="{_e(_send(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: false}"))}">{_e(b.keep_label)}</button></details>'))
+                f'<button type="button" class="spv-tl-btn" onclick="{_e(_send_once(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: true}"))}">{_e(b.use_label)}</button> '
+                f'<button type="button" class="spv-tl-btn" onclick="{_e(_send_once(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: false}"))}">{_e(b.keep_label)}</button></details>'))
         if v.open_total > 1:
             parts.append(ui.div(ui.tags.button(words.PREVIOUS_ITEM, type="button", class_="spv-tl-btn", onclick=_send(ns("next_item"), "-1")),
                                 ui.tags.button(words.NEXT_ITEM, type="button", class_="spv-tl-btn", onclick=_send(ns("next_item"), "1")), class_="spv-tl-row"))
@@ -477,7 +495,12 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             if made == 0:
                 return ui.div(*similar, ui.div(words.NOTHING_TO_DECIDE, class_="spv-tl-note"), _goto_button(ns("go"), words.STEP_BUTTON_WRITE, "write"))
             return ui.div(*similar, ui.div(words.nothing_open(made), class_="spv-tl-note"), _goto_button(ns("go"), words.STEP_BUTTON_WRITE, "write"))
-        return ui.div(*similar, *_item_html(v), class_="spv-tl-item")
+        asked = model.question()
+        ask = ([ui.div(ui.HTML(_md(asked.text)),
+                       ui.div(ui.tags.button(asked.confirm_label, type="button", class_="spv-tl-btn spv-tl-danger", onclick=_send_once(ns("confirm_question"), "Date.now()")),
+                              ui.tags.button(asked.back_label, type="button", class_="spv-tl-btn spv-tl-primary", onclick=_send_once(ns("cancel_question"), "Date.now()")), class_="spv-tl-row"),
+                       class_="spv-tl-message spv-tl-ask", role="alertdialog")] if asked else [])
+        return ui.div(*similar, *_item_html(v), *ask, class_="spv-tl-item")
 
     # -- step 5 (Write)
     @render.ui
@@ -514,7 +537,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         parts = [ui.div(words.decisions_so_far(len(decisions)), class_="spv-tl-nodenote")]
         for d in decisions:
             parts.append(ui.div(ui.span(ui.HTML(_md(f"{d.number}. {d.text}")), class_="spv-tl-note"),
-                                ui.tags.button(words.UNDO, type="button", class_="spv-tl-btn", onclick=_send(ns("undo"), str(d.number))), class_="spv-tl-decision"))
+                                ui.tags.button(words.UNDO, type="button", class_="spv-tl-btn", onclick=_send_once(ns("undo"), str(d.number))), class_="spv-tl-decision"))
         parts.append(ui.div(ui.download_button("record", words.SAVE_CHOICES, class_="spv-tl-btn"), class_="spv-tl-row"))
         return ui.div(*parts)
 
