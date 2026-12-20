@@ -24,11 +24,13 @@ def test_a_shipped_pipeline_recipe_is_assembled_for_every_join(tmp_path, monkeyp
 
 
 def test_a_source_table_a_plot_reads_directly_is_written_under_its_name(tmp_path, monkeypatch):
-    """A plot whose target_dataset is a data_schema (no join) gets its contracted file, as the gallery looks for it.
-    Edge: a source table no plot reads is not written."""
+    """A plot reads one place (`from:`): a source table (QA_year_types), a named T2 (country_year_counts) or a named T3 (hits_no_hit_labelled, which reads the named T2 hits_by_gene_count of ResFinder).
+    Each gets its contracted file under the name of the place, as the gallery looks for it. Edge: a table or place no plot reads is not written (ResFinder itself, Curiosity)."""
     monkeypatch.chdir(ROOT)
     debug_assembler.run_assembler_debug(SHIPPED, None, str(tmp_path))
-    for table in ("ResFinder", "QA_year_types", "QA_aggregated_no_key"):
+    for table in ("hits_no_hit_labelled", "QA_year_types", "country_year_counts"):
         assert pl.read_parquet(tmp_path / f"EVE_contracted_{table}.parquet").height > 0
         assert (tmp_path / f"EVE_contracted_{table}.tsv").exists()
     assert not (tmp_path / "EVE_contracted_Curiosity.parquet").exists()
+    assert not (tmp_path / "EVE_contracted_ResFinder.parquet").exists(), "no plot reads the table ResFinder: only its places"
+    assert not (tmp_path / "EVE_contracted_QA_aggregated_no_key.parquet").exists(), "the plot reads the named T2 of this table, not the table"
