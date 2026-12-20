@@ -75,12 +75,12 @@ def test_the_other_statistics_are_not_random():
         assert not is_random_layer("geom_point", {"stat": stat})
 
 
-@pytest.mark.parametrize("value", [0, 1, 42, "7", " 12 ", "-3"])
+@pytest.mark.parametrize("value", [0, 1, 42, "7", " 12 ", "4294967295"])
 def test_a_seed_is_a_whole_number_or_its_text(value):
     assert is_seed_value(value)
 
 
-@pytest.mark.parametrize("value", [None, "random", " Random ", "abc", "1.5", 1.5, True, False, [1], {"a": 1}, ""])
+@pytest.mark.parametrize("value", [None, "random", " Random ", "abc", "1.5", 1.5, True, False, [1], {"a": 1}, "", -3, "-3", 2**32, "4294967296"])
 def test_everything_else_is_not_a_seed(value):
     assert not is_seed_value(value)
 

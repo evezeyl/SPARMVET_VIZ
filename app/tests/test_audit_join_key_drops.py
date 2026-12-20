@@ -214,7 +214,7 @@ def test_the_trial_refuses_a_column_the_app_cannot_follow_with_the_real_sentence
     assert _nodes_of(world) == [] and world.trial.tried == []
     message = world.notes[-1]
     assert message.startswith("Cannot drop 'year' at ") and "it cannot YET be followed to the end by the app" in message
-    assert "it reaches a step the app cannot read (polars_unpivot)" in message and message.endswith("Nothing was tried.")
+    assert "it reaches a step the app cannot read (unpivot)" in message and message.endswith("Nothing was tried.")
     assert "T2:J" not in message and "step 1 of" not in message, "no node id and no step number in the words of the user (walk 2026-12-05, finding 7)"
 
 

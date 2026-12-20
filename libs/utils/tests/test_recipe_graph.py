@@ -10,6 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_grap
 import glob
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from utils.recipe_check import check_recipe
@@ -601,8 +602,16 @@ def test_unknown_columns_have_no_order_claim():
     assert build_graph(raw).column_info("T1:A").order_known is False
 
 
-@pytest.mark.parametrize("item", ["pl.col('a')", "a.b", "a b", "sum(a)", "pl.all()"])
-def test_a_select_text_that_is_not_a_plain_column_name_gives_unknown_columns(item):
+@pytest.mark.parametrize("item", ["a b", "a.b", "pl.col('a')", "sum(a)"])
+def test_every_text_of_a_select_that_is_not_a_pattern_is_a_column_name(item):
+    """The engine gives the text to `pl.col`, so a name with a space, a dot or brackets is a name like another (the drop rule read past such a name before, D-0927)."""
+    select = {"action": "polars_select", "exprs": ["id", item]}
+    assert build_graph(recipe({"A": schema(["id", item], tier1=[select])})).column_info("T1:A").names == ("id", item)
+    assert pl.DataFrame({"id": [1], item: [2]}).select(["id", item]).columns == ["id", item]
+
+
+@pytest.mark.parametrize("item", ["*", "^a.*$"])
+def test_a_select_text_that_is_a_pattern_gives_unknown_columns(item):
     select = {"action": "polars_select", "exprs": ["id", item]}
     info = build_graph(recipe({"A": schema(["id", "a"], tier1=[select])})).column_info("T1:A")
     assert info.names is None and info.how == "unknown"

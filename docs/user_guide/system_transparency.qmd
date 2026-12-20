@@ -6,7 +6,7 @@ When interacting with massive biological or economical datasets, certain operati
 
 ### The Golden Rule: Don't Panic!
 **You cannot permanently break this application.**
-SPARMVET operates entirely on "copies" of your audit trails and data during your session. The worst-case scenario if you make a massive mistake in the T3 sandbox is that the page freezes. If that happens:
+SPARMVET operates entirely on "copies" of your audit trails and data during your session. The worst-case scenario if you make a massive mistake in Audit mode is that the page freezes. If that happens:
 1. Reload your browser page.
 2. Select your data analysis recipe again from the sidebar.
 You will never delete or corrupt the system's baseline data.
@@ -34,7 +34,7 @@ If you edit your `.yaml` data analysis recipe file and upload it...
 - **Why?**: The system has to throw out the old "pre-chopped onions" and prepare new ones based on your new audit trail. This wipes the Tier 2 cache and rebuilds it. It takes time, but ensures your visuals perfectly match your new rules.
 
 ### Fast vs Slow Interactions
-- **Fast:** Changing a dropdown to filter a plot, or tweaking a plot color in the T3 sandbox. This relies on the ultra-fast cache.
+- **Fast:** Filtering the table you look at in Exploration, or changing the table you view. A filter changes only the table that is shown, never a plot; a plot changes only by a step added to the audit with a reason. This relies on the ultra-fast cache.
 - **Slow:** Executing a `Join` command, or uploading a completely new dataset. This requires rebuilding the foundation.
 
 ## 3. Detecting Abnormal Behavior (When to ask for help)
@@ -42,7 +42,7 @@ If you edit your `.yaml` data analysis recipe file and upload it...
 While loading screens and dimming are normal, the following are *abnormal* and might require assistance:
 
 - **A data analysis recipe you expect to see is missing from the selector:** SPARMVET checks every data analysis recipe once at startup. A malformed one (e.g. a tab instead of a space in YAML, or a column that doesn't match its declared contract) is never offered — it is excluded from the selector entirely and listed underneath it with its specific problem and, if one is configured, a contact to reach. There is no re-upload loop to get stuck in: fix the underlying `.yaml` file (or the data it points at) and the recipe reappears in the selector the next time the app restarts. If no contact is shown and you can't fix the file yourself, that is when to ask a developer for help.
-- **Visuals completely vanish:** If you apply a filter in the T3 Filters panel (e.g. filtering for `Meropenem`) and the plot completely vanishes without an error message, it is highly likely you made a typo (e.g. your data actually says `meropenem`). Check your spelling! (See Tidy Data guide).
+- **Visuals completely vanish:** If you apply a filter in the Filters panel (Exploration) (e.g. filtering for `Meropenem`) and the plot completely vanishes without an error message, it is highly likely you made a typo (e.g. your data actually says `meropenem`). Check your spelling! (See Tidy Data guide).
 
 Understanding these mechanics ensures you spend less time panicking, and more time uncovering insights in your data.
 

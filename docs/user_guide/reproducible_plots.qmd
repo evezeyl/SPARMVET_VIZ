@@ -13,7 +13,7 @@ You can send your figures to a colleague, a reviewer or a journal. They (or you,
 
 ## Random scatter ("jitter") and other random layers
 
-When many points have the same value, they sit on top of each other and you cannot count them. **Jitter** moves each point a small random amount sideways so you can see them all. The amounts are random, so the exact position of every point depends on the **seed**, a starting number. These layers are random and take a seed: `geom_jitter`, `position_jitter`, `position_jitterdodge`, a geom placed with `position: jitter` or `jitterdodge`, `geom_sina`, `stat_sina`, any geom with `stat: sina`, and a bootstrapped summary: `stat_summary` or a geom with `stat: summary` (plotnine's default function for it is the bootstrap, so it is random unless you name `mean_se`, `mean_cl_normal`, `mean_sdl` or `median_hilow`), and `stat_summary_bin` or `stat: summary_bin` with `fun_data: mean_cl_boot`.
+When many points have the same value, they sit on top of each other and you cannot count them. **Jitter** moves each point a small random amount sideways so you can see them all. The amounts are random, so the exact position of every point depends on the **seed**, a starting number. These layers are random and take a seed: `modif_geom_jitter`, `modif_position_jitter`, `modif_position_jitterdodge`, a geom placed with `position: jitter` or `jitterdodge`, `modif_geom_sina`, `modif_stat_sina`, any geom with `stat: sina`, and a bootstrapped summary: `plotnine_stat_summary` or a geom with `stat: summary` (plotnine's default function for it is the bootstrap, so it is random unless you name `mean_se`, `mean_cl_normal`, `mean_sdl` or `median_hilow`), and `plotnine_stat_summary_bin` or `stat: summary_bin` with `fun_data: mean_cl_boot`.
 
 - With the **same seed**, the points are in the same place every time.
 - With a **different seed**, the points move: the picture looks a little different, though the data are the same.
@@ -41,11 +41,11 @@ Choose a number for each random layer; the checker accepts it on exactly these l
 
 ```yaml
 layers:
-  - name: geom_point
+  - name: plotnine_geom_point
     params:
       position: jitter
       random_state: 0        # another number gives another arrangement
-  - name: geom_sina
+  - name: modif_geom_sina
     params:
       random_state: 123
 ```

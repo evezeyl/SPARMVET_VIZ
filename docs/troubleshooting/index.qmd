@@ -584,7 +584,7 @@ analysis_groups:
   MyGroup:
     ui_label: "My Analysis Group"
     plots:
-      my_plot: !include my_data_analysis_recipe/plots/my_plot.yaml   # the file holds the whole plot entry (ui_label, target_dataset, mapping, layers)
+      my_plot: !include my_data_analysis_recipe/plots/my_plot.yaml   # the file holds the whole plot entry (ui_label, from, mapping, layers)
 ```
 
 See `rules_data_analysis_recipe_structure.md §8` for the full specification.

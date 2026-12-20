@@ -32,7 +32,7 @@ info:
 Every data schema separates ingestion from transformation:
 
 1. **`input_fields`**: the columns the app reads from the source file (Rich Dictionary). Only the columns written here are read; a column declared but missing from the file stops the load.
-2. **`tier1`** and **`tier2`**: ordered lists of atomic actions (`steps`), each written as its own key of the schema (`tier2` runs on any table, plotted or not). A tier may also name its own `data_engine`.
+2. **`tier1`**: the ordered list of atomic actions (`steps`), written as its own key of the schema. It may also name its own `data_engine`. More steps go in **named places** under `tier2` and `tier3`: each has an id, a `ui_label`, a `from:` and its own `steps`. A plot holds no steps; it names the place it reads in `from:`.
 
 There is no `output_fields` and no `final_contract` any more. The published columns of a table are the last step of its tier 1, a plain `polars_select` (or `polars_drop`), so every column change is a visible step.
 :::
@@ -95,8 +95,8 @@ tier1:
 
 The platform is designed to be resilient to partial data:
 
-- **Optional Metadata**: a data analysis recipe without `metadata_schema` is fine as long as no join names it. If a join lists `metadata_schema` among its ingredients, a missing schema or an unreadable file stops the build with an error that names the dataset.
-- **Strict Assembly**: Any ingredient explicitly referenced in an assembly `steps` step is a **strict requirement**. If the ingredient is missing, the `DataAssembler (data_assembler.py)` raises a descriptive error to prevent analyzing incomplete relational states.
+- **Optional Metadata**: a data analysis recipe without `metadata_schema` is fine as long as no join names it. If the `from:` of a join lists `metadata_schema`, a missing schema or an unreadable file stops the build with an error that names the dataset.
+- **Strict Assembly**: Any table named in the `from:` of a join or in a `right_ingredient` of a join step is a **strict requirement**. If the table is missing, the `DataAssembler (data_assembler.py)` raises a descriptive error to prevent analyzing incomplete relational states.
 - **Identity Fallback**: If no assembly steps are given and the recipe has exactly one data source, the assembler returns that source as it is. With no steps and several sources, or with no source at all, it stops with an error.
 
 ---
@@ -148,9 +148,7 @@ joins:
   AMR_Profile_Joint:
     ui_label: "AMR profile"
     description: "ResFinder hits with the metadata of the sample."
-    ingredients:
-      - dataset_id: resfinder_results
-      - dataset_id: sample_metadata
+    from: [resfinder_results, sample_metadata]
     tier1:
       steps:
         - action: polars_join
@@ -165,8 +163,8 @@ joins:
 ```
 
 Key points:
-- `ingredients` is a **list of dicts** with `dataset_id` keys.
-- `tier1` (and optionally `tier2`) are written in the join the same way as in a table: a mapping with `steps` (and an optional `data_engine`). `on` is always a list, and `maintain_order` is written: the order of rows is part of the data analysis recipe.
+- `from` is a **list of table ids**; the first is the base table.
+- `tier1` is written in the join the same way as in a table: a mapping with `steps` (and an optional `data_engine`); `tier2` and `tier3` hold named places. `on` is always a list, and `maintain_order` is written: the order of rows is part of the data analysis recipe.
 - The published columns are the last step of `tier1`: a plain `polars_select` (or `polars_drop`). Columns that are not selected are dropped; the order of the list is the order of the columns. There is no `final_contract`.
 - `labels` maps a column name to the display name shown in the audit dialog and as plot titles. It is display only.
 - A non-key column present in both tables of a join is an error (Polars would silently rename one to `name_right`): rename or drop one first.
@@ -200,7 +198,7 @@ data_schemas:
     tier1:         !include my_pipeline/wrangling/resfinder_tier1.yaml
 ```
 
-A fragment file holds the content of the key it is included under and does not repeat that key; the data analysis recipe check refuses a file that repeats it (F01):
+A fragment file holds the content of the key it is included under and does not repeat that key; the data analysis recipe check refuses a file that repeats it (T13):
 ```yaml
 # resfinder_input_fields.yaml: the form to write
 sample_id:

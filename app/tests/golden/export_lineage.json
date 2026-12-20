@@ -23,6 +23,7 @@
    "T2:hits_by_gene_count",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
    "T3:multiresistant_per_source"
   ],
@@ -248,6 +249,7 @@
    "T2:hits_by_gene_count",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
    "T3:multiresistant_per_source"
   ],
@@ -473,6 +475,7 @@
    "T2:hits_by_gene_count",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
    "T3:multiresistant_per_source"
   ],

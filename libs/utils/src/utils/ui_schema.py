@@ -196,6 +196,14 @@ def _rule_problems(spec: dict, rules: Iterable[dict]) -> List[StepProblem]:
                 problems.append(StepProblem(
                     "ST11", given[1], "these cannot be given together: " + ", ".join(given),
                     "keep only one of " + ", ".join(names)))
+        elif "together" in rule:
+            names = rule["together"]
+            given = [n for n in names if _present(spec, n)]
+            missing = [n for n in names if n not in given]
+            if given and missing:
+                problems.append(StepProblem(
+                    "ST11", missing[0], " and ".join(names) + " go together, but only " + " and ".join(given) + " was written",
+                    "write " + " and ".join(missing) + " as well, or write none of " + ", ".join(names)))
         elif "when" in rule:
             if not all(name in spec and spec[name] in _as_list(wanted) for name, wanted in rule["when"].items()):
                 continue
@@ -211,6 +219,15 @@ def _rule_problems(spec: dict, rules: Iterable[dict]) -> List[StepProblem]:
                     problems.append(StepProblem(
                         "ST11", name, f"{name} has the wrong form when {condition}", f"write {_shape_label(shape)}"))
     return problems
+
+
+def _choices(definition: dict) -> str:
+    """What the author may write for a missing required parameter: `: true or false`, `: one of a, b, c`, or nothing when the form has no short list."""
+    if definition.get("widget") == "bool":
+        return ": true or false"
+    if definition.get("widget") == "enum" and definition.get("options"):
+        return (": one or more of " if definition.get("multi") else ": one of ") + ", ".join(str(o) for o in definition["options"])
+    return ""
 
 
 def step_problems(action: str, spec: dict, schema: Optional[dict]) -> List[StepProblem]:
@@ -237,7 +254,7 @@ def step_problems(action: str, spec: dict, schema: Optional[dict]) -> List[StepP
 
     for name, definition in params.items():
         if definition.get("required") and not _present(spec, name):
-            problems.append(StepProblem("ST04", name, f"{name} is required by {action}", f"add {name}"))
+            problems.append(StepProblem("ST04", name, f"{name} is required by {action}", f"add {name}{_choices(definition)}"))
 
     for name, definition in params.items():
         if not _present(spec, name):
@@ -271,7 +288,7 @@ def _unknown_fix(key: str, params: dict, spec: dict) -> str:
 
 # ---- the registry checks its own declarations ------------------------------------------------------------------
 
-_RULE_FORMS = {"one_of", "exclusive", "when"}
+_RULE_FORMS = {"one_of", "exclusive", "together", "when"}
 _WHEN_KEYS = {"when", "require", "forbid", "shape"}
 
 
@@ -311,6 +328,8 @@ def schema_declaration_problems(schema: dict) -> List[str]:
                     found.append(f"rule {index} has the unknown shape {shape!r}")
         else:
             names = list(rule[next(iter(forms))])
+            if "together" in rule and len(names) < 2:
+                found.append(f"rule {index}: together names at least two parameters, it names {names}")
         for name in names:
             if name not in params:
                 found.append(f"rule {index} names {name}, which the schema does not declare")

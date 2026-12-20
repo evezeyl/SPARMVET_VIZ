@@ -4,6 +4,9 @@ The golden file `golden/export_lineage.json` was recorded with the code at `blue
 structure of each recipe: what the graph left out, its nodes, and the steps of every plot as the export writes them into its lineage
 graph). A change of the moved code, or a recipe that is drawn differently, fails here.
 
+The three staged copies of the demo recipe in `app/tests/equality/recipes/` were recorded again on 2026-12-20: compared with the old record, the only difference is the node
+`T3:hits_no_hit_labelled`, which the staged copies now hold because they are made from the demo recipe, whose record already had it; every plot and every `left_out` is equal.
+
 The golden file covers EVERY shipped recipe (the folders `_paths()` lists): a new or edited recipe fails until the file is regenerated. Check
 the diff of the file first (a changed line must be a change you meant), then regenerate it from the project root:
 

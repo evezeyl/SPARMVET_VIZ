@@ -235,12 +235,13 @@ def test_the_same_plot_that_draws_the_key_is_told_it_cannot_be_drawn():
 
 # ----------------------------------------------------------------------------------------------------------------------------- what a drop breaks that is not a key
 
-def test_a_non_key_column_that_a_plot_draws_is_not_refused_and_the_consequence_names_the_plot():
+def test_a_non_key_column_that_a_plot_draws_is_not_refused_and_the_consequence_names_the_plot_and_the_step_that_filters_on_it():
     recipe, tables = counting_plot()
     walk = run(recipe, tables, "T1:A", "country", kind="drop")
     assert walk.refused == 0 and line(walk, "T1:A").state == "tick"
     got = {(c.code, c.get("plot")) for c in line(walk, "T1:A").consequences}
-    assert got == {(PLOT_USES_COLUMN, "Pc")}                                           # P1 draws `year`; only Pc draws `country`
+    # P1 draws `year`; only Pc draws `country`; the filter of Pc's own steps (`keep("country", ...)`) names it too: a step that names a column is read in every argument that holds names (D-0927)
+    assert got == {(PLOT_USES_COLUMN, "Pc"), (STEP_NAMES_COLUMN, None)}
     assert all(not x.consequences_checked for x in walk.lines)                          # no candidate plan: stated, never silent
     assert line(walk, "P:Pc").consequences[0].place == "P:Pc"
 
@@ -257,14 +258,14 @@ def test_a_non_key_column_that_a_later_step_names_is_not_refused_and_the_consequ
     assert not any(k[0] in ("T1:B", "T1:J") for k in replay.failures)
 
 
-def test_without_a_candidate_plan_a_formula_that_uses_the_column_is_not_seen_and_it_is_said():
-    """Only names are read (D-0356): a compute step that uses `lab` inside its formula is invisible to the readings. The line says `consequences_checked` False; the oracle shows
-    the build fails (the thing the walk did not see)."""
+def test_without_a_candidate_plan_a_formula_that_uses_the_column_is_seen_all_the_same():
+    """The rule of a drop reads the columns of a formula (D-0782 b, D-0927): a compute step that uses `lab` inside its formula is named, and the oracle shows that it fails. No plan of the
+    candidate was given, and the line says so (`consequences_checked` False)."""
     recipe, tables = later_steps(formula=True)
     walk = run(recipe, tables, "T1:B", "lab", kind="drop")
     x = line(walk, "T1:B")
-    assert x.consequences == () and x.consequences_checked is False
-    assert O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables).failures                       # it would fail: the stated limit of the readings
+    assert [(c.code, c.place, c.get("how")) for c in x.consequences] == [(STEP_NAMES_COLUMN, "T2:J_t2", "formula")] and x.consequences_checked is False
+    assert O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables).failures
 
 
 def test_with_the_candidate_plan_the_formula_failure_is_found_with_the_engines_sentence():
@@ -399,41 +400,23 @@ def _walks() -> Iterator[Tuple[str, str, str, Any, Any, Any]]:
                 yield name, node, column, recipe, tables, drop_walk(recipe, tables, node, column)
 
 
-# the actions whose arguments the walk reads (D-0351, `step_effects.READINGS`) and a join (judged by the key rule): a failure the readings did not report is never at one of them
-READ_ACTIONS = {"polars_rename", "polars_drop", "polars_select", "polars_cast", "polars_group_by", "polars_join"}
-
-
-def _origins(recipe, failed):
-    """The (node, step) where each failing node first fails (the step that raised, not the nodes below it that inherit the failure)."""
-    first = {}
-    for (node, k), _ in sorted(failed.items(), key=lambda x: (x[0][0], x[0][1])):
-        first.setdefault(node, k)
-    return {node: k for node, k in first.items() if k > 0}          # a node that fails from its start inherits the failure of the table above it
-
-
-def _step_at(recipe, node, k):
-    """The step `k` (1-based) of a node of the recipe as written, or None (k = 0: the node's own start, inherited from above)."""
-    tier, name = node.split(":", 1)
-    if k == 0 or tier == "DS":
-        return None
-    if tier == "P":
-        return None                                                                    # a plot holds no steps (D-1426)
-    if tier in ("T2", "T3"):
-        key = "tier2" if tier == "T2" else "tier3"
-        for section in ("data_schemas", "additional_datasets_schemas", "joins"):
-            for table_body in (recipe.get(section) or {}).values():
-                if name in (table_body.get(key) or {}):
-                    return table_body[key][name].get("steps", [])[k - 1]
-        raise KeyError(node)
-    body = (recipe.get("data_schemas") or {}).get(name) or (recipe.get("joins") or {}).get(name)
-    return body.get("tier1", {}).get("steps", [])[k - 1]
+def test_a_column_written_anew_from_itself_is_still_the_dropped_column_at_a_later_join():
+    """`lab` is written anew in B from its own values, then a join reads it as its key: the drop in B takes the key away. Written anew from another column it does not. MUTATION: `_made_anew` does
+    not ask whether the step reads the column (the key is then not needed)."""
+    tables = {"A": F.table(lab=["x", "y"], val=["a", "b"]), "B": F.table(sample_id=F.IDS[:2], lab=["X", "Y"], other=["x", "y"])}
+    for formula, needed in (("pl.col('lab').str.to_lowercase()", True), ("pl.col('other')", False)):
+        recipe = F.recipe({"A": F.schema(["lab", "val"]), "B": F.schema(["sample_id", "lab", "other"])},
+                          {"J": F.join(["B"], [F.keep("sample_id", "ne", "S9")]), "K": F.join(["J", "A"], [F.with_columns(lab=formula), F.join_step("A", on="lab")])}, {"P": F.plot("K")})
+        graph, plans = setup(recipe, tables)
+        facts = LineageIndex(graph, plans).drop_facts("T1:J", "lab")
+        assert [(n.step.node, n.side) for n in facts.needs] == ([("T1:K", "base")] if needed else []), formula
+        assert bool(O.replay(O.with_audit_drop(recipe, "T1:J", "lab"), tables).failures) is needed
 
 
 def test_I6_a_tickable_drop_without_a_reported_consequence_builds_and_a_refusal_fails_at_its_join():
     """For every column of every fixture, with no candidate plan: a line that is tickable (not refused, not grey) and reports no consequence builds when the drop is written
-    there, EXCEPT where a later step the readings do not cover names the column (a filter on it, a formula that uses it): then the failure is at such a step and never at a
-    step the readings cover, which is the stated limit (`consequences_checked` False; the candidate plan sees it, next test). A refused line fails, at the join it names."""
-    checked = refused = built = unseen = 0
+    there, with no exception (a filter on the column and a formula that uses it are read since D-0927). A refused line fails, at the join it names."""
+    checked = refused = built = 0
     for name, node, column, recipe, tables, walk in _walks():
         for x in walk.lines:
             if len(x.occurrences) != 1 or x.tier in ("DS", "P"):
@@ -445,15 +428,10 @@ def test_I6_a_tickable_drop_without_a_reported_consequence_builds_and_a_refusal_
                 need_nodes = {n.step.node for n in x.refusal.get("needs")}
                 assert any(k[0] in need_nodes for k in failed), (name, x.place, name_here, failed)
             elif x.state == "tick" and not x.consequences:
-                if not failed:
-                    built += 1
-                else:
-                    unseen += 1
-                    for origin_node, k in _origins(recipe, failed).items():
-                        step = _step_at(recipe, origin_node, k)
-                        assert step is not None and step["action"] not in READ_ACTIONS, (name, x.place, name_here, origin_node, k, step)
+                built += 1
+                assert not failed, (name, x.place, name_here, failed)
             checked += 1
-    assert checked > 150 and refused >= 8 and built > 100 and unseen >= 4, (checked, refused, built, unseen)       # the loop ran, and it met the limit it describes
+    assert checked > 150 and refused >= 8 and built > 100, (checked, refused, built)       # the loop ran
 
 
 def test_I6_a_reported_consequence_fails_or_loses_the_plots_column_exactly_there():

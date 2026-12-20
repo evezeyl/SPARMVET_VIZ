@@ -166,6 +166,13 @@ class TestComponentNames:
         assert "old_component_names" in source and "plotnine_geom_col" not in source
 
 
+# The one place the S0 mapping holds and the migration mapping cannot: `hits_no_hit_labelled` at the table ResFinder of the three staged equality copies. It was added by hand for the
+# equality check (app/tests/equality/reference_1_test_data_ST22_dummy.py `hits_no_hit_labelled`, compared on clean, dirty and emptied data: it is the check that an empty gene of dirty data
+# becomes "no hit") and has no source in the old form, so no mapping entry can take it from the old text.
+_HAND_ADDED = ("named_t3", "ResFinder")
+HAND_ADDED_PLACE_OF = {f"app/tests/equality/recipes::1_test_data_ST22_dummy{suffix}": _HAND_ADDED for suffix in ("_dirty", "_dirty_no_null_text", "_emptied")}
+
+
 class TestMappingFile:
     def test_every_recipe_with_places_in_the_s0_mapping_has_the_same_places_in_the_new_one(self):
         new = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]
@@ -174,10 +181,18 @@ class TestMappingFile:
         for merge in s0.get("join_merges") or []:
             for table in merge["joins"]:
                 merged[table] = merge["into"]
+        used = set()
         for key, entry in s0["recipes"].items():
             wanted = sorted((p["kind"], merged.get(p["table"], p["table"])) for p in (entry.get("places") or {}).values() if p["kind"] != "none")
             got = sorted((p["kind"], p["table"]) for p in ((new.get(key) or {}).get("places") or {}).values())
+            if key in HAND_ADDED_PLACE_OF:
+                kind, table = HAND_ADDED_PLACE_OF[key]
+                assert got.count((kind, table)) + 1 == wanted.count((kind, table)), f"{key}: the exception is no longer needed or hides more than one place"
+                got.append((kind, table))
+                got.sort()
+                used.add(key)
             assert got == wanted, key
+        assert used == set(HAND_ADDED_PLACE_OF), "an exception of HAND_ADDED_PLACE_OF names a recipe the S0 mapping does not hold"
 
     def test_the_names_of_the_places_of_a_recipe_are_unique_and_inside_the_budget(self):
         new = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]

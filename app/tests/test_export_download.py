@@ -5,6 +5,8 @@ and checks what the user is promised: the keys are recorded, the data files exis
 is refused. The refusal path (a file changed after the view was opened) is tested here too, by
 changing a data file on disk after the view is open and restoring it afterwards.
 
+The table files are those of the `from:` form: a `T1.tsv` for every table and a `T2_<id>.tsv` or `T3_<id>.tsv` for every named place with steps (`.claude/design/export_specification.md`); a plot has none.
+
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_export_download.py -v
 """
 import io
@@ -18,7 +20,6 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests import gate_stage
 from app.tests.browser_view import set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.listed_data import copy_recipes
@@ -35,6 +36,79 @@ def _download(page: Page) -> zipfile.ZipFile:
         page.locator("#export_bundle_download").click()
     path = info.value.path()
     return zipfile.ZipFile(io.BytesIO(Path(path).read_bytes()))
+
+
+RECIPE_ID = "1_test_data_ST22_dummy"
+KEY = r"E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}"
+
+
+def _recipe_graph():
+    """The graph of the recipe the export is made from (read from the file, not from the app): its tables and its named places."""
+    from utils.recipe_graph import build_graph
+    from utils.recipe_loader import load_recipe
+    raw, _ = load_recipe(str(Path("testing/recipes") / f"{RECIPE_ID}.yaml"))
+    return build_graph(raw)
+
+
+def _written_places(graph=None) -> dict:
+    """{place id: (table, kind)} of every named place the recipe writes with steps: only these have a file (D-1424: a place no recipe writes does not exist, and one with no steps equals the place it reads)."""
+    graph = graph or _recipe_graph()
+    return {graph.node(n).name: (graph.node(n).table, graph.node(n).kind) for n in graph.nodes() if graph.node(n).kind in ("T2", "T3") and graph.node(n).steps}
+
+
+def _expected_table_files(graph=None) -> set[str]:
+    """The table files the bundle must hold, as `<table>/<file>` (the bundle folder removed): a T1 for every table and join, and one file per named place with steps, named after the place."""
+    graph = graph or _recipe_graph()
+    files = {f"{table}/T1.tsv" for table in graph.collections()}
+    files |= {f"{table}/{kind}_{place}.tsv" for place, (table, kind) in _written_places(graph).items()}
+    return files
+
+
+def _table_files(z: zipfile.ZipFile) -> dict:
+    """{`<table>/<file>`: bytes} of every TSV table file of the bundle (the plots, the session part and the other files are not tables of the recipe)."""
+    found = {}
+    for n in z.namelist():
+        parts = n.split("/", 2)
+        if len(parts) == 3 and re.fullmatch(r"T[123](_[^/]+)?\.tsv", parts[2]) and not parts[1] == "session":
+            found[f"{parts[1]}/{parts[2]}"] = z.read(n)
+    return found
+
+
+def _same_table(exported: bytes, table) -> None:
+    """The exported file holds the table: the same columns, the same rows in the same order, compared as text (a TSV holds text)."""
+    import polars as pl
+    got = pl.read_csv(io.BytesIO(exported), separator="\t", infer_schema_length=0)
+    want = pl.read_csv(io.BytesIO(table.write_csv(separator="\t").encode()), separator="\t", infer_schema_length=0)
+    assert got.columns == want.columns, (got.columns, want.columns)
+    assert got.equals(want), "the exported file is not the table of the app"
+
+
+def _app_tables(places: list[str]):
+    """The tables the app builds for a table's T1 and for named places, from the template of the recipe, by the orchestrator (what HOME shows): {name: collected frame}."""
+    import shutil
+    import tempfile
+    from app.modules.orchestrator import DataOrchestrator
+    from app.src.bootloader import bootloader as _bl
+    from app.shared.build import tier1_path_for
+    graph = _recipe_graph()
+    work = Path(tempfile.mkdtemp(prefix="export_tables_"))
+    try:
+        orch = DataOrchestrator(Path(_bl.data_analysis_recipes_dir))
+        keys = orch.compute_data_analysis_recipe_keys(RECIPE_ID)
+        out = {}
+        for place in places:
+            node = next(n for n in graph.nodes() if graph.node(n).name == place and graph.node(n).kind in ("T1", "T2", "T3"))
+            kind, table = graph.node(node).kind, graph.node(node).table
+            orch.materialize_tier1(RECIPE_ID, table, tier1_path_for(work, RECIPE_ID, table), keys=keys)
+            if kind == "T1":
+                out[place] = orch.materialize_tier1(RECIPE_ID, table, tier1_path_for(work, RECIPE_ID, table), keys=keys).collect()
+            elif kind == "T2":
+                out[place] = orch.materialize_tier2(RECIPE_ID, place, tier1_path_for(work, RECIPE_ID, table), keys=keys).collect()
+            else:
+                out[place] = orch.materialize_tier3(RECIPE_ID, place, work, keys=keys).collect()
+        return out
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _open_export_panel(page: Page) -> None:
@@ -116,8 +190,20 @@ def test_the_bundle_records_the_keys_and_has_the_data(loaded):
     assert not any("data_analysis_recipes_reproducibility/" in n for n in names)
     assert not any("/audit_steps/" in n or "/steps/" in n for n in names)
     assert "effective_run.yaml" in readme
-    assert re.search(r"tier1_key=E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}", readme)
-    assert re.search(r"tier2_key=(E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}|none)", readme)
+    graph = _recipe_graph()
+    # the keys are those of the tables shown: a tier 1 key for every table, and the key of every named place the recipe writes (the key of the place it reads, then its own part:
+    # s2 for a named T2, s2 and s3 for a named T3 on it); a place has no key of the old form `tier2_key`, and no key for a table that has no named place
+    for table in graph.collections():
+        assert re.search(rf"^  {re.escape(table)}: tier1_key={KEY}$", readme, re.M), f"no tier 1 key of {table} in the README"
+    keys = {}
+    for place, (table, kind) in _written_places(graph).items():
+        found = re.search(rf"^  {re.escape(table)}: place {re.escape(place)}: key=({KEY}\.s2-[0-9a-f]{{32}}(\.s3-[0-9a-f]{{32}})?)$", readme, re.M)
+        assert found, f"no key of the named place {place} of {table} in the README"
+        assert (kind == "T3") == (found.group(2) is not None), f"the key of {place} has the parts of another tier"
+        keys[place] = found.group(1)
+    assert not re.search(r"tier2_key", readme), "the old key line `tier2_key` is gone: a key belongs to a named place"
+    assert len(set(keys.values())) == len(keys), "two places with different steps share a key"
+    assert len(re.findall(r": place [A-Za-z0-9_-]+: key=", readme)) == len(keys), "the README lists a place the recipe does not write"
 
     run_entry = next(n for n in names if n.endswith("effective_run.yaml"))
     run = _yaml.safe_load(z.read(run_entry).decode())
@@ -149,22 +235,37 @@ def test_the_bundle_records_the_keys_and_has_the_data(loaded):
     assert not errors, errors
 
 
-def test_a_table_plotted_directly_has_its_t2_table_and_a_real_tier2_key(loaded):
-    """RECIPE-DATASET-TIER2-1 (issue 77): ResFinder is read by a plot directly (it is not a join) and has
-    tier-2 steps of its own: the bundle holds its T2 table, and its tier2_key is a hash, never `none`."""
+def test_a_table_with_named_places_has_a_file_and_a_key_for_each_and_the_files_hold_the_tables(loaded):
+    """RECIPE-DATASET-TIER2-1 (issue 77), in the `from:` form: ResFinder writes a named T2 `hits_by_gene_count` and a named T3 `hits_no_hit_labelled` on it, and the plot `amr_heatmap` reads
+    the T3. The bundle holds a file for each, named after the place; the README names the same files and gives each place its key (a hash, the key of the place it reads and its own part);
+    the Tiers line names T2 and T3; the report gives the keys; and each file holds the table the app builds for the place (not only its name)."""
     z = _download(loaded)
     names = z.namelist()
-    assert any(n.endswith("/ResFinder/T2_data.tsv") for n in names), names
+    files = _table_files(z)
+    assert "ResFinder/T2_hits_by_gene_count.tsv" in files and "ResFinder/T3_hits_no_hit_labelled.tsv" in files, sorted(files)
+    assert not any(n.endswith("/ResFinder/T2_data.tsv") or "T3_data" in n for n in names), "the old names of the files (T2_data, T3_data_<plot>) are gone"
     readme = next(z.read(n).decode() for n in names if n.endswith("README.txt"))
-    assert re.search(r"^Tiers +: T1, T2", readme, re.M), "the Tiers line names T2 when T2 files are in the bundle (HOME-WALK F)"
-    assert re.search(r"ResFinder: tier2_key=E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}\n", readme), readme
+    assert re.search(r"^Tiers +: T1, T2, T3", readme, re.M), "the Tiers line names T2 and T3 when their files are in the bundle (HOME-WALK F)"
+    t2 = re.search(rf"^  ResFinder: place hits_by_gene_count: key=({KEY}\.s2-[0-9a-f]{{32}})$", readme, re.M)
+    t3 = re.search(rf"^  ResFinder: place hits_no_hit_labelled: key=({KEY}\.s2-[0-9a-f]{{32}}\.s3-[0-9a-f]{{32}})$", readme, re.M)
+    assert t2 and t3 and t3.group(1).startswith(t2.group(1) + "."), "the key of the named T3 is the key of the named T2 it reads and its own part"
+    # the README tells the same names as the files: each file of the bundle is a line of "Tables and plots", and a plot says the file of the place it reads
+    for member in ("T2_hits_by_gene_count.tsv", "T3_hits_no_hit_labelled.tsv"):
+        assert re.search(rf"^    {re.escape(member)}  named T[23] '", readme, re.M), f"the README does not tell {member}"
+    assert re.search(r"plot amr_heatmap \(.*\): picture ResFinder/plots/amr_heatmap\.svg; reads T3:hits_no_hit_labelled .*; its table is ResFinder/T3_hits_no_hit_labelled\.tsv", readme)
     qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
-    assert re.search(r"Tier 2 key \(ResFinder\) \| `E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}`", qmd)
+    assert t2.group(1) in qmd and t3.group(1) in qmd, "the report gives the keys of the places"
+    # the content of a file is the table of the app, for a named T2, a named T3 on it, and the T1 of its table
+    tables = _app_tables(["hits_by_gene_count", "hits_no_hit_labelled"])
+    _same_table(files["ResFinder/T2_hits_by_gene_count.tsv"], tables["hits_by_gene_count"])
+    _same_table(files["ResFinder/T3_hits_no_hit_labelled.tsv"], tables["hits_no_hit_labelled"])
+    assert "no hit" in files["ResFinder/T3_hits_no_hit_labelled.tsv"].decode(), "the T3 holds its own step (an empty gene shown as no hit), not the table of the T2"
+    assert files["ResFinder/T2_hits_by_gene_count.tsv"] != files["ResFinder/T3_hits_no_hit_labelled.tsv"]
 
 
-def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded, tmp_path, monkeypatch):
-    """Export, import it (the re-run) and compare the re-run's tier-2 table of
-    ResFinder with the Result table that HOME shows for the original recipe."""
+def test_the_rerun_of_a_named_t2_equals_the_table_of_home(loaded, tmp_path, monkeypatch):
+    """Export, import it (the re-run) and compare the re-run's named T2 `hits_by_gene_count` of
+    ResFinder with the table that HOME shows for the original recipe, and with the file the bundle holds for it."""
     import shutil
     import polars as pl
     from app.modules.orchestrator import DataOrchestrator
@@ -190,7 +291,7 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
     try:
         home_orch = DataOrchestrator(recipes_dir)
         home_keys = home_orch.compute_data_analysis_recipe_keys(original_id)
-        home_t2 = home_orch.materialize_tier2(original_id, "ResFinder", work / "home.parquet",
+        home_t2 = home_orch.materialize_tier2(original_id, "hits_by_gene_count", work / "home.parquet",
                                               keys=home_keys) if home_orch.materialize_tier1(
             original_id, "ResFinder", work / "home.parquet", keys=home_keys) is not None else None
         home_df = home_t2.collect()
@@ -200,28 +301,48 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
         re_orch.set_recipe_run(original_id, sm.run_of_session(register))      # the order HOME's sync uses
         re_keys = re_orch.compute_data_analysis_recipe_keys(original_id)
         re_orch.materialize_tier1(original_id, "ResFinder", work / "re.parquet", keys=re_keys)
-        re_df = re_orch.materialize_tier2(original_id, "ResFinder", work / "re.parquet", keys=re_keys).collect()
+        re_df = re_orch.materialize_tier2(original_id, "hits_by_gene_count", work / "re.parquet", keys=re_keys).collect()
         assert "total_gene_count" in home_df.columns
         assert re_df.columns == home_df.columns
-        assert re_df.equals(home_df), "the re-run's tier-2 table differs from HOME's Result table"
+        assert re_df.equals(home_df), "the re-run's named T2 differs from HOME's table"
+        _same_table(z.read(next(n for n in z.namelist() if n.endswith("/ResFinder/T2_hits_by_gene_count.tsv"))), home_df)      # and the file of the bundle is that table
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
 def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
-    """The mode starts on Exploration and the data choice on T3. Every plot has a T3 file (D-1269); amr_heatmap is the plot whose recipe writes its own tier-3 steps (D-0623):
-    it is the Result, said so in the README, and nothing is audited: no audited table file, no filter trace, no audit step in the record."""
+    """The mode starts on Exploration and the data choice on its first place. The bundle holds a T1 file for every table and a file for every named place that has steps, named after the
+    place (D-1424, slice S6); no plot has a table file of its own. Nothing is audited: no audited table file, no filter trace, no audit step in the record. The README tells every
+    file and the place each plot reads; a table no plot reads and a named T3 are told in the report with the plots that read them ("no plot" for none)."""
     archive = _download(loaded)
     names = archive.namelist()
-    t3_files = sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n)
-    every = [f"T3_data_{plot}.tsv" for plot in gate_stage.shipped_plot_ids()]      # D-1269: a file for EVERY plot
-    assert "T3_data_amr_heatmap.tsv" in every and t3_files == sorted(every), (t3_files, every)
-    assert not any("_audited" in n or "audit_recipe/" in n for n in names)
+    graph = _recipe_graph()
+    files = _table_files(archive)
+    assert set(files) == _expected_table_files(graph), (sorted(set(files) ^ _expected_table_files(graph)))
+    assert not any(f.endswith("_audited.tsv") for f in files) and not any("_audited" in n or "audit_recipe/" in n for n in names)
     assert not any(n.endswith("FILTERS.txt") for n in names)
     readme = archive.read(next(n for n in names if n.endswith("/README.txt"))).decode()
-    sentence = next(l for l in readme.splitlines() if "T3_data_amr_heatmap.tsv:" in l)
-    assert "after its own steps of the recipe" in sentence and "no audit step reaches this plot" in sentence
+    for member in files:                       # the README tells the same names as the files
+        table, name = member.split("/")
+        assert re.search(rf"^  {re.escape(table)}/$", readme, re.M) and re.search(rf"^    {re.escape(name)}  (the table|named T[23] )", readme, re.M), member
+    for plot in graph.plots():                 # and each plot names the file of the place it reads (a plot has no file of its own)
+        read = graph.plot_from(plot)
+        kind, place = read.split(":", 1)
+        table = graph.node(read).table
+        member = f"{table}/T1.tsv" if kind == "T1" else f"{table}/{kind}_{place}.tsv"
+        assert re.search(rf"plot {re.escape(plot)} \(.*\): picture .*; reads {re.escape(read)} .*; its table is {re.escape(member)}", readme), plot
     assert "Audit steps, each at the place it is written" not in readme
+    # an unread place is told: every table no plot reads and every named T3 that has a file is a section of the report with its readers, "no plot" when there are none
+    qmd = archive.read(next(n for n in names if n.endswith("report.qmd"))).decode()
+    read_tables = {graph.plot_table(p) for p in graph.plots()}
+    unread = [t for t in graph.collections() if t not in read_tables]
+    assert unread, "the recipe has tables no plot reads"
+    for table in unread:
+        assert re.search(rf"\*Table file: `[^`]*{re.escape(table)}/T1\.tsv`[^\n]*\n\*Read by: no plot\*", qmd), f"the report does not say that no plot reads {table}"
+    for place, (table, kind) in _written_places(graph).items():
+        if kind == "T3":
+            assert re.search(rf"\*Table file: `[^`]*{re.escape(table)}/T3_{re.escape(place)}\.tsv`[^\n]*\n(\*Why: [^\n]*\n)?\*Read by: [^\n]*\*", qmd), f"the report does not tell the named T3 {place}"
+    assert len(re.findall(r"\*Read by: no plot\*", qmd)) == len(unread)
 
 
 def _plots(z: zipfile.ZipFile) -> dict:
@@ -257,7 +378,8 @@ def test_exploration_filters_are_never_exported(loaded):
         after = _download(loaded)
         names = after.namelist()
         assert not any(n.endswith("FILTERS.txt") for n in names), "exploration filters were written to the bundle"
-        assert sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n) == sorted(f"T3_data_{p}.tsv" for p in gate_stage.shipped_plot_ids()), "the T3 files are not one per plot"
+        assert set(_table_files(after)) == _expected_table_files(), "the table files depend on the view or on an exploration filter"
+        assert _table_files(after) == _table_files(before), "an exploration filter changed the content of a table file"
         old, new = _plots(before), _plots(after)
         assert old.keys() == new.keys() and old
         for name in old:

@@ -30,7 +30,7 @@ engine refuses what it cannot apply).
 Consumed by: app/tests/test_audit_run.py. If deleted: nothing runs a copy yet; the slices that put the audit on the screen need it.
 
 # @deps
-# provides: function:run_audit, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
+# provides: function:run_audit, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, function:changed_besides, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
 # consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
 # consumed_by: app/tests/test_audit_run.py, app/tests/test_audit_shared_folder.py, app/modules/audit_trial.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md (section 7.1)
@@ -210,6 +210,26 @@ def compare_tables(first: pl.LazyFrame, second: pl.LazyFrame) -> Tuple[int, int,
 def same_table(first: pl.LazyFrame, second: pl.LazyFrame) -> bool:
     """Whether two lazy tables hold the same columns, the same rows and the same order (each is read once, `compare_tables`)."""
     return compare_tables(first, second)[2]
+
+
+def changed_besides(before: pl.LazyFrame, after: pl.LazyFrame, dropped: Sequence[str]) -> Tuple[bool, str]:
+    """(whether the two tables are the same, what differs besides the `dropped` columns in plain words): what a column drop did to a table built from its place, measured on the two tables and not
+    worked out from the steps (D-0477, D-0927). Nothing in words when only dropped columns are gone. The order of the columns is not a change of the data; the order of the rows is. Each table is read once. PROVISIONAL words."""
+    left, right = before.collect(), after.collect()
+    said: List[str] = []
+    if left.height != right.height:
+        said.append(f"{left.height} rows before, {right.height} rows after")
+    gone = [c for c in left.columns if c not in right.columns and c not in dropped]
+    new = [c for c in right.columns if c not in left.columns]
+    if gone:
+        said.append("columns that are also gone: " + ", ".join(gone))
+    if new:
+        said.append("new columns: " + ", ".join(new))
+    if left.height == right.height:
+        other = [c for c in left.columns if c in right.columns and not left.select(c).equals(right.select(c))]
+        if other:
+            said.append("other values in: " + ", ".join(other))
+    return left.equals(right), "; ".join(said)
 
 
 def _stored(path: Path, meta_key: str, key: str) -> bool:
@@ -442,9 +462,18 @@ class _Run:
         node = self.original_node(node)
         found = self.original_graph.node(node)
         if found.kind == "T1":
-            return pl.scan_parquet(tier1_path_for(self.original_dir, self.recipe_id, found.name))
+            path = tier1_path_for(self.original_dir, self.recipe_id, found.name)
+            if not path.exists():                                                  # `ensure_original` left it unstored (the recipe's own fault): build it now, it says its own plain error
+                return self.orch.materialize_tier1(self.recipe_id, found.name, path, keys=self.keys_original, on_inputs_changed=told)
+            return pl.scan_parquet(path)
         if found.kind == "T2" and recipe_tiers.place_steps(self.original.raw, found.name):
-            return pl.scan_parquet(tier2_path_for(tier1_path_for(self.original_dir, self.recipe_id, found.table), found.name))
+            t1_path = tier1_path_for(self.original_dir, self.recipe_id, found.table)
+            path = tier2_path_for(t1_path, found.name)
+            if not path.exists():                                                  # same: its own plain error, never a raw "No such file"
+                if not t1_path.exists():
+                    self.orch.materialize_tier1(self.recipe_id, found.table, t1_path, keys=self.keys_original, on_inputs_changed=told)
+                return self.orch.materialize_tier2(self.recipe_id, found.name, t1_path, keys=self.keys_original, on_inputs_changed=told)
+            return pl.scan_parquet(path)
         if found.kind == "T2":
             return self.original_place(self.original_graph.parents(node)[0], told)
         return self.orch.materialize_tier3(self.recipe_id, found.name, self.original_dir, keys=self.keys_original, on_inputs_changed=told)

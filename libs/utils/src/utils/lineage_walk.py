@@ -57,7 +57,9 @@ PROVISIONAL behaviour (the owner has not decided; each place is marked in the co
 A DROP (`kind="drop"`, step 4, D-0358 and D-0297): the lines are the places of a filter. A drop at a place is REFUSED, by place and not by name, when a join step later (in a
 table built from the place) reads the column as a key, followed forward by the links of the walk (`DropFacts`, `drop_facts`: ONE function, also the gate of `audit_copy`, the
 integrity check and the checker, through `utils.key_drop`); a refused line is grey with `refusal` (the join steps that need it, as data). Where no later join needs the column it can be
-dropped. A column that a later step or a plot uses without being a key is NOT refused: the line carries what it breaks (`Line.consequences`), from the steps the walk reads and,
+dropped. A column that a later step or a plot uses without being a key is not refused HERE: the line carries what it breaks (`Line.consequences`, `drop_consequences`), and the gate refuses on it
+(D-0782 b, D-0927: `key_drop.LATER_USE_CODES`). What a step reads is `step_effects.read_of`: a name, a formula, every column, a pattern. `_after_drop` follows what the name holds after the drop: no
+column, the column of another table (a join that no longer needs its suffix, D-0477), or a column written anew (only its place in the table differs). It comes from the steps the walk reads and,
 when the caller gives the engine's plan of the candidate recipe for a place (`candidates`), from that plan, each reading checked against it (a disagreement is grey with both facts).
 P15 a declared entity key that no later join uses is not refused for being declared (decided, D-0448: "Her answer: B"; D-0297 names join keys, D-0358 says by place): the line
 says so as information (`declared_entity_key` note); P16 a column the walk cannot follow to the end (a plan failure, an unfollowed step) is grey on a drop line (the reason says why) and the gate
@@ -71,9 +73,9 @@ If deleted: the audit dialog has no way to list its places.
 
 # @deps
 # provides: function:walk, function:LineageIndex.drop_facts, function:LineageIndex.drop_consequences, function:LineageIndex.plot_places, function:LineageIndex.certainty_from, function:LineageIndex.uncertain_ends, class:LineageIndex, class:LineageError, class:ColumnNotFound, class:StartPlanFailed
-# consumes: libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/join_keys.py (JOIN_ACTIONS, key_columns), libs/utils/src/utils/step_effects.py, libs/utils/src/utils/plan_book.py, libs/utils/src/utils/lineage_records.py
+# consumes: libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/join_keys.py (JOIN_ACTIONS, key_columns), libs/utils/src/utils/step_effects.py (effect_of, read_of, written_names, the READS_ words), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/lineage_records.py
 # consumed_by: libs/utils/src/utils/key_drop.py, libs/utils/src/utils/remove_from_all.py (certainty_from, uncertain_ends), libs/utils/tests/test_lineage_walk.py, libs/utils/tests/test_lineage_walk_follow.py, libs/utils/tests/test_lineage_walk_properties.py, libs/utils/tests/test_lineage_drop.py
-# doc: .claude/knowledge/decision_ledger.md (D-0347, D-0346, D-0351, D-0195, D-0353, D-0352, D-0357, D-0337, D-0356, D-0355, D-0358, D-0297, D-0451, D-0452, D-0454, D-0460, D-0486), .claude/design/home_audit_steps.md
+# doc: .claude/knowledge/decision_ledger.md (D-0347, D-0346, D-0351, D-0195, D-0353, D-0352, D-0357, D-0337, D-0356, D-0355, D-0358, D-0297, D-0451, D-0452, D-0454, D-0460, D-0477, D-0486, D-0782, D-0927), .claude/design/home_audit_steps.md
 # @end_deps
 """
 from __future__ import annotations
@@ -87,8 +89,8 @@ from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequ
 from utils import action_names, join_keys, recipe_tiers, step_effects as fx
 from utils.lineage_records import (
     Certainty, AGGREGATED, CANNOT_FOLLOW, CAST, CONSEQUENCE_DISAGREES, CREATED, FROM_PLAN, FROM_READING, GREY, GROUPED, JOIN_LINKED, KEY_NEEDED_LATER, LEVELS, LINEAGE,
-    BUILD_FAILS, CLASH_NO_LONGER, JOIN_NOT_YET_FOLLOWED, NO_STEP_LIST, NOTE_AGGREGATED, NOTE_ANOTHER_TYPE, NOTE_DECLARED_ENTITY_KEY, NOTE_ONE_ROW_PER_GROUP, NOTE_RECOMPUTED, NOTE_UNREAD_STEP_PASSED,
-    PLAN_FAILED, PLOT_USES_COLUMN, READING_DISAGREES, RE_CREATED, RECOMPUTED, RENAMED, SEVERAL_COLUMNS, SOURCE, STEP_NAMES_COLUMN, STEP_NOT_READ, T1, T2, T3,
+    BUILD_FAILS, CLASH_NO_LONGER, FORMULA_NOT_READ, JOIN_NOT_YET_FOLLOWED, NO_STEP_LIST, NOTE_AGGREGATED, NOTE_ANOTHER_TYPE, NOTE_DECLARED_ENTITY_KEY, NOTE_ONE_ROW_PER_GROUP, NOTE_RECOMPUTED, NOTE_UNREAD_STEP_PASSED,
+    PLAN_FAILED, PLOT_USES_COLUMN, READING_DISAGREES, RE_CREATED, RECOMPUTED, RENAMED, SEVERAL_COLUMNS, SOURCE, STEP_NAMES_COLUMN, STEP_NOT_READ, STEP_READS_SET, T1, T2, T3,
     TICK, UNCHANGED, UNKNOWN, WHY_DECLARED_KEY_NOT_REACHED, Consequence, DropFacts, Gone, Hop, KeyNeed, Line, Note, Occurrence, Outside, Reach, Reason, SourceColumn,
     Start, StepRef, Walk,
 )
@@ -151,6 +153,18 @@ class _KeyUse:
     name: str
 
 
+# What a drop leaves of a column at a later step: it is gone; its name now holds the column of another table (a join had kept the two apart with a suffix); or a step made it anew without
+# reading it, so it is there with its values and only its place among the columns differs.
+GONE, OTHER, MOVED = "gone", "other", "moved"
+
+
+@dataclass(frozen=True)
+class _After:
+    """What is left of a dropped column at one occurrence: `cost` is the least number of uncertain links on a path from the drop to it (0: certain)."""
+    cost: Cost
+    left: str = GONE
+
+
 class LineageIndex:
     """The links between the columns of a recipe at every step, built once from the graph and the plan book. `walk` is then a function of the
     start only. The plan book is read once per place (a counting mapping can prove it)."""
@@ -174,6 +188,12 @@ class LineageIndex:
             for k, step in enumerate(node.steps, start=1):
                 self._step(node, k, step)
         self._fwd: Dict[str, Tuple[str, ...]] = {}
+        self._read_by_join: Dict[str, List[Tuple[str, int]]] = collections.defaultdict(list)      # a table read by an as-of join or a join on conditions -> (the node, the step number)
+        for nid in graph.nodes():
+            for k, step in enumerate(graph.node(nid).steps, start=1):
+                right = self._right_of(step)
+                if right is not None and step.get("action") in (action_names.JOIN_ASOF, action_names.JOIN_WHERE):
+                    self._read_by_join[right].append((nid, k))
         self._build_places()
 
     # ------------------------------------------------------------------ plans
@@ -661,20 +681,74 @@ class LineageIndex:
         return sorted(found, key=lambda d: (self._order[d.in_node], d.ref.step if d.ref else 0))[0]
 
     # ------------------------------------------------------------------ a drop: by place (D-0358)
-    def _forward_costs(self, start: Occ) -> Dict[Occ, Cost]:
-        """Every column that comes from `start` by the links, forward only, with the least number of uncertain links on a path to it (0: certain). Fixed order."""
-        best: Dict[Occ, Cost] = {start: 0}
-        heap: List[Tuple[Cost, Tuple[int, int, str], Occ]] = [(0, self._sort_key(start), start)]
-        while heap:
-            cost, _key, occ = heapq.heappop(heap)
-            if cost != best[occ]:
-                continue
-            for link in sorted(self._succ.get(occ, ()), key=lambda l: (self._sort_key(l.dst), not l.certain)):
-                step = cost + (0 if link.certain else 1)
-                if link.dst not in best or step < best[link.dst]:
-                    best[link.dst] = step
-                    heapq.heappush(heap, (step, self._sort_key(link.dst), link.dst))
-        return best
+    def _after_drop(self, *starts: Occ) -> Dict[Occ, _After]:
+        """Every column that a drop of `starts` (one column, or several dropped together) changes, with what is left of it there (`_After`), in data-flow order: the links of the walk forward, and three facts that the links do not hold,
+        because they are about a drop and not about the column (a filter follows the links alone):
+
+        - a step that writes the column anew and does not read it (point 5 of the review of 2026-12-20) gives it back: after it only its place among the columns differs (`MOVED`);
+        - a join that kept the other table's column of the same name apart with a suffix does not any more: the name holds the OTHER table's values (`OTHER`) and the name with the suffix is gone;
+        - an as-of join and a join on conditions copy the columns of the second table (they are not read, so no link says it)."""
+        found: Dict[Occ, _After] = {}
+        heap: List[Tuple[Tuple[int, int, str], Occ]] = []
+
+        def reach(occ: Occ, cost: Cost, left: str) -> None:
+            if occ not in found:
+                heapq.heappush(heap, (self._sort_key(occ), occ))
+            both = [a for a in (found.get(occ), _After(cost, left)) if a is not None]
+            lost = [a for a in both if a.left != MOVED] or both                      # reached as lost and as moved: lost
+            found[occ] = _After(min(a.cost for a in lost), lost[0].left)
+
+        for start in starts:
+            reach(start, 0, GONE)
+        while heap:                                                                  # the links go forward only, so every column is complete when it is taken (graph order, then step)
+            _key, occ = heapq.heappop(heap)
+            nid, k, name = occ
+            cost, left = found[occ].cost, found[occ].left
+            steps = self.graph.node(nid).steps
+            if k < len(steps) and self._made_anew(occ, steps[k]):
+                if self._has(nid, k + 1, name):
+                    reach((nid, k + 1, name), cost, MOVED)
+            else:
+                suffixed = self._freed_by(occ, steps[k], found) if k < len(steps) and left == GONE else None
+                if suffixed is not None:
+                    reach((nid, k + 1, suffixed), cost, GONE)
+                for link in self._succ.get(occ, ()):
+                    here = suffixed is not None and link.dst == (nid, k + 1, name)
+                    reach(link.dst, cost + (0 if link.certain else 1), OTHER if here else left)
+            if k == len(steps) and left != MOVED:
+                for other, number in self._read_by_join.get(nid, ()):
+                    arrived = self._arrived_as(occ, other, number)
+                    if arrived is not None:
+                        reach((other, number, arrived), cost, left)
+        return found
+
+    def _has(self, node_id: str, k: int, name: str) -> bool:
+        plan = self._plan[(node_id, k)]
+        return isinstance(plan, Plan) and plan.has(name)
+
+    def _made_anew(self, occ: Occ, step: Any) -> bool:
+        """Whether `step` writes the column under its own name without reading it (read as `step_effects.read_of` says; a formula that cannot be worked out is not "does not read")."""
+        before = self._plan[(occ[0], occ[1])]
+        return isinstance(before, Plan) and occ[2] in fx.written_names(step) and fx.read_of(step, occ[2], before) is None
+
+    def _freed_by(self, occ: Occ, step: Any, found: Mapping[Occ, _After]) -> Optional[str]:
+        """The name with the suffix that a join gives the second table's column because the column `occ` (which is gone) has the same name: without it that column takes the plain name.
+        None for any other step, and when the second table's column is gone too."""
+        nid, k, name = occ
+        right_node = self._right_of(step) if isinstance(step, dict) and step.get("action") in join_keys.JOIN_ACTIONS else None
+        if right_node is None:
+            return None
+        end, suffixed = self.end(right_node), name + join_keys.suffix_of(step)
+        right = found.get((end[0], end[1], name))
+        if (right is not None and right.left == GONE) or not self._has(end[0], end[1], name) or self._has(nid, k, suffixed) or not self._has(nid, k + 1, suffixed):
+            return None
+        return suffixed
+
+    def _arrived_as(self, occ: Occ, node_id: str, number: int) -> Optional[str]:
+        """The name the column `occ` of a second table has after the step `number` of `node_id` (an as-of join or a join on conditions); None when the step does not copy it."""
+        step = self.graph.node(node_id).steps[number - 1]
+        name = occ[2] + join_keys.suffix_of(step) if self._has(node_id, number - 1, occ[2]) else occ[2]
+        return name if self._has(node_id, number, name) and not self._has(node_id, number - 1, name) else None
 
     def drop_facts(self, node_id: str, column: str) -> DropFacts:
         """Whether the column `column` of the table at the END of `node_id` can be dropped there, by place (D-0358, D-0297): the join steps that need it as a key,
@@ -699,24 +773,36 @@ class LineageIndex:
     def drop_consequences(self, node_id: str, column: str) -> List[Consequence]:
         """What the steps the walk reads say a drop of `column` at the end of `node_id` breaks downstream: a later step that names the column (it fails), a plot that draws
         it, a join that had given the other table's same-named column a suffix (that column keeps its own name now). The same readings as a drop line (`_drop_line`), with no
-        plan of the candidate: a step that uses the column inside a formula is not seen (only names are read, D-0356). Empty for a column the node does not have or a node whose
+        plan of the candidate; the columns of a formula are read for this question (`step_effects.read_of`). Empty for a column the node does not have or a node whose
         plan failed (the plan failure is a fact of `drop_facts`, never silence). `utils.key_drop` words them in the refusal of a drop the walk cannot follow (D-0460)."""
         end = self.end(node_id)
         plan = self._plan[end]
         if isinstance(plan, PlanFailure) or not plan.has(column):
             return []
-        return self._reading_consequences(self._forward_costs((end[0], end[1], column)))
+        return self._reading_consequences(self._after_drop((end[0], end[1], column)))
+
+    def emptied_at(self, drops: Mapping[str, Sequence[str]]) -> Optional[str]:
+        """The first place (node id, graph order) that has no column left, at its end or after one of its steps, when all `drops` (node id -> the columns dropped at its end) are made together; None
+        when every table keeps one. A table without a column has no rows either, and the engine does not fail. A place whose columns are not known is not judged."""
+        ends = {nid: self.end(nid) for nid in drops if self.graph.has_node(nid)}
+        starts = [(nid, k, c) for nid, (_, k) in ends.items() for c in drops[nid] if isinstance(c, str) and self._has(nid, k, c)]
+        gone = {occ for occ, after in self._after_drop(*starts).items() if after.left == GONE}
+        for nid in sorted({occ[0] for occ in gone}, key=self._order.__getitem__):
+            for k in range(len(self.graph.node(nid).steps) + 1):
+                plan = self._plan[(nid, k)]
+                if isinstance(plan, Plan) and plan.names and all((nid, k, name) in gone for name in plan.names):
+                    return nid
+        return None
 
     def plot_places(self, node_id: str, column: str) -> List[Tuple[str, str]]:
         """The places built from the end of `node_id` that ONLY plots read, where the column still exists: `(node id, the name the column has there)`, by the CERTAIN links of the walk and with
         the plan of that place holding the name. A plot owns no table in the `from:` form (D-1456: a step never lives on a plot), so the places a drop can be shown to work at are the last places
-        before the figures: nothing but plots is built from them, so a drop written there cannot break a later step or formula (a later formula that reads the column is never read by the app,
-        D-0356). Read-only; `utils.key_drop` words the way out of a refusal from it (D-0460). PROVISIONAL: it replaces "the own table of a plot"."""
+        before the figures: nothing but plots is built from them, so a drop written there cannot break a later step. Read-only; `utils.key_drop` words the way out of a refusal from it (D-0460). PROVISIONAL: it replaces "the own table of a plot"."""
         end = self.end(node_id)
         plan = self._plan[end]
         if not isinstance(plan, Plan) or not plan.has(column):
             return []
-        reached = self._forward_costs((end[0], end[1], column))
+        reached = self._after_drop((end[0], end[1], column))
         found: List[Tuple[str, str]] = []
         for nid in self.forward(node_id):
             node = self.graph.node(nid)
@@ -724,17 +810,17 @@ class LineageIndex:
             there = self._plan[self.end(nid)]
             if node.kind not in recipe_tiers.PLACE_KINDS or not kids or any(self.graph.node(k).kind != "P" for k in kids) or isinstance(there, PlanFailure):
                 continue
-            names = sorted({o[2] for o, cost in reached.items() if cost == 0 and o[0] == nid and o[1] == len(node.steps) and there.has(o[2])})
+            names = sorted({o[2] for o, after in reached.items() if after == _After(0) and o[0] == nid and o[1] == len(node.steps) and there.has(o[2])})
             if len(names) == 1:
                 found.append((nid, names[0]))
         return found
 
     def _facts_at(self, occ: Occ, place: str) -> DropFacts:
-        reached = self._forward_costs(occ)
+        reached = {o: after for o, after in self._after_drop(occ).items() if after.left != MOVED}       # a column made anew is there: a join may need it, the drop does not take it away
         needs: List[KeyNeed] = []
         for other in sorted(reached, key=self._sort_key):
             for use in self._key_uses.get(other, ()):
-                found = KeyNeed(use.ref, use.side, use.name, reached[other] == 0)
+                found = KeyNeed(use.ref, use.side, use.name, reached[other].cost == 0)
                 if found not in needs:
                     needs.append(found)
         stops: List[Reason] = []
@@ -751,41 +837,43 @@ class LineageIndex:
         declared = tuple(sc for sc in self._sources(occ, back) if sc.name in self.graph.declared_entity_keys(sc.table))
         return DropFacts(place, occ[2], tuple(needs), tuple(stops), declared)
 
-    @staticmethod
-    def _reads_of(effect: fx.Effect) -> Tuple[str, ...]:
-        """The column names a step reads in an argument the walk may read (D-0351): the old names of a rename, the columns of a drop, a select, a cast and the group columns
-        of a group-by. The names a compute step or an aggregate WRITES are not read; the keys of a join are judged by the key rule, not here."""
-        if effect.kind == fx.RENAME:
-            return tuple(old for old, _ in effect.pairs)
-        if effect.kind in (fx.DROP, fx.SELECT, fx.CAST, fx.GROUP):
-            return effect.columns
-        return ()
-
-    def _reading_consequences(self, reached: Iterable[Occ]) -> List[Consequence]:
-        """What the steps the walk reads say a drop breaks: a later step that names the column (it fails), a plot that draws it, a join
-        that gave the other table's same-named column a suffix because of it (that column now keeps its own name, and a step that names the suffixed name fails). A step that uses
-        the column inside a formula is not seen here (only names are read, D-0356); the engine's plan of the candidate sees it."""
+    def _reading_consequences(self, reached: Mapping[Occ, _After]) -> List[Consequence]:
+        """What the steps say a drop breaks, at every column the drop changes (`_after_drop`): a later step that names the column, also inside a formula (it fails, or reads the other table's
+        column), a step that reads a set of columns that holds it (another result, no error), a formula whose columns cannot be worked out, a plot that draws it, and a join that gave the other
+        table's same-named column a suffix because of it (that column now keeps its own name). The keys of a join are judged by the key rule, not here."""
         found: List[Consequence] = []
         g = self.graph
-        for occ in sorted(reached, key=self._sort_key):
+        ordered = sorted(reached, key=self._sort_key)
+        dropped = ordered[0] if ordered else None                                                      # the column the user drops: everything else comes after it
+        joined = {at for places in self._read_by_join.values() for at in places if g.node(at[0]).steps[at[1] - 1].get("action") == action_names.JOIN_WHERE}
+        for occ in ordered:
             nid, k0, name = occ
-            node = g.node(nid)
-            if k0 < len(node.steps):
+            node, left = g.node(nid), reached[occ].left
+            before = self._plan[(nid, k0)]
+            if k0 < len(node.steps) and isinstance(before, Plan):
                 step = node.steps[k0]
-                effect = fx.effect_of(step)
-                if name in self._reads_of(effect):
-                    ref = StepRef(nid, k0 + 1, effect.action, f"{node.steps_path}[{k0 + 1}]", step.get("id") if isinstance(step, dict) and isinstance(step.get("id"), str) else None)
-                    found.append(Consequence(STEP_NAMES_COLUMN, self.place_of[nid], ref, FROM_READING, (("name", name), ("node", nid), ("step", k0 + 1), ("action", effect.action))))
-                if effect.kind == fx.JOIN and effect.how not in fx.NO_COPY_JOINS and name not in effect.left_keys:       # only a kind that copies the second table's columns can give a suffix
-                    right_node = self._right_of(step)
-                    right = self._plan[self.end(right_node)] if right_node else None
-                    if isinstance(right, Plan) and right.has(name) and name not in effect.right_keys:       # the join gave the right table's `name` the suffix because this column was there
-                        ref = StepRef(nid, k0 + 1, effect.action, f"{node.steps_path}[{k0 + 1}]", step.get("id") if isinstance(step, dict) and isinstance(step.get("id"), str) else None)
-                        found.append(Consequence(CLASH_NO_LONGER, self.place_of[nid], ref, FROM_READING,
-                                                 (("name", name), ("was_called", name + effect.suffix), ("table", g.node(right_node).name), ("node", nid), ("step", k0 + 1))))
-            if node.kind == "P" and k0 == len(node.steps) and name in g.plot_columns(node.name):
-                found.append(Consequence(PLOT_USES_COLUMN, self.place_of[nid], None, FROM_READING, (("plot", node.name), ("name", name), ("node", nid))))
+                action = step.get("action") if isinstance(step, dict) and isinstance(step.get("action"), str) else ""
+                ref = StepRef(nid, k0 + 1, action, f"{node.steps_path}[{k0 + 1}]", step.get("id") if isinstance(step, dict) and isinstance(step.get("id"), str) else None)
+                where = (("node", nid), ("step", k0 + 1))
+                if action not in join_keys.JOIN_ACTIONS:
+                    found += self._read_there(step, name, before, left, ref)
+                suffixed = self._freed_by(occ, step, reached) if left == GONE else None
+                if suffixed is not None:
+                    found.append(Consequence(CLASH_NO_LONGER, self.place_of[nid], ref, FROM_READING,
+                                             (("name", name), ("was_called", suffixed), ("table", g.node(self._right_of(step)).name)) + where))  # type: ignore[arg-type]
+            if k0 and occ != dropped and isinstance(before, Plan) and (nid, k0) in joined:             # the conditions of a join see the columns of both tables: they are read on the table after it
+                found += self._read_there(node.steps[k0 - 1], name, before, left, StepRef(nid, k0, action_names.JOIN_WHERE, f"{node.steps_path}[{k0}]", None))
+            if node.kind == "P" and k0 == len(node.steps) and left != MOVED and name in g.plot_columns(node.name):
+                found.append(Consequence(PLOT_USES_COLUMN, self.place_of[nid], None, FROM_READING, (("plot", node.name), ("name", name), ("node", nid), ("left", left))))
         return found
+
+    def _read_there(self, step: Any, name: str, plan: Plan, left: str, ref: StepRef) -> List[Consequence]:
+        """The consequence of one step that reads the column `name` of `plan`, or nothing."""
+        how = fx.read_of(step, name, plan, moved=left == MOVED)
+        if how is None:
+            return []
+        code = {fx.READS_ALL: STEP_READS_SET, fx.READS_CHOSEN: STEP_READS_SET, fx.READS_UNKNOWN: FORMULA_NOT_READ}.get(how, STEP_NAMES_COLUMN)
+        return [Consequence(code, self.place_of[ref.node], ref, FROM_READING, (("name", name), ("node", ref.node), ("step", ref.step), ("action", ref.action), ("how", how), ("left", left)))]
 
     def _candidate_end(self, book: PlanBook, written: str, node_id: str) -> PlanOrFailure:
         """The plan at the end of a node in the candidate recipe: the candidate is the recipe with ONE step added at the end of the list of `written`."""
@@ -853,7 +941,7 @@ class LineageIndex:
         elif facts.uncertain and state == TICK:
             maybe = next((n for n in facts.needs if not n.certain), None)          # a join that reads the column only if an uncertain link is the right one
             state, reason = GREY, (facts.unfollowed[0] if facts.unfollowed else Reason(CANNOT_FOLLOW, (("node", maybe.step.node if maybe else occ[0]), ("step", maybe.step.step if maybe else 0))))
-        consequences = self._reading_consequences(self._forward_costs(occ))
+        consequences = self._reading_consequences(self._after_drop(occ))
         if candidate is not None:
             plan = self._plan_consequences(self.place_first[line.place], candidate)
             wrong = self._disagreements(self.place_first[line.place], candidate, consequences)
