@@ -181,7 +181,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
         else:
             kept.append(node)
     for item in refused:
-        if item["for_plot"]:
+        if item["for_plot"] and not any(n.get("for_plot") == item["for_plot"] for n in kept):      # another kept step for the same plot still makes the place: its steps work      # another kept step for the same plot still makes the place: its steps work
             item["dependents"] = _written_at_the_place_of(item["for_plot"], kept)
     return kept, refused
 

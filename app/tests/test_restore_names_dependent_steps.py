@@ -52,3 +52,19 @@ def test_a_refused_step_with_nothing_written_at_its_place_tells_nothing_more(tmp
     kept, refused = split_key_drops([drop, independent], raw, plans)
     notice = key_drop_notice(refused, len({n["id"] for n in kept}))
     assert "cannot be applied" not in notice and "The other 1 step(s) were restored" in notice, notice
+
+
+def test_another_kept_step_for_the_same_plot_still_makes_the_place_so_nothing_is_told(tmp_path):
+    raw, plans, drop, dependent, independent = _world_nodes(tmp_path)
+    maker = step("T1:C", reason="also for p", value="A")
+    maker["for_plot"] = "p"
+    kept, refused = split_key_drops([drop, maker, dependent], raw, plans)
+    assert [r["id"] for r in refused] == [drop["id"]] and refused[0]["dependents"] == []
+    notice = key_drop_notice(refused, len({n["id"] for n in kept}))
+    assert "cannot be applied" not in notice and "The other 2 step(s) were restored" in notice, notice
+
+
+def test_a_step_at_the_node_steps_for_this_plot_is_found_by_the_name_of_the_place():
+    from app.modules.session_manager import _written_at_the_place_of
+    at_ps = {"id": "x1", "place": "PS:audit_for_p", "node_type": "filter_row", "params": {"column": "g"}, "reason": ""}
+    assert [d["id"] for d in _written_at_the_place_of("p", [at_ps])] == ["x1"]
