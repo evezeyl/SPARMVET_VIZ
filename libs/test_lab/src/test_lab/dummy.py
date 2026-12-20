@@ -305,13 +305,22 @@ class _Run:
 
 def parse_seed(text) -> Optional[int]:
     """The seed typed on the screen as a whole number, or None when the text is empty or not a whole number (the plan is then drawn without a seed; Generate says what is wrong)."""
-    s = (text or "").strip()
-    return int(s) if s.lstrip("-").isdigit() else None
+    s = (text or "").strip() if isinstance(text, (str, type(None))) else ""
+    if not re.fullmatch(r"-?[0-9]+", s):
+        return None
+    try:
+        return int(s)
+    except ValueError:  # more digits than Python converts
+        return None
+
+
+MAX_LINE_TRIES = 5  # how many numbers of lines the refusal text tries; a refusal costs at most this many plans more
 
 
 def _accepted_lines(tables: Sequence[TableIn], t: TableIn, start: int, n_ids: Optional[int], seed: Optional[int]) -> Optional[int]:
-    """The first number of lines for `t`, from `start` downwards, with which the whole run is accepted (the subset changes with the lines asked, so the number in a refusal can change). None when there is none."""
-    for cand in range(start, 0, -1):
+    """The first number of lines for `t`, from `start` downwards (at most MAX_LINE_TRIES numbers), with which the whole run is accepted (the subset changes with the lines asked,
+    so the number in a refusal can change). None when none of those is accepted."""
+    for cand in range(start, max(start - MAX_LINE_TRIES, 0), -1):
         changed = [dataclasses.replace(x, lines=cand) if x is t else x for x in tables]
         try:
             _resolve(changed, n_ids, seed, suggest=False)
@@ -357,7 +366,7 @@ def _resolve(tables: Sequence[TableIn], n_ids: Optional[int], seed: Optional[int
             if t.lines is not None and t.lines != 0 and t.n_out > hi + e:
                 want = f"{hi + e}" if lo == hi else f"{lo + e} to {hi + e}"
                 tail = f"Ask for {want} lines for this file, or do not ask a number of lines for it."
-                if suggest and n_ids is None:
+                if suggest and n_ids is None and seed is not None:
                     found = _accepted_lines(tables, t, hi + e, n_ids, seed)
                     if found is not None:
                         tail = (f"Ask for {found} lines for this file (the ids of the run are picked again when the lines change; with {found} the run is accepted), "
