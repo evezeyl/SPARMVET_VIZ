@@ -168,9 +168,14 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
         is_drop = gate is not None and place and node.get("node_type") == "drop_column" and isinstance(column, str)
-        problem = gate.problem(place, [column]) if is_drop else None
-        if is_drop and not problem:
-            problem = _later_use_refusal(node, recipe_raw, plans)
+        if is_drop and node.get("for_plot"):
+            # "only this plot": Try judges it at the place the audit writes it at (made for that plot), not at the stored place; the copy does the same, so ITS verdict is the only one
+            # asked (the key rule at the stored place would be stricter than Try and lose a step the user could write)
+            problem = _copy_refusal(node, recipe_raw, plans, whole=True)
+        else:
+            problem = gate.problem(place, [column]) if is_drop else None
+            if is_drop and not problem:
+                problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
             refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem})
         else:
@@ -178,7 +183,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     return kept, refused
 
 
-def _later_use_refusal(node: dict, recipe_raw: dict, plans: Any) -> str | None:
+def _copy_refusal(node: dict, recipe_raw: dict, plans: Any, whole: bool = False) -> str | None:
     """The sentence of the later-use rule (D-0782 b) for one stored drop, or None. It is asked of the SAME function that writes a step into the audit copy (`audit_places.audit_copy_for`:
     `add_step`, or `add_step_for_plot` for a step "only for this plot"), so there is no second copy of the rule and a step the copy would refuse is the one told here.
     PROVISIONAL (the coordinator's choice until Eve answers): a stored drop that the rule refuses is split off like a key drop."""
@@ -188,7 +193,7 @@ def _later_use_refusal(node: dict, recipe_raw: dict, plans: Any) -> str | None:
         audit_copy_for(recipe_raw, [node], plans)
     except AuditCopyError as error:
         cause = error.__cause__
-        return str(cause) if cause is not None and "Cannot drop" in str(cause) else None
+        return str(cause) if cause is not None and (whole or "Cannot drop" in str(cause)) else None
     except Exception:
         return None      # any other defect of a stored step is the business of the run, as before
     return None
