@@ -1,7 +1,7 @@
 """The guide of the recipe on the page of HOME: the button "?Recipe" above the Info panel, the guide in the right panel, "Open larger" as a pop-up (D-1635, D-1655, D-1658, D-0084).
 
 @deps
-provides: function:define_recipe_guide_server, function:guide_button_ui, function:guide_page_ui, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
+provides: function:define_recipe_guide_server, function:guide_button_ui, function:guide_page_ui, function:without_relative_links, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
 consumes: app/modules/recipe_guide_view.py (page_view, status_line, GuideView), app/shared/safe_markdown.py (the one way text of a guide becomes markup), app/modules/gallery_listing.py (external_links_new_tab), app/modules/frame_widths.py (HOME, GUIDE_MODAL_SIZE), app/modules/recipe_start.py (recipe_choice)
 consumed_by: app/handlers/home_theater.py, app/src/ui.py (the slot recipe_guide_panel_ui), app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_browser.py
 doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/home_guardrails.md
@@ -13,6 +13,8 @@ chosen recipe in both modes. In a setup with no right panel the button opens the
 """
 from __future__ import annotations
 
+import re
+
 from shiny import reactive, render, ui
 
 from app.modules import frame_widths, recipe_guide_view
@@ -20,8 +22,16 @@ from app.modules.gallery_listing import external_links_new_tab
 from app.modules.recipe_start import recipe_choice
 from app.shared.safe_markdown import plain_markdown_html
 
+_ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_HAS_HREF = re.compile(r"\bhref\s*=", re.IGNORECASE)
+_KEPT_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:(?:https?:)?//|#|mailto:)""", re.IGNORECASE)
 BUTTON_ID = "btn_recipe_guide"
 NO_RECIPE = "Choose a recipe first: its guide is shown here."
+
+
+def without_relative_links(html: str) -> str:
+    """A link of a guide that is not a web address, a mail address or a place in the page leads nowhere in the app (the guide is one text in a page, not a folder of files): it is shown as its text, with no link."""
+    return _ANCHOR.sub(lambda m: m.group(0) if not _HAS_HREF.search(m.group(1)) or _KEPT_HREF.search(m.group(1)) else m.group(2), html)
 
 
 def guide_button_ui():
@@ -47,7 +57,7 @@ def guide_page_ui(view):
         return ui.p(NO_RECIPE, class_="spv-guide-muted")
     return ui.div(
         *[ui.div(line, class_="spv-guide-note", role="note") for line in view.notices],
-        ui.div(ui.HTML(external_links_new_tab(plain_markdown_html(view.text))), class_="spv-guide-text") if view.text else None,
+        ui.div(ui.HTML(without_relative_links(external_links_new_tab(plain_markdown_html(view.text)))), class_="spv-guide-text") if view.text else None,
         ui.tags.details(
             ui.tags.summary("The places and steps, read from the recipe"),
             ui.tags.ul(*[_place_ui(place) for place in view.outline], class_="spv-guide-places"),

@@ -137,3 +137,30 @@ def test_the_button_is_above_the_accordion_of_the_left_panel():
 
 def test_no_recipe_chosen_asks_for_one():
     assert "Choose a recipe first" in str(guide_page_ui(None))
+
+
+# -- links of a guide, and the JSON that carries a `why` into a page (RECIPE-GUIDE-FIXES, small a and b) -------------------------------------------------------------------------------------------
+def _html_of(text):
+    return str(guide_page_ui(gv.GuideView("r", "r_readme.md", text=text)))
+
+
+def test_a_link_to_another_host_without_a_scheme_opens_in_a_new_tab_and_a_relative_link_is_only_its_text():
+    html = _html_of("[net](//evil.example/x) [web](https://ok.example/y) [rel](other.md) [up](../x.md) [here](#heading) [mail](mailto:a@b.example) [js](javascript:alert(1))\n")
+    assert re.search(r'<a href="//evil.example/x" target="_blank" rel="noopener noreferrer">net</a>', html)
+    assert re.search(r'<a href="https://ok.example/y" target="_blank" rel="noopener noreferrer">web</a>', html)
+    assert "<a" in html and 'href="#heading"' in html and 'href="mailto:a@b.example"' in html
+    for gone in ('href="other.md"', 'href="../x.md"', 'href="javascript'):
+        assert gone not in html, gone
+    plain = re.sub(r"<[^>]+>", "", html)
+    assert "rel up" in plain and ">rel</a>" not in html and ">up</a>" not in html, "the text of a relative link stays, with no link"
+
+
+def test_the_json_of_the_map_and_of_the_lineage_list_cannot_open_a_comment_or_a_script_in_the_page():
+    import json
+    from app.blueprint.map_panel import _safe_json as map_json
+    from app.handlers.lineage_handlers import _safe_json as lineage_json
+    why = {"why": "<!--<script>alert(1)</script><!-- and </script> and <b>"}
+    for make in (map_json, lineage_json):
+        text = make(why)
+        assert "<" not in text and "\\u003c" in text
+        assert json.loads(text) == why, "the page reads back what the recipe wrote"
