@@ -27,6 +27,7 @@ import pytest
 import yaml
 
 from app.modules import plan_composer
+from app.modules.opening_build import plan_places
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose, compose_plan_book, composition_order
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier1_path_for, tier2_parts, tier3_parts
@@ -34,7 +35,7 @@ from app.tests.from_s5_world import DATA_M, DATA_T, FromWorld
 from utils.errors import SPARMVET_Error, TransformationError
 from utils.plan_book import Plan, PlanFailure
 from utils.recipe_graph import RecipeGraphError, build_graph
-from utils.recipe_tiers import join_from
+from utils.recipe_tiers import join_from, place_node
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -260,6 +261,8 @@ def test_a_clean_recipe_plans_at_every_place_and_the_book_has_an_entry_for_every
     assert failures_of(book, graph) == set() and all(book.has(*key) for key in entries_of(graph)) and len(entries_of(graph)) == 16
     order = composition_order(raw, graph)
     assert sorted(order) == sorted(graph.nodes()) and len(set(order)) == len(order), "every node once"
+    opening = [f"P:{ident}" if kind == "plot" else f"T1:{ident}" if kind == "tier1" else place_node(raw, ident) for kind, ident, _ in plan_places(raw)]
+    assert opening and order[:len(opening)] == opening, "the places the opening builds come first, in the opening's order: one ordering"
 
 
 def test_a_step_of_a_named_t3_that_cannot_be_planned_fails_that_place_and_those_below_and_nothing_else(world):
