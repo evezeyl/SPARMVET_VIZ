@@ -4,7 +4,7 @@ A drop that the app accepts must never change a result without a word. So each c
 written at a place above. Then, for every column of every place above:
 
 - ACCEPTED with no note: the recipe builds, and nothing but the column differs (rows, other columns, other values);
-- ACCEPTED with a note: what changed is what the note says (a join no longer needs its suffix);
+- ACCEPTED with a note: it builds, no row differs, and every column that differs is named in the note (a join no longer needs its suffix);
 - REFUSED: the build fails, or something else than the column differs. A refusal of a drop that would have changed nothing is in `REFUSED_WITHOUT_HARM`, by name and with its reason; the test fails for a
   new one, and for a reason that no longer holds.
 
@@ -102,6 +102,20 @@ class Verdict:
     notes: Tuple[str, ...]
     uncertain: bool
     harm: str                # what really happens with the drop: "" when nothing but the column differs
+    fails: bool = False      # the recipe does not build with the drop
+    rows: bool = False       # other rows
+    others: Tuple[str, ...] = ()      # the other columns that are gone, new or hold other values
+
+
+def differs(before: Run, after: Run, nodes: List[str], dropped: str) -> Tuple[bool, Tuple[str, ...]]:
+    """Whether a table of `nodes` has another number of rows, and the columns that are gone, new or (with the same number of rows) hold other values, beside `dropped`."""
+    rows, others = False, set()
+    for node in nodes if after.error is None else ():
+        one, two = before.frames[node], after.frames[node]
+        rows = rows or one.height != two.height
+        others |= set(one.columns) ^ set(two.columns)
+        others |= {c for c in set(one.columns) & set(two.columns) if one.height == two.height and not one[c].equals(two[c])}
+    return rows, tuple(sorted(others - {dropped}))
 
 
 def judge(recipe: dict, tables: Dict[str, pl.DataFrame], places: List[str], suffix: str = "") -> Dict[Tuple[str, str], Verdict]:
@@ -121,7 +135,7 @@ def judge(recipe: dict, tables: Dict[str, pl.DataFrame], places: List[str], suff
                 _same, besides = changed_besides(before.frames[node].lazy(), after.frames[node].lazy(), [column] + ([column + suffix] if place == "T1:B" else []))
                 harm = harm or (f"{node}: {besides}" if besides else "")
             facts = gate.facts(place, column)
-            found[(place, column)] = Verdict(gate.plain_refusal(place, [column]), gate.notes(place, [column]), facts.uncertain, harm)
+            found[(place, column)] = Verdict(gate.plain_refusal(place, [column]), gate.notes(place, [column]), facts.uncertain, harm, after.error is not None, *differs(before, after, below[place], column))
             long = gate.problem(place, [column]) or gate.later_use_problem(place, [column])
             assert bool(long) == bool(found[(place, column)].refusal), "the long and the short sentence are one decision"
     return found
@@ -299,6 +313,8 @@ def test_a_drop_above_the_step_is_judged_as_it_runs(name):
 def check(found: Dict[Tuple[str, str], Verdict], allowed: Dict[str, str]) -> None:
     """The rule of this file. `allowed`: column (or `ANY`) -> why a drop of it is refused although nothing but the column would differ."""
     wrong = [f"SILENT: {column!r} dropped at {place} is accepted with no note, and {v.harm}" for (place, column), v in found.items() if v.refusal is None and not v.notes and v.harm]
+    wrong += [f"MORE THAN THE NOTE SAYS: {column!r} dropped at {place} is accepted with the note {v.notes}, and {v.harm}" for (place, column), v in found.items()
+              if v.refusal is None and v.notes and (v.fails or v.rows or any(repr(c) not in " ".join(v.notes) for c in v.others))]
     harmless = {at: v for at, v in found.items() if v.refusal is not None and not v.harm}
     used = {at: (at[1] if at[1] in allowed else ANY if ANY in allowed and v.uncertain else None) for at, v in harmless.items()}
     wrong += [f"{column!r} dropped at {place} is refused and nothing but the column would differ (correct the rule, or name it in the table with its reason): {harmless[(place, column)].refusal}"
