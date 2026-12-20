@@ -418,7 +418,10 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             lf = runner.run(lf, [copy.deepcopy(step)])
             lf.collect_schema()
         except Exception as exc:
-            why = (f"{exc}" + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
+            said = str(exc)
+            own = f"step {number} ('{action}') failed: "           # the step runner already names the step: said once, here
+            said = said[len(own):] if said.startswith(own) else said
+            why = (said + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
             raise TransformationError(
                 f"The tier 3 '{place_id}' cannot be applied: step {number} ('{action}') failed: {why}",
                 tip=f"Correct or remove step {number} of the tier 3 '{place_id}' in the data analysis recipe '{recipe_id}'.") from exc

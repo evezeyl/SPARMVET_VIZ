@@ -38,7 +38,7 @@ import polars as pl
 from app.shared.build import STORED_SEPARATOR, named_place_path_for, stored_stem, tier1_path_for, tier2_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
-from utils.recipe_tiers import PLOT_STEPS, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
+from utils.recipe_tiers import PLOT_STEPS, join_from, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
 # (D-0363, "provisional value is large enough"); the warning fires ABOVE it (more than 1,000,000), not at it. The TEXT of the warning (`large_plot_warning`)
@@ -214,6 +214,12 @@ def stopped_text(recipe_id: str, error: BaseException, anchors_dir: Path, kind: 
             f"Suggestion: open it again (reload the page); if it happens again, report it with the recipe.")
 
 
+def _tables_read(raw: dict, ident: str) -> list:
+    """The tables a joined table reads (its `from:`, in the written order); none for a table that is read from a file."""
+    body = (raw.get("joins") or {}).get(ident)
+    return join_from(body) if body is not None else []
+
+
 def _plain(error: BaseException) -> str:
     """A build error as one plain sentence: its text and its tip (the engine's plan is left out)."""
     text = short_engine_text(error, limit=900)
@@ -305,7 +311,12 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     for item in items:
         stage = "build"
         try:
-            if item.kind == TIER1:
+            if item.kind == TIER1 and any(n in failed_tables for n in _tables_read(raw, item.ident)):
+                # a table that reads a failed table is not built again: the same cause would be told a second time (the reason is the one already told)
+                waited = next(n for n in _tables_read(raw, item.ident) if n in failed_tables)
+                failed_tables.add(item.ident)
+                skipped[item.ident] = (item, waited)
+            elif item.kind == TIER1:
                 orchestrator.materialize_tier1(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.ident), keys=keys, on_inputs_changed=told)
             elif item.kind == TIER2:
                 if item.target not in failed_tables:
