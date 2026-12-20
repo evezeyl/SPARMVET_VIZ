@@ -55,7 +55,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from utils import action_names, key_drop, recipe_tiers
-from utils.step_for_one_plot import NoPlaceError, made_by_the_audit_for, with_place_for_one_plot, without_audit_place
+from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot, without_audit_place
 from utils.action_names import AUDIT_ACTIONS
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraphError, build_graph
@@ -210,17 +210,17 @@ def _append(container: dict, key: str, written: dict) -> None:
     container[key]["steps"].append(written)
 
 
-def _refuse_if_not_allowed(step: Any, recipe: dict, place: str, plans: Optional[PlanBook] = None, one_plot: bool = False) -> None:
+def _refuse_if_not_allowed(step: Any, recipe: dict, place: str, plans: Optional[PlanBook] = None) -> None:
     if not isinstance(step, dict) or not isinstance(step.get("action"), str):
         raise AuditCopyError("A step is a mapping with an action (for example {action: modif_filter, column: ..., op: ..., value: ..., na: ...}).")
     if step["action"] not in AUDIT_ACTIONS:
         raise AuditCopyError(f"An audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
-    problem = _key_drop(step, recipe, place, plans=plans, one_plot=one_plot)
+    problem = _key_drop(step, recipe, place, plans=plans)
     if problem:
         raise AuditCopyError(problem)
 
 
-def _key_drop(step: Any, recipe: dict, place: str, gate: Optional[key_drop.DropGate] = None, plans: Optional[PlanBook] = None, one_plot: bool = False) -> Optional[str]:
+def _key_drop(step: Any, recipe: dict, place: str, gate: Optional[key_drop.DropGate] = None, plans: Optional[PlanBook] = None) -> Optional[str]:
     """The plain sentence when the step drops a key column AT THIS PLACE (D-0358, D-0297), or a column the app cannot follow to the end (D-0460: red, not written), else None: ONE rule,
     `utils.key_drop`. A caller that asks several times on one recipe passes the same `gate`; `plans` is the engine's plan book of the ORIGINAL recipe (the caller that has the engine gives it; without it the rule reads the names the recipe declares)."""
     if isinstance(step, dict) and step.get("action") == action_names.DROP:
@@ -228,7 +228,7 @@ def _key_drop(step: Any, recipe: dict, place: str, gate: Optional[key_drop.DropG
         problem = gate.problem(place, step.get("columns"))
         # a step for ONE plot is written at a place only that plot reads: the plot draws what is left, so a column it (or a step after the place) reads cannot be dropped there, as it cannot be
         # dropped for all the plots (D-0782 point b): the same rule, `later_use_problem`, at the place that really holds the step
-        return problem or (gate.later_use_problem(place, step.get("columns")) if one_plot else None)
+        return problem or gate.later_use_problem(place, step.get("columns"))
     return None
 
 
@@ -238,7 +238,7 @@ def require_reason(reason: Any) -> None:
         raise AuditCopyError("An audit step needs its reason: a text that is not empty.")
 
 
-def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Optional[PlanBook] = None, *, one_plot: bool = False) -> str:
+def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Optional[PlanBook] = None) -> str:
     """Write ONE audit step as a plain step at the end of the `steps` of `place`, after the ones already there, and return its id (changes the copy; a refused call changes nothing).
 
     This is the step for ALL the readers of the place (D-1469): it reaches every node below it. For a step for one plot only see `add_step_for_plot`.
@@ -248,9 +248,9 @@ def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Opti
 
     `plans`: the engine's plan book of the ORIGINAL recipe (`app/modules/plan_composer.py`), for the rule of a key drop (`utils.key_drop`); without it the rule reads only the
     names the recipe declares: a column behind a step it cannot read is then refused as not followed, and a key behind such a step is named as a key only by the run of the copy, which composes the engine's plan.
-    `one_plot`: the place is read by one plot only and the step is for that plot (`add_step_for_plot`): a drop of a column that plot reads is refused too."""
+    A drop of a column that a later step or a plot reads is refused at every place and by every door (D-0782 b: `DropGate.later_use_problem`)."""
     container, key = _target(audit.recipe, place)
-    _refuse_if_not_allowed(step, audit.recipe, place, plans, one_plot)
+    _refuse_if_not_allowed(step, audit.recipe, place, plans)
     given = [k for k in ("id", "comment") if k in step]
     if given:
         raise AuditCopyError(f"The step already holds {', '.join(given)}; the copy writes the id, and the reason is the argument comment.")
@@ -282,12 +282,12 @@ def add_step_for_plot(audit: AuditCopy, plot_id: str, step: dict, comment: str, 
     except NoPlaceError as error:
         raise AuditCopyError(str(error)) from error
     if not plan.is_new:
-        return plan.node, add_step(audit, plan.node, step, comment, plans, one_plot=True)
+        return plan.node, add_step(audit, plan.node, step, comment, plans)
     snapshot = copy.deepcopy(audit.recipe)
     audit.recipe.clear()
     audit.recipe.update(made)
     try:
-        return plan.node, add_step(audit, plan.node, step, comment, plans, one_plot=True)
+        return plan.node, add_step(audit, plan.node, step, comment, plans)
     except AuditCopyError:
         audit.recipe.clear()
         audit.recipe.update(snapshot)
@@ -511,8 +511,7 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 errors.append(f"The audit {where} is '{step.get('action')}'; an audit step is one of {', '.join(AUDIT_ACTIONS)}.")
             if step.get("action") == action_names.DROP:
                 gate = gate or key_drop.DropGate(audit_recipe, plans)
-            made = not place.startswith("T1:") and made_by_the_audit_for(audit_recipe, owner) is not None      # a place the audit made for one plot: the step is for that plot only
-            problem = _key_drop(step, audit_recipe, place, gate, one_plot=made)
+            problem = _key_drop(step, audit_recipe, place, gate)      # the same rule at every place and for every door (D-0782 b)
             if problem:
                 errors.append(f"The audit {where}: {problem}")
     for place, container, key, _ in _holders(audit_recipe):
