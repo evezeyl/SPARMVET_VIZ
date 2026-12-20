@@ -114,3 +114,67 @@ def test_a_setup_with_no_right_panel_opens_the_pop_up(browser: Browser, tmp_path
             assert page.locator(CARD).count() == 0 and not g.server_errors(log)
         finally:
             page.close()
+
+
+# -- the guide while the user moves about (RECIPE-GUIDE-FIXES S5) ------------------------------------------------------------------------------------------------------------------------------------
+def _go(page: Page, label: str) -> None:
+    page.locator("#sidebar_nav").get_by_text(label).first.click()
+    g.wait_shiny(page, 120_000)
+
+
+def _guide_stays_open(page: Page) -> None:
+    expect(page.locator(CARD)).to_contain_text("Which samples carry the gene?", timeout=60_000)
+
+
+def test_the_guide_is_still_open_when_the_user_comes_back_from_another_user_space(browser: Browser, tmp_path, with_guide):
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            page.locator("#btn_recipe_guide").click()
+            _guide_stays_open(page)
+            _go(page, "Gallery")
+            expect(page.locator(CARD)).to_have_count(0)      # the guide belongs to HOME
+            _go(page, "Home")
+            _guide_stays_open(page)
+            assert _panel_is_open(page), "the panel the guide stands in is open again"
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def test_a_change_of_recipe_while_the_guide_is_open_never_leaves_the_guide_of_the_recipe_before(browser: Browser, tmp_path, with_guide):
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            page.locator("#btn_recipe_guide").click()
+            _guide_stays_open(page)
+            page.select_option("#data_analysis_recipe_id", g.OTHER)
+            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide.", timeout=120_000)
+            g.wait_shiny(page, 240_000)
+            card = page.locator(CARD)
+            expect(card).to_contain_text("wrote no guide", timeout=240_000)
+            assert "Which samples carry the gene?" not in card.inner_text(), "the guide of the first recipe is gone with it"
+            page.select_option("#data_analysis_recipe_id", g.STAGE)
+            g.wait_shiny(page, 240_000)
+            _guide_stays_open(page)
+            assert "wrote no guide" not in page.locator(CARD).inner_text()
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def test_the_panel_folded_by_hand_while_the_guide_is_open_opens_again_at_the_next_press_of_the_button(browser: Browser, tmp_path, with_guide):
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            page.locator("#btn_recipe_guide").click()
+            _guide_stays_open(page)
+            page.locator(".bslib-sidebar-layout:has(> #audit_sidebar) > .collapse-toggle").click()
+            page.wait_for_function("() => document.querySelector('#audit_sidebar').closest('.bslib-sidebar-layout').classList.contains('sidebar-collapsed')")
+            assert not _panel_is_open(page)
+            page.locator("#btn_recipe_guide").click()
+            page.wait_for_function("() => !document.querySelector('#audit_sidebar').closest('.bslib-sidebar-layout').classList.contains('sidebar-collapsed')", timeout=30_000)
+            _guide_stays_open(page)
+            assert _panel_is_open(page) and not g.server_errors(log)
+        finally:
+            page.close()
