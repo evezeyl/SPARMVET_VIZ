@@ -88,10 +88,12 @@ def test_picking_an_unread_table_shows_the_empty_plot_area_its_data_and_an_open_
     expect(page.locator("#home_data_preview_title, .accordion-title:has-text('Data Preview')").first).to_contain_text(UNREAD.replace("_", " "), timeout=30_000)
     wait_shiny(page)
     assert _preview_headers(page), "the data of the picked table is shown below"
-    expect(page.locator("#data_view input[value='T3']")).to_be_enabled()      # D-1410, D-1420: not greyed; T3 shows T2 while the table has no T3 steps
+    # D-1410, D-1420: a table has a T3 only when steps are written at that place; with none, T3 equals T2 and there is NO empty entry (so none is offered, and none is greyed). The choices of a table
+    # picked with no plot are Source, T1 and the named T2 and T3 of the table (`place_path.table_choices`): the unread table has no named place.
+    values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+    assert values == ["SRC", "T1"], values
     expect(page.locator("#data_view input[value='T1']")).to_be_enabled()
     set_view(page, "T1")
-    set_view(page, "T2")
     assert _preview_headers(page)
 
 

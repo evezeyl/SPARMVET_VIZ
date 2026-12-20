@@ -48,7 +48,7 @@ PLOT = "amr_heatmap"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"          # the place the plot `amr_heatmap` reads (its `from:`): a figure is never a place for a step (D-1456)
-HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
+HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'   # the trial panel says a place as `T3: <label> (of <table>)`
 PANEL = ".spv-trial-panel"
 TRIAL_WORDS = "TRIAL: Nothing applied, saved, nor exported."
 
@@ -391,6 +391,8 @@ def test_compare_beside_a_trial_says_which_pane_is_which_and_has_a_switch_for_th
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
+    show_plot(page, PLOT)                    # Compare belongs to a plot: the switch is drawn only while a plot is open (slice 3b)
+    expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     set_compare(page, True)
     area = page.locator(AREA)
     expect(page.locator(f"[id='plot_group_{PLOT}_cmp_base']")).to_be_visible(timeout=60_000)
@@ -488,8 +490,9 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     for n in names:
         if n.endswith((".txt", ".qmd", ".yaml", ".md")):
             assert "TRIAL" not in z.read(n).decode(errors="ignore"), f"{n} mentions the trial"
-    plot_file = next(n for n in names if n.endswith(f"/T3_data_{PLOT}.tsv"))
-    assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the data file of the plot is the original table: the trial is not in it"
+    assert not any("T3_data_" in n for n in names), "a plot has no file of its own (S6)"
+    plot_file = next(n for n in names if n.endswith(f"/{HEATMAP_PLACE.replace(':', '_')}.tsv"))      # the file of the place the plot reads
+    assert len(z.read(plot_file).decode().strip().splitlines()) - 1 == tables["plot"].height, "the file of the plot's place is the original table: the trial is not in it"
     table_file = next(n for n in names if n.endswith("/ResFinder/T1.tsv"))
     assert len(z.read(table_file).decode().strip().splitlines()) - 1 == tables["resfinder"].height, "the table file is the original table"
     assert listing(app_dir("audit_tables")) == audit_files, "the audit folder is byte for byte what it was"
@@ -535,7 +538,10 @@ def test_without_the_audit_there_is_no_try(page: Page, shiny_app: ShinyAppProc):
 @NEEDS_AUDIT
 def test_a_condition_built_on_one_table_is_never_tried_at_another(ready: Page, tables):
     """FLOW-1 review: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again: refused with one plain
-    line, no new trial, no step. The condition belongs to the table it was built on."""
+    line, no new trial, no step. The condition belongs to the table it was built on.
+    Since D-1456 a figure is never a place for a step: the button is off and a click sent by hand is refused by the FIRST guard (the item shown is not a place), before the guard "built on another table"
+    can be reached; showing another TABLE clears the staged condition (test_audit_shown_browser). So the guard "built on another table" has no path of a user left in the browser; it is tested
+    headless in app/tests/test_audit_try.py. This test keeps what a user can still do: the figure shown, the condition kept, and nothing tried or written."""
     page = ready
     enter_audit(page)
     show_place(page, "T1:ResFinder", keep_chosen=False)
@@ -549,10 +555,10 @@ def test_a_condition_built_on_one_table_is_never_tried_at_another(ready: Page, t
     expect(page.locator(AREA)).to_contain_text("Plot shown: AMR Heatmap", timeout=30_000)
     assert page.locator("#filter_remove_0").count() == 1, "the trial keeps the staged condition (the premise of the trace)"
     close_notices(page)
-    expect(page.locator("#step_try")).to_be_visible(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try")).to_be_disabled(timeout=15_000)       # a figure is shown: the button is off (D-1456), so no click can reach the guard
+    page.evaluate("Shiny.setInputValue('step_try', Date.now(), {priority: 'event'})")      # a click sent by hand reaches the server guard: the condition belongs to another table than the one shown
     wait_shiny(page)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("built on another table", timeout=15_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("is not a place where an audit step can be written", timeout=15_000)
     assert "Nothing was tried" in notices(page)
     assert page.locator("[id^='t3_delete_']").count() == 0, "no step was written"
     page.locator("#trial_discard").click()

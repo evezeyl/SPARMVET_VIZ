@@ -45,8 +45,12 @@ def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monk
 
         open_plot(page, "mlst_bar")   # by id: the group of a plot is found from the page, whatever the order of the groups
         # the waits are long: under the load of a parallel run a redraw can take more than the 10 s of `browser_view`
-        for radio in ("#data_view input[value=T1]", "#data_view input[value=T2]", "#data_view input[value=SRC]", "#data_view input[value=T3]"):
-            _choose_data_view(page, radio)
+        # every choice the plot offers (`place_path.choices`: Source, T1, the named T2 on its path and `T3`), as written by the page
+        wait_shiny(page, 60_000)   # the choices are drawn again when the open plot changes: read them when the page is idle
+        offered = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+        assert len(offered) >= 4 and {"T1", "SRC", "T3"} <= set(offered) and any(v.startswith("T2:") for v in offered), offered
+        for value in offered:
+            _choose_data_view(page, f'#data_view input[value="{value}"]')
         # the mode row is drawn again while a mode is entered or left, which can undo a bare click under load (nightly run of 2026-11-29): `set_mode` waits until
         # the server has taken the mode, retries, and fails plainly when the mode never changes
         set_mode(page, "audit")

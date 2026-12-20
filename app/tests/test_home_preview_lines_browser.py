@@ -35,7 +35,8 @@ def _find_big_table(page: Page) -> int:
     for i in range(tabs.count()):
         tabs.nth(i).click()
         wait_shiny(page, 30_000)
-        for view in ("T1", "T2", "T3"):
+        # the views this plot offers: its table, the named T2 and T3 on its path and the `T3` entry that equals its table (`place_path.choices`); not every plot has a T2
+        for view in [v for v in page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)") if v != "SRC"]:
             set_view(page, view)
             hit = SHOWING.search(_badge_text(page))
             if hit:
@@ -164,7 +165,9 @@ def test_the_badge_never_says_hidden_columns_the_user_did_not_hide_while_the_tab
     wait_shiny(page, 30_000)
     expect(page.locator(BADGE)).to_contain_text("1 column hidden")
     page.evaluate(RECORD)
-    set_view(page, "T2")
+    others = [v for v in page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)") if v not in ("SRC", "T1")]
+    assert others, "the plot offers another table than T1 to change to"
+    set_view(page, others[0])
     page.wait_for_timeout(2500)
     texts = _recorded(page)
     assert texts and not any("hidden" in t for t in texts[1:]) , texts   # texts[0] is what the badge showed at the start of the recording (T1, true)

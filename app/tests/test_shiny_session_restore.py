@@ -91,7 +91,7 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
             fast = Path(real_files(OPEN_RECIPE)["FastP"]["path"]).resolve()
             kept = {"FastP": {"path": str(fast), "sha256": hashlib.sha256(fast.read_bytes()).hexdigest()}}
             files = {**files, **kept}
-    steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")] if with_step else None
+    steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T2:samples_with_era")] if with_step else None
     return seed_register(sm, recipe_id, files, label=label, steps=steps, kept=kept)
 
 
@@ -226,6 +226,8 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         _wait_reasons(page, "2 the steps of the view are unchanged by a restore that is refused", [SAVED_REASON])
 
         # 3. A step added after the restore must still be there seconds later: a repeated restore would put the saved steps back
+        from app.tests.browser_view import show_the_plots_table
+        show_the_plots_table(page)   # the plot is shown and a figure is never a place for a step (D-1456): show the table it reads
         _wait_for_fb_col_option(page, "year")
         page.locator("#fb_col").select_option("year")
         _wait_shiny(page)

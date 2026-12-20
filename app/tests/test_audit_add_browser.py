@@ -33,7 +33,8 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import preview_rows, show_place, set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
-from app.tests.test_audit_try_browser import (AREA, app_dir, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
+from app.modules.audit_tiers import tier_value
+from app.tests.test_audit_try_browser import (AREA, app_dir, HEATMAP_PLACE, LAUNCH, NEEDS_AUDIT, PANEL, PLOT, RECIPE, back_to_a_clean_page, build_condition, build_list_condition, close_notices, enter_audit,  # noqa: F401
                                               listing, notices, press_try, ready, tables, trial_files, user_data, world)
 from app.tests.test_lineage_view_browser import _line
 from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
@@ -121,9 +122,9 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
     expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")
     expect(page.locator("#shown_band_ui")).not_to_contain_text("TRIAL")
-    audited = world.audit().table_lazy(RECIPE, "ResFinder", "T1", [world.node(place="T1:ResFinder", params={"column": "identity", "op": "lt", "value": tables["threshold"], "na": "remove", "dtype": "Float64"})], world.plans)
+    audited = world.audit().place_lazy(RECIPE, "T1:ResFinder", [world.node(place="T1:ResFinder", params={"column": "identity", "op": "lt", "value": tables["threshold"], "na": "remove", "dtype": "Float64"})], world.plans)
     assert audited.collect().height == tables["kept_resfinder"], "the table shown equals a fresh computation of the audit copy with the step appended"
-    show_place(page, f"T3:{PLOT}", keep_chosen=False)
+    show_place(page, HEATMAP_PLACE, keep_chosen=False)
     wait_preview_rows(page, tables["fresh_plot_after_resfinder_step"], timeout=60_000)   # the plot built from it equals a fresh audit copy with the step appended
     assert page.locator("#filter_remove_0").count() == 0, "the staged condition is cleared"
     if GHOST:
@@ -288,27 +289,29 @@ def test_without_the_audit_there_is_no_add(page: Page, shiny_app: ShinyAppProc):
 
 @NEEDS_AUDIT
 def test_a_tier_the_user_folded_in_the_right_panel_stays_folded_when_the_panel_is_drawn_again(ready: Page):
-    """D-0502 for the right panel (HOME-PLACE-ACCORDION-1): fold Tier 1 of the plot shown, show another item (the panel is drawn again with another set of tiers): Tier 1 is still folded and the tier that is new
-    (Tier 2 of the table) opens. MUTATION F1 (every tier opens at each draw) fails here."""
+    """D-0502 for the right panel (HOME-PLACE-ACCORDION-1): fold the first place of the item shown, show another item (the panel is drawn again with another set of places): that place is still folded and the place
+    that is new opens. The panels are the places of the path (`audit_tiers.tier_value`: `audit_tier_T1_<table>`, `audit_tier_T2_<id>`, `audit_tier_T3_<id>`). MUTATION F1 (every tier opens at each draw) fails here."""
     page = ready
     enter_audit(page)
-    show_place(page, f"T3:{PLOT}", keep_chosen=False)
-    item = lambda tier: page.locator(f"#audit_tier_accordion .accordion-item[data-value='audit_tier_{tier}']")   # noqa: E731
-    button = lambda tier: item(tier).locator(".accordion-button")                                                 # noqa: E731
-    expect(item("T1")).to_be_attached(timeout=30_000)
-    expect(button("T1")).not_to_have_class(re.compile(r"\bcollapsed\b"))
-    button("T1").click()
-    expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    first, new = "T1:ResFinder", HEATMAP_PLACE                      # the path of the named T2 is T1:ResFinder and T2:hits_by_gene_count; the named T3 the plot reads adds T3:hits_no_hit_labelled
+    show_place(page, "T2:hits_by_gene_count", keep_chosen=False)
+    item = lambda place: page.locator(f"#audit_tier_accordion .accordion-item[data-value='{tier_value(place)}']")   # noqa: E731
+    button = lambda place: item(place).locator(".accordion-button")                                                 # noqa: E731
+    expect(item(first)).to_be_attached(timeout=30_000)
+    expect(item(new)).to_have_count(0)
+    expect(button(first)).not_to_have_class(re.compile(r"\bcollapsed\b"))
+    button(first).click()
+    expect(button(first)).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
     # Bootstrap sets `collapsed` when the fold starts; the accordion tells the server which panels are open only when the fold has ended (the event `hidden.bs.collapse`). Wait for that end,
     # else the click on Show below can reach the server before the fold does and the panel is drawn from the old answer (found 2026-12-01: 2 runs of 4 failed on this race).
-    expect(item("T1").locator(".accordion-collapse")).not_to_have_class(re.compile(r"\b(collapsing|show)\b"), timeout=10_000)
+    expect(item(first).locator(".accordion-collapse")).not_to_have_class(re.compile(r"\b(collapsing|show)\b"), timeout=10_000)
     wait_shiny(page)
-    show_place(page, "T2:ResFinder", keep_chosen=False)                          # another item: the panel is drawn again, with Tier 1 and Tier 2 of the table
-    expect(item("T2")).to_be_attached(timeout=30_000)
+    show_place(page, new, keep_chosen=False)                          # another item: the panel is drawn again, with one more place
+    expect(item(new)).to_be_attached(timeout=30_000)
     wait_shiny(page)
-    expect(button("T1")).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
-    expect(button("T2")).not_to_have_class(re.compile(r"\bcollapsed\b"))
-    button("T1").click()                                                          # leave the page as it was for the next test
+    expect(button(first)).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
+    expect(button(new)).not_to_have_class(re.compile(r"\bcollapsed\b"))
+    button(first).click()                                                          # leave the page as it was for the next test
     wait_shiny(page)
 
 

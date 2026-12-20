@@ -85,6 +85,10 @@ def back_to_exploration(request):
             pass
 
 
+T2_ON_PATH = "T2:hits_by_gene_count"        # the named T2 on the path of the open plot (place_path.choices)
+HEATMAP_PLACE = "T3:hits_no_hit_labelled"   # the named T3 the open plot reads
+
+
 def _band(page: Page) -> str:
     return page.locator("#shown_band_ui").inner_text()
 
@@ -139,13 +143,13 @@ def test_table_to_view_is_in_exploration_only_and_exploration_keeps_its_choice(r
     page = ready
     set_mode(page, "exploration")
     expect(page.locator("#data_view")).to_have_count(1, timeout=15_000)
-    set_view(page, "T2")
+    set_view(page, T2_ON_PATH)
     set_mode(page, "audit")
     expect(page.locator("#data_view")).to_have_count(0, timeout=15_000)
     expect(page.locator("body")).not_to_contain_text("Table to view")
     set_mode(page, "exploration")
-    expect(page.locator("#data_view input[value=T2]")).to_be_checked(timeout=15_000)
-    set_view(page, "T3")
+    expect(page.locator(f'#data_view input[value="{T2_ON_PATH}"]')).to_be_checked(timeout=15_000)
+    set_view(page, HEATMAP_PLACE)
 
 
 @NEEDS_AUDIT
@@ -270,6 +274,7 @@ def test_a_staged_condition_is_kept_when_the_same_table_is_shown_again_and_clear
 def test_a_selection_that_is_not_the_table_shown_is_refused_at_try(ready: Page, tables):
     page = ready
     _enter_audit(page)
+    show_place(page, HEATMAP_PLACE, keep_chosen=False)     # a figure shown means Try is off (D-1456): show the table the plot reads
     threshold = float(tables["amr_heatmap"]["identity"].drop_nulls().median())
     _stage_condition(page, "identity", threshold)
     _expect_staged_rows(page, 1)
