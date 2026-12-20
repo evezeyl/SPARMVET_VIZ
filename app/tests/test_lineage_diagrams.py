@@ -115,56 +115,27 @@ def test_a_diagram_that_would_be_taller_than_the_page_is_cut_into_more_parts():
 
 
 def _recipe_graph(name: str):
-    """The nodes, edges, plots of each plot's lineage and the groups of a shipped recipe, as the export builds them (`export_handlers`, the Data Lineage section)."""
+    """The nodes, edges, plots of each plot's lineage and the groups of a shipped recipe, as the export builds them: by the REAL `lineage_of_recipe` (no copy of it is kept here)."""
     from app.handlers.export_handlers import export_plot_entries, export_plot_groups
-    from utils.recipe_structure import build_plot_lineage, recipe_structure_of_file
+    from app.modules.export_lineage import lineage_of_recipe
     from utils.config_loader import ConfigManager
+    from utils.recipe_structure import recipe_structure_of_file
     path = str(ROOT / "testing" / "recipes" / f"{name}.yaml")
     cfg, structure = ConfigManager(path), recipe_structure_of_file(path)
-    nodes, edges, per_plot = {}, set(), {}
-    for plot_id, _ in export_plot_entries(cfg.raw_config):
-        steps = build_plot_lineage(plot_id, path, structure)
-        if not steps:
-            continue
-        ids = []
-        for s in steps:
-            node_id = f"{s['schema_id']}__{s['type']}"
-            nodes.setdefault(node_id, {"id": node_id, "type": s["type"], "schema_id": s["schema_id"], "label": s["label"], "rel": s.get("rel", "")})
-            ids.append(node_id)
-        per_plot[plot_id] = ids
-        join = next((s for s in steps if s["type"] == "join"), None)
-        plot = next((s for s in steps if s["type"] == "plot_spec"), None)
-        gate = join or plot
-        gate_id = f"{gate['schema_id']}__{gate['type']}" if gate else None
-        i = 0
-        while i < len(steps):
-            s = steps[i]
-            sid = f"{s['schema_id']}__{s['type']}"
-            nxt = steps[i + 1] if i + 1 < len(steps) else None
-            if s["type"] == "data_source" and nxt and nxt["type"] == "wrangling" and nxt["schema_id"] == s["schema_id"]:
-                wid = f"{nxt['schema_id']}__{nxt['type']}"
-                edges.add((sid, wid))
-                if gate_id and wid != gate_id:
-                    edges.add((wid, gate_id))
-                i += 2
-                continue
-            if s["type"] == "data_source" and gate_id and sid != gate_id:
-                edges.add((sid, gate_id))
-            elif s["type"] == "join" and plot:
-                edges.add((sid, f"{plot['schema_id']}__{plot['type']}"))
-            i += 1
+    nodes, edges, per_plot = lineage_of_recipe(structure, path, [p for p, _ in export_plot_entries(cfg.raw_config)])
     return nodes, edges, per_plot, [(g, [p for p, _ in plots]) for g, plots in export_plot_groups(cfg.raw_config)]
 
 
 def test_the_estimate_is_above_the_height_of_every_measured_diagram_and_not_far_above():
-    """Calibration of D-1117 (measured 2026-12-09 with the release's Quarto and Chromium, image pixels width x height of the picture; the height on the page is height / width x the width placed).
+    """Calibration of D-1117 (measured 2026-12-20 with Quarto and Chrome, image pixels width x height of the picture; the height on the page is height / width x the width placed).
 
     The demo recipe's groups are drawn from the real recipe `testing/recipes/1_test_data_ST22_dummy.yaml` and figshare_integration; the 3-rank stacks are the earlier tall kind (`_graph`)."""
     from app.modules.lineage_diagrams import estimated_height_inches
-    # the real groups (MEASURED 2026-12-09, picture size in image pixels, the groups drawn whole): (recipe, group label start, width, height)
-    real = [("1_test_data_ST22_dummy", "Quality Control", 3136, 1610), ("1_test_data_ST22_dummy", "AMR Profiling", 3136, 963), ("1_test_data_ST22_dummy", "Plasmid", 3136, 908),
-            ("1_test_data_ST22_dummy", "Curiosity", 3136, 1108), ("1_test_data_ST22_dummy", "AMR and", 3136, 2165), ("1_test_data_ST22_dummy", "Cat", 3136, 878),
-            ("1_test_data_ST22_dummy", "QA canaries", 3076, 4148), ("figshare_integration", "AMR Phenotype", 3136, 905)]
+    # the real groups (MEASURED again 2026-12-20 with Quarto 1.8.27 and the system Chrome, the diagram of the whole group drawn from the REAL `lineage_of_recipe`, picture size in image pixels):
+    # (recipe, group label start, width, height). The numbers of 2026-12-09 were of the old edge guessing and no longer fit the diagrams the export draws.
+    real = [("1_test_data_ST22_dummy", "Quality Control", 3056, 1639), ("1_test_data_ST22_dummy", "AMR Profiling", 3056, 699), ("1_test_data_ST22_dummy", "Plasmid", 3056, 801),
+            ("1_test_data_ST22_dummy", "Curiosity", 3056, 1162), ("1_test_data_ST22_dummy", "AMR and", 3056, 1537), ("1_test_data_ST22_dummy", "Cat", 3056, 970),
+            ("1_test_data_ST22_dummy", "QA canaries", 2996, 3410), ("figshare_integration", "AMR Phenotype", 3056, 794)]
     graphs = {name: _recipe_graph(name) for name in {r[0] for r in real}}
     for recipe, start, width_px, height_px in real:
         nodes, edges, per_plot, groups = graphs[recipe]

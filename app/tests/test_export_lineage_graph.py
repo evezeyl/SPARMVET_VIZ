@@ -126,3 +126,40 @@ def test_the_exported_file_and_the_diagram_hold_the_edges_of_the_named_places(tm
     nodes = {n["id"]: n for n in payload["nodes"]}
     diagram = diagrams_for(nodes, edges, payload["lineage_per_plot"], [("G", payload["plot_ids"])], lambda text: text)[0].mermaid
     assert diagram.count("-->") >= 6 and "c_t2" in diagram
+
+
+# -------------------------------------------------------------------------------------------------- the places the audit made (D-1514; the review's F3a)
+def _exported_lineage(tmp_path, monkeypatch, nodes, shared=False):
+    world = world_of(tmp_path, shared)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))
+    archive = zipfile.ZipFile(io.BytesIO(yielded[0]))
+    member = next(n for n in archive.namelist() if n.endswith("lineage/lineage_graph.json"))
+    return archive, json.loads(archive.read(member))
+
+
+def test_a_place_the_audit_made_for_one_plot_is_in_the_exported_lineage_with_its_edge_to_its_plot(tmp_path, monkeypatch):
+    """The REAL export (no hand-made audit recipe). Before: the table file of the place was in the zip, the node and the edge were not (the lineage was read from the original recipe)."""
+    archive, payload = _exported_lineage(tmp_path, monkeypatch, [step("T2:c_t2", op="ne", value=4, reason="one plot only", for_plot="p_plain")])
+    assert any("audit_for_p_plain" in n for n in archive.namelist()), "the table of the place is exported"
+    nodes = {n["id"] for n in payload["nodes"]}
+    assert "audit_for_p_plain__wrangling" in nodes, sorted(nodes)
+    edges = {(e["from"], e["to"]) for e in payload["edges"]}
+    assert ("c_t2__wrangling", "audit_for_p_plain__wrangling") in edges and ("audit_for_p_plain__wrangling", "p_plain__plot_spec") in edges, sorted(edges)
+    assert ("c_t2__wrangling", "p_plain__plot_spec") not in edges, "the plot reads the audit's place, as the audit recipe has it"
+    assert "audit_for_p_plain__wrangling" in payload["lineage_per_plot"]["p_plain"]
+
+
+def test_without_audit_steps_the_exported_lineage_is_the_one_of_the_recipe(tmp_path, monkeypatch):
+    _, payload = _exported_lineage(tmp_path, monkeypatch, [])
+    assert not any("audit_for" in n["id"] for n in payload["nodes"])
+    edges = {(e["from"], e["to"]) for e in payload["edges"]}
+    assert ("c_t2__wrangling", "p_plain__plot_spec") in edges
+
+
+def test_a_place_the_audit_made_at_a_shared_named_t3_is_in_the_exported_lineage_too(tmp_path, monkeypatch):
+    _, payload = _exported_lineage(tmp_path, monkeypatch, [step("T3:p_steps_t3", op="ne", value=4, reason="one plot only", for_plot="p_steps")], shared=True)
+    nodes = {n["id"] for n in payload["nodes"]}
+    assert "audit_for_p_steps__wrangling" in nodes, sorted(nodes)
+    edges = {(e["from"], e["to"]) for e in payload["edges"]}
+    assert ("audit_for_p_steps__wrangling", "p_steps__plot_spec") in edges, sorted(edges)

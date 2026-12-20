@@ -25,6 +25,7 @@ import io
 import json
 import logging
 import os
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -38,7 +39,8 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
-from app.modules.export_lineage import lineage_of_recipe
+from app.shared.failure_kind import UNKNOWN, failure_kind
+from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -294,7 +296,7 @@ def build_export_provenance(
         except Exception:
             pass
 
-    # T3-steps hash — the fourth verification leg (ADR-097 decision 3). Confirmed missing
+    # audit-steps hash (it covers the audit steps and the Reshuffle seed pins, D-1330) — the fourth verification leg (ADR-097 decision 3). Confirmed missing
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
     # here every export; T3 itself stays fully editable in the live session (§6d).
@@ -980,7 +982,7 @@ def define_export_server(input, output, session, *,
             yield blocked_export_zip(_collision.text)
         except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
             _fault_text, _machine = export_fault_text(_fault)
-            if not _machine:
+            if failure_kind(_fault) == UNKNOWN:
                 logging.getLogger(__name__).exception("The export stopped for an unexpected fault")      # a programming error stays in the log
             with reactive.isolate():
                 _notify("\u274c " + _fault_text, type="error", duration=None)
@@ -1475,7 +1477,7 @@ def define_export_server(input, output, session, *,
             # way, bundle root (ADR-097, #45 corrected scope, Eve 2026-11-09): the single
             # shared, machine-comparable file both modes carry, so two bundles exported
             # SEPARATELY (Mode 1 today, Mode 2 next week) can be proven to match — or, if
-            # they differ, show exactly which field differs (recipe/data/T3-steps changed
+            # they differ, show exactly which field differs (recipe/data/audit-steps changed
             # vs. only engine_fingerprint/git_commit changed, i.e. a software update
             # explains a result difference, not a problem with the analysis). Comparison
             # is per-field, not a single collapsed code and not eyeball-only — #48's
@@ -1543,10 +1545,17 @@ def define_export_server(input, output, session, *,
                 from utils.recipe_structure import recipe_structure_of_file as _rsf
                 _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # W2: the recipe the view ran (the session's copy)
                 if _mnf_path_obj:
-                    _mnf_str = str(_mnf_path_obj)
-                    _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
-                    # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
-                    _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
+                    # D-1514: a place the audit made (steps for one plot, a named place the audit created) is shown in the lineage like a named place, so the lineage is read from the
+                    # audit copy when there is one (it is the original plus the audit's places); without audit steps it is the recipe the view ran, unchanged
+                    _lineage_scratch = tempfile.mkdtemp(prefix="sparmvet_export_lineage_") if _audit_recipe else None
+                    try:
+                        _mnf_str = lineage_recipe_file(str(_mnf_path_obj), _audit_recipe, _lineage_scratch)
+                        _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
+                        # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
+                        _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
+                    finally:
+                        if _lineage_scratch:
+                            shutil.rmtree(_lineage_scratch, ignore_errors=True)
 
                     if _lineage_nodes:
                         import json as _json
@@ -1720,7 +1729,7 @@ def define_export_server(input, output, session, *,
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
                 f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
-                "> The full verification record — recipe/data/T3-steps/engine hashes, per-plot",
+                "> The full verification record — recipe/data/audit-steps/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
                 "> Every export is written the same way (it holds the whole session, data files",
                 "> included), so a copy from a separately exported bundle can be diffed against",
@@ -1913,7 +1922,7 @@ def define_export_server(input, output, session, *,
                 "---",
                 "",
                 "> Report generated by SPARMVET-VIZ.",
-                "> Full verification record — recipe/data/T3-steps/engine hashes, per-plot",
+                "> Full verification record — recipe/data/audit-steps/engine hashes, per-plot",
                 "> seeds, fingerprints of the output files — in `effective_run.yaml`.",
                 "> Decision hashes (wrangling steps): see `sparmvet_decision_hash` in each Parquet metadata block.",
             ]
@@ -2045,7 +2054,7 @@ def define_export_server(input, output, session, *,
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
                 (f"Plot warnings    : {sum(len(v) for v in _plot_warning_rows.values())} (listed under 'Plot warnings' below)"
                  if _plot_warning_rows else "Plot warnings    : none"),
-                f"Tiers            : {', '.join(prov['tiers_exported'])}   (T3 is listed only when a step changes the table of a plot; every plot has a T3 file)",
+                f"Tiers            : {', '.join(prov['tiers_exported'])}   (T2 and T3 files are written only for a named place that has steps; a plot has no table file of its own)",
                 "",
                 "Software",
                 "-" * 40,
@@ -2058,7 +2067,7 @@ def define_export_server(input, output, session, *,
                 "Reproducibility",
                 "-" * 40,
                 "See effective_run.yaml (included in this bundle) for the full verification",
-                "record: recipe/data/T3-steps/engine hashes, per-plot seeds, environment, and the",
+                "record: recipe/data/audit-steps/engine hashes, per-plot seeds, environment, and the",
                 "fingerprint of every output file.",
                 "",
                 *([f"Plot warnings could not be read for: {', '.join(_warnings_unreadable)}", ""]
@@ -2102,7 +2111,7 @@ def define_export_server(input, output, session, *,
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
                 audit_log_line,
-                "  effective_run.yaml — the full verification record: recipe/data/T3-steps/engine",
+                "  effective_run.yaml — the full verification record: recipe/data/audit-steps/engine",
                 "                     hashes, per-plot seeds, the engine of each tier and plot, the theme as",
                 "                     applied and the library versions (`engines`). Written the same way either way (ADR-097).",
                 "  lineage/          — lineage_graph.json (shared-node DAG, ADR-074)",
