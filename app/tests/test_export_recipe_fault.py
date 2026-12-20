@@ -1,0 +1,87 @@
+"""A fault of the recipe is told as the recipe's, with and without audit steps (FROM-EXPORT-FIX, third round).
+
+A named T2 `u2` that no plot reads has an own step that names a missing column. Without an audit step the export is made and the place has its `_ERROR.txt`. With an audit step at
+ANOTHER place the export is made the same way. When an audit step is written at the faulty place, or below it, that step cannot be judged: nothing is exported and the notice says
+the recipe is at fault (never "remove the step"). A fault that an audit step causes stays as it was (`test_export_audit_failures.py`).
+
+Mutation index (each seen failing): MUTATION R1 `check_reads` keeps every recipe fault as a blocker (the export is refused though no audit step is judged on the place); MUTATION R2 it drops
+every recipe fault (an audit step written at the faulty place is exported as if it had been judged).
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_recipe_fault.py -q
+"""
+import io
+import zipfile
+
+import pytest
+
+from app.modules.export_audit_check import StepFailure, blocked_audit_notice
+from app.tests.audit_export_harness import FLAGS, audit_kwargs
+from app.tests.test_export_audited_tables import _fresh_cache, step, world_of  # noqa: F401 (the fixture is used by name)
+from app.tests.test_export_download_path import _download_function, _run
+from utils.table_keys import clear_data_analysis_recipe_cache
+
+BAD = '{action: polars_select, exprs: [not_a_column]}'
+
+
+def world_with_faulty_u2(root, *, t3_below=False):
+    world = world_of(root, False)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    line = next(l for l in text.splitlines() if l.strip().startswith("c_t2:"))
+    add = f"\n      u2: {{ui_label: Unread, from: C, steps: [{BAD}]}}"
+    if t3_below:
+        add += "\n    tier3:\n      v3: {ui_label: Below u2, from: u2, steps: []}" if "    tier3:" not in text else ""
+    text = text.replace(line, line + add, 1)
+    if t3_below and "      v3:" not in text:
+        text = text.replace("      p_steps_t3:", "      v3: {ui_label: Below u2, from: u2, steps: []}\n      p_steps_t3:", 1)
+    recipe.write_text(text)
+    clear_data_analysis_recipe_cache()
+    return world
+
+
+def exported(root, monkeypatch, nodes, **kw):
+    world = world_with_faulty_u2(root, **kw)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))
+    return zipfile.ZipFile(io.BytesIO(yielded[0]))
+
+
+def error_files(archive):
+    return [n for n in archive.namelist() if "u2" in n and n.endswith("_ERROR.txt")]
+
+
+def test_without_audit_steps_the_export_is_made_and_the_place_has_its_error_file(tmp_path, monkeypatch):
+    archive = exported(tmp_path, monkeypatch, [])
+    assert "EXPORT_NOT_CREATED.txt" not in "".join(archive.namelist())
+    assert error_files(archive)
+
+
+@pytest.mark.parametrize("place", ["T1:T", "T1:C", "T2:c_t2"])
+def test_an_audit_step_at_another_place_does_not_stop_the_export_of_a_faulty_place_it_does_not_need(tmp_path, monkeypatch, place):
+    archive = exported(tmp_path, monkeypatch, [step(place, op="ne", value=4, reason="a working step")])
+    names = archive.namelist()
+    assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
+    assert error_files(archive), "the place has its ERROR file, as without audit steps"
+    readme = next(archive.read(n).decode() for n in names if n.endswith("README.md") or n.endswith("README.txt"))
+    assert "u2" in readme, "the README tells the failed place"
+
+
+@pytest.mark.parametrize("place, kw", [("T2:u2", {}), ("T3:v3", {"t3_below": True})], ids=["step_at_the_faulty_place", "step_below_the_faulty_place"])
+def test_an_audit_step_at_or_below_the_faulty_place_cannot_be_judged_and_the_notice_says_the_recipe_is_at_fault(tmp_path, monkeypatch, place, kw):
+    archive = exported(tmp_path, monkeypatch, [step(place, reason="keep the higher scores")], **kw)
+    assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
+    text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+    assert "recipe is at fault" in text and place in text
+    assert "audit_" in text.split("cannot be judged because of it:")[1].splitlines()[0], "the step that cannot be judged is named"
+    assert "not_a_column" in text, "the engine's words"
+    assert "BLUEPRINT" in text and "Validate" in text
+    assert "remove the step named above" not in text and "not named" not in text and "none found" not in text
+
+
+def test_the_notice_of_a_recipe_fault_and_of_a_step_fault_are_told_apart():
+    fault = StepFailure(None, "T2:u2", "column missing", recipe_fault=True, blocks=["audit_1"])
+    cause = StepFailure("audit_2", "T1:T", "boom", step_words="filter", reason="r")
+    only_fault = blocked_audit_notice([fault])
+    assert "remove the step" not in only_fault and "Audit step 1" not in only_fault
+    both = blocked_audit_notice([cause, fault])
+    assert "remove the step named above" in both and "Fault of the recipe 1" in both
