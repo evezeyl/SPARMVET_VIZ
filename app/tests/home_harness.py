@@ -170,6 +170,7 @@ class Home:
         factory.render.side_effect = draw
         self._output = output
         self.bootloader = bootloader
+        self.open_recipe = {}          # the handle HOME publishes to the audit panel (`audit_stack`): its graph, recipe and check
         home_theater.define_server(
             input_ if input_ is not None else mock.MagicMock(), output, mock.MagicMock(),
             bootloader=bootloader, dev_studio=mock.MagicMock(),
@@ -178,7 +179,7 @@ class Home:
             active_cfg=lambda: self.cfg, active_collection_id=lambda: "J",
             safe_input=lambda i, k, d: self.inputs.get(k, recipe if k == "data_analysis_recipe_id" else d),
             active_home_subtab=self.subtab, home_mode=self.mode, data_view=self.view, source_table=self.source,
-            home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]))
+            home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]), open_recipe=self.open_recipe)
         self.filters_applied = self.readers["applied_filters"]
         self.filters_pending = self.readers["_pending_filters"]
         self._open_exploration_tab(subtab)

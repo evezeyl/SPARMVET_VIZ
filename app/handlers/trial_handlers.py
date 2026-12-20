@@ -435,8 +435,14 @@ def define_trial_server(input, output, session, *,
 
     @reactive.Effect
     def _follow_made_place():
-        node = _follow.get()
-        if node is None or shown_item is None:
+        wish = _follow.get()
+        if wish is None or shown_item is None:
+            return
+        node, recipe = wish
+        # the wish ends with what it was about: the mode left, another recipe, a session that no longer holds the step (a change of session replaces the steps), or the step removed
+        if not in_audit() or recipe_id() != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
+            with reactive.isolate():
+                _follow.set(None)
             return
         graph = open_graph()
         place = effective_place(graph, node)
@@ -594,7 +600,7 @@ def define_trial_server(input, output, session, *,
         home_state.set(new_state)                               # the count is the saves of the session (the session panel reads it)
         for_one = [n for n in added if n.get("for_plot")]
         if for_one:
-            _follow.set(for_one[-1])
+            _follow.set((for_one[-1], recipe_id()))
         if save_session is not None:
             warning = save_session(new_state)
             if warning:

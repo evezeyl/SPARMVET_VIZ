@@ -179,3 +179,16 @@ def test_the_lineage_panel_marks_the_place_of_the_plot_and_the_card_says_where_i
     raw = audited_shape(home.cfg.raw_config, steps)
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(_place_banner(MADE, {MADE: plots_below(graph, [MADE])}, raw)))).strip()
     assert text == f"Written at {place_line(MADE, raw)} 1 plot is built from there: p_table." and "T2" in text
+
+
+def test_the_audited_shape_follows_the_values_of_a_step_not_only_its_id(world, monkeypatch):
+    """Same id, place and plot, another value in the condition: the recipe the places are made from holds the new value (the memo key is `nodes_signature`)."""
+    nodes = [{**n, "params": {**n["params"], "value": 7001}} for n in KEEP_BIG]
+    home = home_with(world, monkeypatch, nodes)
+    with reactive.isolate():
+        assert "7001" in repr(home.open_recipe["raw"]())
+        steps = [{**n, "params": {**n["params"], "value": 7002}} for n in home.home_state.get()["audit_pipeline"]]
+        home.home_state.set({**home.home_state.get(), "audit_pipeline": steps})
+        home.effects["_sync_shape_key"]()
+        text = repr(home.open_recipe["raw"]())
+    assert "7002" in text and "7001" not in text

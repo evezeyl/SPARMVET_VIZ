@@ -521,7 +521,8 @@ def define_server(input, output, session, *,
     @reactive.Effect
     def _sync_shape_key():
         nodes = _committed_place_nodes()
-        key = tuple((n.get("id"), n.get("place"), n.get("for_plot")) for n in nodes if n.get("for_plot"))
+        one_plot = [n for n in nodes if n.get("for_plot")]
+        key = tuple(zip(nodes_signature(one_plot), (n.get("for_plot") for n in one_plot)))      # the data of the steps: id, place, kind, values (`audit_places.nodes_signature`) and the plot
         with reactive.isolate():
             if _shape_key.get() != key:
                 _shape_key.set(key)
@@ -538,7 +539,9 @@ def define_server(input, output, session, *,
             return raw
         memo_key = (id(raw), key)
         if memo_key not in _shape_memo:
-            _shape_memo.clear()
+            # the two readers (`_open_graph`: the file as loaded; `open_recipe["raw"]`: the session's copy) hold two objects for the same recipe: both entries are kept, an entry of another list of steps goes
+            for old in [k for k in _shape_memo if k[1] != key or len(_shape_memo) > 4]:
+                del _shape_memo[old]
             with reactive.isolate():
                 nodes = [n for n in _committed_place_nodes() if n.get("for_plot")]
                 try:
@@ -546,6 +549,20 @@ def define_server(input, output, session, *,
                 except AUDIT_ERRORS:
                     _shape_memo[memo_key] = (raw, raw)
         return _shape_memo[memo_key][1]
+
+    def _audit_steps_problem(steps):
+        """The error that stops the audit for this list of steps (the copy cannot be built, or a table of it cannot be read), else None (D-0817: checked before a step is removed). The same copy and the
+        same tables as HOME and the export read."""
+        nodes = place_nodes(steps)
+        if not nodes:
+            return None
+        try:
+            run = _the_place_audit().run_of(_open_recipe_id(), nodes, _recipe_plans())
+            if run is not None:
+                run.audited_place_frames()
+        except AUDIT_ERRORS as problem:
+            return problem
+        return None
 
     def _open_graph():
         """The recipe graph of the open recipe (`utils.recipe_graph`), kept while the recipe file and id are the same. In Audit mode it holds the places the audit made for steps for one plot, with the
@@ -562,6 +579,7 @@ def define_server(input, output, session, *,
     if open_recipe is not None:        # the right panel (`audit_stack`) reads the same graph and recipe: the places of the open mode
         open_recipe["graph"] = _open_graph
         open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
+        open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
 
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
