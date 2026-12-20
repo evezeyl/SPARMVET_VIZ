@@ -172,9 +172,10 @@ def test_warning_names_the_linked_columns_when_lines_are_fewer_than_combinations
     assert set(rows) <= {("1", "x"), ("2", "y"), ("3", "z")} and len(set(rows)) == 2
 
 
-def test_id_column_warns_when_lines_are_fewer_than_ids():
+def test_id_column_with_fewer_lines_than_ids_uses_as_many_ids_as_lines():
     t = table("w.tsv", ["id"], [("a",), ("b",), ("c",)], id_column="id", lines=2)
-    assert any("id column 'id' has 3 distinct" in w for w in plan([t]).warnings)
+    r = make_dummy([t], 0)
+    assert len(set(col(r, 0, "id"))) == 2 and r.ids_used == 2 and len(r.id_map) == 2
 
 
 def test_other_number_of_lines_is_refused_when_impossible():
@@ -600,7 +601,7 @@ def test_fewer_lines_keep_picking_among_the_real_ids_without_new_ids():
     ids = col(r, 0, "id")
     assert len(ids) == 6 and len(set(ids)) == 6 and not r.new_ids
     assert set(ids) <= set(r.id_map.values())
-    assert plan([_unique(10, lines=6)]).notes == ()
+    assert not any("new id" in n for n in plan([_unique(10, lines=6)]).notes)
 
 
 def test_the_command_dry_run_says_which_files_get_new_ids_and_which_are_extended(tmp_path, capsys):
@@ -636,3 +637,122 @@ def test_an_id_map_without_new_id_rows_still_works_and_a_row_with_no_fake_id_is_
 
 def test_the_plan_says_a_later_run_cannot_know_the_new_ids_without_the_map():
     assert any("cannot know them" in n for n in plan([_unique(3, lines=5)]).notes)
+
+
+# ---- every file of one run holds the same ids (D-1159) ----------------------------------------------------------------------------------------
+
+def _ids(r, i, header):
+    return set(col(r, i, header))
+
+
+def _shared(n_files, n_ids=20, rows=40, **kw):
+    out = []
+    for k in range(n_files):
+        out.append(table(f"f{k}.tsv", ["id", "v"], [(f"s{i % n_ids}", f"v{i % 5}") for i in range(rows)], id_column="id", **kw))
+    return out
+
+
+@pytest.mark.parametrize("n_files", [2, 3])
+@pytest.mark.parametrize("seed", [0, 1, 2, 3, 4])
+def test_fewer_lines_give_the_same_ids_in_every_file(n_files, seed):
+    tabs = [table(f"f{k}.tsv", ["id", "v"], [(f"s{i}", "x") for i in range(30)], id_column="id", lines=12) for k in range(n_files)]
+    r = make_dummy(tabs, seed)
+    sets = [_ids(r, k, "id") for k in range(n_files)]
+    assert all(s == sets[0] for s in sets) and len(sets[0]) == 12 and r.ids_used == 12
+
+
+def test_ids_option_picks_one_subset_for_all_files_with_repeated_ids():
+    for seed in range(5):
+        r = make_dummy(_shared(3), seed, n_ids=7)
+        sets = [_ids(r, k, "id") for k in range(3)]
+        assert sets[0] == sets[1] == sets[2] and len(sets[0]) == 7
+        assert r.ids_asked == 7 and r.ids_used == 7 and len(r.id_map) == 7
+
+
+def test_the_subset_depends_on_the_seed_only():
+    a = make_dummy(_shared(2), 3, n_ids=5)
+    b = make_dummy(_shared(2), 3, n_ids=5)
+    assert [t.rows for t in a.tables] == [t.rows for t in b.tables] and a.id_map == b.id_map
+    assert any(set(make_dummy(_shared(2), s, n_ids=5).id_map) != set(a.id_map) for s in range(1, 8))
+
+
+def test_a_file_without_one_id_keeps_it_absent_and_the_plan_says_so():
+    a = table("a.tsv", ["id"], [(f"s{i}",) for i in range(10)], id_column="id")
+    b = table("b.tsv", ["id"], [(f"s{i}",) for i in range(1, 10)], id_column="id")
+    for seed in range(6):
+        r = make_dummy([a, b], seed, n_ids=5)
+        sa, sb = _ids(r, 0, "id"), _ids(r, 1, "id")
+        assert sb <= sa and len(sa) == 5 and len(sa - sb) <= 1
+    p = plan([a, b], 5)
+    assert any("do not hold the same ids" in n and "stays absent" in n for n in p.notes)
+    assert not any("do not hold the same ids" in n for n in plan([a, a.__class__("c.tsv", a.headers, a.rows, id_column="id")]).notes)
+
+
+def test_too_few_lines_for_the_ids_is_refused_in_one_plain_line():
+    t = table("a.tsv", ["id"], [(f"s{i}",) for i in range(10)], id_column="id", lines=4)
+    with pytest.raises(DummyRefused) as exc:
+        make_dummy([t], 0, n_ids=8)
+    msg = str(exc.value)
+    assert "4 lines" in msg and "8 ids" in msg and "--ids" in msg and "--lines" in msg and "\n" not in msg
+    with pytest.raises(DummyRefused, match="4 lines"):
+        plan([t], 8)
+
+
+def test_ids_option_edge_cases():
+    t = _shared(2)
+    with pytest.raises(DummyRefused, match="must be 1 or more"):
+        plan(t, 0)
+    with pytest.raises(DummyRefused, match="20 different"):
+        plan(t, 21)
+    assert plan([table("e.tsv", ["a"], [("1",)])], None).columns   # no id column: nothing to pick
+    assert make_dummy([table("e.tsv", ["a"], [("1",)])], 0).ids_used == 0
+    assert make_dummy(t, 0, n_ids=20).ids_used == 20       # all the ids: no subset
+
+
+def test_without_the_option_every_id_is_used_and_nothing_changes():
+    r = make_dummy(_shared(2), 0)
+    assert r.ids_asked is None and r.ids_used == 20 and len(r.id_map) == 20
+
+
+def test_a_reused_id_map_keeps_its_fake_ids_for_the_subset():
+    first = make_dummy(_shared(2), 1)
+    known, _ = read_id_map(dummy.id_map_bytes(first.id_map, first.new_ids))
+    r = make_dummy(_shared(2), 2, n_ids=6, id_map=known)
+    assert all(r.id_map[k] == v for k, v in known.items())          # the earlier map is kept whole
+    sets = [_ids(r, k, "id") for k in range(2)]
+    assert sets[0] == sets[1] and len(sets[0]) == 6 and sets[0] <= set(known.values())
+
+
+def test_equal_lines_stay_byte_equal_to_the_run_without_the_option():
+    t = _shared(2, n_ids=10, rows=10)
+    for seed in range(4):
+        a = output_files(make_dummy(t, seed), t)
+        t2 = [table(x.name, x.headers, x.rows, id_column="id", lines=len(x.rows)) for x in t]
+        b = output_files(make_dummy(t2, seed), t2)
+        a.pop("dummy_data.yaml"), b.pop("dummy_data.yaml")
+        assert a == b
+
+
+def test_the_record_says_how_many_ids_were_asked_and_used(tmp_path):
+    t = _shared(2)
+    r = make_dummy(t, 0, n_ids=6)
+    rec = output_files(r, t)["dummy_data.yaml"].decode()
+    assert "ids_asked: 6" in rec and "ids_used: 6" in rec
+    assert "ids_asked: null" in output_files(make_dummy(t, 0), t)["dummy_data.yaml"].decode()
+
+
+def test_command_ids_option_and_refusal(tmp_path, capsys):
+    paths = []
+    for k in range(2):
+        p = tmp_path / f"f{k}.tsv"
+        p.write_text("id\tv\n" + "".join(f"s{i % 12}\tx\n" for i in range(24)))
+        paths.append(str(p))
+    out = tmp_path / "out"
+    base = paths + ["--out-dir", str(out), "--id-column", "f0.tsv", "id", "--id-column", "f1.tsv", "id", "--seed", "3"]
+    assert main(base + ["--ids", "5"]) == 0
+    ids = [set(l.split("\t")[0] for l in (out / f"f{k}_dummy.tsv").read_text().splitlines()[1:]) for k in range(2)]
+    assert ids[0] == ids[1] and len(ids[0]) == 5
+    assert main(base + ["--ids", "9", "--lines", "f0.tsv", "4", "--overwrite"]) == 2
+    err = capsys.readouterr().err
+    assert "4 lines" in err and "--ids" in err
+    assert main(base + ["--ids", "50", "--overwrite"]) == 2
