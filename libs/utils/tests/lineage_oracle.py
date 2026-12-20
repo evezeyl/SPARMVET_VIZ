@@ -74,6 +74,8 @@ def apply_step(df: pl.DataFrame, step: Mapping[str, Any], ends: Mapping[str, pl.
         return df.with_columns(pl.col(step["columns"]).str.split(step["by"]))
     if action == "polars_fill_null":
         return df.with_columns(pl.col(step["columns"]).fill_null(step["value"]))
+    if action == "polars_coalesce":
+        return df.with_columns(pl.coalesce(step["exprs"]).alias(step["target_column"]))
     if action == "polars_unpivot":
         return df.unpivot(on=step["on"], index=step["index"], variable_name=step["variable_name"], value_name=step["value_name"])
     if action == "polars_cast":

@@ -1,10 +1,12 @@
 """The answer of the gate of a column drop is compared with what REALLY happens, for every registered action (D-0782 b, D-0927, D-0477, D-0460).
 
-A drop that the app accepts must never change a result without a word. So each case is a small recipe whose last place holds one step, run twice by the engine's own actions: as it is, and with the drop
+A drop that the app accepts must never fail or change a result without a word that names where. So each case is a small recipe whose last place holds one step, run twice by the engine's own actions: as it is, and with the drop
 written at a place above. Then, for every column of every place above:
 
-- ACCEPTED with no note: the recipe builds, and nothing but the column differs (rows, other columns, other values);
+- ACCEPTED with no note and no step named: the recipe builds, and nothing but the column differs (rows, other columns, other values);
 - ACCEPTED with a note: it builds, no row differs, and every column that differs is named in the note (a join no longer needs its suffix);
+- ACCEPTED with a later step that holds a formula: anything can happen, because the app does not read what is written inside a formula (D-0356, D-0444); the warning names that step
+  (`DropGate.formula_steps`, `key_drop.drop_warning`);
 - REFUSED: the build fails, or something else than the column differs. A refusal of a drop that would have changed nothing is in `REFUSED_WITHOUT_HARM`, by name and with its reason; the test fails for a
   new one, and for a reason that no longer holds.
 
@@ -100,6 +102,7 @@ def with_drop(recipe: dict, place: str, column: str) -> dict:
 class Verdict:
     refusal: Optional[str]
     notes: Tuple[str, ...]
+    formulas: Tuple[str, ...]        # the later steps that hold a formula, as the warning names them
     uncertain: bool
     harm: str                # what really happens with the drop: "" when nothing but the column differs
     fails: bool = False      # the recipe does not build with the drop
@@ -135,7 +138,7 @@ def judge(recipe: dict, tables: Dict[str, pl.DataFrame], places: List[str], suff
                 _same, besides = changed_besides(before.frames[node].lazy(), after.frames[node].lazy(), [column] + ([column + suffix] if place == "T1:B" else []))
                 harm = harm or (f"{node}: {besides}" if besides else "")
             facts = gate.facts(place, column)
-            found[(place, column)] = Verdict(gate.plain_refusal(place, [column]), gate.notes(place, [column]), facts.uncertain, harm, after.error is not None, *differs(before, after, below[place], column))
+            found[(place, column)] = Verdict(gate.plain_refusal(place, [column]), gate.notes(place, [column]), gate.formula_steps(place, [column]), facts.uncertain, harm, after.error is not None, *differs(before, after, below[place], column))
             long = gate.problem(place, [column]) or gate.later_use_problem(place, [column])
             assert bool(long) == bool(found[(place, column)].refusal), "the long and the short sentence are one decision"
     return found
@@ -314,9 +317,9 @@ def test_a_drop_above_the_step_is_judged_as_it_runs(name):
 
 def check(found: Dict[Tuple[str, str], Verdict], allowed: Dict[str, str]) -> None:
     """The rule of this file. `allowed`: column (or `ANY`) -> why a drop of it is refused although nothing but the column would differ."""
-    wrong = [f"SILENT: {column!r} dropped at {place} is accepted with no note, and {v.harm}" for (place, column), v in found.items() if v.refusal is None and not v.notes and v.harm]
+    wrong = [f"SILENT: {column!r} dropped at {place} is accepted with no note and no step named, and {v.harm}" for (place, column), v in found.items() if v.refusal is None and not v.notes and not v.formulas and v.harm]
     wrong += [f"MORE THAN THE NOTE SAYS: {column!r} dropped at {place} is accepted with the note {v.notes}, and {v.harm}" for (place, column), v in found.items()
-              if v.refusal is None and v.notes and (v.fails or v.rows or any(repr(c) not in " ".join(v.notes) for c in v.others))]
+              if v.refusal is None and v.notes and not v.formulas and (v.fails or v.rows or any(repr(c) not in " ".join(v.notes) for c in v.others))]
     harmless = {at: v for at, v in found.items() if v.refusal is not None and not v.harm}
     used = {at: (at[1] if at[1] in allowed else ANY if ANY in allowed and v.uncertain else None) for at, v in harmless.items()}
     wrong += [f"{column!r} dropped at {place} is refused and nothing but the column would differ (correct the rule, or name it in the table with its reason): {harmless[(place, column)].refusal}"
@@ -363,7 +366,9 @@ JOIN_CASES: Dict[str, Tuple[dict, List[dict], Optional[str]]] = {
     "where": (s("modif_join_where", right_ingredient="B", predicates=["pl.col('k') >= pl.col('k_right')"]), [NOTHING], None),
     "where: a step reads x": (s("modif_join_where", right_ingredient="B", predicates=["pl.col('k') >= pl.col('k_right')"]), [keep("x")], None),
 }
+FORMULA_WRITES = "a formula writes this name anew; the app does not read what the formula makes it from, so for the app it is still the dropped column, and a later step names it (D-0353, D-0356)"
 JOIN_REFUSED_WITHOUT_HARM: Dict[str, Dict[str, str]] = {
+    "left: x is made anew after the join": {"x": FORMULA_WRITES},
     "left: distinct rows after the join": {c: BY_DATA for c in ("id", "k", "x", "g", "h", "k_right", "x_right")},
     "anti": {ANY: NOT_FOLLOWED}, "full": {ANY: NOT_FOLLOWED},
 }
@@ -380,3 +385,28 @@ def two_tables(join: dict, then: List[dict], draws: Optional[str]) -> Tuple[dict
 def test_a_drop_above_a_join_is_judged_as_it_runs(name):
     recipe, tables = two_tables(*JOIN_CASES[name])
     check(judge(recipe, tables, ["T1:A", "T1:B", "T1:J"], JOIN_CASES[name][0].get("suffix", "_right")), JOIN_REFUSED_WITHOUT_HARM.get(name, {}))
+
+
+# ---------------------------------------------------------------------------------------------------------------- a formula: accepted, and the warning names the step (D-0356, D-0444, D-0927)
+
+FORMULAS = [name for name, (_, step) in CASES.items() if fx.FORMULA_PARAMS.get(step["action"])]
+
+
+@pytest.mark.parametrize("name", FORMULAS)
+def test_a_drop_that_only_a_formula_may_read_is_accepted_and_the_warning_names_the_step(name):
+    """Every column of the table that no argument names: accepted, whether the drop breaks the formula, changes its result or does nothing, and the step is in the warning. A step whose columns the app
+    cannot follow (a window over time) stays refused (D-0460)."""
+    table, step = CASES[name]
+    for (_place, column), v in judge(*one_table(table, step), ["T1:T", "T2:t2"]).items():
+        if column in fx.names_read(step) or v.uncertain:
+            assert v.refusal, column
+            continue
+        assert v.refusal is None, f"{column!r}: {v.refusal}"
+        assert len(v.formulas) == 1 and step["action"] in v.formulas[0] and v.formulas[0] in key_drop.drop_warning(v.formulas), (column, v.formulas)
+
+
+def test_the_cases_of_a_formula_hold_a_drop_that_fails_one_that_changes_a_result_without_an_error_and_one_that_does_nothing():
+    fails = judge(*one_table(*CASES["polars_with_columns"]), ["T1:T"])
+    changes = judge(*one_table(*CASES["polars_with_columns: all but one"]), ["T1:T"])
+    assert fails[("T1:T", "n")].fails and not fails[("T1:T", "a")].harm
+    assert not changes[("T1:T", "n")].fails and changes[("T1:T", "n")].others == ("z",) and changes[("T1:T", "n")].formulas

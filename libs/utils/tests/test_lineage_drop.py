@@ -18,7 +18,7 @@ from lineage_support import TIERS, places, run, setup, ticked
 
 from utils import key_drop
 from utils.lineage_records import (
-    BUILD_FAILS, CLASH_NO_LONGER, CONSEQUENCE_DISAGREES, FROM_PLAN, FROM_READING, KEY_NEEDED_LATER, NOTE_DECLARED_ENTITY_KEY, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NAMES_COLUMN, Start,
+    BUILD_FAILS, CLASH_NO_LONGER, CONSEQUENCE_DISAGREES, FORMULA_NOT_READ, FROM_PLAN, FROM_READING, KEY_NEEDED_LATER, NOTE_DECLARED_ENTITY_KEY, PLAN_FAILED, PLOT_USES_COLUMN, STEP_NAMES_COLUMN, Start,
 )
 from utils.lineage_walk import LineageError, LineageIndex
 from utils.plan_book import PlanBook
@@ -258,14 +258,17 @@ def test_a_non_key_column_that_a_later_step_names_is_not_refused_and_the_consequ
     assert not any(k[0] in ("T1:B", "T1:J") for k in replay.failures)
 
 
-def test_without_a_candidate_plan_a_formula_that_uses_the_column_is_seen_all_the_same():
-    """The rule of a drop reads the columns of a formula (D-0782 b, D-0927): a compute step that uses `lab` inside its formula is named, and the oracle shows that it fails. No plan of the
-    candidate was given, and the line says so (`consequences_checked` False)."""
-    recipe, tables = later_steps(formula=True)
-    walk = run(recipe, tables, "T1:B", "lab", kind="drop")
-    x = line(walk, "T1:B")
-    assert [(c.code, c.place, c.get("how")) for c in x.consequences] == [(STEP_NAMES_COLUMN, "T2:J_t2", "formula")] and x.consequences_checked is False
-    assert O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables).failures
+def test_without_a_candidate_plan_a_step_with_a_formula_is_told_and_its_formula_is_not_read():
+    """Only names are read (D-0356, D-0444): a compute step that uses `lab` inside its formula is told as a step that holds a formula, never as one that reads `lab`, and so is one that does not use it.
+    The oracle shows that only the first fails. No plan of the candidate was given, and the line says so (`consequences_checked` False)."""
+    for other_formula, fails in ((None, True), ("pl.lit(1)", False)):
+        recipe, tables = later_steps(formula=True)
+        if other_formula:
+            recipe = copy.deepcopy(recipe)
+            recipe["joins"]["J"]["tier2"][F.t2_id("J")]["steps"] = [F.with_columns(z=other_formula)]
+        x = line(run(recipe, tables, "T1:B", "lab", kind="drop"), "T1:B")
+        assert [(c.code, c.place, c.get("how")) for c in x.consequences] == [(FORMULA_NOT_READ, "T2:J_t2", "formula")] and x.consequences_checked is False, other_formula
+        assert bool(O.replay(O.with_audit_drop(recipe, "T1:B", "lab"), tables).failures) is fails, other_formula
 
 
 def test_with_the_candidate_plan_the_formula_failure_is_found_with_the_engines_sentence():
@@ -400,22 +403,24 @@ def _walks() -> Iterator[Tuple[str, str, str, Any, Any, Any]]:
                 yield name, node, column, recipe, tables, drop_walk(recipe, tables, node, column)
 
 
-def test_a_column_written_anew_from_itself_is_still_the_dropped_column_at_a_later_join():
-    """`lab` is written anew in B from its own values, then a join reads it as its key: the drop in B takes the key away. Written anew from another column it does not. MUTATION: `_made_anew` does
-    not ask whether the step reads the column (the key is then not needed)."""
+def test_a_column_that_a_formula_writes_anew_is_still_the_dropped_column_at_a_later_join_and_one_written_by_its_name_is_not():
+    """`lab` is written anew in K, then a join reads it as its key. By a formula: the app does not read what it is made from, so it stays the same column (D-0353) and the key rule refuses the drop in J
+    (D-0358), also when the formula does not use it. By a step that lists its columns and does not name `lab`: the join does not need the dropped column. MUTATION: `_made_anew` takes a formula for
+    "does not read" (the first two are then not needed)."""
     tables = {"A": F.table(lab=["x", "y"], val=["a", "b"]), "B": F.table(sample_id=F.IDS[:2], lab=["X", "Y"], other=["x", "y"])}
-    for formula, needed in (("pl.col('lab').str.to_lowercase()", True), ("pl.col('other')", False)):
+    for step, needed, fails in ((F.with_columns(lab="pl.col('lab').str.to_lowercase()"), True, True), (F.with_columns(lab="pl.col('other')"), True, False),
+                                ({"action": "polars_coalesce", "exprs": ["other"], "target_column": "lab"}, False, False)):
         recipe = F.recipe({"A": F.schema(["lab", "val"]), "B": F.schema(["sample_id", "lab", "other"])},
-                          {"J": F.join(["B"], [F.keep("sample_id", "ne", "S9")]), "K": F.join(["J", "A"], [F.with_columns(lab=formula), F.join_step("A", on="lab")])}, {"P": F.plot("K")})
+                          {"J": F.join(["B"], [F.keep("sample_id", "ne", "S9")]), "K": F.join(["J", "A"], [step, F.join_step("A", on="lab")])}, {"P": F.plot("K")})
         graph, plans = setup(recipe, tables)
         facts = LineageIndex(graph, plans).drop_facts("T1:J", "lab")
-        assert [(n.step.node, n.side) for n in facts.needs] == ([("T1:K", "base")] if needed else []), formula
-        assert bool(O.replay(O.with_audit_drop(recipe, "T1:J", "lab"), tables).failures) is needed
+        assert [(n.step.node, n.side) for n in facts.needs] == ([("T1:K", "base")] if needed else []), step
+        assert bool(O.replay(O.with_audit_drop(recipe, "T1:J", "lab"), tables).failures) is fails, step
 
 
 def test_I6_a_tickable_drop_without_a_reported_consequence_builds_and_a_refusal_fails_at_its_join():
     """For every column of every fixture, with no candidate plan: a line that is tickable (not refused, not grey) and reports no consequence builds when the drop is written
-    there, with no exception (a filter on the column and a formula that uses it are read since D-0927). A refused line fails, at the join it names."""
+    there, with no exception (a step that holds a formula is a reported consequence). A refused line fails, at the join it names."""
     checked = refused = built = 0
     for name, node, column, recipe, tables, walk in _walks():
         for x in walk.lines:

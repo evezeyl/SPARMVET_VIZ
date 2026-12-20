@@ -197,14 +197,14 @@ class _TrialThatCounts(_Trial):
         return TrialResult(("sig",), tuple(PlaceEffect(n["place"], n["place"], 10, 10, "table changed", 3, 2) for n in tried[:1]))
 
 
-def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None, notes=()):
+def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64")), shown="T3:p", gate=None, places=(("T3:p",), ""), later_use=None, notes=(), formulas=()):
     trial = _TrialThatCounts()
     monkeypatch.setattr(trial_handlers, "trial_places", lambda shown_place, chosen, graph, lineage: places)
     if gate is not None:
         later_use = later_use or (lambda place, columns: None)
         # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
         monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans, action_labels: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns),
-                                                                                                         notes=lambda place, columns: tuple(notes)))
+                                                                                                         notes=lambda place, columns: tuple(notes), formula_steps=lambda place, columns: tuple(formulas)))
     w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: _NoPlaces(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
     _flush()
@@ -276,10 +276,11 @@ def test_a_key_that_a_later_join_reads_is_refused_at_try_with_the_sentence_of_th
 
 
 def test_what_the_gate_knows_about_an_accepted_drop_is_shown_in_the_panel_and_kept_when_a_place_is_added(monkeypatch):
-    """D-0477. MUTATION N1: `_try_drop` does not hand the notes on: the record has none and the panel says nothing."""
+    """D-0477, D-0927. MUTATION N1: `_try_drop` does not hand the notes on: the record has none and the panel says nothing."""
+    from utils.key_drop import drop_warning
     w = _drop_world(monkeypatch, gate=lambda place, columns: None, notes=("Without 'x', 'x' holds the values of the table B.",))
     _try_drop(w, ["length"])
-    assert _peek(w.trial_state).notes == ("Without 'x', 'x' holds the values of the table B.",)
+    assert _peek(w.trial_state).notes == ("Without 'x', 'x' holds the values of the table B.", drop_warning([])), "the note of the gate, then the one warning"
     assert "holds the values of the table B." in _html(w)
 
 
@@ -345,8 +346,9 @@ def test_showing_another_item_keeps_the_staged_condition_and_the_trial_and_a_cha
 
 
 def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_followed_drop_carries_the_warning(monkeypatch):
-    """D-0781, D-0782 point b. MUTATION U2 (the handler does not ask `later_use_problem`) fails the first half; MUTATION U3 (no `DROP_WARNING` for a drop) the second."""
-    from app.modules.audit_try import DROP_WARNING
+    """D-0781, D-0782 point b. MUTATION U2 (the handler does not ask `later_use_problem`) fails the first half; MUTATION U3 (`_try_drop` does not hand `drop_warning` on, or not its steps) the second."""
+    from app.modules.audit_try import DROP_COMPARED
+    from utils.key_drop import drop_warning
     asked = []
 
     def later(place, columns):
@@ -356,10 +358,12 @@ def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_follow
     _try_drop(w, ["length"])                                            # identity is deselected: it is the column to drop
     assert asked == [("T3:p", ["identity"])] and _peek(w.trial_state) is None and w.trial.tried == []
     assert w.notes[-1] == "Cannot drop the column identity at T3:p: the plot 'p' draws 'identity'. Choose another place. Nothing was tried."
-    w2 = _drop_world(monkeypatch, gate=lambda place, columns: None, later_use=later)
+    w2 = _drop_world(monkeypatch, gate=lambda place, columns: None, later_use=later, formulas=("'compute a column' (Two)",))
     _try_drop(w2, ["identity"])                                         # length is the column to drop: nothing reads it
     assert _peek(w2.trial_state) is not None
-    assert DROP_WARNING in _html(w2), "the allowed drop shows the warning that it can break what the app cannot read"
+    record, warning = _peek(w2.trial_state), drop_warning(["'compute a column' (Two)"])
+    assert record.notes == (warning,) and "This later step holds a formula: 'compute a column' (Two)." in warning
+    assert warning.split(":")[0] in _html(w2) and DROP_COMPARED.split(":")[0] in _html(w2), "the allowed drop shows the warning that it can break what the app does not read"
     w3 = _world(monkeypatch)
     _set(w3, _record(w3))
-    assert DROP_WARNING not in _html(w3), "a condition carries no drop warning"
+    assert warning.split(":")[0] not in _html(w3) and DROP_COMPARED.split(":")[0] not in _html(w3), "a condition carries no drop warning"

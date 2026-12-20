@@ -88,3 +88,19 @@ def test_restore_refuses_a_stored_drop_if_and_only_if_try_refuses_it():
                 seen_refuse += at_try
                 seen_accept += not at_try
     assert seen_accept and seen_refuse
+
+
+def test_a_stored_drop_that_only_a_formula_reads_is_restored_as_try_accepts_it_and_a_named_reader_still_splits_it_off():
+    """The app does not read inside a formula (D-0356, D-0927): the step and the others are kept and the audit copy is written with them. MUTATION: `later_use_problem` counts a formula as a reader."""
+    raw = recipe()
+    steps = raw["data_schemas"]["T"]["tier3"]["t3b"]["steps"]
+    steps.append({"action": "polars_with_columns", "named_exprs": {"z": "pl.col('score') + 1"}})
+    keep = node("f1", {"column": "score", "op": "ge", "value": 2, "dtype": "Int64", "na": "remove"}, place="T2:t2b", node_type="filter_row", reason=REASON_FILTER)
+    drop = node("d1", {"column": "score"}, place="T2:t2b")
+    assert not _try_refuses(raw, "T2:t2b", "score", None)
+    kept, refused = split_key_drops([keep, drop], raw)
+    assert [n["id"] for n in kept] == ["f1", "d1"] and refused == []
+    audit_copy_for(raw, kept)
+    steps.append({"action": "polars_cast", "columns": ["score"], "dtype": "String"})          # now a step names it
+    kept, refused = split_key_drops([keep, drop], raw)
+    assert [n["id"] for n in kept] == ["f1"] and [r["id"] for r in refused] == ["d1"]
