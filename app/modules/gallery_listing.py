@@ -110,11 +110,11 @@ def matching_examples(listing: GalleryListing, applied) -> dict:
 
 
 _A_OPEN = re.compile(r"<a\b([^>]*)>", re.IGNORECASE)
-_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*https?://""", re.IGNORECASE)
+_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:https?:)?//""", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
 
 
 def external_links_new_tab(html: str) -> str:
-    """Make every external (http/https) link of a guidance text open in a new tab, so the user keeps the app page.
+    """Make every external (http, https or `//host`) link of a guidance text open in a new tab, so the user keeps the app page.
 
     An internal anchor (``#section``) or a relative link is left as it is. Any target or rel the
     text already had on an external link is replaced by ``_blank`` and ``noopener noreferrer``.

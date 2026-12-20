@@ -63,13 +63,13 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 | Part | What it holds in HOME |
 |---|---|
 | Banner (top) | The deployment banner: logo, name (`ui_label`), one line of description, from the deployment file (D-0410, D-0474, D-0482) |
-| Left panel | Navigation pills (HOME, BLUEPRINT, TEST_LAB, GALLERY), then an accordion of panels from the slot list of the app features file (section 22): Info, Deployment info, Data analysis templates, Filters, Data Import, Export, Session, Alerts (D-0011; ADR-073; HOME's own lines only, D-1412) |
+| Left panel | Navigation pills (HOME, BLUEPRINT, TEST_LAB, GALLERY), the button "?Recipe" (the guide of the recipe, section 3; D-1658), then an accordion of panels from the slot list of the app features file (section 22): Info, Deployment info, Data analysis templates, Filters, Data Import, Export, Session, Alerts (D-0011; ADR-073; HOME's own lines only, D-1412) |
 | Centre | The mode row (Audit only with the audit flag), the notices above the theater, the plots area, the data area with "Table to view" and the data preview |
-| Right panel | Pipeline Audit (section 13), only with the audit flag |
+| Right panel | The guide of the recipe while it is open (section 3), in both modes; Pipeline Audit (section 13), only with the audit flag |
 
 **Widths** (D-0375, D-0382, D-0384, D-0386; built, values PROVISIONAL). The centre gets at least half of the window, about two thirds where possible. The left panel defaults to 17 % of the window (190 to 340 px), the right panel to 15 % (170 to 340 px). The user drags a handle to change a width; the width is kept in the browser as a share of the window; a double click resets it. The values live in one place (`app/modules/frame_widths.py`). Look: `rules_css_style_spec.md` section 12.
 
-**The right panel and the mode** (D-0375, D-0377, D-0383, D-0385, D-0991; built). Closed in Exploration; the user may open it by hand, and it is empty there. It opens when Audit mode is entered and closes when Audit mode is left. After a visit to another user space it follows the mode again; a hand choice is not kept (D-0991).
+**The right panel and the mode** (D-0375, D-0377, D-0383, D-0385, D-0991; built). Closed in Exploration; the user may open it by hand, and it is empty there. It opens when Audit mode is entered and closes when Audit mode is left; while the guide of the recipe is open it stays open in both modes (D-1655, `frame_widths.right_panel_open`). After a visit to another user space it follows the mode again; a hand choice is not kept (D-0991).
 
 **The recipe banner.** The recipe's `info.ui_label` (the file name when the recipe has none) is shown in the mode row; nothing else of `info` is read there. `branding.show_recipe_name: false` in the deployment hides it (D-0410, D-0470, D-0474, D-0482).
 
@@ -132,6 +132,36 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 - A table that cannot be built or a plot that cannot be drawn does not refuse the template. A notice names it and the reason, says it may be a problem of the data file, and stays on the page above the theater; the plot shows its own error in its place (D-0766; ADR-107). Every independent fault is one line with its place and table; for each failed place ONE more line says which places and plots below it were not checked, and a fault below a failed place is not told (FROM-HOME-FIX, words PROVISIONAL; `app/modules/opening_build.py`).
 - The toast "loaded" is shown only after an opening that found nothing.
 - What is built and how it is stored belongs to the data engine document.
+
+### The guide of the recipe
+
+Decided in D-1634, D-1635, D-1637 to D-1639, D-1655 to D-1663, D-1668 and D-0084; built 2026-12-20 (RECIPE-GUIDE-BUILD). Every word on the screen and the layout are PROVISIONAL.
+
+**The need.** A user who chooses a filter must first know what the recipe already did, and at which place. The recipe holds the steps; only its author can say what they are for.
+
+**The file.** `<recipe id>_readme.md`, beside the recipe, found by its name alone (D-1634). Nothing in the recipe names it. The author writes it; the app writes no guide, changes none and adds no line to one (D-1663, D-1660). Its form (`libs/utils/src/utils/recipe_guide.py`):
+
+| Part | Rule |
+|---|---|
+| First line | `Written for recipe version: 1.8`, typed by the author: the text of `info.version` of the recipe (D-1663, D-1537) |
+| First sentence | Fixed: "This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them." (D-1660, D-1663) |
+| Headings (D-1661) | "The question this recipe answers"; "The data it expects"; "The steps and places, and what happens there"; "What each figure shows and does not show" (optional) |
+| Reasons | A threshold or a choice the recipe gives no reason for is written "no justification given"; a reason is never invented (D-1659) |
+
+The example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. **Acceptance test (D-1661):** from the guide and the map "Path of the data", a user understands what is done and chooses filters at the right place.
+
+**Where the user reads it.**
+
+- The button "?Recipe" stands at the top of the left panel, above Info, in both modes, visible also when Info is folded (D-1658). It opens the guide in the right panel, in both modes (D-1655): above what Audit mode shows there, at most 45 % of the window high. "Open larger" shows the same page as a pop-up (D-0084); "Close" closes it. In a setup with no right panel the button opens the pop-up.
+- The page holds, in this order: what the app has to say about the guide, the author's text, and "The places and steps, read from the recipe": every place and plot with what it reads, its `why`, its steps and their `comment`, as the recipe writes them (D-1637, D-1638). That list is folded when there is a guide and open when there is none.
+- The `why` of one place is also in the text area of "Path of the data" (section 9).
+- The guide can be read before the question about the example data is answered: nothing is opened for it.
+
+**What HOME says, and never refuses** (D-1656, D-1657, D-1661). One line under the button ("This recipe has no guide.", "There is 1 note about this guide."), and the sentence on the page, for: no guide; a guide that cannot be read (not UTF-8, empty, over 200 kB, a link that leaves the recipe's folder); a version that is missing or is not the recipe's (the labels are free text: the app says that they differ, never which is newer; the steps are not compared, D-1657); the fixed sentence missing (the notice gives it); a heading that is missing or empty. A version label is cut at 80 characters where it is told; when the recipe writes its version as a number (YAML reads `1.10` as 1.1) a sentence asks the recipe maker to write it between quotes, and 1.1 and 1.10 are not made equal. A session register whose record of the guide is not what the app writes is told in one sentence; a session whose guide was too long to copy says that it was not copied and why. In an export a fault of the guide never stops the export: the bundle is written without the guide and README, report and notice say so (a fault of the machine is still raised). A link of the guide to another file is shown as its text; a `//host` link opens in a new tab.
+
+**A guide is text from somebody else.** It is shown through `app/shared/safe_markdown.py` only: nothing in it runs, HTML is shown as text, a picture is never loaded; one named by a web address is a link (D-1662; `home_guardrails.md` section 9).
+
+**It travels with the recipe**, as the example-data file does (D-1634): into the session beside the copy of the template, so into every zip and through import and Restore (`session_register.md` section 4.2); into the export bundle beside the audit steps (`export_specification.md` section 3); into and out of BLUEPRINT. A session that holds no guide shows the one the template has now and says so (D-1662). A Gallery example's guide is its `example_meta.md` (D-1662). BLUEPRINT says nothing about a missing guide (D-1657).
 
 ## 4. The two modes and the header
 
@@ -294,7 +324,7 @@ Each meaning is said once, in the legend above the list (D-0854, D-0916; built).
 
 **The tag of a joined table** (D-0813, D-0948, D-0998; built). It lists the tables it is made of in the order of its join steps, from the base table: "= FastP + meta + ResFinder". A join the app does not follow carries its kind in brackets ("(full)", "(self-join)"); left, inner and semi carry none. The text area lists the numbered steps with their kinds and keys, and says that a repeated key on the right adds rows.
 
-**The text area** (built). For the node hovered or focused (else the chosen place): name and tier, what it is, the number of columns, why it cannot be chosen, what is built from it, and the steps between it and each result.
+**The text area** (built). For the node hovered or focused (else the chosen place): name and tier, what it is, the number of columns, why it cannot be chosen, what is built from it, and the steps between it and each result. When the recipe writes a `why` at the place, it is the line "Why (written in the recipe): ..." (D-1655, D-1638; built 2026-12-20).
 
 **Choosing** (D-0547, D-0655, D-0656, D-0803, D-0890; built). One chosen place per independent graph; a second click in the same graph replaces the first. "All original tables of this group" chooses the first places of a graph. A count line says "Built from here: N other tables and M plots" (PROVISIONAL). A node that cannot be chosen says why.
 
@@ -433,7 +463,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **Removing a step** (D-0780, D-0790, D-0817, D-0684; built). The bin removes the step at that place only; the other places keep it until the user removes it there. No reason is asked. The session is saved, the audit log records the removal, and the notice names where the step is still written.
 
-**Exploration.** The panel is empty there (D-0383). The Pending badge and Apply no longer exist (D-0377, D-0672).
+**Exploration.** The panel is empty there (D-0383), except for the guide of the recipe when the user opened it (section 3, D-1655). The Pending badge and Apply no longer exist (D-0377, D-0672).
 
 **Seen elsewhere:** a step written at a table no plot reads is listed on every plot with "No plot is built from there, so no figure changes. ..." (D-0627).
 
@@ -511,6 +541,7 @@ The bundle's content and its checks are in `export_specification.md`. HOME shows
 - **Field memory:** the fields belong to the loaded template and session, are kept in memory only, survive a visit to BLUEPRINT, and go back to the defaults for new data; the label is never remembered (D-0288, D-0291, D-0296, D-0299, D-0300). A choice made after another template was picked, or after the empty choice, and before the session of that template is shown (the whole opening) is never stored for the session that was left; only the user's LAST choice is held. When the session is shown: if the value of the choice is still on the screen (the session has the same value) it is remembered for that session, with no notice; if the fields of the session replace it, the user is told with the notice "may not have been received" (D-0050; built 2026-12-19 and 2026-12-20, `app/src/www/export_ready.js`, `held`; the server names the recipe the key belongs to, `export_handlers.recipe_of_shown_session`).
 - **The button waits** for the server to hold the values, with a plain state; with no session it opens after a short idle fallback with "may not have been received" (D-0270, D-1250).
 - **Reminders:** exploration is not exported; when steps exist the export is the Result plus the applied steps (D-0005, D-0327).
+- **The guide of the recipe** goes into every bundle beside the audit steps, unchanged (D-1639, D-1660; section 3).
 - **The id log line:** "This export includes the log of the ids: N warning(s)", red until read (section 19).
 - **A changed template or data since the view opened:** nothing is exported; an error notice explains, and the download holds only `EXPORT_NOT_CREATED.txt` (D-0005).
 - **Import** sits in this panel: the control "Import bundle" of the Reproducibility bundle panel takes a reproducibility bundle and "Import session" of the Session panel takes a session zip; both are read by the one reader (`session_import.py`, ADR-108) and each refuses the other kind with a line that names the right panel and button (D-1340, D-1342). The import is all or nothing and becomes a session; the message says where to find it, and the user opens it with Restore (D-1053; `session_register.md` sections 10.2 and 10.4).
@@ -545,7 +576,7 @@ The completion of the ids belongs to the data engine document; the id log file: 
 
 A visit to GALLERY, BLUEPRINT or TEST_LAB and the return changes nothing of HOME (D-0938, D-0991 to D-0995; built; D-1251 below). Kept: the template, the mode, "Table to view" and the source table, the open group and plot tab, "All rows", the folded data panel, the columns chosen, the staged filter rows, the column and operator of an unfinished row, the value typed in it, the left panels open, the session groups opened; in Audit mode also the item shown, the places chosen, the lineage panel's fold, Compare, the kind of step, a trial in progress and the folded tiers. The value picked from a list, the ends of "between" and the date boxes are kept with the same rule (D-1251; built 2026-12-12, PROVISIONAL): for every kind of box, a typed text or number, a value picked from a list, the two ends of `between` (number or date) and its choice of ends, a true/false choice, a date, a date and time, a time of day, a duration with its unit. `filter_value_ui` is on the list of `home_return.py`, reads the counter of the returns and, only on the draw after a return, reads each box isolated and draws it with that value; a change of KIND of box still resets it (D-0503). Tests: `test_the_value_typed_in_an_unfinished_filter_row_stays`, `app/tests/test_home_return_state_values_browser.py`.
 
-Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995). The plot panel has no visible title (HOM-38), so there is no title to keep.
+The guide of the recipe stays open or closed as it was (section 3). Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995). The plot panel has no visible title (HOM-38), so there is no title to keep.
 
 How this is built (the counter of returns, the list of outputs) is in the rule "Why it was lost, and the rule that keeps it" of `ui_implementation_contract.md` (the names of the outputs: the section "Code names and carried statements from the rules files (D-1260)" of this page).
 
@@ -581,6 +612,7 @@ No code compares app feature names; only flags gate (ADR-053). The panels of HOM
 | The screen | `app/handlers/home_theater.py` and its handlers: `filter_and_audit_handlers.py`, `step_bar_handlers.py`, `trial_handlers.py`, `lineage_handlers.py`, `audit_stack.py`, `export_handlers.py`, `session_handlers.py`, `session_list_handlers.py`, `data_import_handlers.py`, `opening_handlers.py`, `id_warning_handlers.py`, `metadata_update_handlers.py`, `pipeline_data_handlers.py`, `result_lines_handlers.py` |
 | Pure rules (no Shiny) | `app/modules/audit_place_view.py`, `audit_shown.py`, `audit_try.py`, `audit_trial.py`, `audit_add.py`, `audit_places.py`, `audit_view.py`, `audit_run.py`, `audit_tiers.py`, `audit_log.py`, `audit_log_use.py`, `step_bar.py`, `t3_audit_engine.py`, `view_badge.py`, `opening_build.py`, `home_return.py`, `frame_widths.py` |
 | Shared with BLUEPRINT | `app/shared/` (the build, the gate, the file check, notices) |
+| The guide of the recipe | `app/handlers/recipe_guide_handlers.py` (the button, the page), `app/modules/recipe_guide_view.py` (what HOME and the export say), `app/modules/recipe_copy.py` (`guide_for`, the copy in the session), `libs/utils/src/utils/recipe_guide.py` (the file, its form) |
 | The lineage | `libs/utils/src/utils/lineage_data.py`, `lineage_layout.py`; `app/src/www/lineage_view.js` |
 
 The handler map and the ownership table are in `rules_ui_dashboard.md` section 6 and `rules_app_structure.md` sections 2 and 6. The UML model of HOME is in `docs/UML/app.mdj` (the diagrams `UI-HOME-*`, `HOME-*` and `DM-KEYS-HOME-AUDIT`; catalogue: `uml_model_plan.md`); a change to the screen is checked against it (`workspace_standard.md`, UML and ADR sync).

@@ -46,6 +46,9 @@ dest = "recipes/1_test_data_ST22_dummy.yaml"
 src = "testing/recipes/1_test_data_ST22_dummy.data.yaml"
 dest = "recipes/1_test_data_ST22_dummy.data.yaml"
 [[copy]]
+src = "testing/recipes/1_test_data_ST22_dummy_readme.md"
+dest = "recipes/1_test_data_ST22_dummy_readme.md"
+[[copy]]
 src = "testing/recipes/1_test_data_ST22_dummy"
 dest = "recipes/1_test_data_ST22_dummy"
 [[copy]]

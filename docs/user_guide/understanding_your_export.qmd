@@ -28,6 +28,7 @@ The zip holds one folder, named with the date, the time and your user name. In i
 | `README.txt` | What was exported, with which settings, and what each table file is. |
 | `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. |
 | `audit_steps.yaml` | Your audit steps, each at its place, with the reason (when the session holds an audit step). |
+| `<recipe id>_readme.md` | The guide of the recipe, as its author wrote it (when the recipe has one). It describes the recipe, not your audit steps. The README and the report say when there is none, or when it names another version than the recipe. |
 | `audit_log.jsonl`, `audit_log.md` | The audit log and its readable view. |
 | `id_log.yaml` | The log of the ids (see below). |
 | `effective_run.yaml` | The verification record (this page). |

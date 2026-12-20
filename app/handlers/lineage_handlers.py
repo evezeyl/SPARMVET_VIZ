@@ -42,8 +42,9 @@ PANEL_TITLE = "Path of the data"   # PROVISIONAL
 
 
 def _safe_json(data: Any) -> str:
-    """JSON for a `<script type="application/json">` tag: the text cannot close the tag."""
-    return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+    """JSON for a `<script type="application/json">` tag: the text cannot close the tag or open a comment or a script in it. Every `<` is written as the escape `\\u003c` (the JSON reads it back as `<`):
+    a `why` of a recipe holding `<!--<script>` would otherwise change how the browser reads the rest of the fragment."""
+    return json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
 
 
 def define_server(input, output, session, *,
