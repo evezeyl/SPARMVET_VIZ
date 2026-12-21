@@ -1184,7 +1184,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         op = place_op.get()
         rows: List[Any] = [ui.div("The place itself", class_="spv-bp-h")]
         if op == "rename":
-            rows += [ui.div("The id is the name that `from:` uses (not the name shown, which you change above). Every place that reads this one is changed with it, in the same edit; one Undo brings all back.",
+            readers = m.rename_readers(sel)
+            who = f" Read by {'; '.join(readers)}: they are changed with it." if readers else " Nothing reads it."
+            rows += [ui.div("The id is the name that `from:` uses (not the name shown, which you change above). Every place that reads this one is changed with it, in the same edit; one Undo brings all back." + who,
                             class_="spv-bp-nodenote"),
                      ui.input_text("place_new_id", "New id (letters, digits, _ or -; one list with the tables and the joins)", value=sel.ident or "", width="100%"),
                      ui.div(ui.input_action_button("place_rename_do", "Rename", class_="spv-bp-btn spv-bp-primary"),
@@ -1195,8 +1197,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 rows.append(ui.div("This place cannot be deleted here.", class_="spv-bp-note"))
             else:
                 rows.append(ui.div(question.text, class_="spv-bp-note", id=ns("place_delete_text"), role="alert"))
-                if question.why_not:
-                    rows.append(ui.div(question.why_not, class_="spv-bp-nodenote"))
                 buttons: List[Any] = []
                 if not question.readers:
                     buttons.append(ui.input_action_button("place_delete_do", "Delete", class_="spv-bp-btn spv-bp-danger"))

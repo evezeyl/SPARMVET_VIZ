@@ -27,8 +27,9 @@ Rename and delete of a named place (PLACE-RENAME-DELETE-BLUEPRINT; D-1463 one na
 that READ a place are found through the recipe graph (the children of its node: a named T3, a place "steps for this plot", a plot), never by a search of the text, and each reader's
 `from:` is a path of the resolved recipe, so a `from:` written in an included file is changed in that file. A rename is ONE `Compound` (the key of the place, every `from:` that reads it):
 one undo brings all back, byte for byte. A delete of a place nothing reads is the removal of its key; a delete of a place that is read is never done silently and never rewired silently:
-`delete_place(..., rewire=False)` refuses with the readers named, `rewire=True` makes the readers read what the deleted place read (its `from:`), and only when the format allows it
-(`delete_plan.rewire_problem` says why not: a named T3 would read a tier 1, D-1470). The table id, the join id and the plot id are other things: not renamed here. A `ui_label` is not
+`delete_place(..., rewire=False)` refuses with the readers named, `rewire=True` (the confirmation of the screen) makes the readers read what the deleted place read (its `from:`), also when
+the format forbids that reading (a named T3 would read a table, D-1470): BLUEPRINT warns and does not refuse (Eve item 297, 2026-12-21: the recipe may fail the check until it is fixed, and
+HOME does not open it meanwhile; `delete_plan.breaks` says what the check will report). The table id, the join id and the plot id are other things: not renamed here. A `ui_label` is not
 touched; the file an included place is written in stays where it is (its name keeps the old id), and a delete leaves the file unread: both are said in the notes of the change.
 
 Pure: no Shiny, no disk (the text of a source file is handed in), no registry.
@@ -548,11 +549,12 @@ class PlaceReader:
 
 @dataclass(frozen=True)
 class DeletePlan:
-    """What deleting a named place touches: `readers` (the places that read it), `rewire_to` (the id they would read instead: what the deleted place read; None when nothing reads it) and
-    `rewire_problem` (None when the readers can be made to read `rewire_to`, else the plain sentence why the format does not allow it)."""
+    """What deleting a named place touches: `readers` (the places that read it), `rewire_to` (the id they would read instead: what the deleted place read; None when nothing reads it),
+    `breaks` (the lines of the recipe check that the recipe would have after the delete and has not now: a named T3 that would read a table, a place the audit made that would read a named
+    T2; the delete is a WARNING, never a refusal, Eve item 297: BLUEPRINT is where a recipe is made, and HOME does not open a recipe that fails the check until it is fixed). A named T3 that does not say what it reads cannot be drawn in the graph, so `_named` refuses it before."""
     readers: Tuple[PlaceReader, ...]
     rewire_to: Optional[str]
-    rewire_problem: Optional[str]
+    breaks: Tuple[str, ...] = ()
 
 
 def _named(raw: Any, place: str, what: str) -> Tuple[RecipeGraph, str, str, str, RecipePath]:
@@ -635,42 +637,52 @@ def rename_place(raw: Any, place: str, new_id: str) -> Compound:
     return Compound(tuple(edits), f"rename named {kind} {old} to {new_id}{who}", notes)
 
 
-def delete_plan(raw: Any, place: str) -> DeletePlan:
-    """What deleting the named T2 or named T3 `place` touches: who reads it, what they would read instead, and whether the format allows that (D-1470: a named T3 reads a named T2 only; a place
-    "steps for this plot" reads a named T3 only)."""
-    graph, kind, ident, tier, entry_path = _named(raw, place, "deleted")
-    readers = tuple(place_readers(raw, place))
-    if not readers:
-        return DeletePlan((), None, None)
-    entry = graph.place_entry(place)
-    if kind == "T2":
-        target = graph.node(place).table
-        wrong = [r for r in readers if r.kind != "P"]
-        problem = (f"{', '.join(r.words for r in wrong)} read{'s' if len(wrong) == 1 else ''} this named T2, and a named T3 must read a named T2: it cannot read a table. "
-                   "Move or delete those first.") if wrong else None
-    else:
-        target = entry.get("from") if isinstance(entry.get("from"), str) else None
-        wrong = [r for r in readers if r.kind == "PS"]
-        problem = (f"{', '.join(r.words for r in wrong)} is a place the audit made, and it must read a named T3: it cannot read a named T2.") if wrong else None
-        if target is None:
-            problem = "This named T3 does not say what it reads, so there is nothing for its readers to read instead."
-    return DeletePlan(readers, target, problem)
-
-
-def delete_place(raw: Any, place: str, *, rewire: bool = False) -> Compound:
-    """Delete the named T2 or named T3 `place`: ONE change (one undo). A place nothing reads is deleted. A place that is read is NOT deleted unless `rewire` is True: the places that read it then
-    read what it read (its `from:`: a named T3 or plot that read a named T2 reads the table, a plot that read a named T3 reads that T3's named T2), and the steps of the deleted place are no longer
-    run for them. EditRefused when it is read and `rewire` is False (the readers are named), or when the format does not allow the readers to read what the place read."""
-    graph, kind, ident, tier, entry_path = _named(raw, place, "deleted")
-    plan = delete_plan(raw, place)
-    if plan.readers and not rewire:
-        raise EditRefused(f"{', '.join(r.words for r in plan.readers)} read{'s' if len(plan.readers) == 1 else ''} the named {kind} {ident}: it is not deleted until you say what they read instead.")
-    if plan.readers and plan.rewire_problem:
-        raise EditRefused(plan.rewire_problem)
-    edits: List[Any] = [SetValue(reader.from_path, plan.rewire_to) for reader in plan.readers]
+def _delete_edits(raw: Any, ident: str, entry_path: RecipePath, readers: Sequence[PlaceReader], rewire_to: Optional[str]) -> List[Any]:
+    """The edits of a delete: every reader reads `rewire_to`, and the key of the place (the whole tier key when the tier holds this place only) goes."""
+    edits: List[Any] = [SetValue(reader.from_path, rewire_to) for reader in readers]
     held = _at(raw, entry_path[:-1])
     only_one = isinstance(held, dict) and set(held) == {ident}        # the tier holds this place only: the whole tier key goes, not `tier2: {}`
     edits.append(RemoveKey(entry_path[:-1] if only_one else entry_path))
+    return edits
+
+
+def _new_problem_lines(raw: Any, edits: Sequence[Any]) -> Tuple[str, ...]:
+    """The lines of the recipe check (profile `build`) that the edited recipe has more than the recipe as it is, as the checker words them: the judge is the checker, never a rule of this module."""
+    if not isinstance(raw, dict):
+        return ()
+    before = Counter((p.code, p.path) for p in check_recipe(raw, "build").problems)
+    lines: List[str] = []
+    for problem in check_recipe(apply_in_memory(raw, edits), "build").problems:
+        key = (problem.code, problem.path)
+        if before[key] > 0:
+            before[key] -= 1
+            continue
+        lines.append(f"{with_fix(problem.message, problem.fix)} (check {problem.code})")
+    return tuple(lines)
+
+
+def delete_plan(raw: Any, place: str) -> DeletePlan:
+    """What deleting the named T2 or named T3 `place` touches: who reads it, what they would read instead, and which problems of the recipe check the delete would make (`breaks`). The format
+    forbids some readings (D-1470: a named T3 reads a named T2 only; a place "steps for this plot" reads a named T3 only); BLUEPRINT does not refuse them (Eve item 297, 2026-12-21): it warns."""
+    graph, kind, ident, tier, entry_path = _named(raw, place, "deleted")
+    readers = tuple(place_readers(raw, place))
+    if not readers:
+        return DeletePlan((), None)
+    entry = graph.place_entry(place)
+    target = graph.node(place).table if kind == "T2" else entry["from"]       # a named T3 always has a `from:` here: the graph is not drawn without it
+    return DeletePlan(readers, target, _new_problem_lines(raw, _delete_edits(raw, ident, entry_path, readers, target)))
+
+
+def delete_place(raw: Any, place: str, *, rewire: bool = False) -> Compound:
+    """Delete the named T2 or named T3 `place`: ONE change (one undo). A place nothing reads is deleted. A place that is read is NOT deleted unless `rewire` is True (the confirmation of the
+    screen): the places that read it then read what it read (its `from:`: a named T3 or plot that read a named T2 reads the table, a plot that read a named T3 reads that T3's named T2), and the
+    steps of the deleted place are no longer run for them. The recipe may fail the check after it (`delete_plan(...).breaks` says how); that is not a refusal here (Eve item 297, 2026-12-21).
+    EditRefused when it is read and `rewire` is False (the readers are named)."""
+    graph, kind, ident, tier, entry_path = _named(raw, place, "deleted")
+    plan = delete_plan(raw, place)
+    if plan.readers and not rewire:
+        raise EditRefused(f"{', '.join(r.words for r in plan.readers)} read{'s' if len(plan.readers) == 1 else ''} the named {kind} {ident}: it is not deleted until you confirm what they read instead.")
+    edits = _delete_edits(raw, ident, entry_path, plan.readers, plan.rewire_to)
     after = (f"; {len(plan.readers)} place{'s' if len(plan.readers) != 1 else ''} now read {plan.rewire_to}: " + ", ".join(r.words for r in plan.readers)) if plan.readers else ""
     return Compound(tuple(edits), f"delete named {kind} {ident}{after}",
                     ("If the place was written in a file of its own, that file stays in the folder but is no longer read.",))

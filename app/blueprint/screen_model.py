@@ -14,7 +14,7 @@ Rules kept here, none of them new:
 - a data file the user uploads is copied into the session (`recipe/data/`, by SHA-256) and listed in the example-data file; it is not part of undo (told in the words below).
 
 # @deps
-# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, class:DeleteQuestion, method:ScreenModel.rename_place, method:ScreenModel.delete_place, method:ScreenModel.delete_question, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
+# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, class:DeleteQuestion, method:ScreenModel.rename_place, method:ScreenModel.delete_place, method:ScreenModel.delete_question, method:ScreenModel.rename_readers, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
 # consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
 # consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py, app/tests/test_blueprint_one_table_branch.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
@@ -130,12 +130,13 @@ class Shared:
 @dataclass(frozen=True)
 class DeleteQuestion:
     """What the screen asks before a named place is deleted. `readers`: the places that read it (plain words, one each). `text`: the question in plain words. `can_rewire`: whether the answer "delete it and
-    let them read what it read" is offered (`rewire_label` is that answer's button); when it is not, `why_not` says why in one sentence. With no reader the only answer is the plain delete."""
+    let them read what it read" is offered (`rewire_label` is that answer's button); it is offered whenever something reads the place. `breaks`: what the recipe check would report after the delete
+    (a warning, never a refusal: Eve item 297, 2026-12-21). With no reader the only answer is the plain delete."""
     readers: Tuple[str, ...]
     text: str
     can_rewire: bool
     rewire_label: str = ""
-    why_not: str = ""
+    breaks: Tuple[str, ...] = ()
 
 
 Result = Union[Done, Refused, Shared]
@@ -1021,6 +1022,15 @@ class ScreenModel:
             return Refused(error.reason)
         return self._apply(edit, edit.what, change_shared)
 
+    def rename_readers(self, sel: Selection) -> Tuple[str, ...]:
+        """The places that read the named place and are changed with it by a rename, in plain words (empty: nothing reads it, or the recipe cannot be drawn)."""
+        if not self.is_named_place(sel):
+            return ()
+        try:
+            return tuple(r.words for r in recipe_branch.place_readers(self.raw(), self.graph_place(sel)))
+        except EditRefused:
+            return ()
+
     def key_after_rename(self, sel: Selection, new_id: str) -> str:
         """The tree key of the renamed place (the selection follows the place)."""
         return f"tier:{sel.holder}:{str(new_id).strip()}:{sel.tier}"
@@ -1042,13 +1052,13 @@ class ScreenModel:
             return DeleteQuestion((), f"Delete the named {kind} {sel.ident}? Nothing reads it. Its {lost} will be removed from the recipe. You can undo it.", False)
         words = tuple(r.words for r in plan.readers)
         who = "; ".join(words)
-        if plan.rewire_problem:
-            return DeleteQuestion(words, f"The named {kind} {sel.ident} is read by: {who}. It is not deleted while they read it.", False, "", plan.rewire_problem)
-        return DeleteQuestion(words, f"The named {kind} {sel.ident} is read by: {who}. If you delete it, they read {plan.rewire_to} instead, so they lose its {lost}: what they show or draw changes. Nothing is changed until you choose. You can undo it.",
-                              True, f"Delete it and let them read {plan.rewire_to}")
+        text = f"Delete the named {kind} {sel.ident}? Read by {who}. They would read {plan.rewire_to} and lose {lost}. Undo is possible."
+        if plan.breaks:
+            text += (" Warning: the recipe would then fail its check (" + " ".join(plan.breaks) + "), and HOME does not open a recipe that fails its check until you fix it.")
+        return DeleteQuestion(words, text, True, f"Delete it, let them read {plan.rewire_to}", breaks=plan.breaks)
 
     def delete_place(self, sel: Selection, *, rewire: bool = False, change_shared: bool = False) -> Result:
-        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the answer of the question); never silently."""
+        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the confirmation of the question); never silently."""
         if not self.is_named_place(sel):
             return Refused("Only a named T2 or a named T3 can be deleted here: choose one.")
         try:
