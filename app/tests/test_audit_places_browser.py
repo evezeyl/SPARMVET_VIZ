@@ -229,7 +229,7 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
         expect(page.locator("#plot_badge_qa_amr_genes_per_sample")).to_contain_text("its table changed", timeout=20_000)
         # the figure of the virulence genes per sequence type is built from MLST and VirulenceFinder, not from ResFinder: the removed ResFinder lines do not reach it
         show_plot(page, "virulence_by_sequence_type")
-        expect(page.locator("#plot_badge_virulence_by_sequence_type")).to_contain_text("its table is the same as the original", timeout=20_000)
+        expect(page.locator("#plot_badge_virulence_by_sequence_type")).to_contain_text("no audited step for this plot yet", timeout=20_000)
         # virulence_bar is built through the same join but counts virulence genes per sample (one row per sample): the removed ResFinder lines do not change its table
         show_plot(page, "virulence_bar")
         expect(page.locator("#plot_badge_virulence_bar")).to_contain_text("its table is the same as the original", timeout=20_000)
