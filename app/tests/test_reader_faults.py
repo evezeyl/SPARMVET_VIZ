@@ -319,7 +319,7 @@ def test_the_trial_effects_that_open_the_graph_keep_the_session_and_tell_a_fault
         w.notes.clear()
         with reactive.isolate():
             effects["_show"]()
-            follow.set((node, "r"))
+            follow.set((node, "r", "a step"))
             effects["_follow_made_place"]()
         assert len(reports) == told, reports
         assert any("cannot be opened now" in n for n in w.notes) == (told == 0)

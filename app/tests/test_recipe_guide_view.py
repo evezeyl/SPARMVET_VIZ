@@ -29,7 +29,10 @@ from utils.recipe_guide import FIRST_SENTENCE, guide_name
 from utils.recipe_graph import RecipeGraphError
 from utils.table_keys import clear_data_analysis_recipe_cache
 
-HOSTILE = """Written for recipe version: 1.8 <script>window.ran = 1</script>
+# the version the demo recipe holds now: a guide of "its own" version is read from the recipe, so a change of the version does not break this test
+DEMO_VERSION = re.search(r"^  version: '([^']+)'", (ROOT / "testing" / "recipes" / f"{DEMO}.yaml").read_text(encoding="utf-8"), re.MULTILINE).group(1)
+
+HOSTILE = f"""Written for recipe version: {DEMO_VERSION} <script>window.ran = 1</script>
 
 <script>window.ran = 1</script>
 <img src=x onerror="window.ran = 1">
@@ -80,7 +83,7 @@ def test_a_guide_for_this_version_has_no_notice_and_stands_before_the_steps(worl
 
 def test_another_version_and_a_missing_one_are_told(world):
     other = _page(world, f"Written for recipe version: 1.2\n\n{FIRST_SENTENCE}\n")
-    assert "version 1.2 of the recipe; the recipe is version 1.8" in other.notices[0]
+    assert f"version 1.2 of the recipe; the recipe is version {DEMO_VERSION}" in other.notices[0]
     none = _page(world, f"{FIRST_SENTENCE}\n")
     assert "does not name the version" in none.notices[0]
     assert any("wrote nothing under" in line for line in none.notices) and gv.status_line(none) == "There are 2 notes about this guide."
@@ -96,7 +99,7 @@ def test_nothing_in_a_hostile_guide_runs_or_loads(world):
 
 
 def test_the_page_is_there_before_the_example_data_is_taken_and_opens_nothing(world):
-    world.guide.write_text(f"Written for recipe version: 1.8\n\n{FIRST_SENTENCE}\n", encoding="utf-8")
+    world.guide.write_text(f"Written for recipe version: {DEMO_VERSION}\n\n{FIRST_SENTENCE}\n", encoding="utf-8")
     view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir(), example_base=ROOT)
     assert view.example_offer(DEMO)
     page = gv.page_view(view, DEMO)

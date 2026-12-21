@@ -1,4 +1,4 @@
-Written for recipe version: 1.8
+Written for recipe version: 1.9
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -80,7 +80,7 @@ The heatmap of resistance genes takes another way: ResFinder (T1), then **Resist
 | keep some countries, sources or years in both multi-resistance figures | ResFinder with metadata (T1), or the one-row-per-sample table (T2) | the number of samples goes down with it, and the intervals get wider |
 | the same for the plasmid figure | PlasmidFinder with metadata (T1) | after this place there is no source and no year any more |
 | the same for Virulence Bar | ST22 Anchor (T1) | |
-| the same for Virulence Genes by Sequence Type | Samples, their sequence type and virulence genes (T1) | a sample you remove there is removed from its sequence type, so n and the shares change |
+| the same for Virulence genes by sequence type | Samples, their sequence type and virulence genes (T1) | a sample you remove there is removed from its sequence type, so n and the shares change |
 | the same for the sequence type and year figures | MLST with metadata (T1) | the years before 2023 are removed later in any case |
 | use a stricter identity or overlap | ResFinder (T1) or PlasmidFinder (T1) | you can be stricter, but not milder: the weaker hits are gone. A sample whose hits you remove **disappears**; it does not become `no hit`. The samples with `no hit` have an empty identity: keep the empty values, or they disappear too |
 | keep or remove samples by the quality of the reads or of the assembly | QC Reads Anchor (T1) for the read figure, Quast with metadata (T1) for the two assembly figures | no sample is removed for quality anywhere in this recipe: this is your choice, and the figures show the samples that are left |
@@ -102,6 +102,6 @@ Two figures cannot be filtered by country, source or year, because their tables 
 | Plasmid Prevalence by Country | the number of samples with each plasmid type, one panel per country | a total: a sample can have several types, so the bars do not add up to the number of samples |
 | AMR Heatmap | which resistance gene is found in which sample: one tile for each sample and gene, coloured by the predicted phenotype (the drug) of the hit; a sample with no hit has a tile under `no hit`, with no drug | the weak hits that were removed |
 | Virulence Bar | the number of different genes of the list of 11 in each sample | the other virulence genes, and the samples with none of the 11 |
-| Virulence Genes by Sequence Type | for each sequence type (rows) and each of the 11 virulence genes (columns), the share of the samples of that type that carry the gene (colour), and how many samples (number in the tile). The row name holds n, the number of samples of the type. It answers: does a sequence type always, or very often, carry the same virulence genes? | a gene found in no sample of a type has **no tile**. Many types have only 1 or 2 samples: 100% of 1 sample says little, read the n. The resistance status of the samples is not in this figure. Samples without a known type are in the row `Non Determined` |
+| Virulence genes by sequence type | for each sequence type (rows) and each of the 11 virulence genes (columns), the share of the samples of that type that carry the gene (colour), and how many samples (number in the tile). The row name holds n, the number of samples of the type. It answers: does a sequence type always, or very often, carry the same virulence genes? | a gene found in no sample of a type has **no tile**. Many types have only 1 or 2 samples: 100% of 1 sample says little, read the n. The resistance status of the samples is not in this figure. Samples without a known type are in the row `Non Determined` |
 | MLST Bar, Year Distribution | the number of samples of each sequence type, and of each year, by country | the samples outside 2023 to 2025 |
 | Phenotype Genome Length Fragmentation | the resistance count of each sample against the length and the fragmentation of its genome, with a straight line | a cause. A sample with only `unknown` values has the count 0, like a susceptible one |
