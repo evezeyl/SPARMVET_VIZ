@@ -73,12 +73,14 @@ def test_rename_from_the_menu_changes_the_place_and_its_plot_in_one_edit_and_und
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("rename named T3")
     expect(page.locator("#bp-message_text")).to_contain_text("plot multi_resistance_by_country")
-    assert _node(page, "t3", "one_per_country").count() == 1 and _node(page, "t3", T3).count() == 0
+    expect(_node(page, "t3", "one_per_country")).to_have_count(1, timeout=15000)
+    expect(_node(page, "t3", T3)).to_have_count(0, timeout=15000)
     expect(page.locator(".spv-bp-chosen")).to_have_attribute("onclick", __import__("re").compile("named_t3:one_per_country:"))   # the selection follows the place
     page.click("#bp-undo")
     _wait(page)
-    assert _node(page, "t3", T3).count() == 1 and _node(page, "t3", "one_per_country").count() == 0
-    assert page.locator("button.spv-bp-node", has_text="one_per_country").count() == 0
+    expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)
+    expect(_node(page, "t3", "one_per_country")).to_have_count(0, timeout=15000)
+    expect(page.locator("button.spv-bp-node", has_text="one_per_country")).to_have_count(0, timeout=15000)
 
 
 def test_a_name_that_is_used_is_refused_and_nothing_changes(page: Page):
@@ -89,7 +91,7 @@ def test_a_name_that_is_used_is_refused_and_nothing_changes(page: Page):
     page.click("#bp-place_rename_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("already used")
-    assert _node(page, "t3", T3).count() == 1
+    expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)
     page.click("#bp-place_op_cancel")
     _wait(page)
 
@@ -102,20 +104,20 @@ def test_delete_of_a_place_that_is_read_names_the_readers_and_changes_nothing_un
     expect(text).to_contain_text("plot multi_resistance_by_country")
     expect(text).to_contain_text("they read one_row_per_sample instead")
     expect(text).to_contain_text("lose")
-    assert _node(page, "t3", T3).count() == 1                                               # nothing changed yet
+    expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)                                               # nothing changed yet
     page.click("#bp-place_op_cancel")
     _wait(page)
-    assert _node(page, "t3", T3).count() == 1
+    expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)
     page.locator(".spv-bp-mapmenu button[data-menu='delete']").click()
     _wait(page)
     page.click("#bp-place_delete_rewire")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("delete named T3")
-    assert _node(page, "t3", T3).count() == 0
+    expect(_node(page, "t3", T3)).to_have_count(0, timeout=15000)
     expect(page.locator(".spv-bp-chosen")).to_have_attribute("onclick", __import__("re").compile(f"named_t2:{T2}:"))   # the selection goes to what it read
     page.click("#bp-undo")
     _wait(page)
-    assert _node(page, "t3", T3).count() == 1
+    expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)
 
 
 def test_a_named_t2_that_a_named_t3_reads_cannot_be_deleted_and_the_line_says_why(page: Page):
@@ -125,7 +127,8 @@ def test_a_named_t2_that_a_named_t3_reads_cannot_be_deleted_and_the_line_says_wh
     text = page.locator("#bp-place_delete_text")
     expect(text).to_contain_text("named T3")
     expect(page.locator(".spv-bp-form").first).to_contain_text("a named T3 must read a named T2")
-    assert page.locator("#bp-place_delete_rewire").count() == 0 and page.locator("#bp-place_delete_do").count() == 0
+    expect(page.locator("#bp-place_delete_rewire")).to_have_count(0, timeout=15000)
+    expect(page.locator("#bp-place_delete_do")).to_have_count(0, timeout=15000)
     page.click("#bp-place_op_cancel")
     _wait(page)
-    assert _node(page, "t2", T2).count() == 1
+    expect(_node(page, "t2", T2)).to_have_count(1, timeout=15000)
