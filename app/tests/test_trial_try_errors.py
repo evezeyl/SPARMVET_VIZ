@@ -19,8 +19,7 @@ class _Boom(_Trial):
 def _press(w, kind):
     if kind == "drop":
         w.live.set("preview_col_selector", ["length"])
-    w.live.set("step_kind", kind)
-    w.live.set("step_try", 1)
+    w.live.set("step_try_drop" if kind == "drop" else "step_try", 1)
     _flush()
 
 
@@ -79,8 +78,7 @@ def test_a_drop_with_a_place_the_rule_of_places_refuses_tells_that_sentence_and_
 def test_a_drop_with_no_column_deselected_says_what_to_do_and_tries_nothing(monkeypatch):
     w = _go(monkeypatch, "drop")
     w.live.set("preview_col_selector", [c for c, _ in COLUMNS])      # nothing deselected
-    w.live.set("step_kind", "drop")
-    w.live.set("step_try", 1)
+    w.live.set("step_try_drop", 1)
     _flush()
     assert len(w.notes) == 1 and w.notes[0].startswith("No column is deselected.") and w.notes[0].endswith("Nothing was tried.")
     assert w.trial.tried == []

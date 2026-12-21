@@ -1,13 +1,15 @@
 """The step bar of HOME in Audit mode: the words and the rules of what the bar offers, with no Shiny import (ADR-045, Two-Category Law).
 
-The step bar is the ONE entry that creates an audit step (ledger D-0663, D-0672): it sits with the data preview, names the item it acts on, holds the step being built (a condition or a column
-drop, one at a time) and the button "Try"; the answer of Try (the places, the marks "User verified", the reason, "Confirm and add", "Discard") is its fold-out. The screen is
-`app/handlers/step_bar_handlers.py`; the effects of Try and Add are `app/handlers/trial_handlers.py`.
+The step bar is the centre part of the ONE entry that creates an audit step (ledger D-0663, D-0672, D-1490, D-1491): it sits with the data preview, names the item it acts on, says the step being
+built in ONE quiet information line (a condition or a column drop, with the place and the reach) and holds the answer of Try (the places, the marks "User verified", "Discard") as its fold-out.
+The button Try of a condition is in the Filters panel on the left, to the right of "+ Add" (D-1490); a column drop has its own Try beside the table, in the bar; the reason and "Confirm and add"
+are in the right panel (D-1491). A button decides the kind of step it tries (one at a time, D-0672). The screen is `app/handlers/step_bar_handlers.py`; the effects of Try and Add are
+`app/handlers/trial_handlers.py`.
 
 All words here are PROVISIONAL (the owner reads them).
 
 # @deps
-# provides: function:try_state, function:drop_words, function:kind_of_input, function:fold_summary, const:KIND_CHOICES, const:TRY_BUTTON, const:STEP_BAR_LABEL
+# provides: function:try_state, function:drop_words, function:fold_summary, const:TRY_BUTTON, const:STEP_BAR_LABEL
 # consumes: app/modules/audit_try.py (KIND_FILTER, KIND_DROP, drops_from_selection)
 # consumed_by: app/handlers/step_bar_handlers.py, app/handlers/trial_handlers.py, app/tests/test_step_bar.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0663, D-0672)
@@ -23,12 +25,8 @@ from utils.recipe_tiers import PLACE_KINDS
 from app.modules.audit_try import KIND_DROP, KIND_FILTER, drops_from_selection
 
 STEP_BAR_LABEL = "Create an audit step"                      # the accessible name of the region
-KIND_CONDITION_LABEL = "Condition on rows"
-KIND_DROP_LABEL = "Drop columns"
-KIND_CHOICES = {KIND_FILTER: KIND_CONDITION_LABEL, KIND_DROP: KIND_DROP_LABEL}   # the plain switch: one kind at a time (D-0672)
-KIND_LABEL = "Step to create"
 TRY_BUTTON = TRY_LABEL
-NEEDS_CONDITION = f"Add a condition row first (in the Filters panel on the left: column, operator, value, then {FILTER_ADD_LABEL}), then press {TRY_LABEL}."
+NEEDS_CONDITION = f"Add a condition row first (column, operator, value, then {FILTER_ADD_LABEL}), then press {TRY_LABEL}."
 CONDITION_HINT = f"No condition yet. Build it in the Filters panel on the left (column, operator, value, then {FILTER_ADD_LABEL})."
 CONDITION_EDIT_HINT = "To change it, remove a row or reset in the Filters panel on the left."
 NEEDS_PLACE_FOR_DROP = "Show a place (the tier 1 of a table, a named T2 or a named T3) in Path of the data first: columns are dropped at the item shown."   # PROVISIONAL (D-0878: a drop is offered at T1, T2 and T3; a plot is never a place, D-1456)
@@ -37,14 +35,9 @@ NEEDS_DESELECTED = f"Deselect the columns to drop in the column chooser below th
 
 
 def fold_summary(kind: str) -> str:
-    """The first line of the fold-out: which kind of step the open trial is (the switch may have been moved since; the trial stays what it was tried as). PROVISIONAL words."""
+    """The first line of the fold-out: which kind of step the open trial is (the trial stays what it was tried as). PROVISIONAL words."""
     what = "a column drop" if kind == KIND_DROP else "a condition"
     return f"Result of Try: {what} (not applied): fold or open"
-
-
-def kind_of_input(value: Any) -> str:
-    """The kind of step the switch names (`KIND_FILTER` or `KIND_DROP`); anything else (no switch on the page, a stale value) is the condition, the default."""
-    return KIND_DROP if value == KIND_DROP else KIND_FILTER
 
 
 def drop_words(columns: Sequence[str]) -> str:

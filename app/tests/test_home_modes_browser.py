@@ -146,11 +146,9 @@ def test_audit_mode_has_compare_and_builds_a_condition_to_try_on_any_table_shown
         show_place(page, a_table)
         expect(page.locator("#filter_send_to_audit")).to_have_count(0, timeout=10_000)
         expect(page.locator("#filter_controls_ui")).to_contain_text("press Try")
-        from app.tests.browser_view import choose_kind
-        choose_kind(page, "drop")
-        expect(page.locator("#step_try")).to_be_disabled()                      # a drop is offered at a table too (D-0878): with nothing deselected Try is off and says so
+        expect(page.locator("#step_try_drop")).to_be_disabled()                      # a drop is offered at a table too (D-0878): with nothing deselected Try is off and says so
         from app.modules.step_bar import NEEDS_DESELECTED
-        expect(page.locator(".spv-stepbar-why")).to_contain_text(NEEDS_DESELECTED)
+        expect(page.locator("#step_bar_drop_actions_ui .spv-stepbar-why")).to_contain_text(NEEDS_DESELECTED)
     finally:
         set_mode(page, "exploration")
         set_view(page, "T3")

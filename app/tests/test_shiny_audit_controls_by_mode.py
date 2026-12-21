@@ -55,14 +55,14 @@ def test_the_controls_of_a_step_are_in_audit_mode_only(page: Page, shiny_app: Sh
     for gone in ("#btn_apply", ".audit-pending-badge", "#filter_send_to_audit", "#propagation_confirm", "#step_try", ".spv-trial-panel", ".spv-stepbar-inner"):
         expect(page.locator(gone)).to_have_count(0)
 
-    # Audit: the one button Try is in the step bar, off while nothing is staged (and it says why); the old controls are not there either
+    # Audit: the button Try of a condition is in the Filters panel (D-1490), off while nothing is staged (and it says why); the old controls are not there either
     set_mode(page, "audit")
     set_view(page, "T3")
     show_the_plots_table(page)               # a figure is shown: the table the plot reads is the place a step is written at (D-1456)
     for gone in ("#btn_apply", ".audit-pending-badge", "#filter_send_to_audit"):
         expect(page.locator(gone)).to_have_count(0)
     expect(page.locator("#step_try")).to_be_disabled()                          # nothing staged yet
-    expect(page.locator(".spv-stepbar-why")).to_contain_text("Add a condition row first")
+    expect(page.locator("#step_try_why_ui .spv-stepbar-why")).to_contain_text("Add a condition row first")
     stage_condition(page, "year", "gt", 2000)
     expect(page.locator("#step_try")).to_be_enabled(timeout=10_000)
     try_staged(page)

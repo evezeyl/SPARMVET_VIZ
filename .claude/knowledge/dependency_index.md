@@ -340,7 +340,7 @@
 
 ## `app/handlers/step_bar_handlers.py`
 - **Role:** `ref`
-- **provides:** `function:define_step_bar_server`, `output:step_bar_ui`, `output:step_bar_condition_ui`, `output:step_bar_drop_ui`, `output:step_bar_actions_ui`, `output:step_reach_ui`, `output:step_reach_line_ui`, `input:step_kind`, `input:step_reach`, `button:step_try`
+- **provides:** `function:define_step_bar_server`, `output:step_bar_ui`, `output:step_bar_condition_ui`, `output:step_bar_drop_ui`, `output:step_bar_drop_actions_ui`, `output:step_try_ui`, `output:step_try_why_ui`, `output:step_reach_ui`, `output:step_reach_line_ui`, `input:step_reach`, `button:step_try`, `button:step_try_drop`
 - **consumes:** `app/modules/step_reach.py (the choice and the sentence)`, `app/modules/step_bar.py`, `app/modules/audit_try.py (COUNTING`, `drops_from_selection)`, `app/handlers/trial_handlers.py (trial_panel_ui`, `mounted by id)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0663`, `D-0672)`
@@ -361,7 +361,7 @@
 
 ## `app/handlers/trial_handlers.py`
 - **Role:** `ref`
-- **provides:** `function:define_trial_server`, `output:trial_panel_ui`, `output:trial_entry_ui`, `output:trial_places_ui`, `effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop)`, `effect:_discard`, `effect:_add`, `effect:_track_reason`, `effect:_watch_the_world`
+- **provides:** `function:define_trial_server`, `output:trial_panel_ui`, `output:trial_entry_ui`, `output:trial_places_ui`, `effect:_try_step (the button Try of a condition`, `in the Filters panel)`, `effect:_try_step_drop (the column drop's own Try`, `beside the table)`, `effect:_discard`, `effect:_add`, `effect:_track_reason`, `effect:_watch_the_world`
 - **consumes:** `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/t3_audit_engine.py (rows_built_elsewhere)`, `app/modules/audit_try.py`, `app/modules/audit_add.py`, `app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial``, `TrialRefused)`, `libs/utils/src/utils/timestamps.py (now_iso)`, `app/modules/audit_places.py (nodes_signature)`, `app/modules/metadata_update.py (stamp: S7`, `the metadata a step was measured on)`, `app/shared/notices.py`, `libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning)`, `app/shared/catalogues.py (action_schemas: the label of a step in a refusal)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0650`, `D-0656`, `D-0662`, `D-0671`, `D-0778`, `D-0780`, `D-0782)`
@@ -894,7 +894,7 @@
 
 ## `app/modules/step_bar.py`
 - **Role:** `ref`
-- **provides:** `function:try_state`, `function:drop_words`, `function:kind_of_input`, `function:fold_summary`, `const:KIND_CHOICES`, `const:TRY_BUTTON`, `const:STEP_BAR_LABEL`
+- **provides:** `function:try_state`, `function:drop_words`, `function:fold_summary`, `const:TRY_BUTTON`, `const:STEP_BAR_LABEL`
 - **consumes:** `app/modules/audit_try.py (KIND_FILTER`, `KIND_DROP`, `drops_from_selection)`
 - **consumed_by:** `app/handlers/step_bar_handlers.py`, `app/handlers/trial_handlers.py`, `app/tests/test_step_bar.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0663`, `D-0672)`
@@ -1060,7 +1060,7 @@
 ## `app/src/ui.py`
 - **Role:** `ref`
 - **provides:** `app_ui (Shiny UI definition`, `page_fillable layout)`
-- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
+- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
 
@@ -1802,7 +1802,7 @@
 
 ## `app/tests/test_step_bar_browser.py`
 - **Role:** `info`
-- **consumes:** `app/handlers/step_bar_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/modules/step_bar.py`, `app/src/www/step_bar.js`, `config/ui/theme.css (section 33)`
+- **consumes:** `app/handlers/step_bar_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/modules/step_bar.py`, `config/ui/theme.css (section 33)`
 
 ## `app/tests/test_step_reach_browser.py`
 - **Role:** `info`
