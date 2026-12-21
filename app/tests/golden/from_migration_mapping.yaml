@@ -146,8 +146,8 @@ recipes:
         from: n50_with_zscore
       virulence_bar:
         from: virulence_genes_per_sample
-      virulence_by_sequence_type:
-        from: gene_share_by_st
+      virulence_variants:
+        from: hits_by_virulence_count
       year_distribution:
         from: samples_with_era
   testing/recipes::cgmlst_hamming:
