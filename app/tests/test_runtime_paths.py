@@ -23,6 +23,7 @@ from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
 from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.session_manager import INTAKE_TOKEN_HEX
 from utils import path_length
+from utils.recipe_guide import guide_name
 from utils.recipe_loader import load_recipe
 from utils.recipe_tiers import collection_body, plot_entries, schema_bodies, tier2_steps, tier3_steps
 
@@ -105,6 +106,7 @@ def _fixed_paths(template_ids: list[str]) -> list[tuple[str, str]]:
     for template in template_ids:
         found.append((f"the copy of the session export of {template}", _after_user(exports / f"20261208_121112_{template}_session_99.zip")))
         found.append((f"the copy of {template} in a session", _after_user(sessions / recipe_copy.copy_file_name(template))))
+        found.append((f"the guide of {template} in a session", _after_user(sessions / guide_name(template))))
         found.append((f"the copy of {template} in a view's intake", _after_user(app_folder(USER, "session_intake") / INTAKE_NAME / ("0" * 24) / recipe_copy.copy_file_name(template))))
     return found
 

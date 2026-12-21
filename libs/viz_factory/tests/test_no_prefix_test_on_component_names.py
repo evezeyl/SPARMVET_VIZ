@@ -64,7 +64,7 @@ def _production_files():
     for top in PRODUCTION:
         for path in sorted((ROOT / top).rglob("*.py")):
             relative = path.relative_to(ROOT).as_posix()
-            if "/tests/" in relative or "/.venv/" in relative or relative.startswith(("libs/viz_factory/tests", "app/tests")):
+            if "/tests/" in relative or "/.venv/" in relative or "build" in path.relative_to(ROOT).parts or relative.startswith(("libs/viz_factory/tests", "app/tests")):
                 continue
             if path.name.startswith("test_"):
                 continue

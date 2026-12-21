@@ -62,7 +62,7 @@ def test_every_text_read_and_write_names_its_encoding():
     for folder in ("app", "libs", "assets/scripts", "scripts"):
         for path in (ROOT / folder).rglob("*.py"):
             rel = path.relative_to(ROOT).as_posix()
-            if "/tests/" in rel or "/.venv" in rel or "node_modules" in rel:
+            if "/tests/" in rel or "/.venv" in rel or "node_modules" in rel or "build" in path.relative_to(ROOT).parts:      # build/: the copy a package build leaves (git-ignored)
                 continue
             for line, call in missing_encoding(path.read_text(encoding="utf-8")):
                 if (rel, call) not in ALLOWED:

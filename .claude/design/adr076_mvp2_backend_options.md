@@ -1,6 +1,9 @@
 # ADR-076 MVP-2 Options — API Backend, Sandboxing, and Instructions Content
 
 **Status:** OPTIONS FOR REVIEW (2026-11-09) — nothing in this document is implemented yet.
+
+
+> **Status note (2026-12-20): a record of the old helper, not today's.** The old chat panel and its files named below (`blueprint_handlers.py`, `agent_adapter.py`, `agent_tools.py`, `agent_tool_parser.py`, `blueprint_default.md`) were removed with the old BLUEPRINT screen at S21 (commit cc7132093; BP-S16a replaced the instructions file, commit 73a8968f0). The helper today is the last tab of the BLUEPRINT centre panel: `app/blueprint/helper_tab.py`, `helper_adapters.py`, `helper_request.py`, `helper_proposal.py`; its instructions are `config/ui/agents/recipe_agent.md` and `recipe_agent.generated.md`; design: `.claude/design/spaces/BLUEPRINT.md` section 7 and `.claude/design/app_features_scoping_guide.md` section 7. Read this page only for the history of the choices.
 **Authority:** Narrows ADR-076 and `adr076_mvp.md` to the three concrete decisions Eve raised
 when she got Claude API credits. Read `adr076_mvp.md` first — this picks up exactly where it
 leaves off (MVP-2).

@@ -30,25 +30,13 @@ The 1:1:1 pairs are described in `docs/reference/decorator_testing.qmd`.
 
 ---
 
-## Viz Factory Integrity Suite
+## Viz Factory tests
 
-**Script:** `libs/viz_factory/tests/viz_factory_integrity_suite.py`
-
-Validates every component registered in `PLOT_COMPONENTS` against a test YAML in `libs/viz_factory/tests/test_data/`.
-
-### Running the Suite
+The old integrity suite (`viz_factory_integrity_suite.py`) and the hand-written test recipes were removed (ADR-106 V10). The example of every registered component is its test:
 
 ```bash
-# Full suite — all components, report saved to tmp/viz_factory/
-./.venv/bin/python libs/viz_factory/tests/viz_factory_integrity_suite.py
+PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_every_yaml_example_renders.py -q
 ```
-
-**Output:** `tmp/viz_factory/viz_factory_integrity_report.txt`
-
-**Current status:** all registered components PASSED (geoms, scales, themes, facets, coords, positions,
-guides, stats, elements) — see `libs/viz_factory/src/viz_factory/` for the current count
-(`grep -c '^@register_plot_component(' libs/viz_factory/src/viz_factory/**/*.py`), since it grows as
-the registry expands (ADR-036).
 
 ---
 
@@ -130,18 +118,6 @@ Runs the full Layer 2 assembly: ingests all datasets, applies Tier 1 wrangling, 
 
 ---
 
-### `debug_runner.py` — Test a single viz component
-
-Tests one VizFactory component from a step list data analysis recipe. Prints a data glimpse and saves the rendered plot.
-
-```bash
-./.venv/bin/python libs/viz_factory/tests/debug_runner.py \
-    --data-analysis-recipe libs/viz_factory/tests/test_data/geom_bar_test.yaml \
-    --output tmp/viz_test/geom_bar.png
-```
-
----
-
 ### `debug_viz_factory_tier3.py` — Test Tier 3 predicate pushdown
 
 Verifies that VizFactory correctly applies filter predicates before rendering.
@@ -156,35 +132,13 @@ Verifies that VizFactory correctly applies filter predicates before rendering.
 
 ---
 
-### `debug_distiller.py` — Test the VizFactory distiller
+### `debug_distiller.py` - Test the plotnine colour distiller
 
-Tests the distiller (data-to-plot-spec conversion) stage in isolation.
+Draws one plot with plotnine's colour distiller scale (a plotnine check, no recipe).
 
 ```bash
 ./.venv/bin/python libs/viz_factory/tests/debug_distiller.py \
     --out tmp/distiller_test.png
-```
-
----
-
-### `debug_audit.py` — VizFactory component audit
-
-Audits the viz_factory component registry for coverage gaps relative to the task list.
-
-```bash
-./.venv/bin/python libs/viz_factory/tests/debug_audit.py
-# With report
-./.venv/bin/python libs/viz_factory/tests/debug_audit.py --report
-```
-
----
-
-### `debug_bulk_sync.py` — Gallery bulk sync
-
-Runs a bulk synchronization pass over `assets/gallery_data/` example data analysis recipes to ensure gallery components are in sync with the registry.
-
-```bash
-./.venv/bin/python libs/viz_factory/tests/debug_bulk_sync.py
 ```
 
 ---

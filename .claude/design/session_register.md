@@ -61,6 +61,7 @@ The `cache` location key and the `raw_data` key are removed (D-0731, D-1102). A 
 | `session.json` | the register (section 3) | D-0716 |
 | `audits/<audit id>/audit_<time>.json` | the saves of the audit steps | D-0302, D-0680, D-0823 |
 | `<template id>.yaml` | the session's copy of its template, ONE flat file (the record and the file that runs) | D-0975, D-1034 |
+| `<template id>_readme.md` | the guide of the template as it was when the copy was made, byte for byte; only when the template had one (section 4.2) | D-1634 |
 | `data/<12 hex><suffix>` | a copy of every data file the session was given | D-1034, D-1115 |
 
 Rules for the copies:
@@ -97,7 +98,7 @@ The register is JSON, format number **11** (`SESSION_FORMAT_VERSION`, `app/modul
 | `label` | the user's link to the session (section 9) | D-0728 and register decision 10 |
 | `data_analysis_recipe_id` | the template id | |
 | `data_analysis_recipe_sha256` | the hash of the session's copy | D-0975 |
-| `recipe_copy` | one record of the copy: `copy_path`, hashes, the day it was taken | D-0975, D-1034 |
+| `recipe_copy` | one record of the copy: `copy_path`, hashes, the day it was taken; `guide`: `{name, stored, sha256, reason}` of the guide beside it, or null when the template had none (section 4.2) | D-0975, D-1034, D-1634 |
 | `main_data` | the one main dataset: `data_hash`, and per table the original name, date, size, sha256, `source`, `recorded_at`, `stored`, `copy_path` | D-0712, D-1034 |
 | `metadata_versions[]`, `current_metadata_version` | one entry per metadata file; each records the tables that read it | D-0713, D-1018 |
 | `audits[]`, `current_audit` | per audit: `id`, `name`, `audit_of`, `main_data_hash`, `metadata_version`, `started`, `who`, `closed`, `saves`, `set_aside` | D-0718, D-0944 |
@@ -155,6 +156,16 @@ When the template flattened now has another content hash than the session's copy
 | Start a new session on the new template | asks first (names the old session and its audit steps); the old session is KEPT unchanged; the template is run as it is now in a new session with no steps; no data is carried over; the user chooses data | D-1028 (delete part replaced), D-1061, D-1057, D-1058 |
 
 "Keep my copy" is recorded as ONE event; the notice is hidden while the key of the latest `template_kept` equals the template's content hash now, and a second edit brings it back (an edit back to earlier content too, unless that is the content kept last). Choosing it twice adds no second event. The click acts on the notice as drawn: if the template changed again since, nothing is recorded and the user is told, so a choice is never recorded against a template the user has not seen (PROVISIONAL). The "day" in the notice is the latest modification time of the files the template is made of (the file and every file it includes), as `YYYY-MM-DD` in local time; nothing in the app records when it saw the change (PROVISIONAL). A template that no longer passes its gate or cannot be read says so and offers only "Keep my copy" (recorded against a key made of its problem text and its file bytes). The app does not watch the file; the check runs when a template is chosen, after a return from another recipe, and when HOME is drawn again. Template versioning (`info.version` in the identity) is decided and not built (D-1029).
+
+### 4.2 The guide of the template travels with the copy
+
+Decided in D-1634 and D-1662; built 2026-12-20 (RECIPE-GUIDE-BUILD). What the user reads of it: `spaces/HOME.md` section 3, "The guide of the recipe".
+
+- **Copied with the recipe.** When the copy of the template is made, its guide (`<template id>_readme.md`) is written beside it, byte for byte (`recipe_copy.keep`). A session zip and the session part of a bundle hold it because they hold the folder; an import and a Restore bring it back.
+- **It changes no result**, so it is no part of the copy's hash, the recipe key or the match of two sessions, and it never stops anything. A guide that cannot be read or written is not kept, and `recipe_copy.guide.reason` in the register says why.
+- **Which guide is shown** (`recipe_copy.guide_for`): the session's own. When the session holds none (it is older than the guides, or the template had none when the copy was made), the one beside the template now, with the sentence that it may describe another version (D-1662). When the file in the folder is not the one the register recorded, or is gone, the page says so.
+- **Only the fixed name in the session's folder is read**, never a path written in the register; a link that leaves the folder is not followed.
+- **A change of the guide alone** is not a change of the template: no notice of section 4.1, and the session keeps the guide it has. [As built; not decided.]
 
 ## 5. Data in a session
 

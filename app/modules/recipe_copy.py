@@ -12,6 +12,9 @@ How it works:
   included), finds the session of this template on this exact set of main data (read only; D-0999), and runs the view on THAT session's file (`run_on_session`). With no such session it
   imports the template now: the fresh copy waits in the view's intake folder (`run_on`, `session_data`), and HOME's sync writes the register with it, copying it into the new session's
   folder; the view then runs the session's own file.
+- The guide of the template (`<template id>_readme.md`, `utils.recipe_guide`; D-1634) travels with the copy: it is read when the template is imported and written beside the copy in the session's
+  folder by `keep`, so every zip of the session holds it. It changes no result: a guide that cannot be kept stops nothing (the register says why). `guide_for` gives the guide HOME and the
+  export show: the session's own, or, for a session that holds none, the one the template has now, with a sentence that says so (D-1662).
 - The copy is checked like any recipe (structure and data, ADR-107) before anything is built from it, at every opening (D-1002): `Bootloader.copy_gate` and `data_status` on the run file.
 - A copy that is gone or changed outside the app is never used, never written again and never replaced by the template: the opener and the run raise `CopyError` with the plain reason
   (D-0960), HOME says it, and nothing is built.
@@ -24,9 +27,9 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/session_impo
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
-# consumes: app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
-# consumed_by: app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/session_import.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
+# provides: class:GuideShown, function:guide_for, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
+# consumes: libs/utils/src/utils/recipe_guide.py (Guide, find_guide, read_guide, guide_name: the guide beside a template and beside its copy), app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
+# consumed_by: app/modules/recipe_guide_view.py, app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/session_import.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
 # @end_deps
 """
@@ -48,6 +51,7 @@ from utils.strict_yaml import load_no_shortcuts
 from app.modules import session_data
 from utils.table_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
+from utils.recipe_guide import Guide, find_guide, guide_name, read_guide
 from utils.timestamps import now_iso
 from utils.error_notice import notice
 from app.shared.gate import checker_problems
@@ -79,9 +83,11 @@ def recipe_sha256_of(recipe_id: str, content_sha256: str) -> str:
 
 @dataclass(frozen=True)
 class FlatCopy:
-    """The text of a session's flat copy of the template `recipe_id`."""
+    """The text of a session's flat copy of the template `recipe_id`, and the guide that lay beside the template when it was read (None: it had none). The guide is no part of the copy's hash: it
+    changes no result."""
     recipe_id: str
     text: str
+    guide: Guide | None = field(default=None, compare=False, repr=False)
 
     @property
     def content_sha256(self) -> str:
@@ -104,7 +110,7 @@ def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
         loaded = load_data_analysis_recipe(path)
     except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
         raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
-    return FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
+    return FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)), guide=read_guide(find_guide(path)))
 
 
 _FRESH: dict = {}      # {(template path, recipe id): (((file, mtime_ns, size), ...), FlatCopy)}: see `fresh_template`
@@ -119,7 +125,7 @@ def _stat_of(path) -> tuple:
 
 
 def fresh_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
-    """`import_template`, kept while no file the template is made of changed (its own file and every file it includes, compared by modification time and size). HOME asks whether the
+    """`import_template`, kept while no file the template is made of changed (its own file, its guide and every file it includes, compared by modification time and size). HOME asks whether the
     template changed every time it decides what to show (`template_notice.pending`), and a flattening costs up to 0.15 s: a repeat of the same files costs a few `stat` calls. A template that
     cannot be read is never kept (it raises `TemplateUnreadable` every time)."""
     path = Path(path)
@@ -132,8 +138,10 @@ def fresh_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
     except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
         _FRESH.pop(key, None)
         raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
-    flat = FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)))
-    _FRESH[key] = (tuple(_stat_of(f) for f in {str(path), *map(str, loaded.files)}), flat)
+    beside = path.with_name(guide_name(path.stem))
+    stats = tuple(_stat_of(f) for f in {str(path), str(beside), *map(str, loaded.files)})
+    flat = FlatCopy(recipe_id=recipe_id or path.stem, text=recipe_text(flat_recipe_of(loaded.raw)), guide=read_guide(find_guide(path)))
+    _FRESH[key] = (stats, flat)
     return flat
 
 
@@ -165,9 +173,24 @@ def copy_file_name(recipe_id: str) -> str:
     return f"{recipe_id}.yaml"
 
 
+def _keep_guide(session_dir: Path, recipe_id: str, guide: Guide | None) -> dict | None:
+    """Write the guide beside the session's copy of its template and return its record: `{name, stored, sha256, reason}`; None when the template had no guide. A guide that cannot be read or written
+    never stops the session: the record says why it is not kept."""
+    if guide is None:
+        return None
+    record = {"name": guide_name(recipe_id), "stored": False, "sha256": guide.sha256, "reason": guide.problem}
+    if not guide.data:
+        return record
+    try:
+        session_data.write_once(session_data.path_in(session_dir, guide_name(recipe_id)), lambda temporary: temporary.write_bytes(guide.data))
+    except OSError as error:
+        return {**record, "reason": f"the guide could not be written into the session's folder ({error.strerror or error.__class__.__name__})"}
+    return {**record, "stored": True, "reason": ""}
+
+
 def keep(session_dir: Path, copy: FlatCopy, now: str, label: str | None = None) -> dict:
     """Write `copy` into the session folder as `<template id>.yaml` and return the record the register holds: `{recipe_id, sha256 (the recipe hash), content_sha256, copy_path (relative to
-    the session folder, D-1036 point 2), stored, original_name (the words the deletion uses), taken_at, label}`. Written once, in one step; a file of that name already in the folder is
+    the session folder, D-1036 point 2), stored, original_name (the words the deletion uses), taken_at, label, guide (the record of the guide beside it, `_keep_guide`)}`. Written once, in one step; a file of that name already in the folder is
     never overwritten (a copy is made once and never changes, D-0958): raises CopyError when it holds other content, OSError when the folder cannot be written."""
     rel = copy_file_name(copy.recipe_id)
     target = session_data.path_in(session_dir, rel)
@@ -175,7 +198,8 @@ def keep(session_dir: Path, copy: FlatCopy, now: str, label: str | None = None) 
     if not session_data.write_once(target, lambda temporary: temporary.write_bytes(data)) and target.read_bytes() != data:
         raise CopyError(f"the session folder already holds another copy of the template {copy.recipe_id}")
     return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "copy_path": rel, "stored": True,
-            "original_name": f"the template {copy.recipe_id} as taken on {now[:10]}", "taken_at": now, "label": label or copy.recipe_id}
+            "original_name": f"the template {copy.recipe_id} as taken on {now[:10]}", "taken_at": now, "label": label or copy.recipe_id,
+            "guide": _keep_guide(session_dir, copy.recipe_id, copy.guide)}
 
 
 def fresh_record(copy: FlatCopy, now: str, label: str | None = None) -> dict:
@@ -239,6 +263,7 @@ class RecipeRun:
     session_id: str = ""
     record: Mapping = field(default_factory=dict, compare=False)
     held: bool = False
+    guide: Guide | None = field(default=None, compare=False, repr=False)      # the guide that travels with this copy (held: the file in the session's folder)
 
     def ensure(self) -> Path:
         """The file to run. The session's own copy is read and must still be the copy (D-0960: a copy deleted or changed outside the app raises `CopyError`, it is never written again or
@@ -295,7 +320,8 @@ def run_on(intake_dir: Path | None, copy: FlatCopy, record: Mapping, session_id:
     """The run of a view on a copy that is in no session folder yet (W4a: the view's intake folder, `<intake>/<content hash>/<template id>.yaml`): its file is written now."""
     path = _run_root(intake_dir) / copy.content_sha256[:24] / copy_file_name(copy.recipe_id)
     run = RecipeRun(recipe_id=copy.recipe_id, sha256=copy.sha256, content_sha256=copy.content_sha256, path=path, text=copy.text,
-                    taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id or "", record=dict(record))
+                    taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id or "", record=dict(record),
+                    guide=copy.guide)
     run.ensure()
     return run
 
@@ -304,7 +330,8 @@ def run_on_session(session_dir: Path, copy: FlatCopy, record: Mapping, session_i
     """The run of a view on the session's OWN copy, checked by `read_kept`: the file in the session folder runs as it is (W4a, D-1034: the record is the file that runs)."""
     path = session_data.path_in(session_dir, record.get("copy_path"))
     run = RecipeRun(recipe_id=copy.recipe_id, sha256=copy.sha256, content_sha256=copy.content_sha256, path=path, text=copy.text,
-                    taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id, record=dict(record), held=True)
+                    taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id, record=dict(record), held=True,
+                    guide=read_guide(session_data.path_in(session_dir, guide_name(copy.recipe_id))))
     run.ensure()
     return run
 
@@ -344,6 +371,61 @@ class CopyOpener:
             folder = sm.folder_of(register["session_id"])
             return run_on_session(folder, read_kept(folder, record), record, register["session_id"])
         return run_on(getattr(orchestrator, "intake_dir", None), fresh, fresh_record(fresh, now_iso(), _label_of(fresh)))
+
+
+@dataclass(frozen=True)
+class GuideShown:
+    """The guide of the recipe a view runs, and where it comes from. `guide`: None when there is none. `note`: one plain sentence the reader needs about that place, "" when there is nothing to say."""
+    guide: Guide | None = None
+    note: str = ""
+
+
+CURRENT_GUIDE_NOTE = ("This session holds no guide of its own (it may be older than the guide). This is the guide the recipe has now, so it may describe another version than the one this session runs.")      # D-1662, PROVISIONAL words
+CHANGED_GUIDE_NOTE = "The guide in this session's folder was changed after it was copied from the recipe."      # PROVISIONAL words
+LOST_GUIDE_NOTE = "The guide that was copied into this session is no longer in the session's folder."      # PROVISIONAL words
+UNREADABLE_RECORD_NOTE = "The register of this session holds a record of its guide that the app cannot read, so it cannot say whether the guide was kept or changed."      # PROVISIONAL words
+_REASON_LIMIT = 200
+
+
+def _not_copied_note(reason: str) -> str:
+    """The sentence for a session whose guide was not copied when it began (too long, unreadable, not writable): the reason is the one the register holds, cut so that it stays one line (PROVISIONAL words)."""
+    shown = " ".join(reason.split())
+    shown = shown if len(shown) <= _REASON_LIMIT else shown[:_REASON_LIMIT] + "..."
+    return (f"The guide of the recipe was not copied into this session when it began ({shown}). This is the guide the recipe has now, "
+            "so it may describe another version than the one this session runs.")
+
+
+def _guide_record(run: RecipeRun | None) -> tuple[Mapping, str]:
+    """The record of the session's guide that the register holds, and a sentence when it cannot be read. A register can come from a zip of somebody else, so nothing is taken for granted: the
+    record must be a mapping with `stored` a bool, `sha256` a text and `reason` a text; anything else counts as no readable record (D-1656: told, never stopping)."""
+    record = run.record if run is not None else None
+    held = record.get("guide") if isinstance(record, Mapping) else None
+    if held is None:
+        return {}, ""
+    if not (isinstance(held, Mapping) and isinstance(held.get("stored"), bool) and isinstance(held.get("sha256"), str) and isinstance(held.get("reason", ""), str)):
+        return {}, UNREADABLE_RECORD_NOTE
+    return held, ""
+
+
+def guide_for(orchestrator, recipe_id: str, run: RecipeRun | None) -> GuideShown:
+    """The guide of the recipe a view runs (D-1634, D-1662): the one that travels with the copy; for a session that holds none, the one beside the template now, with the sentence that says so. In a
+    context with no sessions (`run` None) it is the one beside the template. Reads only; a guide never stops anything, and a register that is not what this app writes (a zip from somebody else)
+    is told in one sentence and never raises."""
+    if run is not None and not run.held:
+        return GuideShown(run.guide)      # the template was read for this view: its guide, or none
+    recorded, unreadable = _guide_record(run)
+    if run is not None and run.guide is not None:
+        changed = CHANGED_GUIDE_NOTE if recorded.get("stored") and recorded.get("sha256") != run.guide.sha256 else ""
+        return GuideShown(run.guide, " ".join(line for line in (unreadable, changed) if line))
+    lost = LOST_GUIDE_NOTE if recorded.get("stored") else ""
+    current = read_guide(find_guide(template_file(orchestrator, recipe_id)))
+    if current is None or run is None:
+        told = ""
+    elif recorded and not recorded["stored"] and recorded.get("reason"):
+        told = _not_copied_note(recorded["reason"])
+    else:
+        told = CURRENT_GUIDE_NOTE
+    return GuideShown(current, " ".join(line for line in (unreadable, lost, told) if line))
 
 
 def run_banner_words(run: RecipeRun) -> str:

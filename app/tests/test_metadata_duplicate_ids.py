@@ -82,10 +82,10 @@ def test_ids_that_differ_only_by_spaces_are_the_same_id_when_the_table_strips(tm
     assert check(path2).problems == [], "without strip the two texts are two ids, as read"
 
 
-def test_a_missing_id_is_not_a_repeat_and_a_blank_line_keeps_the_line_numbers(tmp_path):
-    path, _ = make(tmp_path, "sample_id\tyear\n\t1\n\t2\ns1\t3\n\ns1\t3\n")
+def test_a_missing_id_is_not_a_repeat_and_an_empty_row_keeps_the_line_numbers(tmp_path):
+    path, _ = make(tmp_path, "sample_id\tyear\n\t1\n\t2\ns1\t3\n\t\ns1\t3\n")
     problems = check(path).problems
-    assert len(problems) == 1 and "'s1' on lines 4, 6 (identical rows)" in problems[0].problem, "a blank line is a line of the file"
+    assert len(problems) == 1 and "'s1' on lines 4, 6 (identical rows)" in problems[0].problem, "a row of empty values is a line of the file (a blank line is refused, test_blank_line_inside_file.py)"
 
 
 def test_a_repeated_id_in_a_data_table_is_not_refused_by_this_check(tmp_path):

@@ -24,9 +24,9 @@ D-1470), and a plot reads one place by its `from:` and holds no steps (D-1425, D
 refused with F02 (old keys) and F06 (a plot that holds steps). F10 is built (D-1515: a source table writes no `from:`); F11 is a proposal and is not built.
 
 # @deps
-# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:AU05_TEXT, constant:AU05_FIX
+# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:NAME_RULE_CODES, constant:AU05_TEXT, constant:AU05_FIX
 # consumes: libs/utils/src/utils/portable_names.py (id_problem, is_snake, collision_groups, IdForm: N01, N02, P03, I04), libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: the key-drop rule of an audit step, ST08)
-# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14; S12), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 6: the codes F01 to F09)
 # @end_deps
 """
@@ -42,7 +42,8 @@ import yaml
 
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
-from utils.component_names import is_family, plotnine_name_of
+from utils.component_names import is_family, old_name_sentence, plotnine_name_of
+from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -76,6 +77,7 @@ AU05_FIX = "remove it: the app writes audit steps and info.audit_of, in the sess
 # What an id may be (D-1279, D-1286): the portable set, Latin letters with or without accents (the Nordic ones included), digits, underscore, hyphen; `utils.portable_names` is the one place.
 # A recipe id starts with a letter or a digit and is the file name; a plot id starts with a letter and holds small letters, digits, underscores and hyphens (D-1344).
 _RECIPE_ID = portable_names.IdForm()
+NAME_RULE_CODES = ("F09", "AU05", "N01", "N02")      # the checks of the name rules for an id: told here, read by BLUEPRINT's rename (`recipe_branch`) through this name, so that a code is written in one file
 RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (Latin letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
 
@@ -1665,6 +1667,7 @@ class _Check:
         components = (self.catalogs or {}).get("components")
         arguments = (self.catalogs or {}).get("component_arguments", {})
         kinds = (self.catalogs or {}).get("component_kinds", {})
+        list_only = (self.catalogs or {}).get("component_list_only", {})
         has_geom = False
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
@@ -1690,7 +1693,7 @@ class _Check:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
                 renamed = (self.catalogs or {}).get("old_components", {}).get(name)
                 if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
-                    self.add("PS04", f"{where}.name", f"{name!r} is the old name of the plot component {renamed!r}: every plot component now starts with plotnine_, modif_ or step_", f"write {renamed}")
+                    self.add("PS04", f"{where}.name", old_name_sentence(name, renamed), f"write {renamed}")
                     continue
                 self.add("PS04", f"{where}.name", f"{name!r} is not a registered plot component", f"write {close[0]}" if close else "choose a registered component")
                 continue
@@ -1715,6 +1718,10 @@ class _Check:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
+                        continue
+                    text = text_for_list(name, key, params[key], list_only.get(name, ()))      # a text where plotnine takes a list (same rule as the plot factory)
+                    if text:
+                        self.add("PS04", f"{where}.params.{key}", *text)
         if needs_geom and not has_geom:
             self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
 

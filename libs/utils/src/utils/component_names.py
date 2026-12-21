@@ -16,8 +16,8 @@ Names written as VALUES (`geom: geom_area`, `stat: stat_bin`, `position: positio
 `theme_custom`) stay plotnine's own names (D-0214, D-0277); this module is for the names of components only.
 
 # @deps
-# provides: constant:COMPONENT_PREFIXES, function:split_component_name, function:plotnine_name_of, function:component_family, function:scale_aesthetic, function:is_family, function:has_component_prefix
-# consumed_by: libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/errors.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/random_layers.py, app/shared/catalogues.py
+# provides: constant:COMPONENT_PREFIXES, function:split_component_name, function:plotnine_name_of, function:component_family, function:scale_aesthetic, function:is_family, function:has_component_prefix, function:old_name_sentence
+# consumed_by: libs/viz_factory/src/viz_factory/old_names.py, libs/utils/src/utils/recipe_factory.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/errors.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/random_layers.py, app/shared/catalogues.py
 # doc: .claude/rules/rules_viz_factory.md
 # @end_deps
 """
@@ -42,6 +42,11 @@ def split_component_name(name: str) -> Tuple[Optional[str], str]:
 
 def has_component_prefix(name: str) -> bool:
     return split_component_name(name)[0] is not None
+
+
+def old_name_sentence(name: str, new: str) -> str:
+    """The sentence that refuses the old name `name` of a plot component and tells its new name `new`; the one wording of the recipe check, the build of a plot and the recipe factory."""
+    return f"{name!r} is the old name of the plot component {new!r}: every plot component now starts with plotnine_, modif_ or step_"
 
 
 def plotnine_name_of(name: str) -> str:

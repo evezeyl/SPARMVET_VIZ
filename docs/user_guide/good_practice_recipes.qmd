@@ -160,6 +160,34 @@ Where a user removes samples, the rule for the user, which the author should kno
 - A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
 - To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
 
+## Write a guide for the reader
+
+The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe**. A recipe without a guide works; HOME then says that you wrote none.
+
+<!-- example: not a recipe -->
+```markdown
+Written for recipe version: 1.8
+
+This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
+
+## The question this recipe answers
+## The data it expects
+## The steps and places, and what happens there
+## What each figure shows and does not show
+```
+
+- **The first line** names the version of the recipe, exactly as `info.version` writes it. Change it when you have read the guide again after a change of the recipe. HOME tells the reader when the two differ; it does not compare the steps.
+- **The second paragraph** is the same in every guide. Copy it as it is.
+- **The four headings.** The fourth is optional. HOME tells the reader which one is missing or empty.
+- **Say where a filter belongs.** Name the places as the map "Path of the data" names them, and say what a filter there reaches.
+- **Give your reasons, and only real ones.** When a limit has no reason you can give, write "no justification given". Do not make one up.
+- **Test it:** with the guide and the map only, can another person say what the recipe does and where to put a filter?
+- Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
+
+The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
+
+A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line and of the headings may still change.
+
 ## Not decided yet
 
 These are not rules. Do not rely on them.

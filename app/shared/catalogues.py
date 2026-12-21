@@ -14,7 +14,7 @@ If deleted: no recipe is checked (HOME lists no recipe).
 
 # @deps
 # provides: function:checker_catalogs, function:engine_tables, function:action_schemas, function:component_schemas
-# consumes: libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS, ACTION_ENGINES), libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS, COMPONENT_SCHEMAS, COMPONENT_ENGINES), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog), libs/utils/src/utils/step_migration.py (removed_action_catalog)
+# consumes: libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS, ACTION_ENGINES), libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS, COMPONENT_SCHEMAS, COMPONENT_ENGINES), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog, list_only_catalog), libs/utils/src/utils/step_migration.py (removed_action_catalog)
 # consumed_by: app/shared/gate.py, app/modules/data_analysis_recipe_validator.py, app/modules/gallery_examples.py, app/modules/help_registry.py, app/src/server.py, app/handlers/trial_handlers.py, assets/scripts/create_data_analysis_recipe.py, app/tests/test_shared_catalogues.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0238), .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.1, 1.5)
 # @end_deps
@@ -58,7 +58,7 @@ def checker_catalogs() -> dict:
     """The registries as plain data for `check_recipe`: the actions with their form schema, the plot components, the
     arguments each accepts, what each is to plotnine (exact, modified, own), the forms of the layers, the themes, the old
     action names and the engine of every action and component."""
-    from viz_factory.arguments import argument_catalog
+    from viz_factory.arguments import argument_catalog, list_only_catalog
     from viz_factory.old_names import old_component_names
 
     _, components_registry = _registries()
@@ -69,6 +69,7 @@ def checker_catalogs() -> dict:
         "actions": action_schemas(),
         "components": components,
         "component_arguments": {name: (None if arguments.get(name) is None else set(arguments[name])) for name in components},
+        "component_list_only": {name: set(found) for name, found in list_only_catalog().items()},      # where plotnine takes a list and no text (utils.list_params)
         "component_kinds": {name: schemas[name]["plotnine"] for name in components},
         "component_schemas": {name: schemas[name] for name in components},   # the forms of the layers (utils.recipe_forms, D-1198); the checker does not read it
         "themes": {name for name in components if is_family(name, "theme")},

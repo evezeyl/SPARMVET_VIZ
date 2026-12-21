@@ -7,6 +7,7 @@ written. Building is never blocked (D-0009): the session export (6.4) keeps unfi
 The folder `<target>/<id>_YYYY-MM-DD/` holds (D-1382: the date is in the folder name and in `info.exported_date`, never in the recipe id; the id and the file name stay):
 - `<id>.yaml`: the recipe, its `id:` unchanged, with `info.exported_date` set to the day (`Exported.id_change` says so);
 - every file the recipe includes, at the same relative path (an include that leaves the recipe's folder is refused: a draft holds none, BLUEPRINT copies them into `imported/`);
+- `<id>_readme.md`: the guide of the recipe, when the draft has one (D-1634); a recipe without a guide is exported all the same (D-1656);
 - `<id>.data.yaml` (D-1022) with `data/<file>`, paths from the recipe's own folder (D-1148), and the copies of the data files: a data file that lies
   outside the draft's folder, even outside the project, is copied, so the folder is self-contained. A listed file that cannot be used is told and left out.
 Nothing of the draft is written (D-0495), nothing is written into HOME's recipe folder by the app (D-1134), and a folder that is already there is never touched (6.2).
@@ -22,7 +23,7 @@ file of the same name, as the draft session does), the second export of one day 
 
 # @deps
 # provides: function:export_for_home, class:Exported, class:Refused, constant:EXPORT_DATE_KEY
-# consumes: app/blueprint/check_service.py (CheckService), libs/utils/src/utils/recipe_edit.py (include_places), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of, is_example_data_file), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
+# consumes: app/blueprint/check_service.py (CheckService), libs/utils/src/utils/recipe_edit.py (include_places), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of, is_example_data_file), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
 # consumed_by: app/tests/test_blueprint_export_service.py
 # doc: .claude/design/spaces/BLUEPRINT.md (6.2), .claude/knowledge/decision_ledger.md (D-1142, D-1148, D-1134, D-1022)
 # @end_deps
@@ -44,6 +45,7 @@ from utils.data_folders import default_data_folders
 from utils.example_data import example_data_file_of, example_data_text, is_example_data_file, read_example_data
 from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_edit import EditRefused, add_key, include_places, read_text, set_value
+from utils.recipe_guide import find_guide, guide_name, read_guide
 
 DATA_DIR = "data"
 EXPORT_DATE_KEY = "exported_date"   # the key of `info` that holds the day of the export (D-1382; PROVISIONAL name)
@@ -236,7 +238,7 @@ def _refused_by_home(verdict) -> Refused:
 
 
 def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path], built: Path, allowed: Sequence[Path] = ()) -> tuple:
-    """Write the exported folder `built`: the recipe with its new id, the included files, the example-data file and the data copies. Returns (the copies written, the notes)."""
+    """Write the exported folder `built`: the recipe with its new id, the included files, the guide, the example-data file and the data copies. Returns (the copies written, the notes)."""
     built.mkdir(parents=True)
     try:
         text = _with_date(source.read_text(encoding="utf-8"), today)
@@ -251,6 +253,11 @@ def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path],
         shutil.copyfile(target, built / rel)
     notes: List[str] = notes_first
     copies: List[str] = []
+    guide = read_guide(find_guide(source))
+    if guide is not None and guide.problem:
+        notes.append(f"The guide of the recipe was not copied: {guide.problem}")
+    elif guide is not None:
+        (built / guide_name(recipe_id)).write_bytes(guide.data)
     listing = example_data_file_of(source)
     if listing.is_file():
         found = read_example_data(listing, recipe_id, None, allowed=allowed or None)

@@ -74,6 +74,7 @@ from app.modules.audit_log_use import entity_id_columns, record_added
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
 from app.shared.catalogues import action_schemas
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.shared.notices import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
@@ -111,6 +112,7 @@ def define_trial_server(input, output, session, *,
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
     """
     _notify = make_notifier(notification_log, "audit")
+    _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
     reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared when the decision is complete or discarded)
     reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the buttons' state (an equality-guarded copy, R3)
@@ -124,7 +126,8 @@ def define_trial_server(input, output, session, *,
         """The choice "This step reaches" that counts now (`step_reach.effective_choice`): the control's value while it is on the page, else every reader."""
         try:
             graph = open_graph()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial._reach_choice", "the choice of the plots the step reaches is taken as every plot")
             return step_reach.ALL
         return step_reach.effective_choice(graph, step_reach.places_of_trial(shown_place(), _chosen()), safe_input(input, "step_reach", step_reach.ALL))
 
@@ -157,11 +160,13 @@ def define_trial_server(input, output, session, *,
         condition is the columns it was made for: the staged rows of the Filters panel are another thing and a change of the column chooser does not end it (PROVISIONAL: the panel names the columns tried)."""
         try:
             rid = recipe_id()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial._world_now", "the trial does not know which recipe it was made for")
             rid = ""
         try:
             keys = tuple(recipe_keys())
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial._world_now", "the trial does not know the data it was made for", TOLD_BY_THE_TABLE)
             keys = ("?", "?")
         state = home_state.get() if home_state is not None else {}
         world = world_of("audit" if in_audit() else "exploration", rid, keys, list(pending_filters.get()), _chosen(),
@@ -188,7 +193,8 @@ def define_trial_server(input, output, session, *,
                     _ids, written, pending = _decision_state(record)
                     if written and pending:
                         extra = f" The step is written at {len(written)} of {len(written) + len(pending)} places. It was NOT written at: {', '.join(place_name(p) for p in pending)}."
-                except Exception:
+                except Exception as exc:
+                    _reader_fault(exc, "trial._end", "the places where the step was written are not listed in the notice")
                     extra = ""
             try:
                 get_trial().discard()
@@ -409,11 +415,11 @@ def define_trial_server(input, output, session, *,
     def _on_ended():
         try:
             get_trial().discard()
-        except Exception:
+        except Exception:      # the session is gone: nobody is left to tell; the folder is emptied at the next start of the app (`clean_trials`, `bootloader.py`)
             pass
     try:
         session.on_ended(_on_ended)
-    except Exception:
+    except Exception:      # the hook could not be registered: the folder is emptied at the next start of the app (`clean_trials`, `bootloader.py`)
         pass
 
     # ── "Show" beside a place or a reached item: look at what the trial does THERE without changing the places chosen (a change of the places ends the trial) ──────────────
@@ -430,8 +436,10 @@ def define_trial_server(input, output, session, *,
             return
         try:
             graph = open_graph()
-        except RECIPE_CANNOT_OPEN:
-            _notify("The recipe cannot be opened now, so nothing can be shown.", type="warning", duration=8)      # PROVISIONAL words
+        except Exception as exc:
+            _reader_fault(exc, "trial._show", "the place asked for could not be shown")
+            if isinstance(exc, RECIPE_CANNOT_OPEN):
+                _notify("The recipe cannot be opened now, so nothing can be shown.", type="warning", duration=8)      # PROVISIONAL words
             return
         outcome = request_to_show(place, [], graph, lineage)
         if outcome.place is None:
@@ -459,7 +467,8 @@ def define_trial_server(input, output, session, *,
             return
         try:
             graph = open_graph()
-        except RECIPE_CANNOT_OPEN:      # the recipe cannot be opened now: there is no place to follow; the gate or the session panel says why
+        except Exception as exc:      # the recipe cannot be opened now: there is no place to follow; the gate or the session panel says why; any other fault is told
+            _reader_fault(exc, "trial._follow_made_place", "the place made for the step is not followed")
             return
         place = effective_place(graph, node)
         if place == node.get("place") or not graph.has_node(place):
@@ -593,7 +602,7 @@ def define_trial_server(input, output, session, *,
         if record.kind == KIND_FILTER and user_data is not None:
             try:                                                # the entities that lost all their rows at this place, read BEFORE apply empties the trial's folder (D-0688)
                 removed = get_trial().removed_ids(_effect_place(record, place), entity_id_columns(recipe_raw() if recipe_raw is not None else {}))
-            except Exception as exc:
+            except Exception as exc:      # told: the record of the step says "not computed" with the cause
                 removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
         try:
             stored = get_trial().apply_trial(recipe_id(), applied, list(record.nodes), reason, recipe_plans(), only=here)
@@ -669,7 +678,8 @@ def define_trial_server(input, output, session, *,
         try:
             with reactive.isolate():
                 graph_now = open_graph()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial.trial_panel_ui", "the lines of who reads a place are missing in the trial panel")
             graph_now = None                      # the recipe cannot be drawn: the lines of who reads a place are left out (the engine's own error shows)
         model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes)
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note"), ui.div(PLACE_WARNING, class_="spv-trial-note")]

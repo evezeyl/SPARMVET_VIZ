@@ -287,7 +287,7 @@ HOME rejects, Blueprint reports and never blocks building.
 | Kind | Files (the scan of 2026-11-13) | Profile | Notes |
 |---|---|---|---|
 | Pipeline recipes, templates, retest scenarios | 7 + 5 + 4 | `run` | the retest scenarios that are faulty on purpose keep their one fault and must be otherwise valid |
-| Viz-factory test recipes | 194 in `libs/viz_factory/tests/test_data` (one per plot component, the 1:1:1 evidence loop of `rules_viz_factory.md` 3) and 1 in `libs/viz_gallery/tests/data` | `run` | today in the plot engine's compact shape (`plots:` and `data_path:` at the top; 193 of 194): each becomes a standard recipe like a gallery example; one conversion tool serves them and the gallery bundles (#89) |
+| Viz-factory test recipes | none: the 194 in `libs/viz_factory/tests/test_data` were removed (ADR-106 V10, D-0051; commit e330f03ce, 2026-12-20; the `yaml_example` of each component is its test); 1 in `libs/viz_gallery/tests/data` | `run` | the one that is left is in the old flat form (`wrangling:` at the top, an old `filter_eq` step): not checked in this pass whether it must become a standard recipe |
 | Transformer test recipes | 68 in `libs/transformer/tests/data` | `build` | the flat form (`wrangling:` and `input_fields:` at the top) is refused: each becomes one schema with its `source` path. The runners already prefer a command-line data path to the recipe's (`rules_asset_scripts.md` 4) |
 | Gallery bundles | 34 | `gallery` | section 9 |
 | Recipes written by the app | Blueprint's new-recipe form, test-lab bootstrapper and scaffolder, `create_data_analysis_recipe.py`, the export's forked recipe, the importer | their use | the checker runs on what they write; a test per writer; every writer emits `spec_version` |

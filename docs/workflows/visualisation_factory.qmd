@@ -6,8 +6,8 @@ An independent, data-agnostic library that takes tidy Polars data and a declarat
 ## 1. Core Principles
 1.  **Data Agnostic**: The Graph Factory doesn't care if it's plotting *E. coli* or *Listeria*. It only sees columns defined in the `mapping` block.
 2.  **Violet Law Reference**: Components are documented as `ClassName (file_name.py)`.
-3.  **Artist Law Evidence**: No implementation without a test triplet: `{geom}_test.tsv`, `{geom}_test.yaml`, and a materialized PNG.
-4.  **Integrity Suite Mandate**: Automated discovery of all registered components via `viz_factory_integrity_suite.py` guarantees 1:1:1 evidence loops for every class.
+3.  **Artist Law Evidence**: No component without an example: its `yaml_example` is its test (it draws, it passes the recipe check, it equals plotnine when it is exact, the same input gives the same picture).
+4.  **Registry-driven tests**: the tests read the registry, so a new component without an example fails (`libs/viz_factory/tests/test_every_yaml_example_renders.py`).
 5.  **Predicate Pushdown (Tier 3)**: a filter is a step of a named place that the plot reads; the engine applies it as late as possible to minimize memory footprint during materialization.
 6.  **Comparison Mode Support** (Compare in Audit mode): Native integration with the dual-pane UI that enables side-by-side verification of the original plot (left, the Result, always pure) and the audited plot (right, the Result plus the audited steps).
 7.  **Gated Reactivity**: Audit steps reach the plot only after "Confirm and add" at a place (there is no separate Apply), to prevent redundant re-renders of complex `ggplot` objects.
@@ -18,14 +18,12 @@ For a non-technical guide on how Comparison Mode and Data Tiers interact, see: [
 
 
 
-## 2. The Integrity Suite (viz_factory_integrity_suite.py)
+## 2. The tests of the components
 
-The Viz Factory uses an automated integrity suite to programmatically query the `PLOT_COMPONENTS` registry. Items are decorated with `@register_plot_component("name")`.
+The tests query the `PLOT_COMPONENTS` registry; components are decorated with `@register_plot_component("name")`. The old hand-written test recipes and the integrity suite were removed (ADR-106 V10).
 
-### Automated Verification Protocol
-- **Action Discovery**: Directly queries the `registry.py` for all decorated functions.
-- **1:1:1 Validation**: For every component, executes its data analysis recipe via `debug_runner.py`.
-- **Automated Reporting**: Generates a standardized `viz_factory_integrity_report.txt` in `tmp/`.
+- **Discovery**: every test reads the registry, so nothing is listed by hand.
+- **Evidence**: for every component its `yaml_example` is drawn, put in a small generated recipe and checked with the recipe check (`test_every_yaml_example_renders.py`); an exact component is compared with plotnine (`test_registry_audit_vs_plotnine.py`); the same input gives the same picture (`test_every_component_randomness.py`, `app/tests/test_golden_s0b_pictures.py`).
 
 ## 3. Filtering: a step of a named place (Tier 3: The Leaf)
 

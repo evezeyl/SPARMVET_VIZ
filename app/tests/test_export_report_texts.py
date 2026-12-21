@@ -389,7 +389,7 @@ def _unsafe_insertions(function: ast.FunctionDef, lo: int = 0, hi: int = 10 ** 9
     return found
 
 
-LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions)
+LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines", "report_guide_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions; report_guide_lines of app/modules/recipe_guide_view.py is named here for its call in the export only: its BODY lives in app/modules, which this scan does not read, so the scan does not prove it; the safety of the body rests on test_recipe_guide_export.py::test_nothing_of_a_hostile_guide_reaches_the_report_as_code, a hostile guide through a real export)
 
 
 def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:

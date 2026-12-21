@@ -23,6 +23,14 @@ Unicode form (N02), is refused here, before it is written. The recipe check judg
 reports (D-0009). What is refused here is what cannot be written at all: an id already in use, an id that is no file name, a table that is not there, a group
 that does not exist and has no label to be made with, and a named place with no `ui_label` or no step (F07, F08: a named place is written only with both).
 
+Rename and delete of a named place (PLACE-RENAME-DELETE-BLUEPRINT; D-1463 one name space, D-1470 a named T3 reads a named T2, D-1466 several plots may read one place): the places
+that READ a place are found through the recipe graph (the children of its node: a named T3, a place "steps for this plot", a plot), never by a search of the text, and each reader's
+`from:` is a path of the resolved recipe, so a `from:` written in an included file is changed in that file. A rename is ONE `Compound` (the key of the place, every `from:` that reads it):
+one undo brings all back, byte for byte. A delete of a place nothing reads is the removal of its key; a delete of a place that is read is never done silently and never rewired silently:
+`delete_place(..., rewire=False)` refuses with the readers named, `rewire=True` makes the readers read what the deleted place read (its `from:`), and only when the format allows it
+(`delete_plan.rewire_problem` says why not: a named T3 would read a tier 1, D-1470). The table id, the join id and the plot id are other things: not renamed here. A `ui_label` is not
+touched; the file an included place is written in stays where it is (its name keeps the old id), and a delete leaves the file unread: both are said in the notes of the change.
+
 Pure: no Shiny, no disk (the text of a source file is handed in), no registry.
 
 PROVISIONAL (the builder's, MINE in the design): the words of every sentence, the file names (`wrangling/<id>.yaml`, `<id>_assembly.yaml`), the label "(copy)" of a copied
@@ -31,7 +39,7 @@ because it becomes a file name, that a new named place asks for its first step (
 of a tier including a tier 1 whose table has named places (the plot then reads the tier 1 itself, which the format allows).
 
 # @deps
-# provides: function:offers_at, function:join_candidates, function:new_t2, function:new_t3, function:new_join, function:new_plot, function:copy_plot, function:copy_steps, function:plot_path, function:branch_edit, function:name_space_problem, function:place_table, constant:BRANCH_ACTIONS
+# provides: function:offers_at, function:join_candidates, function:new_t2, function:new_t3, function:new_join, function:new_plot, function:copy_plot, function:copy_steps, function:plot_path, function:branch_edit, function:name_space_problem, function:place_table, function:place_readers, function:place_name_problem, function:rename_place, function:delete_plan, function:delete_place, class:PlaceReader, class:DeletePlan, constant:BRANCH_ACTIONS
 # consumes: libs/utils/src/utils/recipe_edit.py (AddFile, AddKey, InsertItem, SetValue, Compound, EditRefused, set_value, same_recipe, read_text), libs/utils/src/utils/recipe_factory.py (Include, minimal_join, minimal_plot, minimal_named_place, recipe_text), libs/utils/src/utils/recipe_graph.py (build_graph, RecipeGraphError), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/portable_names.py (fold_key)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_branch.py, libs/blueprint_arch/tests/test_draft_branch.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3.3, 3.4, 3.6, 10), .claude/design/studies/blueprint_2026-12/round2/design.md (section 3, slice S12a), .claude/design/spaces/BLUEPRINT.md
@@ -40,12 +48,15 @@ of a tier including a tier 1 whose table has named places (the plot then reads t
 from __future__ import annotations
 
 import copy
+from collections import Counter
+from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
 from utils.portable_names import fold_key
-from utils.recipe_check import RECIPE_ID_FORM
-from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, SetValue, read_text, same_recipe,
+from utils.fix_text import with_fix
+from utils.recipe_check import NAME_RULE_CODES, RECIPE_ID_FORM, check_recipe
+from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, RemoveKey, RenameKey, SetValue, apply_in_memory, read_text, same_recipe,
                                set_value)
 from utils.recipe_factory import Include, minimal_join, minimal_named_place, minimal_plot, recipe_text
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
@@ -112,9 +123,10 @@ def _taken_ids(raw: dict) -> List[str]:
     return _schemas(raw) + _joins(raw) + _named_ids(raw)
 
 
-def name_space_problem(raw: Any, new_id: Any, what: str) -> Optional[str]:
+def name_space_problem(raw: Any, new_id: Any, what: str, ignore: Optional[str] = None) -> Optional[str]:
     """None when `new_id` can be the id of a new table, join or named place; else one plain sentence (D-1463). An id that is no file name, or one that is already used
-    in the one name space, also when it differs only by capitals or the Unicode form (check N02), is refused: `from:` could not tell the two apart."""
+    in the one name space, also when it differs only by capitals or the Unicode form (check N02), is refused: `from:` could not tell the two apart. `ignore`: an id that does not count as
+    taken (the old id of a place that is being renamed)."""
     if not isinstance(new_id, str) or not new_id.strip():
         return f"Give the new {what} an id."
     if not RECIPE_ID_FORM.match(new_id):
@@ -122,6 +134,8 @@ def name_space_problem(raw: Any, new_id: Any, what: str) -> Optional[str]:
                 "letters, digits, underscore and hyphen only.")
     if isinstance(raw, dict):
         for taken in _taken_ids(raw):
+            if ignore is not None and taken == ignore:
+                continue
             if taken == new_id:
                 return f"The id '{new_id}' is already used in this recipe (a table, a join or a named place): choose another."
             if fold_key(taken) == fold_key(new_id):
@@ -341,7 +355,8 @@ def _group_edit(raw: dict, group: str, group_label: Optional[str], new_id: str, 
 
 
 def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[str] = None, mapping: Optional[Mapping[str, str]] = None,
-             layers: Optional[Iterable[dict]] = None, group_label: Optional[str] = None) -> Compound:
+             layers: Optional[Iterable[dict]] = None, group_label: Optional[str] = None,
+             old_components: Optional[Mapping[str, str]] = None) -> Compound:
     """A new plot that reads the place `place` (`from:` the table, the named T2 or the named T3 at the end of that tier, D-1425), in `group` (made when it does not
     exist and `group_label` is given), as its own file `<recipe id>/plots/<new_id>.yaml`. One change. A plot only draws: it holds no steps (D-1426). Without `layers` it is a
     bar chart (`plotnine_geom_bar`) and without `mapping` it has no aesthetic yet: the note of the change says that the user still writes it (the recipe check does not)."""
@@ -351,7 +366,10 @@ def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[s
         raise EditRefused(problem)
     rid = _recipe_id(raw)
     rel, include = _fragment(rid, "plots", new_id)
-    entry = minimal_plot(end.name, dict(mapping or {}), layers, label=label)
+    try:
+        entry = minimal_plot(end.name, dict(mapping or {}), layers, label=label, old_components=old_components)
+    except ValueError as err:   # an old component name: refused with the new name, as the recipe check does
+        raise EditRefused(str(err)) from err
     edit, made = _group_edit(raw, group, group_label, new_id, include)
     what = f"branch from the end of {end.name}: new plot {new_id} in {made}group {group}"
     notes: Tuple[str, ...] = ()
@@ -508,3 +526,151 @@ def branch_edit(raw: Any, action: str, place: str, **params: Any) -> Compound:
     if action == COPY_PLOT:
         return copy_plot(raw, place, **params)
     raise EditRefused(f"'{action}' is not a branch action; the actions are: {', '.join(BRANCH_ACTIONS)}")
+
+
+# -- rename and delete a named place (PLACE-RENAME-DELETE-BLUEPRINT)
+
+@dataclass(frozen=True)
+class PlaceReader:
+    """One place that reads a named place: `kind` is `T3` (a named T3), `PS` (a place "steps for this plot") or `P` (a plot); `ident` its id; `from_path` the path, in the resolved recipe,
+    of the `from:` that names the place."""
+    kind: str
+    ident: str
+    from_path: RecipePath
+
+    @property
+    def words(self) -> str:
+        if self.kind == "PS":
+            from utils.audit_place_id import is_audit_place_id, plot_of_audit_place
+            return f"the audit's steps for plot {plot_of_audit_place(self.ident)}" if is_audit_place_id(self.ident) else f"the place {self.ident}"
+        return {"T3": f"named T3 {self.ident}", "P": f"plot {self.ident}"}.get(self.kind, self.ident)
+
+
+@dataclass(frozen=True)
+class DeletePlan:
+    """What deleting a named place touches: `readers` (the places that read it), `rewire_to` (the id they would read instead: what the deleted place read; None when nothing reads it) and
+    `rewire_problem` (None when the readers can be made to read `rewire_to`, else the plain sentence why the format does not allow it)."""
+    readers: Tuple[PlaceReader, ...]
+    rewire_to: Optional[str]
+    rewire_problem: Optional[str]
+
+
+def _named(raw: Any, place: str, what: str) -> Tuple[RecipeGraph, str, str, str, RecipePath]:
+    """(graph, kind T2 or T3, id, the key of its tier, the path of its entry in the resolved recipe) of a named T2 or named T3; EditRefused for any other place."""
+    graph = _graph(raw)
+    node = _node(graph, place)
+    if node.kind not in ("T2", "T3"):
+        raise EditRefused(f"Only a named T2 or a named T3 can be {what} here; '{place}' is not one.")
+    index = recipe_tiers.named_place_index(raw)
+    found = index.get(node.name)
+    if found is None:
+        raise EditRefused(f"'{place}' is not a named place of this recipe")
+    tier, table, _entry = found
+    return graph, node.kind, node.name, tier, _table_path(raw, table) + (tier, node.name)
+
+
+def place_readers(raw: Any, place: str) -> List[PlaceReader]:
+    """The places that read the named T2 or named T3 `place` (`T2:<id>` or `T3:<id>`), in graph order, found through the recipe graph: the nodes whose parent it is. Each one's `from:` is
+    checked to say the id of the place. EditRefused for a place that is not a named T2 or T3, or a recipe that cannot be drawn."""
+    graph, kind, ident, _tier, _path = _named(raw, place, "renamed or deleted")
+    readers: List[PlaceReader] = []
+    for child in graph.children(place):
+        node = graph.node(child)
+        if node.kind == "P":
+            path = plot_path(raw, node.name) + ("from",)
+        elif node.kind in ("T3", "PS"):
+            _tier2, _table, _e = recipe_tiers.named_place_index(raw)[node.name]
+            path = _table_path(raw, _table) + (_tier2, node.name, "from")
+        else:
+            continue
+        if _at(raw, path) != ident:
+            raise EditRefused(f"The `from:` of {PlaceReader(node.kind, node.name, path).words} does not say '{ident}' as a plain id, so it cannot be followed. Nothing was changed.")
+        readers.append(PlaceReader(node.kind, node.name, path))
+    return readers
+
+
+def place_name_problem(raw: Any, old_id: str, new_id: Any, kind: str) -> Optional[str]:
+    """None when the named place `old_id` may get the id `new_id` by the quick checks; else one plain sentence: an empty id, the same id, one that is no file name or is already used in the ONE
+    list of tables, joins and named places (`name_space_problem`, the same after capitals or the form of a letter too, D-1463; the place's own old id does not count as used, so a change of
+    capitals is a rename). The reserved words, the endings and the form of an audit place are NOT judged here: `rename_place` asks the recipe checker itself (`_checker_refusal`)."""
+    if not isinstance(new_id, str) or not new_id.strip():
+        return f"Give the named {kind} a name (its id)."
+    if new_id == old_id:
+        return f"The id is already '{old_id}': give another."
+    return name_space_problem(raw, new_id, f"named {kind}", ignore=old_id)
+
+
+def _checker_refusal(raw: Any, edits: Sequence[Any]) -> Optional[str]:
+    """The line of the recipe checker (profile `build`) for a problem of the name rules (F09, AU05, N01, N02) that the edited recipe has and the recipe as it is has not; else None. The rule
+    is the checker's, never a second copy of it here."""
+    if not isinstance(raw, dict):
+        return None
+    before = Counter(p.code for p in check_recipe(raw, "build").problems if p.code in NAME_RULE_CODES)
+    after = check_recipe(apply_in_memory(raw, edits), "build")
+    seen: Counter = Counter()
+    for problem in after.problems:
+        if problem.code not in NAME_RULE_CODES:
+            continue
+        seen[problem.code] += 1
+        if seen[problem.code] > before[problem.code]:
+            return f"The id cannot be used: {with_fix(problem.message, problem.fix)} (check {problem.code})."
+    return None
+
+
+def rename_place(raw: Any, place: str, new_id: str) -> Compound:
+    """Rename the named T2 or named T3 `place` to `new_id`: ONE change (one undo): the key of the place and the `from:` of every place that reads it (found through the recipe graph).
+    Only references to this place change. EditRefused, nothing written, for a name the checker would refuse or one already used."""
+    graph, kind, old, tier, entry_path = _named(raw, place, "renamed")
+    problem = place_name_problem(raw, old, new_id, kind)
+    if problem:
+        raise EditRefused(problem)
+    readers = place_readers(raw, place)
+    edits: List[Any] = [SetValue(reader.from_path, new_id) for reader in readers]
+    edits.append(RenameKey(entry_path, new_id))
+    problem = _checker_refusal(raw, edits)
+    if problem:
+        raise EditRefused(problem)
+    who = f"; {len(readers)} place{'s' if len(readers) != 1 else ''} read it and now say '{new_id}': " + ", ".join(r.words for r in readers) if readers else "; nothing reads it"
+    notes = ("The file the place is written in, if it has one, keeps its old name; the text of the recipe guide, if you wrote one, may still name the old id.",)
+    return Compound(tuple(edits), f"rename named {kind} {old} to {new_id}{who}", notes)
+
+
+def delete_plan(raw: Any, place: str) -> DeletePlan:
+    """What deleting the named T2 or named T3 `place` touches: who reads it, what they would read instead, and whether the format allows that (D-1470: a named T3 reads a named T2 only; a place
+    "steps for this plot" reads a named T3 only)."""
+    graph, kind, ident, tier, entry_path = _named(raw, place, "deleted")
+    readers = tuple(place_readers(raw, place))
+    if not readers:
+        return DeletePlan((), None, None)
+    entry = graph.place_entry(place)
+    if kind == "T2":
+        target = graph.node(place).table
+        wrong = [r for r in readers if r.kind != "P"]
+        problem = (f"{', '.join(r.words for r in wrong)} read{'s' if len(wrong) == 1 else ''} this named T2, and a named T3 must read a named T2: it cannot read a table. "
+                   "Move or delete those first.") if wrong else None
+    else:
+        target = entry.get("from") if isinstance(entry.get("from"), str) else None
+        wrong = [r for r in readers if r.kind == "PS"]
+        problem = (f"{', '.join(r.words for r in wrong)} is a place the audit made, and it must read a named T3: it cannot read a named T2.") if wrong else None
+        if target is None:
+            problem = "This named T3 does not say what it reads, so there is nothing for its readers to read instead."
+    return DeletePlan(readers, target, problem)
+
+
+def delete_place(raw: Any, place: str, *, rewire: bool = False) -> Compound:
+    """Delete the named T2 or named T3 `place`: ONE change (one undo). A place nothing reads is deleted. A place that is read is NOT deleted unless `rewire` is True: the places that read it then
+    read what it read (its `from:`: a named T3 or plot that read a named T2 reads the table, a plot that read a named T3 reads that T3's named T2), and the steps of the deleted place are no longer
+    run for them. EditRefused when it is read and `rewire` is False (the readers are named), or when the format does not allow the readers to read what the place read."""
+    graph, kind, ident, tier, entry_path = _named(raw, place, "deleted")
+    plan = delete_plan(raw, place)
+    if plan.readers and not rewire:
+        raise EditRefused(f"{', '.join(r.words for r in plan.readers)} read{'s' if len(plan.readers) == 1 else ''} the named {kind} {ident}: it is not deleted until you say what they read instead.")
+    if plan.readers and plan.rewire_problem:
+        raise EditRefused(plan.rewire_problem)
+    edits: List[Any] = [SetValue(reader.from_path, plan.rewire_to) for reader in plan.readers]
+    held = _at(raw, entry_path[:-1])
+    only_one = isinstance(held, dict) and set(held) == {ident}        # the tier holds this place only: the whole tier key goes, not `tier2: {}`
+    edits.append(RemoveKey(entry_path[:-1] if only_one else entry_path))
+    after = (f"; {len(plan.readers)} place{'s' if len(plan.readers) != 1 else ''} now read {plan.rewire_to}: " + ", ".join(r.words for r in plan.readers)) if plan.readers else ""
+    return Compound(tuple(edits), f"delete named {kind} {ident}{after}",
+                    ("If the place was written in a file of its own, that file stays in the folder but is no longer read.",))

@@ -41,7 +41,8 @@ from __future__ import annotations
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
-# consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
+# consumes: app/handlers/recipe_guide_handlers.py (guide_button_ui above the Info panel; define_recipe_guide_server: the guide of the recipe, D-1635, D-1658)
+# consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385, and the guide of the recipe, D-1655; HOME, BLUEPRINT: the nav values)
 # consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
 # consumes: app/shared/notices.py (alert_row, lines_of_space: each user space shows only its own Alerts lines, D-1412; a BLUEPRINT line is a button that opens the place that fixes it, D-1407)
 # consumed_by: app/src/server.py
@@ -103,13 +104,15 @@ from app.modules.t3_audit_engine import (
 from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_plot, source_tables_of_table
 from utils.lineage_data import lineage_of
 from utils import display_names, portable_names
-from app.modules.recipe_open import RECIPE_CANNOT_OPEN
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller, memory_for
 from app.modules import tables_list
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
 from app.modules.orchestrator_helpers import accordion_open
+from app.handlers.recipe_guide_handlers import define_recipe_guide_server, guide_button_ui
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
@@ -282,6 +285,9 @@ def define_server(input, output, session, *,
     def _report_plot_exception(exc, component, location):
         _report_issue(capture_entry(exc, component, location), str(exc), "error")
 
+    # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
+    _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
+
     def _report_plot_warning(warning):
         _report_issue(warning.with_timestamp().to_audit_row(), plot_warning_text(warning), "warning")
 
@@ -428,7 +434,7 @@ def define_server(input, output, session, *,
         ADR-094 point 6): a reader that builds a table calls this, so the orchestrator is never called with "" or None."""
         recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         if not recipe_id:
-            raise RuntimeError("No data analysis recipe is chosen, so no table can be read.")
+            raise NoRecipeChosen("No data analysis recipe is chosen, so no table can be read.")
         return recipe_id
 
     # The Tables section of the left panel (D-1397, D-1398): None while the screen follows the open plot; a table id after the user picked a table the open plot does not read.
@@ -444,7 +450,8 @@ def define_server(input, output, session, *,
             return None
         try:
             return tables_list.valid_pick(pick, _open_graph())
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_picked_table", "the table picked in the Tables list is not followed")
             return None
 
     def _view_offer():
@@ -458,7 +465,8 @@ def define_server(input, output, session, *,
             plot = _open_plot_id()
             if plot and graph.has_node(f"P:{plot}"):
                 return [c.value for c in place_path.choices(graph, raw, plot)], place_path.start_choice(graph, plot)
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_view_offer", "the choices of what is shown are cut down to Source and T1")
             if picked is not None:
                 return [place_path.SRC, place_path.T1], place_path.T1
         return None, "T3"
@@ -495,7 +503,8 @@ def define_server(input, output, session, *,
         try:
             tables = [name for _node, name in source_entries(_open_graph())]
             blocks = held_file_blocks(orchestrator, recipe_id, tables)
-        except Exception:      # noqa: BLE001 - the recipe cannot be drawn as a graph: the message above already says why nothing is shown
+        except Exception as exc:      # the recipe cannot be drawn as a graph: the message above already says why nothing is shown; any other fault is told
+            _reader_fault(exc, "_held_files_ui", "the files this session holds are not listed")
             return ui.div()
         if not any(b.file_name for b in blocks):
             return ui.div()
@@ -587,14 +596,16 @@ def define_server(input, output, session, *,
             return ""
         try:
             return place_path.place_text_with_table(_open_graph(), active_cfg().raw_config, place)
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_place_words_of", "the name of a place is not shown")
             return ""
 
     def _plot_reads(p_id: str) -> str:
         """The node the plot `p_id` reads (its `from:`), "" when the recipe cannot say."""
         try:
             return place_path.plot_place(_open_graph(), p_id)
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_plot_reads", "the table a plot reads is not named")
             return ""
 
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
@@ -607,7 +618,8 @@ def define_server(input, output, session, *,
             return []
         try:
             graph = _open_graph()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_audit_nodes_for", "the audit steps of a plot are not listed")
             return []
         found = nodes_reaching_plot(graph, nodes, subtab_id.removeprefix("subtab_"))
         return list({n.get("id"): n for n in found}.values())
@@ -635,7 +647,8 @@ def define_server(input, output, session, *,
             return None
         try:
             return _effective_source_table(_open_plot_id())
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_view_source_table", "the source table of the view is not known to the filters")
             return None
 
     def _current_view_key():
@@ -656,7 +669,8 @@ def define_server(input, output, session, *,
                 lf, _facts, _ = _audit_shown_table()
             except SilentException:
                 raise
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "_current_view_key", "the columns of the table shown are not part of the view key", TOLD_BY_THE_TABLE)
                 lf = None
             return view_identity(shown, recipe_id, _shown_columns(lf))
         view = _exploration_view()
@@ -743,7 +757,8 @@ def define_server(input, output, session, *,
         picked = _picked_table()
         try:
             return place_path.resolve(_open_graph(), None if picked else _open_plot_id(), picked or _spec_table(spec), view)
-        except RECIPE_CANNOT_OPEN:      # a recipe that cannot be opened has no place; the gate, the data status or the session panel says why (`app/modules/recipe_open.py`)
+        except Exception as exc:      # a recipe that cannot be opened has no place; the gate, the data status or the session panel says why (`app/modules/recipe_open.py`); any other fault is told
+            _reader_fault(exc, "_place_of_choice", "the place that the data choice shows is not known")
             return None
 
     def _original_place_lf(node: str, keys=None):
@@ -779,7 +794,8 @@ def define_server(input, output, session, *,
         try:
             words = place_path.place_text(_open_graph(), active_cfg().raw_config, node)
             kind = _open_graph().node(node).kind
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_badge_words", "the words of the place are missing in the badge of the table")
             return "", ""
         if choice == "T3" and kind not in ("T3", "PS"):
             return words, ""
@@ -795,7 +811,8 @@ def define_server(input, output, session, *,
             if shown is None or shown.nothing_chosen or shown.data_place is None:
                 return None
             return _audited_place_lf(shown.data_place) is not None
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_audit_view_state", "the badge does not say whether the table is audited", TOLD_BY_THE_TABLE)
             return None
 
     def _plot_table_changed(plot_id: str) -> bool | None:
@@ -806,7 +823,8 @@ def define_server(input, output, session, *,
             return None
         try:
             return plot_id in _the_place_audit().affected_plots(_open_recipe_id(), nodes, _recipe_plans())
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_plot_table_changed", "the page does not say whether the audit steps changed the table of a plot", TOLD_BY_THE_TABLE)
             return None
 
     # ── The shown item of Audit mode (slice 3a of the new Audit flow; D-0653, D-0654, D-0655, D-0657) ────────────────────────────────
@@ -896,7 +914,8 @@ def define_server(input, output, session, *,
             return _audit_viewed()
         except SilentException:
             raise
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_audit_viewed_safe", "the table shown in Audit mode is not known to the page", TOLD_BY_THE_TABLE)
             return None
 
     def _audit_readers(with_trial: bool = False) -> Readers:
@@ -980,7 +999,8 @@ def define_server(input, output, session, *,
             return [(name, str(schema[name])) for name in schema.names()]
         except SilentException:
             raise
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_columns_at_place", "the columns of a place are not listed", TOLD_BY_THE_TABLE)
             return None
 
     def _shown_columns(lf) -> list:
@@ -991,7 +1011,8 @@ def define_server(input, output, session, *,
         try:
             schema = lf.collect_schema()
             return [(name, str(schema[name])) for name in schema.names()]
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_shown_columns", "the columns of the table shown are not part of the view key", TOLD_BY_THE_TABLE)
             return [("?", "error")]
 
     def _resolve_active_lf(spec: dict | None, tier: str | None = None, original: bool = False, with_trial: bool = False):
@@ -1285,7 +1306,8 @@ def define_server(input, output, session, *,
         """How many of them were written at a table the plot is built from (not at its own tier 3)."""
         try:
             own = _open_graph().plot_from((subtab_id or "").removeprefix("subtab_"))      # the place the plot reads: its own place (a plot owns none, D-1456)
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_upstream_step_count", "the number of audit steps written upstream is not given")
             return 0
         return len([n for n in _audit_nodes_for(subtab_id) if n.get("place") != own])
 
@@ -1612,7 +1634,8 @@ def define_server(input, output, session, *,
         # the stored tables; a plot the opening cannot draw is told by name with its reason (D-0766) and the recipe stays listed.
         try:
             _opening_signature = opening_signature(_open_recipe, _data_analysis_recipe_keys())
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_home_gate", "the wait for the opening of the recipe is skipped", TOLD_BY_THE_TABLE)
             _opening_signature = None   # the recipe or its data cannot be read: the assembly below says why
         if recipe_gate_version is not None and _opening_signature is not None and opening_waits(opening_state.get(), orchestrator.listed_recipes(bootloader.available_data_analysis_recipes), _open_recipe, _opening_signature):
             # PROVISIONAL (D-0334 asks for a progress line, not for this waiting sentence): the text of the alert that stands in the place of the theater while the
@@ -1637,7 +1660,7 @@ def define_server(input, output, session, *,
                 on_inputs_changed=_tell_inputs_changed,
             )
 
-        except Exception as e:
+        except Exception as e:      # told: the alert in the place of the theater carries the reason
             return ui.div(plain_markdown(f"**Data Assembly Failed**: {e}"), class_="alert alert-danger")
         lf_full.collect_schema().names()      # the stored table can be read (a failure here was never the alert above)
         return None
@@ -2011,7 +2034,8 @@ def define_server(input, output, session, *,
                 return
             try:
                 tables = _open_graph().collections()
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "_track_table_pick", "a table picked in the Tables list is not followed")
                 return
             new = tables_list.pick_from_choice(choice, _open_plot_target(), tables)
             if table_pick.get() != new:        # R3: the write is guarded
@@ -2047,7 +2071,7 @@ def define_server(input, output, session, *,
         """The empty plot area of a picked table: the plots built from it as buttons (D-1416), or "No plot for this table". Real buttons, named by the name of the plot tab; a click sends the plot id."""
         try:
             buttons = tables_list.plot_buttons(active_cfg().raw_config, tables_list.plots_of_table(_open_graph(), table))
-        except Exception:
+        except RECIPE_CANNOT_OPEN:      # told by the gate; any other fault shows at this output (never a false "No plot for this table")
             buttons = []
         if not buttons:
             return ui.div(ui.p(tables_list.NO_PLOT_WORDS, class_="text-muted m-0"), class_="spv-no-plot-holder d-flex align-items-center justify-content-center")
@@ -2067,7 +2091,8 @@ def define_server(input, output, session, *,
                 return
             try:
                 found = tables_list.plot_buttons(active_cfg().raw_config, [click.get("plot")])
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "_open_plot_from_pick", "a click on a plot of the picked table did not open it")
                 return
             if not found:
                 return
@@ -2098,7 +2123,7 @@ def define_server(input, output, session, *,
             return ui.p(tables_list.AUDIT_NOTE, class_="spv-tables-note")
         try:
             entries = tables_list.tables_listed(_open_graph(), active_cfg().raw_config)
-        except Exception as exc:
+        except Exception as exc:      # told: the line in the place of the list carries the reason
             return ui.p(f"The tables of this recipe cannot be listed: {exc}", class_="spv-tables-note text-danger")
         if not entries:
             return ui.p("The recipe has no table.", class_="spv-tables-note")
@@ -2142,7 +2167,8 @@ def define_server(input, output, session, *,
             graph, raw = _open_graph(), active_cfg().raw_config
             plot = _open_plot_id()
             entries = place_path.table_choices(graph, raw, picked) if picked else (place_path.choices(graph, raw, plot) if plot and graph.has_node(f"P:{plot}") else [])
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "data_strip_ui", "the choices of what is shown are missing")
             entries = []
         data_choices = {}
         for entry in entries:
@@ -2209,10 +2235,11 @@ def define_server(input, output, session, *,
 
     # The right panel follows the mode in HOME (D-0375, D-0385): closed in Exploration, open in Audit mode, closed again when the user leaves
     # Audit mode. The other user spaces keep it open (D-0381). The rule is the pure function `frame_widths.right_panel_open`. The effect
-    # follows the user space and the mode only; it sends a change only when the answer differs from the one it sent last (R3), so a panel the
+    # follows the user space, the mode and the guide of the recipe (it stands in this panel, D-1655) only; it sends a change only when the answer differs from the one it sent last (R3), so a panel the
     # user opened by hand stays as she left it until the mode or the user space changes. Where the panel is not in the page (ADR-044) there
     # is nothing to drive.
     _right_panel_sent = {"open": None}
+    _guide_open = reactive.Value(False)      # the guide of the recipe stands in the right panel (recipe_guide_handlers.py sets it)
 
     @reactive.Effect
     def _drive_right_panel():
@@ -2220,7 +2247,7 @@ def define_server(input, output, session, *,
         mode = home_mode.get()
         if not bootloader.get_sidebar_config("home", "right").visible:
             return
-        wanted = frame_widths.right_panel_open(space, mode, _audit_available())
+        wanted = frame_widths.right_panel_open(space, mode, _audit_available(), _guide_open.get())
         with reactive.isolate():
             if _right_panel_sent["open"] is wanted:
                 return
@@ -2340,6 +2367,7 @@ def define_server(input, output, session, *,
         except SilentException:
             raise
         except Exception as exc:
+            _reader_fault(exc, "shown_band_ui", "the line of the table shown cannot be given", TOLD_BY_THE_TABLE)
             shown = _audit_viewed_safe()
             if shown is None:
                 return ui.div(ui.tags.span("What is shown cannot be told: the recipe cannot be read.", class_="spv-shown-band-line"), class_="spv-shown-band")
@@ -2424,8 +2452,8 @@ def define_server(input, output, session, *,
                 new_val = str(out_path)
                 if anchor_path.get() != new_val:
                     anchor_path.set(new_val)
-        except Exception:
-            pass
+        except Exception as exc:
+            _reader_fault(exc, "_sync_anchor_path", "the first table of the recipe is not followed")
 
     # Data change detection — runs as a side-effect separate from dynamic_tabs render.
     # Reads data_analysis_recipe_id to react when the user switches data analysis recipes; computes source file
@@ -2515,7 +2543,8 @@ def define_server(input, output, session, *,
                 try:
                     with reactive.isolate():
                         view_dbh = _data_analysis_recipe_keys().data_batch_hash
-                except Exception:
+                except Exception as exc:
+                    _reader_fault(exc, "_sync_session_provenance", "the data of the view is not compared with the data that changed", TOLD_BY_THE_TABLE)
                     view_dbh = None
                 _words = data_change_notice_for(cur.get("data_files"), new_data_files, view_dbh, new_dbh)      # walk W6: a hash that differs is not always a file that changed
                 if _words:
@@ -2684,7 +2713,8 @@ def define_server(input, output, session, *,
                 else:
                     try:
                         new = plot_kept_above(_open_graph(), shown.place, held_plot.get())
-                    except RECIPE_CANNOT_OPEN:      # the recipe cannot be opened now: no plot is kept; the gate or the session panel says why
+                    except Exception as exc:      # the recipe cannot be opened now: no plot is kept; the gate or the session panel says why; any other fault is told
+                        _reader_fault(exc, "_track_held_plot", "the plot kept above the table shown is not known")
                         new = None
         with reactive.isolate():
             if held_plot.get() != new:
@@ -2731,14 +2761,16 @@ def define_server(input, output, session, *,
         try:
             keys = _data_analysis_recipe_keys()
             recipe_part = f"{safe_input(input, 'data_analysis_recipe_id', '')}@{keys.data_analysis_recipe_sha256[:12]}:{keys.data_batch_hash[:12]}"
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_chooser_key", "the column chooser cannot be tied to its table", TOLD_BY_THE_TABLE)
             return None
         if _in_audit():
             # Audit mode (slice 3a): the table is the one SHOWN. The key of the view holds the table, its tier and the digest of its columns; the signature of the audit steps is added so
             # that another set of steps (another table, maybe other columns) is another chooser.
             try:
                 audited = repr(nodes_signature(_committed_place_nodes()))
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "_chooser_key", "the column chooser cannot be tied to the audit steps", ())
                 audited = "?"
             # no quotation mark in the key: it travels in an HTML attribute (the chooser emits it with itself)
             return "|".join((recipe_part, "audit", repr(_current_view_key()).replace("'", ""), audited.replace("'", "")))
@@ -2746,7 +2778,8 @@ def define_server(input, output, session, *,
         view = _exploration_view()
         try:
             table = _effective_source_table(p_id) if view == "SRC" else (picked or "")
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "_chooser_key", "the column chooser cannot be tied to its table")
             table = ""
         audit_t3 = _in_audit() and view == "T3"
         # the columns the audit steps drop from this table: the chooser is built again when they change (a filter does not change its columns)
@@ -2756,7 +2789,8 @@ def define_server(input, output, session, *,
         if _in_audit() and view in ("T1", "T2"):
             try:
                 audited_view = repr(nodes_signature(_committed_place_nodes()))
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "_chooser_key", "the column chooser cannot be tied to the audit steps", ())
                 audited_view = "?"
         return "|".join((recipe_part, str(p_id), view, str(table), "audit" if audit_t3 else "view", drops, audited_view))
 
@@ -2773,7 +2807,8 @@ def define_server(input, output, session, *,
             try:
                 note = row_count_note(int(_preview_lf(spec, p_id).select(pl.len()).collect().item()),
                                       bool(safe_input(input, "preview_all_rows", False)))
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "home_data_preview_badge", "the row count of the table is not shown", TOLD_BY_THE_TABLE)
                 note = None
             return ui.div(ui.tags.span(note, class_="spv-view-note"), class_="spv-view-badge-row") if note else ui.div()
         shown_item_view = None
@@ -2793,7 +2828,8 @@ def define_server(input, output, session, *,
                 shown_state = _audit_shown_table(with_trial=True)[1].state
                 audit_state = (shown_state == AUDITED) if view in ("T1", "T2", "T3") else None
                 tried_here = shown_state == TRIAL
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "home_data_preview_badge", "the badge does not say whether the table is audited", TOLD_BY_THE_TABLE)
                 audit_state = None
         else:
             view_value = _exploration_view()
@@ -2805,8 +2841,9 @@ def define_server(input, output, session, *,
                 table = shown_item_view.table
             else:
                 table = _effective_source_table(p_id) if view == "SRC" else None
-        except Exception:
-            table = None   # the table itself says why it cannot be shown
+        except Exception as exc:      # the table itself says why it cannot be shown; any other fault is told
+            _reader_fault(exc, "home_data_preview_badge", "the source table is not named in the badge")
+            table = None
         # D-0488: rows and hidden columns of exactly the table the grid is cut from. A table that cannot be built gives no sentence: the grid
         # shows (and reports) the error in the table's place, the badge stays quiet so that the error is neither hidden nor repeated.
         total_rows, hidden = None, 0
@@ -2825,7 +2862,8 @@ def define_server(input, output, session, *,
                 kept = [c for c in names if c in chosen]
                 # an empty choice shows every column, as the grid does
                 hidden = 0 if not kept else len(names) - len(kept)
-        except Exception:
+        except Exception as exc:      # the grid shows the error of a table that cannot be built; any other fault is told
+            _reader_fault(exc, "home_data_preview_badge", "the rows and hidden columns of the table are not counted", TOLD_BY_THE_TABLE)
             total_rows, hidden = None, 0
         badge = view_badge(view, equals, len(_applied_for_view()), place_text=place_text,
                            mode="audit" if _in_audit() else "exploration", audited_steps=audit_steps,
@@ -2848,14 +2886,15 @@ def define_server(input, output, session, *,
                 try:
                     if trial_state.get() is not None and _audit_shown_table(with_trial=True)[1].state == TRIAL:
                         trial_word = " (TRIAL, not applied)"
-                except Exception:
+                except Exception as exc:
+                    _reader_fault(exc, "home_data_preview_title", "the title does not say that the table is a trial", TOLD_BY_THE_TABLE)
                     trial_word = ""
                 return f"Data Preview: {_shown_name(shown)}{trial_word}{caps}"
         picked = _picked_table()
         if picked:
             try:
                 label = next(e.label for e in tables_list.tables_listed(_open_graph(), active_cfg().raw_config) if e.id == picked)
-            except Exception:
+            except Exception:      # cosmetic: the title names the table by its id when its label cannot be read (the Tables list tells why it cannot be listed)
                 label = picked
             return f"Data Preview: {label}{caps}"
         return "Data Preview" + caps
@@ -2954,7 +2993,8 @@ def define_server(input, output, session, *,
                 ui.div(ui.input_text("preview_col_selector_key", None, value=_chooser_key(p_id) or ""), style="display:none;"),
                 class_="mb-2 w-100 column-picker-container spv-text-xs",
             )
-        except Exception:
+        except Exception as exc:      # the table says why it cannot be built; any other fault is told
+            _reader_fault(exc, "home_col_selector_ui", "the column chooser is missing", TOLD_BY_THE_TABLE)
             return ui.div()
 
 
@@ -2966,7 +3006,8 @@ def define_server(input, output, session, *,
         from app.modules.info_view import info_view_ui
         try:
             info = (active_cfg().raw_config or {}).get("info")
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "data_analysis_recipe_info_ui", "the info of the recipe is not shown")
             info = None
         return info_view_ui(info, empty_text="No info in this data analysis recipe.")
 
@@ -3056,7 +3097,7 @@ def define_server(input, output, session, *,
         md_file = _HELP_DIR / _ws_file_map.get(ws, "home.md")
         try:
             md_text = md_file.read_text(encoding="utf-8")
-        except Exception:
+        except Exception:      # the page says so itself: the help text says "No help available" for this user space
             md_text = f"No help available for **{frame_widths.SPACE_LABELS.get(ws, ws)}**."
         m = ui.modal(
             plain_markdown(md_text),
@@ -3130,7 +3171,8 @@ def define_server(input, output, session, *,
         try:
             data_analysis_recipe_choices = list(orchestrator.listed_recipes(bootloader.available_data_analysis_recipes))
             default_data_analysis_recipe = bootloader.get_default_data_analysis_recipe()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "sidebar_tools_ui", "the list of recipes is empty", ())
             data_analysis_recipe_choices = []
             default_data_analysis_recipe = None
 
@@ -3342,6 +3384,8 @@ def define_server(input, output, session, *,
                 # F-26/Processing Issues: the right sidebar doesn't exist at all in
                 # pipeline-static/pipeline-exploration-simple.
                 ui.output_ui("notification_log_panel_ui") if include_notification_log else ui.div(),
+                # D-1658: the guide of the recipe, above the Info panel and outside the accordion, so that it is there when Info is folded
+                guide_button_ui() if workspace_key == "home" else None,
                 ui.accordion(
                     *panels,
                     id="nav_accordion",
@@ -3665,6 +3709,7 @@ def define_server(input, output, session, *,
             recipe_gate_version=recipe_gate_version,
             opening_state=opening_state,
             notify=_notify,
+            reader_fault=_reader_fault,
             recipe_run_version=recipe_run_version,
             shown_recipe=shown_recipe,
             id_run_state=id_run_state,
@@ -3736,6 +3781,10 @@ def define_server(input, output, session, *,
         areas_epoch=result_areas_epoch,
     )
 
+
+    # The guide of the recipe: the button above Info, the right panel, the pop-up (D-1635, D-1655, D-1658)
+    define_recipe_guide_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=safe_input, guide_open=_guide_open, home_mode=home_mode,
+                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger)
 
     # ── Phase 21-F + 22-J: Filter UI + T3 audit + propagation modal ──────────
     # Moved to app/handlers/filter_and_audit_handlers.py (Phase 24-D, ADR-051).
@@ -3833,6 +3882,7 @@ def define_server(input, output, session, *,
         committed_nodes=_committed_place_nodes,
         place_name=_place_name,
         open_plot=_open_plot_id,
+        notification_log=notification_log,
     )
 
     # ── LINEAGE-VIEW-G: the lineage panel of Audit mode (list and map of dots to choose the place of an audit step, D-0629, D-0634) ──

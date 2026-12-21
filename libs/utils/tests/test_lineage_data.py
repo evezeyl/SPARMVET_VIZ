@@ -282,3 +282,24 @@ def test_a_join_of_a_kind_the_app_cannot_yet_follow_marks_its_place_and_a_follow
     for how in ("left", "inner", "semi"):
         lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B", how)])}, {"p": plot("J")}))
         assert lin.node("T1:J").unfollowed == "", how
+
+
+# ---------------------------------------------------------------- the `why` of a place (D-1655)
+
+def why_recipe():
+    join = F.join(["a", "b"], [F.join_step("b")], tier2=[F.keep("a", "ne", "x")], why="One row per sample with its result.")
+    raw = F.recipe({"a": F.schema(["sample_id", "a"], keys=["sample_id"]), "b": F.schema(["sample_id", "b"], keys=["sample_id"], why="   ")},
+                   {"ab": join}, {"p": F.plot("ab", why="Answers: how many?\n  Second line.")})
+    raw["joins"]["ab"]["tier2"][F.t2_id("ab")]["why"] = "Only the rows with a result."
+    return raw
+
+
+def test_the_why_of_a_table_a_named_place_and_a_plot_is_in_the_text_of_its_node_and_none_is_invented():
+    from utils.lineage_layout import node_detail
+    lineage = lineage_of(why_recipe())
+    detail = {n.id: node_detail(lineage, n) for n in lineage.nodes}
+    assert detail["T1:ab"][2] == "Why (written in the recipe): One row per sample with its result."
+    assert detail[f"T2:{F.t2_id('ab')}"][2] == "Why (written in the recipe): Only the rows with a result."
+    assert "Why (written in the recipe): Answers: how many? Second line." in detail["P:p"], "a figure says its why too, on one line"
+    for nid in ("T1:a", "T1:b"):
+        assert not any("Why" in line for line in detail[nid]), "no why in the recipe (or a blank one): no line, never an invented reason"

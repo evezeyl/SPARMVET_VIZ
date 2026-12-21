@@ -28,8 +28,8 @@ def info_view_ui(info: Any, *, empty_text: str, link_keys: Iterable[str] = (), l
     """The lines of `info` as the Info panel shows them; `empty_text` when there is nothing to show."""
     try:
         lines = info_lines(info)
-    except Exception:
-        lines = []
+    except Exception as exc:      # PROVISIONAL words: a fault must not read as "no info" (D-0050); the panel says that the info could not be shown, and why
+        return ui.div(ui.tags.small(f"The info of this recipe cannot be shown: {type(exc).__name__}: {exc}", class_="text-danger"), class_="p-1")
     if not lines:
         return ui.div(ui.tags.small(empty_text, class_="text-muted"), class_="p-1")
     links = set(link_keys)

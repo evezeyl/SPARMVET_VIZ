@@ -39,6 +39,7 @@ from shiny import reactive, render, ui
 
 from app.modules.audit_try import COUNTING, KIND_FILTER, condition_lines
 from app.modules import step_reach
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.step_bar import CONDITION_EDIT_HINT, CONDITION_HINT, KIND_CHOICES, KIND_LABEL, STEP_BAR_LABEL, TRY_BUTTON, drop_words, kind_of_input, try_state
 
 FIGURE_LINE = "A figure is shown. A step is written at a table, never at a figure. {plot} reads {place}."          # PROVISIONAL
@@ -46,7 +47,7 @@ SHOW_TABLE_LABEL = "Show the table this plot reads"                             
 
 
 def define_step_bar_server(input, output, session, *, in_audit: Callable[[], bool], safe_input, pending_filters, shown_place: Callable[[], Optional[str]],
-                           columns_at, home_visits=None, open_graph=None, recipe_raw=None, committed_nodes=None, place_name=None, open_plot=None):
+                           columns_at, home_visits=None, open_graph=None, recipe_raw=None, committed_nodes=None, place_name=None, open_plot=None, notification_log=None):
     """Register the outputs of the step bar.
 
     Parameters (kwargs):
@@ -60,10 +61,13 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
                        plot open: for the choice "This step reaches" and its sentence; without them the choice is not offered
     """
 
+    _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
+
     def _graph():
         try:
             return open_graph() if open_graph is not None else None
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "step_bar._graph", "the step bar cannot read the recipe graph")
             return None
 
     def _places(place: Optional[str]) -> tuple:
@@ -87,7 +91,8 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
             if problem:
                 return step_reach.ReachPlan(problem, step_reach.plot_of_choice(value), "", problem)
             return step_reach.plan_for(raw, graph, places[0], value, label, name)
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "step_bar._plan", "the sentence of where the step is written is missing")
             return None
 
     def _columns_of_shown(place: Optional[str]) -> list:
@@ -96,7 +101,8 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
             return []
         try:
             return [name for name, _ in (columns_at(place) or ())]
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "step_bar._columns_of_shown", "the columns of the table shown are not listed", TOLD_BY_THE_TABLE)
             return []
 
     @output
@@ -186,7 +192,8 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
         try:
             raw = recipe_raw()
             options = step_reach.choices(graph, places[0], lambda plot: step_reach.plot_label_of(raw, plot), open_plot() if open_plot is not None else None)
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "step_bar.step_reach_ui", "the choice of the plots the step reaches is missing")
             return ui.div()
         with reactive.isolate():
             current = safe_input(input, "step_reach", step_reach.ALL)
@@ -208,7 +215,8 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
                 reads = graph.plot_from(str(place)[2:])
                 raw = recipe_raw() if recipe_raw is not None else {}
                 words = FIGURE_LINE.format(plot=step_reach.plot_label_of(raw, str(place)[2:]), place=(place_name or (lambda n: n))(reads))
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "step_bar.step_reach_line_ui", "the sentence about the figure shown is missing")
                 return ui.div()
             return ui.div(ui.div(words, class_="spv-stepbar-line", role="status"),
                           ui.tags.button(SHOW_TABLE_LABEL, type="button", class_="spv-lin-show",

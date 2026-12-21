@@ -85,38 +85,17 @@ For full CLI reference and current integrity suite results, see [Transformer & V
 ### 3. Visualization Factory
 *Location: `libs/viz_factory/tests/`*
 
-- **`viz_factory_integrity_suite.py`** *(Master Suite)*
-  Validates all registered components against their test YAMLs. Saves a report to `tmp/viz_factory/`.
+- **`test_every_yaml_example_renders.py`** *(the test of every component)*
+  Takes the `yaml_example` of every registered component, draws it and checks it in a small generated recipe. The old hand-written test recipes and the integrity suite were removed (ADR-106 V10).
   ```bash
-  ./.venv/bin/python libs/viz_factory/tests/viz_factory_integrity_suite.py
-  ```
-
-- **`debug_runner.py`** *(Single Component Runner)*
-  Tests one VizFactory component from a step list data analysis recipe YAML.
-  ```bash
-  ./.venv/bin/python libs/viz_factory/tests/debug_runner.py \
-      --data-analysis-recipe libs/viz_factory/tests/test_data/geom_bar_test.yaml \
-      --output tmp/viz_test/geom_bar.png
+  PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_every_yaml_example_renders.py -q
   ```
 
 - **`debug_distiller.py`**
-  Tests the distiller (data-to-plot-spec conversion) stage in isolation.
+  Draws one plot with plotnine's colour distiller scale (a plotnine check, no recipe).
   ```bash
   ./.venv/bin/python libs/viz_factory/tests/debug_distiller.py \
       --out tmp/distiller_test.png
-  ```
-
-- **`debug_audit.py`**
-  Audits the component registry for coverage gaps relative to the task list.
-  ```bash
-  ./.venv/bin/python libs/viz_factory/tests/debug_audit.py
-  ./.venv/bin/python libs/viz_factory/tests/debug_audit.py --report
-  ```
-
-- **`debug_bulk_sync.py`**
-  Bulk synchronization pass over `assets/gallery_data/` example data analysis recipes.
-  ```bash
-  ./.venv/bin/python libs/viz_factory/tests/debug_bulk_sync.py
   ```
 
 - **`debug_viz_factory_tier3.py`**

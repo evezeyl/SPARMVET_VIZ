@@ -38,6 +38,9 @@ The side panels follow the window width. To change a panel's width, drag the gri
 ### The seed line and Reshuffle
 A plot with a random layer (for example jitter) shows a line with its plot: the seed and where it comes from, for example "seed 0, written in the recipe". The same data and recipe then give the same picture everywhere. In **Audit** mode, a plot whose seed is written nowhere also has **Reshuffle**: it draws another arrangement and pins it as an audit step; **Remove the pinned seed** goes back. A seed written in the recipe is kept, so those plots have no Reshuffle.
 
+### The guide of the recipe (?Recipe)
+The button **?Recipe**, above Info, opens the guide the author of the recipe wrote: what the recipe does, and where a filter belongs. Under it stand the places and steps as the recipe itself writes them. The guide does not describe your audit steps. The line under the button says when a recipe has no guide or when there is a note about it, for example that it was written for another version of the recipe. **Open larger** shows it in a wide window.
+
 ### Info and Alerts (left sidebar)
 **Info** shows what the recipe says about itself. **Alerts** lists the notices of this session (for example that a recipe was loaded or that filters were removed).
 

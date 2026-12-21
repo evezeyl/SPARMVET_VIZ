@@ -73,6 +73,7 @@ class LineageNode:
     join_base: str = ""                       # a joined table: the shown name of the table its first join starts from ("meta" for the metadata)
     joins: Tuple["JoinStep", ...] = ()        # a joined table: the join steps of its tier 1, in step order (empty: none could be read, only the set `made_of` is known)
     table: str = ""                           # the table the node belongs to (a named place, a figure: the table it reads); "" for none
+    why: str = ""                             # the recipe's own `why` of this place (D-1655): why it exists, as the author wrote it; "" when the recipe gives none (never invented)
 
 
 @dataclass(frozen=True)
@@ -280,6 +281,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         body = recipe_tiers.plot_entry(raw, node.name) if node.kind == "P" else graph.place_entry(nid) if node.kind in recipe_tiers.NAMED_KINDS else recipe_tiers.collection_body(raw, node.name)
         label = str(body.get("ui_label") or "") if isinstance(body, dict) else ""
         text = str(body.get("description") or "") if isinstance(body, dict) else ""
+        why = str(body.get("why") or "").strip() if isinstance(body, dict) else ""
         choosable, reason = True, ""
         made_of: List[str] = []
         joins: Tuple[JoinStep, ...] = ()
@@ -312,7 +314,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
             if kind == "result":
                 what += " Nothing is built from it: it is a result table of its own."
         nodes.append(LineageNode(nid, kind, tier, node.name, table_kind, what, label, text, choosable, reason, brings_metadata(nid), n, columns, note, shown_of(nid), tuple(made_of) if table_kind == "joined" else (),
-                                 _unfollowed_join(node.steps), join_base, joins, node.table or ""))
+                                 _unfollowed_join(node.steps), join_base, joins, node.table or "", why))
     by_id = {n.id: n for n in nodes}
     edges = tuple((p, nid) for nid in ids for p in parents[nid])
 

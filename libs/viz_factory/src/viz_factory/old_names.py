@@ -16,6 +16,7 @@ old name here. `tests/test_old_component_names.py` proves that every old name of
 """
 from typing import Dict, Optional, Tuple
 
+from utils.component_names import old_name_sentence
 from viz_factory.registry import COMPONENT_OLD_NAMES
 
 
@@ -32,5 +33,5 @@ def old_name_refusal(name: str, table: Optional[Dict[str, str]] = None) -> Optio
     new = (OLD_COMPONENT_NAMES if table is None else table).get(name)
     if new is None:
         return None
-    return (f"{name!r} is the old name of the plot component {new!r}: every plot component now starts with plotnine_, modif_ or step_",
+    return (old_name_sentence(name, new),
             f"Suggestion: write {new}.")

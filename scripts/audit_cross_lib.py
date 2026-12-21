@@ -117,7 +117,7 @@ def scan(project_root: Path) -> list[dict]:
         # Tests are bundled with the lib but may import peers for integration
         # testing; assets/ are helper scripts, not importable lib modules.
         rel_parts = py_file.relative_to(libs_dir / from_lib).parts
-        if rel_parts and rel_parts[0] in ("tests", "assets"):
+        if rel_parts and rel_parts[0] in ("tests", "assets", "build"):      # build/: the copy a package build leaves (git-ignored)
             continue
 
         for lineno, module in extract_imports(py_file):
