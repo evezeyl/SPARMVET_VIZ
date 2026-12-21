@@ -903,6 +903,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **290 (small choices of the night, item 8) The switch "Condition on rows | Drop columns" above the data:** Your answer (Eve, 2026-12-21): a. Remove the switch. Both Try buttons are always there (D-1490); one trial at a time still holds; D-0992 is retired with it. READING, flagged: the help text `app/src/help/home.md` lines 28 and 48 still tell the user to choose "Drop columns" in the bar and must be rewritten with the change.
 
+**291 (small choices of the night, item 1) A step comment, a label or a description rebuilds stored tables:** Your answer (Eve, 2026-12-21): a. Leave it as it is. Her reason: a production recipe is made once and rarely edited, so the rebuild is acceptable. READING, flagged: `recipe_format_spec.md` 7.5 says a note must not rebuild a table; with a the text must say what is true (a comment, label or description of a step or table does rebuild), and the task COMMENT-KEY-ENTERS-THE-TABLE-KEY is closed as not done by decision.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
