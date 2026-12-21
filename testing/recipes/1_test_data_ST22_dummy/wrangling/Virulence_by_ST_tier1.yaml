@@ -1,0 +1,24 @@
+steps:
+  # Purpose: one row per sample, selected virulence gene hit, starting from the MLST table (one line per sample) so that EVERY sample stays,
+  # also a sample with no listed virulence gene (the join to the APEC/STEC list is a left join here, not the whitelist of ST22_Anchor, which
+  # would drop such a sample and so shrink the number of samples of its sequence type; issue #67).
+  - action: polars_join
+    right_ingredient: VirulenceFinder
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+
+  # A gene that is not on the list has no value in on_the_list: its row stays, the gene is empty (the sample is still counted in its sequence type).
+  - action: polars_join
+    right_ingredient: APEC_STEC_virulence_genes
+    left_on: [VF_gene]
+    right_on: [Gene_name]
+    how: left
+    maintain_order: left_right
+
+  - action: polars_with_columns
+    named_exprs:
+      Selected_Virulence_Genes: pl.when(pl.col('on_the_list')).then(pl.col('VF_gene'))
+
+  - action: polars_select
+    exprs: ["sample_id", "sequence_type", "Selected_Virulence_Genes"]

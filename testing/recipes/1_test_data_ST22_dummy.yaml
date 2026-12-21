@@ -201,8 +201,12 @@ additional_datasets_schemas:
     strip: true
     input_fields: !include '1_test_data_ST22_dummy/input_fields/APEC_STEC_virulence_genes_input_fields.yaml'
     tier1:
-      steps: []
-        # strip_whitespace: removed by the migration, it had nothing to act on (no String column at that point)
+      steps:
+        # A column that says "this gene is on the list": a left join with this table gives it the value true for a gene on the list and empty for a gene that is not,
+        # which is how Virulence_by_ST keeps every sample (the inner joins of ST22_Anchor and AR1 drop the genes that are not on the list, and with them the samples that have none).
+        - action: polars_with_columns
+          named_exprs:
+            on_the_list: pl.lit(True)
 
   AMR_phenotype_reference:
     ui_label: "AMR drug categories"
@@ -428,6 +432,15 @@ joins:
           maintain_order: true
     labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)", "gene": "AMR Gene", "identity": "ResFinder identity %", "overlap": "ResFinder overlap (coverage) %", "status": "Phenotype Status", "phenotype": "AMR Class / Phenotype"}
 
+  Virulence_by_ST:
+    ui_label: "Samples, their sequence type and virulence genes"
+    description: "One row per sample and selected virulence gene, starting from the MLST table so that every sample stays (also one with no listed virulence gene); the second stage counts, for each sequence type, the different samples that carry each gene against all the samples of that type."
+    from: [MLST, VirulenceFinder, APEC_STEC_virulence_genes]
+    tier1: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier1.yaml'
+    tier2:
+      gene_share_by_st: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier2.yaml'
+    labels: {"sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene"}
+
   AR1_MLST_Serotype_Virulence:
     ui_label: "AR1 MLST Serotype Virulence"
     description: Production-grade Sample-to-Gene Mapping (Abromics Pilot).
@@ -509,7 +522,7 @@ analysis_groups:
       virulence_bar: !include 1_test_data_ST22_dummy/plots/VirulenceFinder_counts_bar.yaml
       mlst_bar: !include 1_test_data_ST22_dummy/plots/MLST_counts_bar.yaml
       year_distribution: !include 1_test_data_ST22_dummy/plots/year_distribution.yaml
-      virulence_variants: !include 1_test_data_ST22_dummy/plots/integration_plot.yaml
+      virulence_by_sequence_type: !include 1_test_data_ST22_dummy/plots/virulence_by_sequence_type.yaml
 
   Cat 🐱:
     ui_label: "🐱 Cat"

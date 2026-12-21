@@ -80,9 +80,9 @@ def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(w
     lin, data = world
     ids = [n["id"] for n in data["nodes"]]
     lineage_ids = [i for i in ids if not i.startswith(("DS:", "FIG:"))]
-    assert len(lineage_ids) == 62 and lineage_ids == [n.id for n in lin.nodes]   # 29 tables of tier 1 (the metadata not counted), 9 named tier 2, 4 named tier 3, 20 plots
+    assert len(lineage_ids) == 64 and lineage_ids == [n.id for n in lin.nodes]   # 30 tables of tier 1 (the metadata not counted; +1 Virulence_by_ST on 2026-12-21), 10 named tier 2 (+1 gene_share_by_st), 4 named tier 3, 20 plots
     n_plots = sum(n.kind == "P" for n in lin.nodes)
-    assert len(ids) == len(set(ids)) == 62 + len(lin.sources), "the lineage nodes (a figure is a node of its own, the plot) and a source file for each original table but the metadata"
+    assert len(ids) == len(set(ids)) == 64 + len(lin.sources), "the lineage nodes (a figure is a node of its own, the plot) and a source file for each original table but the metadata"
     assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == len(ids), "every node is in the list once, under its independent graph"
     pos = {i: tuple(p) for i, p in data["layouts"][""].items()}
     assert set(pos) == set(ids) and _no_shared_position(pos)
@@ -100,7 +100,7 @@ def test_the_words_of_the_nodes(world):
     leaves = sorted(n["name"] for n in data["nodes"] if n["no_plot"])
     assert leaves == sorted(["Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"])
     n_viewonly = len(lin.sources) + sum(n.kind == "P" for n in lin.nodes)
-    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 62 - sum(n.kind == "P" for n in lin.nodes), "viewonly": n_viewonly}, "every table of the demo is a place (green); the source files and the figures are grey; none is red"
+    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 64 - sum(n.kind == "P" for n in lin.nodes), "viewonly": n_viewonly}, "every table of the demo is a place (green); the source files and the figures are grey; none is red"
     plot = next(n for n in data["nodes"] if n["kind"] == "P")
     assert not plot["choosable"] and plot["built_from"] == [] and plot["line"].endswith(": Figure") and plot["shape"] == "circle", "a figure is read-only and never a place (D-1456)"
     assert all(n["line"] and n["detail"] and n["shown"] for n in data["nodes"])

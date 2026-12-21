@@ -50,6 +50,11 @@ recipes:
         table: ST22_Anchor
         origin: tier2 of the table today
         from: ST22_Anchor
+      gene_share_by_st:
+        kind: named_t2
+        table: Virulence_by_ST
+        origin: new figure of item 299 (2026-12-21), replaces virulence_variants
+        from: Virulence_by_ST
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
@@ -209,13 +214,13 @@ recipes:
         place: virulence_gene_counts
         place_from: ST22_Anchor_prepared
         from: virulence_gene_counts
-      virulence_variants:
-        table: ST22_Anchor
+      virulence_by_sequence_type:
+        table: Virulence_by_ST
         reads_today: T2
         kind: none
         place: null
         place_from: null
-        from: ST22_Anchor_prepared
+        from: gene_share_by_st
       year_distribution:
         table: MLST_with_metadata
         reads_today: T2

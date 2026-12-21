@@ -1859,6 +1859,11 @@
 - **consumes:** `app/modules/data_analysis_recipe_validator.py (checker_problems`, `uploaded_recipe_report`, `REQUIRED_COVERAGE)`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_graph.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#adr-099`, `.claude/knowledge/decision_ledger.md (D-0031)`
 
+## `app/tests/test_virulence_by_sequence_type.py`
+- **Role:** `info`
+- **provides:** `test:virulence_by_sequence_type`
+- **consumes:** `testing/recipes/1_test_data_ST22_dummy.yaml`, `app/modules/orchestrator.py (DataOrchestrator.materialize_plot_table)`
+
 ## `app/tests/test_zip_limits.py`
 - **Role:** `info`
 - **provides:** `test:zip_limits`
