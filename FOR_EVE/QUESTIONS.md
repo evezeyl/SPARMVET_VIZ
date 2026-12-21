@@ -905,6 +905,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **291 (small choices of the night, item 1) A step comment, a label or a description rebuilds stored tables:** Your answer (Eve, 2026-12-21): a. Leave it as it is. Her reason: a production recipe is made once and rarely edited, so the rebuild is acceptable. READING, flagged: `recipe_format_spec.md` 7.5 says a note must not rebuild a table; with a the text must say what is true (a comment, label or description of a step or table does rebuild), and the task COMMENT-KEY-ENTERS-THE-TABLE-KEY is closed as not done by decision.
 
+**292 (small choices of the night, item 2) A filter that no longer fits after a data reload:** Your answer (Eve, 2026-12-21): a. Remove it with one notice that names it. Her correction: a change at a table also changes the plots downstream in the graph, so "a filter never changes a plot" (D-0327) is no longer true for a trial; it never changes a stored table or the export. READING, flagged: the notice must say that the plots built from that table go back to the recipe's version; the coordinator checks the built text, and D-0327 is already narrowed by D-1618.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
