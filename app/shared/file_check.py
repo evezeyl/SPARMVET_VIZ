@@ -20,7 +20,7 @@ If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
 # provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py, app/blueprint/screen_model.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
 # @end_deps
@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
 from ingestion.ingestor import ingest_file
+from app.shared.failure_kind import APP, FILE, fault_owner
 from utils.errors import NotUtf8Error, SPARMVET_Error
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
 
@@ -98,6 +99,13 @@ def reason(exc: BaseException, test_lab_offered: bool = False) -> str:
     """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
     For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
     A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
+    owner = fault_owner(exc)
+    if owner != FILE:
+        # D-1687 (PROVISIONAL words): a fault of the machine or of the app is not a fault of the file, and the file is not called wrong
+        who = "the app" if owner == APP else "a file or the machine"
+        return (f"The file could not be checked because {who} failed, not because of the file itself: {type(exc).__name__}: {exc}" + SEPARATOR
+                + "Suggestion: check that the file is still there and readable and that the computer has memory and disk space, then upload it again. "
+                  "If it comes back, tell the contact of this app and keep this line.")
     if isinstance(exc, NotUtf8Error):
         way_out = TEST_LAB_WAY_OUT if test_lab_offered else exc.tip
         return str(exc) + SEPARATOR + way_out + UTF8_GUIDE_POINTER

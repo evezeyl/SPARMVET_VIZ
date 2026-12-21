@@ -773,8 +773,8 @@
 
 ## `app/modules/reader_fault.py`
 - **Role:** `ref`
-- **provides:** `function:make_reader_fault_teller`, `function:reader_fault_for`, `function:memory_for`, `class:ReaderFaultMemory`, `constant:TOLD_BY_THE_TABLE`, `function:fault_line`
-- **consumes:** `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/audit_view.py (AUDIT_ERRORS)`, `app/shared/failure_kind.py (RECIPE_FAULT_TYPES`, `failure_kind`, `MACHINE: whose fault)`, `libs/utils/src/utils/pipeline_error.py (capture_entry)`
+- **provides:** `function:make_reader_fault_teller`, `function:reader_fault_for`, `function:memory_for`, `class:ReaderFaultMemory`, `constant:TOLD_BY_THE_TABLE`, `function:fault_line`, `function:fault_sentence`
+- **consumes:** `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/audit_view.py (AUDIT_ERRORS)`, `app/shared/failure_kind.py (RECIPE_FAULT_TYPES`, `of_the_machine: whose fault)`, `libs/utils/src/utils/pipeline_error.py (capture_entry)`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/trial_handlers.py`, `app/handlers/step_bar_handlers.py`, `app/handlers/lineage_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/opening_handlers.py`, `app/tests/test_reader_faults.py`
 
 ## `app/modules/recipe_banner.py`
@@ -983,7 +983,7 @@
 
 ## `app/shared/failure_kind.py`
 - **Role:** `info`
-- **provides:** `function:failure_kind`, `constant:RECIPE_FAULT_TYPES`, `constant:RECIPE`, `constant:MACHINE`, `constant:UNKNOWN`
+- **provides:** `function:failure_kind`, `function:of_the_machine`, `function:fault_owner`, `constant:RECIPE_FAULT_TYPES`, `constant:RECIPE`, `constant:MACHINE`, `constant:UNKNOWN`
 - **consumes:** `libs/utils/src/utils/build_failure.py (machine_cause)`, `libs/utils/src/utils/errors.py (SPARMVET_Error)`, `libs/utils/src/utils/formula_check.py (FormulaError)`, `libs/utils/src/utils/filter_values.py (FilterValueError)`, `libs/utils/src/utils/plot_text_check.py (FacetTextError)`, `libs/utils/src/utils/signature_params.py (ParameterReadError)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraphError)`, `libs/utils/src/utils/audit_copy.py (AuditCopyError)`, `libs/viz_factory/src/viz_factory/parameters.py (ComponentParameterError)`, `polars`
 - **consumed_by:** `app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine)`, `app/tests/test_opening_failures.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/rules/rules_verification_testing.md`, `.claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5: failure_kind and RECIPE_FAULT_TYPES need viz_factory`, `so they are in app/shared`, `D-1137)`
@@ -991,7 +991,7 @@
 ## `app/shared/file_check.py`
 - **Role:** `info`
 - **provides:** `constant:SEPARATOR`, `constant:HEADERS_WAY_OUT`, `constant:TEST_LAB_WAY_OUT`, `constant:UTF8_GUIDE_POINTER`, `function:say`, `function:table_kind`, `function:name_refusal`, `function:reason`, `class:FileCheck`, `function:check_file`
-- **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `libs/utils/src/utils/errors.py (NotUtf8Error`, `SPARMVET_Error)`, `libs/utils/src/utils/id_completion.py (METADATA_ID`, `declared_id_columns`, `duplicate_ids`, `duplicate_ids_refusal)`
+- **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file`, `D-1687)`, `libs/utils/src/utils/errors.py (NotUtf8Error`, `SPARMVET_Error)`, `libs/utils/src/utils/id_completion.py (METADATA_ID`, `declared_id_columns`, `duplicate_ids`, `duplicate_ids_refusal)`
 - **consumed_by:** `app/modules/data_import_check.py`, `app/blueprint/scaffold.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`, `app/tests/test_file_check.py`, `app/tests/test_data_import_check.py`, `app/tests/test_data_import_not_utf8_hint.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-1162`, `D-1000`, `D-0775`, `D-0828`, `D-1190)`, `.claude/design/studies/testlab_2026-12/round4/design.md (2.2`, `7)`, `.claude/design/spaces/HOME.md section 16`
 

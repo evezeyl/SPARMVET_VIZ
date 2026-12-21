@@ -39,6 +39,7 @@ from utils.recipe_tiers import NAMED_TIERS, named_places
 from utils.table_keys import load_error_text
 
 from app.shared.catalogues import checker_catalogs
+from app.shared.failure_kind import APP, FILE, fault_owner
 
 # HOME's rule of the length of the stored names: (the recipe, the recipe id) -> None, or (the problem, the tip) in plain words (`app.modules.name_budget.name_problem`).
 NameCheck = Callable[[dict, str], Optional[tuple[str, str]]]
@@ -63,7 +64,8 @@ class DataAnalysisRecipeProblem:
     location: str
     problem: str
     tip: Optional[str] = None
-    # Set by the DATA check only (D-0763, D-0764): "missing_file" (the file is not there) or "wrong_file" (it is there and does not fit the recipe),
+    # Set by the DATA check only (D-0763, D-0764, D-1687): "missing_file" (the file is not there) or "wrong_file" (it is there and does not fit the recipe: a fault of
+    # the FILE), or "machine_fault" / "app_fault" (the read failed because of the machine or of the app's own code, never the file: said as such, with a suggestion),
     # with the table and the file it is about; None for every problem of the recipe itself. W4b: "missing_file" with no file and `in_session` True: the table has no file in a
     # session that holds its data only in itself (a template with an example-data file, D-0966, D-0968).
     kind: Optional[str] = None
@@ -340,6 +342,13 @@ class TableReader(Protocol):
         """("missing_file" | "wrong_file", the file) for a table that could not be read: decided by looking at the place, not at the type of the error (D-0763, D-0764)."""
 
 
+def fault_kind_of(exc: BaseException) -> Optional[str]:
+    """None when the error is a fault of the file (it is then told as a missing or a wrong file, by the place of the file); "machine_fault" or "app_fault" otherwise (D-1687):
+    the data check never calls a fault of the machine or of the app a wrong file."""
+    owner = fault_owner(exc)
+    return None if owner == FILE else ("app_fault" if owner == APP else "machine_fault")
+
+
 def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = True) -> DataCheck:
     """Read every dataset of the data analysis recipe through `reader` and check its declared fields against the real columns, then make the three checks of the ids.
 
@@ -377,6 +386,10 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
             frame = reader.prepare_ingredient(ds_id, spec, recipe_id=path.stem, recipe=raw)
             columns = frame.collect_schema().names()
         except Exception as exc:
+            fault = fault_kind_of(exc)
+            if fault is not None:
+                problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {type(exc).__name__}: {exc}", None, kind=fault, table=ds_id))
+                continue
             kind, file = reader.file_problem_kind(path.stem, ds_id, spec)
             problems.append(DataAnalysisRecipeProblem(name, location, f"dataset cannot be loaded: {exc}", getattr(exc, "tip", None),
                                                       kind=kind, table=ds_id, file=file,
@@ -389,8 +402,9 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 repeated = reader.duplicate_ids_of(ds_id, spec, path.stem)
             except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
                 repeated = []
+                fault = fault_kind_of(exc)
                 problems.append(DataAnalysisRecipeProblem(name, location, f"the ids of the metadata could not be checked for repeats: {exc}", getattr(exc, "tip", None),
-                                                          kind="wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
+                                                          kind=fault or "wrong_file", table=ds_id, file=None if fault else reader.file_problem_kind(path.stem, ds_id, spec)[1]))
             if repeated:
                 text, way_out = duplicate_ids_refusal(declared_id_columns(spec)[0], repeated)
                 problems.append(DataAnalysisRecipeProblem(name, location, text, way_out, kind="wrong_file", table=ds_id,
@@ -413,12 +427,12 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
             problems.append(DataAnalysisRecipeProblem(
                 name, location, f"wrangling cannot run on this dataset: {exc}",
                 "Suggestion: compare the declared type of the column with what the wrangling step expects (a text step needs a String column, not a Categorical one).",
-                kind="wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
+                kind=fault_kind_of(exc) or "wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
         except pl.exceptions.PolarsError as exc:
             problems.append(DataAnalysisRecipeProblem(
                 name, location, f"wrangling cannot run on this dataset: {exc}",
                 "Suggestion: look at the wrangling step that the message names and at the values of the column it reads, then change the step or correct the data.",
-                kind="wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
+                kind=fault_kind_of(exc) or "wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
     # The checks of the ids (D-0581, D-0590): warnings only. A table that could not be read is already a problem above; the checks need every table that takes part.
     ids, ids_error = None, None
     try:
