@@ -913,6 +913,10 @@ Questions 1 to 5 of the coordinator's page:
 
 **295 Idea for the refactoring: running a workflow before the recipe is shown (Eve, 2026-12-21; NOT decided, a possibility to study):** some users seem to want to run a workflow first (for example by a script) and refresh the data, if needed, before they look at a recipe. Two ways to study: (1) a workflow launch button in the lab (a user's own action, in a user space); (2) a launch written in the recipe (a script that starts the workflow and refreshes the data). READING, flagged, for the study: a recipe is method only and travels (workspace_standard.md, relative path authority), and a recipe from somebody else must not run code on the machine of the user; so (2) conflicts with that rule and needs the security viewpoint (`panel-security`) before anything is built; (1) keeps the user in control. What the study should also ask the users: which workflows, how long they run, and whether the data refresh is only a re-read of files.
 
+**295, her follow-up (2026-12-21):** the script would be validated separately, not inside the recipe; a study is wanted. Her picture: a button that launches a workflow that is defined somewhere else, set up for one machine. It is only an idea; some pilot users may need it; she may discard it afterwards. She names the real question: app identity and what her users want, before any build. READING, flagged: this answers the conflict I raised only in part (a script validated elsewhere and launched by a button keeps the recipe method-only), so the study still asks panel-security what the button may start and who may define it.
+
+**296 (small choices of the night, item 5) One file judged "wrong file" for any fault:** Your answer (Eve, 2026-12-21): a. Narrow "wrong file" to the faults of the file (format, missing column, a value that does not fit the declared type); a fault of the machine is told as such, with a suggestion.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
