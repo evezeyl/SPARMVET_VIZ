@@ -901,6 +901,8 @@ Questions 1 to 5 of the coordinator's page:
 - 289.5 (look question 4) Wording of the group sentences and of "Apply to every item of this kind": Your answer (Eve, 2026-12-20): a. Keep the wording for now. Her reason: "Apply to every item of this kind" depends on the context, and she cannot judge now how the grouping of items by kind is done; she judges it on the second slice.
 - 289.6 (look question 5) The scratch folder of the screen lives in the system temp (a RAM disk on this machine): Your answer (Eve, 2026-12-20): a. Move it to a folder on disk, under the app's own folder in the user folder, so that large files do not fill the RAM disk. READING, flagged: the exact folder is the coordinator's to choose and to check against the path-length budget (D-1165) and the rule that agents never write in the user directory.
 
+**290 (small choices of the night, item 8) The switch "Condition on rows | Drop columns" above the data:** Your answer (Eve, 2026-12-21): a. Remove the switch. Both Try buttons are always there (D-1490); one trial at a time still holds; D-0992 is retired with it. READING, flagged: the help text `app/src/help/home.md` lines 28 and 48 still tell the user to choose "Drop columns" in the bar and must be rewritten with the change.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
