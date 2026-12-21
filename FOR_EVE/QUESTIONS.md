@@ -937,6 +937,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **306 (small choices from the builds, point 7) The label of a session:** Your answer (Eve, 2026-12-21): b, as recommended. With one main file, or a label that fits, the label stays \"recipe name: file name (date)\"; when two or more files make it long it becomes \"recipe name, date, N files\" with the list of files in the tooltip, so that the date is always visible. Words PROVISIONAL. READING, flagged: the rule for when the short form applies (more than one file AND over the length limit, or more than one file always) is the coordinator's to state in the code comment and the design; I understood her \"b\" as the recommended form (only when the label is long).
 
+**307 (small choices from the builds, point 8) The shown item jumps to the place of a step made for one plot:** Your answer (Eve, 2026-12-21): a. Keep the jump and add one line: \"now showing the place of this plot\" (words PROVISIONAL). Her reason (READING, flagged): a jump with no word looks like an error and changes what the user sees without a word.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
