@@ -305,7 +305,7 @@ def test_a_place_nothing_reads_is_deleted_with_no_question_and_only_its_key_goes
 def test_a_place_that_is_read_is_not_deleted_silently_and_the_readers_are_named(rec):
     before = _tree(rec.parent)
     plan = rb.delete_plan(_raw(rec), "T3:s_final")
-    assert [r.ident for r in plan.readers] == ["fin", "fin2"] and plan.rewire_to == "s_clean" and plan.rewire_problem is None
+    assert [r.ident for r in plan.readers] == ["fin", "fin2"] and plan.rewire_to == "s_clean"
     with pytest.raises(EditRefused) as error:
         rb.delete_place(_raw(rec), "T3:s_final")
     assert "plot fin" in error.value.reason and "plot fin2" in error.value.reason
@@ -331,12 +331,25 @@ def test_the_tier_key_stays_when_the_tier_holds_other_places(rec):
     assert list(_raw(rec)["data_schemas"]["samples"]["tier2"]) == ["s_clean"]
 
 
-def test_a_named_t2_that_a_named_t3_reads_cannot_be_deleted_by_rewiring(rec):
-    plan = rb.delete_plan(_raw(rec), "T2:s_clean")
-    assert plan.rewire_problem and "s_final" in plan.rewire_problem
-    with pytest.raises(EditRefused) as error:
-        rb.delete_place(_raw(rec), "T2:s_clean", rewire=True)
-    assert "named T3" in error.value.reason
+def test_a_named_t2_that_a_named_t3_reads_is_deleted_with_a_warning_not_refused(rec):
+    """Eve item 297: BLUEPRINT warns and does not refuse; the T3 then reads the table, the check says so, and one undo restores the recipe."""
+    raw = _raw(rec)
+    before_errors = _errors(rec)
+    plan = rb.delete_plan(raw, "T2:s_clean")
+    assert plan.rewire_to == "samples"
+    assert plan.breaks and any("s_final" in line or "T2" in line or "tier" in line.lower() for line in plan.breaks), plan.breaks
+    with pytest.raises(EditRefused):                                   # still never silent: it needs the confirmation (rewire=True)
+        rb.delete_place(raw, "T2:s_clean")
+    _apply(rec, rb.delete_place(raw, "T2:s_clean", rewire=True))
+    after = _raw(rec)
+    assert "s_clean" not in recipe_tiers.named_place_index(after)
+    assert _froms(after)["place:s_final"] == "samples"
+    assert _errors(rec) != before_errors                               # the recipe check reports what the delete made: it is no refusal, it is a warning
+
+
+def test_a_delete_that_keeps_the_recipe_valid_has_no_breaks(rec):
+    assert rb.delete_plan(_raw(rec), "T2:s_other").breaks == ()
+    assert rb.delete_plan(_raw(rec), "T3:s_final").breaks == ()
 
 
 def test_a_named_t2_that_only_a_plot_reads_is_deleted_and_the_plot_reads_the_table(rec):
@@ -360,16 +373,21 @@ def test_a_delete_of_a_place_written_in_a_file_leaves_the_file_and_says_so(tmp_p
     assert "s_other" not in recipe_tiers.named_place_index(_raw(rec))
 
 
-def test_a_named_t3_that_a_place_made_by_the_audit_reads_cannot_be_deleted_by_rewiring(rec):
+def test_a_named_t3_that_a_place_made_by_the_audit_reads_is_deleted_with_a_warning(rec):
     raw = _raw(rec)
     raw["data_schemas"]["samples"]["tier3"]["audit_for_fin2"] = {"ui_label": "For one plot", "from": "s_final", "steps": [{"action": "polars_head", "n": 2}]}
     raw["analysis_groups"]["main"]["plots"]["fin2"]["from"] = "audit_for_fin2"
     plan = rb.delete_plan(raw, "T3:s_final")
-    assert plan.rewire_problem and "audit" in plan.rewire_problem
     assert sorted(r.kind for r in plan.readers) == ["P", "PS"]
-    assert "the audit's steps for plot fin2" in plan.rewire_problem
+    edit = rb.delete_place(raw, "T3:s_final", rewire=True)          # not refused; what the checker says about it is `plan.breaks` (the checker's judgement, none of ours)
+    assert "the audit's steps for plot fin2" in edit.what
+
+
+def test_a_named_t3_that_does_not_say_what_it_reads_cannot_be_drawn_so_nothing_is_deleted(rec):
+    raw = _raw(rec)
+    del raw["data_schemas"]["samples"]["tier3"]["s_final"]["from"]
     with pytest.raises(EditRefused):
-        rb.delete_place(raw, "T3:s_final", rewire=True)
+        rb.delete_plan(raw, "T3:s_final")
 
 
 # -- every shipped recipe that has named places
