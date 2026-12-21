@@ -42,7 +42,7 @@
  *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
  *  42. HOME Exploration: the Tables section of the left panel (D-1397 to D-1400)
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
- *  45. HOME: the guide of the recipe: the button above Info, the card in the right panel, the pop-up (D-1655, D-1658)
+ *  45. HOME: the guide of the recipe: the button above Info, the accordion panel in the right panel, the pop-up (D-1655, D-1658; item 302)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1531,7 +1531,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-guide-places > li { margin-bottom: 6px; }
 .spv-guide-place { font-weight: 600; }
 .spv-guide-muted { font-size: 0.75rem; color: #6c757d; }
-/* The guide as an accordion panel in the right panel (item 302; PROVISIONAL): the accordion pattern of section 6 of the style spec, existing tokens only. */
+/* Section 45 (continued): the guide as an accordion panel in the right panel (item 302; PROVISIONAL); the accordion pattern of section 6 of the style spec, existing tokens only. */
 .spv-guide-accordion .accordion-button { font-size: 0.85rem; font-weight: 700; color: #345beb; background: #f8f9fa; }
 .spv-guide-accordion .accordion-button:not(.collapsed) { background: #ffffff; box-shadow: none; }
 .spv-guide-accordion .accordion-body { padding: 8px; }
