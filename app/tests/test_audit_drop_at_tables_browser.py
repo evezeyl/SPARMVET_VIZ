@@ -6,7 +6,7 @@
 # @end_deps
 
 What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode):
-- shows the table `QA_AMR_per_sample` at T1, deselects the column `overlap` in the column chooser, picks the kind "Drop columns" and presses Try: the panel says "drops 1 column" at that place; adds it
+- shows the table `QA_AMR_per_sample` at T1, deselects the column `overlap` in the column chooser, presses "Try the column drop" (the column drop has its own button, there is no switch of kinds): the panel says "drops 1 column" at that place; adds it
   with a reason; the preview then shows the audited table WITHOUT the column and the right panel lists the step;
 - shows the table `ResFinder` at T1 and tries to drop `sample_id`, which a later join reads as a key: a notice on the screen gives the sentence of the rule and ends "Nothing was tried."; no trial
   panel exists; the next drop, of a column at another place, is tried (the refusal does not block the rest of the audit).

@@ -172,3 +172,11 @@ def test_the_inside_of_the_bar_is_drawn_when_the_mode_changes_and_never_while_th
         w.mode.set(False)
     _flush()
     assert len(draws) == 2, "a change of the mode does"
+
+
+def test_both_try_buttons_have_the_primary_button_height():
+    """Type 1 buttons are 32px high (rules_css_style_spec.md sections 3b and 4): the Try of a condition and the Try of a column drop share one rule."""
+    from pathlib import Path
+    css = (Path(__file__).resolve().parents[2] / "config" / "ui" / "theme.css").read_text()
+    rule = next(line for line in css.splitlines() if line.startswith("#step_try"))
+    assert "#step_try_drop" in rule and "height: 32px" in rule, "the column drop's own Try has the same height rule as the Try of a condition"

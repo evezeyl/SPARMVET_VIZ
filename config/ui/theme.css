@@ -1366,7 +1366,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-stepbar-info .spv-lin-show { margin-top: 2px; }
 .spv-stepbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }
 .spv-stepbar-why { font-size: 0.75rem; color: #6c757d; overflow-wrap: anywhere; }
-#step_try { height: 32px; display: flex; align-items: center; justify-content: center; }
+#step_try, #step_try_drop { height: 32px; display: flex; align-items: center; justify-content: center; }
 .spv-stepbar .spv-trial-panel { margin: 6px 0 0 0; }
 .spv-stepbar .spv-trial-panel > summary { cursor: pointer; font-size: 0.75rem; font-weight: 700; color: #1a1a1a; }
 .spv-stepbar .spv-trial-panel > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
