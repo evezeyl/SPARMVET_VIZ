@@ -23096,7 +23096,7 @@
 									}
 								}
 							],
-							"documentation": "Built (2026-11-27): one entry next to the preview title: the band, the switch Condition | Drop columns, Try, the fold-out. The condition form stays in the Filters panel (D-0893). The reason and Confirm and add are in the right panel (D-0782).",
+							"documentation": "Built (2026-11-27): one entry next to the preview title: the band, the switch Condition | Drop columns, Try, the fold-out. The condition form stays in the Filters panel (D-0893). The reason and Confirm and add are in the right panel (D-0782). The switch Condition | Drop columns was removed later (D-1690): the condition's Try is in the Filters panel and the column drop's Try is beside the table.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -28933,7 +28933,7 @@
 											"top": 591,
 											"width": 798,
 											"height": 13,
-											"text": "Step bar: band, Condition | Drop columns, Try",
+											"text": "Step bar: band, Try, Try the column drop",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -124308,7 +124308,7 @@
 													"top": 776,
 													"width": 219,
 													"height": 52,
-													"text": "The step bar of Audit mode: the band, the switch Condition | Drop columns, the step in words, the one button Try, the fold-out.",
+													"text": "The step bar of Audit mode: the band, the step in words, one Try in the Filters panel for a condition, Try the column drop beside the table (no switch, D-1690), the fold-out.",
 													"wordWrap": true
 												}
 											],
@@ -135002,7 +135002,7 @@
 											"value": "t3_sandbox_enabled"
 										}
 									],
-									"description": "The step bar of Audit mode: the band, the switch Condition | Drop columns, the step in words, the one button Try, the fold-out."
+									"description": "The step bar of Audit mode: the band, the step in words, one Try in the Filters panel for a condition, Try the column drop beside the table (no switch, D-1690), the fold-out."
 								},
 								{
 									"_type": "C4Component",
