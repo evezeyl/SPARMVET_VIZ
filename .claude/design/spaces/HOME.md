@@ -111,6 +111,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 |---|---|
 | A file is missing | The table and the missing file are named; nothing is built; the user provides the file (Data Import, or where the recipe expects it) and chooses again (D-0764) |
 | A file is wrong (a column missing, a value that does not take its type, a step that cannot run on it) | The FILE is refused, named with its table, the engine's reason and pointers (check it against the declared columns and types; ask the contact) (D-0763) |
+| A table cannot be read because of the machine or of the app, not of its file (no right, no space, no memory, a fault in the app's code) | NOT called a wrong file (D-1687; built, words PROVISIONAL): one line "A file or the machine failed, not your recipe" (or "Fault in the app, not in your recipe"), the table, the detail and the suggestion to check the files and reload; the same in Data Import ("not because of the file itself"). `app/shared/failure_kind.py` `fault_owner` decides; the problem kinds are `machine_fault` and `app_fault`. A missing file stays missing, and a file refused for its content stays wrong. Test: `app/tests/test_wrong_file_kind.py` |
 | A table with no rows | Valid, with a plain warning beneath the selector (D-0745, D-0970) |
 | A metadata file with a repeated id | The file is refused, each id named with its lines (D-0775, D-0828, D-0888) |
 | A row with fewer fields than the header | The file is refused as damaged, with the line number (D-0965) |

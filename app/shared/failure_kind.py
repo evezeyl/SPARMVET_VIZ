@@ -1,7 +1,7 @@
 # engine: python-polars (the error types of the engine that say a fault of the recipe or its data)
 """
 @deps
-provides: function:failure_kind, constant:RECIPE_FAULT_TYPES, constant:RECIPE, constant:MACHINE, constant:UNKNOWN
+provides: function:failure_kind, function:of_the_machine, function:fault_owner, constant:RECIPE_FAULT_TYPES, constant:RECIPE, constant:MACHINE, constant:UNKNOWN
 consumes: libs/utils/src/utils/build_failure.py (machine_cause), libs/utils/src/utils/errors.py (SPARMVET_Error), libs/utils/src/utils/formula_check.py (FormulaError), libs/utils/src/utils/filter_values.py (FilterValueError), libs/utils/src/utils/plot_text_check.py (FacetTextError), libs/utils/src/utils/signature_params.py (ParameterReadError), libs/utils/src/utils/recipe_graph.py (RecipeGraphError), libs/utils/src/utils/audit_copy.py (AuditCopyError), libs/viz_factory/src/viz_factory/parameters.py (ComponentParameterError), polars
 consumed_by: app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine), app/tests/test_opening_failures.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 doc: .claude/rules/rules_verification_testing.md, .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5: failure_kind and RECIPE_FAULT_TYPES need viz_factory, so they are in app/shared, D-1137)
@@ -49,3 +49,21 @@ def failure_kind(error: BaseException) -> str:
     if isinstance(error, RECIPE_FAULT_TYPES):
         return RECIPE
     return UNKNOWN
+
+
+def of_the_machine(error: BaseException) -> bool:
+    """True for a fault of a file or of the machine (no memory, no space, no right, a data file removed after the build), which is not a fault of the app's code."""
+    return isinstance(error, OSError) or failure_kind(error) == MACHINE
+
+
+FILE, APP = "file", "app"
+
+
+def fault_owner(error: BaseException) -> str:
+    """Who is at fault for a table that could not be read (D-1687): FILE (the file itself: its format, content, columns or types; also a file that is not there, which the place of the
+    file decides), MACHINE (an error of the operating system, no memory, no space, no right) or APP (any other error: a fault in the app's own code). Only FILE is told as a wrong file."""
+    if isinstance(error, FileNotFoundError) and machine_cause(error) is None:
+        return FILE
+    if of_the_machine(error):
+        return MACHINE
+    return FILE if isinstance(error, RECIPE_FAULT_TYPES) else APP
