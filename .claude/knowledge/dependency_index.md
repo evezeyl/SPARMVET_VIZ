@@ -194,7 +194,7 @@
 
 ## `app/blueprint/screen_model.py`
 - **Role:** `info`
-- **provides:** `class:ScreenModel`, `class:Selection`, `class:TreeNode`, `class:Shared`, `class:Refused`, `class:Done`, `class:DeleteQuestion`, `method:ScreenModel.rename_place`, `method:ScreenModel.delete_place`, `method:ScreenModel.delete_question`, `function:coerce_param`, `function:build_step`, `method:ScreenModel.alert_lines (the Alerts lines with the key of their place`, `D-1407)`
+- **provides:** `class:ScreenModel`, `class:Selection`, `class:TreeNode`, `class:Shared`, `class:Refused`, `class:Done`, `class:DeleteQuestion`, `method:ScreenModel.rename_place`, `method:ScreenModel.delete_place`, `method:ScreenModel.delete_question`, `method:ScreenModel.rename_readers`, `function:coerce_param`, `function:build_step`, `method:ScreenModel.alert_lines (the Alerts lines with the key of their place`, `D-1407)`
 - **consumes:** `app/blueprint/scaffold.py`, `app/blueprint/settings.py`, `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/blueprint/draft_reader.py`, `app/shared/catalogues.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/example_data.py`
 - **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_screen_model.py`, `app/tests/test_blueprint_add_table.py`, `app/tests/test_blueprint_one_table_branch.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 2`, `2.5`, `3`, `5`, `8`, `14.2; the marks of D-1405)`
@@ -1514,6 +1514,11 @@
 ## `app/tests/test_import_boundary.py`
 - **Role:** `info`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1136)`, `.claude/rules/rules_runtime_environment.md (section 4)`
+
+## `app/tests/test_jump_line_browser.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py (_follow_made_place)`, `app/modules/audit_add.py (jump_notice)`, `app/tests/test_step_reach_browser.py (fixtures)`
+- **doc:** `.claude/design/spaces/HOME.md (the place the audit made)`
 
 ## `app/tests/test_left_sidebar_redraw_wiring.py`
 - **Role:** `info`
