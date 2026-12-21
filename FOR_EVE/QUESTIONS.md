@@ -907,6 +907,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **292 (small choices of the night, item 2) A filter that no longer fits after a data reload:** Your answer (Eve, 2026-12-21): a. Remove it with one notice that names it. Her correction: a change at a table also changes the plots downstream in the graph, so "a filter never changes a plot" (D-0327) is no longer true for a trial; it never changes a stored table or the export. READING, flagged: the notice must say that the plots built from that table go back to the recipe's version; the coordinator checks the built text, and D-0327 is already narrowed by D-1618.
 
+**293 (small choices of the night, item 3) The app refuses to start when the audit is on and HOME has no audit panel:** Your answer (Eve, 2026-12-21): a hidden panel (`visible: false`) counts as no panel: yes. The rule sentence (cascade 6c) is NOT yet approved: she asked that the decisions be reformulated correctly first; the exact words, with problem, context and purpose, come to her for a yes.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
