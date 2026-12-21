@@ -17,14 +17,16 @@ from typing import Any, Iterable, Optional, Tuple
 
 import yaml
 
+from utils.strict_yaml import load_no_shortcuts
+
 
 def _list_form(key: str, value: str) -> str:
     """`write key: [value]`, quoted when YAML would read the plain text as something else (2020, 1.10, yes, null, ~, a date, a colon, a quote mark): decided by a
     round trip, so that what the user copies into the recipe is the same text."""
     plain = f"[{value}]"
     try:
-        same = yaml.safe_load(plain) == [value]
-    except yaml.YAMLError:
+        same = load_no_shortcuts(plain) == [value]
+    except yaml.YAMLError:      # (ShortcutError is one) a text that YAML would read as an anchor, an alias or a merge key is quoted too
         same = False
     return f"write {key}: " + (plain if same else f"[{json.dumps(value, ensure_ascii=False)}]")
 

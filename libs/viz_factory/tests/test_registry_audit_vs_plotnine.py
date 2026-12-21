@@ -497,8 +497,8 @@ TEXT_AS_LIST = {
 
 
 @pytest.mark.parametrize("label", sorted(TEXT_AS_LIST))
-@pytest.mark.xfail(strict=True, reason="defect of the audit: a text where a list was meant is read by plotnine as its letters and drawn with no message")
-def test_defect_a_text_where_a_list_is_meant_is_refused(label):
+def test_a_text_where_a_list_is_meant_is_refused(label):
+    """Was an xfail (a defect of the audit): the plot factory now refuses it (D-0051, commit 14250afe5, `utils.list_params`)."""
     name, params, mapping = TEXT_AS_LIST[label]
     with pytest.raises(VisualizationError):
         run_layers(mapping, [{"name": "plotnine_geom_point"}, {"name": name, "params": params}])
