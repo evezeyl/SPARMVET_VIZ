@@ -40,7 +40,6 @@ from app.modules.session_manager import (
     session_metadata_change,
     session_version_refusal,
     session_metadata_words,
-    session_recipe_refusal,
     normalise_audit_steps,
     identical_sessions,
     session_id_collisions,
@@ -48,6 +47,7 @@ from app.modules.session_manager import (
     split_key_drops,
 )
 from app.src.bootloader import bootloader
+from app.modules.session_register import label_tooltip
 from app.modules.import_switch import import_allowed, import_refusal
 from app.modules.plan_composer import PlanComposerBug
 
@@ -348,11 +348,14 @@ def define_session_server(input, output, session, *,
                             # session, saved on blur. Distinguishes sessions of the same
                             # recipe against different data batches better than a raw
                             # hash prefix does.
-                            ui.input_text(
-                                f"session_label_input_{safe_sk}", None,
-                                value=label, placeholder="Describe this session…",
-                                update_on="blur",
-                                width="100%",
+                            ui.div(
+                                ui.input_text(
+                                    f"session_label_input_{safe_sk}", None,
+                                    value=label, placeholder="Describe this session…",
+                                    update_on="blur",
+                                    width="100%",
+                                ),
+                                title=label_tooltip(s.get("data_names") or []) or None,      # the files of the label, each with its date (Eve 2026-12-21)
                             ),
                             ui.tags.small(
                                 last_saved[:16].replace("T", " ") if last_saved else "—",
@@ -955,9 +958,10 @@ def define_session_server(input, output, session, *,
     _pending_own_copy: reactive.Value = reactive.Value(None)      # (session id, recipe id) of a Restore waiting for the selector to reach the session's own copy (D-1252)
 
     def _open_on_own_copy(ghost: dict, session_id: str, saved_id: str) -> None:
-        """D-1252: the deployment has no template of the session's recipe. The Restore runs the session on its own copy (the checks that decide whether it may run are the same ones, D-0960):
-        a version or a copy that is refused refuses here and the view is not touched; otherwise the recipe is listed in this view as running only on the session's copy, the selector
-        moves to it, and the Restore goes on when the selector has reached it (`_continue_own_copy_restore`)."""
+        """The session's recipe is not the open one (D-1252, Eve 2026-12-21). The Restore runs the session on its own copy (the checks that decide whether it may run are the same ones, D-0960):
+        a version or a copy that is refused refuses here and the view is not touched; otherwise, when the deployment has no template of that recipe, it is listed in this view as running only on
+        the session's copy; the selector moves to it (a template that is listed stays a template: the view runs the session's copy of it), and the Restore goes on when the selector has
+        reached it (`_continue_own_copy_restore`)."""
         from app.modules.session_manager import LegacySessionError
         try:
             t3_ghosts, _skipped = session_manager.scan_t3_ghosts(session_id)
@@ -974,7 +978,8 @@ def define_session_server(input, output, session, *,
             _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, does not pass the recipe check, or the save was not made on it (nothing was applied)")
             _notify("❌ " + run_refusal, type="error", duration=25)
             return
-        orchestrator.add_copy_only(saved_id)
+        if saved_id not in bootloader.available_data_analysis_recipes:
+            orchestrator.add_copy_only(saved_id)      # no usable template in this deployment: the recipe is listed only while the view runs it (D-1252)
         orchestrator.set_recipe_run(saved_id, run)
         _pending_own_copy.set((session_id, saved_id))
         ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(orchestrator.listed_recipes(bootloader.available_data_analysis_recipes), copy_only=orchestrator.copy_only),
@@ -1007,19 +1012,16 @@ def define_session_server(input, output, session, *,
             _notify("❌ Session assembly record not found.", type="error", duration=6)
             return
 
-        # D-1252: a session whose template is not in this deployment (an imported bundle) runs on its own copy: the view is moved to it first, then this Restore goes on.
+        # Eve 2026-12-21 (D-0317, first half, retired; D-1252 extended): a session runs on its OWN copy of its recipe whatever recipe is open and whether or not the deployment lists the
+        # recipe (the listed ones are templates; everything of the session is in the session). The view is moved to the session's recipe first, then this Restore goes on. The checks that
+        # decide whether the session may run (versions, the copy, the data copies) are the same ones and run in `_open_on_own_copy` and below.
         saved_id = ghost.get("data_analysis_recipe_id") or ""
-        if (orchestrator is not None and saved_id and saved_id != _open_recipe_id() and saved_id not in bootloader.discovered_data_analysis_recipes):
-            _open_on_own_copy(ghost, session_id, saved_id)
+        if not saved_id:
+            _record_restore(session_id, "refused", "refused: the session does not say which recipe it belongs to")
+            _notify("❌ " + f"Session {ghost.get('label') or session_id} does not say which recipe it belongs to, so it cannot be restored. Delete it and start a new session.", type="error", duration=12)
             return
-
-        # D-0317: a session of another recipe is refused: nothing is applied and nothing is changed. Compared: the recipe id
-        # of the session record with the id of the recipe open in this view. The same id with another content hash (the recipe
-        # was edited) is NOT covered by D-0317: it keeps the warning below. PROVISIONAL wording.
-        refusal = session_recipe_refusal(ghost, _open_recipe_id(), session_id)
-        if refusal:
-            _record_restore(session_id, "refused", "refused: the session belongs to another recipe")
-            _notify("❌ " + refusal, type="error", duration=12)
+        if orchestrator is not None and saved_id != _open_recipe_id():
+            _open_on_own_copy(ghost, session_id, saved_id)
             return
 
         # The saves of the session, scanned before anything is compared: the newest save's own hashes are compared with the session's copy of its template (W2).

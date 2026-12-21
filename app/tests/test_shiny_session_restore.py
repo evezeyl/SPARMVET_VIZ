@@ -59,13 +59,13 @@ def _load_data_analysis_recipe(page: Page, base_url: str, continue_label: str | 
     page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
     _wait_shiny(page)
 
-OTHER_RECIPE = "3_test_no_joins"      # another recipe that IS in the deployment (D-0317); an absent template is D-1252: app/tests/test_restore_branch_order.py
+OTHER_RECIPE = "3_test_no_joins"      # another recipe that IS in the deployment (Eve 2026-12-21: it runs on its own copy; seeded with a file of its own, so its Restore is refused for its data); `app/tests/test_restore_branch_order.py`
 
 
 def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_data: bool = False, tmp_path=None):
     """A session of the OPEN recipe on the REAL data of that recipe (the one the app reopens: a session is one recipe on one main data, so at most ONE such session is seeded), or, with
     `other_data` (a file of its own under `tmp_path`), a session of the open recipe made on other main data (its Restore is refused, G1), or, with another `recipe_id`, of another recipe
-    (D-0317: its Restore is refused). With or without a saved audit step."""
+    (its Restore runs on its own copy and, seeded with a file of its own, is refused for its data). With or without a saved audit step."""
     import hashlib
     from pathlib import Path
     from app.modules.session_manager import SessionManager, make_audit_step
@@ -274,9 +274,9 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
                     reason="Session panel only present for interactive app features files")
-def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_nothing(page: Page, shiny_app: ShinyAppProc, tmp_path):
-    """D-0317: one click on Restore of a session saved against another recipe shows the refusal line once, no 'Session restored',
-    and the audit steps of the view are what they were."""
+def test_restore_of_a_session_of_another_recipe_goes_on_to_the_other_checks_and_is_refused_once_on_its_data(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """Eve 2026-12-21: a session of another recipe is no longer refused for its recipe: its Restore goes on to the checks that decide whether it may run (here the data: the seeded session holds a
+    file of its own, so it is refused once), no 'Session restored', and the steps of the session do not reach the view. The view has moved to the session's recipe (the selector follows the session)."""
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
@@ -297,13 +297,12 @@ def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_noth
         restored_before = _seen(page, "Session restored")
         _show_card(page, "restore_refused", button)
         page.locator(button).click()
-        _notices(page, "refused restore", f"belongs to another recipe ({OTHER_RECIPE})", 1)
+        _notices(page, "refused restore", "was not restored: its data could not be compared", 1)
         _free(page, "refused restore")
         assert _seen(page, "Session restored") == restored_before, "a refused session was reported as restored"
-        assert _reasons(page) == before, "the audit steps of the view changed although the restore was refused"
-        assert SAVED_REASON not in _reasons(page)
-        assert "Open that recipe first, then restore the session." in " ".join(
-            page.evaluate("() => window.__seenNotices"))
+        assert SAVED_REASON not in _reasons(page), "the audit steps of the session reached the view although the restore was refused"
+        seen = " ".join(page.evaluate("() => window.__seenNotices"))
+        assert "belongs to another recipe" not in seen
     finally:
         sm.delete_session(key_other)
 
