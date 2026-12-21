@@ -30115,8 +30115,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Step bar: band, Condition | Drop columns, Try",
-							"documentation": "Region Create an audit step (D-0663, D-0672): the band that names the item shown and its state (original, audited, trial); the switch Condition on rows | Drop columns; the step in words; the one button Try; the fold-out of the answer (places, what the step does there, Discard). The condition form stays in the Filters panel.",
+							"name": "Step bar: band, Try, Try the column drop",
+							"documentation": "Region Create an audit step (D-0663, D-0672, D-1490, D-1690): the band that names the item shown and its state (original, audited, trial); the step in words; the Try of a condition in the Filters panel, to the right of + Add; the column drop has its own Try beside the table (no switch of kinds, D-1690); the fold-out of the answer (places, what the step does there, Discard). The condition form stays in the Filters panel.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30156,8 +30156,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Step bar: band, Condition | Drop columns, Try",
-							"documentation": "Region Create an audit step: the band naming the item shown and its state, the switch Condition on rows | Drop columns, the step in words, the one button Try, the fold-out of the answer (places, Discard)."
+							"name": "Step bar: band, Try, Try the column drop",
+							"documentation": "Region Create an audit step: the band naming the item shown and its state, the step in words, the Try of a condition in the Filters panel, the column drop's own Try beside the table (no switch of kinds, D-1690), the fold-out of the answer (places, Discard)."
 						},
 						{
 							"_type": "WFPanel",
