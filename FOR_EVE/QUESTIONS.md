@@ -917,6 +917,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **296 (small choices of the night, item 5) One file judged "wrong file" for any fault:** Your answer (Eve, 2026-12-21): a. Narrow "wrong file" to the faults of the file (format, missing column, a value that does not fit the declared type); a fault of the machine is told as such, with a suggestion.
 
+**297 (small choices of the night, item 6) Renaming and deleting a place in BLUEPRINT:** Your answer (Eve, 2026-12-21): the user must be able to rename and delete in BLUEPRINT, because BLUEPRINT is where a recipe is made; (a) and (b) become a WARNING with a confirmation, not a refusal. The question names every reader, the steps lost and Undo, and says in plain words that HOME will not open the recipe until it is fixed; the checker shows the problem on the readers; the recipe builder corrects it. (c) keep: deleting the last place of a tier removes the empty tier key. (d) keep: the file keeps its old name and the result line says so. (e) take the shorter question as the warning text. Her reason: a BLUEPRINT that cannot do this becomes like HOME. Matches `BLUEPRINT.md` lines 41 and 57 (ask first and name every reader; BLUEPRINT adds no rule of its own); the built refusals went beyond the design.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
