@@ -20,12 +20,13 @@ _REF = "ADR-041 + .claude/rules/rules_data_analysis_recipe_structure.md"
 # ONE table and one walk (`_shape_errors`): a list or a text where a mapping is expected would otherwise end the load with an AttributeError or a TypeError, which is not a recipe
 # error (BROAD-EXCEPT review, point 6). What a key must HOLD inside (the steps, the actions, the plot layers) is the checker's (`recipe_check`), not this table's.
 _SHAPE = {
-    ("info",): True, ("joins",): True, ("join_manifests",): True, ("additional_datasets_schemas",): True,
+    ("info",): True, ("joins",): True, ("join_manifests",): True, ("additional_datasets_schemas",): True,  # audit:allow-old-word: the retired key is shape-checked so that its own refusal (legacy_keys) can read it
     ("metadata_schema",): True, ("analysis_groups",): True, ("plot_defaults",): True,
     ("analysis_groups", "*"): False, ("analysis_groups", "*", "plots"): False, ("analysis_groups", "*", "plots", "*"): False,
-    ("joins", "*"): False, ("joins", "*", "tier1"): True, ("joins", "*", "tier2"): True,
-    ("data_schemas", "*", "tier1"): True, ("data_schemas", "*", "tier2"): True,
+    ("joins", "*"): False,
 }
+# Not in the table: the tiers of a table and of a join. A tier written as a flat list is the checker's to judge, with its own code, its place and the replacement named
+# (rules_data_engine.md section 3, "Flat List Rejection"); refusing it here would hide that and give a second, vaguer message.
 
 
 def _values_at(node, pattern: tuple, shown: tuple = ()):

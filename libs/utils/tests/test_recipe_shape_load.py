@@ -35,8 +35,6 @@ CASES = [
     pytest.param("id: x\nanalysis_groups:\n  g:\n    plots:\n      p: [a]\n", "analysis_groups.g.plots.p", id="a-plot"),
     pytest.param("id: x\ninfo: [a]\n" + PLOT, "info", id="info"),
     pytest.param("id: x\nplot_defaults: text\n" + PLOT, "plot_defaults", id="plot-defaults"),
-    pytest.param("id: x\ndata_schemas:\n  t:\n    source: {type: local_tsv}\n    tier1: [a]\n" + PLOT, "data_schemas.t.tier1", id="tier1-of-a-table"),
-    pytest.param("id: x\njoins:\n  j:\n    tier1: [a]\n" + PLOT, "joins.j.tier1", id="tier1-of-a-join"),
     pytest.param("id: x\njoins:\n  j: text\n" + PLOT, "joins.j", id="a-join"),
 ]
 
@@ -48,6 +46,18 @@ def test_a_value_of_the_wrong_kind_is_a_recipe_error_that_names_the_key(tmp_path
     with pytest.raises(RecipeLoadError) as stopped:
         load_data_analysis_recipe(path)
     assert names in str(stopped.value) and str(path) in str(stopped.value)
+
+
+@pytest.mark.parametrize("text", [
+    pytest.param("id: x\ndata_schemas:\n  t:\n    source: {type: local_tsv}\n    tier1: [a]\n" + PLOT, id="tier1-of-a-table"),
+    pytest.param("id: x\njoins:\n  j:\n    tier1: [a]\n" + PLOT, id="tier1-of-a-join"),
+])
+def test_a_tier_written_as_a_flat_list_is_left_to_the_checker(tmp_path, text):
+    """The old flat-list tier is refused by the recipe check, with its code, its place and the replacement named (rules_data_engine.md section 3); the loader must not stop it first
+    with a vaguer line (`app/tests/test_gate_reads_every_step.py` holds the full gate result)."""
+    path = tmp_path / "x.yaml"
+    path.write_text(text, encoding="utf-8")
+    assert load_data_analysis_recipe(path).config.raw_config
 
 
 def test_an_empty_value_where_the_loader_tolerates_it_still_loads(tmp_path):
