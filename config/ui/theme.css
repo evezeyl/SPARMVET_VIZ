@@ -1531,3 +1531,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-guide-places > li { margin-bottom: 6px; }
 .spv-guide-place { font-weight: 600; }
 .spv-guide-muted { font-size: 0.75rem; color: #6c757d; }
+/* The guide as an accordion panel in the right panel (item 302; PROVISIONAL): the accordion pattern of section 6 of the style spec, existing tokens only. */
+.spv-guide-accordion .accordion-button { font-size: 0.85rem; font-weight: 700; color: #345beb; background: #f8f9fa; }
+.spv-guide-accordion .accordion-button:not(.collapsed) { background: #ffffff; box-shadow: none; }
+.spv-guide-accordion .accordion-body { padding: 8px; }

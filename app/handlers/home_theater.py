@@ -3784,7 +3784,7 @@ def define_server(input, output, session, *,
 
     # The guide of the recipe: the button above Info, the right panel, the pop-up (D-1635, D-1655, D-1658)
     define_recipe_guide_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=safe_input, guide_open=_guide_open, home_mode=home_mode,
-                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger)
+                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, home_visits=_home_visits.get)
 
     # ── Phase 21-F + 22-J: Filter UI + T3 audit + propagation modal ──────────
     # Moved to app/handlers/filter_and_audit_handlers.py (Phase 24-D, ADR-051).

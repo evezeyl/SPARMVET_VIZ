@@ -305,7 +305,7 @@
 
 ## `app/handlers/recipe_guide_handlers.py`
 - **Role:** `ref`
-- **provides:** `function:define_recipe_guide_server`, `function:guide_button_ui`, `function:guide_page_ui`, `function:without_relative_links`, `output:recipe_guide_status_ui`, `output:recipe_guide_panel_ui`, `constant:BUTTON_ID`
+- **provides:** `function:define_recipe_guide_server`, `function:guide_card_ui`, `constant:ACCORDION_ID`, `input:recipe_guide_fold`, `function:guide_button_ui`, `function:guide_page_ui`, `function:without_relative_links`, `output:recipe_guide_status_ui`, `output:recipe_guide_panel_ui`, `constant:BUTTON_ID`
 - **consumes:** `app/modules/recipe_guide_view.py (page_view`, `status_line`, `GuideView)`, `app/shared/safe_markdown.py (the one way text of a guide becomes markup)`, `app/modules/gallery_listing.py (external_links_new_tab)`, `app/modules/frame_widths.py (HOME`, `GUIDE_MODAL_SIZE)`, `app/modules/recipe_start.py (recipe_choice)`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/src/ui.py (the slot recipe_guide_panel_ui)`, `app/tests/test_recipe_guide_view.py`, `app/tests/test_recipe_guide_browser.py`
 - **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`, `.claude/design/home_guardrails.md`
@@ -1060,7 +1060,7 @@
 ## `app/src/ui.py`
 - **Role:** `ref`
 - **provides:** `app_ui (Shiny UI definition`, `page_fillable layout)`
-- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
+- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/guide_fold.js (the fold of the recipe guide panel)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
 
@@ -1607,6 +1607,13 @@
 - **Role:** `info`
 - **consumes:** `app/modules/home_data_check.py`, `libs/utils/src/utils/recipe_edit.py`
 - **doc:** `tmpAI/reports/bp-s11c_review.md (point 5)`
+
+## `app/tests/test_recipe_guide_accordion.py`
+- **Role:** `info`
+- **provides:** `test:recipe_guide_accordion`
+- **consumes:** `app/handlers/recipe_guide_handlers.py (guide_card_ui`, `ACCORDION_ID)`, `app/modules/home_return.py`
+- **consumed_by:** `CI`
+- **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`
 
 ## `app/tests/test_recipe_guide_browser.py`
 - **Role:** `info`
