@@ -25,10 +25,6 @@ from utils.recipe_tiers import PLACE_KINDS
 from app.modules.audit_try import KIND_DROP, KIND_FILTER, drops_from_selection
 
 STEP_BAR_LABEL = "Create an audit step"                      # the accessible name of the region
-KIND_CONDITION_LABEL = "Condition on rows"
-KIND_DROP_LABEL = "Drop columns"
-KIND_CHOICES = {KIND_FILTER: KIND_CONDITION_LABEL, KIND_DROP: KIND_DROP_LABEL}   # the plain switch: one kind at a time (D-0672)
-KIND_LABEL = "Step to create"
 TRY_BUTTON = TRY_LABEL
 NEEDS_CONDITION = f"Add a condition row first (column, operator, value, then {FILTER_ADD_LABEL}), then press {TRY_LABEL}."
 CONDITION_HINT = f"No condition yet. Build it in the Filters panel on the left (column, operator, value, then {FILTER_ADD_LABEL})."
