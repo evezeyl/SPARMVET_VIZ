@@ -67,7 +67,8 @@ def test_at_the_resfinder_table_six_of_seven_columns_are_refused_with_a_real_rea
         assert "read by a later step" in refused[column], (column, refused[column])
     steps = world.gate.formula_steps(place, ["ResFinder_not_in_original_data"])
     assert steps and all(one in key_drop.drop_warning(steps) for one in steps)
-    assert "the plot AMR Heatmap" in refused["gene"] and "the plot Virulence Variants" in refused["status"], "a plot that draws the column is named by its name"
+    assert "the plot AMR Heatmap" in refused["gene"], "a plot that draws the column is named by its name"
+    assert "drawn by" not in refused["status"] and refused["status"].endswith("(ST22 Anchor)."), "no plot draws `status` any more (the figure Virulence Variants was replaced, 2026-12-21): only a later step reads it, and the sentence says so"
 
 
 def test_the_words_are_one_short_sentence_with_the_names_the_user_sees(world):
@@ -87,9 +88,9 @@ def test_the_table_and_tier_are_named_as_the_lineage_panel_names_them(world):
 
 
 def test_several_columns_are_named_each_with_its_reason(world):
-    sentence = world.gate.plain_refusal("T1:ST22_Anchor", ["sample_id", "Selected_Virulence_Genes", "status"])
-    assert sentence.startswith("Cannot drop 'sample_id', 'Selected_Virulence_Genes', 'status' at ST22 Anchor (Table, T1): ")
-    assert "'Selected_Virulence_Genes' is drawn by the plot Virulence Variants" in sentence and not NODE_ID.search(sentence)
+    sentence = world.gate.plain_refusal("T1:Virulence_by_ST", ["sequence_type", "Selected_Virulence_Genes"])
+    assert sentence.startswith("Cannot drop 'sequence_type', 'Selected_Virulence_Genes' at Samples, their sequence type and virulence genes (Table, T1): ")
+    assert "drawn by the plot Virulence genes by sequence type" in sentence and not NODE_ID.search(sentence)
 
 
 def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(world):

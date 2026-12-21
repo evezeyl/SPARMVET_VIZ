@@ -91,6 +91,6 @@ def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_an
             no_plot += sum(1 for x in walk.lines if x.no_plot_reads)
             walked += 1
     if recipe_id == DEMO:
-        assert walked == 16 and no_plot == 12 * 3                                                        # 16 plots hold sample_id (the three plots that count samples do not); 12 of them reach the 3 joins no plot reads, 4 do not (the plots of the two QA tables made from the metadata alone read tables the lineage does not reach)
+        assert walked == 15 and no_plot == 11 * 3                                                        # 15 plots hold sample_id (the four plots that count samples do not: the new Virulence genes by sequence type, 2026-12-21, is one; it was 16 and three); 11 of them reach the 3 joins no plot reads (12 before: the replaced plot reached them through ST22_Anchor), 4 do not (the plots of the two QA tables made from the metadata alone read tables the lineage does not reach)
     else:
         assert walked > 0 or recipe_id in ("stress_test_master", "cgmlst_hamming")                                          # that recipe declares a key (`id`) that no plot carries

@@ -181,7 +181,7 @@ def test_every_plot_is_present_once(mapping):
 
 
 def test_the_counts_of_the_places(mapping):
-    """The recount of study 11.1: shipped recipes 13 named T2 and 7 named T3; equality copies 9 and 9 (per copy: 3 named T2, ResFinder's and the 2 from the plots, and 3 named T3: the 2 on the shared one and the
+    """The recount of study 11.1: shipped recipes 14 named T2 and 7 named T3; equality copies 9 and 9 (per copy: 3 named T2, ResFinder's and the 2 from the plots, and 3 named T3: the 2 on the shared one and the
     ResFinder one that the table body of the staged copy carries without a plot reading it, D-1424)."""
     def count(folder_prefix):
         t2 = t3 = 0
@@ -191,7 +191,7 @@ def test_the_counts_of_the_places(mapping):
                 t3 += sum(1 for p in entry["places"].values() if p["kind"] == "named_t3")
         return t2, t3
     shipped = [count("testing/recipes"), count("testing/recipes/retest")]
-    assert (sum(c[0] for c in shipped), sum(c[1] for c in shipped)) == (13, 7)
+    assert (sum(c[0] for c in shipped), sum(c[1] for c in shipped)) == (14, 7)
     assert count("app/tests/equality/recipes") == (9, 9)
     assert count("app/tests/fixtures") == (0, 0) and count(GALLERY) == (0, 0)
 
