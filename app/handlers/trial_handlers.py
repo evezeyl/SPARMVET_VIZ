@@ -60,7 +60,7 @@ from app.modules.metadata_update import stamp as stamp_measured
 from utils.id_completion import METADATA_ID
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
+from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules import step_reach
 from app.modules.audit_places import effective_place, nodes_signature, place_words
@@ -462,7 +462,7 @@ def define_trial_server(input, output, session, *,
         wish = _follow.get()
         if wish is None or shown_item is None:
             return
-        node, recipe = wish
+        node, recipe, added_text = wish
         # the wish ends with what it was about: the mode left, another recipe, a session that no longer holds the step (a change of session replaces the steps), or the step removed
         if not in_audit() or recipe_id() != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
             with reactive.isolate():
@@ -481,8 +481,15 @@ def define_trial_server(input, output, session, *,
             return
         outcome = request_to_show(place, [], graph, lineage)
         with reactive.isolate():
-            if outcome.place is not None and shown_item.get() != outcome.place:
+            before = shown_item.get()
+            if outcome.place is not None and before != outcome.place:
                 shown_item.set(outcome.place)
+                # one line says why the page moved; it replaces the result line of the add (same id), so the audit panel keeps ONE result per action (section 14, result lines)
+                raw = recipe_raw() if recipe_raw is not None else None
+                plot = step_reach.plot_label_of(raw, str(node.get("for_plot"))) if isinstance(raw, dict) and node.get("for_plot") else None
+                line = jump_notice(added_text, plot, before, outcome.place)
+                if line:
+                    _notify(line, type="message", duration=10)
             _follow.set(None)
 
     def _name(node: str) -> str:
@@ -627,8 +634,6 @@ def define_trial_server(input, output, session, *,
         new_state = {**state, "audit_pipeline": steps, "audit_saves_count": int((state or {}).get("audit_saves_count", 0)) + 1}
         home_state.set(new_state)                               # the count is the saves of the session (the session panel reads it)
         for_one = [n for n in added if n.get("for_plot")]
-        if for_one:
-            _follow.set((for_one[-1], recipe_id()))
         if save_session is not None:
             warning = save_session(new_state)
             if warning:
@@ -638,7 +643,10 @@ def define_trial_server(input, output, session, *,
         remaining = [n for n in record.nodes if n.get("place") != place]
         intended = tuple(record.intended or record.places)
         written_now = len(intended) - len(remaining_places)
-        _notify(added_notice(place_name(place), written_now, len(intended)), type="message", duration=8)
+        added_text = added_notice(place_name(place), written_now, len(intended))
+        _notify(added_text, type="message", duration=8)
+        if for_one:
+            _follow.set((for_one[-1], recipe_id(), added_text))      # the page follows to the made place; the line that says why is written there
         if user_data is not None:
             panel_warnings = [{"name": "same_step", "text": w} for w in panel_model(record.result, record.condition, place_name, record.kind, nodes=here, applied=applied, notes=record.notes).warnings]
             reaches = [{"node": r.node, "words": place_name(r.node), "kind": r.kind, "state": r.state} for r in record.result.reaches]

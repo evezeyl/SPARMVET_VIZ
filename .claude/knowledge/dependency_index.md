@@ -1515,6 +1515,11 @@
 - **Role:** `info`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1136)`, `.claude/rules/rules_runtime_environment.md (section 4)`
 
+## `app/tests/test_jump_line_browser.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py (_follow_made_place)`, `app/modules/audit_add.py (jump_notice)`, `app/tests/test_step_reach_browser.py (fixtures)`
+- **doc:** `.claude/design/spaces/HOME.md (the place the audit made)`
+
 ## `app/tests/test_left_sidebar_redraw_wiring.py`
 - **Role:** `info`
 - **consumes:** `app/tests/home_harness.py (Home`, `ViewWorld)`, `app/handlers/home_theater.py (sidebar_tools_ui`, `_sync_active_space)`, `app/modules/sidebar_open_panels.py`
