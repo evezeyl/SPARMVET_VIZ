@@ -55,7 +55,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from utils import recipe_tiers
 from utils.portable_names import fold_key
 from utils.fix_text import with_fix
-from utils.recipe_check import RECIPE_ID_FORM, check_recipe
+from utils.recipe_check import NAME_RULE_CODES, RECIPE_ID_FORM, check_recipe
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, RemoveKey, RenameKey, SetValue, apply_in_memory, read_text, same_recipe,
                                set_value)
 from utils.recipe_factory import Include, minimal_join, minimal_named_place, minimal_plot, recipe_text
@@ -600,19 +600,16 @@ def place_name_problem(raw: Any, old_id: str, new_id: Any, kind: str) -> Optiona
     return name_space_problem(raw, new_id, f"named {kind}", ignore=old_id)
 
 
-_NAME_CODES = ("F09", "AU05", "N01", "N02")
-
-
 def _checker_refusal(raw: Any, edits: Sequence[Any]) -> Optional[str]:
     """The line of the recipe checker (profile `build`) for a problem of the name rules (F09, AU05, N01, N02) that the edited recipe has and the recipe as it is has not; else None. The rule
     is the checker's, never a second copy of it here."""
     if not isinstance(raw, dict):
         return None
-    before = Counter(p.code for p in check_recipe(raw, "build").problems if p.code in _NAME_CODES)
+    before = Counter(p.code for p in check_recipe(raw, "build").problems if p.code in NAME_RULE_CODES)
     after = check_recipe(apply_in_memory(raw, edits), "build")
     seen: Counter = Counter()
     for problem in after.problems:
-        if problem.code not in _NAME_CODES:
+        if problem.code not in NAME_RULE_CODES:
             continue
         seen[problem.code] += 1
         if seen[problem.code] > before[problem.code]:
