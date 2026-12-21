@@ -53,6 +53,23 @@ pytestmark = pytest.mark.skipif(not all((DATA / "small" / n).is_file() for n in 
                                 reason="the owner's small cgMLST files are not on this machine (USER_DIRECTORY/demo_data/converted)")
 
 
+def _make_bundle(page: Page, tmp: Path, user_a: Path, recipes: Path) -> Path:
+    """An export bundle of the cgMLST recipe made in a deployment that has the template (one app, the owner's small files)."""
+    with _start(tmp, user_a, recipes, "a") as app:
+        _open_app(page, app.url)
+        _choose(page, RECIPE)
+        _upload(page, app, "small", SMALL_NAMES, OLD)
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
+        _wait_shiny(page)
+        page.locator("#export_user_name").fill("autotest")
+        _wait_shiny(page)
+        with page.expect_download(timeout=180_000) as info:
+            page.locator("#export_bundle_download").click()
+        bundle_file = tmp / "bundle.zip"
+        bundle_file.write_bytes(Path(info.value.path()).read_bytes())
+    return bundle_file
+
+
 def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: Page, tmp_path_factory):
     tmp = tmp_path_factory.mktemp("restore_own_copy")
     user_a, user_c = tmp / "user_a", tmp / "user_c"
@@ -69,18 +86,7 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         extra.unlink()
     assert not list(recipes_without.glob(f"{RECIPE}*"))
 
-    with _start(tmp, user_a, recipes, "a") as app:
-        _open_app(page, app.url)
-        _choose(page, RECIPE)
-        _upload(page, app, "small", SMALL_NAMES, OLD)
-        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
-        _wait_shiny(page)
-        page.locator("#export_user_name").fill("autotest")
-        _wait_shiny(page)
-        with page.expect_download(timeout=180_000) as info:
-            page.locator("#export_bundle_download").click()
-        bundle_file = tmp / "bundle.zip"
-        bundle_file.write_bytes(Path(info.value.path()).read_bytes())
+    bundle_file = _make_bundle(page, tmp, user_a, recipes)
 
     before = _tree(recipes_without)
     dep_c = tmp / "dep_c_listed.yaml"
@@ -118,3 +124,44 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         options = page.evaluate("() => [...document.querySelectorAll('#data_analysis_recipe_id option')].map(o => o.value)")
         assert RECIPE not in options, options
         assert _tree(recipes_without) == before, "the templates folder was written"
+
+
+def test_restore_of_a_session_of_another_listed_recipe_runs_on_its_own_copy(page: Page, tmp_path_factory):
+    """Eve 2026-12-21: the deployment LISTS the recipe of the session and another recipe is open: Restore moves the selector to the session's recipe and runs the session's own copy (no
+    refusal, no "template absent" line, the entry is a template, not a session copy)."""
+    tmp = tmp_path_factory.mktemp("restore_listed_other")
+    user_a, user_c = tmp / "user_a", tmp / "user_c"
+    user_a.mkdir()
+    user_c.mkdir()
+    recipes = tmp / "recipes"
+    copy_recipes(REPO / "testing" / "recipes", recipes)
+    bundle_file = _make_bundle(page, tmp, user_a, recipes)
+    before = _tree(recipes)
+    dep_c = _deployment(tmp, user_c, recipes)
+    app_c = _App(dep_c, tmp)
+    app_c.env["SPARMVET_APP_FEATURES"] = "developer"
+    with app_c:
+        _open_app(page, app_c.url)
+        _choose(page, OTHER)
+        options = page.evaluate("() => [...document.querySelectorAll('#data_analysis_recipe_id option')].map(o => o.value)")
+        assert RECIPE in options, "the deployment must list the recipe of the session"
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
+        _wait_shiny(page)
+        page.set_input_files("#import_bundle_upload", str(bundle_file))
+        expect(page.locator(".shiny-notification")).to_contain_text("press Restore", timeout=120_000)
+        app_c.user = user_c
+        page.locator("#nav_accordion .accordion-button:has-text('Session')").first.click()
+        expect(page.locator("#session_management_ui")).to_contain_text(RECIPE, timeout=60_000)
+        restore = page.locator('#session_management_ui [id^="session_restore_"]').first
+        restore.scroll_into_view_if_needed()
+        restore.click()
+        expect(page.locator("#data_analysis_recipe_id")).to_have_value(RECIPE, timeout=60_000)
+        label = page.evaluate("() => document.querySelector('#data_analysis_recipe_id option:checked').textContent")
+        assert "session copy" not in label, label
+        expect(page.locator("#home_recipe_template_absent")).to_have_count(0)
+        page.wait_for_selector(f"#home_groups_nav .nav-link:has-text('{OLD}')", timeout=OPENING_WAIT_MS)
+        _wait_shiny(page, OPENING_WAIT_MS)
+        page.wait_for_timeout(3000)
+        assert page.evaluate("() => [...document.querySelectorAll('.shiny-plot-output img, .shiny-image-output img')].some(i => i.naturalWidth > 50)"), "no plot picture drawn"
+        assert "belongs to another recipe" not in page.locator("body").inner_text()
+        assert _tree(recipes) == before, "the templates folder was written"

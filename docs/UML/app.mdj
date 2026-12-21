@@ -111041,7 +111041,7 @@
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
 							"name": "Restore: recipe id, R, D checked",
-							"documentation": "BUILT. Checked at Restore (session_handlers.py:573): another recipe id is refused (D-0317); the same id with another R: a warning that does not block (:598-606); another D: a warning that does not block (:608-617); a missing key is said, not skipped; the steps checksum is compared with the file's own content only (:650-668): a hand-edited file gives a warning. Protects from: applying steps to a recipe or data they were not made for, unawares.",
+							"documentation": "BUILT. Checked at Restore (session_handlers.py:573): a session of another recipe id runs on its own copy, not refused (item 305, 2026-12-21; D-1252; the first half of D-0317 retired); the same id with another R: a warning that does not block (:598-606); another D: a warning that does not block (:608-617); a missing key is said, not skipped; the steps checksum is compared with the file's own content only (:650-668): a hand-edited file gives a warning. Protects from: applying steps to a recipe or data they were not made for, unawares.",
 							"tags": [
 								{
 									"_type": "Tag",

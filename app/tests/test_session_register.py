@@ -191,8 +191,48 @@ def test_a_new_register_gets_a_default_label_from_what_the_user_knows(tmp_path):
     assert sr.new_register("rec", "r", files, label="mine")["label"] == "mine"
 
 
-def test_the_default_label_is_cut_and_invents_nothing(tmp_path):
-    long = {f"t{i}": {"original_name": f"a_very_long_file_name_{i}.tsv", "date": "2026-11-28"} for i in range(10)}
-    text = sr.default_label("recipe", long)
-    assert len(text) == sr.LABEL_MAX and text.endswith("...")
+def _f(name, date="2026-11-28"):
+    return {"original_name": name, "date": date}
+
+
+def test_the_default_label_normal_form_one_file_and_two_short_files():
+    assert sr.default_label("recipe", {"t": _f("a.tsv")}) == "recipe: a.tsv (2026-11-28)"
+    assert sr.default_label("recipe", {"t1": _f("a.tsv"), "t2": _f("b.tsv")}) == "recipe: a.tsv (2026-11-28), b.tsv (2026-11-28)"      # two short files: still the normal form
     assert sr.default_label("recipe", {}) == "recipe"
+
+
+def test_many_files_give_the_long_form_with_the_newest_date_and_the_count():
+    files = {f"t{i}": _f(f"a_very_long_file_name_{i}.tsv", f"2026-11-{10 + i:02d}") for i in range(10)}
+    text = sr.default_label("recipe", files)
+    assert text == "recipe, 2026-11-19, 10 files", "the date is always visible; MUTATION L1 (no long form) fails here"
+    assert "a_very_long" not in text
+
+
+def test_the_long_form_starts_exactly_above_the_threshold():
+    """Two files: the normal form of exactly LABEL_LONG_FORM_CHARS characters stays normal, one character more gives the long form (the ONE threshold, a named constant)."""
+    base = "r: a.tsv (2026-11-28), "      # 22 characters
+    for name_len in (sr.LABEL_LONG_FORM_CHARS - len(base) - len(" (2026-11-28)"), sr.LABEL_LONG_FORM_CHARS - len(base) - len(" (2026-11-28)") + 1):
+        files = {"t1": _f("a.tsv"), "t2": _f("b" * name_len)}
+        normal = f"r: a.tsv (2026-11-28), {'b' * name_len} (2026-11-28)"
+        got = sr.default_label("r", files)
+        if len(normal) <= sr.LABEL_LONG_FORM_CHARS:
+            assert got == normal and len(normal) == sr.LABEL_LONG_FORM_CHARS
+        else:
+            assert got == "r, 2026-11-28, 2 files" and len(normal) == sr.LABEL_LONG_FORM_CHARS + 1      # MUTATION L2 (>= instead of >) fails here
+
+
+def test_one_file_never_takes_the_long_form_and_a_long_file_name_is_cut_not_its_date():
+    files = {"t": _f("x" * 300, "2026-11-28")}
+    text = sr.default_label("recipe", files)
+    assert len(text) == sr.LABEL_MAX and text.startswith("recipe: xxx") and text.endswith("... (2026-11-28)"), text      # the date stays; MUTATION L3 (cut the whole text) fails here
+    assert "files" not in text
+    huge_recipe = sr.default_label("R" * 300, {"t": _f("a.tsv")})
+    assert len(huge_recipe) == sr.LABEL_MAX and huge_recipe.endswith("...")
+
+
+def test_the_long_form_with_no_date_says_so_and_the_tooltip_holds_every_file(tmp_path):
+    files = {f"t{i}": {"original_name": f"file_with_a_long_name_{i}.tsv"} for i in range(4)}
+    assert sr.default_label("recipe name", files) == "recipe name, no date, 4 files"
+    names = [f"file_{i}.tsv (2026-11-28)" for i in range(3)]
+    tip = sr.label_tooltip(names)
+    assert tip.splitlines() == names and sr.label_tooltip([]) == ""
