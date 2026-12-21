@@ -909,6 +909,10 @@ Questions 1 to 5 of the coordinator's page:
 
 **293 (small choices of the night, item 3) The app refuses to start when the audit is on and HOME has no audit panel:** Your answer (Eve, 2026-12-21): a hidden panel (`visible: false`) counts as no panel: yes. The rule sentence (cascade 6c) is NOT yet approved: she asked that the decisions be reformulated correctly first; the exact words, with problem, context and purpose, come to her for a yes.
 
+**294 (small choices of the night, item 4) A filter while an audit step is being tried:** Your answer (Eve, 2026-12-21): a. The check that removes stale exploration filters waits while a trial is open and runs when it ends. Her reason (READING, flagged): the result she adds to the audit must be the one she looked at.
+
+**295 Idea for the refactoring: running a workflow before the recipe is shown (Eve, 2026-12-21; NOT decided, a possibility to study):** some users seem to want to run a workflow first (for example by a script) and refresh the data, if needed, before they look at a recipe. Two ways to study: (1) a workflow launch button in the lab (a user's own action, in a user space); (2) a launch written in the recipe (a script that starts the workflow and refreshes the data). READING, flagged, for the study: a recipe is method only and travels (workspace_standard.md, relative path authority), and a recipe from somebody else must not run code on the machine of the user; so (2) conflicts with that rule and needs the security viewpoint (`panel-security`) before anything is built; (1) keeps the user in control. What the study should also ask the users: which workflows, how long they run, and whether the data refresh is only a re-read of files.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
