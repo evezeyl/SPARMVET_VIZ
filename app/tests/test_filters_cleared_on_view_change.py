@@ -179,8 +179,9 @@ def test_apply_does_not_exist_in_audit_mode_even_if_called(tmp_path, monkeypatch
 
 
 def test_the_buttons_follow_the_mode(tmp_path, monkeypatch):
-    """Exploration: Apply. Audit mode: no Apply (FLOW-3: no Send to Audit either), and no Try in the form's buttons: the one button Try is the step bar's (`step_bar_handlers`, `#step_try`), for a
-    condition and for a drop. MUTATION: the old Try button drawn again in `filter_controls_ui` makes the Audit asserts fail."""
+    """Exploration: Apply and no Try. Audit mode: no Apply (FLOW-3: no Send to Audit either), and the button Try of a condition is on the row of the form's buttons, to the right of "+ Add" (D-1490): its
+    slot `step_try_ui` and the line of why it is off (`step_try_why_ui`) are mounted by `filter_controls_ui` (the button itself is drawn by `step_bar_handlers`). MUTATION: the slot taken out of
+    `filter_controls_ui` makes the Audit asserts fail; the slot drawn in Exploration makes the first assert fail."""
     def buttons(mode, view, shown=None, staged=0):
         run = Run(tmp_path / f"{mode}{view}{staged}", monkeypatch, mode=mode, view=view)
         if shown:
@@ -189,11 +190,12 @@ def test_the_buttons_follow_the_mode(tmp_path, monkeypatch):
         with reactive.isolate():
             return str(run.home.outputs["filter_controls_ui"]())
     exploration = buttons("exploration", "T2")
-    assert 'id="filter_apply"' in exploration and 'id="step_try"' not in exploration and 'id="filter_try"' not in exploration and 'id="filter_send_to_audit"' not in exploration
+    assert 'id="filter_apply"' in exploration and 'id="step_try_ui"' not in exploration and 'id="filter_try"' not in exploration and 'id="filter_send_to_audit"' not in exploration
     assert "never a plot" in exploration
     for html in (buttons("audit", "T3", staged=1), buttons("audit", "T2", shown="T2:J", staged=1), buttons("audit", "T3", staged=0)):
-        assert 'id="filter_apply"' not in html and 'id="step_try"' not in html and 'id="filter_try"' not in html and 'id="filter_send_to_audit"' not in html
-        assert 'id="filter_add_row"' in html and "press Try in the bar above the table" in html
+        assert 'id="filter_apply"' not in html and 'id="filter_try"' not in html and 'id="filter_send_to_audit"' not in html
+        assert 'id="filter_add_row"' in html and 'id="step_try_ui"' in html and 'id="step_try_why_ui"' in html and "press Try, then write the reason in the Pipeline Audit panel" in html
+        assert html.index('id="filter_add_row"') < html.index('id="step_try_ui"') < html.index('id="filter_reset"'), "Try is to the right of + Add, on the same row (D-1490)"
 
 
 def test_one_function_says_whether_the_app_is_in_audit_mode(tmp_path, monkeypatch):
@@ -202,5 +204,21 @@ def test_one_function_says_whether_the_app_is_in_audit_mode(tmp_path, monkeypatc
     run = Run(tmp_path, monkeypatch, mode="audit", view="T3", flags=("t3_sandbox_enabled",))
     with reactive.isolate():
         html = str(run.home.outputs["filter_controls_ui"]())
-        assert 'id="filter_apply"' in html and 'id="step_try"' not in html
+        assert 'id="filter_apply"' in html and 'id="step_try_ui"' not in html
         assert run.home.readers["in_audit"]() is False
+
+
+def test_the_right_panel_summary_lists_audit_steps_only_never_the_exploration_filters(tmp_path, monkeypatch):
+    """D-1497: the right panel lists audit steps only; the exploration filters stay in the Filters panel on the left. An applied exploration filter is not in `filter_inventory_ui`; an audit row step
+    of the open plot is. MUTATION R1 (the applied filters listed again) fails the first assert."""
+    step = {"id": "s1", "node_type": "filter_row", "place": "T1:J", "reason": "r", "params": {"column": "length", "op": "gt", "value": 77, "na": "remove"}}
+    run = Run(tmp_path, monkeypatch, mode="audit", home_state={"active_plot_subtab": "subtab_p_join", "audit_pipeline": [step]})
+    run.stage(pending=0, applied=1)
+    with reactive.isolate():
+        html = str(run.home.outputs["filter_inventory_ui"]())
+    assert "score" not in html and "sidebar" not in html and "Active Filters" not in html, "an exploration filter is not listed in the right panel"
+    assert "length" in html and "Audit steps" in html, "an audit row step is"
+    run.stage(pending=0, applied=1)
+    with reactive.isolate():
+        run.home.home_state.set({"active_plot_subtab": "subtab_p_join", "audit_pipeline": []})
+        assert "<" not in str(run.home.outputs["filter_inventory_ui"]()).replace("<div></div>", ""), "no audit step: the exploration filter alone makes no list"

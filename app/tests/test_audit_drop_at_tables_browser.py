@@ -19,7 +19,7 @@ import os
 import pytest
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import add_to_pipeline, choose_kind, set_mode, show_place, wait_shiny
+from app.tests.browser_view import add_to_pipeline, set_mode, show_place, wait_shiny
 from app.tests.test_audit_one_plot_browser import _enter_audit, ready  # noqa: F401  (the fixture that opens the demo recipe on the AMR heatmap)
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES
@@ -65,10 +65,9 @@ def test_a_column_is_dropped_at_a_t1_table_from_the_bar_end_to_end(ready: Page):
     wait_shiny(page)
     expect(page.locator("#home_data_preview thead")).to_contain_text(COLUMN, timeout=30_000)
     deselect(page, COLUMN)
-    choose_kind(page, "drop")
     expect(page.locator(".spv-stepbar-drop")).to_contain_text(f"Drop the column: {COLUMN}", timeout=15_000)
-    expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
+    page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     expect(page.locator(".spv-trial-panel")).to_contain_text("drops 1 column", timeout=60_000)
     add_to_pipeline(page, "no one reads the overlap of this table", expected_places=1)
@@ -88,9 +87,8 @@ def test_a_join_key_drop_at_a_t1_table_is_refused_with_the_reason_on_screen_and_
     wait_shiny(page)
     expect(page.locator("#home_data_preview thead")).to_contain_text("sample_id", timeout=30_000)
     deselect(page, "sample_id")
-    choose_kind(page, "drop")
-    expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
+    page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     notices = page.locator("#shiny-notification-panel")
     expect(notices).to_contain_text("Cannot drop 'sample_id' at ResFinder (Table, T1)", timeout=30_000)
@@ -102,8 +100,7 @@ def test_a_join_key_drop_at_a_t1_table_is_refused_with_the_reason_on_screen_and_
     wait_shiny(page)
     expect(page.locator("#home_data_preview thead")).to_contain_text(COLUMN, timeout=30_000)
     deselect(page, COLUMN)
-    choose_kind(page, "drop")
-    expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
+    page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     expect(page.locator(".spv-trial-panel")).to_contain_text("drops 1 column", timeout=60_000)

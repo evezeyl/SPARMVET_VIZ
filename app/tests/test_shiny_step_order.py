@@ -206,15 +206,14 @@ def _filter_step(page: Page, nodes: int) -> None:
 
 def _drop_step(page: Page, nodes: int) -> None:
     """Deselect `score`, try the drop, write the reason and add it (FLOW-3: the drop goes the one way, like a condition)."""
-    from app.tests.browser_view import add_to_pipeline, choose_kind
+    from app.tests.browser_view import add_to_pipeline
     page.evaluate("() => $('#preview_col_selector')[0].selectize.removeItem('score')")
     _wait_shiny(page)
-    choose_kind(page, "drop")
     # Two plots read the table and the second one uses `score`: a drop of it is written for this plot only (the choice "Only <plot>" of the control "This step reaches")
     expect(page.locator("#step_reach")).to_be_visible(timeout=15_000)
     page.locator("#step_reach").select_option(label=f"Only {PLOT_LABEL}")
     _wait_shiny(page)
-    _press(page, "#step_try")
+    _press(page, "#step_try_drop")
     _wait_shiny(page, 60_000)
     add_to_pipeline(page, "score is not needed", expected_places=1)
     _wait_shiny(page)

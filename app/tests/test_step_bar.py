@@ -1,8 +1,9 @@
 """The step bar of HOME in Audit mode: its rules (`app/modules/step_bar.py`) and its outputs (`app/handlers/step_bar_handlers.py`) on the real reactive graph, without a browser (D-0663, D-0672).
 
-What the design expects: the bar is the one entry that creates a step; it exists in Audit mode only; one kind of step at a time (a condition or a column drop), one button Try that is off with a plain
-sentence when the step cannot be tried; the bar draws its inside only when the mode changes (R4: typing, choosing columns, staging rows never draw it again, only the two small outputs beside the
-switch read them); the drop names the columns the chooser does not select.
+What the design expects (D-0663, D-0672, D-1490, D-1491): the bar is the centre part of the entry that creates a step; it exists in Audit mode only; one kind of step at a time, and the button that is
+pressed names the kind: Try of a condition (`step_try`, in the Filters panel, to the right of "+ Add") and the column drop's own Try (`step_try_drop`, beside the table); each is off with a plain
+sentence when the step cannot be tried; there is no switch of the kind; the step in words and the reach are ONE information line; the bar draws its inside only when the mode changes (R4: typing,
+choosing columns, staging rows never draw it again, only the small outputs read them); the drop names the columns the chooser does not select.
 
 # @deps
 # consumes: app/modules/step_bar.py, app/handlers/step_bar_handlers.py
@@ -20,7 +21,7 @@ from shiny import reactive, render
 
 import app.handlers.step_bar_handlers as step_bar_handlers
 from app.modules.audit_try import KIND_DROP, KIND_FILTER
-from app.modules.step_bar import (CONDITION_HINT, NEEDS_CONDITION, NEEDS_DESELECTED, NEEDS_PLACE_FOR_DROP, STEP_BAR_LABEL, drop_words, kind_of_input, try_state)
+from app.modules.step_bar import (CONDITION_HINT, NEEDS_CONDITION, NEEDS_DESELECTED, NEEDS_PLACE_FOR_DROP, STEP_BAR_LABEL, drop_words, try_state)
 from app.modules.audit_place_view import NOT_A_STEP_PLACE
 from app.modules.source_view import TRY_REFUSAL
 from app.tests.test_session_clicks_once import LiveInput
@@ -30,12 +31,6 @@ COLUMNS = ["identity", "length", "gene"]
 
 
 # ── the rules ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-def test_the_kind_is_the_condition_unless_the_switch_says_drop():
-    assert kind_of_input(KIND_DROP) == KIND_DROP
-    for value in (KIND_FILTER, None, "", "anything", 0):
-        assert kind_of_input(value) == KIND_FILTER
-
 
 def test_a_condition_can_be_tried_with_at_least_one_staged_row_and_says_why_not_without():
     assert try_state(KIND_FILTER, 0, "T3:p", COLUMNS, None) == (False, NEEDS_CONDITION, ())
@@ -80,7 +75,7 @@ def _world(monkeypatch, shown="T3:p"):
     found = {}
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
     live = LiveInput()
-    for name in ("step_kind", "preview_col_selector"):
+    for name in ("preview_col_selector",):
         live.set(name, None)
     pending, mode, place = reactive.Value([]), reactive.Value(True), reactive.Value(shown)
 
@@ -103,35 +98,46 @@ def test_the_bar_is_empty_in_exploration_and_a_labelled_region_in_audit_mode(mon
     w = _world(monkeypatch)
     html = _html(w, "step_bar_ui")
     assert f'aria-label="{STEP_BAR_LABEL}"' in html and 'role="region"' in html and 'id="shown_band_ui"' in html, "the band that names the item shown is the first line of the bar"
-    assert 'name="step_kind"' in html and 'value="filter" checked' in html and "Condition on rows" in html and "Drop columns" in html, "one plain switch, the condition by default"
+    assert 'name="step_kind"' not in html and "Condition on rows" not in html, "no switch of the kind: the button that is pressed names it (D-1490)"
+    assert 'class="spv-stepbar-info' in html and 'id="step_bar_drop_actions_ui"' in html, "one information line, and the column drop's own Try beside the table"
+    assert 'id="step_try"' not in html, "the Try of a condition is in the Filters panel, not in the bar"
     assert 'id="trial_panel_ui"' in html and "Counting the rows each place loses..." in html
     w.mode.set(False)
-    for name in ("step_bar_ui", "step_bar_actions_ui", "step_bar_drop_ui", "step_bar_condition_ui"):
-        assert "<" not in _html(w, name).replace("<div></div>", ""), f"{name} draws nothing in Exploration"
+    for name in ("step_bar_ui", "step_bar_drop_actions_ui", "step_bar_drop_ui", "step_bar_condition_ui", "step_try_ui", "step_try_why_ui"):
+        assert "<" not in _html(w, name).replace("<div></div>", "").replace("<span></span>", ""), f"{name} draws nothing in Exploration"
 
 
-def test_try_is_off_with_its_reason_and_on_once_the_step_can_be_tried(monkeypatch):
+def test_try_of_a_condition_is_off_with_its_reason_and_on_once_the_step_can_be_tried(monkeypatch):
+    """D-1490: the button Try of a condition (`step_try_ui`, mounted in the Filters panel) and the line under the row that says why it is off (`step_try_why_ui`)."""
     w = _world(monkeypatch)
-    off = _html(w, "step_bar_actions_ui")
-    assert 'id="step_try"' in off and "disabled" in off and NEEDS_CONDITION in off, "never a silent grey"
+    off = _html(w, "step_try_ui")
+    assert 'id="step_try"' in off and "disabled" in off, "off while no row is staged"
+    assert NEEDS_CONDITION in _html(w, "step_try_why_ui"), "never a silent grey"
     with reactive.isolate():
         w.pending.set([dict(ROW)])
-    on = _html(w, "step_bar_actions_ui")
-    assert "disabled" not in on and NEEDS_CONDITION not in on
+    on = _html(w, "step_try_ui")
+    assert "disabled" not in on and NEEDS_CONDITION not in _html(w, "step_try_why_ui")
+    w.mode.set(False)
+    assert 'id="step_try"' not in _html(w, "step_try_ui") and NEEDS_CONDITION not in _html(w, "step_try_why_ui"), "Exploration: no Try (its button is Apply)"
 
 
-def test_the_kind_drop_reads_the_column_chooser_and_names_the_columns(monkeypatch):
+def test_the_column_drop_has_its_own_try_that_reads_the_column_chooser_and_names_the_columns(monkeypatch):
+    """D-1490: `step_try_drop` is beside the table, in the bar; it is a different button from the Try of a condition, which a staged row does not enable."""
     w = _world(monkeypatch)
-    w.live.set("step_kind", KIND_DROP)
-    assert NEEDS_DESELECTED in _html(w, "step_bar_actions_ui") and NEEDS_DESELECTED in _html(w, "step_bar_drop_ui")
+    drop = _html(w, "step_bar_drop_actions_ui")
+    assert 'id="step_try_drop"' in drop and "disabled" in drop and NEEDS_DESELECTED in drop and "<" not in _html(w, "step_bar_drop_ui").replace("<div></div>", ""), "nothing deselected: off, with its reason, and no words of a drop nobody builds"
+    with reactive.isolate():
+        w.pending.set([dict(ROW)])
+    assert "disabled" in _html(w, "step_bar_drop_actions_ui"), "a staged condition does not enable the drop's Try"
+    assert "disabled" not in _html(w, "step_try_ui"), "and the drop's columns do not enable the condition's Try"
     w.live.set("preview_col_selector", ["identity", "gene"])
-    assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_actions_ui")
+    assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_drop_actions_ui")
     with reactive.isolate():
         w.place.set("T1:t")
-    assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_actions_ui"), "a table at T1 is a place for a drop (D-0878)"
+    assert "Drop the column: length." in _html(w, "step_bar_drop_ui") and "disabled" not in _html(w, "step_bar_drop_actions_ui"), "a table at T1 is a place for a drop (D-0878)"
     with reactive.isolate():
         w.place.set(None)
-    assert "Show a place (the tier 1 of a table, a named T2 or a named T3)" in _html(w, "step_bar_drop_ui") and "disabled" in _html(w, "step_bar_actions_ui"), "nothing shown: no drop, and the bar says why"
+    assert "<" not in _html(w, "step_bar_drop_ui").replace("<div></div>", "") and "disabled" in _html(w, "step_bar_drop_actions_ui") and "Show a place (the tier 1 of a table, a named T2 or a named T3)" in _html(w, "step_bar_drop_actions_ui"), "nothing shown: no drop, and the bar says why"
 
 
 def test_the_condition_part_names_the_staged_rows_or_says_how_to_build_one(monkeypatch):
@@ -144,8 +150,8 @@ def test_the_condition_part_names_the_staged_rows_or_says_how_to_build_one(monke
 
 
 def test_the_inside_of_the_bar_is_drawn_when_the_mode_changes_and_never_while_the_user_builds_a_step(monkeypatch):
-    """R4: the bar mounts the switch and the fold-out; typing, staging rows, choosing columns and the switch itself must not draw it again (the switch would be put back, the fold-out lost).
-    MUTATION: `step_bar_ui` reads `pending_filters` (or the chooser, or the switch): the count below grows."""
+    """R4: the bar mounts the fold-out; typing, staging rows and choosing columns must not draw it again (the fold-out would be lost).
+    MUTATION: `step_bar_ui` reads `pending_filters` (or the chooser): the count below grows."""
     w = _world(monkeypatch)
     draws = []
 
@@ -157,7 +163,6 @@ def test_the_inside_of_the_bar_is_drawn_when_the_mode_changes_and_never_while_th
     assert len(draws) == 1
     with reactive.isolate():
         w.pending.set([dict(ROW)])
-    w.live.set("step_kind", KIND_DROP)
     w.live.set("preview_col_selector", ["gene"])
     with reactive.isolate():
         w.place.set("T1:t")

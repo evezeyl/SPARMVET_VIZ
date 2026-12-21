@@ -3572,20 +3572,18 @@ def define_server(input, output, session, *,
         )
 
     # ── PROP-2: Filter Inventory Panel ────────────────────────────────────────
-    # Effective filter summary for the active plot: combines applied_filters
-    # (global left-sidebar rows) with T3 filter/exclusion nodes for this plot.
-    # Read-only — no state writes. Per-filter tooltips carry full detail.
+    # The one-line summary of the audit steps (row conditions and exclusions) that reach the active plot, at the top of the right panel. The right panel lists audit steps only (D-1497): the
+    # exploration filters stay in the Filters panel on the left and are not listed here. Read-only, no state writes. Per-step tooltips carry full detail.
 
     @output
     @render.ui
     def filter_inventory_ui():
-        filters = _applied_for_view()
         t3_nodes: list[dict] = []
         if home_state is not None:
             active_sub = home_state.get().get("active_plot_subtab", "")
             t3_nodes = [n for n in _audit_nodes_for(active_sub) if n.get("node_type") in ("filter_row", "exclusion_row")]
 
-        if not filters and not t3_nodes:
+        if not t3_nodes:
             return ui.div()
 
         _OP = {"eq": "=", "ne": "≠", "gt": ">", "ge": "≥",
@@ -3603,10 +3601,6 @@ def define_server(input, output, session, *,
             "display:flex;align-items:center;gap:4px;"
             "font-size:0.75rem;padding:1px 4px;"
         )
-        _BADGE_SB = (
-            "font-size:0.65rem;padding:0 3px;border-radius:3px;"
-            "background:#eef0fb;color:#345beb;margin-left:auto;white-space:nowrap;"
-        )
         _BADGE_T3 = (
             "font-size:0.65rem;padding:0 3px;border-radius:3px;"
             "background:#e6f7f5;color:#0b6358;margin-left:auto;white-space:nowrap;"
@@ -3617,23 +3611,10 @@ def define_server(input, output, session, *,
         )
 
         rows: list = [ui.div(
-            "Active Filters",
+            "Audit steps: row conditions",
             class_="spv-text-xs text-muted fw-bold",
             style="padding:2px 4px 1px;",
         )]
-        for f in filters:
-            col = f.get("column", "?")
-            op  = _OP.get(f.get("op", "eq"), f.get("op", "eq"))
-            val = _fmt_val(f.get("value", ""))
-            rows.append(ui.tooltip(
-                ui.div(
-                    ui.span(f"🔍 {col} {op} {val} · {no_value_words(na_of(f), col)}", style=_MONO),
-                    ui.span("sidebar", style=_BADGE_SB),
-                    style=_ROW,
-                ),
-                f"Source: sidebar | {col} {op} {val} | {no_value_words(na_of(f), col)}",
-                placement="left",
-            ))
         for n in t3_nodes:
             nt  = n.get("node_type", "")
             p   = n.get("params", {})

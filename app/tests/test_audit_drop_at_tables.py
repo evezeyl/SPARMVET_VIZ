@@ -173,7 +173,7 @@ def test_a_join_key_dropped_at_a_t1_place_is_refused_with_the_rule_sentence_and_
     assert _nodes_of(harness) == [] and harness.trial.tried == [], "nothing was tried: no trial, the engine never ran"
     from app.tests.test_trial_panel_dependencies import _flush
     harness.live.set("preview_col_selector", _kept(columns, ["taxon_1"]))
-    harness.live.set("step_try", 2)
+    harness.live.set("step_try_drop", 2)
     _flush()
     assert _nodes_of(harness) == [("taxon_1", BRACKEN)] and harness.notes[-1].startswith("The drop is tried"), "the refusal blocks no other step of the audit (D-0861): a column nothing later reads"
 

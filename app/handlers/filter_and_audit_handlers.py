@@ -800,8 +800,9 @@ def define_filter_audit_server(input, output, session, *,
         """Apply / + Add / Reset buttons + status. Reads _pending_filters + applied_filters.
 
         Exploration and Audit mode are different. In Exploration the staged rows are tried on the table of the view shown with "Apply": they change that table only, never a plot, and nothing
-        is saved or exported. In Audit mode the form builds the condition of an audit step: no Apply; the button "Try" is the step bar's (`step_bar_handlers`, one button for a condition and a
+        is saved or exported. In Audit mode the form builds the condition of an audit step: no Apply; the button "Try" is on this row (`step_bar_handlers`: `step_try_ui`; a column drop has its own, beside the table, and a
         drop), and the fold-out of the bar adds the step to the audit pipeline (FLOW-3, then the step bar: the one way to create a step).
+        Audit mode (D-1490): the button Try of the condition is on this row, to the right of "+ Add" (`step_try_ui`), with the line that says why it is off under the row (`step_try_why_ui`).
         """
         n_applied = len(applied_filters.get())
         n_pending = len(_pending_filters.get())
@@ -825,6 +826,8 @@ def define_filter_audit_server(input, output, session, *,
                 class_="btn-outline-primary btn-sm spv-text-xs",
             )
         )
+        if audit:
+            buttons.append(ui.output_ui("step_try_ui"))      # Try of a condition, to the right of "+ Add" (D-1490); drawn by `step_bar_handlers`
         buttons.append(
             ui.input_action_button(
                 "filter_reset", "Reset",
@@ -833,7 +836,7 @@ def define_filter_audit_server(input, output, session, *,
         )
         # Reminders (Eve, 2026-11-06): in Exploration a filter is a way to understand the data; only what is added to the audit pipeline (with a reason) is exported. PROVISIONAL words.
         if audit:
-            reminder = ui.tags.small(f"Audit: build the condition here ({FILTER_ADD_LABEL}), press {TRY_LABEL} in the bar above the table, then write the reason and press {ADD_LABEL}. An added step changes the plots built from its place and is exported.",
+            reminder = ui.tags.small(f"Audit: build the condition here ({FILTER_ADD_LABEL}), press {TRY_LABEL}, then write the reason in the Pipeline Audit panel and press {ADD_LABEL}. An added step changes the plots built from its place and is exported.",
                                      class_="text-warning d-block mt-1 spv-text-xxs")
         else:
             reminder = ui.tags.small("Exploration: filters change this table only, never a plot. Nothing here is exported.",
@@ -841,6 +844,7 @@ def define_filter_audit_server(input, output, session, *,
         return ui.div(
             status,
             ui.div(*buttons, class_="d-flex gap-1 mt-1 flex-wrap"),
+            ui.output_ui("step_try_why_ui") if audit else ui.span(),
             reminder,
         )
 

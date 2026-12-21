@@ -45,7 +45,7 @@ def _world(monkeypatch, trial=None, save_session=None, committed=None, extra_inp
     _flush(1)                        # an effect that the world of an earlier test left waiting runs now: its notice ("the trial ended") is not one of this world
     notes.clear()
     live = LiveInput()
-    for name in ("step_try", "step_kind", "trial_discard", "preview_col_selector", "lineage_chosen", "trial_show", "leave_pending_yes", "leave_pending_no", *extra_inputs):
+    for name in ("step_try", "step_try_drop", "trial_discard", "preview_col_selector", "lineage_chosen", "trial_show", "leave_pending_yes", "leave_pending_no", *extra_inputs):
         live.set(name, None)
     live.set("lineage_chosen", [])
     pending = reactive.Value([dict(ROW)])
@@ -213,8 +213,7 @@ def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64
 
 def _try_drop(w, selected):
     w.live.set("preview_col_selector", selected)
-    w.live.set("step_kind", "drop")
-    w.live.set("step_try", (_peek(w.live.values["step_try"]) or 0) + 1 if "step_try" in w.live.values and _peek(w.live.values["step_try"]) else 1)
+    w.live.set("step_try_drop", (_peek(w.live.values["step_try_drop"]) or 0) + 1 if "step_try_drop" in w.live.values and _peek(w.live.values["step_try_drop"]) else 1)
     _flush()
 
 
@@ -255,8 +254,7 @@ def test_a_column_that_is_not_in_the_table_at_a_place_is_named_and_nothing_is_tr
     w2 = _drop_world(monkeypatch, columns=(("identity", "Float64"),), places=(("T3:p", "T3:q"), ""))
     w2.live.set("preview_col_selector", [])
     monkeypatch.setattr(trial_handlers, "drop_fit_problem", lambda *a, **k: "The drop does not fit every place. name of T3:q: identity is not in the table there. Nothing was tried.")
-    w2.live.set("step_kind", "drop")
-    w2.live.set("step_try", 5)
+    w2.live.set("step_try_drop", 5)
     _flush()
     assert _peek(w2.trial_state) is None and "does not fit every place" in w2.notes[-1]
 
