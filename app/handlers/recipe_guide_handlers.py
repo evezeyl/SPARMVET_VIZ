@@ -110,8 +110,8 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     def _pop_up():
         ui.modal_show(ui.modal(guide_page_ui(_view()), title="Recipe guide", easy_close=True, footer=ui.modal_button("Close"), size=frame_widths.GUIDE_MODAL_SIZE))
 
-    @reactive.effect
-    @reactive.event(input[BUTTON_ID])
+    @reactive.Effect
+    @reactive.event(getattr(input, BUTTON_ID))      # by name: the id is a constant of this file, and Shiny's input object answers an attribute as it answers an item
     def _open_guide():
         if not _has_right_panel():
             _pop_up()
@@ -119,12 +119,12 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
         guide_open.set(True)
         ui.update_sidebar("audit_sidebar", show=True)      # also when the user folded the panel by hand while the guide was open
 
-    @reactive.effect
+    @reactive.Effect
     @reactive.event(input.recipe_guide_larger)
     def _open_larger():
         _pop_up()
 
-    @reactive.effect
+    @reactive.Effect
     @reactive.event(input.recipe_guide_close)
     def _close_guide():
         guide_open.set(False)      # home_theater folds the panel when the mode does not need it
