@@ -62,6 +62,7 @@ D-0931 | D-1034 | 2026-12-20
 D-0933 | D-1174 | 2026-12-20
 D-0957 | D-1010, D-1293 | 2026-12-20 | cited by notes of the ledger file; read: history only: two notes of the ledger ("Demo conditions lifted by D-1293" and the one on D-0844, D-0860 and D-1043) name it as a line that stands; it is replaced in full, so what it said stands in the lines that replace it; the notes are history of the demo timing, and the decision lines that name it only say so in their relations
 D-0978 | D-1024 | 2026-12-20
+D-0992 | D-1690 | 2026-12-21
 D-1028 | D-1043, D-1061 | 2026-12-20 | cited by notes of the ledger file; read: history only: two notes of the ledger ("Demo conditions lifted by D-1293" and the one on D-0844, D-0860 and D-1043) name it as a line that stands; it is replaced in full, so what it said stands in the lines that replace it; the notes are history of the demo timing, and the decision lines that name it only say so in their relations
 D-1029 | D-1537 | 2026-12-20 | cited by notes of the ledger file; read: history only: two notes of the ledger ("Demo conditions lifted by D-1293" and the one on D-0844, D-0860 and D-1043) name it as a line that stands; it is replaced in full, so what it said stands in the lines that replace it; the notes are history of the demo timing, and the decision lines that name it only say so in their relations
 D-1030 | D-1144 | 2026-12-20
