@@ -26,7 +26,8 @@ from shiny.pytest import create_app_fixture
 APP_PATH = Path(__file__).parent.parent / "src" / "main.py"
 REPO = Path(__file__).resolve().parents[2]
 GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
-BROWSER_STATE = REPO / "tmpAI" / "browser_state"
+STATE_ROOT_ENV = "SPARMVET_TEST_BROWSER_STATE"       # a test that starts a nested pytest run gives it a root of its own, so the inner workers (gw0 ...) never touch the outer ones
+BROWSER_STATE = Path(os.environ[STATE_ROOT_ENV]) if os.environ.get(STATE_ROOT_ENV) else REPO / "tmpAI" / "browser_state"
 BLUEPRINT_ENV = "SPARMVET_TEST_BLUEPRINT_FOLDER"
 
 

@@ -44,7 +44,7 @@ def test_the_state_folder_is_named_after_the_worker():
     Also records the folder in the file named by SPARMVET_RECORD_STATE_FOLDER when set (used by the test below).
     """
     folder = _own_folder()
-    assert folder.parent == REPO / "tmpAI" / "browser_state", folder
+    assert folder.parent == __import__("app.tests.conftest", fromlist=["x"]).BROWSER_STATE, folder
     assert folder.name == os.environ.get("PYTEST_XDIST_WORKER", f"main-{os.getpid()}"), folder
     record = os.environ.get("SPARMVET_RECORD_STATE_FOLDER")
     if record:
@@ -63,7 +63,7 @@ def test_two_workers_get_different_state_folders(tmp_path):
     import sys
 
     record = tmp_path / "folders.txt"
-    env = dict(os.environ, SPARMVET_RECORD_STATE_FOLDER=str(record))
+    env = dict(_inner_env(tmp_path / "state"), SPARMVET_RECORD_STATE_FOLDER=str(record))
     target = f"{Path(__file__)}::test_the_state_folder_is_named_after_the_worker"
     result = subprocess.run([sys.executable, "-m", "pytest", target, "-n", "2", "--dist", "each", "-q", "-p", "no:cacheprovider"],
                             cwd=REPO, env=env, capture_output=True, text=True, timeout=300)
@@ -249,15 +249,41 @@ def test_a_state_folder_is_removed_only_inside_the_browser_state_folder(tmp_path
     assert conftest._remove_own_state_folder(base / "gone", base=base) is False
 
 
-def test_the_folders_of_real_xdist_workers_are_gone_after_the_run():
+def _inner_env(root):
+    """The environment of a nested pytest run: no PYTEST_XDIST_* / PYTEST_CURRENT_TEST of the outer worker, no generated deployment, and a state root of its own."""
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("PYTEST_XDIST_") and k not in ("PYTEST_CURRENT_TEST", "SPARMVET_DEPLOYMENT", GENERATED_MARK)}
+    env["SPARMVET_TEST_BROWSER_STATE"] = str(root)
+    return env
+
+
+def test_a_nested_run_never_removes_the_outer_workers_folder(tmp_path):
+    """Run this file under `-n 2` and, inside it, a nested `-n 2` run: the outer worker's own folder must still exist afterwards."""
+    import subprocess
+    import sys
+
+    from app.tests import conftest
+
+    mine = Path(os.environ["SPARMVET_DEPLOYMENT"]).parent if os.environ.get("SPARMVET_DEPLOYMENT") else None
+    target = f"{Path(__file__)}::test_the_state_folder_is_named_after_the_worker"
+    result = subprocess.run([sys.executable, "-m", "pytest", target, "-n", "2", "-q", "-p", "no:cacheprovider"],
+                            cwd=REPO, env=_inner_env(tmp_path / "inner"), capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1000:]
+    assert not list((tmp_path / "inner").glob("gw[0-9]*")), "the inner workers took their own folders with them"
+    if mine is not None and mine.parent == conftest.BROWSER_STATE:
+        assert mine.is_dir(), f"the outer worker's folder {mine} is gone"
+
+
+def test_the_folders_of_real_xdist_workers_are_gone_after_the_run(tmp_path):
     """A real run with `-n 2` leaves no `gw*` folder behind (they stayed after every headless run before)."""
     import subprocess
     import sys
 
     target = f"{Path(__file__)}::test_the_state_folder_is_named_after_the_worker"
-    before = {p.name for p in (REPO / "tmpAI" / "browser_state").glob("gw[0-9]*")}
+    root = tmp_path / "state"
+    before = set()
     result = subprocess.run([sys.executable, "-m", "pytest", target, "-n", "2", "-q", "-p", "no:cacheprovider"],
-                            cwd=REPO, env=dict(os.environ), capture_output=True, text=True, timeout=300)
+                            cwd=REPO, env=_inner_env(root), capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1000:]
-    after = {p.name for p in (REPO / "tmpAI" / "browser_state").glob("gw[0-9]*")}
+    after = {p.name for p in root.glob("gw[0-9]*")}
     assert after <= before, after - before
