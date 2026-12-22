@@ -608,3 +608,46 @@ def test_a_process_that_measured_source_and_ended_normally_leaves_coverage_data(
     pids = bmap.recorded_pids(folder)
     assert len(list(folder.glob(".coverage.*"))) == 1
     assert bmap.incomplete_reason(folder, pids, []) is None
+
+
+KNOWN_DOC_READERS = {
+    "libs/transformer/src/transformer/actions/polars_calls.py",   # sets __doc__ of an action from its description
+    "libs/transformer/src/transformer/actions/polars_rows.py",    # copies inner.__doc__ (same folder as the actions it wraps)
+    "libs/utils/src/utils/engine_help.py",                        # reads the docs of third-party (Polars, plotnine) objects only
+}
+
+
+def doc_readers(root):
+    """The non-test .py files of libs/ and app/ that read docstrings at run time (`__doc__`, `getdoc`, `cleandoc`)."""
+    import ast
+    found = set()
+    for top in ("libs", "app"):
+        for path in (root / top).rglob("*.py"):
+            rel = path.relative_to(root)
+            if "tests" in rel.parts or ".venv" in rel.parts:
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):
+                continue
+            for n in ast.walk(tree):
+                if (isinstance(n, ast.Attribute) and n.attr in ("__doc__", "getdoc", "cleandoc")) or \
+                   (isinstance(n, ast.Name) and n.id in ("getdoc", "cleandoc")) or \
+                   (isinstance(n, ast.Constant) and n.value == "__doc__"):
+                    found.add(rel.as_posix())
+                    break
+    return found
+
+
+def test_no_docstring_reader_appears_outside_the_known_list():
+    new = doc_readers(ROOT) - KNOWN_DOC_READERS
+    assert not new, (f"code that reads docstrings at run time is new: {sorted(new)}. select_browser_tests.py treats a docstring-only change as inert "
+                     "unless code in the SAME folder (or below) reads docstrings; extend that rule in the script, or add the file to KNOWN_DOC_READERS "
+                     "when its folder rule is enough.")
+
+
+def test_the_docstring_reader_scan_finds_a_planted_reader(tmp_path):
+    (tmp_path / "libs" / "x").mkdir(parents=True)
+    (tmp_path / "app").mkdir()
+    (tmp_path / "libs" / "x" / "r.py").write_text("def h(f):\n    return f.__doc__\n")
+    assert doc_readers(tmp_path) == {"libs/x/r.py"}
