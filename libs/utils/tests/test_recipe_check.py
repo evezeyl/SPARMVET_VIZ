@@ -801,6 +801,7 @@ def test_p07_names_the_id_and_both_groups_in_one_line():
     assert len(found) == 1
     text = found[0].message
     assert "'p'" in text and "'g'" in text and "'h'" in text
+    assert "'g' and 'h'" in text, "the group written first in the recipe is named first"
     assert found[0].path == "analysis_groups.h.plots.p" and found[0].fix
 
 
@@ -810,7 +811,7 @@ def test_p07_three_groups_give_one_line_per_extra_entry_each_naming_the_first_gr
         _second_group(raw, "k")
     found = [p for p in check(mutated(change), file_stem="r").problems if p.code == "P07"]
     assert [p.path for p in found] == ["analysis_groups.h.plots.p", "analysis_groups.k.plots.p"]
-    assert all("'g'" in p.message for p in found)
+    assert "'g' and 'h'" in found[0].message and "'g' and 'k'" in found[1].message, [p.message for p in found]
 
 
 def test_p07_does_not_fire_when_the_ids_differ_and_the_recipe_is_unchanged():

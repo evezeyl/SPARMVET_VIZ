@@ -227,6 +227,7 @@ def test_a_plot_id_in_two_groups_gives_the_plain_p07_line_and_no_internal_fault(
     assert len(problems) == 1, [str(p) for p in problems]
     text = problems[0].problem
     assert "[P07]" in text and "'p'" in text and "'g'" in text and "'h'" in text
+    assert "'g' and 'h'" in text, "the group written first in the recipe is named first"
     assert "fault of the app" not in text and "fault of the app" not in (problems[0].tip or "")
     assert "did not cover" not in text
 
