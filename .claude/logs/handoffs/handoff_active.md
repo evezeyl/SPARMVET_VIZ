@@ -1,5 +1,14 @@
 # Handoff: active state (last update 2026-12-22)
 
+## 2026-12-22 (afternoon), merges after 8266b9f77 (records pass; read first)
+
+- **Merged today after 8266b9f77 into dev:** 3fe594f71, 58ad0e9aa, e057118fb (small tests and docs), 2693f1004 (trial sentences, library tests without app imports, identical-file tests).
+- **Full gate:** headless 23762 passed, 0 failed; browser 678 passed, 1 flaky.
+- **Waiting for Eve** (questions in `tmpAI/agent_channel.md`): M-coord-c3-incomplete-removal (INCOMPLETE-REMOVAL-LINE); M-coord-engine-keys-retire; M-coord-d0820-detection; M-coord-join-of-joins-map (GRAPH-REFUSES-JOIN-OF-JOINS); and issue #67 ST22_Anchor (M-coord-67-st22-anchor, a/b/c).
+- **Closed in `tasks.md` this pass:** HOME-TRIAL-SENTENCES-1, LIB-TESTS-APP-IMPORTS, AFTER-DEMO: IDENTICAL-FILES-EXACT-CHECK, LEDGER-ADD-COMMAND and INGEST-HANDLER-DELETE (found built); HELP-MODAL-SIZE-AND-TITLE-1 and AUDIT-PANEL-UNTESTED (stale).
+- **New open task:** TRIAL-END-NOTICE-WAIT, being fixed on task/trial-end-notice-wait (flaky wait in app/tests/test_audit_try_browser.py; `tmpAI/reports/trial_end_flake.md`).
+- **Not committed:** the coordinator commits the records worktree (task/records-1222h).
+
 ## 2026-12-22, merge 8266b9f77 (records pass; read first)
 
 - **Merged 8266b9f77 into dev:** the sample counts line at the place shown (app/modules/place_samples.py, app/handlers/audit_stack.py; the line on an incomplete removal is NOT built); the coalesce reading of a join (utils/step_effects.py; full joins stay unread); the template notice test fixed: it held the fixed version 1.8, the demo is 1.9 (the test reads info.version now).
