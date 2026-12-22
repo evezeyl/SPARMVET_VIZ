@@ -2303,7 +2303,7 @@ def define_server(input, output, session, *,
     # STEPS CANNOT MIX ACROSS DATASETS (S1, M721 point 1; M727). An audit step is written at a table or plot BY NAME and was made on ONE main dataset of ONE recipe. The steps in the view belong to
     # the session the view is on (`home_state["session_id"]`, the register of the recipe on its main data). When the view moves to another session (another recipe, or other main data of the same
     # recipe, found on disk or by a Data Import), the steps of the session it leaves are SET ASIDE under its id and the steps of the session it comes to (set aside earlier in this page session)
-    # come back, otherwise the view starts with none. Nothing is lost: a step is saved in its own session when it is applied (D-0302; D-0317). One mechanism for a recipe change and a data
+    # come back, otherwise the view starts with none. Nothing is lost: a step is saved in its own session when it is applied (D-0302; D-0317, retired: its second half is replaced by D-0712). One mechanism for a recipe change and a data
     # change (before S1 two: one per recipe, and none for a change of data, found by `app/tests/test_audit_steps_survive_recipe_change.py` and by the pinning test of the gap). A change of the
     # metadata only is the SAME session: the steps stay (the metadata is updatable, M723 to M726). The words are PROVISIONAL.
     _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> {"audit_pipeline": the applied steps, "plot_overrides": the seed pins}

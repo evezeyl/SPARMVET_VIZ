@@ -1,4 +1,4 @@
-"""The checks at the start of a Restore of a session whose recipe is not the open one (D-1252; Eve 2026-12-21 retired the first half of D-0317).
+"""The checks at the start of a Restore of a session whose recipe is not the open one (D-1252; Eve 2026-12-21 retired D-0317; its first half is replaced by D-1696).
 
 - a session of ANOTHER recipe that IS in the deployment runs on its own copy: the selector moves to its recipe, the session's copy runs, not the template;
 - a session whose template is NOT in the deployment, with its copy usable, runs on its own copy (D-1252): the view is moved to the copy;

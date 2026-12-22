@@ -1,4 +1,4 @@
-"""One format number for session files (D-0312) and a Restore that refuses a session that names no recipe (the refusal of another recipe, D-0317 first half, was retired by Eve 2026-12-21).
+"""One format number for session files (D-0312) and a Restore that refuses a session that names no recipe (the refusal of another recipe, D-0317 first half, was retired by Eve 2026-12-21 and replaced by D-1696).
 
 D-0312: every writer writes `schema_version` (SESSION_FORMAT_VERSION) and every reader compares it: a file with no number, a lower
 one or a higher one is refused as a whole with a plain line, nothing is converted. A session whose recipe is not the open recipe runs on

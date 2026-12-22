@@ -1012,7 +1012,7 @@ def define_session_server(input, output, session, *,
             _notify("❌ Session assembly record not found.", type="error", duration=6)
             return
 
-        # Eve 2026-12-21 (D-0317, first half, retired; D-1252 extended): a session runs on its OWN copy of its recipe whatever recipe is open and whether or not the deployment lists the
+        # Eve 2026-12-21 (D-0317, first half, retired and replaced by D-1696; D-1252 extended): a session runs on its OWN copy of its recipe whatever recipe is open and whether or not the deployment lists the
         # recipe (the listed ones are templates; everything of the session is in the session). The view is moved to the session's recipe first, then this Restore goes on. The checks that
         # decide whether the session may run (versions, the copy, the data copies) are the same ones and run in `_open_on_own_copy` and below.
         saved_id = ghost.get("data_analysis_recipe_id") or ""
