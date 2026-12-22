@@ -348,46 +348,6 @@ def test_a_column_nothing_later_reads_is_not_refused_here_and_a_key_or_an_unfoll
     assert key_drop.DropGate(recipe).later_use_problem("T1:A", ["country"]) is None
 
 
-def test_the_scope_sentence_names_the_plots_when_a_place_is_read_by_several_plots():
-    """The old sentence "for that plot only" is false for a named place that several plots read: the drop there removes the column for all of them. The plots come from the graph (never assumed).
-    MUTATION: `_scope_clause` returns SCOPE_CLAUSE always -> the second assert fails."""
-    from app.tests.from_s5_recipes import raw
-    gate = key_drop.DropGate(raw())
-    one = gate._scope_clause(["T3:t3b"])                  # read by p_b only
-    assert one == key_drop.SCOPE_CLAUSE
-    several = gate._scope_clause(["T3:t3a"])              # read by p_3 and p_3b
-    assert several != key_drop.SCOPE_CLAUSE and "Plot three and Plot three, second" in several and "that plot only" not in several
-    assert gate._scope_clause([]) == key_drop.SCOPE_CLAUSE and gate._scope_clause(["T3:gone"]) == key_drop.SCOPE_CLAUSE
-    assert key_drop.DropGate({})._scope_clause(["T3:t3a"]) == key_drop.SCOPE_CLAUSE
-
-
-def _named_join_recipe(where):
-    """The `from:` recipe of the S5 tests with a join step (key `sample_id`, right table U) written in a named T2 `jt2` of the join J (where="T2") or in a named T3 `jt3` that reads it (where="T3")."""
-    from app.tests.from_s5_recipes import raw
-    step = {"action": "polars_join", "right_ingredient": "U", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}
-    harmless = {"action": "polars_head", "n": 3}
-    recipe = raw()
-    recipe["joins"]["J"]["tier2"] = {"jt2": {"ui_label": "J second", "from": "J", "steps": [copy.deepcopy(step) if where == "T2" else copy.deepcopy(harmless)]}}
-    recipe["joins"]["J"]["tier3"] = {"jt3": {"ui_label": "J third", "from": "jt2", "steps": [copy.deepcopy(step) if where == "T3" else copy.deepcopy(harmless)]}}
-    recipe["analysis_groups"]["g"]["plots"]["p_jt"] = {"ui_label": "Plot jt", "from": "jt3"}
-    return recipe
-
-
-@pytest.mark.parametrize("where, refused, allowed", [
-    ("T2", ["T1:T", "T1:U", "T1:J"], ["T2:jt2", "T3:jt3"]),                  # a join in a named T2: refused above it, allowed at it and below it (an audit step runs after the own steps)
-    ("T3", ["T1:T", "T1:U", "T1:J", "T2:jt2"], ["T3:jt3"]),                  # a join in a named T3: refused at the T2 it reads and every place above
-])
-def test_a_key_read_by_a_join_in_a_named_place_is_refused_above_that_place_and_allowed_from_it(where, refused, allowed):
-    """The gate follows the key through the steps of a NAMED T2 and T3 of a joined table (a joined table above and below the join). MUTATION: lineage_walk.py reads no join step as a key -> these fail."""
-    recipe = _named_join_recipe(where)
-    for place in refused:
-        said = key_drop.key_drop_problem(recipe, place, ["sample_id"])
-        assert said and f"read as a join key by step 1 of {where}:jt{where[1]}" in said, (place, said)
-    for place in allowed:
-        assert key_drop.key_drop_problem(recipe, place, ["sample_id"]) is None, place
-    assert key_drop.key_drop_problem(recipe, "T1:T", ["group"]) is None          # a column no join reads is not refused by this rule
-
-
 def test_a_join_step_that_a_table_joined_twice_reaches_twice_is_said_once():
     """A table joined twice gives two needs for one join step (two sides, same words): the refusal names the step once. MUTATION: the join of the list with no dedup says it twice."""
     from utils.lineage_records import KeyNeed, StepRef

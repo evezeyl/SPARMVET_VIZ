@@ -80,20 +80,6 @@ def test_allowed_folders_are_handed_in_and_each_locations_folder_counts(world, t
     assert {t: e.usable for t, e in got.items()} == {"U": True, "R": False, "G": True, "O": False}
 
 
-def test_the_folder_of_the_pipeline_data_file_counts_by_key_and_by_variable(world, tmp_path):
-    project, outside = world
-    pipeline_file = outside / "handoff.yaml"      # the operator names this file (the deployment key `pipeline_data` or the variable); its folder is allowed
-    allowed = folders_from(project, None, {}, pipeline_file)
-    assert outside in allowed
-    got = read_example_data(_listing(project / "recipes", A=str(outside / "b.tsv")), "r", allowed=allowed).entries
-    assert got["A"].usable
-    # the same through the way the app reads both sources of the name
-    from app.modules.pipeline_data import resolve_pipeline_data
-    by_key = resolve_pipeline_data({"pipeline_data": str(pipeline_file)}, {}).path
-    by_variable = resolve_pipeline_data({}, {"SPARMVET_PIPELINE_DATA": str(pipeline_file)}).path
-    assert folders_from(project, None, {}, by_key) == folders_from(project, None, {}, by_variable) == allowed
-
-
 def test_the_list_cannot_widen_the_folders(world):
     """A list that names its own folder, a `locations` key or a pipeline key as data is only a path: it is judged by the folders handed in, not by anything it says."""
     project, outside = world

@@ -1,0 +1,94 @@
+id: simple_recipe
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Simple base recipe
+  description: 'Minimal self-contained data analysis recipe: 1 dataset, 1 metadata, 1 assembly,
+    1 plot. A base recipe for the tests that change one step of it and check the checker; it is not shown to a user and its data path is not read.'
+  version: '1.0'
+data_schemas:
+  primary_data:
+    ui_label: "primary data"
+    source:
+      type: local_tsv
+    # Texts that mean "not recorded" in EVERY field of this table (usually none). A text that means missing only in one
+    # field is declared on that field: null_values: ["NA"] under the field (assets/scripts/declare_missing_values.py).
+    null_values: []
+    strip: true
+    completion:
+      marker: primary_data_not_in_original_data
+      meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
+    input_fields:
+      sample_id:
+        original_name: ID
+        type: String
+        is_entity_id: true
+      value:
+        original_name: Measurement
+        type: Float64
+        ui_label: Measurement Value
+      group:
+        original_name: Group
+        type: String
+        ui_label: Sample Group
+    tier1:
+      steps: []
+      # strip_whitespace: removed by the migration, it had nothing to act on (no String column at that point)
+metadata_schema:
+  ui_label: "metadata"
+  source:
+    type: local_tsv
+  # Texts that mean "not recorded" in EVERY field of this table (usually none). A text that means missing only in one
+  # field is declared on that field: null_values: ["NA"] under the field (assets/scripts/declare_missing_values.py).
+  null_values: []
+  strip: true
+  completion:
+    marker: metadata_schema_not_in_original_data
+    meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
+  input_fields:
+    sample_id:
+      original_name: ID
+      type: String
+      is_entity_id: true
+    category:
+      original_name: Category
+      type: String
+      ui_label: Biological Category
+  tier1:
+    steps: []
+joins:
+  main_collection:
+    ui_label: "main collection"
+    description: Joins primary data with metadata.
+    from: [primary_data, metadata_schema]
+    tier1:
+      steps:
+      - action: polars_join
+        right_ingredient: metadata_schema
+        'on': [sample_id]
+        how: left
+        maintain_order: left_right
+plot_defaults:
+  theme: modif_theme_bw
+
+analysis_groups:
+  Overview:
+    ui_label: "📊 Summary overview"
+    description: 📊 Summary overview
+    plots:
+      simple_value_by_group:
+        ui_label: "Value By Group"
+        description: "Distribution of measurement values per group."
+        taxonomy: {"family": "Distribution", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Beginner"}
+        from: main_collection
+        mapping:
+          x: group
+          y: value
+          fill: category
+        layers:
+        - name: plotnine_geom_col
+          params: {}
+        - name: plotnine_labs
+          params:
+            title: Measurement Values by Group

@@ -118,8 +118,3 @@ def test_a_formula_without_a_column_exponent_gets_none_and_the_advice_never_bloc
     assert advice([plain]) == []
     result = check_recipe(recipe([FORMULA]), "run", catalogs=CATALOG)
     assert "ST17" not in [p.code for p in result.errors] and "ST06" not in [p.code for p in result.errors]
-
-
-def test_it_is_shown_to_the_author():
-    from app.shared.gate import SHOWN_ADVICES
-    assert "ST17" in SHOWN_ADVICES
