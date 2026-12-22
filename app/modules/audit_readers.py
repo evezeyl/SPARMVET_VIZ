@@ -1,5 +1,5 @@
 # @deps
-# provides: function:readers_notice, const:AGGREGATING_ACTIONS
+# provides: function:readers_notice, function:computes_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (UNIQUE, GROUP_BY, FILTER)
 # consumed_by: app/modules/audit_try.py (panel_model: the lines "who reads this place" of the trial panel)
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 8.2, 9.3), D-1456, D-1469, D-1475, D-1520, D-1521
@@ -10,10 +10,12 @@ The screen informs and refuses nothing. For each place a step would be written a
   - the plots that read the place directly and the plots built from tables below it (a step at a place reaches every descendant, D-1475);
   - when the place is a named T2 or T3 of a table that joined tables are built from: joins read the tier 1 of a table, never its named places (A.1, D-0344);
   - when the place already removes duplicate rows (P3; only a `polars_unique` after the last join on the way counts, because a join builds new rows): a later filter on a column that differs between the rows of one sample acts on the row that was kept;
+  - D-0820, D-0821: a value computed over rows before the place still includes the removed rows; a removal after head, sample or unique brings no other row in (row filters only);
   - when the place comes after an aggregation and the step is a row filter (P1, D-1520, D-1521): the numbers already computed are not computed again.
 """
 from __future__ import annotations
 
+import re
 from typing import Callable, Iterable, List, Tuple
 
 from utils import action_names
@@ -22,6 +24,22 @@ from utils.recipe_tiers import NAMED_KINDS
 
 # The actions after which a row filter does not change the numbers the aggregation made (D-1520). PROVISIONAL list; widen here.
 AGGREGATING_ACTIONS = frozenset({action_names.GROUP_BY, action_names.GROUP_BY_DYNAMIC, action_names.ROLLING, action_names.TOP_N_OTHER})
+
+# D-0820 (PROVISIONAL list; widen here): steps that write a value computed over the rows of the table. An action that does it by its name, and the expressions of `polars_with_columns` and
+# `polars_select` that do it by a call (a z-score, a mean, a rank). The aggregations (`AGGREGATING_ACTIONS`) are told by the line of D-1520 and are not repeated here.
+OVER_ROWS_ACTIONS = frozenset({action_names.CUM_SUM, action_names.CUM_COUNT, action_names.RANK})
+# A call that reads other rows of the column. `.list.sum()` and `.arr.*` work inside one row and are not matched (lookbehind). Text heuristic, PROVISIONAL: `.claude/design/current_limits.md`.
+_OVER_ROWS_CALL = re.compile(r"(?<!\.list)(?<!\.arr)\.(mean|median|std|var|sum|min|max|quantile|rank|count|len|n_unique|skew|kurtosis|mode|diff|first|last|arg_max|arg_min"
+                             r"|is_duplicated|is_unique|is_first_distinct|is_last_distinct|cum_\w+|rolling_\w+|ewm_\w+|over)\(")
+_FILL_STRATEGY = re.compile(r"fill_null\([^)]*strategy\s*=\s*['\"](mean|median|forward|backward|min|max)['\"]")
+_FILL_STRATEGIES = frozenset({"mean", "median", "forward", "backward", "min", "max"})
+# D-0821 (PROVISIONAL list): steps that keep some rows by position, by chance or by first match; a removal after them does not bring other rows in.
+KEEPS_SOME_ROWS_ACTIONS = (action_names.POSITION_ACTIONS - {action_names.WITH_ROW_INDEX}) | {action_names.SAMPLE, action_names.UNIQUE, action_names.TOP_K, action_names.BOTTOM_K}
+
+OVER_ROWS_SENTENCE = ("A value computed from all the rows before this place (a mean, a z-score, a rank) still includes the rows you remove here. "
+                      "The value is not computed again.")                                   # D-0820, PROVISIONAL
+AFTER_KEEP_SENTENCE = ("This place comes after a step that keeps only some of the rows (head, sample or unique). Removing rows here does not bring other rows in "
+                       "in their place.")                                                    # D-0821, PROVISIONAL
 
 _JOIN_ACTIONS = frozenset({action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE})
 
@@ -47,6 +65,23 @@ def _steps_after_last_join(steps: List[dict]) -> List[dict]:
         if s.get("action") in _JOIN_ACTIONS:
             last = i
     return steps[last + 1:]
+
+
+def computes_over_rows(step: dict) -> bool:
+    """True when the step writes a value computed over rows: an action of `OVER_ROWS_ACTIONS`, or an expression of `polars_with_columns` or `polars_select` that calls a mean, std, rank, a cumulative
+    function or `over` (D-0820). A heuristic on the text of the expression (PROVISIONAL); it informs only."""
+    action = step.get("action")
+    if action in OVER_ROWS_ACTIONS:
+        return True
+    if action == action_names.FILL_NULL and step.get("strategy") in _FILL_STRATEGIES:
+        return True
+    if action == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
+        texts = list(step["named_exprs"].values())
+    elif action == action_names.SELECT and isinstance(step.get("exprs"), (list, tuple)):
+        texts = list(step["exprs"])
+    else:
+        return False
+    return any(isinstance(t, str) and (_OVER_ROWS_CALL.search(t) or _FILL_STRATEGY.search(t)) for t in texts)
 
 
 def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[[str], str], kind_is_filter: bool = True) -> Tuple[str, ...]:
@@ -83,4 +118,8 @@ def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[
         if kind_is_filter and any(s.get("action") in AGGREGATING_ACTIONS for s in steps):
             lines.append(f"{shown}: this place comes after an aggregation. Numbers already computed (counts, intervals, labels) are not computed again by a step here. To remove samples, use an earlier place; "
                          "to remove a whole group from the figure, a place just before the plot is right.")
+        if kind_is_filter and any(computes_over_rows(s) for s in steps):
+            lines.append(f"{shown}: {OVER_ROWS_SENTENCE}")
+        if kind_is_filter and any(s.get("action") in KEEPS_SOME_ROWS_ACTIONS for s in steps):
+            lines.append(f"{shown}: {AFTER_KEEP_SENTENCE}")
     return tuple(lines)
