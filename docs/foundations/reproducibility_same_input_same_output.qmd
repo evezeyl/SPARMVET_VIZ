@@ -22,11 +22,11 @@ Polars, the data engine, runs many operations on several threads at once. It pro
 | Operation | What can change | Rule in SPARMVET |
 |---|---|---|
 | `polars_join` with several matches per key (for example samples x genes) | the order of the matches **inside one sample** (the order of the samples themselves was kept) | `maintain_order="left_right"`: left table order, then right table order |
-| `polars_group_by` (grouping) | the order of the groups | groups in the order they first appear |
-| `polars_sort` with ties | the order of rows with equal keys | stable: ties keep their input order |
-| `polars_unique` with `keep: first` | which duplicate is kept, and the order | keeps the first row, in input order |
-| `value_counts` | the order of the values | first-appearance order |
-| `polars_sample` | which rows are drawn | fixed default seed 0 |
+| `polars_group_by` (grouping) with `maintain_order: true` | the order of the groups | groups in the order they first appear |
+| `polars_sort` with ties and `maintain_order: true` | the order of rows with equal keys | stable: ties keep their input order |
+| `polars_unique` with `keep: first` and `maintain_order: true` | which duplicate is kept, and the order | keeps the first row, in input order |
+| `value_counts` (not an action: `polars_group_by` with `pl.len()` and `maintain_order: true`) | the order of the values | first-appearance order |
+| `polars_sample` | which rows are drawn | the `seed` written in the step (required: the step has no default) |
 
 Real example (2026-11-05, data analysis recipe `1_test_data_ST22_dummy`): two builds of `ST22_Anchor` had identical rows but a different order. The first difference appeared at the join with `VirulenceFinder` (74 rows x 984 rows -> 1731 rows): the samples were in the same order, but the genes of one sample came in a different order on each run. `maintain_order="left"` alone did not fix it, only `"left_right"` did.
 
