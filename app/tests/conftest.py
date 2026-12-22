@@ -26,7 +26,8 @@ from shiny.pytest import create_app_fixture
 APP_PATH = Path(__file__).parent.parent / "src" / "main.py"
 REPO = Path(__file__).resolve().parents[2]
 GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
-BROWSER_STATE = REPO / "tmpAI" / "browser_state"
+STATE_ROOT_ENV = "SPARMVET_TEST_BROWSER_STATE"       # a test that starts a nested pytest run gives it a root of its own, so the inner workers (gw0 ...) never touch the outer ones
+BROWSER_STATE = Path(os.environ[STATE_ROOT_ENV]) if os.environ.get(STATE_ROOT_ENV) else REPO / "tmpAI" / "browser_state"
 BLUEPRINT_ENV = "SPARMVET_TEST_BLUEPRINT_FOLDER"
 
 
@@ -95,6 +96,21 @@ def _remove_dead_run_folders(base: Path, own_pid: int | None = None) -> list[str
     return removed
 
 
+def _remove_own_state_folder(folder: Path, base: Path | None = None) -> bool:
+    """Remove the state folder of this process at its end, only when it lies inside `tmpAI/browser_state` (links resolved) and is no link; returns whether it was removed.
+
+    Why: an xdist worker folder is named by the worker (`gw0` ...), not by the pid, so the sweep of dead `main-<pid>` folders never saw it and it stayed after the run.
+    Two runs at once would share `gw0`, but the one heavy lock allows one run at a time."""
+    base = (BROWSER_STATE if base is None else base).resolve()
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    resolved = folder.resolve()
+    if resolved.parent != base:
+        return False
+    shutil.rmtree(resolved, ignore_errors=True)
+    return True
+
+
 def _own_state_deployment() -> None:
     """Give each test process its own user data and cache folders (found in parallel runs: browser tests of different files
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
@@ -117,8 +133,7 @@ def _own_state_deployment() -> None:
     _remove_dead_run_folders(base)
     folder = base / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
-    if _OWN_FOLDER.match(worker):
-        atexit.register(shutil.rmtree, folder, True)      # a process of its own takes its folder with it; the app it started has ended by then
+    atexit.register(_remove_own_state_folder, folder)   # the process (main or xdist worker) takes its folder with it; the app it started has ended by then
     config = yaml.safe_load((REPO / "testing" / "deployments" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
     # The app rewrites `gallery_index.json` at start when it differs from what the examples give (DEC48). A test run must not change a tracked file, so the
