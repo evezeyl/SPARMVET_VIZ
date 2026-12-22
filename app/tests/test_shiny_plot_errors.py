@@ -40,6 +40,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot, show_the_plots_table
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
@@ -49,7 +50,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_plot_errors"
+WORK = own_run_folder("browser_plot_errors")
 GOOD_A, BAD, GOOD_B = "plot_good_a", "plot_bad", "plot_good_b"
 LABELS = {GOOD_A: "Good A", BAD: "Bad plot", GOOD_B: "Good B"}
 ROWS = [("s1", "a", 1), ("s2", "a", 2), ("s3", "b", 3), ("s4", "b", 4), ("s5", "c", 5)]

@@ -10,16 +10,19 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.2, 14.2)
 # @end_deps
 """
+import os
 import shutil
 from pathlib import Path
 
+from app.tests.conftest import own_run_folder
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
 HERE = Path(__file__).parent
 REPO = HERE.parents[1]
-FOLDER = REPO / "tmpAI" / "browser_state" / "blueprint_map_app"
+FOLDER = own_run_folder("blueprint_state")
+os.environ["SPARMVET_TEST_BLUEPRINT_FOLDER"] = str(FOLDER)      # the app process reads its folder from here
 DEMO = REPO / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
 

@@ -20,6 +20,7 @@ import shutil
 from pathlib import Path
 
 import polars as pl
+from app.tests.conftest import own_run_folder
 import pytest
 
 from app.modules.orchestrator import DataOrchestrator
@@ -57,7 +58,7 @@ def table(tmp_path_factory):
 def _edited(name: str, absent: bool):
     """The demo with the virulence rows of the lone ST 101 sample changed (absent False: to a gene that is not on the list) or removed (absent True: no row at all)."""
     # inside the project: the app refuses a data file that ends outside the project folder (D-1225), and a temporary folder is outside
-    base = ROOT / "tmpAI" / name
+    base = own_run_folder(name)
     shutil.rmtree(base, ignore_errors=True)
     base.mkdir(parents=True)
     shutil.copytree(ROOT / "testing/data/1_test_data_ST22_dummy", base / "data" / DATA)

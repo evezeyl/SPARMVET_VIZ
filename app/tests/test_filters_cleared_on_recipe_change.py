@@ -4,6 +4,7 @@ Headless: the notice rule. Browser (qa app features): the real switch between tw
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_filters_cleared_on_recipe_change.py -q
 """
+from app.tests.conftest import own_run_folder
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
@@ -279,7 +280,7 @@ class TestColumnIsInFrame:
 
 
 REPO = Path(__file__).resolve().parents[2]
-LOG = REPO / "tmpAI" / "browser_switch_filters" / "server.log"
+LOG = own_run_folder("browser_switch_filters") / "server.log"
 
 
 def test_recipe_switch_with_a_column_chosen_logs_no_counts_error(page: Page):

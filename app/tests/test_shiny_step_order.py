@@ -39,6 +39,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import set_mode, set_view, show_place, show_plot, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
@@ -47,7 +48,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_step_order"
+WORK = own_run_folder("browser_step_order")
 PLOT = "per_year"
 OTHER_PLOT = "per_score"
 PLOT_LABEL = "per year"                    # the `ui_label` of PLOT, as the control "This step reaches" names it

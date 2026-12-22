@@ -1,6 +1,6 @@
 """Staging for the browser tests of the HOME load gate (GATE-GAP-1): a staged copy of a shipped recipe, a running app, breaks and repairs.
 
-The copy is `zz_gg` in a work folder of its own under `tmpAI/gate_stage/<unique name>/` (recipes, data, cache and
+The copy is `zz_gg` in a work folder of its own under the folder `gate_stage` of this process (`conftest.own_run_folder`, removed at its end) in a subfolder with a unique name (recipes, data, cache and
 user data, and a deployment file that points at them); the app is started on that deployment. No tracked folder is written, so
 a test that lists `testing/data` or `config/` in parallel never sees it. The folder is removed at the end.
 One exception, forced by the app: Blueprint lists its recipes from `testing/recipes` of the working
@@ -21,6 +21,7 @@ from pathlib import Path
 
 import yaml
 
+from app.tests.conftest import own_run_folder
 from app.tests.fresh_user_data import ONE_USER
 from app.tests.subprocess_env import app_command, app_env
 
@@ -60,7 +61,7 @@ STAGE = STAGE_PREFIX
 OTHER = "zz_gate_gap_other"
 LABEL = "ZZ Gate Gap Stage Label"
 LABEL_OF_SOURCE = "ST22 Dummy Dataset"
-WORK_ROOT = REPO / "tmpAI" / "gate_stage"
+WORK_ROOT = own_run_folder("gate_stage")
 
 # set by stage(): the work folder of the running app and the fragment a test breaks (one app per process at a time)
 WORK: Path | None = None

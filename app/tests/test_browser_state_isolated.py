@@ -135,3 +135,35 @@ def test_a_dead_processs_folder_is_cleaned_and_a_living_ones_is_not(tmp_path):
     finally:
         living.kill()
         living.wait()
+
+
+def test_a_run_folder_is_inside_the_state_folder_of_the_process_and_named_by_pid():
+    from app.tests import conftest
+
+    folder = conftest.own_run_folder("some_scratch")
+    assert folder.parent == conftest.BROWSER_STATE / conftest._state_folder_name(), folder
+    assert folder.name == f"some_scratch-p{os.getpid()}", folder
+    assert conftest.own_run_folder("some_scratch") == folder
+    assert conftest.own_run_folder("other") != folder
+
+
+def test_two_runs_at_the_same_time_get_two_run_folders_and_a_folder_goes_with_its_process(tmp_path):
+    """Two processes ask for the folder of the same name at once: the paths differ, each is under a state folder of its own and
+    is removed when its process ends (an old fixed `tmpAI/<name>` was shared, and its leftover changed the next run)."""
+    import subprocess
+    import sys
+
+    code = ("from app.tests import conftest; f = conftest.own_run_folder('shared_name'); f.mkdir(parents=True); (f / 'x.txt').write_text('x'); print(f, flush=True); "
+            "import sys; sys.stdin.readline()")
+    env = {k: v for k, v in os.environ.items() if k not in ("SPARMVET_DEPLOYMENT", GENERATED_MARK, "PYTEST_XDIST_WORKER")}
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
+    procs = [subprocess.Popen([sys.executable, "-c", code], cwd=REPO, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    try:
+        folders = [Path(p.stdout.readline().strip()) for p in procs]
+        assert folders[0] != folders[1], folders
+        assert all((f / "x.txt").is_file() for f in folders), "both exist at the same time, neither removed the other's"
+        assert all(f"p{p.pid}" in f.name for p, f in zip(procs, folders)), (folders, [p.pid for p in procs])
+    finally:
+        for p in procs:
+            p.communicate(input="\n", timeout=120)
+    assert not any(f.parent.exists() for f in folders), "the folder of a process that ended is gone"

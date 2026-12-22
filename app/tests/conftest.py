@@ -26,6 +26,7 @@ from shiny.pytest import create_app_fixture
 APP_PATH = Path(__file__).parent.parent / "src" / "main.py"
 REPO = Path(__file__).resolve().parents[2]
 GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
+BROWSER_STATE = REPO / "tmpAI" / "browser_state"
 
 
 _OWN_FOLDER = re.compile(r"^main-(\d+)$")
@@ -86,7 +87,7 @@ def _own_state_deployment() -> None:
     if inherited and os.environ.get(GENERATED_MARK) != inherited:
         return
     worker = _state_folder_name()
-    base = REPO / "tmpAI" / "browser_state"
+    base = BROWSER_STATE
     _remove_dead_state_folders(base)
     folder = base / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
@@ -111,6 +112,22 @@ def _own_state_deployment() -> None:
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     os.environ["SPARMVET_DEPLOYMENT"] = str(deployment)
     os.environ[GENERATED_MARK] = str(deployment)
+
+
+_own_run_folders: set = set()
+
+
+def own_run_folder(name: str) -> Path:
+    """The scratch folder `name` of THIS test process: `tmpAI/browser_state/<worker>/<name>-p<pid>` (not created, removed when the process ends).
+
+    Why: a fixed folder under `tmpAI/` (`browser_typed_values`, `blueprint_map_app` ...) is shared by two runs at the same time and a leftover of an
+    earlier run changes the next one (a session kept from an older run blocked the page). The pid is unique on the machine, also for the workers of
+    pytest-xdist, so two runs never meet. A test that starts an app process hands the folder to it (a deployment file or an environment variable)."""
+    folder = BROWSER_STATE / _state_folder_name() / f"{name}-p{os.getpid()}"
+    if folder not in _own_run_folders:
+        _own_run_folders.add(folder)
+        atexit.register(shutil.rmtree, folder, True)
+    return folder
 
 
 _own_state_deployment()
