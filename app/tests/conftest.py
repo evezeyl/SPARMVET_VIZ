@@ -26,6 +26,8 @@ from shiny.pytest import create_app_fixture
 APP_PATH = Path(__file__).parent.parent / "src" / "main.py"
 REPO = Path(__file__).resolve().parents[2]
 GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
+BROWSER_STATE = REPO / "tmpAI" / "browser_state"
+BLUEPRINT_ENV = "SPARMVET_TEST_BLUEPRINT_FOLDER"
 
 
 _OWN_FOLDER = re.compile(r"^main-(\d+)$")
@@ -69,6 +71,30 @@ def _remove_dead_state_folders(base: Path, own_pid: int | None = None) -> list[s
     return removed
 
 
+_RUN_FOLDER = re.compile(r"^.+-p(\d+)$")
+
+
+def _remove_dead_run_folders(base: Path, own_pid: int | None = None) -> list[str]:
+    """Remove the `<name>-p<pid>` folders of `own_run_folder` that sit inside the other state folders of `base` (the xdist workers `gw0` ...) when their process no longer lives (a killed worker); the folders of `main-<pid>` go with their parent."""
+    own_pid = os.getpid() if own_pid is None else own_pid
+    removed = []
+    if not base.is_dir():
+        return removed
+    for state in sorted(base.iterdir()):
+        if not state.is_dir() or state.is_symlink() or _OWN_FOLDER.match(state.name):
+            continue
+        for child in sorted(state.iterdir()):
+            match = _RUN_FOLDER.match(child.name)
+            if not match or not child.is_dir() or child.is_symlink():
+                continue
+            pid = int(match.group(1))
+            if pid == own_pid or _process_is_alive(pid):
+                continue
+            shutil.rmtree(child, ignore_errors=True)
+            removed.append(f"{state.name}/{child.name}")
+    return removed
+
+
 def _own_state_deployment() -> None:
     """Give each test process its own user data and cache folders (found in parallel runs: browser tests of different files
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
@@ -86,8 +112,9 @@ def _own_state_deployment() -> None:
     if inherited and os.environ.get(GENERATED_MARK) != inherited:
         return
     worker = _state_folder_name()
-    base = REPO / "tmpAI" / "browser_state"
+    base = BROWSER_STATE
     _remove_dead_state_folders(base)
+    _remove_dead_run_folders(base)
     folder = base / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
     if _OWN_FOLDER.match(worker):
@@ -113,7 +140,37 @@ def _own_state_deployment() -> None:
     os.environ[GENERATED_MARK] = str(deployment)
 
 
+_own_run_folders: set = set()
+
+
+def own_run_folder(name: str) -> Path:
+    """The scratch folder `name` of THIS test process: `tmpAI/browser_state/<worker>/<name>-p<pid>` (not created, removed when the process ends).
+
+    Why: a fixed folder under `tmpAI/` (`browser_typed_values`, `blueprint_map_app` ...) is shared by two runs at the same time and a leftover of an
+    earlier run changes the next one (a session kept from an older run blocked the page). The pid is unique on the machine, also for the workers of
+    pytest-xdist, so two runs never meet. A test that starts an app process hands the folder to it (a deployment file or an environment variable)."""
+    folder = BROWSER_STATE / _state_folder_name() / f"{name}-p{os.getpid()}"
+    if folder not in _own_run_folders:
+        _own_run_folders.add(folder)
+        atexit.register(shutil.rmtree, folder, True)
+    return folder
+
+
 _own_state_deployment()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _blueprint_folder_env(request):
+    """A test module that starts a BLUEPRINT test app names the folder in its attribute `BLUEPRINT_FOLDER`; the variable the app reads is set for that module only and put back at its end (a module that set it for good made the apps of other modules start on its folder). `None` = the module sets the variable itself."""
+    if not hasattr(request.module, "BLUEPRINT_FOLDER"):
+        yield
+        return
+    mp = pytest.MonkeyPatch()
+    mp.delenv(BLUEPRINT_ENV, raising=False)
+    if request.module.BLUEPRINT_FOLDER is not None:
+        mp.setenv(BLUEPRINT_ENV, str(request.module.BLUEPRINT_FOLDER))
+    yield
+    mp.undo()
 
 
 @pytest.fixture(autouse=True)

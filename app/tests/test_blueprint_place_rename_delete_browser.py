@@ -12,16 +12,19 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
+import os
 import shutil
 from pathlib import Path
 
+from app.tests.conftest import own_run_folder
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
 HERE = Path(__file__).parent
 REPO = HERE.parents[1]
-FOLDER = REPO / "tmpAI" / "browser_state" / "blueprint_map_app"
+FOLDER = own_run_folder("blueprint_state")
+BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to it for this module only, before the app starts, and restores it
 DEMO = REPO / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 T3 = "multiresistant_per_country"
 T2 = "one_row_per_sample"

@@ -28,6 +28,7 @@ from unittest import mock
 
 import matplotlib
 matplotlib.use("Agg")
+from app.tests.conftest import own_run_folder
 import pytest
 import yaml
 from shiny import reactive
@@ -249,7 +250,7 @@ def gate(tmp_path, monkeypatch):
     from app.tests.tiny_recipe import tiny_recipe, write_tiny
     # W5: the recipe names no data file; its example-data file names this one, inside the project (an example-data path is relative to the recipe
     # folder, D-1148); tmpAI is git-ignored scratch, removed after the test
-    scratch = REPO / "tmpAI" / "opening_handler_tests" / tmp_path.name
+    scratch = own_run_folder("opening_handler_tests") / tmp_path.name
     scratch.mkdir(parents=True, exist_ok=True)
     data = scratch / "A.tsv"
     data.write_text("a\nx\ny\nx\n")

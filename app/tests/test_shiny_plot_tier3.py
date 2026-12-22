@@ -48,6 +48,7 @@ from PIL import Image
 from playwright.sync_api import Page, expect
 
 from app.shared.gate import validate_data_analysis_recipe
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
@@ -57,7 +58,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_named_place, minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_plot_tier3"
+WORK = own_run_folder("browser_plot_tier3")
 KEPT, FULL, BROKEN = "kept", "full", "broken"
 THRESHOLD = 16     # score >= 16 keeps 15 of the 30 rows
 KEEP = {"action": "modif_filter", "column": "score", "op": "ge", "value": THRESHOLD, "na": "remove"}

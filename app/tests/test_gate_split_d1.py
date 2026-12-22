@@ -8,6 +8,7 @@ import os
 import shutil
 from pathlib import Path
 
+from app.tests.conftest import own_run_folder
 import pytest
 import yaml
 
@@ -31,7 +32,7 @@ def clean_launch_env(monkeypatch, tmp_path):
 @pytest.fixture
 def data_dir(tmp_path):
     """A folder for the data files INSIDE the project; tmpAI is git-ignored scratch."""
-    folder = REPO / "tmpAI" / "d1_gate_tests" / tmp_path.name
+    folder = own_run_folder("d1_gate_tests") / tmp_path.name
     folder.mkdir(parents=True)
     yield folder
     shutil.rmtree(folder, ignore_errors=True)

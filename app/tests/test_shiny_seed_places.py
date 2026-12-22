@@ -30,6 +30,7 @@ import zipfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from app.tests.conftest import own_run_folder
 import pytest
 from app.tests.example_data_page import auto_continue
 import yaml
@@ -100,8 +101,9 @@ def _free_port() -> int:
 def running_app(app_features: str, deployment: str, tmp_path):
     port = _free_port()
     env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=deployment)
-    Path(REPO / "tmpAI").mkdir(exist_ok=True)
-    with open(REPO / "tmpAI" / f"seed_places_{app_features}.log", "w") as out:
+    log_folder = own_run_folder("seed_places")
+    log_folder.mkdir(parents=True, exist_ok=True)
+    with open(log_folder / f"{app_features}.log", "w") as out:
         proc = subprocess.Popen(app_command(port),
                                 cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
         try:

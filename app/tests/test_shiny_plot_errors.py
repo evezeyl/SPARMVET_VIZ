@@ -18,8 +18,6 @@ features, once the user has audited the filter `value >= 100` on that plot (no r
   a report that says the plot was not drawn, with no link to a picture that is not there;
 - the Compare pane still draws the original (Result) plot, and the Alerts panel holds one entry.
 
-One expected failure is kept as a strict `xfail`: the message picture of a plot that fails in plotnine's build step (see the test).
-
 The first version of this report read a reactive value outside a reactive context in `session.on_flushed`: the alert was lost,
 the other plots stayed blank and the Export panel opened empty.
 
@@ -40,6 +38,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot, show_the_plots_table
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
@@ -49,7 +48,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_plot_errors"
+WORK = own_run_folder("browser_plot_errors")
 GOOD_A, BAD, GOOD_B = "plot_good_a", "plot_bad", "plot_good_b"
 LABELS = {GOOD_A: "Good A", BAD: "Bad plot", GOOD_B: "Good B"}
 ROWS = [("s1", "a", 1), ("s2", "a", 2), ("s3", "b", 3), ("s4", "b", 4), ("s5", "c", 5)]
@@ -197,10 +196,6 @@ def test_a_plot_that_cannot_be_drawn_after_the_opening_does_not_blank_the_other_
     assert "No current reactive context" not in _server_log()
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT found while adapting this file to the opening (reported, not fixed here): a plot that fails in plotnine's BUILD "
-                   "step (an empty table under a log scale) is drawn as the message picture by CheckedPlot.draw, but Shiny then rebuilds the original plot to "
-                   "get the coordinate map (`get_coordmap_plotnine`, `p._build()`), which raises the original error again: the box shows Shiny's own error "
-                   "with the raw text instead of the picture. A failure that appears in the draw step only (the old fixture, `alpha: lots`) is shown right.")
 def test_the_message_is_in_the_failing_plots_place(page: Page, staged_app):
     _open_home(page, staged_app)
     _break_the_bad_plot(page)
