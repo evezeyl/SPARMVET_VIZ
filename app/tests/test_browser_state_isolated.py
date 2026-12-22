@@ -225,9 +225,10 @@ def test_the_blueprint_folder_variable_is_set_for_a_module_and_put_back(tmp_path
 
     (tmp_path / "test_a_one.py").write_text("import os\nBLUEPRINT_FOLDER = '/one'\ndef test_a():\n    assert os.environ['SPARMVET_TEST_BLUEPRINT_FOLDER'] == '/one'\n    os.environ['SPARMVET_TEST_BLUEPRINT_FOLDER'] = '/leaked'\n")
     (tmp_path / "test_b_two.py").write_text("import os\nBLUEPRINT_FOLDER = '/two'\ndef test_b():\n    assert os.environ['SPARMVET_TEST_BLUEPRINT_FOLDER'] == '/two'\n")
+    (tmp_path / "test_b_zz_without.py").write_text("import os\ndef test_without():\n    assert 'SPARMVET_TEST_BLUEPRINT_FOLDER' not in os.environ      # a module with no BLUEPRINT_FOLDER, after one that set it: only the restore removes it\n")
     (tmp_path / "test_c_none.py").write_text("import os\nBLUEPRINT_FOLDER = None\ndef test_c():\n    assert 'SPARMVET_TEST_BLUEPRINT_FOLDER' not in os.environ\n")
     (tmp_path / "conftest.py").write_text("from app.tests.conftest import _blueprint_folder_env  # noqa\n")
     env = {k: v for k, v in os.environ.items() if k not in ("SPARMVET_DEPLOYMENT", GENERATED_MARK, "PYTEST_XDIST_WORKER", "SPARMVET_TEST_BLUEPRINT_FOLDER")}
     env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
     result = subprocess.run([sys.executable, "-m", "pytest", str(tmp_path), "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path)], cwd=REPO, env=env, capture_output=True, text=True, timeout=300)
-    assert result.returncode == 0 and "3 passed" in result.stdout, result.stdout[-1500:] + result.stderr[-500:]
+    assert result.returncode == 0 and "4 passed" in result.stdout, result.stdout[-1500:] + result.stderr[-500:]
