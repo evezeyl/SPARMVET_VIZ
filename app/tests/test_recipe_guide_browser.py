@@ -179,3 +179,41 @@ def test_the_panel_folded_by_hand_while_the_guide_is_open_opens_again_at_the_nex
             assert _panel_is_open(page) and not g.server_errors(log)
         finally:
             page.close()
+
+
+def test_the_guide_accordion_folds_and_keeps_its_state_over_the_mode_and_another_user_space(browser: Browser, tmp_path, with_guide):
+    """Item 302: the guide is an accordion panel; folded, it stays folded when the mode changes and when the user comes back from GALLERY; unfolded again, the text is back."""
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            header = page.locator(f"{CARD} .accordion-button")
+            text = page.locator(f"{CARD} .spv-guide-text")
+            page.locator("#btn_recipe_guide").click()
+            _guide_stays_open(page)
+            assert "collapsed" not in (header.get_attribute("class") or ""), "the guide is shown unfolded when it is asked for"
+            header.click()
+            expect(text).to_be_hidden(timeout=10_000)
+            assert "collapsed" in (header.get_attribute("class") or "")
+
+            set_mode(page, "audit")
+            expect(page.locator("#audit_nodes_header_ui")).to_be_visible(timeout=60_000)
+            g.wait_shiny(page, 60_000)
+            assert "collapsed" in (header.get_attribute("class") or ""), "a change of mode keeps the guide folded"
+            expect(page.locator("#audit_nodes_header_ui")).to_be_visible()      # the audit panel is there beside it
+
+            _go(page, "Gallery")
+            expect(page.locator(CARD)).to_have_count(0)
+            _go(page, "Home")
+            expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
+            assert "collapsed" in (header.get_attribute("class") or ""), "the guide comes back folded"
+
+            header.click()
+            expect(text).to_be_visible(timeout=10_000)
+            _go(page, "Gallery")
+            _go(page, "Home")
+            expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
+            assert "collapsed" not in (header.get_attribute("class") or ""), "the guide comes back unfolded"
+            expect(text).to_contain_text("Which samples carry the gene?")
+            assert not g.server_errors(log)
+        finally:
+            page.close()

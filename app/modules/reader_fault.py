@@ -19,8 +19,8 @@ adds it to the Alerts panel only when it is not there, so the line is not repeat
 that was forgotten (more than `CAUSE_CAP` other causes since) is told again with the words of the reader that meets it then.
 
 # @deps
-# provides: function:make_reader_fault_teller, function:reader_fault_for, function:memory_for, class:ReaderFaultMemory, constant:TOLD_BY_THE_TABLE, function:fault_line
-# consumes: app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/audit_view.py (AUDIT_ERRORS), app/shared/failure_kind.py (RECIPE_FAULT_TYPES, failure_kind, MACHINE: whose fault), libs/utils/src/utils/pipeline_error.py (capture_entry)
+# provides: function:make_reader_fault_teller, function:reader_fault_for, function:memory_for, class:ReaderFaultMemory, constant:TOLD_BY_THE_TABLE, function:fault_line, function:fault_sentence
+# consumes: app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/audit_view.py (AUDIT_ERRORS), app/shared/failure_kind.py (RECIPE_FAULT_TYPES, of_the_machine: whose fault), libs/utils/src/utils/pipeline_error.py (capture_entry)
 # consumed_by: app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/audit_stack.py, app/handlers/filter_and_audit_handlers.py, app/handlers/opening_handlers.py, app/tests/test_reader_faults.py
 # @end_deps
 """
@@ -34,7 +34,7 @@ from shiny.types import SilentCancelOutputException, SilentException
 
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
-from app.shared.failure_kind import MACHINE, RECIPE_FAULT_TYPES, failure_kind
+from app.shared.failure_kind import RECIPE_FAULT_TYPES, of_the_machine
 from utils.pipeline_error import capture_entry
 
 _log = logging.getLogger(__name__)
@@ -50,19 +50,19 @@ CAUSE_CAP = 20      # causes kept per session; the memory does not grow with the
 _LOGGED_CAP = 200   # (cause, reader) pairs kept for the log
 
 
-def _of_the_machine(exc: BaseException) -> bool:
-    """True for a fault of a file or of the machine (a data file removed after the build, no space, no right), which is not a fault of the app's code (`failure_kind`)."""
-    return isinstance(exc, OSError) or failure_kind(exc) == MACHINE
+def fault_sentence(machine: bool, missing: str, detail: str) -> str:
+    """The plain line (PROVISIONAL words): who is at fault (the app, or a file or the machine; never the recipe), what may be missing on the page, and what to do.
+    `detail` is the text after "Detail:". The one place of these words: the readers of HOME (`fault_line`) and the data check of a recipe (D-1687) say them through it."""
+    if machine:
+        return (f"A file or the machine failed, not your recipe. Something on this page may be missing: {missing}. Check that the data files are still there, then reload "
+                f"the page (F5). If it comes back, tell the contact of this app and keep this line. Detail: {detail}")
+    return (f"Fault in the app, not in your recipe. Something on this page may be missing: {missing}. Reload the page (F5). "
+            f"If it comes back, tell the contact of this app and keep this line. Detail: {detail}")
 
 
 def fault_line(missing: str, exc: BaseException) -> str:
-    """The plain line (PROVISIONAL words): who is at fault (the app, or a file or the machine; never the recipe), what may be missing on the page, and what to do."""
-    detail = f"Detail: {type(exc).__name__}: {exc}"
-    if _of_the_machine(exc):
-        return (f"A file or the machine failed, not your recipe. Something on this page may be missing: {missing}. Check that the data files are still there, then reload "
-                f"the page (F5). If it comes back, tell the contact of this app and keep this line. {detail}")
-    return (f"Fault in the app, not in your recipe. Something on this page may be missing: {missing}. Reload the page (F5). "
-            f"If it comes back, tell the contact of this app and keep this line. {detail}")
+    """`fault_sentence` for an exception caught by a reader."""
+    return fault_sentence(of_the_machine(exc), missing, f"{type(exc).__name__}: {exc}")
 
 
 class ReaderFaultMemory:

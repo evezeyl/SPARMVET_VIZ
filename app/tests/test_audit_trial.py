@@ -447,7 +447,7 @@ def test_table_for_answers_trial_where_the_tried_step_changes_and_audited_or_ori
     assert shown("T3:hits_no_hit_labelled")[0] == "trial"                                                     # a plot built from the place
     assert shown("T1:MLST")[0] == "audited"                                                          # the applied step, not the tried one
     assert shown("T1:Bracken")[0] == "original"                                                      # beside both
-    assert shown("P:virulence_variants")[0] == "trial"                                              # a plot built from the place, through ST22_Anchor (its rows are the AMR hits)
+    assert shown("P:virulence_by_sequence_type")[0] == "audited"                                    # built from MLST and VirulenceFinder, not from ResFinder: the TRIED ResFinder step does not reach it; the applied MLST step does (the figure Virulence Variants, which was a trial here through ST22_Anchor, was replaced on 2026-12-21)
     assert shown("P:virulence_bar")[0] == "audited"                                                 # also through ST22_Anchor, but it counts virulence genes per sample: the TRIED AMR step does not change its table, so it is not the trial (Lane R, 2026-12-01); the applied MLST step reaches it
     assert shown("P:qc_reads_horizontal_barplot")[0] == "original"                                  # a plot the tried step does not reach
     trial.discard()

@@ -273,7 +273,7 @@ def test_a_changed_browser_test_a_test_not_in_the_map_and_a_test_not_clean_in_th
     assert "not in the map" in res.reasons[TESTS[1]][0] and "not clean" in res.reasons[TESTS[0]][0]
 
 
-@pytest.mark.parametrize("path", ["app/tests/conftest.py", "app/tests/subprocess_env.py", "pyproject.toml", "config/ui/theme.css", "app/src/www/step_bar.js", "app/src/www/vendor/x/y.css"])
+@pytest.mark.parametrize("path", ["app/tests/conftest.py", "app/tests/subprocess_env.py", "pyproject.toml", "config/ui/theme.css", "app/src/www/scroll_keep.js", "app/src/www/vendor/x/y.css"])
 def test_the_files_that_every_browser_test_uses_select_the_whole_list(tmp_path, path):
     root, base = new_repo(tmp_path, {path: "a\n"})
     head = commit(root, {path: "b\n"})

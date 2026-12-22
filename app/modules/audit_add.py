@@ -117,6 +117,15 @@ def added_notice(place_name: str, written: int, total: int) -> str:
     return f"Step added to the audit pipeline at {place_name}. Written at {written} of {total} {_places_word(total)}."
 
 
+def jump_notice(added_text: str, plot_name: Optional[str], before: Optional[str], after: Optional[str]) -> Optional[str]:
+    """The one line after a step for ONE plot moved the page to the place that step made (D-1514, D-1612, item 307; PROVISIONAL words): the notice of the add, then why the page moved.
+    None when nothing moved (the place shown is the same, or no place was reached), so a step for every plot, or a jump that did not happen, says nothing more."""
+    if after is None or after == before:
+        return None
+    named = f" ({plot_name})" if plot_name else ""
+    return f"{added_text} Now showing the place of this plot{named}."
+
+
 def verified_card_line(node: Mapping[str, Any]) -> Optional[str]:
     """The line of a step card in the right panel: "User verified, <time> (<initials>)" for a step that carries the mark, "not marked as verified" for an older step whose mark is False, None for a step of the
     old way (it says nothing about it)."""

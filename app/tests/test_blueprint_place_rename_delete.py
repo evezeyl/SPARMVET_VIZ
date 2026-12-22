@@ -95,7 +95,7 @@ def test_a_place_that_is_read_is_never_deleted_without_the_answer(tmp_path):
     sel = m.selection("tier:named_t3:c_final:tier3")
     question = m.delete_question(sel)
     assert question.readers == ("plot p",) and question.can_rewire and "c_clean" in question.rewire_label
-    assert "lose" in question.text and "step" in question.text and "undo" in question.text
+    assert "lose" in question.text and "step" in question.text and "Undo is possible" in question.text and not question.breaks
     before = _texts(m)
     result = m.delete_place(sel)
     assert isinstance(result, Refused) and "plot p" in result.text
@@ -108,11 +108,24 @@ def test_a_place_that_is_read_is_never_deleted_without_the_answer(tmp_path):
     assert isinstance(m.undo(), Done) and _texts(m) == before
 
 
-def test_a_named_t2_that_a_named_t3_reads_cannot_be_deleted_and_the_question_says_why(tmp_path):
+def test_a_named_t2_that_a_named_t3_reads_is_deleted_after_a_warning_and_undo_restores_it(tmp_path):
+    """Eve item 297: no refusal. The question names the T3 that reads it, what it would read, the steps lost, that the recipe then fails its check and HOME will not open it; cancel changes nothing."""
     m = _model(tmp_path)
     sel = m.selection("tier:named_t2:c_clean:tier2")
     question = m.delete_question(sel)
-    assert not question.can_rewire and "c_final" in question.why_not and "named T3 must read a named T2" in question.why_not
+    assert question.can_rewire and question.readers and any("c_final" in r for r in question.readers)
+    assert "would read" in question.text and "lose" in question.text and "Undo is possible" in question.text
+    assert question.breaks and "fail its check" in question.text and "HOME does not open" in question.text
     before = _texts(m)
-    assert isinstance(m.delete_place(sel, rewire=True), Refused)
-    assert _texts(m) == before
+    assert isinstance(m.delete_place(sel), Refused) and _texts(m) == before and not m.can_undo()        # still needs the confirmation
+    assert isinstance(m.delete_place(sel, rewire=True), Done)
+    assert "c_clean" not in str(m.raw()["joins"]["C"].get("tier2", {}))
+    assert _errors(m) and _errors(m) != _errors(_model(tmp_path / "again"))                              # the check line now reports what the delete made
+    assert isinstance(m.undo(), Done) and _texts(m) == before
+    assert _errors(m) == _errors(_model(tmp_path / "again2"))
+
+
+def test_a_rename_names_the_places_that_read_the_place(tmp_path):
+    m = _model(tmp_path)
+    assert m.rename_readers(m.selection("tier:named_t3:c_final:tier3")) == ("plot p",)
+    assert m.rename_readers(m.selection("tier:named_t2:t_clean:tier2")) == ()

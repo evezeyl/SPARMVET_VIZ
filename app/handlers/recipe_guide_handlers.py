@@ -1,7 +1,7 @@
 """The guide of the recipe on the page of HOME: the button "?Recipe" above the Info panel, the guide in the right panel, "Open larger" as a pop-up (D-1635, D-1655, D-1658, D-0084).
 
 @deps
-provides: function:define_recipe_guide_server, function:guide_button_ui, function:guide_page_ui, function:without_relative_links, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
+provides: function:define_recipe_guide_server, function:guide_card_ui, constant:ACCORDION_ID, input:recipe_guide_fold, function:guide_button_ui, function:guide_page_ui, function:without_relative_links, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
 consumes: app/modules/recipe_guide_view.py (page_view, status_line, GuideView), app/shared/safe_markdown.py (the one way text of a guide becomes markup), app/modules/gallery_listing.py (external_links_new_tab), app/modules/frame_widths.py (HOME, GUIDE_MODAL_SIZE), app/modules/recipe_start.py (recipe_choice)
 consumed_by: app/handlers/home_theater.py, app/src/ui.py (the slot recipe_guide_panel_ui), app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_browser.py
 doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/home_guardrails.md
@@ -67,8 +67,31 @@ def guide_page_ui(view):
         class_="spv-guide-page")
 
 
-def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None):
-    """`guide_open`: whether the guide stands in the right panel; `home_theater` reads it to keep the panel open (`frame_widths.right_panel_open`)."""
+ACCORDION_ID = "recipe_guide_accordion"
+PANEL_VALUE = "guide"
+
+
+def guide_card_ui(page, *, expanded: bool, audit: bool):
+    """The guide as ONE accordion panel of the right panel (D-1655; Eve 2026-12-21, item 302): the user folds and unfolds it, the audit panel under it stays in view. `expanded` is the state the app holds
+    (default open: the user asked for the guide by pressing the button; PROVISIONAL). Closing it altogether is the button "Close"."""
+    return ui.div(
+        ui.accordion(
+            ui.accordion_panel(
+                "Recipe guide",
+                ui.div(
+                    ui.input_action_button("recipe_guide_larger", "Open larger", class_="spv-guide-btn"),
+                    ui.input_action_button("recipe_guide_close", "Close", class_="spv-guide-btn"),
+                    class_="d-flex gap-1 mb-2"),
+                page,
+                value=PANEL_VALUE),
+            id=ACCORDION_ID, open=[PANEL_VALUE] if expanded else [], multiple=True, class_="spv-guide-accordion"),
+        class_="spv-guide-card" + (" spv-guide-card-audit" if audit else ""))
+
+
+def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None):
+    """`guide_open`: whether the guide stands in the right panel; `home_theater` reads it to keep the panel open (`frame_widths.right_panel_open`). `home_visits`: the counter of the returns of HOME, so that
+    the panel is drawn again from the state held here when HOME is back (home_return.py)."""
+    guide_expanded = reactive.Value(True)      # the accordion panel is open: kept here, so that a redraw (recipe, mode, return from another user space) draws it as the user left it
 
     def _has_right_panel() -> bool:
         return bool(bootloader.get_sidebar_config("home", "right").visible)
@@ -96,16 +119,23 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     @render.ui
     def recipe_guide_panel_ui():
         """The guide in the right panel of HOME, above what Audit mode shows there. Empty when it is closed or in another user space."""
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space (HOME-RETURN-STATE)
         if not guide_open.get() or safe_input(input, "sidebar_nav", frame_widths.HOME) != frame_widths.HOME:
             return None
-        return ui.card(
-            ui.card_header(ui.h5("Recipe guide", class_="mb-0")),
-            ui.div(
-                ui.input_action_button("recipe_guide_larger", "Open larger", class_="spv-guide-btn"),
-                ui.input_action_button("recipe_guide_close", "Close", class_="spv-guide-btn"),
-                class_="d-flex gap-1 mb-2"),
-            guide_page_ui(_view()),
-            class_="spv-guide-card" + (" spv-guide-card-audit" if home_mode.get() == "audit" else ""))
+        with reactive.isolate():      # a fold of the panel must not draw it again (contract section 14, R4)
+            expanded = guide_expanded.get()
+        return guide_card_ui(guide_page_ui(_view()), expanded=expanded, audit=home_mode.get() == "audit")
+
+    @reactive.Effect
+    @reactive.event(input.recipe_guide_fold)
+    def _remember_fold():
+        """The user's fold or unfold is the state (idempotent, R3). It comes from the page script `guide_fold.js`, which sends it for a real fold only: the value of the accordion input itself also
+        changes when the panel is taken away with a visit to another user space (found by the browser test)."""
+        info = input.recipe_guide_fold()
+        now = bool(info.get("open")) if isinstance(info, dict) else None
+        if now is not None and guide_expanded.get() != now:
+            guide_expanded.set(now)
 
     def _pop_up():
         ui.modal_show(ui.modal(guide_page_ui(_view()), title="Recipe guide", easy_close=True, footer=ui.modal_button("Close"), size=frame_widths.GUIDE_MODAL_SIZE))
@@ -117,6 +147,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
             _pop_up()
             return
         guide_open.set(True)
+        guide_expanded.set(True)      # the button asks to read the guide: it is shown open
         ui.update_sidebar("audit_sidebar", show=True)      # also when the user folded the panel by hand while the guide was open
 
     @reactive.Effect

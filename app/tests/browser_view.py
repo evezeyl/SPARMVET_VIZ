@@ -289,17 +289,8 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
     expect(panel).to_have_count(0, timeout=15_000)
 
 
-def choose_kind(page: Page, kind: str) -> None:
-    """The plain switch of the step bar: "filter" (Condition on rows) or "drop" (Drop columns)."""
-    expect(page.locator(".spv-stepbar-inner")).to_be_visible(timeout=15_000)
-    page.locator(f"input[name='step_kind'][value='{kind}']").evaluate("(e) => e.click()")
-    expect(page.locator(".spv-stepbar-inner")).to_have_attribute("data-kind", kind, timeout=5_000)
-    wait_shiny(page)
-
-
 def try_staged(page: Page) -> None:
-    """Press Try on the staged condition and wait for the panel of the trial."""
-    choose_kind(page, "filter")
+    """Press Try (in the Filters panel, to the right of "+ Add") on the staged condition and wait for the panel of the trial."""
     expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
     page.locator("#step_try").click()
     wait_shiny(page, 90_000)
@@ -314,12 +305,11 @@ def add_condition_step(page: Page, column: str, op: str, value, reason: str, exp
 
 
 def drop_columns(page: Page, columns: list, reason: str, expected_places: int | None = None) -> None:
-    """The whole way, for a column drop: deselect the columns in the column chooser of the table shown, Try (kind Drop columns), reason, Confirm and add at each place."""
+    """The whole way, for a column drop: deselect the columns in the column chooser of the table shown, the column drop's own Try beside the table, reason, Confirm and add at each place."""
     for column in columns:
         page.evaluate("(c) => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(c); }", column)
     wait_shiny(page)
-    choose_kind(page, "drop")
-    expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
+    page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     add_to_pipeline(page, reason, expected_places)

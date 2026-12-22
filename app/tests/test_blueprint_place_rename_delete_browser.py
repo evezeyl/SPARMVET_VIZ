@@ -2,7 +2,7 @@
 
 What is tested (the design expects, before the run): the menu of a selected named place offers "Rename this place" and "Delete this place"; a rename changes the key and the `from:` that reads it in
 ONE edit (the plot that read the place now reads the new id, the selection stays on the renamed place) and Undo brings everything back; a delete of a place that is read asks first, names the readers,
-changes nothing until the answer "Delete it and let them read ...", and is one edit that Undo takes back; a delete the format does not allow offers no such answer and says why; a name that is used
+changes nothing until the answer "Delete it and let them read ...", and is one edit that Undo takes back; a delete the format does not allow (a named T3 would read a table) is a WARNING with the confirmation, not a refusal (Eve item 297), and the recipe check then reports what it made; a name that is used
 is refused with one plain line and nothing changes.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_place_rename_delete_browser.py -q
@@ -102,7 +102,7 @@ def test_delete_of_a_place_that_is_read_names_the_readers_and_changes_nothing_un
     _wait(page)
     text = page.locator("#bp-place_delete_text")
     expect(text).to_contain_text("plot multi_resistance_by_country")
-    expect(text).to_contain_text("they read one_row_per_sample instead")
+    expect(text).to_contain_text("They would read one_row_per_sample")
     expect(text).to_contain_text("lose")
     expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)                                               # nothing changed yet
     page.click("#bp-place_op_cancel")
@@ -120,15 +120,25 @@ def test_delete_of_a_place_that_is_read_names_the_readers_and_changes_nothing_un
     expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)
 
 
-def test_a_named_t2_that_a_named_t3_reads_cannot_be_deleted_and_the_line_says_why(page: Page):
+def test_a_named_t2_that_a_named_t3_reads_is_deleted_after_a_warning_and_undo_brings_it_back(page: Page):
     _select(page, "t2", T2)
     page.locator(".spv-bp-mapmenu button[data-menu='delete']").click()
     _wait(page)
     text = page.locator("#bp-place_delete_text")
     expect(text).to_contain_text("named T3")
-    expect(page.locator(".spv-bp-form").first).to_contain_text("a named T3 must read a named T2")
-    expect(page.locator("#bp-place_delete_rewire")).to_have_count(0, timeout=15000)
+    expect(text).to_contain_text("fail its check")
+    expect(text).to_contain_text("HOME does not open")
+    expect(text).to_contain_text("Undo is possible")
     expect(page.locator("#bp-place_delete_do")).to_have_count(0, timeout=15000)
-    page.click("#bp-place_op_cancel")
+    page.click("#bp-place_op_cancel")                                                                           # cancel: nothing changes
+    _wait(page)
+    expect(_node(page, "t2", T2)).to_have_count(1, timeout=15000)
+    page.locator(".spv-bp-mapmenu button[data-menu='delete']").click()
+    _wait(page)
+    page.click("#bp-place_delete_rewire")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("delete named T2")
+    expect(_node(page, "t2", T2)).to_have_count(0, timeout=15000)
+    page.click("#bp-undo")
     _wait(page)
     expect(_node(page, "t2", T2)).to_have_count(1, timeout=15000)

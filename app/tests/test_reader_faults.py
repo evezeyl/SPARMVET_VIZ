@@ -263,7 +263,7 @@ def test_the_step_bar_tells_a_fault_of_the_graph_and_not_a_recipe_that_cannot_be
     found = {}
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
     live = LiveInput()
-    for name in ("step_kind", "preview_col_selector", "lineage_chosen"):
+    for name in ("preview_col_selector", "lineage_chosen"):
         live.set(name, None)
     mode, graph_error = reactive.Value(True), {"make": THE_RECIPE}
 
@@ -319,7 +319,7 @@ def test_the_trial_effects_that_open_the_graph_keep_the_session_and_tell_a_fault
         w.notes.clear()
         with reactive.isolate():
             effects["_show"]()
-            follow.set((node, "r"))
+            follow.set((node, "r", "a step"))
             effects["_follow_made_place"]()
         assert len(reports) == told, reports
         assert any("cannot be opened now" in n for n in w.notes) == (told == 0)

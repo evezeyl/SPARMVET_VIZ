@@ -42,7 +42,7 @@
  *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
  *  42. HOME Exploration: the Tables section of the left panel (D-1397 to D-1400)
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
- *  45. HOME: the guide of the recipe: the button above Info, the card in the right panel, the pop-up (D-1655, D-1658)
+ *  45. HOME: the guide of the recipe: the button above Info, the accordion panel in the right panel, the pop-up (D-1655, D-1658; item 302)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1353,21 +1353,20 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-audit-verified { font-size: 0.75rem; font-weight: 600; color: #6c757d; }
 .spv-audit-reason { font-size: 0.75rem; font-weight: 400; color: #1a1a1a; overflow-wrap: anywhere; margin-top: 2px; }
 
-/* ── 33. HOME Audit mode: the step bar, the one entry that creates an audit step (2026-11-27; PROVISIONAL) ──── */
-/* Existing tokens and sizes only (rules_css_style_spec.md sections 1, 2, 3, 4, 9): the bar is the white card of section 9a with the band of section 31 as its first line; the switch of the kind is a
-   plain pair of radios (state told by the checked radio and its text, not by colour alone); Try is the Type 1 button. The region exists in Audit mode only (the output is empty in Exploration, so there is no empty landmark). The part that the kind names is shown by the attribute `data-kind` that `app/src/www/step_bar.js` sets; both parts stay mounted (the form keeps what the user typed). At narrow
-   width the parts wrap under each other; the fold-out is a `details` element that can be folded, and its body scrolls inside 40% of the window so that the table stays visible under it. */
+/* ── 33. HOME Audit mode: the step bar, the centre part of the entry that creates an audit step (2026-11-27; changed 2026-12-21, D-1490, D-1491; PROVISIONAL) ──── */
+/* Existing tokens and sizes only (rules_css_style_spec.md sections 1, 2, 3, 4, 9): the bar is the white card of section 9a with the band of section 31 as its first line; the step in words and the
+   reach are ONE quiet information line, the light teal `#d5efec` with the text `#0b6358` (section 1e, OK state), normal weight, no strong border (D-1491); the column drop's own Try is the Type 1
+   button. The region exists in Audit mode only (the output is empty in Exploration, so there is no empty landmark). The fold-out is a `details` element that can be folded, and its body scrolls
+   inside 40% of the window so that the table stays visible under it. */
 .spv-stepbar { margin: 0 0 8px 0; padding: 6px 8px; background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); min-width: 0; }
 .spv-stepbar .spv-shown-band { margin-bottom: 6px; }
-.spv-stepbar-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 4px; font-size: 0.8rem; font-weight: 600; color: #1a1a1a; }
-.spv-stepbar-kind .shiny-input-container { margin: 0 !important; width: auto !important; }
-.spv-stepbar-kind label { font-size: 0.8rem; font-weight: 600; }
-.spv-stepbar-condition { min-width: 0; }
-.spv-stepbar-inner[data-kind="drop"] .spv-stepbar-condition { display: none; }
-.spv-stepbar-inner:not([data-kind="drop"]) .spv-stepbar-drop { display: none; }
-.spv-stepbar-line { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; overflow-wrap: anywhere; margin-bottom: 4px; }
+.spv-stepbar-condition, .spv-stepbar-drop { min-width: 0; }
+.spv-stepbar-info { background: #d5efec; color: #0b6358; border-radius: 4px; padding: 4px 8px; margin: 4px 0; min-width: 0; }
+.spv-stepbar-info .spv-stepbar-line { font-size: 0.8rem; font-weight: 400; color: #0b6358; overflow-wrap: anywhere; margin-bottom: 2px; }
+.spv-stepbar-info .spv-lin-show { margin-top: 2px; }
 .spv-stepbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0; }
 .spv-stepbar-why { font-size: 0.75rem; color: #6c757d; overflow-wrap: anywhere; }
+#step_try, #step_try_drop { height: 32px; display: flex; align-items: center; justify-content: center; }
 .spv-stepbar .spv-trial-panel { margin: 6px 0 0 0; }
 .spv-stepbar .spv-trial-panel > summary { cursor: pointer; font-size: 0.75rem; font-weight: 700; color: #1a1a1a; }
 .spv-stepbar .spv-trial-panel > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
@@ -1531,3 +1530,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-guide-places > li { margin-bottom: 6px; }
 .spv-guide-place { font-weight: 600; }
 .spv-guide-muted { font-size: 0.75rem; color: #6c757d; }
+/* Section 45 (continued): the guide as an accordion panel in the right panel (item 302; PROVISIONAL); the accordion pattern of section 6 of the style spec, existing tokens only. */
+.spv-guide-accordion .accordion-button { font-size: 0.85rem; font-weight: 700; color: #345beb; background: #f8f9fa; }
+.spv-guide-accordion .accordion-button:not(.collapsed) { background: #ffffff; box-shadow: none; }
+.spv-guide-accordion .accordion-body { padding: 8px; }
