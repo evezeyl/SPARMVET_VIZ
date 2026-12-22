@@ -5,7 +5,7 @@ Run (qa app features):
 
 # @deps
 # consumes: app/handlers/home_theater.py (the audit steps in the state of HOME, the recipe selector), app/handlers/trial_handlers.py (Try and Add to audit pipeline), app/handlers/audit_stack.py (the cards), app/tests/browser_view.py
-# doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/decision_ledger.md (D-0317, D-0302)
+# doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/decision_ledger.md (D-0712, D-0302; D-0317 is retired)
 # @end_deps
 
 WHAT IT TESTS. An audit step is written at a place BY NAME (`T1:MLST`, `audit_places.py`), not with the recipe it was written for. The state of HOME that holds the applied steps was reasoned (never run)
@@ -13,7 +13,7 @@ to be kept when another recipe is selected (`home_theater._sync_session_provenan
 columns and data: `1_test_data_ST22_dummy` and `3_test_no_joins`. A step of the first (remove one sequence type at the tier 1 of MLST) would apply to the second if it survived, and change its table without a
 word.
 
-WHAT THE DESIGN EXPECTS (D-0317: a session belongs to its own recipe; nothing of one recipe's audit is applied to another's; D-0050, no silent change of a result): after the other recipe is selected, its
+WHAT THE DESIGN EXPECTS (D-0712, with D-0317 retired: audit steps stay with their own session and are never carried to other data; nothing of one recipe's audit is applied to another's; D-0050, no silent change of a result): after the other recipe is selected, its
 table MLST has all its rows as the engine builds them, the Pipeline Audit panel lists no step, and one plain notice says that the steps of the first recipe are not applied to it. The steps are set
 aside for their own recipe: selecting the first recipe again brings them back (what `test_filters_cleared_on_recipe_change.py` has always expected).
 
