@@ -29,5 +29,6 @@ def test_a_change_of_the_version_alone_gives_the_notice_and_names_the_info(world
 
 
 def test_writing_the_same_version_again_gives_no_notice(world):
-    _set_version(world.template, "1.8")
+    current = re.search(r"(?m)^  version: '?([^'\n]*)'?\s*$", world.template.read_text(encoding="utf-8")).group(1)
+    _set_version(world.template, current)
     assert _notice(world) is None
