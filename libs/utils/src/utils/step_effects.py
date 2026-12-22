@@ -226,6 +226,7 @@ class Effect:
     how: str = ""
     suffix: str = ""
     right: str = ""                              # the table id the join reads (`right_ingredient`)
+    coalesce: bool = True                        # join: the right key columns are merged into the left keys (false: kept, side by side)
     why: str = ""
 
 
@@ -284,7 +285,12 @@ def effect_of(step: Any) -> Effect:
         left_keys, right_keys = join_keys.key_columns(step)
         if not isinstance(right, str) or not left_keys or len(left_keys) != len(right_keys):
             return Effect(UNREAD, action, why="the join has no readable key columns or no right table")
-        return Effect(JOIN, action, left_keys=tuple(left_keys), right_keys=tuple(right_keys), how=how, suffix=join_keys.suffix_of(step), right=right)
+        coalesce = step.get("coalesce")
+        if coalesce is not None and not isinstance(coalesce, bool):
+            return Effect(UNREAD, action, how=str(how), right=right, why="the join option coalesce is not true or false")
+        # absent or true: for a left, inner or semi join Polars merges the right keys into the left keys (checked on Polars 1.40.1); false keeps them
+        return Effect(JOIN, action, left_keys=tuple(left_keys), right_keys=tuple(right_keys), how=how, suffix=join_keys.suffix_of(step), right=right,
+                      coalesce=coalesce is not False)
     raise AssertionError(f"READINGS lists {action} but effect_of has no reading for it")      # a listed action without a reading is a bug of this module, never a silent unread
 
 
@@ -298,7 +304,7 @@ def not_yet_followed(effect: Effect) -> Optional[str]:
 def predict(effect: Effect, before: Plan, right: Optional[Plan]) -> Tuple[PredictedColumn, ...]:
     """The columns after a read step, from the columns before (and the right table's, for a join). Polars semantics, stated once:
     a rename is simultaneous; a select keeps the order written; a left, inner or semi join keeps the table's columns and merges each right key into
-    its left key; a left or inner join also copies the other right columns, with the suffix when the table at this step already has the name (a semi join copies none)."""
+    its left key; with `coalesce: false` the right keys are kept (with the suffix on a clash) instead of merged; a left or inner join also copies the other right columns, with the suffix when the table at this step already has the name (a semi join copies none)."""
     left = [Source("left", n) for n in before.names]
     if effect.kind == KEEPS:
         return tuple(PredictedColumn(n, (Source("left", n),)) for n in before.names)
@@ -328,7 +334,7 @@ def predict(effect: Effect, before: Plan, right: Optional[Plan]) -> Tuple[Predic
     out: List[PredictedColumn] = []
     for source in left:
         rk = merged.get(source.name)
-        if rk is not None and right.has(rk):
+        if rk is not None and right.has(rk) and effect.coalesce:
             out.append(PredictedColumn(source.name, (source, Source("right", rk)), CHANGE_KEY_OTHER_NAME if rk != source.name else None))
         else:
             out.append(PredictedColumn(source.name, (source,)))
@@ -336,7 +342,7 @@ def predict(effect: Effect, before: Plan, right: Optional[Plan]) -> Tuple[Predic
         return tuple(out)
     taken = set(before.names)
     for name in right.names:
-        if name in keys:
+        if name in keys and effect.coalesce:       # coalesce false: the right key is kept like any other right column (Polars: `k_right` when the left has `k`)
             continue
         renamed = name + effect.suffix if name in taken else name
         out.append(PredictedColumn(renamed, (Source("right", name),), CHANGE_SUFFIX if renamed != name else None))
