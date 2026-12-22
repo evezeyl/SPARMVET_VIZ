@@ -22,7 +22,7 @@ among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that
 Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/tests/test_audit_try.py. If deleted: HOME's Audit mode has no Try.
 
 # @deps
-# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL, constant:PLACE_WARNING
+# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:no_row_removed_warnings, constant:NO_ROW_REMOVED, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL, constant:PLACE_WARNING
 # consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/audit_trial.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/modules/step_bar.py, app/tests/test_audit_try.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
@@ -52,6 +52,7 @@ PLACE_WARNING = ("Choose the place with care: where a step belongs depends on th
 NO_CONDITION = f"Build a condition first: add a row in the Filters panel ({FILTER_ADD_LABEL}), then press {TRY_LABEL}."  # PROVISIONAL
 NOTHING_SHOWN = "Show an item first: the step is tried at the place shown. Nothing was tried."   # PROVISIONAL
 TRIAL_WORDS = STATE_WORDS[TRIAL]
+NO_ROW_REMOVED = "No row was removed here. Either nothing matched, or the step is at a wrong place."   # D-0845, PROVISIONAL (words)
 COUNTING = "Counting the rows each place loses..."                                         # PROVISIONAL (D-0650)
 
 
@@ -293,6 +294,11 @@ def repeat_warnings(nodes: Sequence[dict], applied: Sequence[dict], name_of: Cal
     return tuple(dict.fromkeys(out))
 
 
+def no_row_removed_warnings(effects: Sequence[Any], name_of: Callable[[str], str]) -> Tuple[str, ...]:
+    """D-0845: one line for each place where the tried row step removes no row. It warns and blocks nothing; both readings (nothing matched, or a wrong place) are in the one line."""
+    return tuple(f"{name_of(e.place)}: {NO_ROW_REMOVED}" for e in effects if e.rows_removed == 0)
+
+
 DROP_COMPARED = "The app compared the tables and plots built from here: anything that changed besides the dropped column is named here."      # D-0927; PROVISIONAL words
 
 
@@ -322,7 +328,7 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     drop_lines = (drop_notes + tuple(f"At {name_of(r.node)} more than the column changed ({r.besides}). Check it before you add the step." for r in reaches if r.besides) + (DROP_COMPARED,)
                   if kind == KIND_DROP else ())
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
-                      warnings=repeat_warnings(nodes, applied, name_of) + drop_lines,
+                      warnings=repeat_warnings(nodes, applied, name_of) + (no_row_removed_warnings(result.effects, name_of) if kind != KIND_DROP else ()) + drop_lines,
                       readers=readers_notice(graph, [e.place for e in result.effects], name_of, kind != KIND_DROP) if graph is not None else ())
 
 

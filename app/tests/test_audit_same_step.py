@@ -21,7 +21,7 @@ def applied(rows, places, reason="poor quality", day="2026-11-29T10:00"):
 
 
 def result_for(places):
-    effects = [SimpleNamespace(place=p, rows_removed=0, rows_before=10, columns_removed=0, columns_before=3, state="no row changed") for p in places]
+    effects = [SimpleNamespace(place=p, rows_removed=3, rows_before=10, columns_removed=0, columns_before=3, state="no row changed") for p in places]
     return SimpleNamespace(error=None, effects=effects, reaches=[])
 
 
