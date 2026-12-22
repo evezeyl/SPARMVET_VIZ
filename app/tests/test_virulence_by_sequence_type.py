@@ -118,6 +118,29 @@ def test_n_is_in_the_row_label_and_the_count_is_the_tile_text(table):
     assert set(table["Selected_Virulence_Genes"].unique().to_list()) == APEC_GENES, "the 11 genes of the list, and no other"
 
 
+# Pinned tiles. The values were computed WITHOUT the recipe, from the raw files of the demo: the typing file (MLST, Sequence Type, one ST per sample),
+# the VirulenceFinder file (the gene is the text before the colon of virulence_finder_virulencegenes_proteinname; a sample counts once per gene, however many
+# rows it has) and the APEC gene list (11 genes). Count of different samples per ST and gene, share = count * 100 / n of ALL samples of the ST.
+# A tile at 100 %, one at 25.0 %, and the "Non Determined" row (the two samples whose ST is "-" in the typing file).
+PINNED_TILES = [
+    # (row label, gene, samples_with_gene, samples_in_sequence_type, share_of_samples_pct)
+    ("95 (n=4)", "papC", 1, 4, 25.0),
+    ("88 (n=4)", "hlyF", 4, 4, 100.0),
+    ("Non Determined (n=2)", "papC", 1, 2, 50.0),
+]
+
+
+@pytest.mark.parametrize("label, gene, count, n, share", PINNED_TILES)
+def test_pinned_tiles_equal_the_raw_file_counts(table, label, gene, count, n, share):
+    tile = _rows_of(table, label).filter(pl.col("Selected_Virulence_Genes") == gene)
+    assert tile.height == 1, f"one tile for {label} and {gene}"
+    row = tile.row(0, named=True)
+    assert row["samples_with_gene"] == count
+    assert row["samples_in_sequence_type"] == n
+    assert row["share_of_samples_pct"] == share
+    assert row["tile_count_label"] == str(count)
+
+
 def test_a_sample_with_no_determined_st_is_a_row_not_a_dropped_sample(table):
     rows = _rows_of(table, "Non Determined (n=2)")
     assert rows.height > 0 and rows["samples_in_sequence_type"].unique().to_list() == [2]
