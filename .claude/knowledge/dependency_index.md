@@ -732,6 +732,13 @@
 - **consumed_by:** `app/handlers/home_theater.py`, `app/modules/audit_place_view.py`, `app/modules/tables_list.py`, `app/tests/test_place_path.py`
 - **doc:** `.claude/design/studies/from_keyword_2026-12/DESIGN.md sections 7.1`, `9.1`
 
+## `app/modules/place_samples.py`
+- **Role:** `ref`
+- **provides:** `function:sample_counts`, `function:samples_line`, `function:samples_title`, `class:SampleCounts`
+- **consumes:** `app/modules/audit_log_use.py (entity_id_columns)`, `polars`
+- **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/tests/test_place_samples.py`
+- **doc:** `.claude/design/spaces/HOME.md section 13`
+
 ## `app/modules/plan_composer.py`
 - **Role:** `ref`
 - **provides:** `function:compose`, `function:compose_plan_book`, `function:composition_order`, `function:compose_candidate_plan_book`, `class:Composition`, `class:PlanComposerBug`, `function:plan_book_for_the_gate`
@@ -1194,7 +1201,7 @@
 ## `app/tests/test_audit_steps_survive_recipe_change.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the audit steps in the state of HOME`, `the recipe selector)`, `app/handlers/trial_handlers.py (Try and Add to audit pipeline)`, `app/handlers/audit_stack.py (the cards)`, `app/tests/browser_view.py`
-- **doc:** `.claude/design/spaces/HOME.md sections 8`, `11`, `13`, `.claude/knowledge/decision_ledger.md (D-0317`, `D-0302)`
+- **doc:** `.claude/design/spaces/HOME.md sections 8`, `11`, `13`, `.claude/knowledge/decision_ledger.md (D-0712`, `D-0302; D-0317 is retired)`
 
 ## `app/tests/test_audit_tiers.py`
 - **Role:** `info`
