@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DATA = Path(__file__).resolve().parent / "data"
 # the catalogue of the actions, built from the transformer's own registry (the app's `checker_catalogs` is the same registry plus the plot components)
 CATALOGS = {"actions": dict(ACTION_SCHEMAS), "action_engines": dict(ACTION_ENGINES), "old_action_names": removed_action_catalog()}
-BASE = yaml.safe_load((ROOT / "app/tests/fixtures/simple_recipe.yaml").read_text())
+BASE = yaml.safe_load((DATA / "simple_recipe.yaml").read_text())
 JOINS = ("polars_join", "polars_join_asof", "modif_join_where")
 STEP_CODES = {"ST03", "ST04", "ST07", "ST09", "ST10", "ST11"}   # the codes of one step against its schema
 SLOT = "joins.main_collection.tier1.steps[2]"                   # the step is appended after the join of the fixture
