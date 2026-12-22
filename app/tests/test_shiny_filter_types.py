@@ -16,6 +16,7 @@ axis: that is the case the dialog serves. The dialog:
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_filter_types.py -q
 """
+import shutil
 import socket
 import subprocess
 import time
@@ -36,6 +37,8 @@ from utils.recipe_factory import minimal_named_place, minimal_plot, minimal_reci
 REPO = Path(__file__).resolve().parents[2]
 WORK = REPO / "tmpAI" / "browser_typed_values"
 YEARS = [1950 + i % 100 for i in range(599)] + [1900]
+# a decimal column on a discrete axis of the plot: the list offers `in`. The last dose is 1e-07 for Python and 1e-7 for Polars, so as text no row matches
+DOSES = [0.5 * (1 + i % 3) for i in range(599)] + [0.0000001]
 ALL_ROWS = len(YEARS)  # rows of the whole table; the preview shows 100 of them and says "Showing 100 of N rows" (D-0488)
 
 
@@ -48,15 +51,16 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def typed_app():
     """The app on a deployment of its own (a recipe of one table with an integer year on a discrete axis)."""
+    shutil.rmtree(WORK / "user", ignore_errors=True)   # a session of an earlier run holds its copy of an older recipe and blocks the page
     WORK.mkdir(parents=True, exist_ok=True)
-    (WORK / "years.tsv").write_text("sample_id\tyear\n" + "".join(f"s{i}\t{y}\n" for i, y in enumerate(YEARS)), encoding="utf-8")
-    schema = minimal_schema({"sample_id": "String", "year": "Int64"}, entity_key="sample_id", label='years')
+    (WORK / "years.tsv").write_text("sample_id\tyear\tdose\n" + "".join(f"s{i}\t{y}\t{DOSES[i]!r}\n" for i, y in enumerate(YEARS)), encoding="utf-8")
+    schema = minimal_schema({"sample_id": "String", "year": "Int64", "dose": "Float64"}, entity_key="sample_id", label='years')
     schema["description"] = "One row per sample."
     # A number used as a category is cast: the plot reads a named T3 whose step casts `year` to text (D-1425, D-1426: a plot holds no steps). The named T2 before it keeps every row and the
     # whole number, so the earlier tiers (T1 and the named T2, where these tests read the dialog) still hold `year` as a whole number.
     schema["tier2"] = {"all_years": minimal_named_place("T2", "years", [{"action": "modif_filter", "column": "year", "op": "ge", "value": 0, "na": "remove"}], "All years")}
-    schema["tier3"] = {"year_as_text": minimal_named_place("T3", "all_years", [{"action": "polars_cast", "columns": ["year"], "dtype": "String"}], "Year as text")}
-    plot = minimal_plot("year_as_text", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}, {"name": "plotnine_scale_x_discrete", "params": {}}], label="Samples per year")
+    schema["tier3"] = {"year_as_text": minimal_named_place("T3", "all_years", [{"action": "polars_cast", "columns": ["year", "dose"], "dtype": "String"}], "Year as text")}
+    plot = minimal_plot("year_as_text", {"x": "year", "y": "dose"}, [{"name": "plotnine_geom_point", "params": {}}, {"name": "plotnine_scale_x_discrete", "params": {}}, {"name": "plotnine_scale_y_discrete", "params": {}}], label="Samples per year")
     plot["description"] = "Count of samples per year."
     recipe = minimal_recipe("years", label="Years", schemas={"years": schema}, plots={"years_plot": plot})
     recipe["info"]["description"] = "A table with an integer year, for a browser test."
@@ -197,3 +201,25 @@ def test_on_a_discrete_year_equal_picks_from_the_list_and_greater_than_uses_the_
         _wait_shiny(page)
         expect(page.locator("input#fb_value[type=number]")).to_be_visible(timeout=5_000)
         assert page.locator("#fb_value-selectized").count() == 0, op
+
+
+def test_in_compares_the_typed_value_not_its_text(page: Page, typed_app):
+    """`in` on a decimal column on a discrete axis keeps the row of the dose 1e-07 (ADR-104 point 7). Compared as text it keeps none:
+    the value reads 1e-07 and the column 1e-7. The headless cover of the condition is libs/utils/tests/test_filter_values.py; this checks what
+    the user sees: the rows left after Apply."""
+    _open_dialog(page, typed_app)
+    page.locator("#fb_col").select_option("dose")
+    _wait_shiny(page)
+    expect(page.locator("#fb_col_type")).to_contain_text("decimal numbers", timeout=10_000)
+    page.locator("#fb_op").select_option("in")
+    _wait_shiny(page)
+    page.locator("#fb_value-selectized").fill("e")
+    page.wait_for_timeout(1500)
+    options = page.locator(".selectize-dropdown-content [data-selectable]").all_inner_texts()
+    assert len(options) == 1, options
+    page.keyboard.press("Enter")
+    _wait_shiny(page)
+    page.locator("#filter_add_row").click()
+    page.locator("#filter_apply").click()
+    _wait_shiny(page)
+    _wait_rows(page, 1)
