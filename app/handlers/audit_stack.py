@@ -35,7 +35,7 @@ from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
-from app.modules.place_samples import samples_line
+from app.modules.place_samples import samples_line, samples_title
 from app.modules.reader_fault import reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
@@ -362,7 +362,7 @@ def define_server(input, output, session, *,
             except Exception as exc:
                 _reader_fault(exc, "audit_stack.samples", "the count of samples at the table shown is not given")
                 return ui.span()
-            return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status") if counts is not None else ui.span()
+            return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.

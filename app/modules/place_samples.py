@@ -8,7 +8,7 @@ has no entity id column of the recipe (for example an aggregated T2 that left it
 Consumed by: app/handlers/audit_stack.py (the line), app/handlers/home_theater.py (the two tables). If deleted: the right panel loses the line.
 
 # @deps
-# provides: function:sample_counts, function:samples_line, class:SampleCounts
+# provides: function:sample_counts, function:samples_line, function:samples_title, class:SampleCounts
 # consumes: app/modules/audit_log_use.py (entity_id_columns), polars
 # consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/tests/test_place_samples.py
 # doc: .claude/design/spaces/HOME.md section 13
@@ -53,3 +53,8 @@ def sample_counts(before: Any, after: Optional[Any], id_columns: Sequence[str]) 
 def samples_line(counts: SampleCounts) -> str:
     """The one line of the panel (PROVISIONAL words)."""
     return f"samples: {counts.before} before, {counts.after} after"
+
+
+def samples_title(counts: SampleCounts) -> str:
+    """The tooltip of the line: which column is counted (PROVISIONAL words)."""
+    return f"different values of {counts.column}, the first sample id column of this table"

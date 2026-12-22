@@ -17,8 +17,6 @@ What a person does on the demo `1_test_data_ST22_dummy`, and sees (D-0535: "the 
 
 Mutation index (each seen failing): MUTATION B1 `_audited_t3_lf` returns None (HOME never reads the audited table: the rows do not drop).
 """
-import re
-
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
@@ -113,7 +111,7 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     wait_preview_rows(page, rows_after, timeout=30_000)
     expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, audited", timeout=20_000)
     # D-1650: the right panel says the samples before and after at the table shown (different ids, not rows)
-    expect(page.locator("#audit_nodes_tier3 .spv-audit-samples")).to_have_text(re.compile(r"^samples: \d+ before, \d+ after$"), timeout=20_000)
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-samples")).to_have_text("samples: 42 before, 23 after", timeout=20_000)      # counted in test_place_samples.py from the raw files and the tables
     show_plot(page, "amr_heatmap")      # a table was shown: the table the plot reads is shown from the lineage (no plot tabs in Audit mode)
     wait_preview_rows(page, rows_after, timeout=30_000)
     # Compare: the Original and the Audited pane

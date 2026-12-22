@@ -734,7 +734,7 @@
 
 ## `app/modules/place_samples.py`
 - **Role:** `ref`
-- **provides:** `function:sample_counts`, `function:samples_line`, `class:SampleCounts`
+- **provides:** `function:sample_counts`, `function:samples_line`, `function:samples_title`, `class:SampleCounts`
 - **consumes:** `app/modules/audit_log_use.py (entity_id_columns)`, `polars`
 - **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/tests/test_place_samples.py`
 - **doc:** `.claude/design/spaces/HOME.md section 13`
