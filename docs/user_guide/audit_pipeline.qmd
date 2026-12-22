@@ -163,7 +163,7 @@ The reason isn't just for others — it's for you in six months when you're resp
 
 ## Primary keys — extra care needed
 
-A **primary key** is a column that links your tables together. In a typical SPARMVET project the primary key is `sample_id`; in long-format AMR data, gene identifiers can also serve as join keys. SPARMVET detects primary keys automatically from your data analysis recipe's join steps.
+A **primary key** is a column that links your tables together. In a typical SPARMVET project the primary key is `sample_id`; in long-format AMR data, gene identifiers can also serve as join keys. SPARMVET takes as the key the column that your recipe declares with `is_entity_id: true`, and a column that a join of the recipe equates with it. It never finds a key from equal column names alone. A recipe that declares no key gets no "remove from all the data" option. See [Good Practice for Writing Recipes](good_practice_recipes.qmd), "Declare the ID key".
 
 When you target a primary key with an audit decision, SPARMVET applies extra rules:
 

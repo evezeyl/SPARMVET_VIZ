@@ -98,7 +98,7 @@ During the complex relational refactoring of the ST22 pipeline, several critical
 
 ### 2. Cartesian Join Prevention
 **Hazard**: Joining two "Long" datasets (AMR + Virulence) creates row explosion.
-**Hack**: Use a semi or anti `polars_join` (`how: semi` / `how: anti`) or pre-aggregate in a tier-2 step. The checker also refuses a non-key column that both tables carry.
+**Hack**: Pre-aggregate in a tier-2 step, or, to keep only the rows that have a match, use a semi join (`how: semi`), which the app follows. Do not use an anti join (`how: anti`) to avoid the explosion: the app cannot yet follow it, so the lineage and "remove from all the data" stop at it (see [Good Practice for Writing Recipes](../user_guide/good_practice_recipes.qmd), "Joins the app cannot follow yet"). The checker also refuses a non-key column that both tables carry.
 
 ### 3. Categorical Placeholder Recoding
 **Hazard**: Mixed numeric/char columns (like ST) with `-` placeholders.
@@ -268,7 +268,7 @@ To ensure homogeneity, both `DataWrangler (data_wrangler.py)` and `DataAssembler
 
 The Assembler is responsible for:
 - Mapping and fetching multiple wrangled datasets from the Ingestor.
-- Performing explicit Polars-based joins (Inner, Left, Outer) using the `polars_join` action (a whitelist join, which keeps the rows that have a match, is `how: semi`; one that keeps the rows without a match is `how: anti`).
+- Performing explicit Polars-based joins (Inner, Left, Outer) using the `polars_join` action. The app follows the kinds `left`, `inner` and `semi` (a semi join keeps the rows that have a match and copies no column of the second table). The kinds `anti`, `right`, `full` and `cross` exist in the action, but the app cannot yet follow them, so they are not recommended; see [Good Practice for Writing Recipes](../user_guide/good_practice_recipes.qmd) for why.
 - Writing the order and the keys of every join in the step (`how`, `maintain_order`, `on`): nothing is a hidden default. The data analysis recipe checker refuses a non-key column that both tables of a join carry, because Polars would silently rename one of them.
 - Publishing the columns of the unified dataset with the last step of its tier 1 (a plain `polars_select` or `polars_drop`).
 
