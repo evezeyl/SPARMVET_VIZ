@@ -1,5 +1,13 @@
 # Handoff: active state (last update 2026-12-22)
 
+## 2026-12-22, merge 8266b9f77 (records pass; read first)
+
+- **Merged 8266b9f77 into dev:** the sample counts line at the place shown (app/modules/place_samples.py, app/handlers/audit_stack.py; the line on an incomplete removal is NOT built); the coalesce reading of a join (utils/step_effects.py; full joins stay unread); the template notice test fixed: it held the fixed version 1.8, the demo is 1.9 (the test reads info.version now).
+- **Final gate:** headless 23732 passed, 0 failed; browser 677 passed, 1 flaky (FLAKY-SMOKE-MODE-AFTER-SWITCH, act only if it recurs).
+- **Open question to Eve (C3):** what the line on an incomplete removal checks: (a) the same condition still matches rows at another place not chosen, (b) look-alike ids remain, (c) both, (d) nothing for now. Task INCOMPLETE-REMOVAL-LINE waits for it (channel M-coord-c3-incomplete-removal).
+- **Tasks closed in tasks.md:** JOIN-COALESCE-READING, FORMULA-OLD-TEXT-754, DOCS-DEV-TWO-EDITS, DROP-NAMES-ONLY. SAMPLE-COUNTS-RIGHT-PANEL is PARTLY DONE and stays open.
+- Not committed: the coordinator commits the records worktree (task/records-1222d).
+
 ## OPEN STATE 2026-12-22 (records pass after the merge of the combined batch; read first)
 
 - **dev is 5f40d5494.** Merged 2026-12-21/22 (dc503dbc0, 99e9d3018, af8346271, ffd671c6a, f9942cc60, 5f40d5494): records D-1683 to D-1698 (D-0317 retired, live citations updated); spec 7.6 labels corrected (301); a version-change test (304); the combined batch f9942cc60: HOME-AUDIT-ENTRY-MOVE finished (the switch above the data removed, D-1690), BLUEPRINT-PLACE-RENAME-DELETE-WARN (D-1688), HOME-DATA-CHECK-FILE-PROBLEM-KIND (D-1687), Restore of any session on its own copy (D-1696, 305), the session label (D-1697, 306), the jump line (D-1698, 307), the recipe guide as an accordion panel (D-1693 part 1, 302), VIRULENCE-HEATMAP (D-1691, 299; the demo recipe is now version 1.9). Gates: headless 23675 passed, 0 failed; recipe-edit gate 193; browser 114 files, 678 passed, 0 failed.
