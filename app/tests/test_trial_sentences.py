@@ -46,6 +46,34 @@ def test_a_value_computed_after_the_place_shows_no_sentence():
     assert not has(lines_with([ZSCORE], place="T2:t2a"), OVER_ROWS_SENTENCE)
 
 
+def wc(expr):
+    return {"action": "polars_with_columns", "named_exprs": {"v": expr}}
+
+
+def test_widened_formula_cases_are_told():
+    for expr in ("pl.col('x').rolling_mean(3)", "pl.col('x').ewm_mean(com=2)", "pl.col('x').skew()", "pl.col('x').mode()", "pl.col('x').diff()",
+                 "pl.col('x').is_duplicated()", "pl.col('x').quantile(0.5)", "pl.col('x').first()", "pl.col('x').last().over('g')", "pl.col('x').rolling_sum(2)",
+                 "pl.col('x').fill_null(strategy='mean')", "pl.col('x').fill_null(strategy=\"forward\")", "pl.col('x').fill_null(pl.col('x').median())"):
+        assert computes_over_rows(wc(expr)), expr
+
+
+def test_the_fill_null_action_with_a_strategy_is_told_but_a_literal_is_not():
+    assert computes_over_rows({"action": "polars_fill_null", "strategy": "mean"})
+    assert not computes_over_rows({"action": "polars_fill_null", "value": 0})
+    assert not computes_over_rows(wc("pl.col('x').fill_null(0)"))
+
+
+def test_per_row_list_math_is_not_told():
+    for expr in ("pl.col('l').list.sum()", "pl.col('l').list.mean()", "pl.col('l').list.max()", "pl.col('l').arr.sum()"):
+        assert not computes_over_rows(wc(expr)), expr
+    assert not has(lines_with([wc("pl.col('l').list.sum()")]), OVER_ROWS_SENTENCE)
+
+
+def test_top_k_and_bottom_k_are_told_as_keeping_some_rows():
+    for a in ("polars_top_k", "polars_bottom_k"):
+        assert has(lines_with([{"action": a, "k": 3, "by": "identity"}]), AFTER_KEEP_SENTENCE), a
+
+
 def test_the_actions_that_compute_over_rows_are_read_by_name():
     for a in ("polars_rank", "polars_cum_sum", "polars_cum_count"):
         assert computes_over_rows({"action": a})

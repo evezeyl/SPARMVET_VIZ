@@ -83,8 +83,10 @@ def test_the_panel_says_the_notes_then_what_was_measured_then_that_the_tables_we
     assert shown[0] == "a note of the gate" and shown[-1] == DROP_COMPARED
     assert "At name of T1:J more than the column changed (columns that are also gone: x_right; other values in: x). Check it before you add the step." in shown
     from app.modules.audit_try import NO_ROW_REMOVED
-    only_row_line = panel_model(result, [], lambda n: n, "filter", notes=("a note of the gate",)).warnings
-    assert all(NO_ROW_REMOVED in w for w in only_row_line), "a condition has no line of a drop (only the line of D-0845 for a place that removes no row)"
+    expected = tuple(f"{e.place}: {NO_ROW_REMOVED}" for e in result.effects if e.rows_removed == 0)
+    assert expected, "the fixture must hold a place that removes no row, or this check proves nothing"
+    # a condition has no line of a drop: only the line of D-0845, exactly one for each place that removes no row
+    assert panel_model(result, [], lambda n: n, "filter", notes=("a note of the gate",)).warnings == expected
 
 
 # ---------------------------------------------------------------------------------------------------------------- a later step with a formula (D-0356, D-0444, D-0927)

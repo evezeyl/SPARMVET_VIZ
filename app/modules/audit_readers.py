@@ -28,9 +28,13 @@ AGGREGATING_ACTIONS = frozenset({action_names.GROUP_BY, action_names.GROUP_BY_DY
 # D-0820 (PROVISIONAL list; widen here): steps that write a value computed over the rows of the table. An action that does it by its name, and the expressions of `polars_with_columns` and
 # `polars_select` that do it by a call (a z-score, a mean, a rank). The aggregations (`AGGREGATING_ACTIONS`) are told by the line of D-1520 and are not repeated here.
 OVER_ROWS_ACTIONS = frozenset({action_names.CUM_SUM, action_names.CUM_COUNT, action_names.RANK})
-_OVER_ROWS_CALL = re.compile(r"\.(mean|median|std|var|sum|min|max|quantile|rank|count|len|n_unique|cum_\w+|over)\(")
+# A call that reads other rows of the column. `.list.sum()` and `.arr.*` work inside one row and are not matched (lookbehind). Text heuristic, PROVISIONAL: `.claude/design/current_limits.md`.
+_OVER_ROWS_CALL = re.compile(r"(?<!\.list)(?<!\.arr)\.(mean|median|std|var|sum|min|max|quantile|rank|count|len|n_unique|skew|kurtosis|mode|diff|first|last|arg_max|arg_min"
+                             r"|is_duplicated|is_unique|is_first_distinct|is_last_distinct|cum_\w+|rolling_\w+|ewm_\w+|over)\(")
+_FILL_STRATEGY = re.compile(r"fill_null\([^)]*strategy\s*=\s*['\"](mean|median|forward|backward|min|max)['\"]")
+_FILL_STRATEGIES = frozenset({"mean", "median", "forward", "backward", "min", "max"})
 # D-0821 (PROVISIONAL list): steps that keep some rows by position, by chance or by first match; a removal after them does not bring other rows in.
-KEEPS_SOME_ROWS_ACTIONS = (action_names.POSITION_ACTIONS - {action_names.WITH_ROW_INDEX}) | {action_names.SAMPLE, action_names.UNIQUE}
+KEEPS_SOME_ROWS_ACTIONS = (action_names.POSITION_ACTIONS - {action_names.WITH_ROW_INDEX}) | {action_names.SAMPLE, action_names.UNIQUE, action_names.TOP_K, action_names.BOTTOM_K}
 
 OVER_ROWS_SENTENCE = ("A value computed from all the rows before this place (a mean, a z-score, a rank) still includes the rows you remove here. "
                       "The value is not computed again.")                                   # D-0820, PROVISIONAL
@@ -69,13 +73,15 @@ def computes_over_rows(step: dict) -> bool:
     action = step.get("action")
     if action in OVER_ROWS_ACTIONS:
         return True
+    if action == action_names.FILL_NULL and step.get("strategy") in _FILL_STRATEGIES:
+        return True
     if action == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
         texts = list(step["named_exprs"].values())
     elif action == action_names.SELECT and isinstance(step.get("exprs"), (list, tuple)):
         texts = list(step["exprs"])
     else:
         return False
-    return any(isinstance(t, str) and _OVER_ROWS_CALL.search(t) for t in texts)
+    return any(isinstance(t, str) and (_OVER_ROWS_CALL.search(t) or _FILL_STRATEGY.search(t)) for t in texts)
 
 
 def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[[str], str], kind_is_filter: bool = True) -> Tuple[str, ...]:
