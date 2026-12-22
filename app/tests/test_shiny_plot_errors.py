@@ -18,8 +18,6 @@ features, once the user has audited the filter `value >= 100` on that plot (no r
   a report that says the plot was not drawn, with no link to a picture that is not there;
 - the Compare pane still draws the original (Result) plot, and the Alerts panel holds one entry.
 
-One expected failure is kept as a strict `xfail`: the message picture of a plot that fails in plotnine's build step (see the test).
-
 The first version of this report read a reactive value outside a reactive context in `session.on_flushed`: the alert was lost,
 the other plots stayed blank and the Export panel opened empty.
 
@@ -197,10 +195,6 @@ def test_a_plot_that_cannot_be_drawn_after_the_opening_does_not_blank_the_other_
     assert "No current reactive context" not in _server_log()
 
 
-@pytest.mark.xfail(strict=True, reason="DEFECT found while adapting this file to the opening (reported, not fixed here): a plot that fails in plotnine's BUILD "
-                   "step (an empty table under a log scale) is drawn as the message picture by CheckedPlot.draw, but Shiny then rebuilds the original plot to "
-                   "get the coordinate map (`get_coordmap_plotnine`, `p._build()`), which raises the original error again: the box shows Shiny's own error "
-                   "with the raw text instead of the picture. A failure that appears in the draw step only (the old fixture, `alpha: lots`) is shown right.")
 def test_the_message_is_in_the_failing_plots_place(page: Page, staged_app):
     _open_home(page, staged_app)
     _break_the_bad_plot(page)
