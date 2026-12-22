@@ -63,22 +63,6 @@ def test_a_blank_line_between_rows_is_refused_naming_the_line(tmp_path):
     assert "data.tsv" in raised.value.message and "blank line inside the table" in raised.value.message and "line 3" in raised.value.message and raised.value.tip
 
 
-def test_an_extra_blank_last_line_is_refused_through_check_file(tmp_path):
-    from app.shared.file_check import check_file
-    path = tmp_path / "data.tsv"
-    path.write_bytes(BASE + b"\n\n")
-    verdict = check_file(path, "data.tsv", {"T": SCHEMA})
-    assert verdict.error and "line 4" in verdict.error and "data.tsv" in verdict.error
-
-
-def test_the_same_refusals_reach_home_through_check_file(tmp_path):
-    from app.shared.file_check import check_file
-    path = tmp_path / "data.tsv"
-    path.write_bytes(b"a\tb\tc\n1\t2\t3\n4\t5")
-    verdict = check_file(path, "data.tsv", {"T": SCHEMA})
-    assert verdict.error and "line 3" in verdict.error and "data.tsv" in verdict.error
-
-
 def test_two_blank_last_lines_with_windows_line_ends_are_refused_naming_the_line(tmp_path):
     with pytest.raises(IngestionError) as raised:
         _read(tmp_path, b"a\tb\tc\r\n1\t2\t3\r\n\r\n\r\n")

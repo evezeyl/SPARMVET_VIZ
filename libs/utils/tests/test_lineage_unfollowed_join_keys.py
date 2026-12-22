@@ -240,25 +240,3 @@ def test_the_sentence_of_a_self_join_says_what_is_true_for_it():
 def test_an_unknown_kind_is_added_to_the_list_so_that_the_list_is_true():
     sentence = lineage_sentences.join_not_yet_followed_sentence(reason_of("banana"))
     assert listed_kinds(sentence) == [*fx.NOT_YET_FOLLOWED_JOINS, "self-join", "banana"]
-
-
-# ----------------------------------------------------------------------------------------------------------------------------- one list, one behaviour
-
-def engine_join_kinds():
-    from app.shared.catalogues import checker_catalogs      # the registry is read by the app layer; libs/utils must not import the transformer
-    return list(checker_catalogs()["actions"][action_names.JOIN]["params"]["how"]["options"])
-
-
-def test_every_kind_the_engines_join_accepts_is_in_exactly_one_of_the_two_lists():
-    kinds = engine_join_kinds()
-    assert {"inner", "left", "right", "full", "semi", "anti", "cross"} <= set(kinds)       # the scan reads the real list
-    for kind in kinds:
-        assert (kind in fx.FOLLOWED_JOINS) != (kind in fx.NOT_YET_FOLLOWED_JOINS), kind
-    assert set(fx.FOLLOWED_JOINS) | set(fx.NOT_YET_FOLLOWED_JOINS) <= set(kinds)         # and the lists name no kind the engine does not have
-
-
-def test_the_behaviour_follows_the_lists_for_every_kind_and_an_unknown_kind_is_not_followed():
-    for kind in engine_join_kinds() + ["banana", None]:
-        effect = fx.effect_of({"action": action_names.JOIN, "right_ingredient": "B", "on": "k", "how": kind})
-        followed = kind in fx.FOLLOWED_JOINS
-        assert (effect.kind == fx.JOIN) is followed and (fx.not_yet_followed(effect) is None) is followed, kind

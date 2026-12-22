@@ -208,7 +208,7 @@ if __name__ == "__main__":
         "--base", help="The folder the paths of the example-data file are relative to (default: the folder of the recipe).")
     parser.add_argument(
         "--tmp", default=None,
-        help="Output directory for parquet/TSV files (default: <project_root>/tmp/).")
+        help="Output directory for parquet/TSV files (default: <project_root>/tmpAI/<date>/<recipe id>/).")
     parser.add_argument(
         "--output", default=None,
         help="Output path (file or directory). If a file path is given, the parent "

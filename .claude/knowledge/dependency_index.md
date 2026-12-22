@@ -417,7 +417,7 @@
 
 ## `app/modules/audit_readers.py`
 - **Role:** `ref`
-- **provides:** `function:readers_notice`, `const:AGGREGATING_ACTIONS`
+- **provides:** `function:readers_notice`, `function:computes_over_rows`, `const:AGGREGATING_ACTIONS`, `const:OVER_ROWS_ACTIONS`, `const:KEEPS_SOME_ROWS_ACTIONS`, `const:OVER_ROWS_SENTENCE`, `const:AFTER_KEEP_SENTENCE`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`, `libs/utils/src/utils/action_names.py (UNIQUE`, `GROUP_BY`, `FILTER)`
 - **consumed_by:** `app/modules/audit_try.py (panel_model: the lines "who reads this place" of the trial panel)`
 - **doc:** `.claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 8.2`, `9.3)`, `D-1456`, `D-1469`, `D-1475`, `D-1520`, `D-1521`
@@ -466,7 +466,7 @@
 
 ## `app/modules/audit_try.py`
 - **Role:** `ref`
-- **provides:** `class:TrialRecord`, `function:condition_lines`, `function:stage_sentence`, `function:tried_drop_nodes`, `function:drop_fit_problem`, `function:drop_condition_lines`, `function:drops_from_selection`, `constant:KIND_FILTER`, `constant:KIND_DROP`, `function:trial_places`, `function:fit_problem`, `function:tried_nodes`, `function:world_of`, `function:end_cause`, `function:panel_model`, `function:repeat_warnings`, `function:rows_signature`, `function:compare_left_label`, `function:compare_right_label`, `function:band_trial_line`, `function:trial_has_state`, `class:TrialWorld`, `class:PanelModel`, `constant:TRY_LABEL`, `constant:DISCARD_LABEL`, `constant:PLACE_WARNING`
+- **provides:** `class:TrialRecord`, `function:condition_lines`, `function:stage_sentence`, `function:tried_drop_nodes`, `function:drop_fit_problem`, `function:drop_condition_lines`, `function:drops_from_selection`, `constant:KIND_FILTER`, `constant:KIND_DROP`, `function:trial_places`, `function:fit_problem`, `function:tried_nodes`, `function:world_of`, `function:end_cause`, `function:panel_model`, `function:repeat_warnings`, `function:no_row_removed_warnings`, `constant:NO_ROW_REMOVED`, `function:rows_signature`, `function:compare_left_label`, `function:compare_right_label`, `function:band_trial_line`, `function:trial_has_state`, `class:TrialWorld`, `class:PanelModel`, `constant:TRY_LABEL`, `constant:DISCARD_LABEL`, `constant:PLACE_WARNING`
 - **consumes:** `app/modules/audit_shown.py (selection_problem`, `request_to_show)`, `app/modules/audit_place_view.py (condition_fits`, `STATE_WORDS`, `TRIAL)`, `app/modules/audit_trial.py (TrialResult: duck-typed`, `not imported)`, `app/modules/session_manager.py (make_audit_step)`, `app/modules/t3_audit_engine.py (audit_params_from_row`, `describe_filter)`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/lineage_data.py`
 - **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/step_bar_handlers.py`, `app/modules/step_bar.py`, `app/tests/test_audit_try.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0650`, `D-0656`, `D-0662`, `D-0669`, `D-0671)`

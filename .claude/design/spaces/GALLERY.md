@@ -195,7 +195,7 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 | 5 | A mapped column is in the data file and its declared type fits, checked at start and not only by the script | no decision (finding F6); not built |
 | 6 | The hover mark of each filter term exists and works by click (D-0404) | not built with the mark |
 | 7 | A stale picture is reported when a recipe or a data file is edited (exists for the key: `test_gallery_picture_key.py`) | built; an edit of the plotnine version is the redraw's job |
-| 8 | `libs/viz_gallery/tests/debug_gallery_ui_logic.py` asserts nothing (1 test; no `assert` in the file) | weak |
+| 8 | `app/tests/debug_gallery_ui_logic.py` asserts nothing (1 test; no `assert` in the file) | weak |
 
 ## 11. Settled by Eve
 
@@ -302,7 +302,7 @@ Where the earlier open points stand (each is settled by a later decision, or is 
 | 21 | `docs/UML/risks_and_technical_debt.md:48` | the modal is gone (D-0046) | the row on `submission_modal_ui` stays (named by the check of 2026-11-18) |
 | 22 | The strip of `example_meta.md` | "built from `taxonomy`" (DEC48) | stored in each file, written at submission and checked by test (section 2.2): CONFIRM that "generated" means written by the tool, not by hand |
 | 23 | `current_limits.md:114` (HOME's) | a typed value in the add-row form is kept after a visit (D-0993) | the line says it is not kept: reported to HOME's page, not Gallery's |
-| 24 | `libs/viz_gallery/tests/debug_gallery_ui_logic.py` | a test that can fail | asserts nothing (1 test). (An assertion in `test_gallery_texts_and_links.py` that could not fail was fixed by `1868565f`, 2026-11-18: not a finding) |
+| 24 | `app/tests/debug_gallery_ui_logic.py` | a test that can fail | asserts nothing (1 test). (An assertion in `test_gallery_texts_and_links.py` that could not fail was fixed by `1868565f`, 2026-11-18: not a finding) |
 
 ## 15. Proposed ledger marks (not made here)
 
