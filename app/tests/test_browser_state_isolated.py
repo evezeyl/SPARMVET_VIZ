@@ -171,7 +171,7 @@ def test_two_runs_at_the_same_time_get_two_run_folders_and_a_folder_goes_with_it
 
 
 def test_the_run_folder_removes_itself_when_its_parent_stays(tmp_path):
-    """Under xdist the parent (`gw0` ...) is not removed with the process, so the removal of the run folder itself must work: a process with a worker name of its own."""
+    """A process with a worker name of its own (xdist `gw0` ...): its run folder and its state folder both go with it."""
     import subprocess
     import sys
 
@@ -187,8 +187,8 @@ def test_the_run_folder_removes_itself_when_its_parent_stays(tmp_path):
         out = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
         folder = Path(out.stdout.strip().splitlines()[-1])
         assert folder.parent == parent, (folder, out.stderr[-500:])
-        assert parent.is_dir(), "the parent stays (only the run folder is the process's own)"
         assert not folder.exists(), "the run folder went with its process"
+        assert not parent.exists(), "the worker's state folder went with its process too"
     finally:
         shutil.rmtree(parent, ignore_errors=True)
 
@@ -232,3 +232,32 @@ def test_the_blueprint_folder_variable_is_set_for_a_module_and_put_back(tmp_path
     env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
     result = subprocess.run([sys.executable, "-m", "pytest", str(tmp_path), "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path)], cwd=REPO, env=env, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0 and "4 passed" in result.stdout, result.stdout[-1500:] + result.stderr[-500:]
+
+
+def test_a_state_folder_is_removed_only_inside_the_browser_state_folder(tmp_path):
+    from app.tests import conftest
+
+    base = tmp_path / "browser_state"
+    (base / "gw0" / "user").mkdir(parents=True)
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    (base / "gw1").symlink_to(outside, target_is_directory=True)
+    (base / "gw2" / "deep").mkdir(parents=True)
+    assert conftest._remove_own_state_folder(base / "gw0", base=base) is True and not (base / "gw0").exists()
+    assert conftest._remove_own_state_folder(base / "gw1", base=base) is False and outside.is_dir()   # a link is never followed
+    assert conftest._remove_own_state_folder(base / "gw2" / "deep", base=base) is False               # not directly inside the base
+    assert conftest._remove_own_state_folder(base / "gone", base=base) is False
+
+
+def test_the_folders_of_real_xdist_workers_are_gone_after_the_run():
+    """A real run with `-n 2` leaves no `gw*` folder behind (they stayed after every headless run before)."""
+    import subprocess
+    import sys
+
+    target = f"{Path(__file__)}::test_the_state_folder_is_named_after_the_worker"
+    before = {p.name for p in (REPO / "tmpAI" / "browser_state").glob("gw[0-9]*")}
+    result = subprocess.run([sys.executable, "-m", "pytest", target, "-n", "2", "-q", "-p", "no:cacheprovider"],
+                            cwd=REPO, env=dict(os.environ), capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-1000:]
+    after = {p.name for p in (REPO / "tmpAI" / "browser_state").glob("gw[0-9]*")}
+    assert after <= before, after - before
