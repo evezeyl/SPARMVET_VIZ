@@ -46,11 +46,11 @@ This FAQ captures the strategic "Whys" and "How-To" patterns discovered during t
 **Strategy**: In SPARMVET, data flows linearly. To "split" a dataset and rejoin it later (e.g., to handle both Genotypes and Plasmids from the same source), you define the source **twice** in your data analysis recipe under different IDs.
 
 1. Define **Mirror A** (Focus on Genotypes) and **Mirror B** (Focus on Plasmids).
-2. Use a `join` in the `joins` to bring them back together.
+2. Use a `polars_join` in the `joins` to bring them back together.
 - **Why**: This avoids "Row Explosion" (Cartesian products) and keeps your processing memory-safe and lazy.
 
 ### When should I use "Pruning Before Expansion"?
-**Strategy**: Always drop unnecessary columns *before* performing an `explode` or `unpivot`. 
+**Strategy**: Always drop unnecessary columns *before* performing a `polars_explode` or `unpivot`. 
 
 - **The Math**: If you have 50 extra columns and you explode a row into 10 parts, you just created 500 cells of redundant data.
 - **The Fix**: Use `polars_drop` (or a `polars_select` of the columns you need) as the first step in your `tier1` wrangling to keep the data stream lightweight before the explosion.
