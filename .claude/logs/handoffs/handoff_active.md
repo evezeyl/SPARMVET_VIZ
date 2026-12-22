@@ -1,5 +1,9 @@
 # Handoff: active state (last update 2026-12-22)
 
+## 2026-12-22 (evening), merge 8ea573ee2 (records pass; read first)
+
+- **Merged 8ea573ee2 into dev (the four tasks: BROWSER-TESTS-SHARED-FOLDERS, PLOT-BUILD-ERROR-RAW-TEXT, EQUALITY-DIRTY-DATA-GENERATOR, P07-SMALL-POINTS; TRIAL-END-NOTICE-WAIT was in 286a373f3):** headless 23771 passed, 0 failed; browser 679 passed, 1 flake. The docs and comments branch merge-1222j is in its gate. New open tasks: XDIST-STATE-FOLDERS-NOT-SWEPT, FLAKY-RECIPE-GUIDE-ACCORDION.
+
 ## 2026-12-22 (afternoon), merges after 8266b9f77 (records pass; read first)
 
 - **Merged today after 8266b9f77 into dev:** 3fe594f71, 58ad0e9aa, e057118fb (small tests and docs), 2693f1004 (trial sentences, library tests without app imports, identical-file tests).
