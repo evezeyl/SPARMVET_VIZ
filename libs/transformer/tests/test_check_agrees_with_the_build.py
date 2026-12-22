@@ -20,16 +20,17 @@ import pytest
 import yaml
 
 import transformer.actions  # noqa: F401  (loads the registry)
-from app.shared.catalogues import checker_catalogs
 from pair_data import pair_tables
-from transformer.actions.base import ACTION_SCHEMAS
+from transformer.actions.base import ACTION_ENGINES, ACTION_SCHEMAS
 from transformer.data_assembler import DataAssembler
 from transformer.data_wrangler import DataWrangler
 from utils.recipe_check import check_recipe
+from utils.step_migration import removed_action_catalog
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = Path(__file__).resolve().parent / "data"
-CATALOGS = checker_catalogs()
+# the catalogue of the actions, built from the transformer's own registry (the app's `checker_catalogs` is the same registry plus the plot components)
+CATALOGS = {"actions": dict(ACTION_SCHEMAS), "action_engines": dict(ACTION_ENGINES), "old_action_names": removed_action_catalog()}
 BASE = yaml.safe_load((ROOT / "app/tests/fixtures/simple_recipe.yaml").read_text())
 JOINS = ("polars_join", "polars_join_asof", "modif_join_where")
 STEP_CODES = {"ST03", "ST04", "ST07", "ST09", "ST10", "ST11"}   # the codes of one step against its schema

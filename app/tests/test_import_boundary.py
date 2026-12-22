@@ -54,20 +54,6 @@ LIBRARY_EXCEPTIONS = {"test_lab": ("id_reconciliation", "ingestion")}
 ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = ()
 
 
-# library test files that still import `app` (found 2026-12-22 by rule 7, NOT decided, each is a task to move or rebuild with libs only); a stale entry fails
-ALLOWED_LIBRARY_TEST_APP_IMPORTS: Tuple[str, ...] = (
-    "libs/ingestion/tests/test_cut_and_ragged_files.py",
-    "libs/transformer/tests/test_check_agrees_with_the_build.py",
-    "libs/utils/tests/test_data_folders.py",
-    "libs/utils/tests/test_formula_column_exponent.py",
-    "libs/utils/tests/test_key_drop.py",
-    "libs/utils/tests/test_yaml_readers.py",
-    "libs/utils/tests/test_yaml_shortcuts.py",
-    "libs/viz_factory/tests/test_missing_values_order.py",
-    "libs/viz_gallery/tests/debug_gallery_ui_logic.py",
-)
-
-
 # TEST_LAB (rules T1 to T4)
 TESTLAB_DIRS = ("app/testlab", "libs/test_lab/src")
 TESTLAB_MODULES = ("test_lab", "app.testlab", "app.modules.test_lab_studio", "app.handlers.test_lab_handlers")
@@ -293,14 +279,13 @@ def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]
     return problems
 
 
-def library_test_problems(root: Path, allowed: Sequence[str] = ALLOWED_LIBRARY_TEST_APP_IMPORTS) -> List[str]:
+def library_test_problems(root: Path) -> List[str]:
     """Rule 7: no file under `libs/<lib>/tests` imports `app` (any depth, also under TYPE_CHECKING). A library and its tests must run without the app
     (`rules_runtime_environment.md` section 4); a test that needs the app belongs in `app/tests`."""
     problems: List[str] = []
     libs_dir = root / "libs"
     if not libs_dir.is_dir():
         return problems
-    hit: Set[str] = set()
     for lib in sorted(p.name for p in libs_dir.iterdir() if p.is_dir()):
         tests = libs_dir / lib / "tests"
         for folder, dirs, files in os.walk(tests):
@@ -311,14 +296,8 @@ def library_test_problems(root: Path, allowed: Sequence[str] = ALLOWED_LIBRARY_T
                 path = Path(folder) / name
                 used = _read(root, path, problems)
                 for module, line in one_per_line(used, ("app",)):
-                    if _rel(root, path) in allowed:
-                        hit.add(_rel(root, path))
-                        continue
                     problems.append(f"{_rel(root, path)}:{line}: the test of the library {lib} imports {module} (rule 7). "
                                     "A library test uses only libs; if it needs the app, move it to app/tests.")
-    for entry in allowed:
-        if entry not in hit:
-            problems.append(f"{entry}: listed in ALLOWED_LIBRARY_TEST_APP_IMPORTS but imports no app module any more (rule 7); remove the entry.")
     return problems
 
 
@@ -475,17 +454,10 @@ def test_rule7_a_library_test_importing_app_fails(tmp_path):
              "libs/utils/tests/sub/test_b.py": "import app\n",
              "libs/utils/tests/test_ok.py": "from utils import x\nimport application_like\n",
              "app/tests/test_c.py": "from app.shared import gate\n"}
-    problems = library_test_problems(_tree(tmp_path, files), allowed=())
+    problems = library_test_problems(_tree(tmp_path, files))
     assert any("tests/test_a.py:2" in p for p in problems)
     assert any("sub/test_b.py:1" in p for p in problems)
     assert not any("test_ok.py" in p or "test_c.py" in p for p in problems)
-
-
-def test_rule7_allow_list_lets_a_listed_file_pass_and_fails_a_stale_entry(tmp_path):
-    root = _tree(tmp_path, {"libs/utils/tests/test_a.py": "import app\n", "libs/utils/tests/test_b.py": "import utils\n"})
-    assert library_test_problems(root, allowed=("libs/utils/tests/test_a.py",)) == []
-    stale = library_test_problems(root, allowed=("libs/utils/tests/test_a.py", "libs/utils/tests/test_b.py"))
-    assert len(stale) == 1 and "test_b.py" in stale[0] and "remove the entry" in stale[0]
 
 
 def test_unreadable_file_is_reported_not_skipped(tmp_path):

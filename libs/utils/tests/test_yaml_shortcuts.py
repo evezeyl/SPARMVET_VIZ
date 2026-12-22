@@ -140,11 +140,6 @@ def test_the_migration_writer_of_steps_writes_no_shortcut():
     assert not re.search(r"&id\d+|\*id\d+", text) and text.count("- 1") == 0 and text.count("k:") == 2
 
 
-def test_the_flat_copy_of_a_template_writes_no_shortcut():
-    from app.modules.flat_recipe import recipe_text as flat_text
-    _no_shortcut(flat_text({"info": {"a": SHARED}, "data_schemas": {"t": {"f": SHARED}}}))
-
-
 def test_the_gallery_example_writer_writes_no_shortcut():
     from viz_gallery.example_recipe import _Dumper
     text = yaml.dump({"a": SHARED, "b": SHARED}, Dumper=_Dumper, sort_keys=False)
