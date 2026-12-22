@@ -81,6 +81,8 @@ from app.modules.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
+from app.modules import place_samples
+from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import audited_shape, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
@@ -589,6 +591,7 @@ def define_server(input, output, session, *,
         open_recipe["graph"] = _open_graph
         open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
         open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
+        open_recipe["samples"] = lambda node: _samples_at(node)
 
     def _place_words_of(place: str) -> str:
         """A place as the screen names it (`place_path.place_text_with_table`: "T3: <ui_label>"); "" when there is no place or the recipe cannot be read now."""
@@ -748,6 +751,12 @@ def define_server(input, output, session, *,
             return None
         nodes = _committed_place_nodes()
         return _the_place_audit().place_lazy(_open_recipe_id(), node, nodes, _recipe_plans() if nodes else None, _tell_inputs_changed)
+
+    def _samples_at(node: str):
+        """The samples before and after the committed audit steps at the table place `node` (`place_samples.sample_counts`; D-1650), or None when the place has no entity id column. Raises what
+        the readers raise: the right panel (`audit_stack`) tells the fault and shows no line."""
+        raw = active_cfg().raw_config
+        return place_samples.sample_counts(_original_place_lf(node), _audited_place_lf(node), entity_id_columns(raw))
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.

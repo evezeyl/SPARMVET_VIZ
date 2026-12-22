@@ -110,6 +110,8 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     show_place(page, "T1:ResFinder")      # slice 3a: in Audit mode the table shown is the place chosen in Path of the data and shown
     wait_preview_rows(page, rows_after, timeout=30_000)
     expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, audited", timeout=20_000)
+    # D-1650: the right panel says the samples before and after at the table shown (different ids, not rows)
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-samples")).to_have_text("samples: 42 before, 23 after", timeout=20_000)      # counted in test_place_samples.py from the raw files and the tables
     show_plot(page, "amr_heatmap")      # a table was shown: the table the plot reads is shown from the lineage (no plot tabs in Audit mode)
     wait_preview_rows(page, rows_after, timeout=30_000)
     # Compare: the Original and the Audited pane
