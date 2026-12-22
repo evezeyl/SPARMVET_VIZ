@@ -8,6 +8,7 @@ Run by `app/tests/test_blueprint_map_browser.py`.
 # consumed_by: app/tests/test_blueprint_map_browser.py
 # @end_deps
 """
+import os
 from pathlib import Path
 
 from shiny import App, reactive, render, ui
@@ -18,7 +19,7 @@ from app.modules.name_budget import name_problem
 from app.shared.notices import alert_row, sync_source_lines
 
 REPO = Path(__file__).resolve().parents[2]
-FOLDER = REPO / "tmpAI" / "browser_state" / "blueprint_map_app"
+FOLDER = Path(os.environ["SPARMVET_TEST_BLUEPRINT_FOLDER"])      # the test that starts this app names its own folder
 ALERT_LINES = []      # the Alerts log of the real app (D-1383): here a plain list the page shows, the real panel is HOME's; the lines follow the check as in server.py (D-1395)
 
 

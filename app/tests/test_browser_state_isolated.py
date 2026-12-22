@@ -5,6 +5,7 @@ sessions another file had just seeded (found in parallel runs). `conftest.py` po
 deployment with its own `user_data` and `cache`.
 """
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,99 @@ def test_a_dead_processs_folder_is_cleaned_and_a_living_ones_is_not(tmp_path):
     finally:
         living.kill()
         living.wait()
+
+
+def test_a_run_folder_is_inside_the_state_folder_of_the_process_and_named_by_pid():
+    from app.tests import conftest
+
+    folder = conftest.own_run_folder("some_scratch")
+    assert folder.parent == conftest.BROWSER_STATE / conftest._state_folder_name(), folder
+    assert folder.name == f"some_scratch-p{os.getpid()}", folder
+    assert conftest.own_run_folder("some_scratch") == folder
+    assert conftest.own_run_folder("other") != folder
+
+
+def test_two_runs_at_the_same_time_get_two_run_folders_and_a_folder_goes_with_its_process(tmp_path):
+    """Two processes ask for the folder of the same name at once: the paths differ, each is under a state folder of its own and
+    is removed when its process ends (an old fixed `tmpAI/<name>` was shared, and its leftover changed the next run)."""
+    import subprocess
+    import sys
+
+    code = ("from app.tests import conftest; f = conftest.own_run_folder('shared_name'); f.mkdir(parents=True); (f / 'x.txt').write_text('x'); print(f, flush=True); "
+            "import sys; sys.stdin.readline()")
+    env = {k: v for k, v in os.environ.items() if k not in ("SPARMVET_DEPLOYMENT", GENERATED_MARK, "PYTEST_XDIST_WORKER")}
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
+    procs = [subprocess.Popen([sys.executable, "-c", code], cwd=REPO, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    try:
+        folders = [Path(p.stdout.readline().strip()) for p in procs]
+        assert folders[0] != folders[1], folders
+        assert all((f / "x.txt").is_file() for f in folders), "both exist at the same time, neither removed the other's"
+        assert all(f"p{p.pid}" in f.name for p, f in zip(procs, folders)), (folders, [p.pid for p in procs])
+    finally:
+        for p in procs:
+            p.communicate(input="\n", timeout=120)
+    assert not any(f.parent.exists() for f in folders), "the folder of a process that ended is gone"
+
+
+def test_the_run_folder_removes_itself_when_its_parent_stays(tmp_path):
+    """Under xdist the parent (`gw0` ...) is not removed with the process, so the removal of the run folder itself must work: a process with a worker name of its own."""
+    import subprocess
+    import sys
+
+    from app.tests import conftest
+
+    worker = f"gwtest{os.getpid()}"
+    parent = conftest.BROWSER_STATE / worker
+    code = "from app.tests import conftest; f = conftest.own_run_folder('own_removal'); f.mkdir(parents=True); (f / 'x.txt').write_text('x'); print(f, flush=True)"
+    env = {k: v for k, v in os.environ.items() if k not in ("SPARMVET_DEPLOYMENT", GENERATED_MARK)}
+    env["PYTEST_XDIST_WORKER"] = worker
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
+    try:
+        out = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+        folder = Path(out.stdout.strip().splitlines()[-1])
+        assert folder.parent == parent, (folder, out.stderr[-500:])
+        assert parent.is_dir(), "the parent stays (only the run folder is the process's own)"
+        assert not folder.exists(), "the run folder went with its process"
+    finally:
+        shutil.rmtree(parent, ignore_errors=True)
+
+
+def test_a_killed_workers_run_folder_is_swept_and_a_living_ones_is_not(tmp_path):
+    import subprocess
+    import sys
+
+    from app.tests import conftest
+
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    living = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        (tmp_path / "gw0" / f"x-p{gone.pid}").mkdir(parents=True)
+        (tmp_path / "gw0" / f"x-p{living.pid}").mkdir()
+        (tmp_path / "gw0" / f"x-p{os.getpid()}").mkdir()
+        (tmp_path / "gw0" / "plain").mkdir()                                      # no pid in the name: never touched
+        (tmp_path / "gw1" / f"y-p{gone.pid}").mkdir(parents=True)
+        (tmp_path / f"main-{gone.pid}" / f"z-p{gone.pid}").mkdir(parents=True)    # the main-<pid> sweep owns these
+        removed = conftest._remove_dead_run_folders(tmp_path, own_pid=os.getpid() + 999999)
+        assert sorted(removed) == sorted([f"gw0/x-p{gone.pid}", f"gw1/y-p{gone.pid}"]), removed
+        assert (tmp_path / "gw0" / f"x-p{living.pid}").is_dir() and (tmp_path / "gw0" / "plain").is_dir()
+        assert (tmp_path / f"main-{gone.pid}" / f"z-p{gone.pid}").is_dir()
+    finally:
+        living.kill()
+        living.wait()
+
+
+def test_the_blueprint_folder_variable_is_set_for_a_module_and_put_back(tmp_path):
+    """Modules that start a BLUEPRINT test app get the variable from conftest for themselves only (the helper module used to leave its folder in it for the next module)."""
+    import subprocess
+    import sys
+
+    (tmp_path / "test_a_one.py").write_text("import os\nBLUEPRINT_FOLDER = '/one'\ndef test_a():\n    assert os.environ['SPARMVET_TEST_BLUEPRINT_FOLDER'] == '/one'\n    os.environ['SPARMVET_TEST_BLUEPRINT_FOLDER'] = '/leaked'\n")
+    (tmp_path / "test_b_two.py").write_text("import os\nBLUEPRINT_FOLDER = '/two'\ndef test_b():\n    assert os.environ['SPARMVET_TEST_BLUEPRINT_FOLDER'] == '/two'\n")
+    (tmp_path / "test_b_zz_without.py").write_text("import os\ndef test_without():\n    assert 'SPARMVET_TEST_BLUEPRINT_FOLDER' not in os.environ      # a module with no BLUEPRINT_FOLDER, after one that set it: only the restore removes it\n")
+    (tmp_path / "test_c_none.py").write_text("import os\nBLUEPRINT_FOLDER = None\ndef test_c():\n    assert 'SPARMVET_TEST_BLUEPRINT_FOLDER' not in os.environ\n")
+    (tmp_path / "conftest.py").write_text("from app.tests.conftest import _blueprint_folder_env  # noqa\n")
+    env = {k: v for k, v in os.environ.items() if k not in ("SPARMVET_DEPLOYMENT", GENERATED_MARK, "PYTEST_XDIST_WORKER", "SPARMVET_TEST_BLUEPRINT_FOLDER")}
+    env["PYTHONPATH"] = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
+    result = subprocess.run([sys.executable, "-m", "pytest", str(tmp_path), "-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path)], cwd=REPO, env=env, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0 and "4 passed" in result.stdout, result.stdout[-1500:] + result.stderr[-500:]

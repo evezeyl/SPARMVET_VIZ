@@ -16,7 +16,6 @@ axis: that is the case the dialog serves. The dialog:
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_filter_types.py -q
 """
-import shutil
 import socket
 import subprocess
 import time
@@ -27,6 +26,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import set_view, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
@@ -35,7 +35,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_named_place, minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_typed_values"
+WORK = own_run_folder("browser_typed_values")
 YEARS = [1950 + i % 100 for i in range(599)] + [1900]
 # a decimal column on a discrete axis of the plot: the list offers `in`. The last dose is 1e-07 for Python and 1e-7 for Polars, so as text no row matches
 DOSES = [0.5 * (1 + i % 3) for i in range(599)] + [0.0000001]
@@ -51,7 +51,6 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def typed_app():
     """The app on a deployment of its own (a recipe of one table with an integer year on a discrete axis)."""
-    shutil.rmtree(WORK / "user", ignore_errors=True)   # a session of an earlier run holds its copy of an older recipe and blocks the page
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "years.tsv").write_text("sample_id\tyear\tdose\n" + "".join(f"s{i}\t{y}\t{DOSES[i]!r}\n" for i, y in enumerate(YEARS)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64", "dose": "Float64"}, entity_key="sample_id", label='years')

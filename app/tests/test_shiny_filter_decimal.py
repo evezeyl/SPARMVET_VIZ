@@ -17,6 +17,7 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.shared.gate import checker_problems
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import wait_preview_rows
 from app.tests.fresh_user_data import ONE_USER
 from app.tests.subprocess_env import app_command, app_env
@@ -25,7 +26,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_decimal_filter"
+WORK = own_run_folder("browser_decimal_filter")
 DIGITS = ["0.100000000000000001", "0.100000000000000000", "0.100000000000000002", "5.500000000000000000"]
 
 
