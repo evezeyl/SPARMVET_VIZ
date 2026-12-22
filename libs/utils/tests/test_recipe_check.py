@@ -814,6 +814,19 @@ def test_p07_three_groups_give_one_line_per_extra_entry_each_naming_the_first_gr
     assert "'g' and 'h'" in found[0].message and "'g' and 'k'" in found[1].message, [p.message for p in found]
 
 
+def _h_written_before_g(raw):
+    # 'h' is written first in the recipe and sorts after 'g': a sorted message would name 'g' first
+    g = raw["analysis_groups"]["g"]
+    raw["analysis_groups"] = {"h": copy.deepcopy(g), "g": g}
+
+
+def test_p07_names_the_group_written_first_even_when_it_sorts_later():
+    found = [p for p in check(mutated(_h_written_before_g), file_stem="r").problems if p.code == "P07"]
+    assert len(found) == 1, [p.message for p in found]
+    assert "'h' and 'g'" in found[0].message, found[0].message
+    assert found[0].path == "analysis_groups.g.plots.p"
+
+
 def test_p07_does_not_fire_when_the_ids_differ_and_the_recipe_is_unchanged():
     assert check(mutated(lambda r: _second_group(r, "h", "q")), file_stem="r").problems == []
     assert check(valid(), file_stem="r").problems == []

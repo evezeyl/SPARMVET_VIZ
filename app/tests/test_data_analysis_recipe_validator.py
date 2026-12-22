@@ -232,6 +232,18 @@ def test_a_plot_id_in_two_groups_gives_the_plain_p07_line_and_no_internal_fault(
     assert "did not cover" not in text
 
 
+def _plot_twice_h_first(recipe):
+    import copy
+    group = recipe["analysis_groups"]["g"]
+    recipe["analysis_groups"] = {"h": copy.deepcopy(group), "g": group}
+
+
+def test_p07_names_the_group_written_first_even_when_it_sorts_later(tmp_path):
+    problems = _problems(tmp_path, _plot_twice_h_first)
+    assert len(problems) == 1, [str(p) for p in problems]
+    assert "'h' and 'g'" in problems[0].problem, problems[0].problem
+
+
 def test_the_blueprint_validate_report_shows_the_p07_line(tmp_path):
     from app.shared.gate import checker_problems
     recipe = tiny_recipe()
