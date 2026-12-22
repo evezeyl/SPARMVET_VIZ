@@ -24,7 +24,7 @@ from shiny.pytest import create_app_fixture
 HERE = Path(__file__).parent
 REPO = HERE.parents[1]
 FOLDER = own_run_folder("blueprint_state")
-os.environ["SPARMVET_TEST_BLUEPRINT_FOLDER"] = str(FOLDER)      # the app process reads its folder from here
+BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to it for this module only, before the app starts, and restores it
 DEMO = REPO / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 ISOLATES = "isolate\tpicked\tweight\tcode\n" + "".join(f"{i:03d}\t2024-01-{i % 28 + 1:02d}\t{i * 0.5}\tA{i}\n" for i in range(1, 21))
 

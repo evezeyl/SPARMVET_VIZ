@@ -20,6 +20,7 @@ from shiny.run._run import shiny_app_gen
 
 ISOLATES = "isolate\tpicked\tweight\tcode\n" + "".join(f"{i:03d}\t2024-01-{i % 28 + 1:02d}\t{i * 0.5}\tA{i}\n" for i in range(1, 21))
 STATE = own_run_folder("blueprint_helper_browser")
+BLUEPRINT_FOLDER = None      # this module sets the variable itself per mode; conftest restores it at the end of the module
 APP = Path(__file__).parent / "blueprint_helper_app.py"
 
 

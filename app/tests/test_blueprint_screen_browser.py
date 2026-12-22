@@ -20,7 +20,7 @@ from shiny.pytest import create_app_fixture
 
 ISOLATES = "isolate\tpicked\tweight\tcode\n" + "".join(f"{i:03d}\t2024-01-{i % 28 + 1:02d}\t{i * 0.5}\tA{i}\n" for i in range(1, 21))
 FOLDER = own_run_folder("blueprint_state")      # one name for every module that starts a BLUEPRINT test app: they run one after the other and all set the same environment value
-os.environ["SPARMVET_TEST_BLUEPRINT_FOLDER"] = str(FOLDER)
+BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to it for this module only, before the app starts, and restores it
 
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
 
