@@ -86,7 +86,7 @@ NOT_OFFERED_CODES = (NO_ENTITY_KEY_DECLARED, NOT_THE_ENTITY_KEY, RECIPE_CANNOT_B
 METADATA_LEFT_ALONE_SENTENCE = ("The metadata table is left alone: it is not a place for an audit step. The tables built from the data tables start from them with a left join, "
                                 "so removing the entity from the data tables is enough.")
 # Why a table is not reached: a closed list. `UNSURE_CODES` are the doubts (the app could not tell); the others are information.
-KEY_GONE_AT_TIER1 = "key_gone_at_tier1"               # the table is built from one that holds the key and the key is certainly not in it at the end of its tier 1
+KEY_GONE_AT_TIER1 = "key_gone_at_tier1"               # the table is built from one that holds the key and the key is not found in the plan at the end of its tier 1
 SAME_NAME_NOT_LINKED = "same_name_not_linked"         # the table holds a column of the same name that no declaration and no join links to the key (D-0355)
 PLAN_FAILED = "plan_failed"                           # the engine could not give the columns of the table (its sentence is a parameter)
 NOT_FOLLOWED = "not_followed"                         # a step the app cannot read lies between the key and this table (the reason is the walk's)
