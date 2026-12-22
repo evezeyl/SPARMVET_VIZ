@@ -211,12 +211,40 @@ def test_a_change_of_comments_or_layout_selects_nothing(tmp_path):
     assert chosen(res) == set() and any("only comments or layout" in n for n in res.notes)
 
 
-def test_a_changed_docstring_is_a_change(tmp_path):
-    root, base = new_repo(tmp_path, {"app/modules/d.py": 'def f():\n    """one"""\n    return 1\n'})
+DOC_SRC = ('"""Module doc one."""\nX = 1\n\nclass K:\n    """Class doc one."""\n    v = 1\n\n\ndef f():\n    """Func doc one."""\n    return 1\n')
+
+
+def _doc_case(tmp_path, extra=None):
+    root, base = new_repo(tmp_path, {"app/modules/d.py": DOC_SRC, **(extra or {})})
     data = make_map(base)
-    data["tests"][TESTS[0]]["files"]["app/modules/d.py"] = [[1, 3]]
-    head = commit(root, {"app/modules/d.py": 'def f():\n    """two"""\n    return 1\n'})
+    data["tests"][TESTS[0]]["files"]["app/modules/d.py"] = [[1, 11]]
+    return root, base, data
+
+
+def test_a_change_wholly_inside_a_module_class_or_function_docstring_selects_nothing(tmp_path):
+    root, base, data = _doc_case(tmp_path)
+    for old in ("Module doc one.", "Class doc one.", "Func doc one."):
+        head = commit(root, {"app/modules/d.py": DOC_SRC.replace(old, old.replace("one", "two"))}, "doc")
+        res = run(root, base, head, data)
+        assert chosen(res) == set() and any("only docstrings" in n for n in res.notes), old
+        git(root, "reset", "-q", "--hard", base)
+
+
+def test_a_change_of_code_and_docstring_together_selects_as_before(tmp_path):
+    root, base, data = _doc_case(tmp_path)
+    head = commit(root, {"app/modules/d.py": DOC_SRC.replace("Func doc one.", "Func doc two.").replace("return 1", "return 2")})
     assert chosen(run(root, base, head, data)) == {TESTS[0]}
+    git(root, "reset", "-q", "--hard", base)
+    head = commit(root, {"app/modules/d.py": DOC_SRC.replace("Module doc one.", "Module doc two.").replace("X = 1", "X = 2")})
+    assert chosen(run(root, base, head, data)) == {TESTS[0]}          # a module-level change: every test that ran the file
+
+
+def test_a_docstring_change_where_code_reads_docstrings_is_placed_as_code(tmp_path):
+    reader = "def help_of(f):\n    return f.__doc__\n"
+    root, base, data = _doc_case(tmp_path, {"app/modules/reader.py": reader})
+    head = commit(root, {"app/modules/d.py": DOC_SRC.replace("Func doc one.", "Func doc two.")})
+    res = run(root, base, head, data)
+    assert chosen(res) == {TESTS[0]} and any("reads docstrings" in n for n in res.notes)
 
 
 def test_a_new_plain_function_selects_nothing_but_a_decorated_one_or_a_class_selects_the_file(tmp_path):
