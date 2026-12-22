@@ -419,13 +419,22 @@ def test_a_trial_ends_with_one_notice_when_the_condition_changes(ready: Page, ta
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     close_notices(page)
+    watch_notices(page)
+    page.evaluate("""() => {
+        window.__noticeShape = [];
+        new MutationObserver(() => {
+            const ns = document.querySelectorAll('#shiny-notification-panel .shiny-notification');
+            if (ns.length) window.__noticeShape.push({count: ns.length, ids: Array.from(ns).map(n => n.id)});
+        }).observe(document.body, {childList: true, subtree: true});
+    }""")
     page.locator("#filter_remove_0").click()
     wait_shiny(page)
-    # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("The condition changed. The trial ended", timeout=15_000)
-    # One action, one line: exactly ONE notification is up, and it is the audit panel's fixed id (shiny writes it as shiny-notification-<id>).
-    expect(page.locator("#shiny-notification-panel .shiny-notification")).to_have_count(1)
-    expect(page.locator(f"#shiny-notification-{result_id('audit')}")).to_have_count(1)
+    # The notice is up for 10 s (trial_handlers._end) and `wait_shiny` can last longer under load: it is recorded from before the click (`watch_notices`) and read after. The panel being gone is a state that stays, so it is checked after.
+    notice_was_shown(page, "The condition changed. The trial ended")
+    # One action, one line: exactly ONE notification is up at any time, and it is the audit panel's fixed id (shiny writes it as shiny-notification-<id>).
+    shape = page.evaluate("() => window.__noticeShape")
+    assert shape and all(x["count"] == 1 for x in shape), shape
+    assert any(f"shiny-notification-{result_id('audit')}" in x["ids"] for x in shape), shape
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     assert trial_files() == []
@@ -439,10 +448,11 @@ def test_a_trial_ends_when_the_places_chosen_change(ready: Page, tables):
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     close_notices(page)
+    watch_notices(page)
     _line(page, "T1:ResFinder").click()
     wait_shiny(page)
-    # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("The places chosen changed. The trial ended", timeout=15_000)
+    # The notice is up for 10 s (trial_handlers._end) and `wait_shiny` can last longer under load: it is recorded from before the click (`watch_notices`) and read after. The panel being gone is a state that stays, so it is checked after.
+    notice_was_shown(page, "The places chosen changed. The trial ended")
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     assert trial_files() == []
 
