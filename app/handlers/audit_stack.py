@@ -36,7 +36,7 @@ from app.modules.audit_add import decisions, note_line, removal_notice, several_
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
 from app.modules.place_samples import samples_line, samples_title
-from app.modules.reader_fault import reader_fault_for
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import effective_place, nodes_reaching_node, place_line, plots_below
@@ -360,7 +360,7 @@ def define_server(input, output, session, *,
             try:
                 counts = open_recipe["samples"](table_place)
             except Exception as exc:
-                _reader_fault(exc, "audit_stack.samples", "the count of samples at the table shown is not given")
+                _reader_fault(exc, "audit_stack.samples", "the count of samples at the table shown is not given", TOLD_BY_THE_TABLE)
                 return ui.span()
             return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
