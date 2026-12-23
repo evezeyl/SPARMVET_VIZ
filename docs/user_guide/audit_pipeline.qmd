@@ -284,7 +284,7 @@ The choice is carried to the audit step, the export and the report ("between 90 
 | `eq`      | `=`    | selectize multi-pick    | (auto-promoted to `in` when multiple values selected) |
 | `ne`      | `≠`    | selectize multi-pick    | (auto-promoted to `not_in` when multiple values selected) |
 
-Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `plotnine_scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
+`in` and `not_in` compare values in the type of the column (numbers as numbers, dates as dates); only a Categorical column, or a column of unknown type, is compared as text.
 
 ### Auto-promotion rules
 
@@ -295,17 +295,9 @@ The filter row stores a single `op` field but the underlying logic adapts when t
 
 This is intentional — picking multiple values from the selectize implies set membership.
 
-### Type coercion (defensive)
+### A value of another type
 
-Numeric column + string operand (e.g. user typed `"2022"` for a Float64 year column) — the apply-time coercion converts the string to the column's native dtype. Both filter paths (data preview and plot render) do this identically.
-
-If a string operand reaches a numeric column despite the dtype-aware widgets, a warning fires in the server log:
-
-```
-[filter] ⚠️ string operand on numeric column 'year' (Float64); coercing '2022'
-```
-
-This means the widget bypassed its own type contract; not user-facing but worth flagging in dev.
+A value held as text for a number, date or true/false column (for example a step saved earlier) is read in the type of the column: `"2022"` becomes the number 2022 for a number column. A value that cannot be read in that type is refused with a message; it is never guessed.
 
 ### Regression test
 
