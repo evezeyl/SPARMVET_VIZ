@@ -7,6 +7,12 @@ tester guide says, as that user, on the real desktop: the zip is "downloaded" (i
 (driven from this computer over the DevTools protocol, so the browser, the downloads and the Windows file system are the real ones), the app is stopped, started again, updated,
 started with no network, with other folders, and the uv way is done with uv installed for the user.
 
+Passwords: no password is written in this script. The first `up` of a work folder makes two random ones (the administrator of the image and the ordinary user `tester`) and keeps them on
+this computer only, in `~/.config/sparmvet/sandbox_windows/<id of the work folder>.json` (under XDG_CONFIG_HOME when that is set), readable by you only. They are never printed and are not on
+a command line: the container gets the administrator's one through its environment (podman keeps it in the container's settings, for your user, until `down`). The Windows installer needs the
+one of `tester` as text: it is in `<work>/oem/install.bat` (readable by you only, removed by `down --purge`), and inside Windows in that file (C:\\OEM) and in the autologon setting of the
+registry, which any user of that test machine can read. A machine for which this computer holds no password (made by an older script) is refused; remove it with `down --purge`.
+
 The commands reach Windows through a folder shared with it: this script writes PowerShell files into <work>/shared/cmd, a poller that runs in the session of `tester` runs them
 and writes <work>/shared/out/<name>.txt. The screen of Windows is in the web viewer (http://127.0.0.1:8006); screenshots of it go to the report folder.
 
@@ -14,7 +20,8 @@ Subcommands:
   up         start the Windows container (first time: downloads Windows 11 Enterprise Evaluation, about 6.6 GB, and installs it: about 25 minutes)
   run        run the scenarios (see --scenarios) and write the report
   shot NAME  one screenshot of the Windows screen
-  down       stop and remove the container; with --purge also its disk and the downloaded Windows image (the space is printed)
+  down       stop and remove the container of this work folder (another folder's is left alone); with --purge also its disk, the zips in shared/in, install.bat and the passwords of
+             this work folder; with --remove-image also the container image. It says first what it removes, and names the files it leaves (reports, poller.ps1, shared/out).
 
 Scenarios of `run`:
   identity   who the user is (not an administrator), the machine, Defender and firewall on, internet reachable
@@ -39,8 +46,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
+import secrets
 import shutil
+import string
 import subprocess
 import sys
 import time
@@ -52,7 +62,6 @@ import sandbox_walk as walk
 CONTAINER = "sparmvet-win"
 IMAGE = "docker.io/dockurr/windows"
 USER = "tester"
-PASSWORD = "Sandbox#2026"
 BASE = r"C:\sparmvet"                       # where the tests unpack (the guide's own advice: a short folder such as C:\sparmvet); --base changes it, for example to the Documents folder of the user
 APP_FOLDER = BASE + r"\app 1"
 HOST_APP = "http://127.0.0.1:18000"          # the app inside Windows, seen from this computer (a port proxy in Windows and USER_PORTS of the container)
@@ -64,12 +73,12 @@ rem Sandbox bootstrap (runs once, as administrator, at the end of the unattended
 rem Makes an ORDINARY user "tester" (not an administrator), logs it in automatically and starts a command poller in its session at logon.
 rem Port proxies let this computer reach the app and Edge, which listen only on 127.0.0.1 inside Windows. This is test harness, not part of the product.
 set LOG=C:\OEM\install.log
-net user tester "Sandbox#2026" /add /y >> %LOG% 2>&1
+net user tester "__TESTER_PASSWORD__" /add /y >> %LOG% 2>&1
 net localgroup Administrators tester /delete >> %LOG% 2>&1
 net localgroup Users tester /add >> %LOG% 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v AutoAdminLogon /t REG_SZ /d 1 /f >> %LOG% 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultUserName /t REG_SZ /d tester /f >> %LOG% 2>&1
-reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultPassword /t REG_SZ /d "Sandbox#2026" /f >> %LOG% 2>&1
+reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultPassword /t REG_SZ /d "__TESTER_PASSWORD__" /f >> %LOG% 2>&1
 reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v DefaultDomainName /t REG_SZ /d %COMPUTERNAME% /f >> %LOG% 2>&1
 netsh interface portproxy add v4tov4 listenport=18000 listenaddress=0.0.0.0 connectport=8000 connectaddress=127.0.0.1 >> %LOG% 2>&1
 netsh interface portproxy add v4tov4 listenport=18001 listenaddress=0.0.0.0 connectport=8001 connectaddress=127.0.0.1 >> %LOG% 2>&1
@@ -163,8 +172,54 @@ while ((Get-Date) -lt $end) {
 '''
 
 
-def sh(*cmd: str, timeout: float = 600, check: bool = False) -> subprocess.CompletedProcess:
-    return subprocess.run(list(cmd), capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=check)
+def sh(*cmd: str, timeout: float = 600, check: bool = False, env: Optional[dict] = None) -> subprocess.CompletedProcess:
+    return subprocess.run(list(cmd), capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=check, env=None if env is None else {**os.environ, **env})
+
+
+class UnusableMachine(RuntimeError):
+    """A test machine that this script cannot go on with; the message is one line and says what to do."""
+
+
+def password_file(work: Path) -> Path:
+    """Where the passwords of the test machine of `work` are kept: in the user's own settings folder, never in the repository or the work folder."""
+    settings = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return settings / "sparmvet" / "sandbox_windows" / (hashlib.sha256(str(work.expanduser().resolve()).encode()).hexdigest()[:16] + ".json")
+
+
+def write_private(path: Path, text: str) -> None:
+    """Write a file that only the owner can read, also when it already exists with a wider mode."""
+    handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w", encoding="utf-8", newline="") as out:
+        os.fchmod(out.fileno(), 0o600)
+        out.write(text)
+
+
+def new_password() -> str:
+    """14 letters and digits, with a capital, a small letter and a digit (what Windows asks for); no character that a batch file treats as its own."""
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        word = "".join(secrets.choice(alphabet) for _ in range(14))
+        if any(c.islower() for c in word) and any(c.isupper() for c in word) and any(c.isdigit() for c in word):
+            return word
+
+
+def load_passwords(work: Path) -> Optional[dict]:
+    path = password_file(work)
+    if not path.exists():
+        return None
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+        return {"admin": str(found["admin"]), "tester": str(found["tester"])}
+    except (ValueError, KeyError, TypeError):
+        raise UnusableMachine(f"The password file {path} cannot be read. Remove the test machine with: sandbox_windows.py down --work {work} --purge") from None
+
+
+def create_passwords(work: Path) -> dict:
+    path = password_file(work)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    made = {"admin": new_password(), "tester": new_password()}
+    write_private(path, json.dumps(made))
+    return made
 
 
 class WinBox:
@@ -179,15 +234,34 @@ class WinBox:
 
     # -- container -------------------------------------------------------------------------------------------------------------------------
     def prepare(self, version: str, ram: str, cores: str, disk: str) -> None:
+        other = self.other_work_folder()
+        if other:
+            raise UnusableMachine(f"A test machine of another work folder is there (container {CONTAINER} of {other}); only one can exist. Nothing was changed: use --work {other} for that machine.")
+        passwords = load_passwords(self.work)
+        if passwords is None:
+            storage = self.work / "storage"
+            if (storage.is_dir() and any(storage.iterdir())) or self.container_state():
+                raise UnusableMachine(f"This test machine was made with a password this computer does not hold (an older one). Remove it and run `up` again: sandbox_windows.py down --work {self.work} --purge")
         for sub in ("storage", "shared/cmd", "shared/out", "shared/in", "oem"):
             (self.work / sub).mkdir(parents=True, exist_ok=True)
-        (self.work / "oem" / "install.bat").write_text(OEM_INSTALL.replace("\n", "\r\n"), encoding="utf-8")
+        self.passwords = passwords or create_passwords(self.work)
+        write_private(self.work / "oem" / "install.bat", OEM_INSTALL.replace("__TESTER_PASSWORD__", self.passwords["tester"]).replace("\n", "\r\n"))
         (self.work / "oem" / "poller.ps1").write_text(POLLER, encoding="utf-8")
         self.version, self.ram, self.cores, self.disk = version, ram, cores, disk
 
     def container_state(self) -> str:
         r = sh("podman", "ps", "-a", "--filter", f"name=^{CONTAINER}$", "--format", "{{.Status}}")
         return r.stdout.strip()
+
+    def other_work_folder(self) -> str:
+        """The work folder of the existing container when it is not this one; "" when there is no container or it is this folder's."""
+        if not self.container_state():
+            return ""
+        r = sh("podman", "inspect", CONTAINER, "--format", '{{range .Mounts}}{{if eq .Destination "/storage"}}{{.Source}}{{end}}{{end}}')
+        storage = r.stdout.strip()
+        if not storage:
+            return "a folder that podman does not name"
+        return "" if Path(storage).resolve() == (self.work / "storage").resolve() else str(Path(storage).parent)
 
     def up(self) -> None:
         state = self.container_state()
@@ -199,10 +273,10 @@ class WinBox:
         w = self.work
         sh("podman", "run", "-d", "--name", CONTAINER, "--stop-timeout", "120",
            "-e", f"VERSION={self.version}", "-e", f"RAM_SIZE={self.ram}", "-e", f"CPU_CORES={self.cores}", "-e", f"DISK_SIZE={self.disk}",
-           "-e", "USERNAME=Docker", "-e", "PASSWORD=admin", "-e", "USER_PORTS=18000,18001,19222",
+           "-e", "USERNAME=Docker", "-e", "PASSWORD", "-e", "USER_PORTS=18000,18001,19222",
            "--device=/dev/kvm", "--device=/dev/net/tun", "--cap-add", "NET_ADMIN",
            "-p", "127.0.0.1:8006:8006", "-p", "127.0.0.1:18000:18000", "-p", "127.0.0.1:18001:18001", "-p", "127.0.0.1:19222:19222",
-           "-v", f"{w / 'storage'}:/storage:Z", "-v", f"{w / 'shared'}:/shared:Z", "-v", f"{w / 'oem'}:/oem:Z", IMAGE, check=True, timeout=1200)
+           "-v", f"{w / 'storage'}:/storage:Z", "-v", f"{w / 'shared'}:/shared:Z", "-v", f"{w / 'oem'}:/oem:Z", IMAGE, check=True, timeout=1200, env={"PASSWORD": self.passwords["admin"]})       # by the environment: a command line can be read by other users
 
     def wait_ready(self, minutes: float = 45) -> None:
         """Wait until the poller answers (Windows installed, restarted, `tester` logged in)."""
@@ -247,15 +321,35 @@ class WinBox:
         if not who.endswith("\\tester"):
             raise RuntimeError(f"the poller runs as {who!r}, not as the ordinary user tester")
 
-    def down(self, purge: bool) -> str:
-        sh("podman", "stop", "-t", "120", CONTAINER, timeout=300)
-        sh("podman", "rm", "-f", CONTAINER)
-        before = self.disk_use()
+    def down(self, purge: bool, remove_image: bool = False) -> str:
+        other = self.other_work_folder()
+        install, passwords, storage, zips = self.work / "oem" / "install.bat", password_file(self.work), self.work / "storage", self.work / "shared" / "in"
+        removes = [] if other else [f"the container {CONTAINER}"]
         if purge:
-            sh("podman", "rmi", "-f", IMAGE)
-            shutil.rmtree(self.work / "storage", ignore_errors=True)
-            shutil.rmtree(self.work / "shared" / "in", ignore_errors=True)
-        return f"{before / 1e9:.1f} GB of disk were used by {self.work / 'storage'} before the purge (plus the container image, about 0.7 GB)" if purge else "container removed; storage kept (use --purge to remove the Windows disk and image)"
+            removes += [f"{storage} (the Windows disk)", f"{zips}", f"{install}", f"{passwords}"]
+        if remove_image:
+            removes.append(f"the image {IMAGE}")
+        print("removing: " + (", ".join(removes) or "nothing"), flush=True)
+        if other:
+            print(f"the container {CONTAINER} belongs to another work folder ({other}) and is left as it is")
+        else:
+            sh("podman", "stop", "-t", "120", CONTAINER, timeout=300)
+            sh("podman", "rm", "-f", CONTAINER)
+        if remove_image:
+            sh("podman", "rmi", IMAGE)                  # no -f: an image that a container uses stays
+        if not purge:
+            return "storage kept (use --purge to remove the Windows disk)"
+        before = self.disk_use()
+        shutil.rmtree(storage, ignore_errors=True)
+        shutil.rmtree(zips, ignore_errors=True)
+        install.unlink(missing_ok=True)
+        if not storage.exists():
+            passwords.unlink(missing_ok=True)           # a disk that could not be removed still needs them
+        left = sorted(str(p.relative_to(self.work)) for p in self.work.glob("*/*")) if self.work.is_dir() else []
+        said = f"{before / 1e9:.1f} GB of disk were used by {storage} before the purge"
+        if storage.exists():
+            said += f"\nNOT removed: {storage}"
+        return said + (f"\nleft in {self.work}: {', '.join(left)}" if left else "")
 
     def disk_use(self) -> int:
         total = 0
@@ -1015,7 +1109,8 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--ram", default="4G", help="up: RAM of the Windows (default: %(default)s)")
     parser.add_argument("--cores", default="4", help="up: CPU cores (default: %(default)s)")
     parser.add_argument("--disk", default="64G", help="up: size of the Windows disk (default: %(default)s)")
-    parser.add_argument("--purge", action="store_true", help="down: also remove the Windows disk, the downloaded image and the shared zips")
+    parser.add_argument("--purge", action="store_true", help="down: also remove the Windows disk, the shared zips, install.bat and this work folder's passwords (the other files are left and named)")
+    parser.add_argument("--remove-image", action="store_true", help="down: also remove the downloaded container image (about 0.7 GB)")
     args = parser.parse_args(list(argv) if argv is not None else None)
     args.work = args.work.resolve()
     args.report = (args.report or args.work / "report").resolve()
@@ -1028,7 +1123,11 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     BASE, APP_FOLDER = args.base, args.base + "\\app 1"
     box = WinBox(args.work, args.report)
     if args.command == "up":
-        box.prepare(args.version, args.ram, args.cores, args.disk)
+        try:
+            box.prepare(args.version, args.ram, args.cores, args.disk)
+        except UnusableMachine as error:
+            print(error, file=sys.stderr)
+            return 2
         box.up()
         print("Windows is starting; waiting for the user `tester` (the first time: download and install, about 25 minutes). Screen: http://127.0.0.1:8006")
         box.wait_ready()
@@ -1039,13 +1138,17 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         print(box.shot(args.name))
         return 0
     if args.command == "down":
-        print(box.down(args.purge))
+        print(box.down(args.purge, args.remove_image))
         return 0
     if not args.zip or not args.source_zip:
         print("run needs --zip and --source-zip", file=sys.stderr)
         return 2
     suite = Suite(args)
-    suite.box.prepare(args.version, args.ram, args.cores, args.disk)
+    try:
+        suite.box.prepare(args.version, args.ram, args.cores, args.disk)
+    except UnusableMachine as error:
+        print(error, file=sys.stderr)
+        return 2
     suite.box.wait_ready(5)
     print("profile folder of tester:", suite.box.detect_profile())
     suite.deliver_tools()
