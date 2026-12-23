@@ -30,7 +30,7 @@
   var DEFAULTS = { split: 0.45, bodyH: 360 };                 // the text area has no default height of its own (it grows with its words up to a limit)
   var LIMITS = { split: [0.2, 0.8], bodyH: [140, 900], textH: [60, 600] };
   var ZOOM = [0.5, 4];
-  var SHOWN_W = 50, SHOWN_H = 12, SHOWN_TOP = 12;      // the "shown" mark under a dot, in map units (PROVISIONAL); the rows of HOME's map leave room for it (HOME_DY)
+  var SHOWN_W = 50, SHOWN_H = 12;      // the "shown" mark hanging from the frame of its dot, in map units (PROVISIONAL); the rows of HOME's map leave room for it (HOME_DY)
   var lastMarks = {};
   var lastShown = null;
   var panels = [];
@@ -444,7 +444,7 @@
 
     // ---- pan and zoom: a transform of the group of dots; the strokes keep their width (CSS vector-effect)
     // half the side (or the radius) of the green frame, in map units: outside the ring of a chosen place (5 px wide, not scaled by the zoom) at every zoom
-    function frameHalf() { return Math.max(10, 5.5 + 4.5 / view.k); }
+    function frameHalf() { return Math.max(9, 5.5 + 3.5 / view.k); }
     function sizeFrames() {
       var h = frameHalf();
       data.nodes.forEach(function (n) {
@@ -452,6 +452,12 @@
         if (!f || !p) return;
         if (n.shape === "square") { f.setAttribute("x", p[0] - h); f.setAttribute("y", p[1] - h); f.setAttribute("width", 2 * h); f.setAttribute("height", 2 * h); }
         else { f.setAttribute("cx", p[0]); f.setAttribute("cy", p[1]); f.setAttribute("r", h); }
+        if (single || shownNow() !== n.id) return;
+        // the word hangs from the frame, so that it reads as part of its own table; the "*" of the shown one stands beside the frame (D-1171)
+        var r = refs[n.id];
+        r.shownbg.setAttribute("x", p[0] - SHOWN_W / 2); r.shownbg.setAttribute("y", p[1] + h);
+        r.shownmark.setAttribute("x", p[0]); r.shownmark.setAttribute("y", p[1] + h + 9.5);
+        r.dotmark.setAttribute("x", p[0] + h + 4); r.dotmark.setAttribute("y", p[1] + 1);
       });
     }
     function applyView() {
@@ -602,13 +608,11 @@
           if (n.shape === "square") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }
           else { r.dot.setAttribute("cx", p[0]); r.dot.setAttribute("cy", p[1]); }
           r.at = p;
-          // HOME: the "*" is under its table too, and stays beside the word "shown" when both are there (D-1171); BLUEPRINT's "!" and "i" stay at the upper right
+          // HOME: the "*" is under its table, or beside it when that table is the shown one (sizeFrames) (D-1171); BLUEPRINT's "!" and "i" stay at the upper right
           if (single) { r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5); }
-          else { r.dotmark.setAttribute("x", p[0] + (shownNow() === n.id ? SHOWN_W / 2 + 5 : 0)); r.dotmark.setAttribute("y", p[1] + (shownNow() === n.id ? SHOWN_TOP + 10 : 17)); r.dotmark.setAttribute("text-anchor", "middle"); }
+          else { r.dotmark.setAttribute("x", p[0]); r.dotmark.setAttribute("y", p[1] + 17); r.dotmark.setAttribute("text-anchor", "middle"); }
           r.dotmark.textContent = marksNow()[n.id] ? markOf(n.id) : "";
           r.dotmark.setAttribute("class", "spv-lin-dotmark" + (single && markOf(n.id) === "i" ? " spv-lin-info" : ""));
-          r.shownbg.setAttribute("x", p[0] - SHOWN_W / 2); r.shownbg.setAttribute("y", p[1] + SHOWN_TOP);
-          r.shownmark.setAttribute("x", p[0]); r.shownmark.setAttribute("y", p[1] + SHOWN_TOP + 9.5);
           r.shownmark.textContent = shownNow() === n.id ? "\u2713 shown" : "";
         }
         var mk = marksNow()[n.id];

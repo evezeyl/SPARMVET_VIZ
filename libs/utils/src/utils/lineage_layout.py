@@ -43,7 +43,7 @@ from utils.lineage_data import ASOF, CONDITIONS, Lineage, LineageNode
 
 DX = 78          # pixels between two levels
 DY = 17          # pixels between two dots of one level (BLUEPRINT's map)
-HOME_DY = 32     # the same for HOME's map: under a table there is room for the "shown" mark and the "*", over no other table (D-1171)
+HOME_DY = 38     # the same for HOME's map: under a table there is room for the "shown" mark and the "*", and the next table stays far enough for each to read as its own (D-1171)
 MARGIN = 22      # pixels around the map (room for the number of an independent graph at the left of its first dot)
 TOP = 26         # pixels above the first row of dots: the headings of the columns (view_data shifts every dot down by it)
 
