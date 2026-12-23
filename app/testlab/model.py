@@ -135,6 +135,8 @@ class BulkView:
     use_label: str
     keep_label: str
     title: str = ""      # the kind of the items in the words of the item's own title, so that the screen can say which kind and how many share it (289.5)
+    use_effect: str = ""      # what the button "use" would change (item 338)
+    keep_effect: str = ""
 
 
 @dataclass(frozen=True)
@@ -151,7 +153,8 @@ class ItemView:
     bulk: Optional[BulkView]
     note: str = ""
     typed_value: str = ""      # the text of the box when a question was closed with "Go back"
-    scope: str = ""            # what the decision would change and where (item 338), said before it is taken
+    scope: str = ""            # where a decision can change the files (item 338), said before it is taken
+    effects: tuple[str, ...] = ()      # one sentence for each button, in their order: what it would change
 
 
 @dataclass(frozen=True)
@@ -724,32 +727,49 @@ class PrepareModel:
         title, lines, buttons, typed_label, note = self._describe(run, item)
         bulk = self._bulk(run, payload)
         return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), len(run.active_decisions()), title, tuple(lines), tuple(buttons), typed_label, bulk, note,
-                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item))
+                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item), self._effects(run, item, buttons))
 
     @staticmethod
     def _scope_line(run: Run, item) -> str:
-        """Where a decision on this item would change the files, and how many places (item 338): counted in the files as the copy holds them now."""
+        """Where a decision on this item can change the files (item 338)."""
         p = item.payload
-        tabs = run._state().tabs
         if isinstance(p, GroupItem):
-            names = {m.value for m in p.group.members}
-        elif isinstance(p, SimilarPair):
-            names = {p.first.value, p.second.value}
-        else:
-            return words.SCOPE_HERE
-        if isinstance(p, GroupItem) and p.scope == "field":
-            tab = next((t for t in tabs if t.label == p.table), None)
-            c = tab.headers.index(p.column) if tab is not None and p.column in tab.headers else -1
-            places = sum(1 for ri, row in enumerate(tab.rows) if c >= 0 and tab.alive[ri] and c < len(row) and row[c] in names) if tab is not None else 0
-            return words.scope_column(p.column or "", p.table or "", places)
-        places = files = 0
-        for tab in tabs:
-            if tab.idcol < 0:
-                continue
-            n = sum(1 for ri, row in enumerate(tab.rows) if tab.alive[ri] and tab.idcol < len(row) and row[tab.idcol] in names)
-            places += n
-            files += 1 if n else 0
-        return words.scope_ids(places, files)
+            return words.scope_column(p.column or "", p.table or "") if p.scope == "field" else words.SCOPE_IDS
+        if isinstance(p, SimilarPair) or (isinstance(p, SingleItem) and p.scope == "ids"):
+            return words.SCOPE_IDS
+        if isinstance(p, SingleItem):
+            return words.scope_column(p.column or "", p.table or "")
+        if isinstance(p, LostPartner):
+            return words.SCOPE_NOTHING
+        return words.scope_table(item.table or "")
+
+    def _effects(self, run: Run, item, buttons) -> tuple:
+        """For each button of the item, in their order, the sentence of what pressing it would change (computed by the run, from the change that would be made)."""
+        return tuple(self._effect_of(run, item, b) for b in buttons)
+
+    @staticmethod
+    def _effect_of(run: Run, item, button: Button) -> str:
+        p = item.payload
+        typed = "\u00abtyped\u00bb"          # stands for the value not typed yet: the count is then the most the button can change
+        try:
+            if isinstance(p, GroupItem):
+                if button.key.startswith("use:"):
+                    made = run.preview(item.id, assistant.USE, value=p.suggestions[int(button.key[4:])].value)
+                elif button.key == "keep":
+                    made = run.preview(item.id, assistant.KEEP)
+                else:
+                    made = run.preview(item.id, assistant.TYPE, values={m.value: typed for m in p.group.members})
+            elif isinstance(p, SimilarPair):
+                made = run.preview(item.id, assistant.USE, value=(p.first, p.second)[int(button.key[4:])].value) if button.key.startswith("use:") else run.preview(item.id, assistant.NOT_SAME)
+            elif isinstance(p, Repeat):
+                made = run.preview(item.id, assistant.KEEP_LINE, line=int(button.key[5:])) if button.key.startswith("line:") else run.preview(item.id, assistant.KEEP_ALL)
+            else:
+                choice = {"use": assistant.USE, "leave": assistant.LEAVE, "type": assistant.TYPE, "convert": assistant.CONVERT, "clean": assistant.CLEAN, "keep": assistant.KEEP,
+                          "rename": assistant.RENAME, "as_shown": assistant.AS_SHOWN, "as_stored": assistant.AS_STORED}[button.key]
+                made = run.preview(item.id, choice, value=typed if button.kind == "typed" else None)
+        except AssistantError as error:
+            return f"{button.label}: {error}"
+        return words.change_line(button.label, dict(made), removes=button.kind == "line", up_to=button.kind == "typed")
 
     def _describe(self, run: Run, item) -> tuple:
         p = item.payload
@@ -822,7 +842,13 @@ class PrepareModel:
             g = i.payload
             first = vv.spelled(g.suggestions[0].value) if g.suggestions else None
             lines.append(words.bulk_line(open_ids.index(i.id) + 1, g.sentence, words.would_use(first) if first else words.NO_SUGGESTION))
-        return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), words.BULK_USE, words.BULK_KEEP, payload.sentence.split(":")[0])
+        effects = []
+        for label, choice in ((words.BULK_USE, assistant.USE), (words.BULK_KEEP, assistant.KEEP)):
+            try:
+                effects.append(words.change_line(label, dict(run.preview_kind(payload.group.kind, payload.scope, choice))))
+            except AssistantError as error:
+                effects.append(f"{label}: {error}")
+        return BulkView(payload.group.kind, payload.scope, len(same), tuple(lines), words.BULK_USE, words.BULK_KEEP, payload.sentence.split(":")[0], *effects)
 
     # ---- an id that already exists (the review of the first screen) -----------------------------------------------------------------
     @staticmethod

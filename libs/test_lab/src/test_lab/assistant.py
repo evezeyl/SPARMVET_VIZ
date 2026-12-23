@@ -746,14 +746,11 @@ class Run:
                         out[(a, b)] = None
         return tuple(out)
 
-    def decide_kind(self, kind: str, scope: str, choice: str) -> LogEntry:
-        """Bulk (design 5.2): every OPEN group of `kind` (a kind of `utils.value_variants`) in `scope` ("ids", or "field": the other columns) gets its first suggestion
-        (USE) or is kept separate (KEEP); one entry names every item. Never for similar spellings. Refused when two of the groups share a value."""
+    def _bulk_effects(self, st: _State, kind: str, scope: str, choice: str) -> tuple[list, list, list]:
         if choice not in (USE, KEEP):
             raise AssistantError("Every item of a kind: use the suggestions, or keep all separate.")
         if scope not in ("ids", "field"):
             raise AssistantError("The scope of a bulk decision is the ids or the other columns.")
-        st = self._state()
         groups = [i.payload for i in st.findings.items if isinstance(i.payload, GroupItem) and i.id not in st.decided
                   and i.payload.group.kind == kind and i.payload.scope == scope]
         if not groups:
@@ -772,6 +769,37 @@ class Run:
             v = g.suggestions[0].value if choice == USE else None
             bulk.append((g.id, _signature(g), v))
             effects.append((g.id, self._effect(st, g, choice, value=v, values=None, line=None)))
+        return bulk, effects, groups
+
+    # -- what a choice would change, without deciding it --
+    def preview(self, item_id: str, choice: str, *, value: Optional[str] = None, values: Optional[Mapping[str, str]] = None, line: Optional[int] = None) -> tuple[tuple[str, int], ...]:
+        """What this choice would change in the copies, without deciding it: (table, places) for each table that would change (a changed cell or header and a removed row count
+        as one place). The change is made with the same code as the decision, on a copy of the rows, and thrown away."""
+        st = self._state()
+        payload = self.item(item_id).payload
+        return self._would_change(st, (self._effect(st, payload, choice, value=value, values=values, line=line),))
+
+    def preview_kind(self, kind: str, scope: str, choice: str) -> tuple[tuple[str, int], ...]:
+        """`preview` for "apply to every item of this kind" (refused as `decide_kind` refuses)."""
+        st = self._state()
+        return self._would_change(st, [eff for _i, eff in self._bulk_effects(st, kind, scope, choice)[1]])
+
+    def _would_change(self, st: _State, effects) -> tuple[tuple[str, int], ...]:
+        tabs = [replace(t, headers=list(t.headers), rows=[list(r) for r in t.rows], alive=list(t.alive)) for t in st.tabs]
+        count: dict = {}
+
+        def record(tab, *_change):
+            count[tab.label] = count.get(tab.label, 0) + 1
+
+        for eff in effects:
+            self._apply(tabs, eff, 0, record, check_only=False)
+        return tuple((t.label, count[t.label]) for t in tabs if t.label in count)
+
+    def decide_kind(self, kind: str, scope: str, choice: str) -> LogEntry:
+        """Bulk (design 5.2): every OPEN group of `kind` (a kind of `utils.value_variants`) in `scope` ("ids", or "field": the other columns) gets its first suggestion
+        (USE) or is kept separate (KEEP); one entry names every item. Never for similar spellings. Refused when two of the groups share a value."""
+        st = self._state()
+        bulk, effects, groups = self._bulk_effects(st, kind, scope, choice)
         names = tuple(n for g in groups for n in self._names(g))
         entry = self._append(action="bulk", kind=kind, scope=scope, choice=choice, bulk=tuple(bulk), names=names, effects=tuple(effects),
                              links=self._links(st, [e for _i, e in effects]))

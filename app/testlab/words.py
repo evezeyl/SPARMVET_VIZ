@@ -277,7 +277,6 @@ TITLE_DAMAGE = "Excel damage"
 TITLE_SIMILAR = "Similar spelling, a guess"
 TITLE_LOST = "An id lost its partner"
 BTN_LEAVE_LOST = "Leave it as it is"
-SCOPE_HERE = "Scope: only the place shown."
 
 
 def lost_partner(value: str, table: str, was: str, had_in: Sequence[str], partners: Sequence[str], guess: bool, lines: Sequence[int], decision: int) -> str:
@@ -294,12 +293,29 @@ def lost_partner(value: str, table: str, was: str, had_in: Sequence[str], partne
             f"Leave it if that is what you want, or undo decision {decision} (the list of decisions, on the right).")
 
 
-def scope_ids(places: int, files: int) -> str:
-    return f"Scope: the id column of every file. This decision changes {places} {'place' if places == 1 else 'places'} in {files} {'file' if files == 1 else 'files'}."
+# Where a decision can change the files, and what each button would change (item 338; PROVISIONAL words). Counted from the change that the button would make.
+SCOPE_IDS = "Scope: the id column of every file."
+SCOPE_NOTHING = "Scope: nothing in the files is changed."
 
 
-def scope_column(column: str, table: str, places: int) -> str:
-    return f"Scope: only column `{column}` of {table}. This decision changes {places} {'place' if places == 1 else 'places'}."
+def scope_column(column: str, table: str) -> str:
+    return f"Scope: only column `{column}` of {table}."
+
+
+def scope_table(table: str) -> str:
+    return f"Scope: only {table}."
+
+
+def change_line(label: str, made: dict, *, removes: bool = False, up_to: bool = False) -> str:
+    """One line for one button. `made`: {file: places} of the change; `removes`: the places are removed rows; `up_to`: the value is not typed yet, so it is the most it can change."""
+    verb, unit = ("removes", "row") if removes else ("changes", "place")
+    total = sum(made.values())
+    if not total:
+        return f"{label}: {verb} 0 {unit}s."
+    files = ", ".join(f"{name} {n}" for name, n in made.items())
+    most = "up to " if up_to else ""
+    note = " A place that already holds what you type does not change." if up_to else ""
+    return f"{label}: {verb} {most}{total} {unit}{'' if total == 1 else 's'} in {len(made)} {'file' if len(made) == 1 else 'files'}: {files}.{note}"
 
 
 TITLE_ITEM = "An item"

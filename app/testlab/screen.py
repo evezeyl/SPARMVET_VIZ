@@ -548,7 +548,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         if v.note:
             parts.append(ui.div(ui.HTML(_md(v.note)), class_="spv-tl-note"))
         if v.scope:
-            parts.append(ui.div(v.scope, class_="spv-tl-note spv-tl-scope"))
+            said = "".join(f"<li>{_md(line)}</li>" for line in v.effects)
+            parts.append(ui.HTML(f'<div class="spv-tl-note spv-tl-scope"><div>{_md(v.scope)}</div><ul>{said}</ul></div>'))
         item = json.dumps(v.item_id)
         typed_js = "this.closest('.spv-tl-item').querySelector('.spv-tl-typed')"
         buttons = []
@@ -561,8 +562,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         if v.bulk:
             b = v.bulk
             lines = "".join(f"<li>{_md(l)}</li>" for l in b.lines)
+            lines_said = "".join(f"<div class=\"spv-tl-nodenote\">{_md(e)}</div>" for e in (b.use_effect, b.keep_effect))
             parts.append(ui.HTML(
-                f'<details class="spv-tl-details spv-tl-bulk"><summary>{_e(words.bulk_summary(b.title, b.count))}</summary><ul>{lines}</ul>'
+                f'<details class="spv-tl-details spv-tl-bulk"><summary>{_e(words.bulk_summary(b.title, b.count))}</summary><ul>{lines}</ul>{lines_said}'
                 f'<button type="button" class="spv-tl-btn" onclick="{_e(_send_once(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: true}"))}">{_e(b.use_label)}</button> '
                 f'<button type="button" class="spv-tl-btn" onclick="{_e(_send_once(ns("decide_bulk"), "{kind: " + json.dumps(b.kind) + ", scope: " + json.dumps(b.scope) + ", use: false}"))}">{_e(b.keep_label)}</button></details>'))
         if v.open_total > 1:

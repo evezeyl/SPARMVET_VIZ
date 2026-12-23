@@ -512,7 +512,7 @@ def test_an_id_that_lost_its_partner_becomes_an_item_and_undo_takes_it_back(tmp_
     assert sorted(i.table for i in items) == ["files.tsv", "meta.tsv"]               # both sides lost the partner: one item each
     view = m.item_view(next(i.id for i in items if i.table == "files.tsv"))
     assert view.title == words.TITLE_LOST and "`X` in files.tsv" in view.lines[0] and "meta.tsv" in view.lines[0]
-    assert view.scope == words.SCOPE_HERE
+    assert view.scope == words.SCOPE_NOTHING
     (d,) = m.decisions()
     m.undo(d.number)
     assert not [i for i in m.run.open_items() if i.category == "lost_partner"]       # the earlier state is back
@@ -539,7 +539,7 @@ def test_the_scope_is_said_before_the_decision(tmp_path):
     m = _capitals(tmp_path)
     ids_item = next(i for i in m.run.open_items() if i.category.startswith("group"))
     view = m.item_view(ids_item.id)
-    assert view.scope.startswith("Scope: the id column of every file.") and "in 2 files" in view.scope
+    assert view.scope == "Scope: the id column of every file." and any("in 1 file" in e or "in 2 files" in e for e in view.effects)
 
 
 # ---------------------------------------------------------------------------------------------------- item 342 (part): the total size
@@ -701,3 +701,86 @@ def test_a_leave_decision_whose_cause_is_undone_is_undone_with_it_and_said(tmp_p
     assert len(m.decisions()) == 2
     said = m.undo(m.decisions()[0].number)
     assert m.decisions() == () and "Also undone" in said
+
+
+# ---------------------------------------------------------------------------------------------------- round 2, step 2: the scope sentence says what the button really does
+def _cells(m):
+    """What the copies would hold now: {table: (headers, the live rows)}. Read apart from the sentence under test."""
+    return {t.label: (list(t.headers), [list(r) if t.alive[n] else None for n, r in enumerate(t.rows)]) for t in m.run._state().tabs}
+
+
+def _really_changed(before, after) -> dict:
+    """{table: places changed (a header or a cell) and rows removed}."""
+    out = {}
+    for label, (heads, rows) in before.items():
+        n = sum(1 for a, b in zip(heads, after[label][0]) if a != b)
+        for a, b in zip(rows, after[label][1]):
+            if a is None:
+                continue
+            n += 1 if b is None else sum(1 for x, y in zip(a, b) if x != y)
+        if n:
+            out[label] = n
+    return out
+
+
+def _mixed(tmp_path) -> PrepareModel:
+    """A group across three files (two places of one spelling, one of another), a similar pair, a single value (letter plus mark) and a repeated id in the metadata."""
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("meta.tsv", "id\tplace\nS008\tBode\nS008\tOslo\nT001\tA\u030a\nQ001\tx\n".encode())
+    m.add("data.tsv", b"id\tv\ns008\t1\ns008\t2\nT001\t3\nQ002\t4\n")
+    m.add("other.tsv", b"id\tw\nS008\t9\nT001\t9\nQ002\t9\n")
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    for name in ("meta.tsv", "data.tsv", "other.tsv"):
+        m.set_id(name, "id")
+    m.set_metadata("meta.tsv")
+    m.check()
+    return m
+
+
+def test_the_sentence_under_every_button_says_the_change_that_the_button_makes(tmp_path):
+    m0 = _mixed(tmp_path / "look")
+    items = [(i.category, i.id) for i in m0.run.open_items()]
+    kinds = {c.split("_")[0] for c, _ in items}
+    assert {"group", "single", "similar", "repeat"} <= kinds, items
+    checked = 0
+    for n, (category, item_id) in enumerate(items):
+        view = m0.item_view(item_id)
+        assert len(view.effects) == len(view.buttons), (category, view.effects)
+        for k, button in enumerate(view.buttons):
+            if button.kind == "typed":
+                assert "up to" in view.effects[k], view.effects[k]
+                continue
+            m = _mixed(tmp_path / f"press{n}_{k}")
+            before = _cells(m)
+            try:
+                m.press(item_id, button.key)
+            except NeedsConfirm:
+                m.confirm_question()
+            made = _really_changed(before, _cells(m))
+            line = view.effects[k]
+            assert line == words.change_line(button.label, made, removes=button.kind == "line"), (category, line, made)
+            checked += 1
+    assert checked >= 8
+
+
+def test_the_sentences_read_as_said_keep_separate_changes_nothing_and_a_similar_pair_counts_only_what_it_changes(tmp_path):
+    m = _three(tmp_path, b"id\tv\nS008\t1\n", b"id\tw\ns008\t2\n", b"id\tx\nS008\t3\n")
+    group = next(i for i in m.run.open_items() if i.category.startswith("group"))
+    view = m.item_view(group.id)
+    assert view.scope == "Scope: the id column of every file."
+    said = dict(zip([b.label for b in view.buttons], view.effects))
+    assert said["Keep separate"] == "Keep separate: changes 0 places."
+    assert said["Use S008 for all"] == "Use S008 for all: changes 1 place in 1 file: data.tsv 1."
+    assert said["Use s008 for all"] == "Use s008 for all: changes 2 places in 2 files: meta.tsv 1, other.tsv 1."
+
+
+def test_the_bulk_buttons_say_their_change_too(tmp_path):
+    m = _capitals(tmp_path)
+    view = m.item_view(next(i.id for i in m.run.open_items() if i.category.startswith("group")))
+    assert view.bulk is not None
+    assert view.bulk.keep_effect == words.change_line(view.bulk.keep_label, {})
+    before = _cells(m)
+    m.press_bulk(view.bulk.kind, view.bulk.scope, True)
+    assert view.bulk.use_effect == words.change_line(view.bulk.use_label, _really_changed(before, _cells(m)))
