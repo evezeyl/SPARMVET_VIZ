@@ -1043,6 +1043,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **359 (answers 319; demo recipe, Exploration and Audit; closes the shape question of issue #67) Genes by sequence type, virulence and resistance apart:** Her answer (Eve, 2026-12-23): option A; it is a demo recipe, so it needs to be correct. The table ST22_Anchor keeps virulence only (ResFinder is taken out of it), and a heatmap of resistance genes by sequence type is added, the same kind as the virulence heatmap (share of ALL samples of the ST, the number of samples in the tile, n per ST; D-1691). READING, flagged (mine): (a) the list of virulence and resistance genes per sample (combinations in one sample) is not built; (b) "correct" means the new figure is checked against the raw result files; a sample with no ResFinder row is looked at first (a review of 2026-11-11 found 4 such samples and, for 3 of them, resistance genes listed in the summary table), because "none found" and "not in the table" are not the same; what was found is shown to her before the figure is merged. Item 354 (a sample with no listed virulence gene stays) still applies.
 
+**360 (follows 344, features 1 and 2 of the comparison; TEST_LAB, Dummy data; REOPENS D-1187 for this function and drops the way to start "from a line of column names" of TEST_LAB.md section 8) Dummy data without any file:** Her answer (Eve, 2026-12-23): option B, drop it. Her reason: dummy files are for testing a recipe, and that is done by making them from the data that will be used. Neither making data from a list of column names nor setting a number of rows without a file is moved into the new tool. READING, flagged (mine): the way to start "from a recipe" (also in section 8, not built) is not decided by this answer.
+
 
 
 
