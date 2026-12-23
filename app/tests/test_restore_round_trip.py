@@ -18,6 +18,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_round_trip
 """
 import asyncio
 import io
+import json
 import subprocess
 import zipfile
 from types import SimpleNamespace
@@ -490,7 +491,8 @@ class Page:
 
 
 def steps_of(state: dict) -> list:
-    return [(n["id"], n["place"], n["node_type"], n["params"], n.get("for_plot"), n.get("reason"), n.get("decision_places")) for n in state.get("audit_pipeline") or []]
+    """Every step whole, as text: who verified it and when, what was seen (the row counts) and the type of each value (1 is not 1.0, true is not 1) must come back too."""
+    return [json.dumps(n, sort_keys=True, ensure_ascii=False) for n in state.get("audit_pipeline") or []]
 
 
 def assert_same(before: dict, after: dict):
