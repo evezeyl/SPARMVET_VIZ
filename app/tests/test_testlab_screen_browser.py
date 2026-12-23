@@ -125,16 +125,22 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
         pressed += 1
     assert 3 <= pressed < 30
     expect(page.locator(".spv-tl-node:has-text('6 Write (ready)')")).to_be_visible()
-    # Undo (right panel): the item is open again and Write is off again
+    # Undo (right panel) while she is at the Write step: the line says which step needs a choice and its button goes there (item 385); Write is off again
+    page.click(".spv-tl-node:has-text('6 Write')")
+    _wait(page)
     decisions = page.locator(".spv-tl-decision")
     count = decisions.count()
     assert count >= 3
     decisions.first.locator("button:has-text('Undo')").click()
     _wait(page)
     expect(page.locator(".spv-tl-decision")).to_have_count(count - 1)
-    _write_is_off(page)
-    page.click(".spv-tl-node:has-text('4 Items')")
+    line = page.locator(".spv-tl-message")
+    expect(line).to_contain_text(words.reopened(words.STEP_NAMES["items"]))
+    expect(page.locator("button:has-text('Write the corrected copies')")).to_be_disabled()
+    line.get_by_role("button", name=words.REOPENED_BUTTON).click()
     _wait(page)
+    expect(page.locator(".spv-tl-chosen")).to_contain_text("4 Items")
+    expect(page.locator(".spv-tl-message button")).to_have_count(0)          # she is on that step: nothing to point at
     assert page.locator(".spv-tl-centre .spv-tl-choice").count() > 0
     while page.locator(".spv-tl-centre .spv-tl-choice").count() and pressed < 60:
         page.locator(".spv-tl-centre .spv-tl-choice").first.click()

@@ -119,7 +119,7 @@ def testlab_ui():
             ui.div(
                 ui.div(ui.div(words.TOOL_TITLE, class_="spv-tl-intro-title"), ui.div(words.TOOL_INTRO, class_="spv-tl-note"),
                        *[ui.div(t, class_="spv-tl-note spv-tl-intro-step") for t in words.TOOL_STEPS],
-                       ui.div(words.TOOL_PROMISE, class_="spv-tl-note"), class_="spv-tl-intro"),
+                       ui.div(words.TOOL_PROMISE, class_="spv-tl-note"), ui.div(words.UNDO_HELP, class_="spv-tl-note"), class_="spv-tl-intro"),
                 ui.panel_conditional(when("files"), ui.div(
                     ui.input_file("files", words.FILE_BOX, multiple=True, accept=accept, button_label=words.FILE_BUTTON, placeholder=words.FILE_PLACEHOLDER),
                     ui.output_ui("files_view"))),
@@ -162,8 +162,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         except Exception:
             return None
 
+    reopened = reactive.Value("")          # the step an Undo opened a choice in; every later result line ends it
+
     def say(text: str, kind: str = "ok") -> None:
         message.set((kind, text))
+        reopened.set("")
 
     def changed() -> None:
         rev.set(rev.get() + 1)
@@ -193,6 +196,12 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             say(ok if ok is not None else (result if isinstance(result, str) else ""), "ok")
         changed()
         return True
+
+    def undoing(action) -> None:
+        """An Undo: run it, and when it opens a choice again say in which step (item 385)."""
+        before = model.open_choices() if model.run is not None else None
+        if attempt(action) and before is not None:
+            reopened.set(model.reopened_step(before))
 
     # ------------------------------------------------------------------ the files given
     @reactive.effect
@@ -305,7 +314,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.effect
     @reactive.event(input.undo_fix)
     def _undo_fix():
-        attempt(lambda: model.undo_fix(str(input.undo_fix())))
+        undoing(lambda: model.undo_fix(str(input.undo_fix())))
 
     @reactive.effect
     @reactive.event(input.decide)
@@ -322,7 +331,10 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.effect
     @reactive.event(input.confirm_question)
     def _confirm_question():
-        attempt(model.confirm_question)
+        if model.asked_to_undo():
+            undoing(model.confirm_question)
+        else:
+            attempt(model.confirm_question)
 
     @reactive.effect
     @reactive.event(input.cancel_question)
@@ -332,7 +344,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.effect
     @reactive.event(input.undo)
     def _undo():
-        attempt(lambda: model.undo(int(input.undo())))
+        undoing(lambda: model.undo(int(input.undo())))
 
     @reactive.effect
     @reactive.event(input.next_item)
@@ -364,7 +376,12 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         kind, text = message.get()
         if not text:
             return ui.div()
-        return ui.div(ui.HTML(_md(text)), class_={"ok": "spv-tl-message", "ask": "spv-tl-message spv-tl-ask"}.get(kind, "spv-tl-message spv-tl-bad"), role="status")
+        again = reopened.get()
+        parts = [ui.HTML(_md(text))]
+        if again and again != step.get():          # on that step already, there is nothing to point at
+            parts += [" " + words.reopened(STEP_NAMES[again]) + " ",
+                      ui.tags.button(words.REOPENED_BUTTON, type="button", class_="spv-tl-btn", onclick=_send(ns("go"), json.dumps(again)))]
+        return ui.div(*parts, class_={"ok": "spv-tl-message", "ask": "spv-tl-message spv-tl-ask"}.get(kind, "spv-tl-message spv-tl-bad"), role="status")
 
     def _section(key: str, title: str, body, here: str):
         """One section of the menu (Bootstrap's accordion look, drawn by the server: one is open, the open tool; a click sends the tool)."""

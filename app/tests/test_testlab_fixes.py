@@ -43,6 +43,29 @@ def _titles(m):
     return {m.run.item_number(i.id): m.item_view(i.id).title for i in m.run.open_items()}
 
 
+# ---------------------------------------------------------------------------------------------------- after an Undo, the step where a choice is open again (item 385)
+
+def test_an_undo_that_opens_a_choice_again_names_its_step_and_one_that_opens_none_names_none(tmp_path):
+    m = _capitals(tmp_path)
+    before = m.open_choices()
+    assert m.reopened_step(before) == "", "nothing changed: no step"
+    item = m.run.open_items()[0].id
+    m.press(item, m.item_view(item).buttons[0].key)
+    decided = m.open_choices()
+    assert m.reopened_step(decided) == "", "nothing changed: no step"
+    m.undo(m.run.active_decisions()[0].number)
+    assert m.reopened_step(decided) == "items"
+
+
+def test_taking_back_a_choice_about_the_characters_points_at_the_inside_step(tmp_path):
+    m = _two(tmp_path, "id\tv\nS1\tTromsø\u00a0\u00f8y\n".encode(), b"id\tw\nS1\t1\n")
+    kind = next(k for k, state in m.run.kind_states().items() if state == "pending")
+    m.accept_fixes([kind])
+    decided = m.open_choices()
+    m.undo_fix(kind)
+    assert m.reopened_step(decided) == "inside"
+
+
 # ---------------------------------------------------------------------------------------------------- 1 a stale or double press
 def test_a_second_press_of_the_same_item_is_ignored_and_loses_nothing(tmp_path):
     m = _capitals(tmp_path)

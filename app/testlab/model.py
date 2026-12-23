@@ -1249,6 +1249,21 @@ class PrepareModel:
         return words.undone_more(list(more))
 
     # ---- write (step 6) ---------------------------------------------------------------------------------------------------------
+    def open_choices(self) -> frozenset:
+        """What waits for a choice now, each as (the step it is made in, its key): the kinds of characters not yet accepted or kept, and the open items."""
+        run = self._need_run()
+        kinds = {("inside", key) for key, state in run.kind_states().items() if state == "pending"}
+        return frozenset(kinds | {("items", i.id) for i in run.open_items()})
+
+    def reopened_step(self, before: frozenset) -> str:
+        """The first step with a choice that was not open in `before` (the `open_choices` of before an Undo); "" when the Undo opened none."""
+        new = {step for step, _key in self.open_choices() - before}
+        return next((step for step in ("inside", "items") if step in new), "")
+
+    def asked_to_undo(self) -> bool:
+        """True while the open question is about taking back a choice about the characters (its confirmation is an Undo)."""
+        return self._question is not None and self._question[1][0] == "undo_fix"
+
     def refusal(self) -> Optional[str]:
         """Why the copies cannot be written now, in the approved words (text 15); None when they can."""
         run = self._need_run()
