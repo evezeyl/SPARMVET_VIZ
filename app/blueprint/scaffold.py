@@ -16,7 +16,7 @@ Not here: the old TEST_LAB scaffold (`test_lab.scaffolder`) stays until TL10; BL
 not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (BP-S1 boundary test).
 
 # @deps
-# provides: function:read_tables, function:check_readable, function:scaffold, function:scaffold_tables, function:table_schema, constant:TABLE_KINDS, constant:KIND_DATA, constant:KIND_ADDITIONAL, constant:KIND_METADATA, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
+# provides: function:read_tables, function:read_file, function:column_note, function:check_readable, function:scaffold, function:scaffold_tables, function:table_schema, constant:TABLE_KINDS, constant:KIND_DATA, constant:KIND_ADDITIONAL, constant:KIND_METADATA, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
 # consumes: app/shared/file_check.py (reason, name_refusal), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (NotUtf8Error), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
 # consumed_by: app/tests/test_blueprint_new_recipe_steps.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_scaffold.py, app/blueprint/screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225, D-1135)
@@ -188,10 +188,25 @@ def read_tables(files: Sequence[Union[str, Path]], *, table_ids: Optional[Mappin
         if table_id in seen:
             raise ScaffoldRefused(f"the files {seen[table_id].name} and {file.name} both give the table id '{table_id}': give one of them another table id")
         seen[table_id] = file
-        rows, suggested = _read(file, table_id, test_lab_offered=test_lab_offered)
-        columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header)) for c in suggested)
-        tables.append(TableInfo(table_id, file, rows, columns))
+        tables.append(read_file(file, table_id, test_lab_offered=test_lab_offered))
     return tables
+
+
+def read_file(file: Union[str, Path], table_id: Optional[str] = None, *, test_lab_offered: bool = False) -> TableInfo:
+    """One data file read and described, with NO rule about its table id (`table_id`, else the file name as a key, which may be empty, equal to another file's or
+    `metadata_schema`). For the screen: every file the user gave is shown, a problem with the ids is said where she can correct it, and `scaffold_tables` refuses it at Create."""
+    file = Path(file)
+    table_id = table_id if table_id is not None else sanitize_name(file.stem)
+    rows, suggested = _read(file, table_id or "table", test_lab_offered=test_lab_offered)
+    columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header)) for c in suggested)
+    return TableInfo(table_id, file, rows, columns)
+
+
+def column_note(column: ColumnInfo, rows: int) -> str:
+    """What the screen says about a column beside its proposed type (why it is text, whether every row is different, whether the name often holds an id, how many are missing).
+    A file with no row says nothing about its values."""
+    return " ".join(x for x in (column.reason, "every row has its own value" if rows and column.all_different else "", "the name often holds an id" if column.often_an_id else "",
+                                f"{column.missing} missing" if column.missing else "") if x)
 
 
 # -- the draft
@@ -339,7 +354,7 @@ def scaffold_tables(recipe_id: str, tables: Sequence[TableChoice], out_dir: Unio
             table_notes = [n for n in table_notes if "has no id column" not in n]
             table_notes.append(f"Table '{table_id}' is additional data (a look-up): it takes no part in the completion of the ids, so it declares no id column.")
         if kind == KIND_METADATA:
-            table_notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. Its join comes next: a left join from a data table in tier 1 (J16).")
+            table_notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. Its join comes next.")
         notes.extend(table_notes)
     recipe = minimal_recipe(recipe_id, label=label, schemas=schemas[KIND_DATA], joins=None, plots={})
     placed: dict = {}
@@ -376,7 +391,7 @@ def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSugge
             notes.append(f"Table '{table}', column '{c.header}': the type is {type_name}, as you changed it (the rule proposed {c.type}).")
         elif as_text and c.type != TEXT_TYPE:
             role = "the id" if c.header == choice.id_column else "a join key"
-            notes.append(f"Table '{table}', column '{c.header}' is {role}: it starts as text ({TEXT_TYPE}), not {c.type}, so that no zero or sign is lost (an id is text, D-0225).")
+            notes.append(f"Table '{table}', column '{c.header}' is {role}: it starts as text ({TEXT_TYPE}), not {c.type}, so that no zero or sign is lost (an id is text).")
         elif c.reason:
             notes.append(f"Table '{table}', column '{c.header}' is text: {c.reason}.")
     id_key = by_header[choice.id_column].key if choice.id_column is not None else None
@@ -404,7 +419,7 @@ def table_schema(choice: TableChoice, kind: str = KIND_DATA) -> Tuple[str, dict,
         notes = [n for n in notes if "has no id column" not in n]
         notes.append(f"Table '{table_id}' is additional data (a look-up): it takes no part in the completion of the ids, so it declares no id column.")
     if kind == KIND_METADATA:
-        notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. It must be joined with a left join from a data table in tier 1 (J16), and the recipe needs another table (S10).")
+        notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. It must be joined with a left join from a data table in tier 1, and the recipe needs another table.")
     return table_id, schema, tuple(notes)
 
 

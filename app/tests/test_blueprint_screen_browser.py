@@ -52,6 +52,7 @@ def test_start_from_a_data_file_and_see_the_fields(bp_page: Page):
     page.set_input_files("#bp-data_files", str(page.data_file))
     expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
     page.select_option("#bp-idcol_isolates_tsv", "isolate")
+    page.select_option("#bp-kind_isolates_tsv", "data")
     page.click("#bp-create_session")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine

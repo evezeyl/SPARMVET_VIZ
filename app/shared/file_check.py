@@ -70,7 +70,8 @@ def table_kind(schema: Any) -> str:
     return _KINDS.get(source.get("type"), "") if isinstance(source, dict) else ""
 
 
-def _format_refusal(name: str, kind: str) -> Optional[str]:
+def _format_refusal(name: str, kind: str, reader: str = "This dataset", converter: str = "Data Import does not convert files",
+                    cannot: str = "this dataset can be read from") -> Optional[str]:
     """The refusal of a file whose format is not the format the table is read from (`table_kind`), or None when it is.
     Converting a file for the user is not decided, so none is done: the user converts it and uploads it again."""
     suffix = Path(name).suffix.lower()
@@ -79,24 +80,24 @@ def _format_refusal(name: str, kind: str) -> Optional[str]:
     if suffix == ".parquet" and kind == "parquet":
         return None
     if kind == "parquet":
-        return say(f"This dataset is read from a Parquet file; '{name}' is not, and Data Import does not convert files.",
+        return say(f"{reader} is read from a Parquet file; '{name}' is not, and {converter}.",
                    "Upload a Parquet file for this dataset.")
     kinds = {**_COMMA, **_EXCEL}
     if suffix in kinds:
-        return say(f"'{name}' is {kinds[suffix]}. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
+        return say(f"'{name}' is {kinds[suffix]}. {reader} is read from a tab-separated file (.tsv), and {converter}.",
                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
     if suffix == ".parquet":
-        return say(f"'{name}' is a Parquet file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
+        return say(f"'{name}' is a Parquet file. {reader} is read from a tab-separated file (.tsv), and {converter}.",
                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
-    return say(f"'{name}' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv).",
+    return say(f"'{name}' is not a file type {cannot}. It is read from a tab-separated file (.tsv).",
                "Upload a tab-separated file (.tsv).")
 
 
 def name_refusal(name: str, kind: str = "tsv", test_lab_offered: bool = False) -> Optional[str]:
     """The one rule of the file NAME, public for the screens that take a data file without a table schema (BLUEPRINT, D-1000): None when `name` has the format `kind`
-    ("tsv" by default), else the refusal of `check_file`, word for word. The content is never looked at. `test_lab_offered` adds the one sentence that says where Test Lab converts the file
-    (`TEST_LAB_CONVERT_POINTER`); without it the words are the ones HOME shows."""
-    refusal = _format_refusal(name, kind)
+    ("tsv" by default), else the refusal of `check_file`, in the words of a screen that has no dataset and no Data Import panel (PROVISIONAL words). The content is never
+    looked at. `test_lab_offered` adds the one sentence that says where Test Lab converts the file (`TEST_LAB_CONVERT_POINTER`)."""
+    refusal = _format_refusal(name, kind, reader="A table", converter="the file is not converted here", cannot="a table can be read from")
     return refusal + TEST_LAB_CONVERT_POINTER if refusal and test_lab_offered else refusal
 
 

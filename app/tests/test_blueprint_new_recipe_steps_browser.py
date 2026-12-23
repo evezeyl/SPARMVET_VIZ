@@ -75,18 +75,128 @@ def test_the_first_screen_has_no_join_a_popup_previews_the_data_and_the_recipe_i
         expect(page.locator("#new_recipe_preview")).to_have_count(0, timeout=10000)
         # the choices, then the recipe with the tables only
         page.select_option("#bp-idcol_amr_tsv", "sample")
+        page.select_option("#bp-kind_amr_tsv", "data")
         page.select_option("#bp-idcol_metadata_tsv", "sample")
         page.select_option("#bp-kind_metadata_tsv", "metadata")
         page.select_option("#bp-idcol_lookup_tsv", "__none__")
         page.select_option("#bp-kind_lookup_tsv", "additional")
         page.click("#bp-create_session")
         _wait(page)
-        expect(page.locator("#bp-message_text")).to_contain_text("New join", timeout=30000)
-        expect(page.locator("#bp-message_text")).to_contain_text("metadata table needs its join")
+        expect(page.locator("#bp-next_step_text")).to_contain_text("New join", timeout=30000)
+        expect(page.locator("#bp-next_step_text")).to_contain_text("metadata table is not joined yet")
         tree = page.locator(".spv-bp-tree")
         expect(tree).to_contain_text("amr")
         expect(tree).to_contain_text("lookup")
         expect(tree).to_contain_text("metadata_schema")
+    finally:
+        page.close()
+
+
+def _new_recipe(page: Page, app, recipe_id: str) -> None:
+    page.goto(app.url)
+    page.wait_for_selector("#bp-start_new")
+    page.click("#bp-start_new")
+    _wait(page)
+    page.fill("#bp-new_id", recipe_id)
+
+
+def _give(page: Page, files, *names: str) -> None:
+    page.set_input_files("#bp-data_files", [str(files / n) for n in names])
+    for n in names:
+        expect(page.locator(".spv-bp-filecard", has=page.locator("strong", has_text=n))).to_have_count(1, timeout=15000)
+    _wait(page)
+
+
+def test_a_file_added_later_or_given_again_keeps_the_choices_already_made_and_no_kind_is_assumed(browser, screen_app, files):
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    try:
+        _new_recipe(page, screen_app, "kept")
+        _give(page, files, "amr.tsv", "metadata.tsv")
+        expect(page.locator("#bp-kind_amr_tsv")).to_have_value("")      # no kind is chosen for her
+        page.fill("#bp-tid_amr_tsv", "resfinder")
+        page.select_option("#bp-idcol_metadata_tsv", "sample")
+        page.select_option("#bp-kind_metadata_tsv", "metadata")
+        _wait(page)
+        _give(page, files, "lookup.tsv")
+
+        def unchanged():
+            expect(page.locator("#bp-tid_amr_tsv")).to_have_value("resfinder")
+            expect(page.locator("#bp-idcol_amr_tsv")).to_have_value("")
+            expect(page.locator("#bp-kind_amr_tsv")).to_have_value("")
+            expect(page.locator("#bp-idcol_metadata_tsv")).to_have_value("sample")
+            expect(page.locator("#bp-kind_metadata_tsv")).to_have_value("metadata")
+
+        unchanged()
+        expect(page.locator("#bp-idcol_lookup_tsv")).to_have_value("")
+        expect(page.locator("#bp-kind_lookup_tsv")).to_have_value("")
+        page.select_option("#bp-idcol_lookup_tsv", "__none__")
+        _wait(page)
+        _give(page, files, "amr.tsv")      # the same file again
+        unchanged()
+        expect(page.locator("#bp-idcol_lookup_tsv")).to_have_value("__none__")
+        # Create is refused while a kind is not chosen, and the sentence names the file
+        page.select_option("#bp-idcol_amr_tsv", "sample")
+        page.click("#bp-create_session")
+        _wait(page)
+        expect(page.locator("#bp-message_text")).to_contain_text("Say what kind of table amr.tsv is")
+        expect(page.locator("#bp-create_session")).to_be_visible()
+        # a new recipe starts empty, also for a file of the same name
+        page.click("#bp-cancel_new")
+        _wait(page)
+        page.click("#bp-start_new")
+        _wait(page)
+        _give(page, files, "amr.tsv")
+        expect(page.locator("#bp-tid_amr_tsv")).to_have_value("amr")
+        expect(page.locator("#bp-idcol_amr_tsv")).to_have_value("")
+    finally:
+        page.close()
+
+
+def test_two_files_that_give_one_table_id_are_both_shown_and_the_user_can_solve_it_there(browser, screen_app, files):
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    for name in ("a-b.tsv", "a_b.tsv"):
+        (files / name).write_text("sample\tn\ns1\t1\n", encoding="utf-8")
+    page = browser.new_page()
+    try:
+        _new_recipe(page, screen_app, "clash")
+        _give(page, files, "a-b.tsv", "a_b.tsv")
+        cards = page.locator(".spv-bp-filecard")
+        expect(cards).to_have_count(2)
+        expect(page.locator(".spv-bp-filecard [role=alert]", has_text="given to a-b.tsv and a_b.tsv")).to_have_count(2, timeout=15000)
+        _give(page, files, "lookup.tsv")      # a later file is taken and shown
+        expect(cards).to_have_count(3)
+        for i in (0, 1):
+            cards.nth(i).locator("select[id^='bp-idcol_']").select_option("sample")
+            cards.nth(i).locator("select[id^='bp-kind_']").select_option("data")
+        cards.nth(2).locator("select[id^='bp-idcol_']").select_option("__none__")
+        cards.nth(2).locator("select[id^='bp-kind_']").select_option("additional")
+        page.click("#bp-create_session")
+        _wait(page)
+        expect(page.locator("#bp-message_text")).to_contain_text("both give the table id 'a_b'")
+        cards.nth(1).locator("input[type=text]").fill("a_b_second")
+        expect(page.locator(".spv-bp-filecard [role=alert]")).to_have_count(0, timeout=15000)
+        page.click("#bp-create_session")
+        expect(page.locator(".spv-bp-tree")).to_contain_text("a_b_second", timeout=30000)
+    finally:
+        page.close()
+
+
+def test_the_preview_shows_text_for_the_column_chosen_as_the_id(browser, screen_app, files):
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    try:
+        (files / "nums.tsv").write_text("sample\tn\n1\t5\n2\t6\n", encoding="utf-8")
+        _new_recipe(page, screen_app, "types")
+        _give(page, files, "nums.tsv")
+        head = page.locator("#new_recipe_preview thead th").first
+        for chosen, shown in (("", "Int64"), ("sample", "String"), ("__none__", "Int64")):      # changed after the popup was opened once: the next one says the new thing
+            page.select_option("#bp-idcol_nums_tsv", chosen)
+            _wait(page)
+            page.click("#bp-preview_nums_tsv")
+            expect(head).to_contain_text(shown, timeout=15000)
+            page.click(".modal-footer button")
+            expect(page.locator("#new_recipe_preview")).to_have_count(0, timeout=10000)
     finally:
         page.close()
 
@@ -100,5 +210,51 @@ def test_the_grey_text_of_the_top_banner_is_on_a_new_line_under_the_title(browse
         sub = page.locator(".spv-bp-titles .spv-bp-sub").bounding_box()
         assert sub["y"] >= title["y"] + title["height"] - 1, (title, sub)      # the grey text starts below the title, not beside it
         assert sub["x"] <= title["x"] + 2
+    finally:
+        page.close()
+
+
+def test_the_line_about_the_metadata_names_the_whole_next_step_as_the_screen_has_it_and_stays_until_it_is_done(browser, screen_app, files):
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    try:
+        _new_recipe(page, screen_app, "joined")
+        _give(page, files, "amr.tsv", "metadata.tsv")
+        for key, kind in (("amr_tsv", "data"), ("metadata_tsv", "metadata")):
+            page.select_option(f"#bp-idcol_{key}", "sample")
+            page.select_option(f"#bp-kind_{key}", kind)
+        page.click("#bp-create_session")
+        line = page.locator("#bp-next_step_text")
+        expect(line).to_contain_text("not joined yet", timeout=30000)
+        # 1) "Recipe parts", "Tier 1" under the data table
+        page.locator("button[onclick*='tier:schema:amr:tier1']").first.click()
+        _wait(page)
+        expect(line).to_be_visible()      # another message does not take it away
+        # 2) "New join"
+        page.locator("#bp-right_view button", has_text="New join").click()
+        _wait(page)
+        page.fill("#bp-br_id", "amr_meta")
+        page.fill("#bp-br_label", "AMR with metadata")
+        page.click("#bp-br_with + div .selectize-input, #bp-br_with-selectized")
+        page.locator(".selectize-dropdown-content .option", has_text="metadata_schema").click()
+        page.keyboard.press("Escape")
+        page.click("#bp-branch_do")
+        _wait(page)
+        expect(line).to_contain_text("not joined yet")      # the join is there and has no step yet
+        # 3) its Tier 1, "+ Add a step here", a join step
+        page.locator("button[onclick*='tier:join:amr_meta:tier1']").first.click()
+        _wait(page)
+        page.click("#bp-add_open")
+        _wait(page)
+        page.select_option("#bp-step_action", "polars_join")
+        _wait(page)
+        # the fields are called what the line says
+        page.fill("#bp-sp_right_ingredient", "metadata_schema")
+        page.fill("#bp-sp_on", "sample")
+        page.select_option("#bp-sp_how", "left")
+        page.select_option("#bp-sp_maintain_order", "left_right")
+        page.click("#bp-step_save")
+        expect(line).to_have_count(0, timeout=30000)      # done: the line goes
+        expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
     finally:
         page.close()

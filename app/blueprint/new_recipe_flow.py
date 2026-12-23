@@ -1,12 +1,12 @@
 """The headless part of "New recipe from data files" on the screen (slice BP-S18; design BLUEPRINT.md section 14.2, words of 8.2 "New recipe").
 
-The screen holds the uploaded files in a scratch folder (`UploadedFiles`), reads them as text (`scaffold.read_tables`: the proposed type of every column, whether a column can be an
+The screen holds the uploaded files in a scratch folder (`UploadedFiles`), reads them as text (`scaffold.read_file`: the proposed type of every column, whether a column can be an
 id), asks the user for the table id, the id column and the kind of each table (data, metadata, look-up), shows a preview of each file on request, and then `create_session` writes the draft with the scaffold (`scaffold.scaffold_tables`: the tables only, no join; the joins are added later with "New join")
 into a scratch folder and imports it as a NEW BLUEPRINT session (`DraftStore.import_recipe`): the session holds its own copy of the recipe, of the example-data file and of
 every data file. Nothing is written in HOME's folders or next to the user's files. Nothing is assumed: the scaffold refuses a missing id choice.
 
 # @deps
-# provides: class:UploadedFiles, function:create_session, class:Created, class:Preview, function:preview_of, constant:PREVIEW_ROWS
+# provides: function:card_key, class:CardChoice, function:id_clashes, class:UploadedFiles, function:create_session, class:Created, class:Preview, function:preview_of, constant:PREVIEW_ROWS
 # consumes: app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_flow.py, app/tests/test_blueprint_new_recipe_steps.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from app.shared.file_check import name_refusal
-from app.blueprint.scaffold import ScaffoldRefused, TableChoice, TableInfo, check_readable, read_tables, scaffold_tables
+from app.blueprint.scaffold import KIND_METADATA, TEXT_TYPE, ScaffoldRefused, TableChoice, TableInfo, check_readable, column_note, read_file, scaffold_tables
 from utils.field_suggest import read_text_table
 from blueprint_arch.draft_session import DraftSession, DraftStore, SessionRefused
 
@@ -70,13 +70,41 @@ class UploadedFiles:
     def paths(self) -> List[Path]:
         return [self.folder / n for n in self.names]
 
-    def read(self, table_ids: Optional[Dict[str, str]] = None) -> List[TableInfo]:
-        """Each file read as text (all rows): the columns, the proposed types, the facts about each column. `table_ids` maps a file name to the id the user gave its table."""
-        ids = {str(self.folder / n): v for n, v in (table_ids or {}).items() if v}
-        return read_tables(self.paths(), table_ids=ids, test_lab_offered=self.test_lab_offered)
+    def read(self) -> List[TableInfo]:
+        """Each file read as text (all rows): the columns, the proposed types, the facts about each column. Each file is read on its own, so that two files whose names give
+        the same table id are both shown (`id_clashes` says it; Create refuses it)."""
+        return [read_file(path, test_lab_offered=self.test_lab_offered) for path in self.paths()]
 
     def close(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def card_key(name: str, taken: Sequence[str]) -> str:
+    """The part of an input id that stands for a file. Two names must never share one (`a-b.tsv` and `a_b.tsv` would): the second gets a number."""
+    base = "".join(c if c.isalnum() else "_" for c in name)
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}_{n}", n + 1
+    return key
+
+
+@dataclass(frozen=True)
+class CardChoice:
+    """What the user has said on the card of one file, kept while other files are given: the table id, the id column ("" not chosen yet) and the kind ("" not chosen yet)."""
+    table_id: str
+    id_column: str = ""
+    kind: str = ""
+
+
+def id_clashes(cards: Sequence[Tuple[str, str, str]]) -> Dict[str, str]:
+    """`cards` is (file name, table id as typed, kind). The files whose table ids are equal, each with the sentence shown on its card (PROVISIONAL words). The metadata is left out:
+    the recipe names it `metadata_schema` whatever is typed."""
+    by_id: Dict[str, List[str]] = {}
+    for name, table_id, kind in cards:
+        if table_id and kind != KIND_METADATA:
+            by_id.setdefault(table_id, []).append(name)
+    return {name: f"The table id '{table_id}' is given to {' and '.join(names)}. Give one of them another table id: the recipe is not made while two are equal."
+            for table_id, names in by_id.items() if len(names) > 1 for name in names}
 
 
 @dataclass(frozen=True)
@@ -110,13 +138,15 @@ class Preview:
     rows: int
 
 
-def preview_of(info: TableInfo, limit: int = PREVIEW_ROWS) -> Preview:
-    """The preview of a file already read (`UploadedFiles.read`): the first rows as read plus the proposed type of every column. Nothing is written or changed."""
+def preview_of(info: TableInfo, limit: int = PREVIEW_ROWS, *, id_column: Optional[str] = None, table_id: Optional[str] = None) -> Preview:
+    """The preview of a file already read (`UploadedFiles.read`): the first rows as read plus the type of every column as it would be written: the proposed one, and text for
+    `id_column`, the column the user chose as the id. Nothing is written or changed."""
     frame = read_text_table(info.file).head(limit)
     first = tuple(tuple("" if v is None else str(v) for v in row) for row in frame.iter_rows())
-    notes = tuple(" ".join(x for x in (c.reason, "every row has its own value" if c.all_different else "", "the name often holds an id" if c.often_an_id else "",
-                                       f"{c.missing} missing" if c.missing else "") if x) for c in info.columns)
-    return Preview(info.table_id, tuple(c.header for c in info.columns), tuple(c.type for c in info.columns), notes, first, info.rows)
+    types = tuple(TEXT_TYPE if c.header == id_column else c.type for c in info.columns)
+    notes = tuple(" ".join(x for x in ("written as text because you chose it as the id." if c.header == id_column and c.type != TEXT_TYPE else "", column_note(c, info.rows)) if x)
+                  for c in info.columns)
+    return Preview(table_id or info.table_id, tuple(c.header for c in info.columns), types, notes, first, info.rows)
 
 
-__all__ = ["UploadedFiles", "Created", "Preview", "preview_of", "PREVIEW_ROWS", "create_session", "ScaffoldRefused", "SessionRefused", "os"]
+__all__ = ["card_key", "CardChoice", "id_clashes", "UploadedFiles", "Created", "Preview", "preview_of", "PREVIEW_ROWS", "create_session", "ScaffoldRefused", "SessionRefused", "os"]

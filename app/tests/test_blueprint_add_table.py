@@ -191,7 +191,7 @@ def test_the_metadata_lands_at_the_top_as_metadata_schema_and_the_check_says_wha
     raw = m.raw()
     assert m.has_metadata() and "metadata_schema" in raw and "ignored" not in raw["data_schemas"]
     assert raw["metadata_schema"]["completion"]["marker"] == "metadata_schema_not_in_original_data"
-    assert any("left join" in n for n in result.notes) and any("S10" in n for n in result.notes)
+    assert any("left join" in n for n in result.notes) and any("needs another table" in n for n in result.notes)
     listing = yaml.safe_load(m.session.example_data_file.read_text(encoding="utf-8"))
     assert "metadata_schema" in str(listing) and "data/meta.tsv" in str(listing)
     assert not any("metadata table and no table under data_schemas" in line for line, _, _ in m.alert_lines())   # data tables exist: no S10

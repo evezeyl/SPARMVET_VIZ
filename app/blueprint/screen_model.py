@@ -43,7 +43,7 @@ from app.blueprint.settings import BlueprintSettings
 from app.shared.file_check import name_refusal
 from app.shared.catalogues import checker_catalogs
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
-from utils import recipe_branch, recipe_tiers
+from utils import action_names, recipe_branch, recipe_tiers
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
@@ -785,6 +785,15 @@ class ScreenModel:
     def has_metadata(self) -> bool:
         raw = self.raw()
         return isinstance(raw, dict) and recipe_tiers.METADATA_SCHEMA in raw
+
+    def metadata_needs_join(self) -> bool:
+        """True while the recipe has a metadata table that no join step brings in (a left `polars_join` in the tier 1 of a join): what HOME's gate still refuses (S11, J17)."""
+        raw = self.raw()
+        if not isinstance(raw, dict) or recipe_tiers.METADATA_SCHEMA not in raw:
+            return False
+        joins = raw.get("joins")
+        return not any(isinstance(step, dict) and step.get("action") == action_names.JOIN and step.get("right_ingredient") == recipe_tiers.METADATA_SCHEMA and step.get("how") == "left"
+                       for body in (joins.values() if isinstance(joins, dict) else []) for step in recipe_tiers.step_list(body, "tier1"))
 
     def add_table(self, choice: TableChoice, kind: str = KIND_DATA) -> Result:
         """"Add a table from a data file" to the open recipe (D-1381): the file is checked as for a new recipe and gets the schema of the one scaffold (`scaffold.table_schema`);

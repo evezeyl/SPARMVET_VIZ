@@ -159,7 +159,7 @@
 
 ## `app/blueprint/new_recipe_flow.py`
 - **Role:** `info`
-- **provides:** `class:UploadedFiles`, `function:create_session`, `class:Created`, `class:Preview`, `function:preview_of`, `constant:PREVIEW_ROWS`
+- **provides:** `function:card_key`, `class:CardChoice`, `function:id_clashes`, `class:UploadedFiles`, `function:create_session`, `class:Created`, `class:Preview`, `function:preview_of`, `constant:PREVIEW_ROWS`
 - **consumes:** `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_new_recipe_flow.py`, `app/tests/test_blueprint_new_recipe_steps.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
@@ -180,7 +180,7 @@
 
 ## `app/blueprint/scaffold.py`
 - **Role:** `info`
-- **provides:** `function:read_tables`, `function:check_readable`, `function:scaffold`, `function:scaffold_tables`, `function:table_schema`, `constant:TABLE_KINDS`, `constant:KIND_DATA`, `constant:KIND_ADDITIONAL`, `constant:KIND_METADATA`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
+- **provides:** `function:read_tables`, `function:read_file`, `function:column_note`, `function:check_readable`, `function:scaffold`, `function:scaffold_tables`, `function:table_schema`, `constant:TABLE_KINDS`, `constant:KIND_DATA`, `constant:KIND_ADDITIONAL`, `constant:KIND_METADATA`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
 - **consumes:** `app/shared/file_check.py (reason`, `name_refusal)`, `libs/ingestion/src/ingestion/ingestor.py (check_text_encoding)`, `libs/utils/src/utils/errors.py (NotUtf8Error)`, `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
 - **consumed_by:** `app/tests/test_blueprint_new_recipe_steps.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_scaffold.py`, `app/blueprint/screen_model.py`, `app/tests/test_blueprint_add_table.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225`, `D-1135)`
@@ -208,7 +208,7 @@
 
 ## `app/blueprint/words.py`
 - **Role:** `info`
-- **provides:** `constant:FILES_TAKEN`, `constant:NEXT_JOIN_LINE`, `constant:KIND_CHOICES`, `function:files_taken`, `function:created_line`, `function:preview_title`, `function:preview_line`
+- **provides:** `constant:KIND_NOT_CHOSEN`, `constant:METADATA_JOIN_LINE`, `function:kind_not_chosen`, `constant:FILES_TAKEN`, `constant:NEXT_JOIN_LINE`, `constant:KIND_CHOICES`, `function:files_taken`, `function:created_line`, `function:preview_title`, `function:preview_line`
 - **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_new_recipe_steps.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
 

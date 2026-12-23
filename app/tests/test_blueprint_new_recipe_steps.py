@@ -8,10 +8,12 @@ blocks the files that come after it. The files are made up here.
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
 # @end_deps
 """
+import re
+
 import pytest
 
-from app.blueprint.new_recipe_flow import UploadedFiles
-from app.blueprint.scaffold import ScaffoldRefused
+from app.blueprint.new_recipe_flow import UploadedFiles, card_key, id_clashes
+from app.blueprint.scaffold import ScaffoldRefused, column_note
 from app.shared.file_check import TEST_LAB_CONVERT_POINTER, TEST_LAB_WAY_OUT, check_file, name_refusal
 
 WINDOWS_SEMICOLON = "sample;place\ns1;Troms\u00f8\ns2;Oslo\n".encode("cp1252")      # the original of the report: Windows-1252, semicolons
@@ -40,7 +42,10 @@ def test_without_test_lab_the_words_are_the_ones_home_shows():
     try:
         with pytest.raises(ScaffoldRefused) as refused:
             plain.add("amr.csv", WINDOWS_SEMICOLON)
-        assert refused.value.reason == name_refusal("amr.csv") == check_file(plain.folder, "amr.csv", HOME_SCHEMA).error
+        # HOME's rule, in the words of a screen that has no dataset and no Data Import panel
+        assert refused.value.reason == name_refusal("amr.csv") and not check_file(plain.folder, "amr.csv", HOME_SCHEMA).ok
+        assert "dataset" not in refused.value.reason and "Data Import" not in refused.value.reason
+        assert "This dataset" in check_file(plain.folder, "amr.csv", HOME_SCHEMA).error
         assert "Prepare and check files" not in refused.value.reason
     finally:
         plain.close()
@@ -99,6 +104,7 @@ from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, Jo
 from app.blueprint.screen_model import ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.blueprint import words
+from app.blueprint.words import created_line
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore
 
@@ -193,3 +199,73 @@ def test_the_preview_shows_the_first_rows_as_read_and_the_proposed_type_of_each_
     assert len(short.first_rows) == 2 and short.rows == 2
     assert "first 20 of 30" in words.preview_line(20, 30) and "All 2 rows" in words.preview_line(2, 2)
     assert len(preview_of(long_one, limit=5).first_rows) == 5
+
+
+# -- the review fixes (H1, H2, M2, M3, the words)
+
+def test_two_names_never_share_the_inputs_of_a_card():
+    assert card_key("amr.tsv", ()) == "amr_tsv"
+    first = card_key("a-b.tsv", ())
+    assert card_key("a_b.tsv", (first,)) == "a_b_tsv_2" != first
+    assert card_key("a b.tsv", (first, "a_b_tsv_2")) == "a_b_tsv_3"
+
+
+def test_equal_table_ids_are_said_for_each_file_and_the_metadata_is_left_out():
+    found = id_clashes([("a-b.tsv", "a_b", ""), ("a_b.tsv", "a_b", "data"), ("c.tsv", "c", "data")])
+    assert set(found) == {"a-b.tsv", "a_b.tsv"} and "a-b.tsv and a_b.tsv" in found["a-b.tsv"]
+    assert id_clashes([("x.tsv", "a", "metadata"), ("y.tsv", "a", "data")]) == {}
+    assert id_clashes([("x.tsv", "", ""), ("y.tsv", "", "")]) == {}
+
+
+def test_two_files_with_one_table_id_are_both_read_and_create_refuses_them(up, tmp_path):
+    up.add("a-b.tsv", b"sample\tn\ns1\t1\n")
+    up.add("a_b.tsv", b"sample\tn\ns1\t1\n")
+    assert [i.table_id for i in up.read()] == ["a_b", "a_b"]
+    with pytest.raises(ScaffoldRefused) as refused:
+        create_session(DraftStore(tmp_path / "bp"), "x", None, [TableChoice(p, "sample") for p in up.paths()])
+    assert "both give the table id 'a_b'" in refused.value.reason
+
+
+def test_a_file_named_like_the_metadata_table_is_shown_and_does_not_hide_the_others(up):
+    up.add("metadata_schema.tsv", b"sample\tn\ns1\t1\n")
+    up.add("amr.tsv", b"sample\tn\ns1\t1\n")
+    assert [i.table_id for i in up.read()] == ["metadata_schema", "amr"]
+
+
+def test_the_preview_says_text_for_the_id_column_as_the_recipe_will(up):
+    up.add("nums.tsv", b"sample\tn\n1\t5\n")
+    info = up.read()[0]
+    assert preview_of(info).types == ("Int64", "Int64")
+    chosen = preview_of(info, id_column="sample", table_id="typed")
+    assert chosen.types == ("String", "Int64") and chosen.table_id == "typed" and "written as text" in chosen.notes[0]
+
+
+def test_a_file_with_a_header_only_says_nothing_about_every_row(up):
+    up.add("empty.tsv", b"sample\tn\n")
+    info = up.read()[0]
+    assert info.rows == 0 and not any("every row" in column_note(c, info.rows) for c in info.columns)
+    assert not any("every row" in n for n in preview_of(info).notes)
+
+
+def test_the_metadata_line_stays_until_a_left_join_step_brings_the_metadata_in(three, tmp_path):
+    session = create_session(DraftStore(tmp_path / "bp"), "w", None, _choices(three)).session
+    model = _model(session, tmp_path)
+    assert model.metadata_needs_join()
+    assert model.branch(model.selection("tier:schema:amr:tier1"), "new_join", new_id="j", others=["metadata_schema"], label="J", description="d").__class__.__name__ == "Done"
+    assert model.metadata_needs_join()                                       # a join with no step does not bring it in
+    step = {"action": "polars_join", "right_ingredient": "metadata_schema", "on": ["sample"], "how": "left", "maintain_order": "left_right"}
+    assert model.add_step(model.selection("tier:join:j:tier1"), step).__class__.__name__ == "Done"
+    assert not model.metadata_needs_join()
+    assert created_line(3, True) == ""
+
+
+def test_the_words_shown_to_the_user_hold_no_rule_code(three, tmp_path):
+    result = scaffold_tables("codes", _choices(three), tmp_path / "out")
+    shown = " ".join(result.notes) + words.METADATA_JOIN_LINE + words.NEXT_JOIN_LINE
+    assert not re.search(r"\b(J|S|E|T|D-)\d{2,}\b", shown), shown
+
+
+def test_the_line_after_create_for_each_kind_of_recipe():
+    assert created_line(1, False) == words.NEXT_JOIN_LINE_ONE_TABLE and "plot" in created_line(1, False)
+    assert created_line(3, False) == words.NEXT_JOIN_LINE
+    assert created_line(2, True) == ""

@@ -158,6 +158,7 @@ def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
         page.set_input_files("#bp-data_files", str(data))
         expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
         page.select_option("#bp-idcol_isolates_tsv", "isolate")
+        page.select_option("#bp-kind_isolates_tsv", "data")
         page.click("#bp-create_session")
         _wait(page)
         page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='T1:isolates']", state="attached", timeout=30000)
