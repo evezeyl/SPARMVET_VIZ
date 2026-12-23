@@ -953,6 +953,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **314 (small choices from the builds, point 15, Audit) The notice of a changed template:** Your answer (Eve, 2026-12-23): a. Show the words of what differs; put the internal key in a fold the user can open (`app/modules/template_notice.py:176-192`). Her reason (READING, flagged): clean for users, the recipe maker can still find the key. This ends the list of 15 small choices (points 1 to 15 answered: 299 to 314).
 
+**315 (Restore and a half-written trial, Audit; the coordinator's question 1 after items 305 and 306) A trial that is written at some places and pending at others, when the user presses Restore:** Your answer (Eve, 2026-12-23): b. Before a Restore, when a trial is partly written, ask the same question as at a new Try or at Discard ("N places have no step. Leave them out?"), so the user can cancel the Restore and finish the trial. The question appears only in that half-written state. Her reason (READING, flagged): a Restore replaces the steps on the screen, and pending places must not be lost without a choice.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
