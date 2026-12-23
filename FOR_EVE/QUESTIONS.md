@@ -977,6 +977,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **326 (rule sentence S3, a lesson for developers about reading several controls at once after a Restore; Audit) Not added:** Your answer (Eve, 2026-12-23): no. The bug (the old mode written back over the new one after a Restore, so the panel with the audit steps stayed empty) is fixed and has a test that fails if it comes back (`app/tests/test_mode_control_stale_input.py`); she asks whether a rule is needed when the problem is solved and the lesson is learned. READING, flagged: the sentence S3 is not written into `ui_implementation_contract.md`; the coordinator uses the same test for the other rule sentences (S4, S5, S7, N3, 6c, guide version): a sentence is added only when it prevents a mistake that a test does not already prevent. The coordinator removes S3 from the open list.
 
+**327 (rule sentence S4, one line in the map of the files, `rules_app_structure.md` section 2; all modes) The line for `page_connection.py` is added:** Your answer (Eve, 2026-12-23): a. Add the line: "`page_connection.py`: keeps the page of the user connected while the app works for a long time (opening a large recipe). Without it the web server closes the page after 20 seconds without an answer, and the user sees a grey page that never comes back. (No Shiny.)" Her reason (READING, flagged): it labels a file whose use is invisible, so it is not removed by mistake.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
