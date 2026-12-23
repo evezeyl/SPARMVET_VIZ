@@ -217,6 +217,32 @@ def test_a_step_is_edited_and_the_table_follows(page_: Page, draft: Draft):
     _undo(page, draft, texts)
 
 
+def test_a_step_is_edited_through_its_choice_boxes(page_: Page, draft: Draft):
+    """One box that is a plain list (the operator) and one that is a list of columns: what is picked in each is what is written."""
+    page = page_
+    texts, before = draft.texts(), draft.raw()
+    _open_t1(page)
+    _step_button(page, 0, "Edit").click()
+    expect(page.locator("#bp-sp_op")).to_have_value("ne", timeout=TIMEOUT)
+    page.select_option("#bp-sp_op", "eq")
+    _wait(page)
+    _click_and_say(page, page.locator("#bp-step_save"), "Change step 1")
+    expected = copy.deepcopy(before)
+    _at(expected, T1)[0]["op"] = "eq"
+    assert draft.raw() == expected
+    _step_button(page, 1, "Edit").click()
+    columns = page.locator("#bp-sp_by + .selectize-control")
+    columns.locator(".selectize-input").click()
+    columns.locator(".selectize-dropdown-content [data-value='group']").click()
+    expect(columns.locator(".selectize-input .item[data-value='group']")).to_have_count(1)
+    page.keyboard.press("Escape")
+    _wait(page)
+    _click_and_say(page, page.locator("#bp-step_save"), "Change step 2")
+    _at(expected, T1)[1]["by"] = ["sample_id", "group"]
+    assert draft.raw() == expected
+    _undo(page, draft, texts, times=2)
+
+
 def test_a_step_saved_with_nothing_touched_is_not_changed(page_: Page, draft: Draft):
     page = page_
     before = draft.raw()
