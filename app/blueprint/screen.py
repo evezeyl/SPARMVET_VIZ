@@ -34,6 +34,7 @@ from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
 from app.blueprint.scaffold import JoinChoice, KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, often_an_id
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
+from app.blueprint import words
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
@@ -473,12 +474,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         files = input.data_files()
         if up is None or not files:
             return
+        taken: List[str] = []
+        refused: List[str] = []
         for f in files:
             try:
                 with open(f["datapath"], "rb") as handle:
                     up.add(f["name"], handle.read())
+                taken.append(Path(f["name"]).name)
             except (OSError, ScaffoldRefused) as error:
-                say(str(error))
+                refused.append(str(error))
+        say(words.files_taken(taken, refused))      # ONE line for THIS upload: the refusal of an earlier upload is replaced, not left beside the files that now take (Eve's report 349)
         upload_rev.set(upload_rev.get() + 1)
         changed()
 
@@ -644,6 +649,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             for name in before:                 # the new file replaces the old one only when it was accepted
                 if name != Path(f["name"]).name:
                     up.remove(name)
+            say("")      # the refusal of an earlier file is not left beside the file that now takes
         except (OSError, ScaffoldRefused) as error:
             say(str(error))
         add_rev.set(add_rev.get() + 1)
