@@ -9,6 +9,7 @@ import io
 import os
 import re
 import zipfile
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -265,3 +266,22 @@ def test_the_anonymise_pattern_shapes_the_codes(page: Page, shiny_app: ShinyAppP
     else:
         assert codes == [f"K{i:03d}x" for i in range(1, 9)]
     assert not [n for n, d in files.items() if n.startswith("to_share/") and any(s.encode() in d for s in REAL_IDS)]
+
+
+def test_anonymise_refuses_when_the_chosen_personal_columns_cannot_be_read(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """The page sends something that is no list of columns: nothing is made. Going on with no columns would leave the personal ones in the file to share."""
+    source = tmp_path / "lab.tsv"
+    source.write_text(_anon_text(), encoding="utf-8")
+    _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
+    page.set_input_files("#tl_anon_file", str(source))
+    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    _wait_shiny(page)
+    page.evaluate("Shiny.setInputValue('tl_anon_personal_cols', 5, {priority: 'event'})")
+    _wait_shiny(page)
+    page.click("#tl_anon_run")
+    expect(page.locator("#tl_anon_status_ui")).to_contain_text("Nothing was anonymised", timeout=60_000)
+    _wait_shiny(page)
+    expect(page.locator("#tl_anon_preview_table")).not_to_contain_text("ANON_")
+    with page.expect_download(timeout=60_000) as dl:
+        page.click("#tl_anon_download")
+    assert Path(dl.value.path()).read_bytes() == b""

@@ -774,7 +774,7 @@ def define_server(
         try:
             personal = list(input.tl_anon_personal_cols() or [])
         except Exception:
-            personal = []
+            return {"error": words.ANON_PERSONAL_UNREAD}    # never go on without them: the file would look safe with them in it
 
         pattern = input.tl_anon_pattern() or "sequential"
         if pattern == "custom":
@@ -828,6 +828,8 @@ def define_server(
         result = _anon_result()
         if result is None:
             return ui.p("Upload a file first.", class_="text-warning small mt-1")
+        if "error" in result:
+            return ui.p(result["error"], class_="text-danger small mt-1")
         df = result["anon_df"]
         mapping = result["mapping_df"]
         return ui.p(
@@ -843,21 +845,21 @@ def define_server(
         if input.tl_anon_run() == 0:
             return None
         result = _anon_result()
-        if result is None:
+        if result is None or "error" in result:
             return None
         return render.DataGrid(result["anon_df"].head(10).to_pandas(), width="100%")
 
     @render.download(filename=lambda: _anon_download_filename())
     async def tl_anon_download():
         result = _anon_result()
-        if result is None:
+        if result is None or "error" in result:
             yield b""
             return
         yield result["zip_bytes"]
 
     def _anon_download_filename():
         result = _anon_result()
-        if result is None:
+        if result is None or "error" in result:
             return "anonymised.zip"
         return f"{result['stem']}_anonymised.zip"
 
