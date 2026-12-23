@@ -540,3 +540,18 @@ def test_the_scope_is_said_before_the_decision(tmp_path):
     ids_item = next(i for i in m.run.open_items() if i.category.startswith("group"))
     view = m.item_view(ids_item.id)
     assert view.scope.startswith("Scope: the id column of every file.") and "in 2 files" in view.scope
+
+
+# ---------------------------------------------------------------------------------------------------- item 342 (part): the total size
+def test_the_total_size_is_told_and_a_warning_comes_above_the_limit_but_nothing_is_refused(tmp_path, monkeypatch):
+    from app.testlab import model as model_module
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    assert m.size_notes() == ()
+    m.add("a.tsv", b"id\tv\n" + b"S001\t1\n" * 100)
+    notes = m.size_notes()
+    assert len(notes) == 1 and notes[0].startswith("Total size of the files added: ")
+    monkeypatch.setattr(model_module, "TOTAL_SIZE_WARNING", 100)
+    m.add("b.tsv", b"id\tw\nS001\t1\n")                                   # still accepted: nothing is refused
+    notes = m.size_notes()
+    assert len(notes) == 2 and "slow" in notes[1] and "memory" in notes[1] and "Nothing is refused" in notes[1]
+    assert {f.name for f in m.files} == {"a.tsv", "b.tsv"}

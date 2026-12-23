@@ -240,6 +240,9 @@ def proposed_separator(path: Path, encoding: str) -> str:
     return best if counts[best] else "\t"
 
 
+TOTAL_SIZE_WARNING = 200 * 1024 * 1024        # PROVISIONAL (bytes): above this total of the files added the screen warns that the check is slow and uses a lot of memory; nothing is refused
+
+
 class PrepareModel:
     """The state of one run of "Prepare and check files" (see the module text). `scratch_parent`: where the model makes its own folder (None: the system's temporary folder)."""
 
@@ -351,6 +354,17 @@ class PrepareModel:
                 raise FileRefused(words.no_sheet_with_cells(name))
         self._files[name] = entry
         return entry
+
+    def total_bytes(self) -> int:
+        """The size of all files added, as they are on disk."""
+        return sum(f.path.stat().st_size for f in self._files.values() if f.path.exists())
+
+    def size_notes(self) -> tuple[str, ...]:
+        """The total size of the files added (when there are files) and, above `TOTAL_SIZE_WARNING`, the warning. The limit is ONE constant and is not a refusal."""
+        if not self._files:
+            return ()
+        total = self.total_bytes()
+        return (words.total_size(total),) + ((words.size_warning(total, TOTAL_SIZE_WARNING),) if total > TOTAL_SIZE_WARNING else ())
 
     def _judge_name(self, name: str) -> None:
         """The name of a file is judged when it is added (step 1), by the rules that exist: `utils.portable_names` (a name no system can hold, one that is too long, a name Windows reserves,

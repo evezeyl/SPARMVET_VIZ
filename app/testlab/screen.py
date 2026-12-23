@@ -467,6 +467,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         if not cards:
             return ui.div(ui.div(words.NO_FILES_NOTE, class_="spv-tl-note"))
         out = list(cards)
+        total, *warning = model.size_notes()
+        out.append(ui.div(total, class_="spv-tl-note"))
+        out += [ui.div(w, class_="spv-tl-message spv-tl-bad", role="alert") for w in warning]
         if locked:
             out.append(ui.div(words.FILES_LOCKED_SCREEN, class_="spv-tl-note"))
             if confirm_unlock.get():

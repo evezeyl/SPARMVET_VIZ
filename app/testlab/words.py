@@ -451,6 +451,19 @@ def empty_sheets(names: Sequence[str]) -> str:
     return f"Sheets with no cells, not read: {', '.join(names)}."
 
 
+def _megabytes(n: int) -> str:
+    return f"{n / (1024 * 1024):.0f} MB" if n >= 1024 * 1024 else f"{max(1, round(n / 1024))} KB"
+
+
+def total_size(total: int) -> str:
+    return f"Total size of the files added: {_megabytes(total)}."
+
+
+def size_warning(total: int, limit: int) -> str:
+    return (f"The files added are {_megabytes(total)} together, more than {_megabytes(limit)}. The check will be slow and will use a lot of memory, and the computer may run out of it. "
+            "Nothing is refused: you can go on, or remove some files.")
+
+
 def table_rows(label: str, rows: int) -> str:
     return f"{label}: {_n(rows, 'row')}"
 
