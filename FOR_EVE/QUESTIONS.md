@@ -1169,6 +1169,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **422 (recipes; a hit without an accession) :** Her answer (Eve, 2026-12-23): option A, left as built (it loses a tie); the recipe guide says that an empty accession is not expected. No warning.
 
+**423 (running the work) Quota until Saturday:** Her instruction (Eve, 2026-12-23): the limit was reached and reset; about double the usual use is available and the next reset is Saturday at 15:00; the quota is to be used as fully as possible until then, to finish as much as possible of the app.
+
 
 
 
