@@ -18,6 +18,7 @@ Individual tool panel handlers are added by:
 """
 
 import io
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -789,27 +790,34 @@ def define_server(
         anon = Anonymiser()
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
+            # the run reads a copy with a neutral name, so that neither the user's file name nor the server's upload name goes into the files
+            source = tmp_path / "in" / f"{words.ANON_DATA_NAME}{Path(info['name']).suffix.lower()}"
+            source.parent.mkdir()
+            shutil.copyfile(info["datapath"], source)
+            out_dir = tmp_path / "out"
+            out_dir.mkdir()
             anon_df, mapping_df = anon.anonymise(
-                info["datapath"],
+                source,
                 id_column=id_col,
                 personal_columns=personal,
                 pattern=pattern,
                 prefix=prefix,
-                out_dir=tmp_path,
+                out_dir=out_dir,
             )
             from test_lab.anonymiser import separate_outputs
-            separate_outputs(tmp_path)                       # two folders and a readme.md (item 347 (4))
+            separate_outputs(out_dir)                       # two folders and a readme.md (item 347 (4))
             import zipfile
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for f in sorted(tmp_path.rglob("*")):
+                for f in sorted(out_dir.rglob("*")):
                     if f.is_file():
-                        zf.write(f, f.relative_to(tmp_path).as_posix())
+                        zf.write(f, f.relative_to(out_dir).as_posix())
             return {
                 "anon_df": anon_df,
                 "mapping_df": mapping_df,
                 "zip_bytes": buf.getvalue(),
                 "stem": Path(info["name"]).stem,
+                "name": info["name"],
             }
 
     @output
@@ -824,7 +832,8 @@ def define_server(
         mapping = result["mapping_df"]
         return ui.p(
             f"Anonymised {df.height} rows x {df.width} columns. "
-            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). " + words.ANON_NOTE_AFTER,
+            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). "
+            + words.ANON_FILE_NAMES.format(name=result["name"], stem=words.ANON_DATA_NAME) + " " + words.ANON_NOTE_AFTER,
             class_="text-muted small mt-1",
         )
 

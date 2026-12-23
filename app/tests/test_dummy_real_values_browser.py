@@ -204,15 +204,17 @@ def _shared_table(files: dict) -> bytes:
     return files[names[0]]
 
 
-@pytest.mark.xfail(strict=True, reason="FAULT: the file inside the zip is named after the server's upload copy (anonymised_0.tsv), not after the user's file")
-def test_the_anonymised_file_carries_the_name_of_the_file_of_the_user(page: Page, shiny_app: ShinyAppProc, tmp_path):
-    source = tmp_path / "lab.tsv"
+def test_the_name_of_the_file_of_the_user_is_not_in_the_files_and_the_screen_says_which_is_which(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    source = tmp_path / f"{REAL_IDS[0]}_lab.tsv"                                     # a file name that holds a real id
     source.write_text(_anon_text(), encoding="utf-8")
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
     expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
     files = _anonymise(page, "ANON_0001")
-    assert [n for n in files if n.startswith("to_share/")] == ["to_share/anonymised_lab.tsv"]
+    assert [n for n in files if n.startswith("to_share/")] == ["to_share/anonymised_data.tsv"]
+    assert not [n for n in files if "_lab" in n] and not [n for n, d in files.items() if f"{REAL_IDS[0]}_lab".encode() in d]
+    status = page.locator("#tl_anon_status_ui")
+    expect(status).to_contain_text(f"Your file {source.name} is in the zip as to_share/anonymised_data.tsv")
 
 
 def test_anonymise_replaces_the_chosen_column_and_keeps_personal_values_out_of_the_share_folder(page: Page, shiny_app: ShinyAppProc, tmp_path):
@@ -248,7 +250,9 @@ def test_the_anonymise_pattern_shapes_the_codes(page: Page, shiny_app: ShinyAppP
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
     expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    before = page.wait_for_selector("#tl_anon_prefix")
     page.select_option("#tl_anon_pattern", pattern)
+    page.wait_for_function("el => !el.isConnected", arg=before, timeout=60_000)      # the boxes under the pattern are drawn again
     if pattern == "hash":
         page.fill("#tl_anon_prefix", "HX")
     else:
