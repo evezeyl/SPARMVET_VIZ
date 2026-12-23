@@ -1,4 +1,8 @@
-# Handoff: active state (last update 2026-12-22)
+# Handoff: active state (last update 2026-12-23)
+
+## 2026-12-23, merges 9b2117aae and cd9039ed1 (records pass; read first)
+
+- Merged 9b2117aae (each test process removes its own browser state folder) and cd9039ed1 (docstring-only changes select no browser tests; docs use the current action names). All gates clean.
 
 ## 2026-12-22 (evening), merge 8ea573ee2 (records pass; read first)
 
