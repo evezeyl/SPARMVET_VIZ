@@ -6,6 +6,7 @@ What is asserted, in the real app (the frame, HOME's sidebars and all):
 - each tool opens alone: one title in the centre, the right says the tool has no decisions, the other tools are hidden;
 - changing the tool loses nothing: the files added in Prepare, a value typed in another tool, and the decisions made, are all still there when she comes back;
 - the whole path in this layout: steps from the left menu, the decisions in the right panel (never in the centre), Undo from the right, Write from the left menu, the zip downloaded.
+- the Anonymise flow: the note not to send the mapping file, and the zip with the folder to share (no real id or personal value) and the folder to keep.
 The flag off (nothing of the screen in the page) is asserted for every app features file in `test_every_app_features_starts.py`. Every file is invented here.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_testlab_layout_browser.py -q
@@ -231,3 +232,36 @@ def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_b
     # the entry line is plain text, not a control
     assert page.locator(".theater-container-main .spv-tl-entry:visible").evaluate("e => e.tagName") == "SPAN"
     assert page.locator(".theater-container-main .spv-tl-entry:visible").evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"
+
+
+@SKIP
+def test_anonymise_gives_a_folder_to_share_and_a_folder_to_keep(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """The whole flow of the Anonymise screen (item 347 (4)): the note before the run, the note after it, and a zip of two folders and a readme in which no real id or personal value is in the folder to share."""
+    real_ids, farmers = ("ISO-77001", "ISO-77002", "ISO-77003"), ("Kari Testfarm", "Ola Testfarm", "Liv Testfarm")
+    source = tmp_path / "samples.tsv"
+    source.write_text("sample_id\tfarmer\tmic\n" + "".join(f"{i}\t{f}\t{n}\n" for n, (i, f) in enumerate(zip(real_ids, farmers), 1)), encoding="utf-8")
+    _open_test_lab(page, shiny_app)
+    _choose(page, "Anonymise")
+    centre = page.locator(".theater-container-main:visible")
+    expect(centre).to_contain_text("Do not send the mapping file. Keep it safely.")
+    page.set_input_files("#tl_anon_file", str(source))
+    _wait(page)
+    page.locator("input[name=tl_anon_personal_cols][value=farmer]").check()
+    page.click("#tl_anon_run")
+    _wait(page)
+    expect(page.locator("#tl_anon_status_ui")).to_contain_text("Share only the folder `to_share`. Do not send the mapping file. Keep it safely")
+    with page.expect_download() as downloaded:
+        page.click("#tl_anon_download")
+    target = tmp_path / "anonymised.zip"
+    downloaded.value.save_as(str(target))
+    with zipfile.ZipFile(io.BytesIO(target.read_bytes())) as zf:
+        names = zf.namelist()
+        content = {n: zf.read(n).decode("utf-8") for n in names}
+    share = {n: t for n, t in content.items() if n.startswith("to_share/")}
+    private = {n: t for n, t in content.items() if n.startswith("keep_private/")}
+    assert "readme.md" in names and share and private, names
+    assert set(names) == set(share) | set(private) | {"readme.md"}, names
+    assert all(n.startswith("to_share/anonymised_") for n in share), names
+    for value in real_ids + farmers:
+        assert not [n for n, t in share.items() if value in t], (value, names)
+        assert [n for n, t in private.items() if value in t], (value, names)
