@@ -271,7 +271,7 @@ def _cannot_be_removed(folder: Path, logs: list[Path]) -> Path | None:
     for log in logs:
         if log.exists() and not os.access(log.parent, os.W_OK | os.X_OK):
             return log.parent
-    if not folder.exists() or folder.is_symlink():      # a link is refused by `shutil.rmtree` itself, before anything is removed
+    if not folder.exists():
         return None
     if not os.access(folder.parent, os.W_OK | os.X_OK):
         return folder.parent
@@ -1066,6 +1066,8 @@ class SessionManager:
         if not self.writable:
             return None
         d = self._folder_to_delete(session_id)
+        if d.is_symlink():
+            raise PermissionError(f"The folder {d} is a link to another folder, so nothing of the session was deleted. The app does not delete through a link.")
         contents = self.session_contents([session_id])
         from app.modules.audit_log import delete_for_session, log_path      # D-0683: the audit log goes with its session
         audit_logs = app_folder(self.location_4, "audit_logs")
@@ -1073,7 +1075,7 @@ class SessionManager:
         blocked = _cannot_be_removed(d, [log_path(audit_logs, session_id), idl])
         if blocked is not None:
             raise PermissionError(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.")
-        if d.exists() and not d.is_symlink():
+        if d.exists():
             for child in d.iterdir():
                 if child.name in _SESSION_RECORDS:
                     continue

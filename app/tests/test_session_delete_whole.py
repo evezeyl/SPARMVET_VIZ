@@ -12,6 +12,7 @@ from app.modules.app_root import app_folder
 from app.modules.audit_log import log_path
 from app.modules.session_manager import SessionDeleteError, SessionManager
 from app.tests.register_seed import data_files, write_register
+from utils.id_log import log_path as id_log_path
 
 KEYS = ("s_20261128T100215_aaaaaa", "s_20261128T100216_cccccc", "s_20261128T100217_eeeeee")
 needs_rights = pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="a folder cannot be made read-only here")
@@ -108,12 +109,16 @@ def test_delete_all_goes_on_past_a_session_it_cannot_delete(manager, read_only):
     assert _listed(manager) == {bad} and _tree(manager.folder_of(bad)) == before
 
 
-@needs_rights
-def test_a_session_folder_that_is_a_link_is_not_followed(manager, tmp_path):
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (outside / "mine.txt").write_text("mine")
-    (manager.root / "s_20261128T100218_ffffff").symlink_to(outside, target_is_directory=True)
-    with pytest.raises(OSError):
-        manager.delete_session("s_20261128T100218_ffffff")
-    assert (outside / "mine.txt").read_text() == "mine"
+@pytest.mark.skipif(os.name == "nt", reason="a link to a folder cannot be made here")
+def test_a_session_folder_that_is_a_link_is_refused_before_anything_is_removed(manager, tmp_path):
+    moved = tmp_path / "another_disk"
+    manager.folder_of(KEYS[0]).rename(moved)
+    manager.folder_of(KEYS[0]).symlink_to(moved, target_is_directory=True)
+    logs = [log_path(app_folder(manager.location_4, "audit_logs"), KEYS[0]), id_log_path(app_folder(manager.location_4, "id_logs"), KEYS[0])]
+    for log in logs:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("x\n")
+    before = _tree(moved)
+    with pytest.raises(OSError, match="is a link to another folder, so nothing of the session was deleted"):
+        manager.delete_session(KEYS[0])
+    assert all(log.read_text() == "x\n" for log in logs) and _tree(moved) == before and KEYS[0] in _listed(manager)
