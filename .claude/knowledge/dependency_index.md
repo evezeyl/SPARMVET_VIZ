@@ -1648,6 +1648,10 @@
 - **consumes:** `libs/utils/src/utils/recipe_check.py`, `app/modules/renamed_keys.py`, `app/modules/recipe_banner.py`, `app/src/bootloader.py`, `app/handlers/export_handlers.py`, `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0409`, `D-0410`, `D-0411`, `D-0468`, `D-0474`, `D-0479 to D-0484`, `D-0497)`, `.claude/tasks/tasks.md (NAMES-UI-LABEL-EVERYWHERE)`
 
+## `app/tests/test_no_password_in_code.py`
+- **Role:** `info`
+- **consumes:** `assets/scripts/check_secrets.py`, `assets/scripts/sandbox_windows.py`, `.gitleaks.toml`
+
 ## `app/tests/test_old_component_names.py`
 - **Role:** `info`
 - **consumes:** `libs/viz_factory/src/viz_factory/old_names.py`, `app/shared/catalogues.py`, `libs/utils/src/utils/recipe_check.py`
@@ -2780,8 +2784,8 @@
 
 ## `libs/utils/src/utils/polars_types.py`
 - **Role:** `ref`
-- **provides:** `function:text_dtype_names`, `function:dtype_with_parameters`, `function:columns_taken`, `constant:PARAMETER_KEYS`
-- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/step_effects.py (columns_taken)`, `libs/utils/tests/test_polars_types.py`
+- **provides:** `function:text_dtype_names`, `function:dtype_with_parameters`, `function:format_problem`, `constant:FORMAT_EXAMPLES`, `function:columns_taken`, `constant:PARAMETER_KEYS`
+- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/utils/src/utils/step_effects.py (columns_taken)`, `libs/utils/tests/test_polars_types.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.4; check FD02; R9)`
 
 ## `libs/utils/src/utils/portable_names.py`
@@ -2819,7 +2823,7 @@
 
 ## `libs/utils/src/utils/recipe_edit.py`
 - **Role:** `ref`
-- **provides:** `function:apply_in_memory`, `class:Compound`, `function:prefill_input_fields`, `function:set_field_type`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:rename_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:RenameKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
+- **provides:** `function:apply_in_memory`, `class:Compound`, `function:prefill_input_fields`, `function:set_field_type`, `function:set_field_format`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:rename_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:RenameKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
 - **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/polars_types.py`
 - **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4)`, `.claude/design/recipe_format_spec.md (6.2)`
