@@ -196,7 +196,7 @@ Common primary geoms: `geom_bar`, `geom_col` (needs `y`), `geom_point`, `geom_ti
 
 **Dates and times:** every `Date`, `Datetime` and `Time` field states its `format` (for example `%Y-%m-%d`, `%d/%m/%Y`); nothing is guessed (item 409; check FD07).
 
-**Primary key rule:** the sample id is a string or a categorical, never a number: a number gives join and type problems (it loses leading zeros, and type-parity mismatches in `polars_join` steps). The checker refuses a number type on a field marked `is_entity_id` (code E03; D-0225).
+**Primary key rule:** the sample id is a `String` or a `Categorical`, never another type: a number gives join and type problems (it loses leading zeros, and type-parity mismatches in `polars_join` steps), and a date, a Boolean or an `Enum` is not a name either. The checker refuses every other type on a field marked `is_entity_id` (code E03; D-0067, D-0225).
 
 ---
 

@@ -611,19 +611,22 @@ class _Check:
             self.add("S05", f"{path}.type", f"source type {source.get('type')!r} is not built", "write one of " + ", ".join(types))
 
     def entity_key_type(self, definition: Any, path: str, table: str, slug: str) -> None:
-        """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never a number.
+        """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never another type.
 
-        A number as an id loses leading zeros and makes 001, 1 and 1.0 one sample, and it gives join and type problems.
+        A number as an id loses leading zeros and makes 001, 1 and 1.0 one sample; a date, a time or a Boolean read from a name changes or
+        loses it; and each gives join and type problems.
         Only a column marked is_entity_id is judged: nothing is guessed from a column name. A type that cannot be read is
         left to FD02 and FD05.
         """
         if not isinstance(definition, dict) or definition.get("is_entity_id") is not True:
             return
         declared = _declared_dtype(definition)
-        if declared is not None and declared.is_numeric():
+        if declared is not None and declared.base_type() not in (pl.String, pl.Categorical):
+            kind = ("a number. A number as an id loses leading zeros, makes 001, 1 and 1.0 one sample, and gives join and type problems."
+                    if declared.is_numeric() else
+                    "not a text type. A sample id is a name: as another type it can be changed on reading, and it gives join and type problems.")
             self.add("E03", path,
-                     f"The sample id {slug!r} of the table {table!r} is declared {declared}, a number. A number as an id loses leading zeros, "
-                     "makes 001, 1 and 1.0 one sample, and gives join and type problems.",
+                     f"The sample id {slug!r} of the table {table!r} is declared {declared.base_type()}, {kind}",
                      f"Suggestion: declare it as String (or Categorical) in input_fields of {table!r}.")
 
     def missing_values(self, mapping: dict, path: str, *, required: bool) -> None:
