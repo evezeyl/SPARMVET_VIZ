@@ -795,3 +795,42 @@ def test_no_column_name_is_assumed_and_no_invisible_character_is_written_in_the_
 def test_the_applier_is_independent_of_the_cleaning_and_the_assistant():
     text = Path(independent_applier.__file__).read_text(encoding="utf-8")
     assert not re.search(r"^\s*(from|import)\s+test_lab\.(cleaning|assistant)|from test_lab import (cleaning|assistant)", text, re.M)
+
+
+def test_a_set_with_too_many_ids_to_compare_stops_the_run_and_nothing_is_written(tmp_path):
+    """Item 339: the similar-spellings check is never skipped. Above the cap (a small one is given, so no huge file is made) the run refuses to write, in the library too."""
+    a = put(tmp_path, "a.tsv", tsv(("sample_id", "v"), *[(f"A{n:03d}", "1") for n in range(30)]))
+    b = put(tmp_path, "b.tsv", tsv(("sample_id", "w"), *[(f"B{n:03d}", "1") for n in range(30)]))
+    run = Run([src(a, is_metadata=True), src(b)], clock=TICK, similar_cap=100)
+    stop = run.similar_stop()
+    assert stop is not None and stop.cap == 100 and dict(stop.unmatched) == {"a.tsv": 30, "b.tsv": 30}
+    assert "Not written" in run.refusal() and "Add other files" in run.refusal()
+    with pytest.raises(WriteRefused):
+        run.write(tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    again = Run([src(a, is_metadata=True), src(b)], clock=TICK, similar_cap=100_000)
+    assert again.similar_stop() is None
+
+
+# --- the cause of a repeated id -------------------------------------------------------------------------------------------------------
+def test_a_repeat_made_by_a_merge_names_the_decision_and_not_the_end_spaces(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", "id\tc\nS001\ta\ns001\tb\nS2\tc\n")
+    run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
+    (group,) = [i for i in run.open_items() if i.category.startswith("group")]
+    entry = run.decide(group.id, assistant.USE, value="S001")
+    (rep,) = [i for i in run.open_items() if i.category == "repeat"]
+    assert rep.payload.created_by == ("decision",) and rep.payload.decisions == (entry.number,)
+
+
+def test_a_repeat_made_by_the_end_spaces_and_then_a_merge_names_both(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", "id\tc\nS001\ta\nS001 \tb\ns001\tc\nS2\tc\n")
+    run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
+    (group,) = [i for i in run.open_items() if i.category.startswith("group")]
+    entry = run.decide(group.id, assistant.USE, value="S001")
+    (rep,) = [i for i in run.open_items() if i.category == "repeat"]
+    assert rep.payload.lines == (2, 3, 4)
+    assert rep.payload.created_by == ("trim", "decision") and rep.payload.decisions == (entry.number,)

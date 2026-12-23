@@ -1,9 +1,9 @@
-# Test Lab SDK & Scaffolding Layer (formerly `generator_utils`)
+# Test Lab SDK (formerly `generator_utils`)
 
-The **Test Lab SDK** (`libs/test_lab`, renamed from `generator_utils` in ADR-084) is the architectural engine responsible for bootstrapping new pipelines and generating high-integrity synthetic data. It is a headless library whose classes are wired directly into the Test Lab Shiny UI (`app/handlers/test_lab_handlers.py`) — see below under "GUI Integration". The visual, drag-and-drop pipeline designer this page once anticipated as future work has since shipped, separately, as the **Blueprint Architect** (ADR-039/040/074/075/082) — see [`blueprint_architect.qmd`](blueprint_architect.qmd) for that tool. Blueprint Architect does not depend on this SDK.
+The **Test Lab SDK** (`libs/test_lab`, renamed from `generator_utils` in ADR-084) is the architectural engine responsible for preparing files and generating high-integrity synthetic data. A first recipe from data files is made in BLUEPRINT, not here. It is a headless library whose classes are wired directly into the Test Lab Shiny UI (`app/handlers/test_lab_handlers.py`) — see below under "GUI Integration". The visual, drag-and-drop pipeline designer this page once anticipated as future work has since shipped, separately, as the **Blueprint Architect** (ADR-039/040/074/075/082) — see [`blueprint_architect.qmd`](blueprint_architect.qmd) for that tool. Blueprint Architect does not depend on this SDK.
 
 
-## The A -> B -> C Strategy
+## The stages
 
 ::: {.lightbox}
 ```{mermaid}
@@ -14,17 +14,12 @@ The **Test Lab SDK** (`libs/test_lab`, renamed from `generator_utils` in ADR-084
 :::
 
 
-To ensure a seamless developer experience, the SDK follows a linear automation path:
+Each stage can be used on its own:
 
 ### Stage A: Extraction (`XlsxExtractor`)
 - **Input**: Multi-sheet `.xlsx` workbooks.
 - **Process**: Normalizes each sheet into a standardized `.tsv` for the Ingestion layer.
 - **Benefit**: Removes reliance on proprietary binary formats early in the pipeline.
-
-### Stage B: Data Analysis Recipe Bootstrapping (`DataAnalysisRecipeBootstrapper`)
-- **Input**: Standardized `.tsv` files.
-- **Process**: Infers the data schema (column names and types) to generate the `input_fields` block (with `type` as a Polars type name) of the data analysis recipe.
-- **Law of Basename Anchor**: To keep the [data contract](../foundations/data_contracts_adr.qmd) clear, the **Pipeline Folder Name** must match the **Master Data analysis recipe Name**. This allows the Ingestor to resolve dependencies reliably.
 
 ### Stage C: Aqua Synthetic Suite (`AquaSynthesizer`)
 - **Focus**: Relational Integrity.
@@ -49,7 +44,7 @@ To ensure a seamless developer experience, the SDK follows a linear automation p
     - **unmatched**: No match found (certainty 0.0).
 - **Boundary Protection**: `suggest_regex` in `libs/utils/src/utils/id_patterns.py` uses non-alphanumeric boundary guards `(?:^|[^a-zA-Z0-9])` to prevent partial ID collisions (e.g., `x100w2` does not match `x100w20`).
 - **Overlap Summary**: `engine.precheck_compatibility(ref_ids, target_ids)` returns overlap count, percentage, and top-3 pattern suggestions before running a full reconciliation.
-- **Cleaning steps for a recipe**: `engine.generate_transformation(...)` gives the cleaning steps in the library's own step language (`lowercase`, `regex_replace`, ...; they name no column and are not recipe actions). `recipe_steps(id_transformation, column)` writes them as steps of a data analysis recipe (`polars_str_replace_all`, `polars_with_columns`, ...) on the column you name. The scaffolding form uses it when "Bake in ID Reconciliation steps" is ticked: the steps go into `tier1` of the file you choose. The tables of both step languages are in `libs/id_reconciliation/README.md`.
+- **Cleaning steps for a recipe**: `engine.generate_transformation(...)` gives the cleaning steps in the library's own step language (`lowercase`, `regex_replace`, ...; they name no column and are not recipe actions). `recipe_steps(id_transformation, column)` writes them as steps of a data analysis recipe (`polars_str_replace_all`, `polars_with_columns`, ...) on the column you name. The app has no control that uses it. The tables of both step languages are in `libs/id_reconciliation/README.md`.
 
 ## GUI Integration (shipped)
 
@@ -59,12 +54,8 @@ in `app/handlers/test_lab_handlers.py` (990 lines), which already imports and wi
 classes directly into the Test Lab Shiny panel, gated by `test_lab_enabled`:
 
 - **Headless Engine**: No UI dependencies are permitted in the library core.
-- **Shipped wiring**: `AquaSynthesizer` (synthetic data generation form), `Anonymiser`, and
-  `DataReformatter` are each imported and instantiated directly inside `test_lab_handlers.py`
-  reactive handlers. The scaffolding form calls `scaffold_from_uploads`
-  (`app/modules/test_lab_studio.py`), the one place where two tools meet: it gives the ID
-  cleaning steps of a reconciliation to `DataAnalysisRecipeScaffolder` as recipe steps. Each tool
-  runs to completion and returns a downloadable artifact (ADR-084 §1, stateless-tool principle)
+- **Shipped wiring**: `AquaSynthesizer` (synthetic data generation form), and `Anonymiser` are each imported and instantiated directly inside `test_lab_handlers.py`
+  reactive handlers. Each tool runs to completion and returns a downloadable artifact (ADR-084 §1, stateless-tool principle)
   rather than persisting session state.
 
 ## Operational Standards

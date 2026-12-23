@@ -38,6 +38,7 @@ from app.blueprint import words
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
+from utils.polars_types import FORMAT_EXAMPLES
 from utils.recipe_forms import choices as form_choices
 from utils.strict_yaml import dump_plain
 
@@ -1418,6 +1419,15 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         options = [ui.tags.option(t, value=t, selected="selected" if t == current_type else None) for t in types]
         return ui.tags.select(*options, id=ns(dom_id), class_="form-select spv-bp-typesel", onchange=script, **{"aria-label": f"Type of {name}"})
 
+    def _format_input(name: str, type_name: str, current_format):
+        """The `format` of a date or a time column (item 409: required, never guessed). Shown also when a column of another type still has one, so it can be cleared."""
+        if type_name not in FORMAT_EXAMPLES and current_format is None:
+            return None
+        script = f"Shiny.setInputValue({json.dumps(ns('format_change'))}, {{name: {json.dumps(name)}, value: this.value}}, {{priority: 'event'}});"
+        example = " or ".join(FORMAT_EXAMPLES.get(type_name, ()))
+        return ui.tags.input(type="text", value="" if current_format is None else str(current_format), placeholder=f"format, for example {example}" if example else "format",
+                             class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Format of {name}"})
+
     # --- fields of a table (design 2.5)
     def fields_panel(m: ScreenModel, sel: Selection):
         rows = m.fields_of(sel)
@@ -1431,7 +1441,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         for r in rows:
             k = _key(r["name"])
             body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else "")),
-                                   ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"])),
+                                   ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
+                                              _format_input(r["name"], r["type"], r["format"])),
                                    ui.tags.td(ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
@@ -1468,6 +1479,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         act = input.type_change()
         name, value = act["name"], act["value"]
         finish(m.set_field_type(sel, name, value), lambda both: m.set_field_type(sel, name, value, change_shared=both))
+
+    @reactive.effect
+    @reactive.event(input.format_change)
+    def _format_change():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.format_change()
+        name, value = act["name"], act["value"]
+        finish(m.set_field_format(sel, name, value), lambda both: m.set_field_format(sel, name, value, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.table_file)

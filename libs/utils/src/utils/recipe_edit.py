@@ -44,7 +44,7 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
@@ -1410,6 +1410,18 @@ def set_field_type(table_path: Sequence[PathPart], field: str, type_name: str) -
     if type_name not in names:
         raise EditRefused(f"{type_name!r} is not a type a text file can hold; the types are: {', '.join(names)}")
     return SetValue(tuple(table_path) + ("input_fields", field, "type"), type_name)
+
+
+def set_field_format(table_path: Sequence[PathPart], field: str, form: str, *, present: bool) -> Edit:
+    """The edit that writes how the text of a date or a time of `field` is read (`format`); an empty text removes the key. `present`: the field has the key now.
+    Nothing is judged here: the checker says what a format cannot give (FD07) and where a format does not belong (FD05)."""
+    path = tuple(table_path) + ("input_fields", field)
+    text = str(form).strip()
+    if not text:
+        if not present:
+            raise EditRefused(f"The field {field} has no format to remove")
+        return RemoveKey(path + ("format",))
+    return SetValue(path + ("format",), text) if present else AddKey(path, "format", text)
 
 
 def delete_field(table_path: Sequence[PathPart], field: str) -> RemoveKey:

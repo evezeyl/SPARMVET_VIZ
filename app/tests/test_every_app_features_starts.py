@@ -145,6 +145,16 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
                 time.sleep(3)
             else:
                 assert tab.count() == 0, "the Blueprint Architect tab is shown although blueprint_enabled is off"
+            # the new TEST_LAB screen (TL9a): positive inclusion (ADR-071), no element of it unless test_lab_enabled is on; with it on, it exists once and opens
+            want_testlab = bool(flags.get("test_lab_enabled"))
+            expect(page.locator(".spv-tl-screen"), "the TEST_LAB screen does not follow test_lab_enabled").to_have_count(1 if want_testlab else 0)
+            if want_testlab:
+                page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
+                expect(page.locator("#nav_sidebar #tl-steps_nav .spv-tl-node").first).to_be_visible(timeout=60_000)      # the menu is in the frame's left panel (TL9b)
+                expect(page.locator("#tl-menu"), "the menu of TEST_LAB").to_have_count(1)
+            else:
+                assert page.locator("[id^='tl-']").count() == 0 and page.get_by_text("Prepare files for HOME").count() == 0
+                assert page.locator("#tl_reconcile_ui, #tl_synth_ui, #tl_anon_ui").count() == 0, "an earlier tool of TEST_LAB exists with the flag off"
         finally:
             proc.terminate()
             try:

@@ -1,7 +1,7 @@
 # engine: python-polars (the names of the Polars actions that code outside the registry spells)
 """The names of registered actions that code outside the registry has to spell (spec R4, decision DEC31).
 
-An action name written as a string in a consumer (the audit translator, the assembler, the bootstrapper, the checker) goes
+An action name written as a string in a consumer (the audit translator, the assembler, the checker) goes
 stale when the action is renamed. Consumers read the name from here instead; a test in `libs/transformer` fails when a
 constant names no registered action, and when a registered name of the new vocabulary is spelled as a string outside
 the registry. The constants live in `libs/utils` (Tier 1) so that libraries that may not import `transformer`
@@ -16,7 +16,7 @@ Only names that a consumer needs are listed; add one with its first consumer.
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/contract_migration.py, libs/utils/src/utils/key_drop.py, libs/transformer/tests/test_action_names.py,
 #              libs/id_reconciliation/src/id_reconciliation/recipe_steps.py,
 #              libs/utils/src/utils/t3_translator.py, libs/transformer/src/transformer/data_assembler.py,
-#              libs/transformer/src/transformer/data_wrangler.py, libs/test_lab/src/test_lab/scaffolder.py
+#              libs/transformer/src/transformer/data_wrangler.py
 # doc: .claude/design/recipe_format_spec.md (R4)
 # @end_deps
 """

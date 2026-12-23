@@ -36,6 +36,7 @@ FOLDERS: Dict[str, str] = {
     "recipes": "recipes",
     "exports": "exports",              # every export (the results bundle, the session zip) is also written here when it is made (`app/modules/export_copy.py`, D-1095, D-1100)
     "session_intake": "session_intake",  # W4a: the copies of a view that has no session yet (an upload, a fresh template copy); `app/modules/session_data.py`; scratch, removed at start
+    "testlab_work": "testlab_work",    # TEST_LAB "Prepare and check files": the working copies of one browser session, on disk; `app/modules/testlab_work.py`; removed when the session ends, swept at start
 }
 
 

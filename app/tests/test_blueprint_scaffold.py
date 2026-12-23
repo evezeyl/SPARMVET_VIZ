@@ -216,13 +216,14 @@ def test_no_column_name_is_written_in_the_new_code():
 
 def test_the_id_and_the_join_keys_start_as_text_the_others_with_the_rules_type(tmp_path):
     f = tmp_path / "n.tsv"
-    f.write_text("num\tkey\tcount\tzip\tflag\tday\n" + "".join(f"{i}\t{i}\t{i}\t{i:03d}\t{'true' if i % 2 else 'false'}\t2024-02-{i:02d}\n" for i in range(1, 11)), encoding="utf-8")
+    f.write_text("num\tkey\tcount\tzip\tflag\tday\n" + "".join(f"{i}\t{i}\t{i}\t{i:03d}\t{'true' if i % 2 else 'false'}\t2024-02-{i + 10:02d}\n" for i in range(1, 11)), encoding="utf-8")
     g = tmp_path / "g.tsv"
     g.write_text("k\tv\n" + "".join(f"{i}\t{i}\n" for i in range(1, 11)), encoding="utf-8")
     res = scaffold("t", [TableChoice(f, "num"), TableChoice(g, None)], [JoinChoice("g", "n", "key", "k", "inner")], tmp_path / "o")
     raw = load(res)
     types = {k: v["type"] for k, v in raw["data_schemas"]["n"]["input_fields"].items()}
     assert types == {"num": "String", "key": "String", "count": "Int64", "zip": "String", "flag": "Boolean", "day": "Date"}
+    assert raw["data_schemas"]["n"]["input_fields"]["day"]["format"] == "%Y-%m-%d"
     assert raw["data_schemas"]["g"]["input_fields"]["k"]["type"] == "String" and raw["data_schemas"]["g"]["input_fields"]["v"]["type"] == "Int64"
     assert any("'num' is the id: it starts as text (String), not Int64" in n for n in res.notes)
     assert any("'key' is a join key" in n for n in res.notes)
@@ -453,3 +454,13 @@ def test_an_empty_file_is_refused(tmp_path):
     f.write_text("", encoding="utf-8")
     with pytest.raises(ScaffoldRefused):
         read_tables([f])
+
+
+def test_a_date_type_the_user_chose_has_no_format_and_the_note_asks_for_it(tmp_path):
+    f = tmp_path / "n.tsv"
+    f.write_text("k\tday\tiso\n1\t03/04/2024\t2024-01-31\n", encoding="utf-8")
+    res = scaffold("t", [TableChoice(f, "k", types={"day": "Date", "iso": "String"})], [], tmp_path / "o")
+    fields = load(res)["data_schemas"]["n"]["input_fields"]
+    assert fields["day"]["type"] == "Date" and "format" not in fields["day"]          # never picked for the user
+    assert "format" not in fields["iso"]                                             # the proposed format does not stay on another type
+    assert any("column 'day': write its format" in n for n in res.notes)

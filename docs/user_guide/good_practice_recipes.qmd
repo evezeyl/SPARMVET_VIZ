@@ -38,7 +38,7 @@ Mark the column that identifies the entity with `is_entity_id: true` in the `inp
 
 The user may not be the author. Without a declaration, the app has no way to tell the user which column is the key.
 
-The recipe checker refuses a key declared as a number (check E03). Declare it as `String` (or `Categorical`). A number as an id loses leading zeros and turns `001`, `1` and `1.0` into one entity. It also gives join and type problems. The checker advises the same when a join key is a floating-point number (J13).
+The recipe checker refuses a key declared as any other type than `String` or `Categorical`: a number, a date, a time, a Boolean or an `Enum` (check E03). Declare it as `String` (or `Categorical`). A number as an id loses leading zeros and turns `001`, `1` and `1.0` into one entity. It also gives join and type problems. The checker advises the same when a join key is a floating-point number (J13).
 
 ### Say what a line added for a missing id means (the `completion` block)
 

@@ -16,7 +16,7 @@ from typing import Any, Dict, List
 import polars as pl
 
 from utils.errors import IngestionError
-from utils.polars_types import dtype_with_parameters, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, dtype_with_parameters, format_problem, text_dtype_names
 from utils.recipe_check import spec as recipe_spec
 
 # @deps
@@ -57,6 +57,12 @@ def field_dtype(dataset_name: str, slug: str, field: Dict[str, Any]):
         hint = " " + " ".join(advice) if advice else f" Write {replacement}." if replacement else ""
         raise _fail(f"Data schema '{dataset_name}', field '{slug}': '{name}' is not a Polars dtype that a text file can hold.{hint}",
                     f"Allowed: {', '.join(text_dtype_names())}.")
+    if name in FORMAT_EXAMPLES:
+        problem = format_problem(name, field.get("format"))
+        if problem is not None:
+            first, second = FORMAT_EXAMPLES[name]
+            raise _fail(f"Data schema '{dataset_name}', field '{slug}': the type is {name} and {problem}. The app does not guess how it is written.",
+                        f"Write format for '{slug}', as the data is written: for example format: '{first}' or format: '{second}'.")
     try:
         return name, dtype_with_parameters(name, field)
     except KeyError as exc:
@@ -72,13 +78,37 @@ def _parse(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
     if name == "Boolean":
         return text.str.to_lowercase().replace_strict({"true": True, "false": False}, default=None, return_dtype=pl.Boolean)
     if name == "Date":
-        return text.str.to_date(format=field.get("format"), strict=False)
+        return text.str.to_date(format=field["format"], strict=False)
     if name == "Datetime":
-        return text.str.to_datetime(format=field.get("format"), time_unit=field.get("time_unit", "us"),
+        return text.str.to_datetime(format=field["format"], time_unit=field.get("time_unit", "us"),
                                     time_zone=field.get("time_zone"), strict=False)
     if name == "Time":
-        return text.str.to_time(format=field.get("format"), strict=False)
+        return text.str.to_time(format=field["format"], strict=False)
     return text.cast(dtype, strict=False)
+
+
+def _year_not_written(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
+    """True where a year before 1000 was read from a text that does not write it with four digits: '24' read by %Y is the year 24."""
+    year = _parse(column, name, dtype, field).dt.year()
+    return (year < 1000) & column.str.contains(year.cast(pl.String).str.zfill(4), literal=True).not_()
+
+
+def _add_short_years(lf: pl.LazyFrame, fields: Dict[str, Any], short_years: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each date column that holds a year the text does not write."""
+    if not short_years:
+        return
+    found = lf.select([pl.struct(text=pl.col(slug), year=_parse(pl.col(slug), fields[slug]["type"], None, fields[slug]).dt.year())
+                       .filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug)
+                       for slug, flag in short_years.items()]).collect()
+    for slug in short_years:
+        rows = found[slug][0].to_list()
+        if not rows:
+            continue
+        shown = ", ".join(f"{row['text']!r} (read as the year {row['year']})" for row in rows)
+        problems.append(f"The column '{slug}' is declared as {fields[slug]['type']} with the format {fields[slug]['format']!r}. "
+                        f"The data holds {_what_is_held(shown, len(rows))}: the year is not written with four digits.")
+        tips.append(f"Suggestion: write %y in `format` of '{slug}' if the year has two digits, or correct the data. "
+                    "A year before 1000 is written with four digits (0024).")
 
 
 def _what_is_held(shown: List[str], count: int) -> str:
@@ -94,7 +124,7 @@ def _type_hint(slug: str, type_name: str) -> str:
     if type_name.startswith(("Int", "UInt")):
         return f"{base} (Float64 for decimals, String if it is text). "
     if type_name in ("Date", "Datetime", "Time"):
-        return f"{base} (String if it is text). Suggestion: write `format` for '{slug}' if the dates are written in a form other than year-month-day, for example %d/%m/%Y. "
+        return f"{base} (String if it is text). Suggestion: check that `format` of '{slug}' says how the data is written (for example %Y-%m-%d or %d/%m/%Y). "
     if type_name == "Boolean":
         return f"{base} (String if it is text). Suggestion: a Boolean reads the words true and false (upper or lower case); change the data. "
     return f"{base}. "
@@ -107,6 +137,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     cleaned: List[pl.Expr] = []
     parsed: List[pl.Expr] = []
     checks: Dict[str, pl.Expr] = {}
+    short_years: Dict[str, pl.Expr] = {}
     for slug, field in fields.items():
         field = field or {}
         name, dtype = field_dtype(dataset_name, slug, field)
@@ -128,6 +159,8 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             continue
         parsed.append(_parse(pl.col(slug), name, dtype, field).alias(slug))
         checks[slug] = pl.col(slug).is_not_null() & _parse(pl.col(slug), name, dtype, field).is_null()
+        if name in ("Date", "Datetime"):
+            short_years[slug] = _year_not_written(pl.col(slug), name, dtype, field)
     if not parsed:
         return lf
     # one pass finds every value that the declared type cannot read, so the error names the column and the values
@@ -149,6 +182,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The data holds {_what_is_held(shown, len(values))}, "
                             "which cannot be read as that type.")
             tips.append(_type_hint(slug, fields[slug]["type"]) + "Suggestion: list the word in null_values if it means missing.")
+    _add_short_years(lf, fields, short_years, problems, tips)
     if problems:
         raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
     return lf.with_columns(parsed)

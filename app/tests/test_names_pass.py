@@ -402,8 +402,7 @@ def test_no_code_reads_or_writes_a_removed_name():
         "label_keys": re.compile(r"label_keys"),
         "title-case fallback": re.compile(r"""replace\(["']_["'], ["'] ["']\)\.title\(\)"""),
     }
-    allowed = {"title-case fallback": {"libs/test_lab/src/test_lab/bootstrapper.py", "libs/test_lab/src/test_lab/scaffolder.py",
-                                       "assets/scripts/create_data_analysis_recipe.py", "assets/scripts/SF_create_data_analysis_recipe.py",
+    allowed = {"title-case fallback": {"assets/scripts/create_data_analysis_recipe.py", "assets/scripts/SF_create_data_analysis_recipe.py",
                                        "libs/utils/src/utils/recipe_factory.py", "libs/utils/src/utils/field_suggest.py"}}
     bad = []
     for p in list((REPO / "app").rglob("*.py")) + list((REPO / "libs").rglob("*.py")) + list((REPO / "assets/scripts").glob("*.py")):

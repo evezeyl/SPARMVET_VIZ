@@ -186,7 +186,8 @@ def test_the_suggestion_equals_what_test_lab_made_before_the_move_except_the_rul
     for key, now in fields.items():
         before = dict(expected["fields"][key])
         before.pop("is_entity_id", None)                      # no id by name (D-1181)
-        assert {k: v for k, v in now.items() if k != "type"} == {k: v for k, v in before.items() if k != "type"}
+        assert {k: v for k, v in now.items() if k not in ("type", "format")} == {k: v for k, v in before.items() if k != "type"}
+        assert now.get("format") == ("%Y-%m-%d" if now["type"] == "Date" else None), (name, key)      # item 409: a proposed date states its format
         if now["type"] == before["type"]:
             continue
         values = [v for v in df[now["original_name"]].drop_nulls().to_list() if v != ""]
@@ -237,3 +238,22 @@ def test_the_not_imported_line_follows_the_ingestions_rule():
     assert fs.not_imported_sentence([]) == ""
     assert fs.not_imported_sentence(["c"]) == "1 column of the file is not imported: c."
     assert fs.not_imported_sentence(["c", "d", "e"]) == "3 columns of the file are not imported: c, d, e."
+
+
+@pytest.mark.parametrize("values", [["2024-03-04", "2024-05-06"], ["2024-01-02"], ["2024-01-01", "2024-02-03"]])
+def test_dates_that_fit_day_and_month_swapped_stay_text_and_the_reason_says_so(values):
+    got = fs.suggest_type(pl.Series(values, dtype=pl.String))
+    assert got.type == "String" and got.format == ""
+    assert "%Y-%m-%d" in got.reason and "%Y-%d-%m" in got.reason
+
+
+@pytest.mark.parametrize("values", [["2024-03-04", "2024-05-13"], ["2024-01-01", "2024-02-02"]])
+def test_dates_that_have_one_meaning_are_proposed_with_their_format(values):
+    """One value above 12 proves the order for all; when every value has the same two numbers both orders give the same days."""
+    got = fs.suggest_type(pl.Series(values, dtype=pl.String))
+    assert (got.type, got.format) == ("Date", "%Y-%m-%d")
+
+
+def test_the_proposed_field_of_a_date_holds_the_format_and_other_fields_none():
+    fields, _ = fs.infer_fields(pl.DataFrame({"d": ["2024-01-31"], "n": ["1"]}))
+    assert fields["d"]["format"] == "%Y-%m-%d" and "format" not in fields["n"]

@@ -1,4 +1,4 @@
-"""E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never a number.
+"""E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never another type.
 
 A number as an id gives join and type problems: leading zeros are lost, 001 and 1 become one sample.
 The checker refuses a recipe whose entity key column has a numeric type, and says recipe, table, column, type and the fix.
@@ -37,6 +37,17 @@ def test_a_number_as_the_sample_id_is_refused_with_table_column_type_and_fix(typ
 def test_a_decimal_is_a_number_too():
     result = run(mutated(set_key_type("A", "Decimal", precision=10, scale=2)))
     assert "E03" in result.codes()
+
+
+@pytest.mark.parametrize("type_, extra", [("Date", {"format": "%Y-%m-%d"}), ("Datetime", {"format": "%Y-%m-%d %H:%M:%S"}), ("Time", {"format": "%H:%M:%S"}),
+                                          ("Boolean", {}), ("Enum", {"categories": ["a", "b"]})])
+def test_every_other_type_as_the_sample_id_is_refused_and_the_message_says_what_to_write(type_, extra):
+    result = run(mutated(set_key_type("A", type_, **extra)))
+    found = [p for p in result.problems if p.code == "E03"]
+    assert len(found) == 1 and not result.ok
+    text = found[0].text("my_recipe")
+    assert "'A'" in text and "'id'" in text and type_ in text and "not a text type" in text
+    assert "Suggestion: declare it as String" in text
 
 
 @pytest.mark.parametrize("type_", ["String", "Categorical"])

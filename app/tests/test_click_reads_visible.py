@@ -1,24 +1,18 @@
-"""A click or a choice that cannot be read is told, not swallowed (VERIF-FIX-2, three of the four places of check 8 F4; the fourth, the skip of a filter on a missing column, was removed by EXPLORATION-FILTER-MISSING-COLUMN (`test_filter_missing_column.py`);
-D-0050 "No silent error that is the rule.").
+"""A click that cannot be read is told, not swallowed (VERIF-FIX-2, two places of check 8 F4; D-0050 "No silent error that is the rule."). The skip of a filter on a missing column is in `test_filter_missing_column.py`.
 
-1. HOME: the "Reshuffle arrangement" click and the "Remove the pinned seed" click were read inside `try ... except Exception: return`.
-2. TEST_LAB: the scaffold form took the FIRST uploaded file when the dataset choice of the ID cleaning steps could not be read.
+HOME: the "Reshuffle arrangement" click and the "Remove the pinned seed" click were read inside `try ... except Exception: return`.
 
-An input that does not exist yet (`SilentException`) is the normal state and stays silent. What the code does after is not
-changed (the click still does nothing; the scaffold still uses the first file, which is a choice for Eve, see the report).
+An input that does not exist yet (`SilentException`) is the normal state and stays silent. What the code does after is not changed (the click still does nothing).
 
 Mutation index (grep "MUTATION"; each seen failing):
   MUTATION C1  the Reshuffle click read goes back to `except Exception: return`
   MUTATION C2  the unpin click read goes back to `except Exception: return`
-  MUTATION C3  the scaffold does not say that the first file was taken
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_click_reads_visible.py -q
 """
-from types import SimpleNamespace
-from unittest import mock
 
 import pytest
-from shiny import reactive, render, ui
+from shiny import reactive
 
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_session_errors_visible import FakeInput
@@ -66,49 +60,3 @@ def test_a_reshuffle_click_that_can_be_read_still_pins_a_seed(tmp_path, monkeypa
         home.functions["_handle_reshuffle"]()
         overrides = home.home_state.get()["plot_overrides"]
     assert "random_state" in overrides["subtab_p"] and home.notes == []
-
-
-# -- TEST_LAB scaffold -----------------------------------------------------------------------------------------------
-
-def _scaffold(tmp_path, monkeypatch, choice):
-    """The TEST_LAB `_scaffold_result` with two uploaded files and a reconciliation that gives steps, `choice` = what the dataset box gives."""
-    import app.handlers.test_lab_handlers as tl
-    functions = {}
-    monkeypatch.setattr(reactive, "Calc", lambda fn: functions.setdefault(fn.__name__, fn))
-    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
-    monkeypatch.setattr(render, "ui", lambda fn=None, **k: functions.setdefault(fn.__name__, fn) if fn else (lambda f: f))
-    monkeypatch.setattr(render, "download", lambda *a, **k: (lambda fn: fn))
-    first, second = tmp_path / "first.tsv", tmp_path / "second.tsv"
-    first.write_text("sample_id\tx\nS1\t1\nS2\t2\n")
-    second.write_text("sample_id\ty\nS1\t1\nS2\t2\n")
-    values = {
-        "tl_scaffold_data_analysis_recipe_id": "scaffolded", "tl_scaffold_files": [
-            {"name": "first.tsv", "datapath": str(first)}, {"name": "second.tsv", "datapath": str(second)}],
-        "tl_scaffold_meta_file": None, "tl_scaffold_join_key": "sample_id", "tl_scaffold_use_recon": True,
-        "tl_scaffold_run": 1, "tl_recon_threshold": 0.5, "tl_recon_ref_col": "sample_id", "tl_recon_target_col": "sample_id",
-        "tl_recon_file1": [{"name": "first.tsv", "datapath": str(first)}], "tl_recon_file2": [{"name": "second.tsv", "datapath": str(second)}],
-        "tl_recon_run": 1, "tl_recon_precheck": 0,
-    }
-    if choice is not None:
-        values["tl_scaffold_recon_dataset"] = choice
-    tl.define_server(FakeInput(**values), lambda *a, **k: (lambda fn: fn) if not (a and callable(a[0])) else a[0], mock.MagicMock(),
-                     dev_studio=mock.MagicMock(), bootloader=mock.MagicMock())
-    with reactive.isolate():
-        return functions["_scaffold_result"](), str(functions["tl_scaffold_status_ui"]())
-
-
-def test_a_dataset_choice_that_cannot_be_read_is_said_in_the_result(tmp_path, monkeypatch):
-    """MUTATION C3 fails here. Before: the first uploaded file silently got the ID cleaning steps."""
-    result, status = _scaffold(tmp_path, monkeypatch, choice=None)
-    assert "error" not in result, result
-    assert "first.tsv" in status and "Suggestion:" in status, "the status line under the form shows the note"
-    assert result["id_steps_file"] == "first.tsv", "what the code does is not changed (a choice for Eve)"
-    notes = result.get("notes", [])
-    assert len(notes) == 1 and "first.tsv" in notes[0] and ". Suggestion:" in notes[0], result
-
-
-def test_a_dataset_choice_that_can_be_read_gets_no_note(tmp_path, monkeypatch):
-    """The control."""
-    result, status = _scaffold(tmp_path, monkeypatch, choice="second.tsv")
-    assert result["id_steps_file"] == "second.tsv" and result.get("notes", []) == [], result
-

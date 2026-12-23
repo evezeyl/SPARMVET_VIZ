@@ -49,7 +49,7 @@ from utils.field_suggest import columns_not_imported, not_imported_sentence, rea
 from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
-                               delete_field, prefill_input_fields, set_field_type)
+                               delete_field, prefill_input_fields, set_field_format, set_field_type)
 from utils.recipe_check import actions_at
 from utils.recipe_forms import Form, form_of, place_actions, place_engine, step_form
 
@@ -682,7 +682,7 @@ class ScreenModel:
         rows = []
         for name, spec_ in (fields.items() if isinstance(fields, dict) else []):
             spec_ = spec_ if isinstance(spec_, dict) else {}
-            rows.append({"name": str(name), "type": str(spec_.get("type", "")), "original_name": spec_.get("original_name"), "is_entity_id": spec_.get("is_entity_id") is True})
+            rows.append({"name": str(name), "type": str(spec_.get("type", "")), "format": spec_.get("format"), "original_name": spec_.get("original_name"), "is_entity_id": spec_.get("is_entity_id") is True})
         return rows
 
     def type_names(self) -> Tuple[str, ...]:
@@ -694,6 +694,18 @@ class ScreenModel:
         except EditRefused as error:
             return Refused(error.reason)
         return self._apply(edit, f"Set the type of {name} in table {sel.ident} to {type_name}", change_shared)
+
+    def set_field_format(self, sel: Selection, name: str, form: str, *, change_shared: bool = False) -> Result:
+        row = next((r for r in self.fields_of(sel) if r["name"] == name), None)
+        if row is None:
+            return Refused(f"The table {sel.ident} has no field {name}. Nothing was changed.")
+        body = self._at(self.raw(), sel.path)["input_fields"][name]
+        present = isinstance(body, dict) and "format" in body
+        try:
+            edit = set_field_format(sel.path, name, form, present=present)
+        except EditRefused as error:
+            return Refused(error.reason + ". Nothing was changed.")
+        return self._apply(edit, f"Set the format of {name} in table {sel.ident}", change_shared)
 
     def delete_field(self, sel: Selection, name: str, *, change_shared: bool = False) -> Result:
         return self._apply(delete_field(sel.path, name), f"Delete the field {name} of table {sel.ident}", change_shared)

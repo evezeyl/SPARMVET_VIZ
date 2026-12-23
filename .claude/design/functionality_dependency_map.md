@@ -122,13 +122,13 @@ No cascade dependencies currently. Sub-flags (TUBE_MAP, WRNG_STU) deferred until
 
 ---
 
-### 8. TEST LAB — Synthetic data and data analysis recipe scaffolding
+### 8. TEST LAB — preparing files and test data
 
 | Code flag | Required | Notes |
 |---|---|---|
 | `test_lab_enabled` | ✅ | Single on/off flag |
 
-No cascade dependencies currently. Sub-flags (DATA_PREP, CREATE_TEST_DATA, CREATE_DATA_ANALYSIS_RECIPE) deferred.
+No cascade dependencies currently. Sub-flags (DATA_PREP, CREATE_TEST_DATA) deferred.
 
 ---
 
