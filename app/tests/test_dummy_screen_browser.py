@@ -1,4 +1,4 @@
-"""TEST_LAB, Synthetic Data panel, dummy data with shared ids, in a real browser (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355).
+"""TEST_LAB, the Dummy data tool (the menu's section, once the panel Synthetic Data), dummy data with shared ids, in a real browser (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355).
 
 Two files are uploaded (a data table and a metadata table whose id columns have different names), the id column of each is chosen, the plan names the columns that
 hold REAL values, and the zip that is downloaded holds dummy files that share their fake ids, keep the headers, and a record file with no real value.
@@ -26,16 +26,17 @@ def _wait_shiny(page: Page, timeout: int = 30_000) -> None:
 def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyAppProc, tmp_path):
     data = tmp_path / "data1.tsv"
     data.write_text("sample\tspecies\tcountry\tregion\ns1\tEcoli\tNO\tN\ns1\tEcoli\tSE\tS\ns2\tSaureus\tNO\tN\ns3\tEcoli\tDK\tS\n", encoding="utf-8")
-    meta = tmp_path / "meta.tsv"
-    meta.write_text("Isolate ID\tfarm\ns1\tA\ns2\tB\ns3\tA\ns4\tC\n", encoding="utf-8")
+    meta = tmp_path / "meta.csv"
+    meta.write_text("Isolate ID,farm\ns1,A\ns2,B\ns3,A\ns4,C\n", encoding="utf-8")
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
-    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=30_000)
-    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.tsv")
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.csv")
     page.select_option("#tl_dummy_id_0", label="sample")
     page.select_option("#tl_dummy_id_1", label="Isolate ID")
     page.fill("#tl_dummy_seed", "7")
@@ -43,6 +44,7 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     plan = page.locator("#tl_dummy_plan_ui")
     expect(plan).to_contain_text("REAL values", timeout=30_000)                          # the list of the real-value columns is shown before generating
     expect(plan).to_contain_text("This tool does not anonymise")
+    expect(plan).to_contain_text("meta.csv is written as meta_dummy.tsv: a tab-separated UTF-8 file")      # said before generating (item 348 (c))
     assert page.locator("#tl_dummy_download").count() == 1
     page.click("#tl_dummy_generate")
     expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=30_000)
@@ -74,8 +76,9 @@ def test_dummy_data_screen_more_lines_gives_new_ids_and_extends_the_metadata(pag
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
-    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("d.tsv", timeout=30_000)
     page.select_option("#tl_dummy_id_0", label="sample")
@@ -106,8 +109,9 @@ def test_dummy_data_screen_passes_the_seed_to_the_plan(page: Page, shiny_app: Sh
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
-    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
     page.set_input_files("#tl_dummy_files", [str(a), str(b)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("b.tsv", timeout=30_000)
     page.select_option("#tl_dummy_id_0", label="id")

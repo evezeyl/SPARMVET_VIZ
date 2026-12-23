@@ -19,7 +19,7 @@ text. An unknown action is refused, where `apply_recode_step` skips it.
 # consumes: libs/utils/src/utils/action_names.py,
 #           libs/id_reconciliation/src/id_reconciliation/data_structures.py
 # mirrors: libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions, same result)
-# consumed_by: libs/id_reconciliation/src/id_reconciliation/__init__.py, app/modules/test_lab_studio.py
+# consumed_by: libs/id_reconciliation/src/id_reconciliation/__init__.py
 # doc: .claude/design/recipe_format_spec.md (7.5, 7.5.1)
 # @end_deps
 """

@@ -361,7 +361,7 @@
 ## `app/handlers/test_lab_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (test_lab_handlers)`
-- **consumes:** `app/modules/test_lab_studio.py (scaffold_from_uploads)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/reformatter.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
@@ -961,10 +961,16 @@
 
 ## `app/modules/test_lab_studio.py`
 - **Role:** `ref`
-- **provides:** `class:TestLabStudio (render_ui only)`, `function:scaffold_from_uploads`
-- **consumes:** `shiny.ui`, `libs/test_lab/src/test_lab/scaffolder.py`
-- **consumed_by:** `app/handlers/home_theater.py`, `app/src/server.py`, `app/handlers/test_lab_handlers.py`
+- **provides:** `class:TestLabStudio (a handle`, `no UI)`
+- **consumed_by:** `app/handlers/home_theater.py`, `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
+
+## `app/modules/testlab_work.py`
+- **Role:** `ref`
+- **provides:** `constant:WORK_FOLDER_KEY`, `function:sweep`, `function:name_budget`, `function:settings_values`, `function:longest_scratch_name`
+- **consumes:** `app/modules/app_root.py`, `app/modules/session_data.py`, `app/modules/session_manager.py`, `libs/utils/src/utils/path_length.py`
+- **consumed_by:** `app/src/server.py`, `app/src/bootloader.py`, `app/tests/test_testlab_work.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
 
 ## `app/modules/trial_guard.py`
 - **Role:** `ref`
@@ -1073,16 +1079,51 @@
 ## `app/src/server.py`
 - **Role:** `ref`
 - **provides:** `server (Shiny server function)`
-- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`
+- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-045`, `ADR-003`, `ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)`
 
 ## `app/src/ui.py`
 - **Role:** `ref`
 - **provides:** `app_ui (Shiny UI definition`, `page_fillable layout)`
-- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/guide_fold.js (the fold of the recipe guide panel)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
+- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/testlab/screen.py (testlab_ui: the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/guide_fold.js (the fold of the recipe guide panel)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
+
+## `app/testlab/choices.py`
+- **Role:** `info`
+- **provides:** `function:choices_of`, `constant:TOOLS_WITH_CHOICES`
+- **consumes:** `app/testlab/words.py`, `libs/test_lab/src/test_lab/dummy.py`
+- **consumed_by:** `app/testlab/screen.py`, `app/tests/test_testlab_choices.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16)`, `item 345`
+
+## `app/testlab/model.py`
+- **Role:** `info`
+- **provides:** `class:PrepareModel`, `class:FileEntry`, `class:TableEntry`, `class:ItemView`, `class:Button`, `class:BulkView`, `class:AutoCount`, `class:InsideLine`, `class:FileRefused`, `class:StaleItem`, `class:NeedsConfirm`, `class:Question`, `class:ReadFailed`, `function:merge_check`, `function:merge_problem`, `constant:LIBRARY_REFUSALS`, `constant:NO_ID`
+- **consumes:** `libs/test_lab/src/test_lab/reading.py`, `cleaning.py`, `assistant.py`, `libs/utils/src/utils/value_variants.py`, `libs/utils/src/utils/portable_names.py`, `app/testlab/words.py`
+- **consumed_by:** `app/testlab/screen.py`, `app/tests/test_testlab_model.py`, `app/tests/test_testlab_fixes.py`, `app/tests/test_testlab_screen_browser.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 4`, `5`, `6)`, `D-1175`, `D-1179`, `D-1180`, `D-1181`, `D-1189`, `D-1192`, `D-1193`
+
+## `app/testlab/screen.py`
+- **Role:** `info`
+- **provides:** `function:testlab_ui`, `function:testlab_menu_ui`, `function:testlab_right_ui`, `function:earlier_tools_ui`, `constant:RIGHT_SLOT`, `function:testlab_server`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/testlab/settings.py`, `shiny`
+- **consumed_by:** `app/src/ui.py`, `app/src/server.py`, `app/tests/testlab_screen_app.py`, `app/tests/test_testlab_screen_browser.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 3`, `4`, `14)`, `config/ui/theme.css (section 48)`
+
+## `app/testlab/settings.py`
+- **Role:** `info`
+- **provides:** `class:TestLabSettings`
+- **consumes:** `standard library`
+- **consumed_by:** `app/testlab/screen.py`, `app/src/server.py`, `app/tests/testlab_screen_app.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 3.3`, `14)`
+
+## `app/testlab/words.py`
+- **Role:** `info`
+- **provides:** `function:encoding_proposal`, `function:encoding_fails`, `function:latin1_warning`, `function:automatic_line`, `function:refusal`, `function:written`, `function:write_line`, `function:merge_problem`, `function:similar_stop`, `the sentences`, `labels and buttons of model.py and screen.py`
+- **consumes:** `standard library`
+- **consumed_by:** `app/testlab/model.py`, `app/testlab/screen.py`, `app/tests/test_testlab_words.py`, `app/tests/test_testlab_fixes.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 4.3)`, `D-1289`
 
 ## `app/tests/audit_export_harness.py`
 - **Role:** `info`
@@ -1555,6 +1596,11 @@
 - **consumes:** `app/handlers/trial_handlers.py (_follow_made_place)`, `app/modules/audit_add.py (jump_notice)`, `app/tests/test_step_reach_browser.py (fixtures)`
 - **doc:** `.claude/design/spaces/HOME.md (the place the audit made)`
 
+## `app/tests/test_left_panel_order.py`
+- **Role:** `info`
+- **consumes:** `config/ui/sidebars/*_left.yaml`, `app/src/ui.py`, `app/handlers/home_theater.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16)`
+
 ## `app/tests/test_left_sidebar_redraw_wiring.py`
 - **Role:** `info`
 - **consumes:** `app/tests/home_harness.py (Home`, `ViewWorld)`, `app/handlers/home_theater.py (sidebar_tools_ui`, `_sync_active_space)`, `app/modules/sidebar_open_panels.py`
@@ -1890,6 +1936,66 @@
 - **consumes:** `app/handlers/home_theater.py (tables_list_ui`, `_track_table_pick`, `_clear_pick_on_tab`, `_mark_the_list`, `the plot cell holder`, `the greyed T3)`, `app/modules/tables_list.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1397`, `D-1398`, `D-1399`, `D-1400)`, `.claude/design/spaces/HOME.md (the Tables section)`
 
+## `app/tests/test_testlab_cascade.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/tests/testlab_samples.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.4)`
+
+## `app/tests/test_testlab_choices.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/choices.py`, `app/testlab/words.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16)`, `item 345`
+
+## `app/tests/test_testlab_copies_readable.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 2)`
+
+## `app/tests/test_testlab_fix_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/testlab_screen_app.py`, `app/testlab/screen.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
+## `app/tests/test_testlab_fixes.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `libs/test_lab (through the model)`, `libs/utils (portable_names)`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
+## `app/tests/test_testlab_layout.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/screen.py`, `app/testlab/words.py`, `app/handlers/test_lab_handlers.py`, `app/handlers/home_theater.py`, `app/modules/sidebar_registry.py`, `config/ui/sidebars/testlab_standard_*.yaml`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
+## `app/tests/test_testlab_layout_browser.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/screen.py`, `app/src/ui.py`, `app/handlers/home_theater.py`, `app/tests/testlab_samples.py`, `app/tests/conftest.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
+## `app/tests/test_testlab_model.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/tests/testlab_samples.py`, `libs/test_lab (through the model)`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 4`, `5`, `16)`
+
+## `app/tests/test_testlab_random.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `libs/test_lab/src/test_lab/assistant.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
+## `app/tests/test_testlab_screen_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/testlab_screen_app.py`, `app/tests/testlab_samples.py`, `app/testlab/screen.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 4`, `16)`
+
+## `app/tests/test_testlab_words.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/words.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 4.3)`
+
+## `app/tests/test_testlab_work.py`
+- **Role:** `info`
+- **consumes:** `app/modules/testlab_work.py`, `app/testlab/model.py`, `app/src/bootloader.py`, `app/src/server.py`, `app/modules/app_root.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
 ## `app/tests/test_text_where_a_list_is_meant_recipe.py`
 - **Role:** `info`
 - **consumes:** `app/shared/catalogues.py (checker_catalogs)`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/list_params.py`
@@ -1913,6 +2019,17 @@
 - **Role:** `info`
 - **provides:** `test:zip_limits`
 - **consumes:** `app/modules/session_manager.py`, `app/modules/session_import.py`
+
+## `app/tests/testlab_samples.py`
+- **Role:** `info`
+- **consumes:** `standard library`
+- **consumed_by:** `app/tests/test_testlab_model.py`, `app/tests/test_testlab_screen_browser.py`, `app/tests/testlab_screen_app.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 15)`
+
+## `app/tests/testlab_screen_app.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/screen.py`, `app/testlab/settings.py`
+- **consumed_by:** `app/tests/test_testlab_screen_browser.py`
 
 ## `assets/scripts/SF_create_data_analysis_recipe.py`
 - **Role:** `info`
@@ -2105,7 +2222,7 @@
 - **Role:** `info`
 - **provides:** `IDReconciliationEngine`, `IDPair`, `MatchResult`, `PatternSuggestion`
 - **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `app/handlers/test_lab_handlers.py`, `app/modules/test_lab_studio.py`
+- **consumed_by:** `app/handlers/test_lab_handlers.py`
 
 ## `libs/id_reconciliation/src/id_reconciliation/core.py`
 - **Role:** `info`
@@ -2142,7 +2259,7 @@
 - **provides:** `recipe_steps`
 - **consumes:** `libs/utils/src/utils/action_names.py`
 - **mirrors:** `libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions`, `same result)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`, `app/modules/test_lab_studio.py`
+- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.5`, `7.5.1)`
 
 ## `libs/ingestion/src/ingestion/declared.py`
@@ -2159,9 +2276,16 @@
 - **consumed_by:** `app/modules/orchestrator.py (find_dataset_file`, `validate_read: the one full read of a source file at read time`, `ADR-034)`, `app/modules/data_import_check.py (ingest_file`, `file_kind: the Data Import check is this read)`, `libs/transformer/tests/debug_assembler.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-013`, `.claude/knowledge/architecture_decisions.md#ADR-094`
 
+## `libs/test_lab/src/test_lab/affixes.py`
+- **Role:** `info`
+- **provides:** `class:AffixProposal`, `function:find`, `function:strip`
+- **consumes:** `-`
+- **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `app/testlab/model.py`, `libs/test_lab/tests/test_affixes.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md#165`
+
 ## `libs/test_lab/src/test_lab/anonymiser.py`
 - **Role:** `info`
-- **provides:** `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `PersonalValueConflict`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
+- **provides:** `function:separate_outputs`, `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `PersonalValueConflict`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
 - **consumes:** `test_lab.change_tables (the change tables)`, `test_lab.reading (the strict read with the line of every row)`, `polars`, `hmac`, `hashlib`, `secrets`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_anonymiser.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#9`, `D-1175`, `D-1187`, `D-1194`, `D-1147`
@@ -2175,7 +2299,7 @@
 ## `libs/test_lab/src/test_lab/assistant.py`
 - **Role:** `info`
 - **provides:** `class:Run`, `class:Source`, `class:LogEntry`, `class:OpenCount`, `class:Written`, `class:ReusePlan`, `class:AssistantError`, `class:WriteRefused`, `function:read_record`, `function:record_yaml`, `function:typed_problem`, `constant:CHOICES`, `constant:RECORD_FIRST_LINE`
-- **consumes:** `test_lab.change_tables (the change tables)`, `test_lab.cleaning (findings`, `fix_value`, `inside_keys`, `Table)`, `test_lab.reading (Automatic`, `Read`, `header_items`, `rules)`, `utils.value_variants (cleaned`, `spelled`, `STRIP_SET`, `RULES_VERSION)`, `utils.timestamps (now_iso)`, `pyyaml (safe_load of a record)`, `standard library`
+- **consumes:** `test_lab.affixes (find`, `strip)`, `test_lab.change_tables (the change tables)`, `test_lab.cleaning (findings`, `fix_value`, `inside_keys`, `Table)`, `test_lab.reading (Automatic`, `Read`, `header_items`, `rules)`, `utils.value_variants (cleaned`, `spelled`, `STRIP_SET`, `RULES_VERSION)`, `utils.timestamps (now_iso)`, `pyyaml (safe_load of a record)`, `standard library`
 - **consumed_by:** `libs/test_lab/tests/test_assistant.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#13`, `D-1175`, `D-1179`, `D-1180`, `D-1186`, `D-1187`, `D-1189`, `D-1192`, `D-1193`
 
@@ -2185,12 +2309,6 @@
 - **consumes:** `test_lab.reading (the strict read`, `the empty rows)`, `test_lab.change_tables (tsv_bytes)`, `test_lab.cleaning (MISSING_WORDS)`, `utils.value_variants (the look-alike groups)`, `standard library`
 - **consumed_by:** `libs/test_lab/tests/test_batches.py`, `libs/test_lab/tests/test_batches_ids.py`, `libs/test_lab/tests/test_batches_patterns.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#10`, `D-1211`, `D-1254`
-
-## `libs/test_lab/src/test_lab/bootstrapper.py`
-- **Role:** `info`
-- **provides:** `DataAnalysisRecipeBootstrapper class (bootstrap`, `id_cleaning_steps) — infers TSV schemas`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py (infer_fields`, `read_text_table`, `sanitize_name)`, `libs/utils/src/utils/read_note.py (require_columns)`
-- **consumed_by:** `libs/test_lab/tests/test_bootstrapper.py`
 
 ## `libs/test_lab/src/test_lab/change_tables.py`
 - **Role:** `info`
@@ -2226,17 +2344,10 @@
 - **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_reading.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
 
-## `libs/test_lab/src/test_lab/reformatter.py`
+## `libs/test_lab/tests/test_affixes.py`
 - **Role:** `info`
-- **provides:** `DataReformatter class (convert_xlsx`, `convert_csv`, `convert_folder)`
-- **consumes:** `polars`, `pathlib (stdlib/third-party)`
-- **consumed_by:** `libs/test_lab/tests/test_reformatter.py`
-
-## `libs/test_lab/src/test_lab/scaffolder.py`
-- **Role:** `info`
-- **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/read_note.py`
-- **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
+- **consumes:** `libs/test_lab/src/test_lab/affixes.py`, `libs/test_lab/src/test_lab/assistant.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.5)`
 
 ## `libs/test_lab/tests/test_assistant.py`
 - **Role:** `info`
@@ -2499,7 +2610,7 @@
 - **Role:** `ref`
 - **provides:** `function:sanitize_name`, `function:read_text_table`, `function:suggest_type`, `function:suggest_columns`, `function:infer_fields`, `function:suggest_input_fields`, `function:columns_not_imported`, `function:not_imported_sentence`, `class:TypeSuggestion`, `class:ColumnSuggestion`
 - **consumes:** `polars (the engine)`
-- **consumed_by:** `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/utils/src/utils/recipe_edit.py`, `app/blueprint/scaffold.py`, `libs/utils/tests/test_field_suggest.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_edit.py`, `app/blueprint/scaffold.py`, `libs/utils/tests/test_field_suggest.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13`, `the rule of the type suggestion)`, `.claude/design/spaces/BLUEPRINT.md (sections 2.5`, `14.2)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163`, `D-1181`, `D-1188)`
 
 ## `libs/utils/src/utils/filter_values.py`
@@ -2689,7 +2800,7 @@
 - **Role:** `ref`
 - **provides:** `function:read_note`, `function:note_of_file`, `function:require_columns`, `class:ReadNote`, `class:SeparatorMisread`, `constant:SEPARATOR_NAMES`
 - **consumes:** `-`
-- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/utils/tests/test_read_note.py`
+- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/utils/tests/test_read_note.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/knowledge/decision_ledger.md (D-0050`, `D-1000)`
 
 ## `libs/utils/src/utils/recipe_branch.py`

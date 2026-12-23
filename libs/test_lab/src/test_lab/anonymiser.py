@@ -5,7 +5,7 @@ Anonymiser: pseudonymisation of the ids of a set of files for TEST_LAB (headless
 Design: `.claude/design/studies/testlab_2026-12/round4/design.md` section 9. Decisions: D-1175 and D-1187 (kept, changed in place), D-1194 (a keyed hash),
 D-1147 (bug fixes), D-1176 (ids are trimmed).
 
-This is PSEUDONYMISATION, never anonymisation (`PSEUDONYMISATION_WORDS`): whoever has the mapping file can put the real ids back, and the other columns are not changed.
+This is PSEUDONYMISATION, never anonymisation (`PSEUDONYMISATION_WORDS`): whoever has the mapping file can put the real ids back, and only the ids and the chosen personal columns are changed.
 
 What it does:
   - one mapping for all the files given, so joins keep working (`anonymise_batch`);
@@ -49,7 +49,7 @@ from test_lab import reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 
 # @deps
-# provides: Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
+# provides: function:separate_outputs, Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
 # consumes: test_lab.change_tables (the change tables), test_lab.reading (the strict read with the line of every row), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
 # consumed_by: libs/test_lab/tests/test_anonymiser.py
 #              app/handlers/test_lab_handlers.py (old screen; app/testlab in TL9)
@@ -62,7 +62,7 @@ _MANDATORY_HEADER = (
 )
 
 PSEUDONYMISATION_WORDS = (
-    "The codes replace the ids; whoever has the mapping file can put the real ids back. "
+    "The codes replace the ids, and the columns chosen as personal are taken out; whoever has the mapping file can put the real ids back. "
     "The other columns are not changed: dates, places or rare values can still identify a sample."
 )
 MAPPING_FILE_WORDS = "This file links the codes back to the real ids. Keep it apart from the data you share."
@@ -614,6 +614,34 @@ class Anonymiser:
             self.MANDATORY_HEADER + yaml.safe_dump(payload, default_flow_style=False, sort_keys=False, allow_unicode=True),
             encoding="utf-8",
         )
+
+
+SHARE_FOLDER = "to_share"
+PRIVATE_FOLDER = "keep_private"
+DO_NOT_SEND = "Do not send the mapping file. Keep it safely."
+README_TEXT = (
+    "# What is in this folder\n\n"
+    f"- `{SHARE_FOLDER}/`: the anonymised files. These are the files you can share.\n"
+    f"- `{PRIVATE_FOLDER}/`: the mapping file (it links every code back to the real id) and the record of the run (what was done, with which settings). "
+    "These are for you only.\n\n"
+    f"{DO_NOT_SEND} Whoever has the mapping file can put the real ids back.\n\n"
+    "The codes replace the ids, and the columns chosen as personal are taken out. The other columns are not changed: dates, places or rare values can still identify a sample.\n"
+)
+
+
+def separate_outputs(out_dir: str | Path) -> tuple[Path, Path]:
+    """Put what `Anonymiser.anonymise` or `anonymise_batch` wrote into two folders and a `readme.md` (item 347 (4)): the anonymised files in `to_share`, everything else (the mapping file,
+    the config of the run, change tables that name real ids) in `keep_private`. Files are moved, never copied, so nothing private stays beside the data to share. Returns (share, private)."""
+    out = Path(out_dir)
+    share, private = out / SHARE_FOLDER, out / PRIVATE_FOLDER
+    share.mkdir(exist_ok=True)
+    private.mkdir(exist_ok=True)
+    for f in sorted(out.iterdir()):
+        if not f.is_file() or f.name == "readme.md":
+            continue
+        f.rename((share if f.name.startswith("anonymised_") and f.suffix == ".tsv" else private) / f.name)
+    (out / "readme.md").write_text(README_TEXT, encoding="utf-8")
+    return share, private
 
 
 def _column_number(read: Any, change: Any) -> int:

@@ -22,7 +22,7 @@ risk; see `.claude/tasks/uml_findings.md` for what each fix actually was.
 |---|---|---|
 | Test Lab's left sidebar had no dedicated branch and fell through to Home's full panel set | `home_theater.py` | F-01 (resolved) |
 | Three different descriptions of where sessions are saved (code, a rule, the UI contract) | `session_manager.py`, `rules_ui_dashboard.md`, old §7.1 (now `session_register.md`) and §13 (now the section "Session and panel state rules" of `ui_implementation_contract.md`) | F-02 (resolved) |
-| Rules contradicted each other on whether `libs/test_lab/` may import a peer domain lib; a dead, undeclared `id_reconciliation` import existed | `rules_runtime_environment.md` §4, `rules_test_lab.md` §8, `scaffolder.py` | F-03, F-17 (resolved) |
+| Rules contradicted each other on whether `libs/test_lab/` may import a peer domain lib; a dead, undeclared `id_reconciliation` import existed | `rules_runtime_environment.md` §4, `rules_test_lab.md` §8 | F-03, F-17 (resolved) |
 | One rule file said both "suppressed silently" and "fatal" for the same Group D cascade | `rules_app_features_flags.md` | F-04 (resolved) |
 | Cascade rule 6 claimed a name comparison decides the right sidebar; it's actually the slot registry (ADR-073) | `rules_app_features_flags.md` | F-05 (resolved) |
 | T3 scope said "locked to four node types" above a table listing five | `spaces/HOME.md` section 8 (old §12a) | F-06 (resolved) |
