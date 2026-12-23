@@ -90,12 +90,28 @@ def test_a_failure_in_the_middle_leaves_the_session_listed_and_deletable(manager
             raise PermissionError(13, "the file is locked by another program")
         return real(path, *a, **k)
     monkeypatch.setattr(os, "unlink", unlink)
-    with pytest.raises(OSError, match="locked by another program"):
+    with pytest.raises(OSError) as told:
         manager.delete_session(KEYS[0])
+    for words in ("may already be removed", "still in the list", "delete it again", "locked by another program"):
+        assert words in str(told.value), told.value
     assert (manager.folder_of(KEYS[0]) / "session.json").is_file() and KEYS[0] in _listed(manager)
     monkeypatch.setattr(os, "unlink", real)
     manager.delete_session(KEYS[0])
     assert not manager.folder_of(KEYS[0]).exists() and KEYS[0] not in _listed(manager)
+
+
+def test_a_failure_after_the_record_is_gone_does_not_say_the_session_is_listed(manager, monkeypatch):
+    real = os.rmdir
+
+    def rmdir(path, *a, **k):
+        if Path(os.fsdecode(path)).name == KEYS[0]:
+            raise PermissionError(13, "the folder is open in another program")
+        return real(path, *a, **k)
+    monkeypatch.setattr(os, "rmdir", rmdir)
+    with pytest.raises(OSError) as told:
+        manager.delete_session(KEYS[0])
+    assert "no longer in the list" in str(told.value) and "still in the list" not in str(told.value)
+    assert KEYS[0] not in _listed(manager) and str(manager.folder_of(KEYS[0])) in str(told.value)
 
 
 @needs_rights

@@ -1075,18 +1075,25 @@ class SessionManager:
         blocked = _cannot_be_removed(d, [log_path(audit_logs, session_id), idl])
         if blocked is not None:
             raise PermissionError(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.")
-        if d.exists():
-            for child in d.iterdir():
-                if child.name in _SESSION_RECORDS:
-                    continue
-                if child.is_dir() and not child.is_symlink():
-                    shutil.rmtree(child)
-                else:
-                    child.unlink()
-        delete_for_session(audit_logs, session_id)
-        idl.unlink(missing_ok=True)
-        if d.exists():
-            shutil.rmtree(d)      # only the register is left
+        try:
+            if d.exists():
+                for child in d.iterdir():
+                    if child.name in _SESSION_RECORDS:
+                        continue
+                    if child.is_dir() and not child.is_symlink():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink()
+            delete_for_session(audit_logs, session_id)
+            idl.unlink(missing_ok=True)
+            if d.exists():
+                shutil.rmtree(d)      # only the register is left
+        except OSError as exc:
+            if any((d / name).exists() for name in _SESSION_RECORDS):
+                state = "the session is still in the list. Close the program that uses the file and delete it again"
+            else:
+                state = f"the session is no longer in the list. The folder {d} may be left: remove it by hand"
+            raise OSError(f"Not everything could be removed; a part of the session's files may already be removed, and {state}. ({exc})") from exc
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:
