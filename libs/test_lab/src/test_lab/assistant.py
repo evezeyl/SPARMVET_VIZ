@@ -476,8 +476,8 @@ def _tool_version() -> str:
 
 class _Partners:
     """Who was the partner of which id row, followed through the decisions of the log. A row is (table, original line). A partner is recorded just before a decision changes one of
-    the two: the same id in another file ("exact"), or an id it was asked together with ("look-alike"). What the user herself keeps separate or calls not the same is never a loss.
-    After the last decision every row that no other file has the id of, and that lost a partner, is one item."""
+    the two: the same id in another file ("exact"), or an id it was asked together with ("look-alike"). A look-alike counts only while its item is
+    OPEN, so what the user herself keeps separate or calls not the same is never a loss. After the last decision every row that no other file has the id of, and that lost a partner, is one item."""
 
     def __init__(self, tabs: list[_Tab]):
         self.tabs = [t for t in tabs if t.idcol >= 0]
@@ -488,7 +488,6 @@ class _Partners:
                 if t.alive[ri] and t.idcol < len(row):
                     self._put((t.label, t.lines[ri]), row[t.idcol])
         self.broke: dict = {}                     # row -> [(partner row, kind, decision, id before, partner id before)]
-        self.said_apart: set = set()              # frozenset of two rows the user kept separate or called not the same
 
     def _put(self, row, value) -> None:
         self.value[row] = value
@@ -500,22 +499,13 @@ class _Partners:
             self.rows_of[old].discard(row)
 
     def before(self, e: LogEntry) -> None:
-        """The links of the look-alikes, taken before the decision is applied; and what a "keep separate" or "not the same" says."""
+        """The pairs of rows of the look-alikes, taken before the decision is applied (its values are still the old ones)."""
         self._asked = []
         for a, b in e.links:
             for x in self.rows_of.get(a, ()):
                 for y in self.rows_of.get(b, ()):
                     if x[0] != y[0]:
                         self._asked.append((x, y))
-        if e.action == "affix" or e.choice not in (KEEP, NOT_SAME):
-            return
-        groups = [[n[0] for n in e.names]] if e.action == "decide" else [list(eff.names) for _i, eff in e.effects]
-        for values in groups:
-            rows = [r for v in values for r in self.rows_of.get(v, ())]
-            for x in rows:
-                for y in rows:
-                    if self.value[x] != self.value[y]:
-                        self.said_apart.add(frozenset((x, y)))
 
     def after(self, e: LogEntry, changes: Sequence[_Change]) -> None:
         idcol = {t.label: t.idcol for t in self.tabs}
@@ -555,8 +545,6 @@ class _Partners:
                 continue
             kept = []
             for partner, kind, number, was, partner_was in links:
-                if frozenset((row, partner)) in self.said_apart:
-                    continue
                 if kind == "look-alike" and any(now in values and self.value.get(partner) in values for values in asked):
                     continue                      # still asked, with the new spelling: not lost
                 kept.append((number, kind != "exact", partner_was, partner[0], was))
