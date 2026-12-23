@@ -256,14 +256,16 @@ def build_export_provenance(
     for _key, _label in (("app", "the version of the app"), ("polars", "the version of Polars"), ("plotnine", "the version of plotnine"), ("git_commit", "the git commit of the app")):
         if versions[_key] == _app_versions.UNKNOWN:
             _missing(_label, "it could not be read")
-    release_version = NOT_RECORDED
-    try:
-        release_version = _sp.check_output(
-            ["git", "describe", "--tags", "--always"],
-            stderr=_sp.DEVNULL, text=True, encoding="utf-8",
-        ).strip()
-    except Exception as exc:
-        _missing("the release version (git describe)", exc)
+    release_version = _app_versions.release_field("release")      # a release build has no git: it says what it is in VERSION.txt
+    if release_version == _app_versions.UNKNOWN:
+        release_version = NOT_RECORDED
+        try:
+            release_version = _sp.check_output(
+                ["git", "describe", "--tags", "--always"],
+                stderr=_sp.DEVNULL, text=True, encoding="utf-8",
+            ).strip()
+        except Exception as exc:
+            _missing("the release version (git describe)", exc)
 
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
     sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}
@@ -1815,7 +1817,7 @@ def define_export_server(input, output, session, *,
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
                 f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
-                *([f"**{NOT_RECORDED_HEADING}**", "", *[f"- {_qp(_line)}" for _line in not_recorded_lines(prov["not_recorded"])], ""]
+                *([f"**{_qp(NOT_RECORDED_HEADING)}**", "", *[f"- {_qp(_line)}" for _line in not_recorded_lines(prov["not_recorded"])], ""]
                   if prov["not_recorded"] else []),
                 "> The full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",

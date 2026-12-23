@@ -1,5 +1,5 @@
 # @deps
-# provides: function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# provides: function:release_field, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
 # consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess)
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/session_import.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
@@ -25,6 +25,7 @@ from typing import Dict, Mapping, Optional
 UNKNOWN = "unknown"
 COMPARED = ("app", "polars", "plotnine")       # the keys whose difference refuses a session (D-0961); `git_commit` is recorded, never compared
 KEYS = COMPARED + ("git_commit",)
+RELEASE_FILE = "VERSION.txt"      # written by the release build at the root of the app
 _ROOT = Path(__file__).resolve().parents[2]    # the root of the checkout: app/modules/app_versions.py -> app/modules -> app -> root
 
 
@@ -48,9 +49,26 @@ def _package_version(package: str) -> str:
         return UNKNOWN
 
 
+def release_field(key: str) -> str:
+    """One value of `VERSION.txt` at the root of the app, which the release build writes (`assets/scripts/build_portable_release.py`); `unknown` when the file or the value is not there
+    (a checkout has no such file) or says `nogit` (a release built without git)."""
+    try:
+        for line in (_ROOT / RELEASE_FILE).read_text(encoding="utf-8").splitlines():
+            name, sep, value = line.partition(":")
+            if sep and name.strip() == key:
+                return value.strip() if value.strip() not in ("", "nogit") else UNKNOWN
+    except (OSError, UnicodeDecodeError):
+        pass
+    return UNKNOWN
+
+
 @lru_cache(maxsize=1)
 def git_commit() -> str:
-    """The short commit of the checkout the app runs from, or `unknown` when there is no git or no repository (a container). Read once per process: the running code does not change under it."""
+    """The short commit of the code that runs: `VERSION.txt` of a release, else the checkout's git; `unknown` when neither can be read. Read once per process: the running code does not change
+    under it. A release file wins, so that a release unzipped inside another repository never reports that repository's commit."""
+    built = release_field("git_commit")
+    if built != UNKNOWN:
+        return built
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
         return out or UNKNOWN

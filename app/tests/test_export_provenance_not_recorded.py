@@ -131,3 +131,37 @@ def test_a_bundle_with_nothing_missing_says_nothing_about_it(tmp_path, monkeypat
     for name in bundle.namelist():
         if name.rsplit("/", 1)[-1] in ("README.txt", "report.qmd", "effective_run.yaml"):
             assert "not_recorded" not in bundle.read(name).decode() and "could NOT record" not in bundle.read(name).decode(), name
+
+
+def test_a_text_with_special_characters_is_escaped_in_the_report(tmp_path, monkeypatch):
+    """The heading and the lines go through the report's escaping function: markdown and HTML in them must not be read as markup."""
+    special = "Heading <script> *x* `y` {{< z >}}:"
+    monkeypatch.setattr(export_handlers, "NOT_RECORDED_HEADING", special)
+    with mock.patch("subprocess.check_output", _no_describe):
+        bundle = _bundle(World(tmp_path), [], monkeypatch)
+    report = next(bundle.read(n).decode() for n in bundle.namelist() if n.rsplit("/", 1)[-1] == "report.qmd")
+    assert export_handlers._qp(special) in report and special not in report
+    assert export_handlers._qp(special) != special, "the sample has to need escaping, else this test cannot fail"
+
+
+@pytest.fixture
+def release_folder(tmp_path, monkeypatch):
+    """The app root of a release build: VERSION.txt and no git."""
+    monkeypatch.setattr(app_versions, "_ROOT", tmp_path)
+    app_versions.git_commit.cache_clear()
+    yield tmp_path
+    app_versions.git_commit.cache_clear()
+
+
+def test_a_release_build_records_the_commit_and_release_of_its_version_file(release_folder):
+    (release_folder / "VERSION.txt").write_text("release: app-0.1.0-linux\napp_version: 0.1.0\ngit_commit: abc1234\n", encoding="utf-8")
+    with mock.patch("subprocess.check_output", _no_describe):
+        prov = _prov()
+    assert prov["git_commit"] == "abc1234" and prov["release_version"] == "app-0.1.0-linux"
+    assert not [d for d in _details(prov) if "commit" in d or "release" in d]
+
+
+def test_a_release_built_without_git_says_the_commit_was_not_recorded(release_folder):
+    (release_folder / "VERSION.txt").write_text("release: app-0.1.0-linux\ngit_commit: nogit\n", encoding="utf-8")
+    assert app_versions.release_field("git_commit") == app_versions.UNKNOWN
+    assert "the git commit of the app" in _details(_prov())
