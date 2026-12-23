@@ -705,6 +705,7 @@ class TestPhase25Panels:
     _LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
     reason="Session panel only present for interactive app features files"
 )
+@pytest.mark.usefixtures("no_stored_sessions")
 class TestSessionListRefresh:
     """Seeds real session ghosts under the same `user_data` location the test app's
     own local-dev deployment resolves to (tmp/UI_TEST/user/), then drives the panel

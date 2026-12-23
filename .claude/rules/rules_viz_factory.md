@@ -81,11 +81,11 @@ Design (the five tiers, the resolution rule, the `layers:` exception, the names 
 
 ## 8. Reproducibility and the random seed (ADR-090)
 
-The same data and the same data analysis recipe must give the same picture. Every random component (jitter in all its forms) is seeded:
+The same data and the same data analysis recipe must give the same picture. Every random component is seeded: an exact one by the seed written in the recipe, so that a reader of the recipe sees it; a `modif_` one by its own default seed:
 
-- `DEFAULT_RANDOM_STATE = 0` in `viz_factory.py` is the default seed.
+- `DEFAULT_RANDOM_STATE = 0` in `viz_factory.py` is the default seed of the `modif_` components.
 - A layer sets its own with `random_state` (for example `position_jitter` with `random_state: 123`); a seed set on the layer wins over the factory's.
-- `VizFactory(random_state=...)` changes the default for the whole factory. This is the way to fix or vary the seed in tests.
+- `VizFactory(random_state=...)` changes the default seed of the `modif_` components for the whole factory; an exact layer takes no seed from it. This is the way to fix or vary that seed in tests.
 - The seed is handed to plotnine as a numpy generator, never as a bare number: plotnine treats `random_state=0` as "no seed" (it checks `if not random_state`).
 - A seed is a number: `random_state: null` or the word `random` on a random layer or in `plot_defaults` is refused by the checker (PS04, PD01) and by the render (`viz_factory._refuse_unseeded_layer`), because the same recipe must give the same picture; every seed that is used is written in the recipe or the audit recipe (D-0056; D-0004 is replaced on this point; built, refusal wording provisional). `VizFactory(random_state=None)` stays only as the handle of a test. A seed fixed in the recipe holds; the app does not overwrite it (D-0052; built: Reshuffle is hidden when the recipe fixes a seed, `plot_config_resolver.fixed_seed_of`).
 - An exact random layer (`plotnine_<name>` that is jitter, sina, placed with `position: jitter` or `jitterdodge`, or a summary that resamples) is refused when no seed is written, on the layer or once in `plot_defaults: random_state`; the layer's number wins; 0 is a seed. The `modif_` component brings its own default seed.
