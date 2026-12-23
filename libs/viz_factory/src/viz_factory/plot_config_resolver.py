@@ -300,6 +300,18 @@ def resolve_layer_seeds(layers: list[dict], audit_pin=None, *, default, recipe_d
     return tuple(out)
 
 
+def _named_guides_keep_settings(layer: dict) -> list[dict]:
+    """`plotnine_guides` replaces the guide of an aesthetic, so the settings written before would be lost. Its entries that name a kind
+    are written as `modif_guides`, which adds the kind to what is written; the other entries (none, false) stay as they are."""
+    params = layer.get("params") or {}
+    named = {k: v for k, v in params.items() if v in ("legend", "colorbar", "colourbar")}
+    if layer.get("name") != "plotnine_guides" or not named:
+        return [layer]
+    others = {k: v for k, v in params.items() if k not in named}
+    kinds = [{**layer, "name": "modif_guides", "params": named}]
+    return kinds + ([{**layer, "params": others}] if others else [])
+
+
 def _dedupe_layers(layers: list[dict]) -> list[dict]:
     """The layers that are drawn, in order.
 
@@ -325,20 +337,7 @@ def _dedupe_layers(layers: list[dict]) -> list[dict]:
     first_setting = next((i for i, layer in enumerate(kept) if _is_theme_setting(layer.get("name", ""))), None)
     if complete is not None and first_setting is not None and complete > first_setting:
         kept.insert(first_setting, kept.pop(complete))
-    # `plotnine_guides` replaces the guide of an aesthetic, so one that only names kinds goes before the layers that set one
-    # guide: their settings are then added to the kind it names, whatever the written order.
-    named = [layer for layer in kept if _names_guide_kinds_only(layer)]
-    if named:
-        rest = [layer for layer in kept if not _names_guide_kinds_only(layer)]
-        first = next((i for i, layer in enumerate(rest) if is_family(layer.get("name", ""), "guide")), len(rest))
-        kept = rest[:first] + named + rest[first:]
-    return kept
-
-
-def _names_guide_kinds_only(layer: dict) -> bool:
-    params = layer.get("params") or {}
-    return layer.get("name") == "plotnine_guides" and bool(params) and all(
-        value in ("legend", "colorbar", "colourbar") for value in params.values())
+    return [part for layer in kept for part in _named_guides_keep_settings(layer)]
 
 
 def _is_theme_setting(name: str) -> bool:

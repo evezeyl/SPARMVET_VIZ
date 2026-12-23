@@ -145,3 +145,13 @@ def test_an_unknown_guide_name_in_modif_guides_is_refused_with_the_names(value):
     with pytest.raises(VisualizationError) as error:
         draw_checked(built(COL, layer("modif_guides", fill=value)))
     assert "legend, colorbar, colourbar, none" in str(error.value)
+
+
+@pytest.mark.parametrize("layers, expected", [
+    ((title(), layer("plotnine_guides", fill="legend", color="none")), (True, True, False)),
+    ((reverse(), layer("plotnine_guides", fill="legend", color=False)), (False, False, False)),
+    ((columns(), layer("plotnine_guides", fill="legend", shape="none")), (False, True, True)),
+    ((layer("plotnine_guides", fill="none"), layer("plotnine_guides", fill="legend"), title()), (True, True, False)),
+])
+def test_a_guides_layer_that_names_a_kind_and_hides_another_keeps_the_settings(layers, expected):
+    assert state(figure_of(COL, *layers)) == expected
