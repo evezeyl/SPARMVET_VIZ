@@ -1009,7 +1009,7 @@ class _Check:
                 if not isinstance(columns, list) or not isinstance(dtype, str) or not all(isinstance(c, str) for c in columns):
                     return False
                 for column in columns_named(columns, list(known)):
-                    if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical):
+                    if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical, pl.Enum):
                         say("ST18", f"{where}.dtype", text_cast_message(f"polars_cast of the column {column!r}", dtype))
                     made = _declared_dtype({"type": dtype})
                     if made is None:

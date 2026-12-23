@@ -93,6 +93,8 @@ CASES = {
     "type step":    (recipe(steps=[pattern(["word"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["group"], "Date"))),
     "type step in a join": (joined(pattern(["other_word"], "Date")), "ST18", ("step", "dtype", 1), joined_copy(pattern(["group"], "Date"))),
     "formula in a join": (joined(formula("pl.col('other_word').str.to_date()")), "ST06", ("step", "named_exprs", 1), joined_copy(formula("pl.col('group').str.to_date()"))),
+    "type step on an Enum": (recipe(word={"type": "Enum", "categories": ["a", "b"]}, steps=[pattern(["word"], "Date")]), "ST18", ("step", "dtype", 0),
+                             steps_of_table(pattern(["group"], "Date"), table_field={"type": "Enum", "categories": ["a", "b"]})),
     "type step, column pattern": (recipe(steps=[pattern(["^wo.*$"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["^gr.*$"], "Date"))),
 }
 ROWS = "sample_id\twhen\tamount\tword\ns1\t03/04/2024\t1.50\ta\n"
