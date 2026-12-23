@@ -30,7 +30,7 @@ import importlib
 from typing import Iterable, Optional
 
 from viz_factory.parameters import accepted_names, is_geom, is_layer, list_only_parameters
-from viz_factory.registry import COMPONENT_SCHEMAS
+from viz_factory.registry import COMPONENT_SCHEMAS, REFUSED_PARAMETERS
 
 
 def _wrapped_object(name: str):
@@ -57,7 +57,7 @@ def allowed_arguments(name: str) -> Optional[frozenset]:
     if is_layer(wrapped):
         # a geom accepts `colour` wherever it accepts `color` (it renames the spelling on the way in); a stat only as the aesthetic
         return accepted | frozenset(n.replace("color", "colour") for n in accepted if "color" in n and (is_geom(wrapped) or n == "color"))
-    return frozenset(schema.get("params") or {}) | accepted
+    return (frozenset(schema.get("params") or {}) | accepted) - frozenset(REFUSED_PARAMETERS.get(name, {}))
 
 
 def unknown_arguments(name: str, names: Iterable[str]) -> list:

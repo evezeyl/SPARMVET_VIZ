@@ -1,6 +1,8 @@
 # engine: python-plotnine (the registry of plot components and their plotnine field, with names of plotnine objects)
 import functools
 import logging
+import re
+from string import Formatter
 from typing import Callable, Dict, Any, Optional, Tuple, Union
 
 from utils.component_names import PREFIX_OF_FIELD, plotnine_name_of
@@ -34,6 +36,44 @@ COMPONENT_ENGINES: Dict[str, str] = {}
 # argument `renamed_from`; `viz_factory.old_names.OLD_COMPONENT_NAMES` (old -> new) is generated from it, so a recipe that still writes an old
 # name is refused with the new name.
 COMPONENT_OLD_NAMES: Dict[str, Tuple[str, ...]] = {}
+
+
+# Parameters that plotnine accepts and a recipe may not write (D-0280): `rc` sets any matplotlib setting, `fname` reads a file.
+REFUSED_PARAMETERS: Dict[str, Dict[str, str]] = {
+    "plotnine_theme_matplotlib": {
+        "rc": "it sets any setting of matplotlib, which a recipe may not do; use modif_element_* layers or step_theme_custom",
+        "fname": "it reads a file of the computer as a style file, which a recipe may not do; use modif_element_* layers or step_theme_custom",
+    },
+}
+# A number format of `str.format`: [[fill]align][sign][z][#][0][width][grouping][.precision][type]
+_NUMBER_SPEC = re.compile(r"(?:[^{}]?[<>=^])?[+\- ]?z?#?0?\d*[_,]?(?:\.\d+)?[bcdeEfFgGnoxX%]?")
+NUMBER_FORMAT_ADVICE = "write a number format such as \"{:.1f}\" or \"n = {:d}\""
+
+
+def _is_number_format(text: Any) -> bool:
+    """True when `text` only formats the value as a number. `str.format` follows attributes and items (`{.__class__}`, `{0[0]}`),
+    so each field must be the value itself (empty or 0), without conversion, with a format of the number mini-language."""
+    if not isinstance(text, str):
+        return False
+    try:
+        fields = list(Formatter().parse(text))
+    except ValueError:
+        return False
+    return all(field is None or (field in ("", "0") and conversion is None and _NUMBER_SPEC.fullmatch(spec))
+               for _literal, field, spec, conversion in fields)
+
+
+def _refuse_arguments(name: str, spec: Any) -> None:
+    """Refuse what plotnine would take and a recipe may not write (D-0280)."""
+    from viz_factory.errors import CannotAct
+
+    if not isinstance(spec, dict):
+        return
+    for parameter, reason in REFUSED_PARAMETERS.get(name, {}).items():
+        if parameter in spec:
+            raise CannotAct(f"'{parameter}' is not allowed in a recipe: {reason}", f"remove {parameter}")
+    if spec.get("format_string") is not None and not _is_number_format(spec["format_string"]):
+        raise CannotAct(f"format_string {spec['format_string']!r} is refused: only a number format is allowed", NUMBER_FORMAT_ADVICE)
 
 
 def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:
@@ -155,6 +195,7 @@ def get_component(name: str) -> Callable:
         @functools.wraps(func)
         def checked(p, spec):
             refuse_unsafe_texts(name, p, spec)
+            _refuse_arguments(name, spec)
             return func(p, _exact_facets(name, p, spec))
 
         _CHECKED[name] = checked

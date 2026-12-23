@@ -90,7 +90,7 @@ from plotnine import (
     ylab,
     ggplot,
 )
-from viz_factory.registry import register_plot_component
+from viz_factory.registry import REFUSED_PARAMETERS, register_plot_component
 
 SUMMARIES: Dict[str, str] = {
     "plotnine_stat_identity": "Uses the values as they are, with no computation.",
@@ -1151,6 +1151,7 @@ def plotnine_theme_linedraw(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "plotnine": "exact",
     "allow_extra_params": True,
     "overlay": {},
+    "not_exposed": REFUSED_PARAMETERS["plotnine_theme_matplotlib"],
     "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed.",
     "yaml_example": "layers:\n  - name: plotnine_theme_matplotlib",
 })
