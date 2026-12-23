@@ -19,7 +19,7 @@ boxes drawn on the screen are compared:
 Mutation index (each seen failing): MUTATION M4 the start view of HOME's map with no room at the left; MUTATION M1 HOME's rows as close as before (`HOME_DY = 17`); MUTATION M2 the mark beside the dot as before; MUTATION M3 the frame no larger than the dot.
 """
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import set_mode, wait_shiny
@@ -139,6 +139,33 @@ def test_shown_chosen_marked_and_hovered_on_one_table_can_each_be_told(ready: Pa
     assert got["fill"] == "rgb(26, 26, 26)" and got["frame"] == "rgb(30, 126, 52)" and got["frameFill"] == "none", got
     assert got["outline"] == "solid rgb(52, 91, 235)", got
     assert got["gap"] > got["ring"] / 2 + 0.5, got      # the frame lies outside the dark ring of the chosen place
+
+
+# two tables of one column, of two different graphs, with no other table between them: two places of one graph replace each other as a choice, so only these can be chosen together
+_STACKED = """() => { const g = {}; JSON.parse(document.querySelector('#lineage_root script').textContent).nodes.forEach(n => { g[n.id] = n.group; });
+    const d = Array.from(document.querySelectorAll('#lineage_root .spv-lin-dot')).filter(e => e.style.display !== 'none' && e.dataset.id.startsWith('T1:'))
+    .map(e => { const b = e.getBoundingClientRect(); return [e.dataset.id, Math.round(b.left), b.top]; }).sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+    for (let i = 1; i < d.length; i++) if (d[i][1] === d[i - 1][1] && g[d[i][0]] !== g[d[i - 1][0]]) return [d[i - 1][0], d[i][0]];
+    return []; }"""
+
+
+@NEEDS_AUDIT
+def test_the_mark_stays_with_its_table_when_two_stacked_tables_are_chosen_together(ready: Page):
+    page = ready
+    _enter_audit(page)
+    pair = page.evaluate(_STACKED)
+    assert len(pair) == 2, pair
+    for place in pair:
+        page.locator(f'#lineage_root .spv-lin-line[data-id="{place}"]').click()
+        wait_shiny(page)
+    expect(page.locator("#lineage_root .spv-lin-staged-line")).to_have_count(2)
+    rings = [_dot(page, place).evaluate("d => getComputedStyle(d).fill") for place in pair]
+    assert rings == ["rgb(26, 26, 26)"] * 2, rings      # both look chosen
+    got = page.evaluate(_CHECK, [_ids(page), pair, True])
+    assert got == [], got[:12]
+    for place in pair:
+        page.locator(f'#lineage_root .spv-lin-line[data-id="{place}"]').click()
+        wait_shiny(page)
 
 
 # last in the file: it opens other recipes in the shared page

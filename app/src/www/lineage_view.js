@@ -371,6 +371,8 @@
         var now = Date.now();
         if (!single && !(lastClick.id === id && now - lastClick.t < 500)) before = { chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice() };
         lastClick = { id: id, t: now };
+        // a dot clicked in the map is under the pointer: the map does not move, or the second click of a double click would miss it
+        st.keepMap = !single && e.classList.contains("spv-lin-dot");
         activate(id);
       });
       if (!single) e.addEventListener("dblclick", function (ev) {
@@ -649,8 +651,9 @@
       s.ids.forEach(function (i) { cols[s.pos[i][0]] = true; });
       headEls.forEach(function (h) { h.visible = !!cols[h.x]; });
       applyView();
-      if (st.reveal && visible[st.reveal]) { revealInMap(st.reveal, s.pos); revealInList(st.reveal); }
+      if (st.reveal && visible[st.reveal]) { if (!st.keepMap) revealInMap(st.reveal, s.pos); revealInList(st.reveal); }
       st.reveal = null;
+      st.keepMap = false;
       // the text area: the hovered or focused node, else the last chosen place
       var shownId = hot || (chosen.length ? (chosenSet[st.last] ? st.last : chosen[0]) : null);
       text.textContent = "";

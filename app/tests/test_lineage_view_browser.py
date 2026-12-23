@@ -410,7 +410,7 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
     assert "QA L50 integer (table)" in listed and "QA L50 Integer (plot)" in listed, "a table and a plot with the same name are told apart by their kind, not by an id that repeats the name"
     assert "table after its tier" not in page.locator("#lineage_root .spv-lin-list").inner_text()
     assert _dot(page, "T1:Summary_phenotype_length_fragmentation").get_attribute("aria-label").startswith(long)
-    _dot(page, "T3:hits_no_hit_labelled").click()          # the figure is only seen and cannot be chosen: the place the heatmap reads can
+    _dot(page, "T3:hits_no_hit_labelled").dispatch_event("click")          # the figure is only seen and cannot be chosen: the place the heatmap reads can (the dot may lie beyond the visible part of the map, which is moved by dragging)
     assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)"
     assert 'Chosen: Gene hits, an empty gene shown as "no hit" (for the heatmap).' in page.locator("#lineage_root .spv-lin-bar").inner_text()
     _clear_choice(page)
