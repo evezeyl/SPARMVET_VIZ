@@ -1061,6 +1061,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **368 (follows 367; Audit; PROVISIONAL words) The note says where to act:** Her answer (Eve, 2026-12-23): yes. The note of an incomplete removal adds: "To remove it there too, choose those places in Path of the data and try the same condition."
 
+**369 (follows 331; the two rule sentences about the flag comments) Add the rule sentence, and the tool row:** Her answer (Eve, 2026-12-23): add the rule (why the comments exist, and that flag_comments.py --apply is run after a change of a flag rule); it says at least what the test does. READING, flagged (mine): the text is sentence (A) as the builder wrote it, in rules_app_features_flags.md: "The comment beside each flag in the app features files and the deployment template says what that flag requires of other flags. The problem it solves: a person who writes a file could not see the rules without reading this document, and a hand-written comment would drift from the code. The comments are generated from the tables of AppFeaturesValidator, which the validator and the Bootloader also use to enforce the rules, so they cannot say something the app does not enforce; after a change of a rule run assets/scripts/flag_comments.py --apply, and a test fails until the files equal the generated lines." The tool row (B) in rules_toolchain.md is added too, because every new tool is listed there.
+
 
 
 
