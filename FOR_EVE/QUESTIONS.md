@@ -1055,6 +1055,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **365 (follows 364; TEST_LAB) The lab can be switched on by the configuration files:** Her answer (Eve, 2026-12-23): the lab will need to be turned on for users, so it must be possible to turn it on by the configuration files; which profiles get it is decided later.
 
+**366 (follows 322, part 1; Audit; PROVISIONAL words) Which places the "incomplete removal" note names:** Her answer (Eve, 2026-12-23): option A, only the places that feed a plot the step does not change, with the limit clearly stated. READING, flagged (mine): the limit is said on screen with the note, proposed words "Only places that feed a plot this step does not change are named. Other tables may still hold it, and they are exported as they are.", and written in the limits page; she reads the words on screen before the merge.
+
 
 
 
