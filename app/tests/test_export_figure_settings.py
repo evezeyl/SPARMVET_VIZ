@@ -126,9 +126,12 @@ def test_the_label_is_the_end_of_the_name_of_the_bundle_folder(tmp_path, monkeyp
     assert re.fullmatch(rf"\d{{8}}_\d{{6}}_{expected}", next(iter(tops))), tops
 
 
-@pytest.mark.xfail(strict=True, reason="FAULT (item 402, 2026-12-23): _embed_png_provenance saves the PNG again without dpi, so the picture loses its resolution tag; the pixels are right")
 @pytest.mark.parametrize("preset,dpi", [("web", 300), ("publication", 600)])
-def test_the_png_says_its_resolution(tmp_path, monkeypatch, preset, dpi):
+def test_the_png_says_its_resolution_and_carries_the_provenance(tmp_path, monkeypatch, preset, dpi):
     z, _ = _export(tmp_path, monkeypatch, export_preset=preset)
-    recorded = Image.open(io.BytesIO(_pictures(z)["png"])).info.get("dpi")
+    picture = Image.open(io.BytesIO(_pictures(z)["png"]))
+    recorded = picture.info.get("dpi")
     assert recorded is not None and tuple(round(v) for v in recorded) == (dpi, dpi)
+    assert picture.text.get("sparmvet:plot_id") and picture.text.get("sparmvet:data_analysis_recipe_id")
+    assert "Software" in picture.text                                       # what the drawing library had written is kept
+    picture.load()                                                           # the chunks are well formed: the pixels still read
