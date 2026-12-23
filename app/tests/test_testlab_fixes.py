@@ -405,3 +405,85 @@ def test_the_record_carries_what_the_user_was_told_about_the_rows(tmp_path):
     m.confirm_question()
     record = m.record_bytes().decode("utf-8")
     assert "confirmed that the samples become one" in record and "a.tsv: the rows of the two samples differ in v." in record
+
+
+# ---------------------------------------------------------------------------------------------------- item 340: a shared ending of the ids
+def _fasta(tmp_path, n: int = 6) -> PrepareModel:
+    """Two invented files: the ids of `files.tsv` end with `.fasta`, the ids of `meta.tsv` do not. Read and named, not checked."""
+    ids = [f"S{i:03d}" for i in range(1, n + 1)]
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("files.tsv", ("id\tv\n" + "".join(f"{i}.fasta\tx\n" for i in ids)).encode())
+    m.add("meta.tsv", ("id\tw\n" + "".join(f"{i}\ty\n" for i in ids)).encode())
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    m.set_id("files.tsv", "id")
+    m.set_id("meta.tsv", "id")
+    return m
+
+
+def test_the_ending_is_proposed_before_the_check_with_count_and_examples_and_nothing_is_applied(tmp_path):
+    m = _fasta(tmp_path)
+    (v,) = m.affix_proposals()
+    assert (v.proposal.table, v.proposal.text, v.proposal.count, v.taken) == ("files.tsv", ".fasta", 6, False)
+    line = words.affix_line(v.proposal.table, v.proposal.side, v.proposal.text, v.proposal.count, v.proposal.total, v.proposal.examples, v.proposal.gain)
+    assert "6 of 6 ids end with `.fasta`" in line and "`S001.fasta` becomes `S001`" in line
+    m.check()
+    assert m.run.log == ()                                   # no click: no decision
+    assert m.affix_proposals() == ()                         # after the check there is nothing to take any more
+
+
+def test_one_click_makes_one_decision_that_names_the_text_and_undo_gives_the_ids_back(tmp_path):
+    m = _fasta(tmp_path)
+    said = m.take_affix("files.tsv", "suffix", ".fasta")
+    assert ".fasta" in said and "Your file is not changed" in said
+    assert m.affix_proposals()[0].taken
+    m.check()
+    (d,) = m.decisions()
+    assert d.text == words.decision_affix("files.tsv", "suffix", ".fasta", 6)
+    assert ".fasta" in m.record_bytes().decode() and "remove_affix" in m.record_bytes().decode()
+    ids = [row[0] for tab in m.run._state().tabs if tab.label == "files.tsv" for row in tab.rows]
+    assert ids[0] == "S001"
+    m.undo(d.number)
+    ids = [row[0] for tab in m.run._state().tabs if tab.label == "files.tsv" for row in tab.rows]
+    assert ids[0] == "S001.fasta"
+
+
+def test_a_dropped_proposal_is_not_applied(tmp_path):
+    m = _fasta(tmp_path)
+    m.take_affix("files.tsv", "suffix", ".fasta")
+    m.take_affix("files.tsv", "suffix", ".fasta", taken=False)
+    m.check()
+    assert m.run.log == ()
+
+
+def test_the_ending_is_removed_before_the_cap_so_the_stop_does_not_come(tmp_path):
+    big = [f"S{i:04d}" for i in range(1, 41)]
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK, similar_cap=50)
+    m.add("files.tsv", ("id\tv\n" + "".join(f"{i}.fasta\tx\n" for i in big)).encode())
+    m.add("meta.tsv", ("id\tw\n" + "".join(f"{i}\ty\n" for i in big)).encode())
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    m.set_id("files.tsv", "id")
+    m.set_id("meta.tsv", "id")
+    m.check()
+    assert m.similar_stop()                                  # as they are, the ids do not meet and the check is too big
+    m.unlock()
+    m.take_affix("files.tsv", "suffix", ".fasta")
+    m.check()
+    assert not m.similar_stop()
+
+
+def test_a_changed_id_column_drops_the_taken_proposal(tmp_path):
+    m = _fasta(tmp_path)
+    m.take_affix("files.tsv", "suffix", ".fasta")
+    m.set_id("files.tsv", "v")
+    m.set_id("files.tsv", "id")
+    assert not m.affix_proposals()[0].taken
+
+
+def test_a_proposal_that_is_not_there_is_refused(tmp_path):
+    m = _fasta(tmp_path)
+    with pytest.raises(FileRefused):
+        m.take_affix("files.tsv", "suffix", ".bam")

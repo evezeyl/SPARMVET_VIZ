@@ -535,6 +535,30 @@ def excel_label(n: int) -> str:
 
 
 # decisions
+AFFIX_HEAD = "A shared ending or beginning of the ids"
+AFFIX_TAKE = "Remove it from these ids"
+AFFIX_DROP = "Do not remove it"
+AFFIX_INTRO = "Before the files are checked: the ids of one file carry text that the other files do not have. Nothing is changed unless you press the button."
+
+
+def affix_line(table: str, side: str, text: str, count: int, total: int, examples: Sequence[tuple[str, str]], gain: int) -> str:
+    where = "end with" if side == "suffix" else "start with"
+    shown = ", ".join(f"`{b}` becomes `{a}`" for b, a in examples)
+    return (f"In {table}, {count} of {total} ids {where} `{text}` (for example {shown}). The other files have the ids without it. "
+            f"Removing it makes {gain} more of these ids appear in the other files.")
+
+
+def affix_taken(table: str, side: str, text: str, count: int) -> str:
+    where = "end" if side == "suffix" else "start"
+    return (f"When you press \"{CHECK_BUTTON}\", `{text}` is removed from the {where} of {count} ids of {table}, as your first decision. Your file is not changed. "
+            "You can undo it after the check.")
+
+
+def decision_affix(table: str, side: str, text: str, count: int) -> str:
+    where = "end" if side == "suffix" else "start"
+    return f"`{text}` removed from the {where} of {count} ids of {table}"
+
+
 def decision_bulk(count: int, use: bool) -> str:
     return f"Every item of one kind ({count}): " + ("use the first suggestion" if use else "keep separate")
 

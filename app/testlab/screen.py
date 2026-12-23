@@ -256,6 +256,12 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         attempt(lambda: model.set_id(v["label"], NO_ID if v["id"] == "__none__" else v["id"]), "")
 
     @reactive.effect
+    @reactive.event(input.affix)
+    def _affix():
+        v = input.affix()
+        attempt(lambda: model.take_affix(v["table"], v["side"], v["text"], bool(v["taken"])), "")
+
+    @reactive.effect
     @reactive.event(input.metadata)
     def _metadata():
         attempt(lambda: model.set_metadata(str(input.metadata())), "")
@@ -443,6 +449,16 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 ui.HTML(meta), class_="spv-tl-row"))
         return ui.div(*parts, class_="spv-tl-filecard")
 
+    def _affix_card(v):
+        p = v.proposal
+        key = f"table: {json.dumps(p.table)}, side: {json.dumps(p.side)}, text: {json.dumps(p.text)}"
+        button = (ui.tags.button(words.AFFIX_DROP, type="button", class_="spv-tl-btn", onclick=_send(ns("affix"), f"{{{key}, taken: false}}")) if v.taken else
+                  ui.tags.button(words.AFFIX_TAKE, type="button", class_="spv-tl-btn", onclick=_send(ns("affix"), f"{{{key}, taken: true}}")))
+        parts = [ui.div(words.affix_line(p.table, p.side, p.text, p.count, p.total, p.examples, p.gain), class_="spv-tl-note")]
+        if v.taken:
+            parts.append(ui.div(words.affix_taken(p.table, p.side, p.text, p.count), class_="spv-tl-note"))
+        return ui.div(*parts, ui.div(button, class_="spv-tl-row"))
+
     @render.ui
     def files_view():
         rev.get()
@@ -463,6 +479,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             out.append(ui.div(ui.tags.button(words.READ_BUTTON, type="button", class_="spv-tl-btn spv-tl-primary", disabled=None if why_read is None else True,
                                              onclick=_send(ns("read_files"), "Date.now()")), ui.span(why_read or words.INSIDE_FIRST_NOTE, class_="spv-tl-note"), class_="spv-tl-row"))
         else:
+            proposals = model.affix_proposals()
+            if proposals:
+                out.append(ui.div(ui.div(words.AFFIX_HEAD, class_="spv-tl-step"), ui.div(words.AFFIX_INTRO, class_="spv-tl-note"),
+                                  *[_affix_card(v) for v in proposals], class_="spv-tl-filecard"))
+            why_check = model.ready_to_check()
             why_check = model.ready_to_check()
             out.append(ui.div(ui.tags.button(words.CHECK_BUTTON, type="button", class_="spv-tl-btn spv-tl-primary", disabled=None if why_check is None else True,
                                              onclick=_send(ns("check"), "Date.now()")), ui.span(why_check or words.CHECK_NOTE, class_="spv-tl-note"),

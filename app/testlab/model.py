@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
-from test_lab import assistant, cleaning, reading
+from test_lab import affixes, assistant, cleaning, reading
 from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, WriteRefused, Written
 from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem, Table
 from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWholeNumbers
@@ -188,6 +188,13 @@ class Counts:
 
 
 @dataclass(frozen=True)
+class AffixView:
+    """A proposal of `test_lab.affixes` and whether the user took it."""
+    proposal: affixes.AffixProposal
+    taken: bool
+
+
+@dataclass(frozen=True)
 class DecisionView:
     number: int                 # the log's number: what Undo takes
     text: str
@@ -253,6 +260,7 @@ class PrepareModel:
         self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
         self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
         self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files, the sentences about the rows), ...) the user confirmed would join samples
+        self._affixes: list[tuple[str, str, str]] = []                          # the proposals of a shared ending or beginning the user took: (table, side, text), applied by `check`
         self._settled: dict[int, Settled] = {}                                 # decision number (the log's) -> the items it settled and the items it brought
 
     @property
@@ -416,6 +424,7 @@ class PrepareModel:
         return entry
 
     def _invalidate_read(self) -> None:
+        self._affixes = []
         for entry in self._files.values():
             entry.tables = []
 
@@ -479,6 +488,35 @@ class PrepareModel:
         if choice != NO_ID and choice not in t.read.headers:
             raise FileRefused(words.no_column(label, vv.spelled(choice)))
         t.id_choice = choice
+        self._affixes = []
+
+    # ---- a shared ending or beginning of the ids (item 340): proposed before the check, never applied without the click ------------
+    def affix_proposals(self) -> tuple[AffixView, ...]:
+        """What `test_lab.affixes.find` proposes for the tables read and named (the id column of each), each marked taken or not. Empty before the files are read."""
+        if not self.is_read or self._run is not None:
+            return ()
+        ids: dict[str, list] = {}
+        for t in self.tables():
+            if t.id_choice in ("", NO_ID):
+                continue
+            auto = reading.automatic(t.read)
+            c = list(t.read.headers).index(t.id_choice)
+            ids[t.label] = [row[c] for row in auto.rows if c < len(row)]
+        return tuple(AffixView(p, (p.table, p.side, p.text) in self._affixes) for p in affixes.find(ids))
+
+    def take_affix(self, table: str, side: str, text: str, taken: bool = True) -> str:
+        """Take a proposal (it is applied as the first decision when the files are checked) or drop it. A proposal that is not there any more is refused in one line."""
+        self._open()
+        found = [v for v in self.affix_proposals() if (v.proposal.table, v.proposal.side, v.proposal.text) == (table, side, text)]
+        if not found:
+            raise FileRefused(words.STALE)
+        key = (table, side, text)
+        if taken and key not in self._affixes:
+            self._affixes.append(key)
+        if not taken and key in self._affixes:
+            self._affixes.remove(key)
+        p = found[0].proposal
+        return words.affix_taken(p.table, p.side, p.text, p.count) if taken else ""
 
     def metadata_label(self) -> str:
         return self._metadata
@@ -515,6 +553,8 @@ class PrepareModel:
                 sources.append(Source(entry.path, table))
         try:
             self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap)
+            for table, side, text in self._affixes:
+                self._run.remove_affix(table, side, text)         # the user's own first decisions: before the findings, so the check and the cap see the ids as they will be
             self._run.items                                  # the findings are made here, so that a refusal comes now
         except (CleaningInputError, AssistantError) as error:
             self._run = None
@@ -523,6 +563,7 @@ class PrepareModel:
         self._current = ""
         self._drop_question()
         self._merges = {}
+        self._affixes = []
         return self._run
 
     def unlock(self) -> None:
@@ -532,6 +573,7 @@ class PrepareModel:
         self._current = ""
         self._drop_question()
         self._merges = {}
+        self._affixes = []
 
     # ---- what the screen shows after the check -------------------------------------------------------------------------------
     def _need_run(self) -> Run:
@@ -990,6 +1032,8 @@ class PrepareModel:
         for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
                 text = words.decision_bulk(len(e.bulk), e.choice == assistant.USE)
+            elif e.action == "affix":
+                text = words.decision_affix(e.item, e.scope, e.value, len(e.names))
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:4]) + (", ..." if len(e.names) > 4 else "")
                 if e.choice == assistant.USE and e.value:

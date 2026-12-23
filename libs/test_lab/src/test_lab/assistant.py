@@ -45,7 +45,7 @@ Consumed by: `app/testlab` (TL9). If deleted: TEST_LAB cannot write a corrected 
 """
 # @deps
 # provides: class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, constant:CHOICES, constant:RECORD_FIRST_LINE
-# consumes: test_lab.change_tables (the change tables), test_lab.cleaning (findings, fix_value, inside_keys, Table), test_lab.reading (Automatic, Read, header_items, rules), utils.value_variants (cleaned, spelled, STRIP_SET, RULES_VERSION), utils.timestamps (now_iso), pyyaml (safe_load of a record), standard library
+# consumes: test_lab.affixes (find, strip), test_lab.change_tables (the change tables), test_lab.cleaning (findings, fix_value, inside_keys, Table), test_lab.reading (Automatic, Read, header_items, rules), utils.value_variants (cleaned, spelled, STRIP_SET, RULES_VERSION), utils.timestamps (now_iso), pyyaml (safe_load of a record), standard library
 # consumed_by: libs/test_lab/tests/test_assistant.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#5, .claude/design/studies/testlab_2026-12/round4/design.md#13, D-1175, D-1179, D-1180, D-1186, D-1187, D-1189, D-1192, D-1193
 # @end_deps
@@ -61,7 +61,7 @@ from typing import Callable, Iterable, Mapping, Optional, Sequence
 
 import yaml
 
-from test_lab import cleaning, reading
+from test_lab import affixes, cleaning, reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 from test_lab.cleaning import ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem
 from test_lab.reading import Damage, HeaderItem, ShownStored, XlsWholeNumbers
@@ -560,7 +560,7 @@ class Run:
 
     def active_decisions(self) -> tuple[LogEntry, ...]:
         undone = {e.undoes for e in self._log if e.action == "undo"}
-        return tuple(e for e in self._log if e.action in ("decide", "bulk") and e.number not in undone)
+        return tuple(e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone)
 
     # -- actions --
     def _append(self, **fields) -> LogEntry:
@@ -651,6 +651,27 @@ class Run:
             effects.append((g.id, self._effect(st, g, choice, value=v, values=None, line=None)))
         names = tuple(n for g in groups for n in self._names(g))
         return self._append(action="bulk", kind=kind, scope=scope, choice=choice, bulk=tuple(bulk), names=names, effects=tuple(effects))
+
+    def remove_affix(self, table: str, side: str, text: str) -> LogEntry:
+        """Item 340: remove a shared ending (`suffix`) or beginning (`prefix`) from the ids of one table, as ONE decision that holds the text (`value`) and the ids it changed.
+        The user's file is not changed; the copy and `id_changes.tsv` show every id. Refused when an id would become empty or equal to another id of the table, or when no id has the text."""
+        st = self._state()
+        tab = next((t for t in st.tabs if t.label == table), None)
+        if tab is None or tab.idcol < 0:
+            raise AssistantError(f"The table {table} has no id column.")
+        if side not in ("suffix", "prefix") or not text:
+            raise AssistantError("An ending or a beginning of the ids is needed.")
+        ids = list(dict.fromkeys(row[tab.idcol] for ri, row in enumerate(tab.rows) if tab.alive[ri] and tab.idcol < len(row)))
+        mapping = tuple((v, affixes.strip(v, side, text)) for v in ids if affixes.strip(v, side, text) != v)
+        if not mapping:
+            raise AssistantError(f"No id of {table} has `{vv.spelled(text)}` at its {'end' if side == 'suffix' else 'start'}.")
+        after = [affixes.strip(v, side, text) for v in ids]
+        if any(a == "" for a in after) or len(set(after)) != len(after):
+            raise AssistantError(f"Removing `{vv.spelled(text)}` would leave an empty id or make two ids of {table} equal: not done.")
+        eff = _Effect(target="ids", rule=f"decision: shared {'ending' if side == 'suffix' else 'beginning'} of the ids removed", table=table, column=tab.idcol,
+                      names=tuple(v for v, _a in mapping), mapping=mapping)
+        names = tuple((v, vv.spelled(v), ()) for v, _a in mapping)
+        return self._append(action="affix", item=table, category="ids", kind="Affix", scope=side, choice="remove_affix", value=text, names=names, effects=((table, eff),))
 
     def undo(self, number: int) -> tuple[LogEntry, ...]:
         """Revert a decision (D-1180): its item is open again. A later decision that named values only this one made is reverted too, each with its entry."""
@@ -868,7 +889,7 @@ class Run:
         failed: list = []
         undone = {e.undoes for e in self._log if e.action == "undo"}
         for e in self._log:
-            if e.action not in ("decide", "bulk") or e.number in undone:
+            if e.action not in ("decide", "bulk", "affix") or e.number in undone:
                 continue
             for _item_id, eff in e.effects:
                 why = self._apply(tabs, eff, e.number, record, check_only=True)
@@ -896,7 +917,7 @@ class Run:
         """Check (and, when `check_only` is False, apply) one effect. Returns why it does not apply, or None."""
         dec = str(number)
         if eff.target in ("ids", "field"):
-            cols = [(t, t.idcol) for t in tabs if t.idcol >= 0] if eff.target == "ids" else [(t, eff.column) for t in tabs if t.label == eff.table]
+            cols = [(t, t.idcol) for t in tabs if t.idcol >= 0 and (eff.table is None or t.label == eff.table)] if eff.target == "ids" else [(t, eff.column) for t in tabs if t.label == eff.table]
             present = set()
             for t, c in cols:
                 for ri, row in enumerate(t.rows):
@@ -1114,6 +1135,8 @@ class Run:
             lines.append("")
             if e.action == "bulk":
                 lines.append(f"  Decision {e.number}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
+            elif e.action == "affix":
+                lines.append(f"  Decision {e.number}: {e.category}: removed `{vv.spelled(e.value)}` from the {'end' if e.scope == 'suffix' else 'start'} of {_n(len(e.names), 'id')} of {e.item}")
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:6]) + (", ..." if len(e.names) > 6 else "")
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
