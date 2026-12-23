@@ -158,3 +158,52 @@ def test_a_check_that_cannot_be_made_stops_the_tool_and_write_is_off(page: Page,
     _wait(page)
     expect(page.locator(".spv-tl-centre")).to_contain_text("Stopped")
     expect(page.locator("button:has-text('Write the corrected copies')")).to_be_disabled()
+
+
+def _read_and_name_ids(page: Page) -> None:
+    n = page.locator(".spv-tl-filecard").count()
+    for i in range(n):
+        page.locator("button:has-text('Use what was detected')").nth(i).click()
+        _wait(page)
+    page.click("button:has-text('Read the files')")
+    _wait(page)
+    for i in range(n):
+        page.locator(".spv-tl-filecard").nth(i).locator("select").nth(2).select_option(label="id")
+        _wait(page)
+
+
+def test_a_shared_ending_that_cannot_be_removed_is_said_and_has_no_button(page: Page, tmp_path):
+    files = "id\tv\n" + "".join(f"S{i:03d}.fasta\tx\n" for i in range(1, 7)) + "S001\tx\n"
+    _upload(page, tmp_path, {"files.tsv": files.encode(), "meta.tsv": ("id\tw\n" + "".join(f"S{i:03d}\ty\n" for i in range(1, 7))).encode()})
+    _read_and_name_ids(page)
+    centre = page.locator(".spv-tl-centre")
+    expect(centre).to_contain_text("It is not proposed, because S001.fasta and S001 would both become S001")
+    expect(page.locator("button:has-text('Remove it from these ids')")).to_have_count(0)
+    _alive(page)
+
+
+def test_unticking_a_fix_that_touches_the_removed_ending_asks_on_the_inside_step_first(page: Page, tmp_path):
+    soft = "\u00ad"
+    files = "id\tv\n" + "".join(f"S{i:03d}.fasta\tx\n" for i in range(1, 7)) + f"A1.fas{soft}ta\tx\n"
+    meta = "id\tw\n" + "".join(f"S{i:03d}\ty\n" for i in range(1, 7)) + "A1\ty\n"
+    _upload(page, tmp_path, {"files.tsv": files.encode(), "meta.tsv": meta.encode()})
+    _read_and_name_ids(page)
+    page.click("button:has-text('Remove it from these ids')")
+    _wait(page)
+    page.click("button:has-text('Check the files')")
+    _wait(page)
+    page.click(".spv-tl-node:has-text('3 Inside values')")
+    _wait(page)
+    box = page.locator(".spv-tl-centre [data-key]:visible").first
+    box.uncheck()
+    page.click("button:has-text('Accept the ticked fixes')")
+    _wait(page)
+    question = page.locator(".spv-tl-ask[role=alertdialog]:visible")
+    expect(question).to_contain_text("no longer reaches 1 row")
+    expect(question.locator("button")).to_have_text(["Make the choice", "Go back"])
+    expect(box).not_to_be_checked()                                   # her tick is kept while the question is open
+    page.click("button:has-text('Make the choice')")
+    _wait(page)
+    expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
+    expect(page.locator(".spv-tl-message")).to_contain_text("no longer reaches 1 row")
+    _alive(page)
