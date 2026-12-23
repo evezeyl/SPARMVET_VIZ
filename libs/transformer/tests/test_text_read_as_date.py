@@ -134,3 +134,10 @@ def test_a_cast_of_inner_dates_or_numbers_runs(text):
 def test_a_cast_of_inner_text_is_refused(text):
     with pytest.raises(FormulaError, match="does not guess how it is written"):
         evaluate_formula(text, dict(INSIDE.schema))
+
+
+def test_the_type_step_to_decimal_is_refused_in_plain_words_that_name_the_ways_that_work():
+    with pytest.raises(TransformationError, match="no place to write the number of decimals") as told:
+        run("polars_cast", {"columns": ["n"], "dtype": "Decimal"})
+    assert "precision and scale" in told.value.tip and "pl.Decimal(10, 2)" in told.value.tip
+    assert run("polars_with_columns", {"named_exprs": {"made": "pl.col('n').cast(pl.Decimal(10, 2))"}}).collect()["made"].dtype == pl.Decimal(10, 2)

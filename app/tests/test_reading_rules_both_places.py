@@ -8,7 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_reading_rules_both
 
 # @deps
 # consumes: app/blueprint/check_service.py, app/blueprint/export_service.py, app/shared/gate.py, app/modules/home_data_check.py, app/modules/session_import.py
-# doc: .claude/design/recipe_format_spec.md (FD07, FD08, ST06, ST18)
+# doc: .claude/design/recipe_format_spec.md (FD07, FD08, ST06, ST18, ST19)
 # @end_deps
 """
 import copy
@@ -95,6 +95,7 @@ CASES = {
     "formula in a join": (joined(formula("pl.col('other_word').str.to_date()")), "ST06", ("step", "named_exprs", 1), joined_copy(formula("pl.col('group').str.to_date()"))),
     "type step on an Enum": (recipe(word={"type": "Enum", "categories": ["a", "b"]}, steps=[pattern(["word"], "Date")]), "ST18", ("step", "dtype", 0),
                              steps_of_table(pattern(["group"], "Date"), table_field={"type": "Enum", "categories": ["a", "b"]})),
+    "type step to Decimal": (recipe(steps=[pattern(["word"], "Decimal")]), "ST19", ("step", "dtype", 0), steps_of_table(pattern(["group"], "Decimal"))),
     "type step, column pattern": (recipe(steps=[pattern(["^wo.*$"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["^gr.*$"], "Date"))),
 }
 ROWS = "sample_id\twhen\tamount\tword\ns1\t03/04/2024\t1.50\ta\n"

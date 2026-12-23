@@ -31,7 +31,7 @@ from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
 from utils.fix_text import split_fix
 from utils.formula_check import FormulaError, evaluate_formula, text_cast_message
-from utils.polars_types import FORMAT_EXAMPLES, columns_named
+from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
 from utils.ui_schema import step_problems
@@ -94,7 +94,7 @@ HINTS: Dict[str, dict] = {
     "validate": {"widget": "enum", "options": ["m:m", "1:m", "m:1", "1:1"]},
     "aggregate_function": {"widget": "enum", "options": ["min", "max", "first", "last", "sum", "mean", "median", "len"]},
     "column_naming": {"widget": "enum", "options": ["auto", "combine"]},
-    "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": list(text_dtype_names())},
+    "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": [name for name in text_dtype_names() if name != "Decimal"]},   # ST19
 }
 # maintain_order of join is an enum of strings (Polars), of every other call a bool
 JOIN_ORDER = {"widget": "enum", "options": ["none", "left", "right", "left_right", "right_left"]}
@@ -392,6 +392,9 @@ def _expr(action, path, description, example, rules=None):
             kwargs["dtype"] = _dtype(kwargs["dtype"])
         columns = spec["columns"]
         if action == "polars_cast":
+            if spec.get("dtype") == "Decimal":
+                what, fix = decimal_cast_refusal(columns)
+                raise TransformationError(f"step polars_cast: {what}", tip=f"Suggestion: {fix}")
             _refuse_silent_truncation(lf, columns, kwargs["dtype"])
             _refuse_dates_from_text(lf, columns, kwargs["dtype"])
         base = pl.col(columns)

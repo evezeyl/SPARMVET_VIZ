@@ -52,7 +52,7 @@ from utils.formula_check import cast_problems, exponent_columns, formula_problem
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
@@ -1201,6 +1201,9 @@ class _Check:
                 continue
             for problem in step_problems(name, step, schema):
                 self.add(problem.code, f"{where}.{problem.param}" if problem.param else where, problem.message, problem.fix)
+            if name == action_names.CAST and step.get("dtype") == "Decimal":
+                what, fix = decimal_cast_refusal(step.get("columns"))
+                self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:

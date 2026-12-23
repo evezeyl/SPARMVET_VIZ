@@ -179,3 +179,12 @@ def format_problem(type_name: str, form: Any) -> Optional[str]:
         return clock
     needs = "the hour and the minute" if type_name == "Time" else "the year, the month and the day"
     return f"the format {form!r} cannot give {needs}"
+
+
+def decimal_cast_refusal(columns: Any) -> tuple:
+    """(what is wrong, what to write) for a type step to Decimal (ST19 and the run): the step has no place to write how many decimals to keep, and the app does
+    not choose it (items 417, 418)."""
+    named = ", ".join(repr(column) for column in columns) if isinstance(columns, list) else repr(columns)
+    return (f"polars_cast cannot turn the column {named} into Decimal: the step has no place to write the number of decimals, and the app does not choose it",
+            "declare the column as Decimal with precision and scale in input_fields (a value with more decimals is then refused), or write a polars_with_columns "
+            "step such as pl.col('x').cast(pl.Decimal(10, 2)), which rounds the decimals beyond the number you write")
