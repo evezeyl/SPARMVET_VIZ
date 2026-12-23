@@ -19,16 +19,17 @@ TITLE = "TEST LAB"
 SUBTITLE = "Prepare files for HOME"          # PROVISIONAL (design 4.1, 3.5)
 ENTRY = "Prepare and check files"
 
-# The explanation at the top of the central panel (Eve's answer to item 333, 2026-12-23; PROVISIONAL words, word for word).
+# The explanation at the top of the central panel: the two opening sentences and the closing promise of item 333, the steps of item 356 (2026-12-23; PROVISIONAL words, word for word).
 TOOL_TITLE = "Prepare and check files."
 TOOL_INTRO = ("Check that your data files are clean and ready to use in HOME. Add one or more files, the metadata file too: it is often where the problems are. "
               "The app looks at the ids and fields of all the files together, shows each problem as an item, and you decide what to do with it.")
 TOOL_STEPS = (
-    "(1) Check ids and fields: do the sample ids match across the files? Are the fields the recipe expects there?",
-    "(2) Decide each problem: for example \"S2\" and \" S2\" with a space; your decisions are written in a copy of the file.",
-    "(3) Similar spellings: \"S2\" and \"s2\" may be the same id; the app only suggests, and you decide.",
-    "(4) Convert the format: files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads.",
-    "(5) Check that HOME accepts the copies: they go through HOME's own Data Import check.",
+    '(1) Files: add them and check how each is read. Files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads. If many ids of one file share an ending or beginning that the other files do not have (for example ".fasta"), the app proposes to remove it before the files are checked; nothing changes unless you click.',
+    '(2) Automatic: the app removes spaces at the ends of cells and empty lines, and lists what it did.',
+    '(3) Inside values: invisible or unusual characters; you accept the fix or keep them.',
+    '(4) Decide each problem: for example "S2" and "s2" may be the same id; the app only suggests, and you decide.',
+    '(5) Check that HOME accepts the copies (not in this version yet).',
+    '(6) Write: your decisions go into a copy of your files, with a record of the changes.',
 )
 TOOL_PROMISE = "Your files are never changed. Nothing is written until every item is decided."
 

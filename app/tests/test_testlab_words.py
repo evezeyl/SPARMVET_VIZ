@@ -67,20 +67,21 @@ def test_one_file_and_three_files_are_listed_in_the_plain_way():
     assert words.written(["a.tsv", "b.tsv", "c.tsv"]).startswith("Written: a.tsv, b.tsv and c.tsv, plus")
 
 
-EVE_333_TEXT = (
+EVE_TEXT = (
     'Prepare and check files. Check that your data files are clean and ready to use in HOME. Add one or more files, the metadata file too: it is often where the problems are. '
     'The app looks at the ids and fields of all the files together, shows each problem as an item, and you decide what to do with it. '
-    '(1) Check ids and fields: do the sample ids match across the files? Are the fields the recipe expects there? '
-    '(2) Decide each problem: for example "S2" and " S2" with a space; your decisions are written in a copy of the file. '
-    '(3) Similar spellings: "S2" and "s2" may be the same id; the app only suggests, and you decide. '
-    '(4) Convert the format: files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads. '
-    "(5) Check that HOME accepts the copies: they go through HOME's own Data Import check. "
+    '(1) Files: add them and check how each is read. Files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads. If many ids of one file share an ending or beginning that the other files do not have (for example ".fasta"), the app proposes to remove it before the files are checked; nothing changes unless you click. '
+    '(2) Automatic: the app removes spaces at the ends of cells and empty lines, and lists what it did. '
+    '(3) Inside values: invisible or unusual characters; you accept the fix or keep them. '
+    '(4) Decide each problem: for example "S2" and "s2" may be the same id; the app only suggests, and you decide. '
+    '(5) Check that HOME accepts the copies (not in this version yet). '
+    '(6) Write: your decisions go into a copy of your files, with a record of the changes. '
     'Your files are never changed. Nothing is written until every item is decided.'
-)      # Eve's answer to item 333 (2026-12-23), typed here word for word so that an edit of words.py cannot pass by comparing the words with themselves
+)      # Eve's answers to items 333 (the opening and the promise) and 356 (the steps), 2026-12-23, typed here word for word so that an edit of words.py cannot pass by comparing the words with themselves
 
 
 def test_the_explanation_at_the_top_is_eves_text_word_for_word():
-    assert " ".join([words.TOOL_TITLE, words.TOOL_INTRO, *words.TOOL_STEPS, words.TOOL_PROMISE]) == EVE_333_TEXT
+    assert " ".join([words.TOOL_TITLE, words.TOOL_INTRO, *words.TOOL_STEPS, words.TOOL_PROMISE]) == EVE_TEXT
 
 
 def test_detected_line_says_what_was_found_in_plain_words_and_that_it_is_a_guess():
