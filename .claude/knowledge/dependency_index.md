@@ -2780,8 +2780,8 @@
 
 ## `libs/utils/src/utils/polars_types.py`
 - **Role:** `ref`
-- **provides:** `function:text_dtype_names`, `function:dtype_with_parameters`, `function:columns_taken`, `constant:PARAMETER_KEYS`
-- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/step_effects.py (columns_taken)`, `libs/utils/tests/test_polars_types.py`
+- **provides:** `function:text_dtype_names`, `function:dtype_with_parameters`, `function:format_problem`, `constant:FORMAT_EXAMPLES`, `function:columns_taken`, `constant:PARAMETER_KEYS`
+- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/utils/src/utils/step_effects.py (columns_taken)`, `libs/utils/tests/test_polars_types.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.4; check FD02; R9)`
 
 ## `libs/utils/src/utils/portable_names.py`
@@ -2819,7 +2819,7 @@
 
 ## `libs/utils/src/utils/recipe_edit.py`
 - **Role:** `ref`
-- **provides:** `function:apply_in_memory`, `class:Compound`, `function:prefill_input_fields`, `function:set_field_type`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:rename_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:RenameKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
+- **provides:** `function:apply_in_memory`, `class:Compound`, `function:prefill_input_fields`, `function:set_field_type`, `function:set_field_format`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:rename_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:RenameKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
 - **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/polars_types.py`
 - **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4)`, `.claude/design/recipe_format_spec.md (6.2)`
@@ -3148,6 +3148,13 @@
 - **consumed_by:** `libs/viz_factory/tests/test_component_plotnine_field.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/viz_factory/src/viz_factory/themes/core.py`, `libs/viz_factory/src/viz_factory/scales/core.py`, `libs/viz_factory/src/viz_factory/positions/core.py`, `libs/viz_factory/src/viz_factory/guides/core.py`, `libs/viz_factory/src/viz_factory/facets/core.py`, `libs/viz_factory/src/viz_factory/coords/core.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-075)`
 
+## `libs/viz_factory/src/viz_factory/rows_not_drawn.py`
+- **Role:** `plot`
+- **provides:** `function:rows_not_drawn`, `function:nothing_can_be_lost`, `class:PlotCount`, `class:LayerCount`, `class:Loss`, `class:MarksLost`
+- **consumes:** `plotnine`, `pandas`, `numpy`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
+
 ## `libs/viz_factory/src/viz_factory/scales/core.py`
 - **Role:** `plot`
 - **provides:** `component:scale_color_gradient`, `component:scale_fill_gradient`, `component:scale_color_gradient2`, `component:scale_fill_gradient2`, `component:scale_color_gradientn`, `component:scale_fill_gradientn`, `component:scale_color_distiller`, `component:scale_fill_distiller`, `component:scale_color_cmap`, `component:scale_fill_cmap`, `component:scale_color_viridis_d`, `component:scale_fill_viridis_d`, `component:scale_color_viridis_c`, `component:scale_fill_viridis_c`, `component:scale_color_cmap_d`, `component:scale_fill_cmap_d`, `component:scale_color_discrete`, `component:scale_fill_discrete`, `component:scale_color_brewer`, `component:scale_fill_brewer`, `component:scale_color_manual`, `component:scale_fill_manual`, `component:scale_x_continuous`, `component:scale_y_continuous`, `component:scale_x_discrete`, `component:scale_y_discrete`, `component:scale_x_log10`, `component:scale_y_log10`, `component:scale_x_reverse`, `component:scale_y_reverse`, `component:scale_x_datetime`, `component:scale_y_datetime`, `component:scale_x_date`, `component:scale_y_date`, `component:scale_x_sqrt`, `component:scale_y_sqrt`, `component:scale_x_symlog`, `component:scale_y_symlog`, `component:scale_x_timedelta`, `component:scale_y_timedelta`, `component:scale_size_continuous`, `component:scale_size_discrete`, `component:scale_shape_discrete`, `component:scale_alpha_continuous`, `component:scale_alpha_discrete`, `component:scale_linetype_discrete`, `component:scale_stroke_continuous`, `component:scale_color_identity`, `component:scale_fill_identity`, `component:scale_size_identity`, `component:scale_shape_identity`, `component:scale_alpha_identity`, `component:scale_linetype_identity`, `component:scale_stroke_identity`, `component:scale_alpha`, `component:scale_alpha_manual`, `component:scale_size`, `component:scale_size_manual`, `component:scale_size_area`, `component:scale_shape`, `component:scale_shape_manual`, `component:scale_linetype`, `component:scale_linetype_manual`, `component:scale_color_hue`, `component:scale_fill_hue`, `component:scale_color_continuous`, `component:scale_fill_continuous`
@@ -3196,6 +3203,12 @@
 - **consumed_by:** `manual Tier 3 wrangling+viz testing`
 - **doc:** `.claude/rules/rules_data_engine.md`
 
+## `libs/viz_factory/tests/plot_rows_cases.py`
+- **Role:** `plot`
+- **provides:** `function:make`, `function:picture`, `function:layer`, `function:read_count`, `constant:TEN`
+- **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/rows_not_drawn.py`
+- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`
+
 ## `libs/viz_factory/tests/record_component_pictures.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/tests/test_every_yaml_example_renders.py (TABLE`, `recipe_of`, `NOT_JUDGED`, `KNOWN_DEFECTS)`
@@ -3224,9 +3237,22 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/parameters.py`, `libs/viz_factory/src/viz_factory/registry.py`, `plotnine`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V3)`
 
+## `libs/viz_factory/tests/test_guide_settings_merge.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/guides/core.py`
+
+## `libs/viz_factory/tests/test_guides_block_refused.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py`
+
 ## `libs/viz_factory/tests/test_missing_font_warns.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/font_check.py (missing_fonts)`, `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings)`
+
+## `libs/viz_factory/tests/test_no_layer_lost.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **doc:** `.claude/design/plot_config_cascade.md (3.2`, `6.1)`
 
 ## `libs/viz_factory/tests/test_no_prefix_test_on_component_names.py`
 - **Role:** `plot`
@@ -3235,6 +3261,10 @@
 ## `libs/viz_factory/tests/test_no_silent_error.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/{guides`, `positions`, `themes}/core.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`
+
+## `libs/viz_factory/tests/test_offered_parameters_act.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/registry.py (REFUSED_PARAMETERS`, `COMPONENT_SCHEMAS)`
 
 ## `libs/viz_factory/tests/test_one_error_form.py`
 - **Role:** `plot`
@@ -3261,6 +3291,16 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/tests/test_every_yaml_example_renders.py`, `plotnine`
 - **doc:** `.claude/design/viz_rename_impact_2026-11-15.md`, `.claude/knowledge/architecture_decisions.md (ADR-106)`
 
+## `libs/viz_factory/tests/test_rows_not_drawn.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`, `.claude/design/current_limits.md`
+
+## `libs/viz_factory/tests/test_rows_not_drawn_components.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`, `libs/viz_factory/tests/test_every_yaml_example_renders.py (a table and a recipe for each component)`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
+
 ## `libs/viz_factory/tests/test_theme_custom_loud.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/themes/core.py (theme_custom`, `theme_legend_position)`, `libs/viz_factory/src/viz_factory/checked_plot.py`
@@ -3274,6 +3314,10 @@
 ## `libs/viz_factory/tests/test_theme_slots.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `resolve_plot_config)`, `libs/viz_factory/src/viz_factory/registry.py`
+
+## `libs/viz_factory/tests/test_unsafe_plot_arguments.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/arguments.py`
 
 ## `libs/viz_factory/tests/test_warnings_reach_the_user.py`
 - **Role:** `plot`

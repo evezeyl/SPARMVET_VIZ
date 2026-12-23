@@ -3,8 +3,8 @@
 
 # @deps
 # provides: function:rows_not_drawn, function:nothing_can_be_lost, class:PlotCount, class:LayerCount, class:Loss, class:MarksLost
-# consumes: plotnine (internals of ggplot._build, layer, stat, geom, Layout), pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py (PlotContext, for the names of the layers)
-# consumed_by: libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py (no screen, export or Gallery reads it yet: slices S2 to S6)
+# consumes: plotnine, pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py
+# consumed_by: libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513)
 # @end_deps
 
@@ -13,6 +13,8 @@ bars as if they were rows, and add up a missing value and a value outside the li
 truth is: in plotnine's own build. `rows_not_drawn` copies the plot, gives every row of the table a number that travels
 through the build of the copy, and looks at each stage which numbers are gone. The plot itself is never built, changed
 or drawn here; the hooks sit on the objects of the copy, never on plotnine's classes.
+They hang on plotnine's internals (`ggplot._build` and the methods of a layer, a statistic and the layout): when an upgrade
+changes one, the test that compares the watched build with plotnine's own fails. Nothing shows the count yet (slices S2 to S6).
 
 What a caller gets (`PlotCount`), layer by layer, and what is kept apart because it is not the same thing:
 
