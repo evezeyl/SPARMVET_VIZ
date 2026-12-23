@@ -139,6 +139,21 @@ def _add_rounded(lf: pl.LazyFrame, fields: Dict[str, Any], decimals: Dict[str, p
                     "or correct the data.")
 
 
+def _add_too_large(lf: pl.LazyFrame, fields: Dict[str, Any], too_large: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each Float column that holds a number its type would turn into infinity."""
+    if not too_large:
+        return
+    found = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in too_large.items()]).collect()
+    for slug in too_large:
+        values = found[slug][0].to_list()
+        if not values:
+            continue
+        shown = ", ".join(repr(v) for v in values)
+        problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The data holds {_what_is_held(shown, len(values))}, "
+                        f"which {'is' if len(values) == 1 else 'are'} too large for that type and would become infinite.")
+        tips.append(f"Suggestion: declare '{slug}' Float64 (up to about 1.8e308) or String, or correct the data.")
+
+
 def _what_is_held(shown: List[str], count: int) -> str:
     """'the value X' for one value, 'the values X, Y' for several."""
     return f"the value {shown}" if count == 1 else f"the values {shown}"
@@ -169,6 +184,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     checks: Dict[str, pl.Expr] = {}
     short_years: Dict[str, pl.Expr] = {}
     decimals: Dict[str, pl.Expr] = {}
+    too_large: Dict[str, pl.Expr] = {}
     for slug, field in fields.items():
         field = field or {}
         name, dtype = field_dtype(dataset_name, slug, field)
@@ -192,6 +208,9 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
         checks[slug] = pl.col(slug).is_not_null() & _parse(pl.col(slug), name, dtype, field).is_null()
         if name in ("Date", "Datetime"):
             short_years[slug] = _year_not_written(pl.col(slug), name, dtype, field)
+        if name.startswith("Float"):
+            # "inf" and "Infinity" written on purpose hold the letters "inf"; a number that is only too large does not
+            too_large[slug] = _parse(pl.col(slug), name, dtype, field).is_infinite() & pl.col(slug).str.to_lowercase().str.contains("inf", literal=True).not_()
         if name == "Decimal":
             decimals[slug] = _may_be_rounded(pl.col(slug), field["scale"]) & _parse(pl.col(slug), name, dtype, field).is_not_null()
     if not parsed:
@@ -217,6 +236,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             tips.append(_type_hint(slug, fields[slug]["type"]) + "Suggestion: list the word in null_values if it means missing.")
     _add_short_years(lf, fields, short_years, problems, tips)
     _add_rounded(lf, fields, decimals, problems, tips)
+    _add_too_large(lf, fields, too_large, problems, tips)
     if problems:
         raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
     return lf.with_columns(parsed)

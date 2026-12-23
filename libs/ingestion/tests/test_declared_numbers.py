@@ -44,3 +44,20 @@ def test_a_value_that_does_not_fit_the_precision_is_refused_by_name(tmp_path):
     with pytest.raises(IngestionError) as info:
         read(tmp_path, {"type": "Decimal", "precision": 4, "scale": 1}, "1234.5")
     assert "'v'" in str(info.value) and "'1234.5'" in str(info.value) and "precision" in info.value.tip
+
+
+@pytest.mark.parametrize("type_name, value", [("Float64", "1e400"), ("Float64", "-1e400"), ("Float32", "1e39"), ("Float16", "1e5")])
+def test_a_number_too_large_for_its_float_type_is_refused_by_name(tmp_path, type_name, value):
+    with pytest.raises(IngestionError) as info:
+        read(tmp_path, {"type": type_name}, "1", value)
+    message = str(info.value)
+    assert "'v'" in message and f"'{value}'" in message and "too large" in message and "'1'" not in message
+
+
+@pytest.mark.parametrize("value", ["inf", "-inf", "Infinity", "INF"])
+def test_an_infinity_written_on_purpose_is_read_as_before(tmp_path, value):
+    assert read(tmp_path, {"type": "Float64"}, value)["v"].is_infinite().all()
+
+
+def test_the_largest_number_that_fits_is_read(tmp_path):
+    assert read(tmp_path, {"type": "Float32"}, "3e38")["v"].is_finite().all()
