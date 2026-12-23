@@ -707,6 +707,7 @@ def define_server(
                 f"{len(real)} column(s) will hold REAL values of your files, copied as they are. This tool does not anonymise.",
                 class_="fw-bold small",
             ) if real else ui.p("No column will hold a real value.", class_="small"),
+            *[ui.p(note, class_="small mb-1") for note in p.written_as],
             *[ui.p("New ids: " + note, class_="small mb-1") for note in p.notes],
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in p.warnings],
         )
@@ -745,6 +746,7 @@ def define_server(
         return ui.div(
             ui.p(f"Made with seed {r['seed']}: " + "; ".join(lines) + ". The record file (dummy_data.yaml) is in the zip.", class_="text-muted small mt-1"),
             ui.p("The id map is in the zip and holds REAL ids: do not share it.", class_="text-warning small") if "dummy_id_map.tsv" in r["files"] else ui.div(),
+            *[ui.p(note, class_="small mb-1") for note in r["result"].plan.written_as],
             *[ui.p("New ids: " + note, class_="small mb-1") for note in r["result"].plan.notes],
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in r["result"].plan.warnings],
         )

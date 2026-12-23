@@ -26,8 +26,8 @@ def _wait_shiny(page: Page, timeout: int = 30_000) -> None:
 def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyAppProc, tmp_path):
     data = tmp_path / "data1.tsv"
     data.write_text("sample\tspecies\tcountry\tregion\ns1\tEcoli\tNO\tN\ns1\tEcoli\tSE\tS\ns2\tSaureus\tNO\tN\ns3\tEcoli\tDK\tS\n", encoding="utf-8")
-    meta = tmp_path / "meta.tsv"
-    meta.write_text("Isolate ID\tfarm\ns1\tA\ns2\tB\ns3\tA\ns4\tC\n", encoding="utf-8")
+    meta = tmp_path / "meta.csv"
+    meta.write_text("Isolate ID,farm\ns1,A\ns2,B\ns3,A\ns4,C\n", encoding="utf-8")
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
@@ -36,7 +36,7 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=30_000)
-    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.tsv")
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.csv")
     page.select_option("#tl_dummy_id_0", label="sample")
     page.select_option("#tl_dummy_id_1", label="Isolate ID")
     page.fill("#tl_dummy_seed", "7")
@@ -44,6 +44,7 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     plan = page.locator("#tl_dummy_plan_ui")
     expect(plan).to_contain_text("REAL values", timeout=30_000)                          # the list of the real-value columns is shown before generating
     expect(plan).to_contain_text("This tool does not anonymise")
+    expect(plan).to_contain_text("meta.csv is written as meta_dummy.tsv: a tab-separated UTF-8 file")      # said before generating (item 348 (c))
     assert page.locator("#tl_dummy_download").count() == 1
     page.click("#tl_dummy_generate")
     expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=30_000)
