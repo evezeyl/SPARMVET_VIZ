@@ -2,22 +2,18 @@
 
 ## OPEN STATE 2026-12-23 (evening)
 
-The blocks below this one are history. State taken from the coordinator's progress note (`tmpAI/coordinator/progress_2026-12-23.md`, main checkout); check it for anything newer.
+The blocks below this one are history. The LIVE state is the coordinator's progress file `tmpAI/coordinator/progress_2026-12-23.md` (main checkout): read it first.
 
-**Merged:** dev holds merges 9b2117aae and cd9039ed1 (gates clean) and the records of Eve's answers up to 378; the main checkout is back on dev. The answers 308 to 378 are in the ledger (D-1699 to D-1770; D-1689 retired, replaced by D-1745). Item 379 (lab sessions for all TEST_LAB tools; answers 337, lifts the hold of 336) arrived after this pass and has NO ledger line yet. Docs commits on dev are not pushed.
+**Merged:** merges 9b2117aae and cd9039ed1; the records of the answers 308 to 380 (ledger D-1699 to D-1772; D-1689 retired, replaced by D-1745). Item 381 (the AR1 table keeps a sample with no listed gene) has no ledger line yet.
 
-**Open branches (worktrees under `.claude/worktrees/`), none merged:**
+**Eve, 2026-12-23: finish and merge first.**
 
-- `testlab-screen-2` (TEST_LAB corrections): review said FIX FIRST; fix round running or done. Pages for Eve `tmpAI/reports/testlab_corrections_1223.md` (port 8768). Still to do: re-review; UML, remove 2 broken and 5 outdated elements; conflicts with dev in `theme.css` and `engine_boundary_map.md`.
-- `bp-new-recipe-steps` (BLUEPRINT new recipe): re-review MERGE (fccd4a3bd); Eve told to look (port 8769); merge after she looked.
-- `merge-1223d`: gate red test fixed (88f240732); incomplete-removal additions (D-1758 to D-1760) being built; browser part not run.
-- `st22-anchor-keep` (items 354, 355 built; 359 to build): pictures shown; two questions to her open; merge after she has seen them.
-- `flag-comments` (27d068a41, reviewed): her yes to the two rule sentences is given (369, 370); merge dev, write them, run its tests.
-- `guide-window`, `incomplete-removal`: earlier branches, see the progress note.
+- Batch E (`task/merge-1223e`): the flag comments, items 354, 355 and 380.
+- Batch F: the BLUEPRINT new recipe (`bp-new-recipe-steps`), the guide window (`guide-window`), the incomplete removal with items 366 to 368 (`merge-1223d`, `incomplete-removal`).
+- Then TEST_LAB (`testlab-screen-2`), after her look.
+- The design of the lab sessions (379) is paused.
 
-**Waits for Eve:** her looks at TEST_LAB and BLUEPRINT; the heatmap questions (column order; same fix for AR1) and the resistance heatmap choices; the KEEP list `tmpAI/reports/open_questions_check_1223.md`; the studies 318, 319/320, 325, 337, 344; whether another place that cannot be judged is named ("not judged at <place>").
-
-**Order of the next builds (her order: TEST_LAB first, then BLUEPRINT 350, then the rest; at most 3 agents):** (a) incomplete-removal additions; (b) resistance heatmap (359); (c) these records, then a second-model check and merge; (d) dummy-data round and 365; (e) items 351 to 353; (f) the large-file measurement (342) on a quiet machine. The whole browser list runs once, on one combined branch (merge-1223d, bp-new-recipe-steps after its review, flag-comments), then the headless suite. Then: flag sentences, typed labels and plan composer (372, 373), place names (374) after merge-1223d, guide rename and rules (371, 375 to 378) after the open branches, TB1b and TB3 after the lab is merged.
+**Also open:** `exploration-audit-doc`, `release-anthropic-zip`; older TEST_LAB worktrees `testlab-screen` and `testlab-fix` are still there.
 
 ## 2026-12-23, merges 9b2117aae and cd9039ed1 (records pass; read first)
 
