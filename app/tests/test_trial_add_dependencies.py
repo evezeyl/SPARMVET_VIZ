@@ -69,7 +69,7 @@ def _record(w, serial=0, committed=()):
     return TrialRecord(world, PLACES, _tried(), TrialResult(("sig",), effects), condition_lines(rows), serial, "filter", PLACES)
 
 
-def _setup(monkeypatch, raises=None, steps=None, user_data=None):
+def _setup(monkeypatch, raises=None, steps=None, user_data=None, **world_kwargs):
     saved, modals = [], []
     trial = FakeTrial(raises)
     holder = {}
@@ -77,7 +77,7 @@ def _setup(monkeypatch, raises=None, steps=None, user_data=None):
     monkeypatch.setattr(ui, "modal_show", lambda m: modals.append(m))
     monkeypatch.setattr(ui, "modal_remove", lambda: modals.append("removed"))
     extra = {} if user_data is None else {"user_data": lambda: user_data, "recipe_raw": lambda: {"data_schemas": {"ResFinder": {"input_fields": {"sample_id": {"is_entity_id": True}}}}}}
-    w = _world(monkeypatch, trial=trial, save_session=lambda state: saved.append(state) or None, committed=committed, **extra)
+    w = _world(monkeypatch, trial=trial, save_session=lambda state: saved.append(state) or None, committed=committed, **extra, **world_kwargs)
     holder["w"] = w
     w.saved, w.fake, w.modals = saved, trial, modals
     with reactive.isolate():

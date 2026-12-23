@@ -15,7 +15,7 @@ ADD, ONE PLACE AT A TIME (D-0780, D-0782; replaces D-0669 "all places at once" a
 click, D-0815) and writes the step at that place through `PlaceTrial.apply_trial(..., only=<the nodes of the place>)` (the tables the trial computed are reused where their key is the key now wanted: never a
 second computation path). The other places stay pending and unchanged; the trial of the places still pending is RECOMPUTED on the new state and the notice says so. The reason is locked once the first place is
 written (the same comment at every place). When the last place is written the trial ends, the staged condition (a condition trial) and the reason are cleared. Leaving a decision with places pending by a click of the user (Discard, or a new Try that would replace
-the trial) asks once ("N places have no step. Leave them out?"); any other end of the trial (Shiny cannot ask before a mode switch, a recipe change, a changed condition or places, a restore) is ONE notice that
+the trial) asks once ("N places have no step. Leave them out?"); any other end of the trial (Shiny cannot ask before a mode switch, a recipe change, a changed condition or places; a Restore asks first, D-1706) is ONE notice that
 names the places where the step was NOT written. The session is saved after each Add; anything that goes wrong leaves
 NOTHING applied (`apply_trial` is all or nothing for a reader; the committed list and the session file are written only after it succeeded).
 
@@ -36,7 +36,7 @@ own, so a trial never draws the Filters form again (the typed value would be los
 
 PROVISIONAL (the builder's words and choices; the owner reads them): the labels, the panel and its place, the notices; that the effect computes in the event loop (HOME does the same for a table); the order of
 the causes; that the reason typed is kept as a draft (not lost when a trial ends or is tried again) and cleared only when the decision is complete or discarded; that the question when leaving with pending places
-is asked at Discard and at a new Try (the two clicks of the user; Shiny cannot ask before a change of mode, recipe, condition, places or a restore, so those end the trial with ONE notice that names the places NOT written); that the reason is one for every staged row of the trial (each row is a decision
+is asked at Discard, at a new Try and before a Restore (the clicks of the user, D-1706; Shiny cannot ask before a change of mode, recipe, condition or places, so those end the trial with ONE notice that names the places NOT written); that the reason is one for every staged row of the trial (each row is a decision
 of its own and all of them are written at a place together); that the optional note of a place (D-0782 point 1) is NOT built.
 
 Why the reason, the initials and the buttons are inputs with the number of the Try in their id (`trial_reason_<serial>`, `place_add_<serial>_<i>`): Shiny keeps the last value of an input whose widget left the page; a
@@ -44,7 +44,7 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 
 # @deps
 # provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -86,7 +86,8 @@ def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
-                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None):
+                        get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None,
+                        restore_gate=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -376,6 +377,21 @@ def define_trial_server(input, output, session, *,
             _ask_leave(pending)
             return
         _end(None)
+
+    def _ask_before_restore(then) -> bool:
+        """A Restore while the trial is written at some places and pending at others (D-1706): the same question as Discard; True when it was asked. Any other state: False, the Restore goes on."""
+        with reactive.isolate():
+            record = trial_state.get()
+            if record is None:
+                return False
+            _ids, written, pending = _decision_state(record)
+        if written and pending:
+            _ask_leave(pending, then=then)
+            return True
+        return False
+
+    if restore_gate is not None:
+        restore_gate.register(_ask_before_restore)
 
     @reactive.Effect
     @reactive.event(input.leave_pending_yes)

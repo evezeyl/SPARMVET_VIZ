@@ -7,7 +7,7 @@
 Run: PYTHONPATH=.:$(ls -d libs/*/src | tr '\\n' ':') ./.venv/bin/python -m pytest app/tests/test_session_label_kept.py -q
 """
 from app.modules.session_manager import SessionManager
-from app.tests.register_seed import seed_session
+from app.tests.register_seed import data_files, seed_session
 
 
 def test_label_is_read_again_by_a_new_manager_and_listed(tmp_path):
@@ -32,4 +32,18 @@ def test_label_survives_the_zip_export_and_import(tmp_path):
 def test_a_default_label_is_given_when_none_is_typed(tmp_path):
     sm = SessionManager(tmp_path / "a")
     sid = seed_session(sm, tmp_path / "d")
-    assert sm.get_session_label(sid).startswith("my_pipeline: amr.tsv (")
+    label = sm.get_session_label(sid)
+    assert label.startswith("my_pipeline (") and label.endswith(")") and "amr.tsv" not in label
+
+
+def test_a_second_session_of_the_same_recipe_the_same_day_gets_a_number_and_a_deleted_one_leaves_the_others_as_they_are(tmp_path):
+    sm = SessionManager(tmp_path / "a")
+    first = seed_session(sm, tmp_path / "d1", files=data_files(tmp_path / "d1", main="sample_id\tgene\nS1\tblaZ\n"))
+    second = seed_session(sm, tmp_path / "d2", files=data_files(tmp_path / "d2", main="sample_id\tgene\nS2\tblaZ\n"))
+    third = seed_session(sm, tmp_path / "d3", files=data_files(tmp_path / "d3", main="sample_id\tgene\nS3\tblaZ\n"))
+    base = sm.get_session_label(first)
+    assert sm.get_session_label(second) == base + " (2)" and sm.get_session_label(third) == base + " (3)"
+    sm.delete_session(second)
+    assert sm.get_session_label(first) == base and sm.get_session_label(third) == base + " (3)", "an existing label never changes by itself"
+    fourth = seed_session(sm, tmp_path / "d4", files=data_files(tmp_path / "d4", main="sample_id\tgene\nS4\tblaZ\n"))
+    assert sm.get_session_label(fourth) == base + " (2)", "the free number is taken again; nothing is renumbered"

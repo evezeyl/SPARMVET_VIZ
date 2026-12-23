@@ -814,9 +814,9 @@ class TestSessionListRefresh:
         sm = self._make_session_manager()
         key = self._seed_session(sm, tmp_path, "hom50_label")
         try:
-            # D-0724: a session has a useful default label that the user can edit (recipe id and the main data files with their dates), so a fresh session is not unlabelled
+            # D-0724, D-1708: a session has a default label that the user can edit (recipe and the day the session was made), so a fresh session is not unlabelled
             default_label = sm.get_session_label(key)
-            assert default_label.startswith("hom50_label: hom50_label.tsv"), f"the default label is not the decided one: {default_label!r}"
+            assert default_label.startswith("hom50_label (20"), f"the default label is not the decided one: {default_label!r}"
 
             page.goto(shiny_app.url)
             page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
