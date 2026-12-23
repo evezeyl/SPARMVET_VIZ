@@ -322,14 +322,18 @@ class Repeat:
 
 @dataclass(frozen=True)
 class LostPartner:
-    """An id of `table` that had a partner (the same id in another file) before the decisions and has none now (item 338). Made by `Run`, never by `findings`, from the files as the
-    decisions left them: `value` is the id now, `was` the id as it was before the decisions, `lines` its lines in the original file, `had_in` the files that had it as `was`."""
+    """An id of `table` that a decision left alone (item 338): no other file has it now, and before that decision it had a partner. Made by `Run`, never by `findings`. `value` is the
+    id now, `was` the id before the decision, `lines` its lines in the original file; `partners` the values of the partners as they were before the decision and `had_in` their files.
+    `kind`: "exact" (the same id in another file) or "look-alike" (it was asked together with them, a look-alike or similar spelling). `made_by` is the log number of the decision."""
     id: str
     table: str
     value: str
     was: str
     lines: tuple[int, ...]
     had_in: tuple[str, ...]
+    partners: tuple[str, ...] = ()
+    kind: str = "exact"
+    made_by: int = 0
 
 
 @dataclass(frozen=True)

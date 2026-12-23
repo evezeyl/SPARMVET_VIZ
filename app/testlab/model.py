@@ -800,7 +800,9 @@ class PrepareModel:
         if isinstance(p, Damage):
             return words.TITLE_DAMAGE, [words.damage(p.cell, table, p.line, p.kind)], [Button("type", words.BTN_TYPED, "typed"), Button("leave", words.BTN_LEAVE)], words.TYPE_THE_RIGHT, ""
         if isinstance(p, LostPartner):
-            return words.TITLE_LOST, [words.lost_partner(vv.spelled(p.value), p.table, vv.spelled(p.was), p.had_in, p.lines)], [Button("leave", words.BTN_LEAVE_LOST)], "", ""
+            ordinal = {e.number: n for n, e in enumerate(run.active_decisions(), 1)}.get(p.made_by, p.made_by)
+            text = words.lost_partner(vv.spelled(p.value), p.table, vv.spelled(p.was), p.had_in, [vv.spelled(x) for x in p.partners], p.kind != "exact", p.lines, ordinal)
+            return words.TITLE_LOST, [text], [Button("leave", words.BTN_LEAVE_LOST)], "", ""
         if isinstance(p, SimilarPair):
             a, b = p.first, p.second
             buttons = [Button("use:0", words.use_a_for_b(vv.spelled(a.value), vv.spelled(b.value))), Button("use:1", words.use_a_for_b(vv.spelled(b.value), vv.spelled(a.value))),
@@ -976,15 +978,27 @@ class PrepareModel:
                     return words.reason_in_every_file(member.spelled)
         return words.REASON_VALUES_CHANGED
 
-    def _record_settled(self, run: Run, before: dict, targets: set) -> Settled:
+    def _record_settled(self, run: Run, before: dict, targets: set, number: int) -> Settled:
         after = self._snapshot(run)
         ids_now = self._ids_now(run)
         gone = tuple((before[k][0], self._why_gone(run, before[k][1], ids_now)) for k in before if k not in after and k not in targets)
         new = tuple(after[k][0] for k in after if k not in before)
         settled = Settled(gone, new)
-        if run.log:
-            self._settled[run.log[-1].number] = settled
+        self._settled[number] = settled
         return settled
+
+    def _undone_by(self, run: Run, was: dict) -> str:
+        """What the library undid on its own with the decision just made (the "leave it" of an id that is not left alone any more); "" when nothing. `was`: {log number: number read}."""
+        now = {e.number for e in run.active_decisions()}
+        gone = [n for n in was if n not in now]
+        for n in gone:
+            self._settled.pop(n, None)
+            self._merges.pop(n, None)
+        return " " + self._said_undone([was[n] for n in gone]) if gone else ""
+
+    @staticmethod
+    def _ordinals(run: Run) -> dict:
+        return {e.number: n for n, e in enumerate(run.active_decisions(), 1)}
 
     def _settled_tail(self, settled: Settled) -> str:
         return " " + words.settled_summary(len(settled.gone), len(settled.new)) if (settled.gone or settled.new) else ""
@@ -992,6 +1006,7 @@ class PrepareModel:
     def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list) -> str:
         p = run.item(item_id).payload
         before = self._snapshot(run)
+        was = self._ordinals(run)
         try:
             if isinstance(p, GroupItem):
                 if key.startswith("use:"):
@@ -1034,12 +1049,11 @@ class PrepareModel:
                 raise FileRefused(words.CANNOT_DECIDE)
         except (AssistantError, KeyError, IndexError) as error:
             raise FileRefused(str(error) if isinstance(error, AssistantError) else words.unknown_choice(key)) from error
+        made = next(e for e in reversed(run.log) if e.action == "decide" and e.item == item_id)
         if meets:
-            made = [e for e in run.active_decisions() if e.item == item_id]
-            if made:
-                self._merges[made[-1].number] = tuple(meets)
+            self._merges[made.number] = tuple(meets)
         self._written = None
-        return words.DECIDED + self._settled_tail(self._record_settled(run, before, {item_id}))
+        return words.DECIDED + self._settled_tail(self._record_settled(run, before, {item_id}, made.number)) + self._undone_by(run, was)
 
     def press_bulk(self, kind: str, scope: str, use: bool) -> str:
         """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised. When no item of the kind is open
@@ -1067,6 +1081,7 @@ class PrepareModel:
 
     def _decide_bulk(self, run: Run, kind: str, scope: str, use: bool, meets: list) -> str:
         before = self._snapshot(run)
+        was = self._ordinals(run)
         try:
             entry = run.decide_kind(kind, scope, assistant.USE if use else assistant.KEEP)
         except AssistantError as error:
@@ -1074,7 +1089,7 @@ class PrepareModel:
         if meets:
             self._merges[entry.number] = tuple(meets)
         self._written = None
-        return words.bulk_done(len(entry.bulk)) + self._settled_tail(self._record_settled(run, before, {b[0] for b in entry.bulk}))
+        return words.bulk_done(len(entry.bulk)) + self._settled_tail(self._record_settled(run, before, {b[0] for b in entry.bulk}, entry.number)) + self._undone_by(run, was)
 
     # ---- the decisions (the right panel) ---------------------------------------------------------------------------------------
     def decisions(self) -> tuple[DecisionView, ...]:

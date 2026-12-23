@@ -280,12 +280,18 @@ BTN_LEAVE_LOST = "Leave it as it is"
 SCOPE_HERE = "Scope: only the place shown."
 
 
-def lost_partner(value: str, table: str, was: str, had_in: Sequence[str], lines: Sequence[int]) -> str:
+def lost_partner(value: str, table: str, was: str, had_in: Sequence[str], partners: Sequence[str], guess: bool, lines: Sequence[int], decision: int) -> str:
+    """An id that a decision left alone (item 338; PROVISIONAL words). `decision`: the number the user reads on the right."""
     where = f"line {lines[0]}" if len(lines) == 1 else f"lines {', '.join(str(n) for n in lines)}"
     files = ", ".join(had_in)
-    changed = f" It was `{was}` before your decisions." if was != value else ""
-    return (f"`{value}` in {table} ({where}) had a partner and has none now: before your decisions the same id was in {files}, and no other file has `{value}` now.{changed} "
-            "Leave it if that is what you want, or undo the decision that changed it (the list of decisions, on the right).")
+    who = ", ".join(f"`{p}`" for p in partners)
+    changed = f" It was `{was}` before decision {decision}." if was != value else ""
+    if guess:
+        had = f"Before decision {decision} it was asked together with {who} in {files} (a guess that they are the same sample); that decision changed it, and the question is gone."
+    else:
+        had = f"Before decision {decision} the same id was in {files}."
+    return (f"`{value}` in {table} ({where}) has no partner now: no other file has it. {had}{changed} "
+            f"Leave it if that is what you want, or undo decision {decision} (the list of decisions, on the right).")
 
 
 def scope_ids(places: int, files: int) -> str:

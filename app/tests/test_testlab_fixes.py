@@ -602,3 +602,102 @@ def test_the_screen_says_which_tabs_are_taken_and_which_are_left_out(tmp_path):
     text = words.tabs_taken("book.xlsx", ["samples", "genes"], ["notes"])
     assert "samples" in text and "genes" in text and "left out" in text and "notes" in text
     assert m.sheet_summary("book.xlsx") == text
+
+
+# ---------------------------------------------------------------------------------------------------- round 2, step 1: after EVERY decision, an id that is left alone is said
+def _three(tmp_path, meta: bytes, data: bytes, other: bytes) -> PrepareModel:
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    for name, body in (("meta.tsv", meta), ("data.tsv", data), ("other.tsv", other)):
+        m.add(name, body)
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    for name in ("meta.tsv", "data.tsv", "other.tsv"):
+        m.set_id(name, "id")
+    m.check()
+    return m
+
+
+def _open(m, category):
+    return [i for i in m.run.open_items() if i.category == category]
+
+
+def _press_label(m, label: str, category: str):
+    """Press the button with this label on the open item of this category."""
+    for item in _open(m, category):
+        for b in m.item_view(item.id).buttons:
+            if b.label == label:
+                return m.press(item.id, b.key)
+    raise AssertionError(f"no button {label!r}")
+
+
+def _eve(tmp_path) -> PrepareModel:
+    """Her own case: the metadata has SAMPLE_008, a data file has sample_008, another file has SAMPLE_003."""
+    return _three(tmp_path, b"id\tv\nSAMPLE_008\t1\n", b"id\tw\nsample_008\t2\n", b"id\tx\nSAMPLE_003\t3\n")
+
+
+def test_an_id_that_was_asked_with_a_partner_and_is_left_alone_by_a_decision_becomes_an_item_that_names_the_decision(tmp_path):
+    m = _eve(tmp_path)
+    before = sorted(i.category for i in m.run.open_items())
+    assert before == ["group_strong", "similar"] or len(before) == 2
+    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    lost = _open(m, "lost_partner")
+    assert [(i.table, i.payload.value) for i in lost] == [("data.tsv", "sample_008")]
+    line = m.item_view(lost[0].id).lines[0]
+    assert "`sample_008`" in line and "data.tsv" in line and "`SAMPLE_008`" in line and "meta.tsv" in line and "decision 1" in line
+    assert m.refusal() is not None, "the copy is not written while that id is not looked at"
+    settled = m.decisions()[0].settled
+    assert any("sample_008" in n for n in settled.new), "shown as new, under the decision that made it"
+    m.undo(m.decisions()[0].number)
+    assert sorted(i.category for i in m.run.open_items()) == before and not _open(m, "lost_partner")
+
+
+def test_a_typed_value_on_one_member_leaves_the_others_alone_and_says_it(tmp_path):
+    m = _eve(tmp_path)
+    group = next(i for i in m.run.open_items() if i.category.startswith("group"))
+    m.run.decide(group.id, "type", values={"SAMPLE_008": "SAMPLE_900"})          # the library's route: one member only
+    assert sorted((i.table, i.payload.value) for i in _open(m, "lost_partner")) == [("data.tsv", "sample_008"), ("meta.tsv", "SAMPLE_900")]
+
+
+@pytest.mark.parametrize("answer", ["Keep separate", "Not the same"])
+def test_what_the_user_herself_says_is_not_the_same_makes_no_lost_item(tmp_path, answer):
+    m = _eve(tmp_path)
+    _press_label(m, answer, "group_strong" if answer == "Keep separate" else "similar")
+    assert not _open(m, "lost_partner")
+    if answer == "Keep separate":
+        _press_label(m, "Not the same", "similar")
+    else:
+        _press_label(m, "Keep separate", "group_strong")
+    assert not _open(m, "lost_partner"), [(i.category, i.payload) for i in m.run.open_items()]
+
+
+def test_a_guess_that_is_asked_again_with_the_new_spelling_makes_no_lost_item_and_a_guess_that_is_gone_does(tmp_path):
+    """`sample_010` is only in the metadata; `sample-011` (data) is like it (a guess) and like `sample_011` (another separator)."""
+    files = (b"id\tv\nsample_010\t1\nsample_011\t2\n", b"id\tw\nsample-011\t2\n", b"id\tx\nsample_011\t3\n")
+    m = _three(tmp_path / "same", *files)
+    _press_label(m, "Use sample_011 for all", "group_strong" if _open(m, "group_strong") else "group_medium")
+    assert not _open(m, "lost_partner"), "the guess is asked again with the new spelling"
+    assert any(i.category == "similar" and "sample_010" in (i.payload.first.value, i.payload.second.value) for i in m.run.open_items())
+    m2 = _three(tmp_path / "gone", *files)
+    group = next(i for i in m2.run.open_items() if i.category.startswith("group"))
+    m2.press(group.id, "type", typed="ZZZ")
+    lost = [i for i in _open(m2, "lost_partner") if i.payload.value == "sample_010"]
+    assert len(lost) == 1
+    line = m2.item_view(lost[0].id).lines[0]
+    assert "`sample-011`" in line and "decision 1" in line and "guess" in line
+
+
+def test_apply_to_every_item_of_a_kind_also_says_who_is_left_alone(tmp_path):
+    m = _three(tmp_path, b"id\tv\nSAMPLE_008\t1\nT001\t1\nU001\t1\n", b"id\tw\nsample_008\t2\nt001\t1\nu001\t1\n", b"id\tx\nSAMPLE_003\t3\n")
+    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    assert [i.payload.value for i in _open(m, "lost_partner")] == ["sample_008"]
+
+
+def test_a_leave_decision_whose_cause_is_undone_is_undone_with_it_and_said(tmp_path):
+    m = _eve(tmp_path)
+    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    lost = _open(m, "lost_partner")[0]
+    m.press(lost.id, "leave")
+    assert len(m.decisions()) == 2
+    said = m.undo(m.decisions()[0].number)
+    assert m.decisions() == () and "Also undone" in said
