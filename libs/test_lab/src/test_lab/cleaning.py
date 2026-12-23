@@ -322,19 +322,27 @@ class Repeat:
 
 
 @dataclass(frozen=True)
+class Linked:
+    """A place of another file that an id was linked to when the files were first checked: `was` its id then, `now` its id now ("" when its line is gone). `same` is True when
+    it held the same id, False when the two were asked together (a look-alike or a similar spelling)."""
+    table: str
+    was: str
+    now: str
+    same: bool
+
+
+@dataclass(frozen=True)
 class LostPartner:
-    """An id of `table` that a decision left alone (item 338): no other file has it now, and before that decision it had a partner. Made by `Run`, never by `findings`. `value` is the
-    id now, `was` the id before the decision, `lines` its lines in the original file; `partners` the values of the partners as they were before the decision and `had_in` their files.
-    `kind`: "exact" (the same id in another file) or "look-alike" (it was asked together with them, a look-alike or similar spelling). `made_by` is the log number of the decision."""
+    """An id of `table` that is in no other file now, though it was linked to another file when the files were first checked (item 338). Made by `Run`, never by `findings`.
+    `value` is the id now, `was` the ids its lines had at the first check, `lines` the lines of the original file, `linked` what they were linked to and the user has not said
+    is another sample. `decisions` are the log numbers of the decisions in force that changed one of these ids."""
     id: str
     table: str
     value: str
-    was: str
+    was: tuple[str, ...]
     lines: tuple[int, ...]
-    had_in: tuple[str, ...]
-    partners: tuple[str, ...] = ()
-    kind: str = "exact"
-    made_by: int = 0
+    linked: tuple[Linked, ...]
+    decisions: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

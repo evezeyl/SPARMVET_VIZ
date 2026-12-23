@@ -511,7 +511,7 @@ def test_an_id_that_lost_its_partner_becomes_an_item_and_undo_takes_it_back(tmp_
     items = [i for i in m.run.open_items() if i.category == "lost_partner"]
     assert sorted(i.table for i in items) == ["files.tsv", "meta.tsv"]               # both sides lost the partner: one item each
     view = m.item_view(next(i.id for i in items if i.table == "files.tsv"))
-    assert view.title == words.TITLE_LOST and "`X` in files.tsv" in view.lines[0] and "meta.tsv" in view.lines[0]
+    assert view.title == words.TITLE_LOST and "`X` (files.tsv" in view.lines[0] and "`X.fasta` was also in meta.tsv" in view.lines[0]
     assert view.scope == words.SCOPE_NOTHING
     (d,) = m.decisions()
     m.undo(d.number)
@@ -701,6 +701,39 @@ def test_a_leave_decision_whose_cause_is_undone_is_undone_with_it_and_said(tmp_p
     assert len(m.decisions()) == 2
     said = m.undo(m.decisions()[0].number)
     assert m.decisions() == () and "Also undone" in said
+
+
+# ---------------------------------------------------------------------------------------------------- the fix round after Undo: the rule looks at the first check and at now
+def _chain(tmp_path) -> PrepareModel:
+    """Her case, then two decisions: one spelling for all (decision 1), then the other file's id for it (decision 2)."""
+    m = _eve(tmp_path)
+    _press_label(m, "Use SAMPLE_008 for all", "group_strong")
+    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    assert not _open(m, "lost_partner") and m.refusal() is None          # all three files hold SAMPLE_003
+    return m
+
+
+def test_undoing_an_earlier_decision_never_leaves_an_id_alone_silently_and_nothing_is_written(tmp_path):
+    m = _chain(tmp_path)
+    m.undo(m.decisions()[0].number)
+    assert [(i.table, i.payload.value) for i in _open(m, "lost_partner")] == [("data.tsv", "sample_008")]
+    line = m.item_view(_open(m, "lost_partner")[0].id).lines[0]
+    assert "`SAMPLE_008` of meta.tsv" in line and "`SAMPLE_008` of meta.tsv is now written `SAMPLE_003`" in line
+    assert m.refusal() is not None
+    with pytest.raises(FileRefused):
+        m.write()
+
+
+def test_the_report_numbers_a_decision_as_the_screen_does_and_names_the_log_number_beside_it(tmp_path):
+    m = _chain(tmp_path)
+    m.undo(m.decisions()[0].number)
+    m.press(_open(m, "lost_partner")[0].id, "leave")
+    for item in list(m.run.open_items()):
+        m.press(item.id, m.item_view(item.id).buttons[-1].key)
+    assert [d.ordinal for d in m.decisions()][:2] == [1, 2]
+    m.write()
+    report = (m._written[1].folder / "report.txt").read_text(encoding="utf-8")
+    assert "Decision 1 (number 2 in changes.tsv and decisions.yaml):" in report and "log number" not in report
 
 
 # ---------------------------------------------------------------------------------------------------- round 2, step 2: the scope sentence says what the button really does

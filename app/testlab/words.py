@@ -289,22 +289,45 @@ TITLE_SHOWN_STORED = "Shown and stored differ"
 TITLE_XLS = "An old .xls file"
 TITLE_DAMAGE = "Excel damage"
 TITLE_SIMILAR = "Similar spelling, a guess"
-TITLE_LOST = "An id lost its partner"
+TITLE_LOST = "An id is now in no other file"
 BTN_LEAVE_LOST = "Leave it as it is"
 
 
-def lost_partner(value: str, table: str, was: str, had_in: Sequence[str], partners: Sequence[str], guess: bool, lines: Sequence[int], decision: int) -> str:
-    """An id that a decision left alone (item 338; PROVISIONAL words). `decision`: the number the user reads on the right."""
+def lost_partner(value: str, table: str, lines: Sequence[int], was: Sequence[str], linked: Sequence[tuple], decisions: Sequence[int]) -> str:
+    """An id that is in no other file now (item 338; PROVISIONAL words). `was`: its ids when the files were first checked; `linked`: (file, id then, id now, same id) of the
+    places it was linked to; `decisions`: the numbers the user reads of the decisions that changed one of these ids."""
     where = f"line {lines[0]}" if len(lines) == 1 else f"lines {', '.join(str(n) for n in lines)}"
-    files = ", ".join(had_in)
-    who = ", ".join(f"`{p}`" for p in partners)
-    changed = f" It was `{was}` before decision {decision}." if was != value else ""
-    if guess:
-        had = f"Before decision {decision} it was asked together with {who} in {files} (a guess that they are the same sample); that decision changed it, and the question is gone."
-    else:
-        had = f"Before decision {decision} the same id was in {files}."
-    return (f"`{value}` in {table} ({where}) has no partner now: no other file has it. {had}{changed} "
-            f"Leave it if that is what you want, or undo decision {decision} (the list of decisions, on the right).")
+    text = [f"`{value}` ({table}, {where}) is in no other file now."]
+    if list(was) != [value]:
+        text.append(f"Before any decision it was {_and_list(was)}.")
+    same: dict = {}                               # id -> the files that held it too
+    asked: dict = {}                              # file -> the ids it was asked together with
+    moved: dict = {}                              # (file, id then) -> the ids now
+    for other, then, now, is_same in linked:
+        if is_same:
+            same.setdefault(then, {})[other] = None
+        else:
+            asked.setdefault(other, {})[then] = None
+        if now != then:
+            moved.setdefault((other, then), {})[now] = None
+    for then, files in same.items():
+        text.append(f"Before any decision, `{then}` was also in {' and '.join(files)}.")
+    if asked:
+        who = "; ".join(f"{_and_list(list(ids))} of {other}" for other, ids in asked.items())
+        text.append(f"Before any decision it was asked together with {who} (a guess that they are the same sample).")
+    for (other, then), now in moved.items():
+        there = [v for v in now if v]
+        text.append(f"`{then}` of {other} is now written {_and_list(there)}." if there else f"The line of `{then}` in {other} is removed.")
+    if decisions:
+        listed = ", ".join(str(n) for n in decisions)
+        text.append(f"One of these ids was changed by {'decision' if len(decisions) == 1 else 'decisions'} {listed}.")
+    text.append("Leave it if that is what you want, or undo what changed it (the decisions on the right, or a choice about the characters inside values).")
+    return " ".join(text)
+
+
+def decision_ref(ordinal: int, number: int) -> str:
+    """A decision by the number the screen shows; the log number too when it is another one (it is the number in changes.tsv and decisions.yaml)."""
+    return f"decision {ordinal}" if ordinal == number else f"decision {ordinal} (number {number} in changes.tsv and decisions.yaml)"
 
 
 # Where a decision can change the files, and what each button would change (item 338; PROVISIONAL words). Counted from the change that the button would make.
@@ -743,13 +766,13 @@ def settled_back(count: int) -> str:
     return f"The {_n(count, 'item')} it had settled {'is' if count == 1 else 'are'} open again."
 
 
-def record_settled(number: int, text: str, gone: Sequence[str], new: Sequence[str]) -> str:
+def record_settled(ordinal: int, number: int, text: str, gone: Sequence[str], new: Sequence[str]) -> str:
     parts = []
     if gone:
         parts.append(f"settled {len(gone)} other items: " + "; ".join(gone))
     if new:
         parts.append(f"{len(new)} new items appeared: " + "; ".join(new))
-    return f"the decision with log number {number} ({text}) also " + ", and ".join(parts)
+    return f"{decision_ref(ordinal, number)} ({text}) also " + ", and ".join(parts)
 
 
 def work_folder_refused(folder: str, why: str) -> str:
@@ -802,9 +825,9 @@ MERGE_DATA = "In a data table several rows with one id are allowed: the copy wil
 MERGE_LOOKUP = "In a table with no id column nothing is merged."
 
 
-def merge_confirmed(number: int, value: str, files: Sequence[str], rows: Sequence[str] = ()) -> str:
+def merge_confirmed(ordinal: int, number: int, value: str, files: Sequence[str], rows: Sequence[str] = ()) -> str:
     seen = (" Rows: " + " ".join(rows)) if rows else ""
-    return f"decision {number}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one.{seen}"
+    return f"{decision_ref(ordinal, number)}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one.{seen}"
 
 STALE = "That is no longer open."
 QUESTION_MAKE_ONE = "Make them one sample"      # PROVISIONAL words

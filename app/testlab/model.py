@@ -267,10 +267,9 @@ class PrepareModel:
         self._metadata = ""
         self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
         self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
-        self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files, the sentences about the rows), ...) the user confirmed would join samples
+        self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, the item's own ids), ...) the user confirmed would join samples
         self._ticks: Optional[tuple] = None                                    # the ticks of the characters she sent while a question about them was open
         self._affixes: list[tuple[str, str, str]] = []                          # the proposals of a shared ending or beginning the user took: (table, side, text), applied by `check`
-        self._settled: dict[int, Settled] = {}                                 # decision number (the log's) -> the items it settled and the items it brought
 
     @property
     def scratch(self) -> Path:
@@ -871,8 +870,9 @@ class PrepareModel:
         if isinstance(p, Damage):
             return words.TITLE_DAMAGE, [words.damage(p.cell, table, p.line, p.kind)], [Button("type", words.BTN_TYPED, "typed"), Button("leave", words.BTN_LEAVE)], words.TYPE_THE_RIGHT, ""
         if isinstance(p, LostPartner):
-            ordinal = {e.number: n for n, e in enumerate(run.active_decisions(), 1)}.get(p.made_by, p.made_by)
-            text = words.lost_partner(vv.spelled(p.value), p.table, vv.spelled(p.was), p.had_in, [vv.spelled(x) for x in p.partners], p.kind != "exact", p.lines, ordinal)
+            ordinals = self._ordinals(run)
+            linked = [(x.table, vv.spelled(x.was), vv.spelled(x.now), x.same) for x in p.linked]
+            text = words.lost_partner(vv.spelled(p.value), p.table, p.lines, [vv.spelled(x) for x in p.was], linked, [ordinals[n] for n in p.decisions if n in ordinals])
             return words.TITLE_LOST, [text], [Button("leave", words.BTN_LEAVE_LOST)], "", ""
         if isinstance(p, SimilarPair):
             a, b = p.first, p.second
@@ -987,7 +987,7 @@ class PrepareModel:
             for line in self._merge_rows(run, own, v):
                 if line not in details:
                     details.append(line)
-        asked = [(v, f, tuple(self._merge_rows(run, own, v))) for v, f, own in meets]
+        asked = [(v, own) for v, _f, own in meets]
         self._question = (Question(text, words.QUESTION_MAKE_ONE, words.QUESTION_GO_BACK, item_id, tuple(details)), hold, asked)
         self._back = (item_id, typed)
         raise NeedsConfirm(text)
@@ -1015,7 +1015,6 @@ class PrepareModel:
             gone = {e.number for e in run.active_decisions()}
             self._apply_fixes(run, hold[1]) if hold[0] == "fixes" else self._apply_undo_fix(run, hold[1])
             for number in gone - {e.number for e in run.active_decisions()}:
-                self._settled.pop(number, None)
                 self._merges.pop(number, None)
             return words.fixes_done(question.details)
         _kind, kind, scope, use = hold
@@ -1043,15 +1042,13 @@ class PrepareModel:
         return self._decide_item(run, item_id, key, typed, meets)
 
     # ---- what a decision settles besides its own items --------------------------------------------------------------------------
-    def _snapshot(self, run: Run) -> dict:
-        """{item id: (what the item asks, the item's payload)} of the open items, to find what a decision changes."""
-        return {i.id: (self._label(run, i), i.payload) for i in run.open_items()}
-
     def _label(self, run: Run, item) -> str:
         p = item.payload
         title = self._describe(run, item)[0]
         if isinstance(p, GroupItem):
             names = ", ".join(_quoted(vv.spelled(m.value)) for m in p.group.members)
+            if p.scope == "field":                               # two tables may ask the same of a column: the label says which
+                names += f" in column {_quoted(p.column)} of {p.table}"
         elif isinstance(p, SimilarPair):
             names = f"{_quoted(p.first.spelled)} and {_quoted(p.second.spelled)}"
         elif isinstance(p, SingleItem):
@@ -1077,21 +1074,30 @@ class PrepareModel:
                     return words.reason_in_every_file(member.spelled)
         return words.REASON_VALUES_CHANGED
 
-    def _record_settled(self, run: Run, before: dict, targets: set, number: int) -> Settled:
-        after = self._snapshot(run)
+    def _settled_now(self, run: Run) -> dict:
+        """{log number: Settled} for every decision in force: what it settled besides its own items and what it brought, AS THE FILES ARE NOW. It is made again from the
+        decisions in force each time (`Run.steps`), and only what still holds is said: an item a decision settled that is there again is not listed, one it brought that is
+        gone is not listed, and the reason is read from the ids of now."""
+        present = {i.id: i for i in run.items}
         ids_now = self._ids_now(run)
-        gone = tuple((before[k][0], self._why_gone(run, before[k][1], ids_now)) for k in before if k not in after and k not in targets)
-        new = tuple(after[k][0] for k in after if k not in before)
-        settled = Settled(gone, new)
-        self._settled[number] = settled
-        return settled
+        entries = {e.number: e for e in run.active_decisions()}
+        out = {}
+        for number, before, after in run.steps():
+            entry = entries[number]
+            targets = {b[0] for b in entry.bulk} if entry.action == "bulk" else {entry.item}
+            there = {i.id for i in after.items}
+            was_there = {i.id for i in before.items}
+            gone = tuple((self._label(run, i), self._why_gone(run, i.payload, ids_now)) for i in before.items
+                         if i.id in before.open and i.id not in targets and i.id not in there and i.id not in present)
+            new = tuple(self._label(run, present[i.id]) for i in after.items if i.id not in was_there and i.id in present)
+            out[number] = Settled(gone, new)
+        return out
 
     def _undone_by(self, run: Run, was: dict) -> str:
         """What the library undid on its own with the decision just made (the "leave it" of an id that is not left alone any more); "" when nothing. `was`: {log number: number read}."""
         now = {e.number for e in run.active_decisions()}
         gone = [n for n in was if n not in now]
         for n in gone:
-            self._settled.pop(n, None)
             self._merges.pop(n, None)
         return " " + self._said_undone([was[n] for n in gone]) if gone else ""
 
@@ -1099,12 +1105,11 @@ class PrepareModel:
     def _ordinals(run: Run) -> dict:
         return {e.number: n for n, e in enumerate(run.active_decisions(), 1)}
 
-    def _settled_tail(self, settled: Settled) -> str:
-        return " " + words.settled_summary(len(settled.gone), len(settled.new)) if (settled.gone or settled.new) else ""
+    def _settled_tail(self, settled: Optional[Settled]) -> str:
+        return " " + words.settled_summary(len(settled.gone), len(settled.new)) if settled and (settled.gone or settled.new) else ""
 
     def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list) -> str:
         p = run.item(item_id).payload
-        before = self._snapshot(run)
         was = self._ordinals(run)
         try:
             if isinstance(p, GroupItem):
@@ -1152,7 +1157,7 @@ class PrepareModel:
         if meets:
             self._merges[made.number] = tuple(meets)
         self._written = None
-        return words.DECIDED + self._settled_tail(self._record_settled(run, before, {item_id}, made.number)) + self._undone_by(run, was)
+        return words.DECIDED + self._settled_tail(self._settled_now(run).get(made.number)) + self._undone_by(run, was)
 
     def press_bulk(self, kind: str, scope: str, use: bool) -> str:
         """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised. When no item of the kind is open
@@ -1179,7 +1184,6 @@ class PrepareModel:
         return self._decide_bulk(run, kind, scope, use, meets)
 
     def _decide_bulk(self, run: Run, kind: str, scope: str, use: bool, meets: list) -> str:
-        before = self._snapshot(run)
         was = self._ordinals(run)
         try:
             entry = run.decide_kind(kind, scope, assistant.USE if use else assistant.KEEP)
@@ -1188,12 +1192,13 @@ class PrepareModel:
         if meets:
             self._merges[entry.number] = tuple(meets)
         self._written = None
-        return words.bulk_done(len(entry.bulk)) + self._settled_tail(self._record_settled(run, before, {b[0] for b in entry.bulk}, entry.number)) + self._undone_by(run, was)
+        return words.bulk_done(len(entry.bulk)) + self._settled_tail(self._settled_now(run).get(entry.number)) + self._undone_by(run, was)
 
     # ---- the decisions (the right panel) ---------------------------------------------------------------------------------------
     def decisions(self) -> tuple[DecisionView, ...]:
         """The decisions in force, each with its number (Undo takes the number)."""
         run = self._need_run()
+        settled = self._settled_now(run)
         out = []
         for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
@@ -1210,7 +1215,7 @@ class PrepareModel:
                     text = words.decision_typed_one(vv.spelled(e.value), shown)
                 else:
                     text = f"{_choice_words(e)} {shown}".strip()
-            out.append(DecisionView(e.number, text, ordinal, self._settled.get(e.number)))
+            out.append(DecisionView(e.number, text, ordinal, settled.get(e.number)))
         return tuple(out)
 
     def undo(self, number: int) -> str:
@@ -1220,7 +1225,7 @@ class PrepareModel:
         if number not in {e.number for e in run.active_decisions()}:
             self._drop_question()
             raise StaleItem(words.STALE)
-        ordinals = {d.number: d.ordinal for d in self.decisions()}
+        said = {d.number: d for d in self.decisions()}
         try:
             entries = run.undo(number)
         except AssistantError as error:
@@ -1228,12 +1233,13 @@ class PrepareModel:
         self._written = None
         self._current = ""
         self._drop_question()
+        open_now = {self._label(run, i) for i in run.open_items()}
         back = 0
         for e in entries:
-            settled = self._settled.pop(e.undoes, None) if e.undoes is not None else None
-            back += len(settled.gone) if settled else 0
+            was = said.get(e.undoes)
+            back += sum(1 for label, _why in was.settled.gone if label in open_now) if was and was.settled else 0
             self._merges.pop(e.undoes, None) if e.undoes is not None else None
-        return self._said_undone([ordinals.get(e.undoes, e.undoes) for e in entries[1:]]) + (" " + words.settled_back(back) if back else "")
+        return self._said_undone([said[e.undoes].ordinal if e.undoes in said else e.undoes for e in entries[1:]]) + (" " + words.settled_back(back) if back else "")
 
     @staticmethod
     def _said_undone(more: Sequence) -> str:
@@ -1270,13 +1276,24 @@ class PrepareModel:
         return words.write_line(len(run.sources), counted.changes, counted.id_changes)
 
     def _notes(self) -> tuple:
-        """What the screen knows and the library's record does not: a value that the user confirmed would join samples (only decisions still in force), and what a decision settled. Written as comment lines at the end of `decisions.yaml` (a comment is not read back) and as lines of `report.txt`."""
+        """What the screen knows and the library's record does not: a value that the user confirmed would join samples, and what a decision settled. Each is made from the
+        files and the decisions in force NOW, and names a decision with the number the screen shows. Written as comment lines at the end of `decisions.yaml` (a comment is
+        not read back) and as lines of `report.txt`."""
         run = self._need_run()
-        active = {e.number for e in run.active_decisions()}
-        lines = [words.merge_confirmed(n, vv.spelled(v), f, rows) for n, meets in sorted(self._merges.items()) if n in active for v, f, rows in meets]
-        for d in self.decisions():
+        decisions = self.decisions()
+        ordinals = {d.number: d.ordinal for d in decisions}
+        lines = []
+        for number, confirmed in sorted(self._merges.items()):
+            if number not in ordinals:
+                continue
+            before = run.before(number)                      # the files as that decision finds them now
+            ids = self._ids_now(before)
+            for value, own in confirmed:
+                for met, files in merge_check(ids, own, [value]):             # nothing when the value is no id any more before that decision
+                    lines.append(words.merge_confirmed(ordinals[number], number, vv.spelled(met), files, self._merge_rows(before, own, met)))
+        for d in decisions:
             if d.settled and (d.settled.gone or d.settled.new):
-                lines.append(words.record_settled(d.number, d.text, [f"{what} ({why})" for what, why in d.settled.gone], list(d.settled.new)))
+                lines.append(words.record_settled(d.ordinal, d.number, d.text, [f"{what} ({why})" for what, why in d.settled.gone], list(d.settled.new)))
         return tuple(lines)
 
     def _annotated_record(self) -> str:

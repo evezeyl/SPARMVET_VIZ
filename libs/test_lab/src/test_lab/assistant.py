@@ -63,7 +63,7 @@ import yaml
 
 from test_lab import affixes, cleaning, reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
-from test_lab.cleaning import ColumnItem, GroupItem, LostPartner, Repeat, SimilarPair, SingleItem
+from test_lab.cleaning import ColumnItem, GroupItem, Linked, LostPartner, Repeat, SimilarPair, SingleItem
 from test_lab.reading import Damage, HeaderItem, ShownStored, XlsWholeNumbers
 from utils import timestamps
 from utils.strict_yaml import load_no_shortcuts
@@ -120,6 +120,13 @@ class Source:
 
 
 @dataclass(frozen=True)
+class Glance:
+    """What there was after some of the decisions of a run: every item, and the ids of those not answered."""
+    items: tuple
+    open: frozenset
+
+
+@dataclass(frozen=True)
 class LogEntry:
     """One entry of the Undo log (design 5.3). `number` counts from 1; `time` comes from the run's clock. The other fields depend on `action`."""
     number: int
@@ -143,7 +150,6 @@ class LogEntry:
     reason: Optional[str] = None                  # undo: "by the user", or why it was reverted with another
     reused_from: Optional[int] = None
     effects: tuple = ()                           # decide, bulk: (item, _Effect) for each item: what the decision does, made when it was decided
-    links: tuple = ()                             # decide, bulk: the (value, value) pairs that were asked as look-alikes and that this decision changes (item 338; not in the record)
 
 
 @dataclass(frozen=True)
@@ -279,7 +285,7 @@ def _signature(payload) -> str:
     if isinstance(payload, SimilarPair):
         return _h("similar", payload.first.value, payload.second.value)
     if isinstance(payload, LostPartner):
-        return _h("lost", payload.table, payload.value, payload.was, payload.had_in, payload.partners, payload.kind)
+        return _h("lost", payload.table, payload.value, payload.was, tuple((x.table, x.was, x.now, x.same) for x in payload.linked))
     raise AssistantError(f"An item of an unknown kind: {type(payload).__name__}.")
 
 
@@ -476,96 +482,123 @@ def _tool_version() -> str:
         return "unknown"
 
 
-# ---- the ids that a decision leaves alone (item 338) -----------------------------------------------------------------------------------
+# ---- the ids that are left alone (item 338) ----------------------------------------------------------------------------------------------
+# THE RULE, which looks at the first check of the files and at the present state, never at the way from the one to the other (so no order of decisions and Undo can
+# leave an id alone silently). An id place is (table, original line). At the first check it is LINKED to the places of the other files that hold the same id, and to the
+# places it was asked together with (a look-alike or a similar spelling). A place that is in no other file now is an item of its own ("leave it" or undo), unless every
+# place it was linked to is answered: the user said "Keep separate" or "Not the same" about the two while the place was written as it is now, or (for a link that was
+# only a question, never for the same id) an open item is asking about their present ids.
 
-class _Partners:
-    """Who was the partner of which id row, followed through the decisions of the log. A row is (table, original line). A partner is recorded just before a decision changes one of
-    the two: the same id in another file ("exact"), or an id it was asked together with ("look-alike"). A look-alike counts only while its item is
-    OPEN, so what the user herself keeps separate or calls not the same is never a loss. After the last decision every row that no other file has the id of, and that lost a partner, is one item."""
-
-    def __init__(self, tabs: list[_Tab]):
-        self.tabs = [t for t in tabs if t.idcol >= 0]
-        self.value: dict = {}                     # row -> its id now
-        self.rows_of: dict = {}                   # id -> the rows that hold it now
-        for t in self.tabs:
+def _id_places(tabs: list) -> dict:
+    """{(table, line): id} of the rows that are in the copies now, for the tables with an id column."""
+    out = {}
+    for t in tabs:
+        if t.idcol >= 0:
             for ri, row in enumerate(t.rows):
                 if t.alive[ri] and t.idcol < len(row):
-                    self._put((t.label, t.lines[ri]), row[t.idcol])
-        self.broke: dict = {}                     # row -> [(partner row, kind, decision, id before, partner id before)]
+                    out[(t.label, t.lines[ri])] = row[t.idcol]
+    return out
 
-    def _put(self, row, value) -> None:
-        self.value[row] = value
-        self.rows_of.setdefault(value, set()).add(row)
 
-    def _drop(self, row) -> None:
-        old = self.value.pop(row, None)
-        if old is not None:
-            self.rows_of[old].discard(row)
+def _asks_ids(item) -> Optional[tuple]:
+    """The members of an item that asks whether ids are the same, each as (value, places); None for every other item."""
+    p = item.payload
+    if isinstance(p, GroupItem) and p.scope == "ids":
+        return tuple((m.value, m.places) for m in p.group.members)
+    if isinstance(p, SimilarPair):
+        return tuple((m.value, m.places) for m in (p.first, p.second))
+    return None
 
-    def before(self, e: LogEntry) -> None:
-        """The pairs of rows of the look-alikes, taken before the decision is applied (its values are still the old ones)."""
-        self._asked = []
-        for a, b in e.links:
-            for x in self.rows_of.get(a, ()):
-                for y in self.rows_of.get(b, ()):
-                    if x[0] != y[0]:
-                        self._asked.append((x, y))
 
-    def after(self, e: LogEntry, changes: Sequence[_Change]) -> None:
-        idcol = {t.label: t.idcol for t in self.tabs}
-        changed: dict = {}
-        removed = []
-        for ch in changes:
-            row = (ch.table, ch.line)
-            if ch.col is None:
-                removed.append(row)
-            elif ch.table in idcol and ch.col == idcol[ch.table]:
-                changed[row] = ch.after
-        links = []
-        for row in changed:
-            links += [(row, p, "exact") for p in self.rows_of.get(self.value.get(row), ()) if p[0] != row[0]]
-        links += [(x, y, "look-alike") for x, y in self._asked if x in changed or y in changed]
-        for x, y, kind in links:
-            for row, partner in ((x, y), (y, x)):
-                self.broke.setdefault(row, []).append((partner, kind, e.number, self.value.get(row), self.value.get(partner)))
-        for row in removed:
-            self._drop(row)
-        for row, value in changed.items():
-            self._drop(row)
-            self._put(row, value)
+@dataclass(frozen=True)
+class _First:
+    """The first check of the files (no decision; the fixes as the screen proposes them): the id of each place and what each place was linked to."""
+    ids: dict                                     # place -> id
+    links: dict                                   # place -> {place of another file: True when the same id, False when asked together}
 
-    def lost(self, items) -> tuple:
-        asked = []                                # the ids that are asked together now
-        for it in items:
-            p = it.payload
-            if isinstance(p, GroupItem) and p.scope == "ids":
-                asked.append({m.value for m in p.group.members})
-            elif isinstance(p, SimilarPair):
-                asked.append({p.first.value, p.second.value})
-        found: dict = {}
-        for row, links in self.broke.items():
-            now = self.value.get(row)
-            if now is None or any(other[0] != row[0] for other in self.rows_of.get(now, ())):
+    @classmethod
+    def of(cls, st: "_State") -> "_First":
+        ids = _id_places(st.tabs)
+        links: dict = {}
+
+        def link(a, b, same):
+            if a[0] == b[0] or a not in ids or b not in ids:
+                return
+            for x, y in ((a, b), (b, a)):
+                of_x = links.setdefault(x, {})
+                of_x[y] = same or of_x.get(y, False)
+
+        by_id: dict = {}
+        for place, value in ids.items():
+            if value:
+                by_id.setdefault(value, []).append(place)
+        for places in by_id.values():
+            for n, a in enumerate(places):
+                for b in places[n + 1:]:
+                    link(a, b, True)
+        for item in st.findings.items:
+            members = _asks_ids(item)
+            for n, (_value, places) in enumerate(members or ()):
+                for _other, others in members[n + 1:]:
+                    for a in places:
+                        for b in others:
+                            link(tuple(a), tuple(b), False)
+        return cls(ids, links)
+
+
+def _said_apart(entries: Iterable[LogEntry]) -> set:
+    """What the user answered with every "Keep separate" and "Not the same" of the decisions given, as (place, the id it had then, another place): that place, written so, is
+    not the same sample as the other one."""
+    out = set()
+    for e in entries:
+        for _item_id, eff in e.effects:
+            if eff.target != "ids" or eff.mapping or len(eff.names) < 2:
                 continue
-            kept = []
-            for partner, kind, number, was, partner_was in links:
-                if kind == "look-alike" and any(now in values and self.value.get(partner) in values for values in asked):
-                    continue                      # still asked, with the new spelling: not lost
-                kept.append((number, kind != "exact", partner_was, partner[0], was))
-            if not kept:
-                continue
-            kept.sort()
-            found.setdefault((row[0], now), []).append((row[1], kept))
-        out = []
-        for (label, now), rows in found.items():
-            number, guess, _pw, _pt, was = min(k[0] for _line, k in rows)
-            links = [link for _line, k in rows for link in k if link[0] == number and link[1] == guess]
-            kind = "look-alike" if guess else "exact"
-            partners = tuple(sorted({link[2] for link in links}))
-            had_in = tuple(sorted({link[3] for link in links}))
-            payload = LostPartner(_h("lost", label, now, was), label, now, was, tuple(sorted(line for line, _k in rows)), had_in, partners, kind, number)
-            out.append(cleaning.Item(payload.id, "lost_partner", label, payload))
-        return tuple(sorted(out, key=lambda i: (i.table, i.payload.value)))
+            places = {value: at for value, _spelled, at in e.names}
+            for n, one in enumerate(eff.names):
+                for m, other in enumerate(eff.names):
+                    if n != m:
+                        out |= {(tuple(a), one, tuple(b)) for a in places.get(one, ()) for b in places.get(other, ())}
+    return out
+
+
+def _lost_partners(first: _First, tabs: list, open_items: Sequence, apart: set, changes: Sequence, decisions: set) -> tuple:
+    """The items of the rule above, for the state `tabs`. `open_items`: the items the user has not answered; `decisions`: the log numbers of the decisions in force."""
+    now = _id_places(tabs)
+    holders: dict = {}
+    for place, value in now.items():
+        holders.setdefault(value, set()).add(place[0])
+    asked = []
+    for item in open_items:
+        members = _asks_ids(item)
+        if members:
+            asked.append({value for value, _places in members})
+    found: dict = {}
+    for place, partners in first.links.items():
+        value = now.get(place)
+        if not value or holders[value] - {place[0]}:
+            continue
+        unanswered = [q for q in partners if (place, value, q) not in apart]
+        # a link that was only a question (asked together) may still be asked, with the new spelling; a link that was the same id is always said on its own
+        if unanswered and not all(not partners[q] and q in now and any(value in values and now[q] in values for values in asked) for q in unanswered):
+            found.setdefault((place[0], value), []).append((place, unanswered))
+    changed: dict = {}                            # place -> the decisions that changed its id
+    idcol = {t.label: t.idcol for t in tabs}
+    for c in changes:
+        if c.col is not None and c.col == idcol[c.table]:
+            changed.setdefault((c.table, c.line), set()).update(n for n in decisions if str(n) == c.decision)
+    out = []
+    for (label, value), rows in found.items():
+        linked = tuple(sorted({(q[0], first.ids[q], now.get(q, ""), first.links[place][q]) for place, partners in rows for q in partners}))
+        numbers = set()
+        for place, partners in rows:
+            for x in (place, *partners):
+                numbers |= changed.get(x, set())
+        was = tuple(sorted({first.ids[place] for place, _p in rows}))
+        lines = tuple(sorted(place[1] for place, _p in rows))
+        payload = LostPartner(_h("lost", label, value), label, value, was, lines, tuple(Linked(*x) for x in linked), tuple(sorted(numbers)))
+        out.append(cleaning.Item(payload.id, "lost_partner", label, payload))
+    return tuple(sorted(out, key=lambda i: (i.table, i.payload.value)))
 
 
 # ---- the run ------------------------------------------------------------------------------------------------------------------------------
@@ -590,6 +623,8 @@ class Run:
         self._panel = base.inside_values
         self._sha: dict[str, str] = {}
         self._cache: Optional[tuple[int, _State]] = None
+        self._first: Optional[_First] = None     # made at the first use
+        self._seen: dict = {}                    # (the fixes, the decisions) -> what there was after them (`steps`); shared with the forks
 
     # -- forks (the reuse plan works on a copy) --
     def _fork(self) -> "Run":
@@ -597,7 +632,39 @@ class Run:
         other.__dict__.update(self.__dict__)
         other._log = list(self._log)
         other._cache = self._cache
+        other._seen = {}                       # a fork numbers its own entries: what it sees is its own
         return other
+
+    def _first_check(self) -> _First:
+        if self._first is None:
+            other = self._fork()
+            other._log, other._cache = [], None
+            self._first = _First.of(other._state())
+        return self._first
+
+    # -- the run after some of its decisions --
+    def before(self, number: int) -> "Run":
+        """A copy of the run as it would be with the same choices about the characters and only the decisions in force that came before decision `number`."""
+        other = self._fork()
+        keep = {e.number for e in self.active_decisions() if e.number < number}
+        other._log = [e for e in self._log if e.action in ("fixes", "undo_fix") or e.number in keep]
+        other._cache = None
+        return other
+
+    def steps(self) -> tuple:
+        """For each decision in force, in order: (its log number, what there was before it, what there was after it), each a `Glance`. It is made from the decisions in force
+        and the fixes as they are NOW, so that nothing it says comes from a state that an Undo has taken away."""
+        numbers = [e.number for e in self.active_decisions()]
+        fixes = tuple(sorted(self.kind_states().items()))
+        glances = []
+        for count in range(len(numbers) + 1):
+            key = (fixes, tuple(numbers[:count]))
+            if key not in self._seen:
+                run = self if count == len(numbers) else self.before(numbers[count])
+                items = run.items
+                self._seen[key] = Glance(items, frozenset(i.id for i in run.open_items()))
+            glances.append(self._seen[key])
+        return tuple((n, glances[k], glances[k + 1]) for k, n in enumerate(numbers))
 
     # -- views --
     @property
@@ -752,34 +819,9 @@ class Run:
         typed = tuple(sorted((values or {}).items())) if choice == TYPE and isinstance(payload, GroupItem) else ()
         entry = self._append(action="decide", item=item_id, category=item.category, kind=type(payload).__name__, choice=choice,
                              value=value if choice in (USE, TYPE, RENAME) and not typed else None, typed=typed, line=line if choice == KEEP_LINE else None,
-                             signature=_signature(payload), names=self._names(payload), reused_from=reused_from, effects=((item_id, effect),),
-                             links=self._links(st, (effect,)))
+                             signature=_signature(payload), names=self._names(payload), reused_from=reused_from, effects=((item_id, effect),))
         self._settle()
         return entry
-
-    @staticmethod
-    def _links(st: _State, effects) -> tuple:
-        """The pairs of ids that are asked together now (open look-alikes of the ids, open similar spellings) and whose values these effects change: what an id had as a possible
-        partner before the decision (item 338)."""
-        changed = {before for eff in effects if eff.target == "ids" for before, after in eff.mapping if before != after}
-        if not changed:
-            return ()
-        out: dict = {}
-        for it in st.findings.items:
-            p = it.payload
-            if it.id in st.decided:
-                continue
-            if isinstance(p, GroupItem) and p.scope == "ids":
-                values = [m.value for m in p.group.members]
-            elif isinstance(p, SimilarPair):
-                values = [p.first.value, p.second.value]
-            else:
-                continue
-            for n, a in enumerate(values):
-                for b in values[n + 1:]:
-                    if a in changed or b in changed:
-                        out[(a, b)] = None
-        return tuple(out)
 
     def _bulk_effects(self, st: _State, kind: str, scope: str, choice: str) -> tuple[list, list, list]:
         if choice not in (USE, KEEP):
@@ -836,8 +878,7 @@ class Run:
         st = self._state()
         bulk, effects, groups = self._bulk_effects(st, kind, scope, choice)
         names = tuple(n for g in groups for n in self._names(g))
-        entry = self._append(action="bulk", kind=kind, scope=scope, choice=choice, bulk=tuple(bulk), names=names, effects=tuple(effects),
-                             links=self._links(st, [e for _i, e in effects]))
+        entry = self._append(action="bulk", kind=kind, scope=scope, choice=choice, bulk=tuple(bulk), names=names, effects=tuple(effects))
         self._settle()
         return entry
 
@@ -1080,7 +1121,6 @@ class Run:
                             row[c] = new
                             number = ",".join(str(n) for n in sorted({set_by[k] for k in keys if k in set_by}))
                             record(tab, tab.lines[ri], c, v, new, _fix_rule(keys), "user", number)
-        partners = _Partners(tabs)
         # the decisions, in the order of the log
         failed: list = []
         undone = {e.undoes for e in self._log if e.action == "undo"}
@@ -1093,23 +1133,31 @@ class Run:
                     failed.append((e.number, f"its values are no longer there after an earlier undo or a change of the fixes ({why})"))
                     break
             else:
-                made = len(changes)
-                partners.before(e)
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
-                partners.after(e, changes[made:])
         findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap)
-        findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items) + partners.lost(findings.items))
-        decided: dict = {}
-        sig_of = {it.id: _signature(it.payload) for it in findings.items}
+        findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items))
         failed_numbers = {n for n, _ in failed}
-        for e in self._log:
-            if e.action not in ("decide", "bulk") or e.number in undone or e.number in failed_numbers:
-                continue
-            pairs = [(e.item, e.signature)] if e.action == "decide" else [(i, s) for i, s, _v in e.bulk]
-            for item_id, sig in pairs:
-                if sig_of.get(item_id) == sig:
-                    decided[item_id] = e.number
+        in_force = [e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone and e.number not in failed_numbers]
+
+        def answered(items) -> dict:
+            sig_of_item = {it.id: _signature(it.payload) for it in items}
+            out: dict = {}
+            for e in in_force:
+                if e.action == "affix":
+                    continue
+                pairs = [(e.item, e.signature)] if e.action == "decide" else [(i, s) for i, s, _v in e.bulk]
+                for item_id, sig in pairs:
+                    if sig_of_item.get(item_id) == sig:
+                        out[item_id] = e.number
+            return out
+
+        if self._log:                      # with no entry this IS the first check: nothing can be left alone
+            open_now = [it for it in findings.items if it.id not in answered(findings.items)]
+            lost = _lost_partners(self._first_check(), tabs, open_now, _said_apart(in_force), changes, {e.number for e in in_force})
+            findings = replace(findings, items=findings.items + lost)
+        decided = answered(findings.items)
+        sig_of = {it.id: _signature(it.payload) for it in findings.items}
         numbers = {it.id: n for n, it in enumerate(findings.items, 1)}
         for e in self._log:                # "Leave it" on an id that was left alone has no meaning once that item is gone or asks something else: it is reverted, with its entry
             if e.action == "decide" and e.kind == "LostPartner" and e.number not in undone and e.number not in failed_numbers and sig_of.get(e.item) != e.signature:
@@ -1374,18 +1422,19 @@ class Run:
                 lines.append(f"  {iv.name}: {_n(iv.cell_count, 'cell')}, {what}")
         active = self.active_decisions()
         lines += ["", f"Your decisions: {len(active)}"]
-        for e in active:
+        for position, e in enumerate(active, 1):                 # the number the screen shows; the log number is added when it differs
             lines.append("")
+            head = f"  Decision {position}" + ("" if position == e.number else f" (number {e.number} in changes.tsv and decisions.yaml)")
             if e.action == "bulk":
-                lines.append(f"  Decision {e.number}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
+                lines.append(f"{head}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
             elif e.action == "affix":
-                lines.append(f"  Decision {e.number}: {e.category}: removed `{vv.spelled(e.value)}` from the {'end' if e.scope == 'suffix' else 'start'} of {_n(len(set(self.reached(e.number).values())), 'id')} of {e.item}")
+                lines.append(f"{head}: {e.category}: removed `{vv.spelled(e.value)}` from the {'end' if e.scope == 'suffix' else 'start'} of {_n(len(set(self.reached(e.number).values())), 'id')} of {e.item}")
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:6]) + (", ..." if len(e.names) > 6 else "")
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                lines.append(f"  Decision {e.number}: {e.category}: {e.choice}{extra} ({shown})")
+                lines.append(f"{head}: {e.category}: {e.choice}{extra} ({shown})")
         user = sum(1 for r in change_rows if r[10] == "user")
         lines += ["", f"Written: {', '.join(tab.read.name + '.tsv' for tab in st.tabs)}, changes.tsv ({_n(len(change_rows), 'change')}, {user} from your decisions), "
                       f"id_changes.tsv ({_n(len(id_rows), 'id')}), decisions.yaml.", "Your original files are not changed."]
