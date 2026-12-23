@@ -155,20 +155,16 @@ def test_save_with_nothing_touched_writes_nothing(page_: Page, draft: Draft, key
     assert draft.texts() == texts
 
 
-@pytest.mark.xfail(strict=True, reason="FAULT (item 402, 2026-12-23): the box of null_values is a comma list; the empty text in it is lost, so Save changes the recipe although nothing was touched")
-def test_save_of_a_table_with_nothing_touched_keeps_its_null_values(page_: Page, draft: Draft):
-    """The table T of the recipe has `null_values: ["NA", ""]`."""
+def test_save_of_a_table_keeps_the_empty_cell_of_its_null_values(page_: Page, draft: Draft):
+    """The table T of the recipe has `null_values: ["NA", ""]`: the box names the empty cell, and Save writes nothing."""
     texts = draft.texts()
     assert draft.raw()["data_schemas"]["T"]["null_values"] == ["NA", ""]
     _pick(page_, "table:T", "T")
+    expect(page_.locator("#bp-ef_null_values")).to_have_value("NA, (empty cell)", timeout=TIMEOUT)
     page_.click("#bp-elem_save")
-    expect(page_.locator("#bp-message_text")).to_contain_text("change", timeout=60_000)      # "Nothing changed." or "Saved 1 change."
+    expect(page_.locator("#bp-message_text")).to_contain_text("Nothing changed", timeout=60_000)
     _wait(page_)
-    try:
-        assert draft.texts() == texts
-    finally:
-        if draft.texts() != texts:
-            _undo(page_, draft, texts)
+    assert draft.texts() == texts
 
 
 # --------------------------------------------------------------------------- the steps of a place
