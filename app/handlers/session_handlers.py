@@ -881,7 +881,8 @@ def define_session_server(input, output, session, *,
     def _handle_delete_all_confirmed():
         if session_manager is None:
             return
-        _all_ids = [x["session_id"] for x in session_manager.list_all_sessions()]
+        _listed_before = session_manager.list_all_sessions()
+        _all_ids = [x["session_id"] for x in _listed_before]
         try:
             n = session_manager.delete_all_sessions()
         except Exception as exc:
@@ -892,9 +893,10 @@ def define_session_server(input, output, session, *,
             _clear_view_of(getattr(exc, "deleted", None) or [])
             _forget_deleted_copies(getattr(exc, "deleted", None) or [])
             if isinstance(exc, SessionDeleteError):
-                what = (f"{len(exc.deleted)} session(s) were deleted; the session {exc.failed_key[:24]} could not be deleted and "
-                        f"{len(exc.not_attempted)} more were not tried, so {1 + len(exc.not_attempted)} session(s) are still there")
-                cause = exc.cause
+                labels = {x["session_id"]: x.get("label") for x in _listed_before}
+                stayed = "; ".join(f"{labels.get(key) or key[:24]} ({error})" for key, error in exc.failed)
+                what = f"{len(exc.deleted)} session(s) were deleted; {len(exc.failed)} could not be deleted and are still listed: {stayed}"
+                cause = None
             else:
                 what = "The sessions could not be deleted; it is not known how many are still there"
                 cause = exc

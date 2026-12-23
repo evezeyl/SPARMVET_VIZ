@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -250,15 +251,42 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
 # ---------------------------------------------------------------------------
 
 class SessionDeleteError(Exception):
-    """`delete_all_sessions` stopped at a session it could not delete: what was done and what was not (D-0050).
+    """`delete_all_sessions` could not delete every session: what was done and what was not (D-0050).
 
-    `deleted`: keys removed before the failure; `failed_key`: the one that could not be removed; `not_attempted`: the keys
-    after it, still there; `cause`: the error of the operating system."""
+    `deleted`: the keys removed; `failed`: `(key, the error)` of each session that could not be removed and is still listed."""
 
-    def __init__(self, deleted: list[str], failed_key: str, not_attempted: list[str], cause: BaseException):
-        self.deleted, self.failed_key, self.not_attempted, self.cause = deleted, failed_key, not_attempted, cause
-        super().__init__(f"{len(deleted)} session(s) deleted; {failed_key} could not be deleted ({type(cause).__name__}: {cause})")
+    def __init__(self, deleted: list[str], failed: list[tuple[str, BaseException]]):
+        self.deleted, self.failed = deleted, failed
+        why = "; ".join(f"{key} ({type(cause).__name__}: {cause})" for key, cause in failed)
+        super().__init__(f"{len(deleted)} session(s) deleted; {len(failed)} could not be deleted: {why}")
 
+
+_SESSION_RECORDS = (sr.REGISTER_FILE, "assembly.json")      # the files that make a folder a listed session: removed last
+
+
+def _cannot_be_removed(folder: Path, logs: list[Path]) -> Path | None:
+    """The first folder that would stop the removal of the session folder `folder` or of its log files, else None. Looked for BEFORE anything is removed. It reads the
+    rights of the folders (on Windows also the read-only mark of the files); a file that another program holds open cannot be seen here."""
+    change = os.R_OK | os.W_OK | os.X_OK
+    for log in logs:
+        if log.exists() and not os.access(log.parent, os.W_OK | os.X_OK):
+            return log.parent
+    if not folder.exists() or folder.is_symlink():      # a link is refused by `shutil.rmtree` itself, before anything is removed
+        return None
+    if not os.access(folder.parent, os.W_OK | os.X_OK):
+        return folder.parent
+    todo = [folder]
+    while todo:
+        current = todo.pop()
+        if not os.access(current, change):
+            return current
+        with os.scandir(current) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False):
+                    todo.append(Path(entry.path))
+                elif os.name == "nt" and not os.access(entry.path, os.W_OK):
+                    return current
+    return None
 
 
 def session_data_refusal(register: dict, current_files: dict | None) -> str | None:
@@ -1031,17 +1059,32 @@ class SessionManager:
 
     def delete_session(self, session_id: str) -> DeletedSession | None:
         """Remove the session's folder (its register, its saves, its copy of its template and its data files: D-1034, nothing outside it is shared) and its audit log (D-0683). Returns what
-        the folder held. The user's own files are never touched."""
+        the folder held. The user's own files are never touched.
+
+        All or nothing as far as it can be known: a folder that cannot be changed refuses the deletion before anything is removed (PermissionError, naming it). The register
+        is removed last, so that a removal that fails midway leaves a session that is still listed and can be deleted again."""
         if not self.writable:
             return None
         d = self._folder_to_delete(session_id)
         contents = self.session_contents([session_id])
-        if d.exists():
-            shutil.rmtree(d)
-        from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
-        delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
+        from app.modules.audit_log import delete_for_session, log_path      # D-0683: the audit log goes with its session
+        audit_logs = app_folder(self.location_4, "audit_logs")
         idl = id_log_path(app_folder(self.location_4, "id_logs"), session_id)      # D-0982: the id log goes with its session; exports made before keep their copy
+        blocked = _cannot_be_removed(d, [log_path(audit_logs, session_id), idl])
+        if blocked is not None:
+            raise PermissionError(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.")
+        if d.exists() and not d.is_symlink():
+            for child in d.iterdir():
+                if child.name in _SESSION_RECORDS:
+                    continue
+                if child.is_dir() and not child.is_symlink():
+                    shutil.rmtree(child)
+                else:
+                    child.unlink()
+        delete_for_session(audit_logs, session_id)
         idl.unlink(missing_ok=True)
+        if d.exists():
+            shutil.rmtree(d)      # only the register is left
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:
@@ -1081,18 +1124,23 @@ class SessionManager:
         """Delete every session — HOM-54 (Eve, 2026-11-08): faster test cleanup than
         deleting one by one. Reuses delete_session() per key rather than rmtree-ing the
         root directly, so a legacy/malformed session entry can't abort the whole sweep.
+        A session that cannot be deleted does not stop the others; then `SessionDeleteError` names those that stayed.
         Returns the number of sessions deleted."""
         if not self.writable:
             return 0
         keys = [s["session_id"] for s in self.list_all_sessions()]
         deleted: list[str] = []
-        for i, sk in enumerate(keys):
+        failed: list[tuple[str, BaseException]] = []
+        for sk in keys:
             try:
                 self.delete_session(sk)      # W4a: each deletion removes the session's folder with its copies (D-1034)
             except Exception as exc:
-                raise SessionDeleteError(deleted, sk, keys[i + 1:], exc) from exc
+                failed.append((sk, exc))
+                continue
             deleted.append(sk)
-        return len(keys)
+        if failed:
+            raise SessionDeleteError(deleted, failed)
+        return len(deleted)
 
     # ------------------------------------------------------------------
     # Utilities
