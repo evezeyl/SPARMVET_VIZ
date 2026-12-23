@@ -1121,6 +1121,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **398 (Design pages) Where shared pages go:** Her answer (Eve, 2026-12-23): option A, pages that belong to several user spaces go to `.claude/design/spaces/shared/`, one page per topic. HOME has `home_exploration.md`, `home_audit.md` and `HOME.md` for the rest.
 
+**399 (Exploration and Audit page, B1; hygiene of the repository) The line and its urgency:** Her answer (Eve, 2026-12-23): yes to the CLAUDE.md line: "The design pages are in `.claude/design/spaces/`, one page per topic. For Exploration and Audit read `home_exploration.md` and `home_audit.md` first. If another page or the code says otherwise, stop and report it." (added with the move). And: the final design is to be clean, with no contradictions; agents are sent to find out what is what; this hygiene task of the repository is to be done as soon as possible.
+
 
 
 
