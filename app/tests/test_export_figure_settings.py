@@ -36,8 +36,8 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def _export(tmp_path, monkeypatch, *, rendered=(), **values):
-    """(zip, [the formats asked of Quarto]); `rendered`: the report formats that the stubbed Quarto "writes" (a small file of that name)."""
+def _export(tmp_path, monkeypatch, *, rendered=(), on_render=None, **values):
+    """(zip, [the formats asked of Quarto]); `rendered`: the report formats that the stubbed Quarto "writes" (a small file of that name); `on_render`: called with the folder Quarto is run in."""
     world = World(tmp_path)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     function = _download_function(world, view, [], monkeypatch, extra_values={**BASE, **values})
@@ -46,6 +46,8 @@ def _export(tmp_path, monkeypatch, *, rendered=(), **values):
     def quarto(args, *a, cwd=None, **k):
         to = args[list(args).index("--to") + 1]
         asked.append(to)
+        if on_render:
+            on_render(__import__("pathlib").Path(cwd))
         if to in rendered:
             (__import__("pathlib").Path(cwd) / f"report.{to}").write_bytes(f"rendered {to}".encode())
         return subprocess.CompletedProcess(args, 0, "", "")
@@ -116,6 +118,21 @@ def test_the_report_format_is_asked_of_quarto_and_put_in_the_bundle(tmp_path, mo
     reports = {n.rsplit("/", 1)[1] for n in z.namelist() if re.search(r"/report\.(html|pdf|docx)$", n)}
     assert reports == {f"report.{fmt}"}
     assert z.read(next(n for n in z.namelist() if n.endswith(f"/report.{fmt}"))) == f"rendered {fmt}".encode()
+
+
+@pytest.mark.parametrize("plot_fmt,report_fmt", [("svg", "pdf"), ("pdf", "html")], ids=["SVG plots, PDF report", "PDF plots, HTML report"])
+@pytest.mark.parametrize("preset,width,height", [("web", 8, 5), ("publication", 8, 5), ("web", 6, 5), ("web", 8, 7)])
+def test_the_png_made_for_the_report_has_the_size_and_quality_of_the_panel(tmp_path, monkeypatch, plot_fmt, report_fmt, preset, width, height):
+    """The report cannot show the chosen format, so a PNG of its own is made for it (it is not in the zip: it is read from the folder Quarto renders in)."""
+    which = __import__("shutil").which
+    monkeypatch.setattr("shutil.which", lambda name, *a, **k: None if name == "rsvg-convert" else which(name, *a, **k))     # with it a PDF report takes SVG
+    for_report: list[bytes] = []
+    _export(tmp_path, monkeypatch, export_plot_format=plot_fmt, export_report_format=report_fmt, export_preset=preset,
+            export_plot_width=width, export_plot_height=height, on_render=lambda folder: for_report.extend(f.read_bytes() for f in folder.rglob("p.png")))
+    dpi = 300 if preset == "web" else 600
+    assert len(for_report) == 1
+    picture = Image.open(io.BytesIO(for_report[0]))
+    assert picture.size == (width * dpi, height * dpi) and tuple(round(v) for v in picture.info["dpi"]) == (dpi, dpi)
 
 
 @pytest.mark.parametrize("label,expected", [("Ola Test", "Ola_Test"), ("second", "second"), ("", "user")])
