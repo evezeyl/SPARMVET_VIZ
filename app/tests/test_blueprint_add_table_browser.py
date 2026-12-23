@@ -81,7 +81,7 @@ def test_a_file_that_does_not_read_is_refused_in_one_line_and_the_tree_is_unchan
     before = page.locator(".spv-bp-tree").inner_text()
     page.click("#bp-add_table_open")
     page.set_input_files("#bp-add_table_file", str(bad))
-    expect(page.locator(".spv-bp-addtable .spv-bp-bad")).to_contain_text("Nothing was written", timeout=30000)
+    expect(page.locator("#bp-message_text")).to_contain_text("UTF-8", timeout=30000)      # refused when it is given, in HOME's words; the file is not kept
     expect(page.locator("#bp-add_table_do")).to_have_count(0)
     page.click("#bp-add_table_close")
     _wait(page)

@@ -743,7 +743,7 @@ class ScreenModel:
         name = Path(file_name).name
         if not name or name.startswith("."):
             return Refused("The file has no usable name.")
-        wrong_name = name_refusal(name)        # the rule of HOME, by the name (only `.tsv`); a refused file is not copied and the list does not change
+        wrong_name = name_refusal(name, test_lab_offered=self.settings.test_lab_offered)        # the rule of HOME, by the name (only `.tsv`); a refused file is not copied and the list does not change
         if wrong_name:
             return Refused(wrong_name)
         target, _ = self._copy_data_file(name, data)

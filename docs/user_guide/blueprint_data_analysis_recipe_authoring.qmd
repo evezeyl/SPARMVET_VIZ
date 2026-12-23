@@ -34,7 +34,7 @@ Step 3: analysis_groups  →  define plots; each plot says in `from:` which tabl
 
 BLUEPRINT is the user space where you write and check a recipe. It writes the text of the recipe files and nothing else. HOME runs the recipe. Your work lives in BLUEPRINT's own sessions, so nothing in HOME changes until you move a recipe there yourself.
 
-To open it, click **Blueprint Architect** in the top navigation. The start page offers **New recipe from data files** (you choose your data files, the id of each table and how they join), **Import a recipe file** (the original is not changed; the import makes a new session) and the list of your sessions.
+To open it, click **Blueprint Architect** in the top navigation. The start page offers **New recipe from data files** (you choose your data files, then for each table its id, the column that holds the id of each row and the kind of table: data, metadata or look-up; **Preview the data** shows the first rows and the proposed type of each column; you add the joins afterwards with **New join**), **Import a recipe file** (the original is not changed; the import makes a new session) and the list of your sessions.
 
 ### The screen
 

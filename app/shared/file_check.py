@@ -19,7 +19,7 @@ Consumed by: `app/modules/data_import_check.py` (HOME's Data Import: `_check_one
 If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
-# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
+# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
 # consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py, app/blueprint/screen_model.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
@@ -49,6 +49,9 @@ TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy.
 # PROVISIONAL wording (Eve, 2026-12-13, D-1297): the way out of a file that is not UTF-8 points to the user guide, as the name messages do (app/modules/name_budget.py).
 UTF8_GUIDE_POINTER = (" The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" "
                       "(online: https://evezeyl.github.io/SPARMVET_VIZ/).")
+
+# PROVISIONAL wording (Eve, 2026-12-23, item 348): where TEST_LAB is offered, a screen that refuses a file by its name (BLUEPRINT) says which Test Lab tool converts it. One sentence, shared.
+TEST_LAB_CONVERT_POINTER = (" Test Lab, \"Prepare and check files\", converts a file to a UTF-8 tab-separated copy: use it, then upload the copy.")
 
 _COMMA = {".csv": "a comma-separated file"}
 _EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
@@ -89,10 +92,12 @@ def _format_refusal(name: str, kind: str) -> Optional[str]:
                "Upload a tab-separated file (.tsv).")
 
 
-def name_refusal(name: str, kind: str = "tsv") -> Optional[str]:
+def name_refusal(name: str, kind: str = "tsv", test_lab_offered: bool = False) -> Optional[str]:
     """The one rule of the file NAME, public for the screens that take a data file without a table schema (BLUEPRINT, D-1000): None when `name` has the format `kind`
-    ("tsv" by default), else the refusal of `check_file`, word for word. The content is never looked at."""
-    return _format_refusal(name, kind)
+    ("tsv" by default), else the refusal of `check_file`, word for word. The content is never looked at. `test_lab_offered` adds the one sentence that says where Test Lab converts the file
+    (`TEST_LAB_CONVERT_POINTER`); without it the words are the ones HOME shows."""
+    refusal = _format_refusal(name, kind)
+    return refusal + TEST_LAB_CONVERT_POINTER if refusal and test_lab_offered else refusal
 
 
 def reason(exc: BaseException, test_lab_offered: bool = False) -> str:

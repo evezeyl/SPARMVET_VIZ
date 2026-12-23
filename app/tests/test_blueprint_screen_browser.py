@@ -54,7 +54,7 @@ def test_start_from_a_data_file_and_see_the_fields(bp_page: Page):
     page.select_option("#bp-idcol_isolates_tsv", "isolate")
     page.click("#bp-create_session")
     _wait(page)
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine
     page.click("button:has-text('Fields')")
     _wait(page)
     expect(page.locator("#bp-fields_table")).to_contain_text("weight")

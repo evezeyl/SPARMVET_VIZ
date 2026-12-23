@@ -156,7 +156,7 @@ def _model_of(tmp_path, recipe):
     up = UploadedFiles()
     up.add("isolates.tsv", ("isolate\tweight\n" + "".join(f"{i:03d}\t{i}\n" for i in range(1, 6))).encode())
     try:
-        created = create_session(DraftStore(tmp_path / "bp"), "iso", "Isolates", [TableChoice(up.folder / "isolates.tsv", "isolate")], [])
+        created = create_session(DraftStore(tmp_path / "bp"), "iso", "Isolates", [TableChoice(up.folder / "isolates.tsv", "isolate")])
     finally:
         up.close()
     return ScreenModel(created.session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))

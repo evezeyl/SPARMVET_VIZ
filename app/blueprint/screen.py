@@ -14,8 +14,8 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# consumed_by: app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
 """
@@ -31,8 +31,8 @@ import polars as pl
 from shiny import module, reactive, render, ui
 
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
-from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
-from app.blueprint.scaffold import JoinChoice, KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, often_an_id
+from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session, preview_of
+from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, often_an_id
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
 from app.blueprint import words
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
@@ -230,11 +230,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         rev.get()
         m = model.get()
         if m is None or stage.get() == "start":
-            return ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
-                          ui.span("Make a recipe: start from your data files, or import a recipe file.", class_="spv-bp-sub"), class_="spv-bp-bar")
+            return ui.div(ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
+                                 ui.span("Make a recipe: start from your data files, or import a recipe file.", class_="spv-bp-sub"), class_="spv-bp-titles"), class_="spv-bp-bar")
         return ui.div(
-            ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
-                   ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"),
+            ui.div(ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
+                          ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"), class_="spv-bp-titles"),
                    ui.input_action_button("undo", "Undo", class_="spv-bp-btn", disabled=None if m.can_undo() else True),
                    ui.input_action_button("redo", "Redo", class_="spv-bp-btn", disabled=None if m.can_redo() else True),
                    ui.input_action_button("add_table_open", "Add a table from a data file", class_="spv-bp-btn"),
@@ -449,7 +449,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         up = uploads.get()
         if up is not None:
             up.close()
-        uploads.set(UploadedFiles())
+        uploads.set(UploadedFiles(test_lab_offered=settings.test_lab_offered))
         upload_rev.set(upload_rev.get() + 1)
         ui.update_text("new_id", value="")
         ui.update_text("new_label", value="")
@@ -511,26 +511,46 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if infos and isinstance(infos[0], str):
             parts.append(ui.div(f"A file could not be read: {infos[0]}", class_="spv-bp-note spv-bp-bad"))
             infos = []
+        if infos:
+            parts.append(ui.div(words.NEW_RECIPE_ASKS, class_="spv-bp-note"))
         for info in infos:
             k = _key(info.file.name)
-            cols = [ui.tags.tr(ui.tags.td(c.header), ui.tags.td(ui.input_select(f"type_{k}_{_key(c.header)}", None, choices=list(_types()), selected=c.type, width="150px")),
-                               ui.tags.td(" ".join(x for x in (c.reason, "every row has its own value" if c.all_different else "",
-                                                                "the name often holds an id" if c.often_an_id else "",
-                                                                f"{c.missing} missing" if c.missing else "") if x)))
-                    for c in info.columns]
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
                 ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
                                 width="320px"),
-                ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Column"), ui.tags.th("Type"), ui.tags.th("Note"))), ui.tags.tbody(*cols), class_="spv-bp-table"),
+                ui.input_select(f"kind_{k}", "What kind of table is it?", choices=words.KIND_CHOICES, selected=KIND_DATA, width="320px"),
+                ui.input_action_button(f"preview_{k}", words.PREVIEW_BUTTON, class_="spv-bp-btn"),
                 class_="spv-bp-filecard"))
-        if len(infos) > 1:
-            parts.append(ui.output_ui("join_choices"))
-            parts.append(ui.input_select("meta_table", "Which table is the metadata (one row per sample)?", choices={"": "None"} | {i.table_id: i.table_id for i in infos}, width="320px"))
         if infos:
+            parts.append(ui.div(words.NO_JOIN_YET, class_="spv-bp-note"))
             parts.append(ui.input_action_button("create_session", "Create the recipe", class_="spv-bp-btn spv-bp-primary"))
         return ui.div(*parts)
+
+    previews_seen: Dict[str, int] = {}
+
+    @reactive.effect
+    def _preview_popup():
+        """A click on "Preview" of a file opens the popup of that file: the first rows as read and the proposed type of each column (nothing is changed by it)."""
+        for info in [i for i in read_infos() if not isinstance(i, str)]:
+            k = _key(info.file.name)
+            clicks = val(f"preview_{k}", 0) or 0
+            if not clicks:
+                previews_seen.pop(k, None)      # the button was drawn again (the files changed): its count starts from 0, so the next click is a new one
+            elif clicks != previews_seen.get(k):
+                previews_seen[k] = clicks
+                ui.modal_show(_preview_modal(preview_of(info)))
+
+    def _preview_modal(pv):
+        head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(h, ui.tags.br(), ui.tags.span(t, class_="spv-bp-note")) for h, t in zip(pv.headers, pv.types)]))
+        body = ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(v) for v in row]) for row in pv.first_rows])
+        notes = [f"{h}: {n}" for h, n in zip(pv.headers, pv.notes) if n]
+        return ui.modal(ui.div(ui.div(words.preview_line(len(pv.first_rows), pv.rows), class_="spv-bp-note"),
+                               ui.div(ui.tags.table(head, body, class_="spv-bp-table"), class_="spv-bp-tablewrap"),
+                               *([ui.div(ui.strong("Notes on the proposed types"), ui.tags.ul(*[ui.tags.li(n) for n in notes]), class_="spv-bp-note")] if notes else []),
+                               id="new_recipe_preview"),
+                        title=words.preview_title(pv.table_id), easy_close=True, size="xl", footer=ui.modal_button("Close"))
 
     def _types():
         m = current()
@@ -538,23 +558,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return m.type_names()
         from utils.polars_types import text_dtype_names
         return tuple(text_dtype_names())
-
-    @render.ui
-    def join_choices():
-        infos = [i for i in read_infos() if not isinstance(i, str)]
-        ids = [table_id_of(i) for i in infos]
-        rows = []
-        for n, info in enumerate(infos[1:], start=1):
-            k = _key(info.file.name)
-            earlier = infos[:n]
-            rows.append(ui.div(
-                ui.div(f"How {ids[n]} is joined onto the tables before it", class_="spv-bp-h"),
-                ui.input_select(f"jwith_{k}", "Joined with", choices={i: i for i in ids[:n]}, width="200px"),
-                ui.input_select(f"jleft_{k}", "Column in that table", choices={c.header: c.header for e in earlier for c in e.columns}, width="220px"),
-                ui.input_select(f"jright_{k}", f"Column in {ids[n]}", choices={c.header: c.header for c in info.columns}, width="220px"),
-                ui.input_select(f"jhow_{k}", "Rows that stay", choices={"": "Choose..."} | {h: h for h in JOIN_KINDS}, width="200px"),
-                class_="spv-bp-filecard"))
-        return ui.div(ui.h5("Joins"), *rows)
 
     @reactive.effect
     @reactive.event(input.cancel_new)
@@ -577,8 +580,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
             return
         recipe_id = str(val("new_id", "") or "").strip()
-        tables, joins = [], []
-        ids = [table_id_of(i) for i in infos]
+        tables = []
         for info in infos:
             k = _key(info.file.name)
             chosen = val(f"idcol_{k}", "")
@@ -586,20 +588,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 say(f"Say which column of {table_id_of(info)} holds the id of each row, or that the table has none. Nothing was written.")
                 changed()
                 return
-            overrides = {c.header: val(f"type_{k}_{_key(c.header)}", c.type) for c in info.columns if val(f"type_{k}_{_key(c.header)}", c.type) != c.type}
-            tables.append(TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=table_id_of(info), types=overrides))
-        for n, info in enumerate(infos[1:], start=1):
-            k = _key(info.file.name)
-            joins.append(JoinChoice(ids[n], val(f"jwith_{k}", ""), val(f"jleft_{k}", ""), val(f"jright_{k}", ""), val(f"jhow_{k}", "") or None))
+            kind = str(val(f"kind_{k}", KIND_DATA) or KIND_DATA)
+            tables.append(TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=table_id_of(info), kind=kind))
         try:
-            created: Created = create_session(store, recipe_id, str(val("new_label", "") or "").strip() or None, tables, joins, metadata=(val("meta_table", "") or None) if len(infos) > 1 else None)
+            created: Created = create_session(store, recipe_id, str(val("new_label", "") or "").strip() or None, tables)
         except (ScaffoldRefused, SessionRefused) as error:
             say(getattr(error, "reason", None) or str(error))
             changed()
             return
         up.close()
         uploads.set(None)
-        open_session(created.session, created.notes)
+        open_session(created.session, (words.created_line(len(tables), any(t.kind == KIND_METADATA for t in tables)),) + tuple(created.notes))
 
     # ------------------------------------------------------------------ add a table to the open recipe (D-1381)
     @output(suspend_when_hidden=False)
@@ -622,7 +621,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         up = add_up.get()
         if up is not None:
             up.close()
-        add_up.set(UploadedFiles())
+        add_up.set(UploadedFiles(test_lab_offered=settings.test_lab_offered))
         add_rev.set(add_rev.get() + 1)
         add_open.set(True)
         export_kind.set("")
