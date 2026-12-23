@@ -430,6 +430,12 @@ class PrepareModel:
         entry.ticked = tuple(s for s in known if s in sheets)
         self._invalidate_read()
 
+    def sheet_summary(self, name: str) -> str:
+        """The tabs of a workbook that are taken and those that are left out, in one sentence (item 347)."""
+        entry = self._entry(name, "excel")
+        known = [t.sheet for t in entry.workbook.tables]
+        return words.tabs_taken(name, [s for s in known if s in entry.ticked], [s for s in known if s not in entry.ticked])
+
     def _entry(self, name: str, kind: Optional[str] = None) -> FileEntry:
         entry = self._files.get(name)
         if entry is None:

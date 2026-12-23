@@ -555,3 +555,50 @@ def test_the_total_size_is_told_and_a_warning_comes_above_the_limit_but_nothing_
     notes = m.size_notes()
     assert len(notes) == 2 and "slow" in notes[1] and "memory" in notes[1] and "Nothing is refused" in notes[1]
     assert {f.name for f in m.files} == {"a.tsv", "b.tsv"}
+
+
+# ---------------------------------------------------------------------------------------------------- item 347 (3): the tabs of one Excel workbook
+def _workbook_bytes(tmp_path) -> bytes:
+    from openpyxl import Workbook
+    wb = Workbook()
+    samples = wb.active
+    samples.title = "samples"
+    samples.append(["id", "site"])
+    for i in range(1, 4):
+        samples.append([f"S{i:03d}", f"farm {i}"])
+    genes = wb.create_sheet("genes")
+    genes.append(["id", "gene"])
+    for i in range(1, 4):
+        genes.append([f"S{i:03d}", f"blaCTX-{i}"])
+    notes = wb.create_sheet("notes")                       # a tab the user does not use
+    notes.append(["comment"])
+    notes.append(["do not use"])
+    path = tmp_path / "book.xlsx"
+    wb.save(path)
+    return path.read_bytes()
+
+
+def test_every_ticked_tab_becomes_its_own_table_book_sheet_tsv_and_the_others_are_left_out(tmp_path):
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    entry = m.add("book.xlsx", _workbook_bytes(tmp_path))
+    assert set(entry.ticked) == {"samples", "genes", "notes"}            # every tab with cells is ticked at first
+    m.set_sheets("book.xlsx", ["samples", "genes"])                     # the user leaves "notes" out
+    m.read_files()
+    assert {t.label for t in m.tables()} == {"book.xlsx (genes)", "book.xlsx (samples)"}
+    m.set_id("book.xlsx (samples)", "id")
+    m.set_id("book.xlsx (genes)", "id")
+    m.check()
+    for item in list(m.run.open_items()):
+        m.press(item.id, m.item_view(item.id).buttons[-1].key)
+    m.write()
+    names = {n for n, _size in m.written()[3] if n.endswith(".tsv") and n not in ("changes.tsv", "id_changes.tsv")}
+    assert names == {"book_samples.tsv", "book_genes.tsv"}
+
+
+def test_the_screen_says_which_tabs_are_taken_and_which_are_left_out(tmp_path):
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("book.xlsx", _workbook_bytes(tmp_path))
+    m.set_sheets("book.xlsx", ["samples", "genes"])
+    text = words.tabs_taken("book.xlsx", ["samples", "genes"], ["notes"])
+    assert "samples" in text and "genes" in text and "left out" in text and "notes" in text
+    assert m.sheet_summary("book.xlsx") == text

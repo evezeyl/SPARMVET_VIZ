@@ -432,6 +432,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                             f'{" disabled" if locked else ""} onchange="{_e(_send(ns("sheets"), "{name: " + json.dumps(name) + ", sheets: Array.from(this.closest(\".spv-tl-filecard\").querySelectorAll(\"[data-sheet]\")).filter(function(b){return b.checked;}).map(function(b){return b.dataset.sheet;})}"))}"> '
                             f'{_e(t.sheet)}</label>' for t in entry.workbook.tables)
             parts.append(ui.div(ui.span(words.SHEETS_TO_READ, class_="spv-tl-note"), ui.HTML(boxes), class_="spv-tl-row"))
+            parts.append(ui.div(model.sheet_summary(name), class_="spv-tl-note"))
             if entry.workbook.empty_sheets:
                 parts.append(ui.div(words.empty_sheets(entry.workbook.empty_sheets), class_="spv-tl-note"))
         if entry.error:

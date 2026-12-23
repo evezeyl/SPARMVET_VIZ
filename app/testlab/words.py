@@ -447,6 +447,14 @@ def encoding_line(encoding: str, separator: str) -> str:
     return f"Encoding {encoding_label(encoding)}, separator {SEPARATOR_NAMES.get(separator, separator)}."
 
 
+def tabs_taken(book: str, taken: Sequence[str], left_out: Sequence[str]) -> str:
+    """The one line under the tabs of a workbook: which tabs become tables (each one its own table, written as `<book>_<tab>.tsv`) and which are left out."""
+    stem = book.rsplit(".", 1)[0]
+    took = ", ".join(f"{t} (as {stem}_{t}.tsv)" for t in taken) if taken else "none"
+    left = ", ".join(left_out) if left_out else "none"
+    return f"Tabs taken: {took}. Tabs left out: {left}. Each tab taken is its own table in the check; a tab left out is not read."
+
+
 def empty_sheets(names: Sequence[str]) -> str:
     return f"Sheets with no cells, not read: {', '.join(names)}."
 
