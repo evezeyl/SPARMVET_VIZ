@@ -1206,12 +1206,12 @@ def define_session_server(input, output, session, *,
             try:
                 steps, refused_key_drops = split_key_drops(steps, recipe_raw() if recipe_raw is not None else None, recipe_plans() if recipe_plans is not None else None)
             except PlanComposerBug:
-                if orchestrator is not None and recipe_id and run is not None and (run_before is None or run_before.content_sha256 != run.content_sha256):
-                    orchestrator.set_recipe_run(recipe_id, run_before)      # W2: nothing is restored, so the view keeps the copy it ran
-                    if recipe_run_version is not None:
-                        recipe_run_version.set(recipe_run_version.get() + 1)
-                if wanted is not None:
-                    orchestrator.set_session_files(recipe_id, files_before)      # and the data it read
+                if orchestrator is not None and recipe_id and (wanted is not None or run is not None):
+                    # nothing is restored: the view gets back the data it read and then the copy it ran (W2). In this order: other data
+                    # files forget the held run
+                    if wanted is not None:
+                        orchestrator.set_session_files(recipe_id, files_before)
+                    orchestrator.set_recipe_run(recipe_id, run_before)
                     for changed in (recipe_run_version, data_refresh_trigger):
                         if changed is not None:
                             changed.set(changed.get() + 1)

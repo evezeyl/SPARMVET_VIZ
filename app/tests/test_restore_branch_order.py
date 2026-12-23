@@ -266,10 +266,13 @@ def test_a_fault_of_the_app_in_the_drop_rules_leaves_the_views_data_as_it_was(tm
 
     screen, view, _ = _scene(tmp_path, monkeypatch, listed=True, open_recipe=DEMO, extra={"recipe_raw": recipe, "recipe_plans": broken})
     _keep_upload(screen)
+    held = SimpleNamespace(content_sha256="the view's own copy")
+    view.set_recipe_run(DEMO, held)
     with reactive.isolate():
         before = dict(screen.home_state.get())
     screen.run("_handle_session_actions")
     assert any("amr" in files for files in view.used), "the data was switched in, so the line below can fail"
     assert view.session_files(DEMO) == {}
+    assert view.held_run(DEMO) is held, "the copy the view ran is held again (MUTATION: the run put back before the files)"
     with reactive.isolate():
         assert dict(screen.home_state.get()) == before
