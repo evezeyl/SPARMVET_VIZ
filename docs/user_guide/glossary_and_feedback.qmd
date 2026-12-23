@@ -11,7 +11,7 @@ Here are the core terms you will encounter. If you ever see these words highligh
 *   **Data analysis recipe**: A YAML file containing the blueprints for your data. It explicitly lists where your data lives, how to clean it, and what plots to build. "Recipe" is the short form of "data analysis recipe".
 *   **Anchor**: The central piece of data — the Tier 1 trunk, shared by every plot in your data analysis recipe. If you are studying *E. coli* infections in pigs, the spreadsheet listing the pigs is your Anchor.
 *   **Ingredient**: Supplemental data joined onto the Anchor (the recipe lists the tables of a join in its `from:`; the join step names the table it adds with `right_ingredient`). Continuing the example, if you have a separate spreadsheet defining the weather in the cities where those pigs live, that is an Ingredient. We attach (join) Ingredients to the Anchor.
-*   **Tier 1**: The initial stage. It takes your raw Excel/CSV data and converts it into a super-fast Parquet file.
+*   **Tier 1**: The initial stage. It takes your tab-separated (.tsv) data and stores it in a fast format (Parquet).
 *   **Named T2**: A table the recipe makes from the Tier 1 of a table, with steps of its own (for example an aggregation that several plots share). The recipe gives it a name. A table can have several.
 *   **Named T3**: A table the recipe makes from a named T2, with steps of its own. The recipe gives it a name.
 *   **Plot (the figure)**: A plot only draws. It reads one place (a T1, a named T2 or a named T3) and holds no steps.

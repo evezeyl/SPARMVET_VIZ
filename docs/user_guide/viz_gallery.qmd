@@ -43,14 +43,15 @@ Triplet** (plus its rendered preview) — four files, exactly named:
 To submit:
 
 1. Create your bundle directory under `assets/gallery_data/` with the four files above.
-2. Generate the preview image (overwrites `preview_plot.png`):
+2. Generate the preview image `preview_plot.png` (to replace a picture that changed, add `--changed`):
    ```bash
-   .venv/bin/python libs/viz_gallery/assets/generate_previews.py --only <your_bundle_name>
+   PYTHONPATH=. .venv/bin/python assets/scripts/gallery_previews.py --apply --only <your_bundle_name>
    ```
 3. Regenerate the Gallery's pivot index so the UI picks up your bundle:
    ```bash
-   .venv/bin/python libs/viz_gallery/assets/refresh_gallery.py
+   PYTHONPATH=. .venv/bin/python assets/scripts/refresh_gallery.py --apply
    ```
+   Without `--apply` nothing is written.
 4. Open a pull request with your new bundle directory. A bundle missing a required taxonomy
    field is excluded from the index automatically — fix any warnings `refresh_gallery.py` reports
    before submitting.

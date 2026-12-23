@@ -226,8 +226,8 @@ The panel has these actions (the words are as built):
 
 - **Restore**: loads the newest save of the session. When a trial is written at some places and pending at others, it asks first. It is refused, and nothing is applied, when the session was made on other main data (the app names each table that differs, with its file name and date). A session of another recipe is not refused: it runs on its own copy of its recipe, and the recipe selector moves to it. A different metadata file is not a refusal: the app restores and gives a notice.
 - **Export session (.zip)**: downloads the whole session folder for archiving or sharing: the register, every save, the session's copy of the recipe, **the copies of your data files** and the logs. Check that you may share the data before you send the file.
-- **Import session (.zip)**: loads a session zip, one exported by another person or another machine. If the app already has a session for the same recipe content and the same data, the import is refused and the app names the stored session: use it, or delete it and import again. You are asked to choose Replace, Keep both or Cancel only when the same session key comes with different data.
-- **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove the session and its saves. The copies of data you uploaded that only this session used are removed too, and the dialog names them with their size.
+- **Import session (.zip)**: loads a session zip, one exported by another person or another machine. An import is refused only when a stored session has the same recipe, the same data and the same audit steps; the app names it, and that session can be used. A session with other audit steps is imported beside it. You are asked to choose Replace, Keep both or Cancel when the zip has the same session key as a stored session but is not such a duplicate.
+- **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove for good the session folder (your audit steps, its copy of the recipe and its copies of the data files), its audit log and its log of ids. Your own original files are not touched. Exports you made before stay.
 
 **Do not edit the files of a session or of an export by hand.** Every save records a checksum of its audit steps. At Restore and when you import a session .zip, a save whose audit steps do not match their checksum, or a save that has no checksum (for example one written by an older version), is refused with a plain line, and nothing is applied or written. To work again, restore from a copy of the session folder or start a new session.
 
@@ -298,6 +298,10 @@ This is intentional — picking multiple values from the selectize implies set m
 ### A value of another type
 
 A value held as text for a number, date or true/false column (for example a step saved earlier) is read in the type of the column: `"2022"` becomes the number 2022 for a number column. A value that cannot be read in that type is refused with a message; it is never guessed.
+
+### Rows with no value
+
+Under each filter the box **Keep the rows with no value in this column** says what happens to rows that are empty in that column, with the number of such rows. It starts ticked for "not equal" and "none of" and unticked for the others. Check it before you add the step.
 
 ### Regression test
 

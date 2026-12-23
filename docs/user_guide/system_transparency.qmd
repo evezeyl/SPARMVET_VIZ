@@ -5,19 +5,14 @@ title: "System Transparency: How SPARMVET thinks"
 When interacting with massive biological or economical datasets, certain operations take time. Understanding *why* SPARMVET pauses or reloads will save you frustration and help you understand what is "Normal" versus "Abnormal" behavior.
 
 ### The Golden Rule: Don't Panic!
-**You cannot permanently break this application.**
-SPARMVET operates entirely on "copies" of your audit trails and data during your session. The worst-case scenario if you make a massive mistake in Audit mode is that the page freezes. If that happens:
-
-1. Reload your browser page.
-2. Select your data analysis recipe again from the sidebar.
-You will never delete or corrupt the system's baseline data.
+Your original data files and recipes are never changed. If the page stops responding, reload it, choose your recipe again and press **Continue this session**: each step you added was saved. A filter or a step you had not added is lost. **Delete Session** cannot be undone.
 
 ---
 
 ## 1. The Caching System (Tier 1 & Tier 2)
 
 ### What it is
-Rather than reloading 50,000 rows of an Excel file every time you click a button, SPARMVET implements a **Cache** (specifically called Parquet Caches for Tiers 1 and 2). 
+Rather than reloading 50,000 rows of a data file every time you click a button, SPARMVET implements a **Cache** (specifically called Parquet Caches for Tiers 1 and 2). 
 
 Think of caching like a restaurant prep-kitchen. Instead of chopping an onion specifically every time a customer orders a burger, the onion is chopped once in the morning (Tier 1) and saved in a container. Every burger made later that day (the plots) just grabs the pre-chopped onion instantly.
 
@@ -31,10 +26,7 @@ The very first time you upload a dataset, SPARMVET must "chop the onion." It con
 
 A **Data analysis recipe** dictates the baseline state of your data (its tables and named places). It tells the system *how* the data should initially look before you start playing with it in the dashboard.
 
-If you edit your `.yaml` data analysis recipe file and upload it...
-
-- **Normal Behavior**: The screen dims with an "In Calculation" overlay.
-- **Why?**: The system has to throw out the old "pre-chopped onions" and prepare new ones based on your new audit trail. This wipes the Tier 2 cache and rebuilds it. It takes time, but ensures your visuals perfectly match your new rules.
+If you change a recipe file in the recipe folder, restart the app. The tables are then built again.
 
 ### Fast vs Slow Interactions
 - **Fast:** Filtering the table you look at in Exploration, or changing the table you view. A filter changes only the table that is shown, never a plot; a plot changes only by a step added to the audit with a reason. This relies on the ultra-fast cache.
@@ -97,7 +89,7 @@ The words on the screen may still change.
 
 ### Filters adapt to what you are looking at
 
-When you switch between sub-tabs (e.g., from "QC Reads Barplot" to "Assembly Quality Dotplot"), the filter controls on the left automatically update to show **only the columns relevant to that plot**. You will never be presented with a filter for a column that does not appear in the current visualization.
+When you switch between sub-tabs (e.g., from "QC Reads Barplot" to "Assembly Quality Dotplot"), the filter controls on the left automatically update to show the columns of the table you are viewing. Some may not appear in the plot.
 
 ### Comparison Mode *(advanced app features files)*
 
@@ -125,25 +117,19 @@ The column selector for the data preview (above the table) lets you show or hide
 
 > **Note:** In **Audit** mode a staged row is tried with the **Try** button of the bar above the table (on any table you show): it computes what the step would do, and **Confirm and add** at each place (with a reason) makes it a reason-gated audit step (not a "wrangling step": the audit only adds filters and column drops). See [The Audit Pipeline](audit_pipeline.qmd) for the full workflow.
 
-### Exporting your results (Export panel)
+### Exporting your results (Reproducibility bundle)
 
-The **Export** accordion in the left sidebar contains an **Export Bundle** button. This produces a self-contained `.zip` file with everything you need to reproduce and share your results. The export is the Result plus the audit steps: steps you added to the audit (with a reason, for example to remove poor quality data) are always applied to the exported plot and its data. Filters you only tried while exploring are never exported. If the data analysis recipe or the data changed after you opened the view, the export is refused and explains why (see [Understanding your export](understanding_your_export.qmd)).
+The **Reproducibility bundle** panel in the left sidebar contains an **Export Bundle** button. This produces a self-contained `.zip` file with everything you need to reproduce and share your results. The bundle also holds your raw data files and your whole session. Check that they may be shared before you send it.The export is the Result plus the audit steps: steps you added to the audit (with a reason, for example to remove poor quality data) are always applied to the exported plot and its data. Filters you only tried while exploring are never exported. If the data analysis recipe or the data changed after you opened the view, the export is refused and explains why (see [Understanding your export](understanding_your_export.qmd)).
 
-| Contents | What it contains |
-|----------|-----------------|
-| `plots/` | All plots as SVG (web) or PNG ≥600 DPI (publication) |
-| one folder per table | `T1.tsv`; `T2_<id>.tsv` and `T3_<id>.tsv` for each named place that has steps; `..._audited.tsv` beside a file that an audit step changes |
-| `data_analysis_recipes/` | The YAML wrangling/assembly files for your data analysis recipe |
-| `report.qmd` | A Quarto source file — run `quarto render report.qmd` to produce an HTML or PDF report |
-| `README.txt` | Summary of what is in the bundle |
+What every file of the zip is: see [Understanding your export](understanding_your_export.qmd).
 
 **To export:**
 
-1. Type your name in the "Your name" field (no spaces — used in the filename).
-2. Choose a preset: **Web / Presentation** (SVG, smaller file) or **Publication** (PNG, ≥600 DPI).
+1. Type a label in **Bundle label / name** (it becomes part of the file name).
+2. Choose a **Quality** (Web or Publication, 600 DPI or more) and, separately, a **Plot format** (PNG, SVG or PDF).
 3. Click **📦 Export Bundle** and save the file.
 
-> **Only audited steps are exported:** the filters you apply while exploring (on Source, T1, a named T2 or a named T3) are a sandbox to understand your data and are never part of the bundle. What you want in your results, for example removing poor quality data, you add to the audit pipeline with a reason: it is then applied to the exported plot and data and recorded in the report (the section Audit steps) and in `data_analysis_recipes/audit_steps.yaml`. Your results are always traceable.
+> **Only audited steps are exported:** the filters you apply while exploring (on Source, T1, a named T2 or a named T3) are a sandbox to understand your data and are never part of the bundle. What you want in your results, for example removing poor quality data, you add to the audit pipeline with a reason: it is then applied to the exported plot and data and recorded in the report (the section Audit steps) and in `audit_steps.yaml`. Your results are always traceable.
 
 ### The Audit Stack (advanced app features files only)
 
@@ -156,7 +142,7 @@ For simpler user deployments, this panel is hidden entirely and the plot area ex
 
 ### The Alert Log (🔔 Alerts)
 
-At the bottom of the right sidebar, below the Pipeline Audit card, you will find a collapsed **🔔 Alerts (N)** accordion. The number in parentheses shows how many events have been logged in your current session.
+In the left sidebar you find a collapsed **🔔 Alerts (N)** panel. The number in parentheses shows how many events have been logged in your current session.
 
 Click it to expand and see a timestamped list of recent system messages — newest first. Each entry is colour-coded by type:
 
