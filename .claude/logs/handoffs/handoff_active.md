@@ -4,7 +4,7 @@
 
 The blocks below this one are history. State taken from the coordinator's progress note (`tmpAI/coordinator/progress_2026-12-23.md`, main checkout); check it for anything newer.
 
-**Merged:** dev holds merges 9b2117aae and cd9039ed1 (gates clean) and the records of Eve's answers up to 378; the main checkout is back on dev. The answers 308 to 378 are in the ledger (D-1699 to D-1770; D-1689 retired, replaced by D-1745). Docs commits on dev are not pushed.
+**Merged:** dev holds merges 9b2117aae and cd9039ed1 (gates clean) and the records of Eve's answers up to 378; the main checkout is back on dev. The answers 308 to 378 are in the ledger (D-1699 to D-1770; D-1689 retired, replaced by D-1745). Item 379 (lab sessions for all TEST_LAB tools; answers 337, lifts the hold of 336) arrived after this pass and has NO ledger line yet. Docs commits on dev are not pushed.
 
 **Open branches (worktrees under `.claude/worktrees/`), none merged:**
 
