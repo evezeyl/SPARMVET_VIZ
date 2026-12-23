@@ -1091,6 +1091,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **383 (follows 359; demo resistance heatmap) qacE and sitABCD:** Her answer (Eve, 2026-12-23): option A, keep all the genes: they are found with ResFinder, so they go with the resistance results; and each should have its category if it can. READING, flagged (mine): the figure is titled "Genes reported by ResFinder by sequence type"; the category of each gene is taken from the recipe's lookup table of categories (which holds "Biocides / Disinfectants" and "Oxidative Stress Agents / Biocides"), by the predicted phenotype, never typed into the plot; it depends on the new demo data (382), because the phenotypes of the present files are random. How the category is shown is asked next.
 
+**384 (follows 383; demo resistance heatmap) How the category is shown:** Her answer (Eve, 2026-12-23): option A, one panel per category, with the category as the heading of the group of genes (short forms where the names are long; a gene with two categories appears in both panels, and the figure says so).
+
 
 
 
