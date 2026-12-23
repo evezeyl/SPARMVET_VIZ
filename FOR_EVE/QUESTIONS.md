@@ -1131,6 +1131,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **403 (Exploration and Audit page, B4) Values never pasted into formulas:** Her answer (Eve, 2026-12-23): yes to the reworded line for rules_data_engine.md: "When the app builds a step from a value that you chose or typed, it stores it as a typed value of a named action, never pasted into a formula. A formula that you write as a formula is checked as formula text."
 
+**404 (Exploration and Audit page, part C; contradictions) :** Her answer (Eve, 2026-12-23): option A, the page home_redesign_intent_and_consequences.md is removed after a check; the intent is kept in the HOME pages, knowing that many revisions may have modified part of it. Contradictions are first inspected through their history (when the decisions were made and whether they were reviewed since); only those that still look contradictory come to her.
+
 
 
 
