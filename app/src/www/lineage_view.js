@@ -537,6 +537,7 @@
 
     function drawHeadings(s) {
       headLayer.textContent = "";
+      headLayer.appendChild(svg("rect", { "class": "spv-lin-headbg", "aria-hidden": "true", x: 0, y: 0, width: "100%", height: 17 }));      // the lines of a moved map do not run through the words
       headEls = [];
       var heads = data.heads[s.key] || [];
       heads.forEach(function (h, i) {

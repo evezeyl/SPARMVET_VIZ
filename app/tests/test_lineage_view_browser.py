@@ -460,6 +460,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     page = ready
     _open_panel(page)
     _clear_choice(page)
+    assert page.eval_on_selector("#lineage_root .spv-lin-heads > :first-child", "e => [e.getAttribute('class'), getComputedStyle(e).fill]") == ["spv-lin-headbg", "rgb(255, 255, 255)"], "a white strip lies under the headings"
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
     assert heads[0] == "As received" and heads[1] == "App start (T1)" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")

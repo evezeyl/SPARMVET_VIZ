@@ -1259,6 +1259,8 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 /* the number of an independent graph, the same N in the list (heading and every line) and on the map (at the first dot of the graph) */
 .spv-lin-gnum { font-size: 0.65rem; font-weight: 700; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; min-width: 16px; text-align: center; flex: 0 0 auto; background: #ffffff; }
 .spv-lin-gnum-svg { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
+/* the white strip under the column headings (PROVISIONAL) */
+.spv-lin-headbg { fill: #ffffff; }
 .spv-lin-head { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
 .spv-lin-mark:empty { display: none; }
 /* the mark of an audit step: a bold dark "*" (the legend says what it means) */
