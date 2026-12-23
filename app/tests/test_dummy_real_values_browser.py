@@ -29,13 +29,20 @@ PAIRS = set(zip(SPECIES, GENUS))
 COUNTS = list(range(101, 131))
 
 
+OWNERS_OF_FARMS = [f"RealOwner{i:02d}" for i in range(1, 31)]                  # the second file: one column per way a column is handled
+FARMS = [f"farm{i}" for i in range(5)]
+COUNTIES = [f"county{i}" for i in range(5)]                                    # one county per farm
+LABS = ["labA", "labB", "labC"]
+
+
 def _data_text() -> str:
     rows = "".join(f"{sid}\t{SPECIES[i % 5]}\t{GENUS[i % 5]}\t{COUNTS[i]}\n" for i, sid in enumerate(REAL_IDS))
     return "sample\tspecies\tgenus\tcount\n" + rows
 
 
 def _meta_text() -> str:
-    return "Isolate ID,farm\n" + "".join(f"{sid},farm{i % 3}\n" for i, sid in enumerate(REAL_IDS))
+    rows = "".join(f"{sid},{OWNERS_OF_FARMS[i]},{FARMS[i % 5]},{COUNTIES[i % 5]},{LABS[i % 3]}\n" for i, sid in enumerate(REAL_IDS))
+    return "Isolate ID,owner,farm,county,lab\n" + rows
 
 
 def _wait_shiny(page: Page, timeout: int = 60_000) -> None:
@@ -139,6 +146,20 @@ def test_an_invented_column_holds_no_real_value_and_the_others_only_real_ones(pa
     assert len(species) == 30 and not set(species) & set(SPECIES)
     assert all(re.fullmatch(r"-?\d+", c) for c in counts) and counts != [str(c) for c in COUNTS]      # a number is still a number, and not the file's column
     assert set(_column(files["data_dummy.tsv"], "genus")) <= set(GENUS)                             # the column that was not chosen holds real values
+
+
+def test_what_is_chosen_for_the_second_file_is_done_to_the_second_file(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """Invented, linked and picked, each on a column of the SECOND file: a choice read for the first file only would send real values out."""
+    _upload_dummy(page, shiny_app, tmp_path)
+    _pick(page, "tl_dummy_inv_1", "owner")
+    page.locator("#tl_dummy_options_ui details summary").nth(1).click()
+    _pick(page, "tl_dummy_g_1_0", "farm")
+    _pick(page, "tl_dummy_g_1_0", "county")
+    meta = _generate(page, 22)["meta_dummy.tsv"]
+    owners = _column(meta, "owner")
+    assert len(owners) == 30 and not set(owners) & set(OWNERS_OF_FARMS)                        # invented: no real value
+    assert set(zip(_column(meta, "farm"), _column(meta, "county"))) <= set(zip(FARMS, COUNTIES))  # linked: only real combinations
+    assert set(_column(meta, "lab")) == set(LABS)                                             # picked: real values, every one of them
 
 
 @pytest.mark.parametrize("linked", [False, True], ids=["not linked", "linked"])
