@@ -573,10 +573,10 @@ def test_a_results_bundle_imported_elsewhere_gives_the_same_steps_and_tables(nam
     assert_same(tables, elsewhere.snapshot())
 
 
-def picture(page, plot="pj") -> bytes:
+def picture(view, plot="pj") -> bytes:
     """The figure of the plot as HOME draws it now, as the bytes of a PNG."""
     with reactive.isolate():
-        figure = page.home.outputs[f"plot_group_{plot}"]()
+        figure = view.home.outputs[f"plot_group_{plot}"]()
     out = io.BytesIO()
     figure.save(out, format="png", width=4, height=3, dpi=60, verbose=False)
     return out.getvalue()
