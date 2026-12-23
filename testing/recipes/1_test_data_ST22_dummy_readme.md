@@ -1,4 +1,4 @@
-Written for recipe version: 1.10
+Written for recipe version: 1.11
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -23,7 +23,7 @@ Every table of samples has the column `sample_id`. It links the tables. The two 
 | FastP, Quast, Bracken, Quality metrics | one sample: quality of the reads, quality of the assembly, main taxon |
 | MLST | one sample: the sequence type |
 | Summary | one sample: the summary of the analysis |
-| ResFinder | one resistance gene hit: `gene`, `predicted_phenotype`, `identity`, `overlap` (identity and overlap are percentages that say how well the hit matches the reference gene) |
+| ResFinder | one resistance gene hit: `gene`, `predicted_phenotype`, `identity`, `overlap`, `accession` (the database entry of the reference gene). Identity and overlap are percentages that say how well the hit matches the reference gene |
 | PlasmidFinder | one plasmid hit: `plasmid_name`, `identity`, `overlap` |
 | VirulenceFinder | one virulence gene of a sample, as text (`gene: protein`), and the serotype of the sample |
 | APEC STEC virulence genes | a list: the 11 virulence genes the recipe looks at |
@@ -44,8 +44,8 @@ A **place** is a table of the map "Path of the data" where you can look at the d
 
 ### Resistance genes
 
-1. **ResFinder (T1).** Weak hits are removed: a hit stays when its identity is above 90 **and** its overlap is above 80. A hit whose identity or overlap is empty does not pass either: it is removed like a weak hit. *Reason for 90 and 80: no justification given* (the recipe says only that Eve chose them on 2026-11-29).
-2. The best hit of each gene in each sample is kept: the highest identity, then the highest overlap. A sample with no hit left (case (b) above) keeps one line with the status `no hit`. On that line the gene, the identity and the overlap are empty. A sample that is absent from the file (case (a)) also has the status `no hit`, and its marker column is true.
+1. **ResFinder (T1).** Weak hits are removed: a hit stays when its identity is above 90 **and** its overlap is above 80. A hit whose identity or overlap is empty, or is `NaN` ("not a number": not measured or not calculated), does not pass either: it is removed like a weak hit, so it is never the best hit. The shipped example data has no `NaN`. *Reason for 90 and 80: no justification given* (the recipe says only that Eve chose them on 2026-11-29).
+2. The best hit of each gene in each sample is kept: the highest identity, then the highest overlap, then the lowest accession (compared as text), then the first row of the file. A sample with no hit left (case (b) above) keeps one line with the status `no hit`. On that line the gene, the identity and the overlap are empty. A sample that is absent from the file (case (a)) also has the status `no hit`, and its marker column is true.
 3. **ResFinder with metadata (T1).** Each hit gets the source, year and country of its sample, and the antimicrobial category of its drug. A predicted phenotype `unknown[...]` is not a drug and is never counted.
 4. `categories_per_sample` is the number of different categories in the sample. `multiresistant` is Yes from **3 categories**. *Reason: the definition of Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x.* That definition is made for the results of susceptibility tests in the laboratory, on isolates tested against all or nearly all drugs of each category. Here the limit of 3 categories is applied to **predicted** resistance (genes), as the description of the figure says. Genes predict resistance, they do not prove it.
 5. **Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only) (T2).** One row for each sample. Do not filter on a gene here: only the first hit of each sample is left.

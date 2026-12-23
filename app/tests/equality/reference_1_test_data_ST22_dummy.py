@@ -27,7 +27,7 @@ METADATA_FIELDS = {"sample_id": ("sample_id", pl.String), "source": ("Source", p
 FIELD_NULLS = {"metadata_schema": {"sample_id": ["", "-"]}}
 AMR_FIELDS = {"sample_id": ("sample_id", pl.String), "gene": ("Gene", pl.String),
               "predicted_phenotype": ("Predicted Phenotype", pl.String), "identity": ("%Identity", pl.Float64),
-              "overlap": ("%Overlap", pl.Float64)}
+              "overlap": ("%Overlap", pl.Float64), "accession": ("Accession", pl.String)}
 PLASMID_FIELDS = {"sample_id": ("sample_id", pl.String), "plasmid_name": ("Plasmid", pl.String),
                   "identity": ("%Identity", pl.Float64), "overlap": ("%Overlap", pl.Float64),
                   "accession": ("Accession", pl.String)}
@@ -86,21 +86,21 @@ def read_completed(name: str, files: dict[str, Path], null_values: list[str], co
 
 
 def _greater(value, threshold) -> bool:
-    """`value > threshold` as Polars reads it: a missing value does not pass, a NaN is a number and the largest one (docs: "A NaN is a number, not a missing value")."""
-    if value is None:
-        return False
-    return True if math.isnan(value) else value > threshold
+    """`value > threshold`: a missing value does not pass. A NaN was made missing before (`best_hits`)."""
+    return value is not None and value > threshold
 
 
 def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> pl.DataFrame:
     """The tier 1 of ResFinder and PlasmidFinder (wrangling/ResFinder_wrangling_tier1.yaml, PlasmidFinder_wrangling_tier1.yaml), step by step in plain Python and Polars.
 
+    recipe: an identity or overlap that is NaN (not measured, not calculated) is made empty first, so it is never a hit (D-0113).
     recipe: status is "no hit" on a line the app added (the marker is true), else "Detected"; a line passes when it is an added line or has identity above 90 AND overlap above 80
     (strictly greater; a missing value does not pass, `na: remove`); a sample whose lines ALL fail keeps ONE line, its first in the file, and that line is emptied
-    (gene, phenotype, identity, overlap, accession) with the status "no hit" (D-0776, D-0777); the kept lines are sorted best first (identity, then overlap, both from the highest,
+    (gene, phenotype, identity, overlap, accession) with the status "no hit" (D-0776, D-0777); the kept lines are sorted best first (identity, then overlap, both from the highest; ResFinder only: then accession from the lowest, an empty one last, D-0111;
     file order among ties) and one line per sample and gene is kept, the first (the best hit, D-0757).
     """
     marker = f"{name}_not_in_original_data"
+    table = table.with_columns(pl.col("identity").fill_nan(None), pl.col("overlap").fill_nan(None))
     rows = table.to_dicts()
     passes = [bool(r[marker]) or (_greater(r["identity"], 90) and _greater(r["overlap"], 80)) for r in rows]
     # a sample is a group of lines by sample_id; a missing sample_id is one group of its own
@@ -112,8 +112,11 @@ def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> 
     keep = [p or (not passing[r["sample_id"]] and index == first[r["sample_id"]]) for index, (r, p) in enumerate(zip(rows, passes))]
     kept = table.filter(pl.Series(keep, dtype=pl.Boolean))
     # recipe: polars_sort by [identity, overlap], descending, maintain_order: true; then polars_unique subset [sample_id, gene], keep first, maintain_order: true.
-    #   Meaning: Polars sorts a NaN as the largest value and (default) a missing value first.
-    kept = kept.sort(["identity", "overlap"], descending=True, maintain_order=True)
+    #   Meaning: Polars puts (default) a missing identity or overlap first.
+    if name == "ResFinder":
+        kept = kept.sort(["identity", "overlap", "accession"], descending=[True, True, False], nulls_last=[False, False, True], maintain_order=True)
+    else:
+        kept = kept.sort(["identity", "overlap"], descending=True, maintain_order=True)
     kept = kept.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
     is_failing = pl.col("sample_id").is_in(failing, nulls_equal=True)
     status = pl.when(pl.col(marker)).then(pl.lit("no hit")).otherwise(pl.lit("Detected"))
@@ -127,7 +130,7 @@ def schema_table(name: str, files: dict[str, Path], null_values: list[str], comp
         # recipe: tier1: steps []
         return read_completed(name, files, null_values, complete)
     if name == "ResFinder":
-        t1 = best_hits(read_completed(name, files, null_values, complete), name, "gene", ["gene", "predicted_phenotype", "identity", "overlap"])
+        t1 = best_hits(read_completed(name, files, null_values, complete), name, "gene", ["gene", "predicted_phenotype", "identity", "overlap", "accession"])
         if tier == 1:
             return t1
         # recipe (wrangling/ResFinder_wrangling_tier2.yaml): total_gene_count = the lines of the sample that are not added and have a gene; sorted by total_gene_count from the highest,
