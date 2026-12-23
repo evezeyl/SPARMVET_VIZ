@@ -3,7 +3,7 @@ The filter builder of the Filters panel (HOME).
 
 Extracted from home_theater.py in Phase 24-D (ADR-051). FLOW-3 (2026-11-27): the old way of creating an audit step is gone from this file (the pop-up that asked "This plot only / All plots /
 All plots except" and the button "Send to Audit", the button of the lineage panel, the column drop of the old way): a step is created in ONE way, show an item, stage the step here, Try, (mark),
-reason, "Add to audit pipeline" (`trial_handlers.py`, D-0662, D-0663, D-0672). This file builds the CONDITION (the staged rows) and applies it in Exploration. The form is mounted here in both modes; in Audit mode the step bar
+reason, "Confirm and add" (`trial_handlers.py`, D-0662, D-0663, D-0672). This file builds the CONDITION (the staged rows) and applies it in Exploration. The form is mounted here in both modes; in Audit mode the step bar
 (`step_bar_handlers.py`) names the staged condition and holds the one button Try.
 
 Two-Category Law (ADR-045): this module contains @render.* / @reactive.*
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply
-# consumes: app/modules/t3_audit_engine.py (view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
+# consumes: app/modules/t3_audit_engine.py (stale_filter_rows, stale_filters_notice, rows_built_on, view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/design/spaces/HOME.md section 6
 # @end_deps
@@ -24,13 +24,15 @@ import logging
 from shiny import reactive, render, ui
 
 from app.src.bootloader import bootloader
+from app.modules.button_words import ADD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from app.modules.recipe_start import recipe_choice
 from app.modules.flush_now import after_flush_then_flush
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
     CLOSED_CHOICES, closed_phrase, column_type_line, column_types, number_widget_limits, range_line_text, ops_for_column,
     dialog_value, not_offered_line, between_ends, BetweenIncomplete, value_box_kind, value_choices, value_widget_for, dialog_rows_signature, dialog_schema_signature,
-    column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
+    column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, rows_built_on, stale_filter_rows, stale_filters_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
 )
 from app.modules.audit_view import AUDIT_ERRORS
 from utils.filter_values import UNIT_NS, FilterValueError, kind_of
@@ -168,6 +170,7 @@ def define_filter_audit_server(input, output, session, *,
 
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+    _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a table that cannot be built (the table shows why); any other fault is told (D-0050)
 
     def _clear_exploration_filters() -> tuple[int, int]:
         """The one reset of the exploration filters: empties the staged and the applied list, returns how many rows each held.
@@ -216,6 +219,39 @@ def define_filter_audit_server(input, output, session, *,
             text = view_change_notice(previous, key, n_pending, n_applied)
             if text:
                 _notify(text, type="warning", duration=10)
+
+    # WHY (EXPLORATION-FILTER-MISSING-COLUMN, D-0050, ADR-104 point 1): the key of an Exploration view holds the recipe, the mode and the choice of table, not the
+    # columns or the data. New data (Data Import) or a recipe changed on disk can leave a filter on a table that no longer has its column, or has it with another type; the
+    # filter would then act on nothing while the badge still counted it. The effect follows the schema signal of the form (columns and types of the table shown, changed
+    # only when they really change, R3) and removes the staged and the applied rows that no longer fit, with ONE notice that names them (the same notifier and form as the
+    # change of view). New data with the same columns and types changes nothing. PROVISIONAL words. Exploration only: Audit mode keys the columns (cause 5 of the view key).
+    @reactive.Effect
+    def _drop_filters_on_missing_column():
+        if not bootloader.is_enabled("interactivity_enabled"):
+            return
+        _dialog_schema_signal.get()          # the dependency: runs when the columns or the types of the table shown change
+        if trial_alive is not None and trial_alive():
+            return                           # a step being tried keeps its condition; the trial itself says what it cannot do
+        with reactive.isolate():
+            if _in_audit():
+                return
+            lf, types, _disc = _dialog_table()
+            if lf is None or not types:
+                return                       # the table could not be read: the table's place says why; nothing is judged on a table that is not known
+            key = current_view_key()
+            gone = []
+            for rows in (_pending_filters, applied_filters):
+                held = list(rows.get())
+                stale = stale_filter_rows(rows_built_on(held, key), types)   # a row built on another view is the other effect's (the clearing)
+                if stale:
+                    drop = [row for row, _why in stale]
+                    kept = [row for row in held if not any(row is d for d in drop)]
+                    if len(kept) != len(held):                                # R3: write only a real change
+                        rows.set(kept)
+                    gone.extend(s for s in stale if not any(s[0] == g[0] for g in gone))
+            if gone:
+                _form_reset.set(_form_reset.get() + 1)
+                _notify(stale_filters_notice(gone), type="warning", duration=10)
 
     @output
     @render.ui
@@ -303,8 +339,9 @@ def define_filter_audit_server(input, output, session, *,
         lf = _active_frame()
         try:
             types = column_types(lf) if lf is not None else {}
-        except Exception:
+        except Exception as exc:
             _log.exception("filter dialog: the columns of the table could not be read")
+            _reader_fault(exc, "filter._dialog_table", "the filter form has no table and offers no column", TOLD_BY_THE_TABLE)
             return None, {}, set()
         return lf, types, _discrete_columns(spec)
 
@@ -532,7 +569,7 @@ def define_filter_audit_server(input, output, session, *,
                                        options={**options, "maxOptions": LIST_ON_DEMAND_FROM}),
                     ui.tags.small(list_note(len(labels)), class_="text-muted fst-italic d-block spv-text-meta", id="fb_value_note"),
                 )
-            except Exception:
+            except Exception:      # told: the line in the place of the list says so; the cause is in the log
                 _log.exception("filter dialog: the values of column %r could not be listed", col)
                 return ui.tags.small("The values of this column could not be listed.", class_="text-danger d-block")
         if widget == "bool":
@@ -543,8 +580,9 @@ def define_filter_audit_server(input, output, session, *,
             kind = widget.removesuffix("_range")
             try:
                 bounds = column_bounds(lf, col, dtype)
-            except Exception:
+            except Exception as exc:
                 _log.exception("filter dialog: the range of column %r could not be read", col)
+                _reader_fault(exc, "filter.filter_value_ui", "the range of the column is not offered in the filter form", TOLD_BY_THE_TABLE)
                 bounds = None
             lo, hi = bounds if bounds is not None else ({}, {})
             hint = control_hint(dtype)
@@ -565,6 +603,29 @@ def define_filter_audit_server(input, output, session, *,
                 ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected=kept_closed),
                 ui.output_ui("filter_closed_text_ui"),
                 hint_ui,
+            )
+        if widget in ("decimal", "decimal_range"):
+            # A Decimal column is typed in text boxes: a number box of the browser delivers a float and loses the digits after about 15 to 17.
+            # The text is read, with every digit, by `read_filter_value` (`dialog_value`); text that is no number is refused there, nothing is applied.
+            def _kept_text(id_: str) -> str:
+                kept = _kept_value(id_)
+                return kept if isinstance(kept, str) else ""
+
+            if widget == "decimal":
+                return ui.input_text("fb_value", label=None, value=_kept_text("fb_value"), placeholder="Value…")
+            kept_closed = _kept_value("fb_closed")
+            kept_closed = kept_closed if kept_closed in CLOSED_CHOICES else "both"
+            return ui.div(
+                ui.div(
+                    ui.div(ui.tags.small("min", class_="text-muted"),
+                           ui.input_text("fb_value_lo", label=None, value=_kept_text("fb_value_lo"), placeholder="Value…"), class_="spv-flex-1"),
+                    ui.div(ui.tags.small("max", class_="text-muted"),
+                           ui.input_text("fb_value_hi", label=None, value=_kept_text("fb_value_hi"), placeholder="Value…"), class_="spv-flex-1"),
+                    class_="d-flex gap-1",
+                ),
+                ui.tags.small(range_line_text(lf, col), class_="text-muted fst-italic d-block spv-text-meta"),
+                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected=kept_closed),
+                ui.output_ui("filter_closed_text_ui"),
             )
         if widget in ("number", "range"):
             # widget limits only for the boxes; the sentence below is built from the data (D-0915)
@@ -678,8 +739,9 @@ def define_filter_audit_server(input, output, session, *,
             # The audit steps cannot run: the table and the plot show why. The dialog offers nothing until a step is removed.
             _log.warning("filter dialog: the audit steps cannot run; no table is offered")
             return None
-        except Exception:
+        except Exception as exc:
             _log.exception("filter dialog: the table the filter acts on could not be built")
+            _reader_fault(exc, "filter._active_frame", "the filter form has no table and offers no column", TOLD_BY_THE_TABLE)
             return None
         # DECIDED 2026-11-15 (Eve, S2-1 (a)): in Audit mode on T3 the dialog acts on the table after the plot's audited steps, so a column
         # that an earlier step dropped is not offered. One source: `_resolve_active_lf` is the table of the audit copy in Audit mode, the same
@@ -738,8 +800,9 @@ def define_filter_audit_server(input, output, session, *,
         """Apply / + Add / Reset buttons + status. Reads _pending_filters + applied_filters.
 
         Exploration and Audit mode are different. In Exploration the staged rows are tried on the table of the view shown with "Apply": they change that table only, never a plot, and nothing
-        is saved or exported. In Audit mode the form builds the condition of an audit step: no Apply; the button "Try" is the step bar's (`step_bar_handlers`, one button for a condition and a
+        is saved or exported. In Audit mode the form builds the condition of an audit step: no Apply; the button "Try" is on this row (`step_bar_handlers`: `step_try_ui`; a column drop has its own, beside the table, and a
         drop), and the fold-out of the bar adds the step to the audit pipeline (FLOW-3, then the step bar: the one way to create a step).
+        Audit mode (D-1490): the button Try of the condition is on this row, to the right of "+ Add" (`step_try_ui`), with the line that says why it is off under the row (`step_try_why_ui`).
         """
         n_applied = len(applied_filters.get())
         n_pending = len(_pending_filters.get())
@@ -759,10 +822,12 @@ def define_filter_audit_server(input, output, session, *,
                 ))
         buttons.append(
             ui.input_action_button(
-                "filter_add_row", "+ Add",
+                "filter_add_row", FILTER_ADD_LABEL,
                 class_="btn-outline-primary btn-sm spv-text-xs",
             )
         )
+        if audit:
+            buttons.append(ui.output_ui("step_try_ui"))      # Try of a condition, to the right of "+ Add" (D-1490); drawn by `step_bar_handlers`
         buttons.append(
             ui.input_action_button(
                 "filter_reset", "Reset",
@@ -771,7 +836,7 @@ def define_filter_audit_server(input, output, session, *,
         )
         # Reminders (Eve, 2026-11-06): in Exploration a filter is a way to understand the data; only what is added to the audit pipeline (with a reason) is exported. PROVISIONAL words.
         if audit:
-            reminder = ui.tags.small("Audit: build the condition here (+ Add), press Try in the bar above the table, then write the reason and add the step to the audit pipeline. An added step changes the plots built from its place and is exported.",
+            reminder = ui.tags.small(f"Audit: build the condition here ({FILTER_ADD_LABEL}), press {TRY_LABEL}, then write the reason in the Pipeline Audit panel and press {ADD_LABEL}. An added step changes the plots built from its place and is exported.",
                                      class_="text-warning d-block mt-1 spv-text-xxs")
         else:
             reminder = ui.tags.small("Exploration: filters change this table only, never a plot. Nothing here is exported.",
@@ -779,6 +844,7 @@ def define_filter_audit_server(input, output, session, *,
         return ui.div(
             status,
             ui.div(*buttons, class_="d-flex gap-1 mt-1 flex-wrap"),
+            ui.output_ui("step_try_why_ui") if audit else ui.span(),
             reminder,
         )
 
@@ -833,7 +899,7 @@ def define_filter_audit_server(input, output, session, *,
                 chosen = dialog_value(
                     lf, col, dtype, discrete_axis, op,
                     picked=raw if isinstance(raw, (list, tuple)) else (),
-                    operand=raw if isinstance(raw, (int, float)) and not isinstance(raw, bool) else None,
+                    operand=raw if (isinstance(raw, (int, float)) and not isinstance(raw, bool)) or (widget == "decimal" and isinstance(raw, str)) else None,
                     low=safe_input(input, "fb_value_lo", None), high=safe_input(input, "fb_value_hi", None),
                     closed=safe_input(input, "fb_closed", "both"), text=raw if isinstance(raw, str) else "",
                 )
@@ -865,7 +931,7 @@ def define_filter_audit_server(input, output, session, *,
         never written to the audit log. The data preview applies it to the table of
         the view shown; no plot ever does (home_theater.py). It does not exist in Audit
         mode (the button is not drawn there; the guard below is the second line).
-        Making a step permanent is another path (Try, then "Add to audit pipeline", `trial_handlers`), so
+        Making a step permanent is another path (Try, then "Confirm and add", `trial_handlers`), so
         "look at it" and "make it permanent" are two distinct actions.
         """
         if _in_audit():
@@ -887,7 +953,8 @@ def define_filter_audit_server(input, output, session, *,
         def _remove():
             try:
                 _ = getattr(input, f"filter_remove_{idx}")()
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "filter._remove", "a click on Remove of a filter row could not be read, so the row stays")
                 return
             current = list(_pending_filters.get())
             if idx < len(current):

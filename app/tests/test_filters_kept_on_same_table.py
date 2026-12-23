@@ -23,7 +23,10 @@ from app.tests.test_filters_cleared_on_recipe_change import (
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_recipe, _open_filters_panel, _wait_shiny
 
 SAME_TABLE_A, SAME_TABLE_B, OTHER_TABLE = "mlst_bar", "year_distribution", "virulence_bar"   # plot ids ("MLST Bar", "Year Distribution", "Virulence Bar")
-CAUSE = "reads another table"
+CAUSE = "The filters were removed because"      # any removal notice: the tests of "nothing was removed" look for this, so a notice of any cause fails them
+# `virulence_bar` reads a NAMED T3, so opening it changes the data choice itself ("T3" of the first plot -> "T3:virulence_genes_per_sample"); the notice names the first cause in the
+# order recipe, mode, data, source table, plot (`t3_audit_engine.view_change_notice`), so it says the data changed, not "a plot that reads another table" (evidence: probe of 2026-12-20).
+CAUSE_OTHER_TABLE = "you changed the data you view"
 
 
 def _open_plot_tab(page: Page, plot_id: str) -> None:
@@ -92,6 +95,7 @@ def test_an_applied_filter_still_filters_a_plot_on_the_same_table_and_a_plot_on_
     assert _notice(page).count() == 0
     _open_plot_tab(page, OTHER_TABLE)
     expect(_notice(page).first).to_be_visible(timeout=10_000)
+    expect(_notice(page).first).to_contain_text(CAUSE_OTHER_TABLE)
     expect(page.locator("#filter_remove_0")).to_have_count(0)
     _open_plot_tab(page, SAME_TABLE_A)
     assert _count_settled(page, unfiltered) == unfiltered, "back on the first table: the cleared filter does not come back"

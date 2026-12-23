@@ -27,6 +27,7 @@ The "Anchor" is the heavy, 100% computed outcome of the Wrangling and Multi-Join
 
 ## Tier 2 (The Branch): Named Summary (`DataOrchestrator.materialize_tier2()`)
 The "Branch" is a micro-dataset or pre-aggregated summary explicitly requested by a functional group of plots — a named place under `tier2` of the table the plots read (a join, or a table that a plot reads directly), which the plots name in `from:` (shared filters, `pl.group_by().agg()`, reshaping) that reduce row counts before the VizFactory hand-off.
+
 - **Logic**: The `steps` of a named T2 (written in `tier2` of its table, a join block or a schema; the Bifurcation Point Rule, `rules_data_engine.md` §1) — logic shared by a functional group of plots lives here; logic shared by every plot of a data source belongs in Tier 1 instead.
 - **Execution**: `DataOrchestrator.materialize_tier2()` (`app/modules/orchestrator.py`) runs `pl.scan_parquet()` against the Tier 1 anchor of the table and applies the steps of that named T2.
 - **Persistence**: Stored next to its Tier 1 file as `<recipe id>@<table>__T2_<id>.parquet`, one file per named T2 — only when the place holds steps. A table with no named T2 stores nothing: Tier 2 equals Tier 1.
@@ -34,6 +35,7 @@ The "Branch" is a micro-dataset or pre-aggregated summary explicitly requested b
 
 ## Tier 3 (The Leaf): Named Place of Tier 3 (read by the plots)
 The "Leaf" is the final state of the data as it enters the plotting engine. 
+
 - **Instruction**: The steps of a named T3 (written in `tier3` of the table, reading a named T2): logic that is unique to a single plot or a small set of plots, which name the place in `from:`. A plot itself holds no steps.
 - **Audit trail inheritance**: Tier 3 in Audit mode (the audited table) starts pre-populated with a copy of Tier 2's audit trail (Violet nodes); new user decisions are added as Yellow nodes (row filters, row exclusions, column drops), each gated on a mandatory `reason` field (`.claude/design/spaces/HOME.md` sections 2 to 14, 8, 11, 13: the old contract §1 and §12); only the recipe decides colours, palette and theme (D-1304). A per-node disable toggle (a "Power" icon that would strike the node through without deleting it) is designed but **not wired up yet** — no control in the running app ever sets a node inactive; tracked as task `STM-NODE`.
 - **Performance**: Enforced via Polars' lazy evaluation, ensuring the smallest possible footprint enters the Plotnine/Matplotlib rendering pipeline.

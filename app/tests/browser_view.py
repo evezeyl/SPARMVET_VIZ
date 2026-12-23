@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/home_theater.py (the inputs home_mode, data_view, source_table, audit_compare), app/src/www/lineage_view.js (the chosen places and their Show buttons)
-# consumed_by: app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_shiny_apply_blocked.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py
+# consumed_by: app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py
 # @end_deps
 
 The mode switch (`home_mode`: "exploration" or "audit", only with the audit on) and the data choice (`data_view`: "SRC", "T1", "T2",
@@ -85,30 +85,45 @@ def set_view(page: Page, view: str) -> None:
         assert not area.count() or "No figure" not in area.inner_text(), (
             "A table is shown and no figure is: name the plot whose table the test needs with show_plot(page, '<plot id>').")
         return
-    # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot reads
-    # a table or a named T2. A test that asks for "T3" means the Result data of the open plot: when the plot reads a named T3 that is the one `T3:<id>` entry. A test that asks for "T2" with no
-    # entry `T2` gets the first named T2 on the path. Any other value is looked for as written, so a wrong name still fails.
-    # The strip is drawn again by the server when the open plot changes (and after the opening): a click that lands in that redraw is lost, and the values read before it can be those of the
-    # plot before. So: wait for Shiny to be idle, read what is offered NOW, click, and look again at the page; try again a few times, and fail plainly when the radio never stays checked.
-    last = None
-    for _ in range(5):
+    # The choices are place ids (`place_path.choices`): Source, T1, `T2:<id>` and `T3:<id>` of the places on the path of the open plot, and `T3` (= the place the plot reads) only when the plot
+    # reads a table or a named T2. A test that asks for "T2" or "T3" WITHOUT an id means "the one named T2 / named T3 of this plot" and is allowed only when the plot has exactly one: with none or
+    # several the helper fails and the test must name the place (`T3:<id>`). Any other value is looked for as written, so a wrong name still fails.
+    # No silent retries: a control that snaps back or loses a click is the fault HOME had before. Wait for the choices and for idle, choose ONCE, wait for idle, then assert that the choice is
+    # still set and that the badge of the data table names it. The only second read allowed: the choices THEMSELVES were redrawn between the read and the click (the offered values changed);
+    # when that happens twice the helper fails.
+    redraws = 0
+    while True:
         wait_shiny(page)
-        values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
-        want = view
-        if want not in values and want in ("T2", "T3"):
-            named = [v for v in values if v.startswith(f"{want}:")]
-            assert named, f"The data choice has no {want!r} and no named {want}: it offers {values}."
-            want = named[-1] if want == "T3" else named[0]
+        expect(page.locator("#data_view input").first).to_be_attached(timeout=15_000)
+        values = _offered(page)
+        want = _resolve_view(view, values)
         try:
-            # quoted: a place id such as `T2:<id>` holds a colon
-            page.locator(f'#data_view input[value="{want}"]').check(force=True, timeout=8_000)
+            page.locator(f'#data_view input[value="{want}"]').check(force=True, timeout=8_000)     # quoted: a place id such as `T2:<id>` holds a colon
         except Exception as exc:  # noqa: BLE001
-            last = exc
+            wait_shiny(page)
+            if _offered(page) == values:
+                raise AssertionError(f"The click on the data choice {want!r} was lost with the choices unchanged ({values}): {exc}") from exc
+            redraws += 1
+            assert redraws < 2, f"The choices of the data choice were redrawn twice under the click on {want!r}: {values} then {_offered(page)}"
             continue
-        wait_shiny(page)
-        if page.locator(f'#data_view input[value="{want}"]').count() and page.locator(f'#data_view input[value="{want}"]').is_checked():
-            return
-    raise AssertionError(f"The view {view!r} never stayed checked after 5 tries; the page offers {values} (last error: {last})")
+        break
+    wait_shiny(page)
+    assert page.locator(f'#data_view input[value="{want}"]').is_checked(), f"The data choice {want!r} did not stay set after the click (the control snapped back)."
+    tier = {"SRC": "Source"}.get(want, want.split(":")[0])
+    expect(page.locator("#home_data_preview_badge")).to_contain_text(f"Viewing: {tier}", timeout=10_000)
+
+
+def _offered(page: Page) -> list:
+    return page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
+
+
+def _resolve_view(view: str, values: list) -> str:
+    """The value of the data choice a test means; fails when the name is ambiguous or absent (the test names the place then)."""
+    if view in values or view not in ("T2", "T3"):
+        return view
+    named = [v for v in values if v.startswith(f"{view}:")]
+    assert len(named) == 1, f"The data choice offers {values}: {view!r} is not one place of this plot ({len(named)} named {view}); name it ({view}:<id>)."
+    return named[0]
 
 
 def show_the_plots_table(page: Page) -> None:
@@ -274,17 +289,8 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
     expect(panel).to_have_count(0, timeout=15_000)
 
 
-def choose_kind(page: Page, kind: str) -> None:
-    """The plain switch of the step bar: "filter" (Condition on rows) or "drop" (Drop columns)."""
-    expect(page.locator(".spv-stepbar-inner")).to_be_visible(timeout=15_000)
-    page.locator(f"input[name='step_kind'][value='{kind}']").evaluate("(e) => e.click()")
-    expect(page.locator(".spv-stepbar-inner")).to_have_attribute("data-kind", kind, timeout=5_000)
-    wait_shiny(page)
-
-
 def try_staged(page: Page) -> None:
-    """Press Try on the staged condition and wait for the panel of the trial."""
-    choose_kind(page, "filter")
+    """Press Try (in the Filters panel, to the right of "+ Add") on the staged condition and wait for the panel of the trial."""
     expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
     page.locator("#step_try").click()
     wait_shiny(page, 90_000)
@@ -299,12 +305,11 @@ def add_condition_step(page: Page, column: str, op: str, value, reason: str, exp
 
 
 def drop_columns(page: Page, columns: list, reason: str, expected_places: int | None = None) -> None:
-    """The whole way, for a column drop: deselect the columns in the column chooser of the table shown, Try (kind Drop columns), reason, Confirm and add at each place."""
+    """The whole way, for a column drop: deselect the columns in the column chooser of the table shown, the column drop's own Try beside the table, reason, Confirm and add at each place."""
     for column in columns:
         page.evaluate("(c) => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(c); }", column)
     wait_shiny(page)
-    choose_kind(page, "drop")
-    expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
-    page.locator("#step_try").click()
+    expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
+    page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     add_to_pipeline(page, reason, expected_places)

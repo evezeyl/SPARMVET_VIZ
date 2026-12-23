@@ -194,8 +194,12 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
 def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
     """Refuse a tab-separated file that has a row with FEWER fields than the header (D-0965). Polars pads such a row with missing values, so nothing else
     would tell the user. A row with MORE fields is refused too, with its line number: `validate_read` calls this first when the reader fails, because
-    the reader's own words do not name the line. A blank line (the one at the end of a file) is not a row,
-    a quoted field may hold a tab or a newline (the line number is the line the row starts on, the header is line 1), and a row with empty last fields
+    the reader's own words do not name the line. A blank line is not a row: Polars reads one inside the file as a row of missing values, so a blank
+    line after the header or between two rows is refused with its line (the first one, when there are several), and so are blank lines at the end of the file;
+    the line end alone (one, or Windows `\\r\\n`) closes the last row and is no blank line, and a blank first line is skipped by Polars and changes no row. A table
+    with ONE column is the exception that keeps today's behaviour: there an empty line is the only way to write a missing value, so a blank line
+    inside it stays a row (OPEN CHOICE, reported). A line of spaces only is a row of one field and is refused as a short row, a line of tabs only is a full
+    row of empty values and is valid. A quoted field may hold a tab or a newline (the line number is the line the row starts on, the header is line 1), and a row with empty last fields
     keeps its tabs and so has the full number of fields. A Parquet file has no rows of text and is not checked."""
     if file_kind(path) != "tsv":
         return
@@ -205,14 +209,19 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
         reader = csv.reader(handle, delimiter="\t", quotechar='"')
         width = None
         previous_end = 0
-        first_blank = None          # the line of the first blank line of the blank lines that end the file (D-1486)
+        first_blank = None          # the line of the first blank line of a run of blank lines after the header (D-1486)
         for row in reader:
             start = previous_end + 1
             previous_end = reader.line_num
             if not row:
-                if first_blank is None:
-                    first_blank = start
+                if first_blank is None and width is not None:
+                    first_blank = start     # a blank FIRST line is skipped by Polars and changes no row: not recorded
                 continue
+            if first_blank is not None and width is not None and width > 1:
+                raise IngestionError(
+                    f"The file '{file_name}' (table '{dataset_name}') has a blank line inside the table: line {first_blank} is empty, and a row follows it.",
+                    tip="Delete the empty line, or write the row it stands for (a row of empty values still needs its tabs). A blank line is not a row, "
+                        "and the app does not drop it or fill it in for you.")
             first_blank = None
             if width is None:
                 width = len(row)
@@ -231,7 +240,7 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
                         "and that no tab was lost in that row. The app does not fill a short row in for you.")
         # a blank line is not a row; the one that ends the last line is not even a line here, but a SECOND blank line at the end is read as a row of
         # missing values by Polars, so it is refused with its line (D-1486, consistent with D-1434)
-        if first_blank is not None and width is not None and reader.line_num >= first_blank and first_blank > 1:
+        if first_blank is not None and width is not None:
             raise IngestionError(
                 f"The file '{file_name}' (table '{dataset_name}') ends with a blank line that is not part of the table: line {first_blank} is empty.",
                 tip="Delete the empty line(s) at the end of the file, so that the last line is the last row of the table. The app does not drop it for you.")

@@ -20,15 +20,21 @@ listed with its reason (`not_exposed`), never left out silently. A parameter tha
 names a parameter plotnine does not have, or a widget that contradicts the default is an error that names the component.
 
 # @deps
-# provides: function:exact_parameters, function:accepted_names, function:canonical_name, function:is_layer, function:is_geom, class:ComponentParameterError, constant:LAYER_ARGUMENTS
+# provides: function:list_only_parameters, function:exact_parameters, function:accepted_names, function:canonical_name, function:is_layer, function:is_geom, class:ComponentParameterError, constant:LAYER_ARGUMENTS
 # consumes: libs/utils/src/utils/signature_params.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/tests/test_exact_parameters_equal_plotnine.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V3, V4)
 # @end_deps
 """
+import builtins
+import collections.abc
+import dataclasses
 import importlib
 import inspect
 import math
+import re
+import types
+import typing
 from typing import Any, Dict, Optional, Tuple
 
 from plotnine.geoms.geom import geom as _Geom
@@ -190,3 +196,106 @@ def exact_parameters(component: str, schema: Dict[str, Any]) -> Tuple[Dict[str, 
             continue
         params[name] = {**definition, **overlay.get(name, {})}
     return params, not_exposed
+
+
+# -- Where plotnine takes a list and no text (D-0051, ADR-106 V3 and V4): read from the annotation plotnine writes on the parameter.
+
+_LIST_TYPES = (collections.abc.Sequence, collections.abc.Iterable, collections.abc.Collection, list, tuple, set, frozenset)
+
+
+class _Unknown:
+    """What a name of the annotation that cannot be resolved stands for: a type nobody can judge, so the parameter is not judged."""
+
+
+class _Names(dict):
+    """The names an annotation text of plotnine may use: typing, the aliases plotnine writes for scales at runtime, and the module of the object;
+    any other name is `_Unknown` (plotnine.typing cannot always be imported at runtime, so a name only it defines is unknown here)."""
+
+    def __missing__(self, name: str):
+        return type(name, (_Unknown,), {})
+
+
+def _namespace(wrapped: Any) -> dict:
+    names = _Names(vars(builtins))
+    names.update(vars(typing))
+    names.update(vars(collections.abc))
+    names.update({"dataclasses": dataclasses, "InitVar": dataclasses.InitVar})
+    try:
+        names.update({k: v for k, v in vars(importlib.import_module("plotnine.scales._runtime_typing")).items() if not k.startswith("__")})
+    except ImportError:
+        pass
+    module = importlib.import_module(getattr(wrapped, "__module__", "plotnine"))
+    names.update({k: v for k, v in vars(module).items() if not k.startswith("__")})
+    return names
+
+
+def _arms(annotation: Any) -> list:
+    """The alternatives of an annotation, unions and optionals flattened, an `InitVar` and an `Annotated` opened."""
+    if isinstance(annotation, dataclasses.InitVar):
+        return _arms(annotation.type)
+    origin = typing.get_origin(annotation)
+    if origin in (typing.Union, types.UnionType):
+        return [arm for a in typing.get_args(annotation) for arm in _arms(a)]
+    if origin is typing.Annotated:
+        return _arms(typing.get_args(annotation)[0])
+    return [annotation]
+
+
+def _takes_text(arm: Any) -> bool:
+    """Whether an alternative is one a written text can be: `str`, a `Literal` that holds a text, anything open or unknown."""
+    if arm is str or arm is typing.Any or arm is object or isinstance(arm, (typing.TypeVar, str)):
+        return True
+    if inspect.isclass(arm) and issubclass(arm, _Unknown):
+        return True
+    origin = typing.get_origin(arm)
+    if origin is typing.Literal:
+        return any(isinstance(v, str) for v in typing.get_args(arm))
+    return False
+
+
+def _is_list(arm: Any) -> bool:
+    origin = typing.get_origin(arm) or arm
+    return inspect.isclass(origin) and issubclass(origin, _LIST_TYPES) and not issubclass(origin, (str, bytes))
+
+
+def _code_reads_text(wrapped: Any, name: str) -> bool:
+    """Whether plotnine's own code for the object tests the parameter for a text (`isinstance(self.breaks, str)`): then a text is something it handles
+    (a date scale takes a text such as `1 month` for its breaks) and the parameter is not list-only, whatever its annotation says."""
+    pattern = re.compile(rf"isinstance\(\s*(?:self\.)?{re.escape(name)}\s*,\s*(?:\(\s*)?str\b")
+    owners = inspect.getmro(wrapped) if inspect.isclass(wrapped) else (wrapped,)
+    for owner in owners:
+        if not str(getattr(owner, "__module__", "")).startswith("plotnine"):
+            continue        # typing.Generic, ABC, object: no plotnine code
+        try:
+            if pattern.search(inspect.getsource(owner)):
+                return True
+        except (OSError, TypeError):
+            return True        # the code cannot be read: not judged, so a text is not refused
+    return False
+
+
+def list_only_parameters(component: str, schema: Dict[str, Any]) -> frozenset:
+    """The parameters of a signature-read component whose annotation takes a list (a sequence, a tuple) and no text, and whose code does not read a text
+    either: there a text such as `abc` is not what plotnine means (it is taken letter by letter), so a recipe that writes one is refused (D-0051, ADR-106
+    V3, V4). Read from plotnine, never from a list of names. NOT in the result: a parameter whose annotation has a text alternative (`str`, a `Literal` of
+    words), an open one (`Any`) or one that cannot be resolved; one that also takes a single number (`float | list[float]`: a text may be a data value of a
+    discrete axis, which the annotation does not say); one whose code tests for a text. A layer (geom or stat) has no such annotation: empty."""
+    wrapped = _wrapped(component, schema)
+    if is_layer(wrapped):
+        return frozenset()
+    names = _namespace(wrapped)
+    found = set()
+    for p in read_parameters(wrapped, component):
+        if p.variadic or p.annotation is EMPTY:
+            continue
+        annotation = p.annotation
+        if isinstance(annotation, str):
+            try:
+                annotation = eval(annotation, {}, names)    # noqa: S307 - plotnine's own annotation text, names from typing and plotnine
+            except Exception:  # noqa: BLE001 - an annotation that cannot be read is not judged
+                continue
+        arms = _arms(annotation)
+        if (arms and any(_is_list(a) for a in arms) and not any(_takes_text(a) for a in arms)
+                and not any(a in (int, float, complex) for a in arms) and not _code_reads_text(wrapped, p.source)):
+            found.add(p.name)
+    return frozenset(found)

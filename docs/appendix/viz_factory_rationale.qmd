@@ -8,6 +8,7 @@ During the Phase 4 and Phase 5 implementation, several deviations from the initi
 
 ### A. Explicit Categorization (`_discrete` vs `_manual`)
 The initial requirement included several `_manual` scales (e.g., `plotnine_scale_size_manual`). We prioritized the implementation of `_discrete` and `_identity` versions first.
+
 - **Why**: `_discrete` scales provide automatic categorical mapping (e.g., selecting distinct sizes from a range based on group count), which is more robust for a declarative metadata engine than requiring the user to specify every manual value.
 - **Why Identity**: Identity scales were expanded to all aesthetics to ensure that data containing direct visual instructions (e.g., a "Shape" column with 'o' or 's') could be rendered without intermediate transformation.
 
@@ -16,6 +17,7 @@ Linetype was missing from the initial task skeleton but was identified as a **Co
 
 ### C. Deferral of Binned Scales
 Binned scales (`scale_color_binned`, `scale_size_binned`) were deferred to a later phase. 
+
 - **Reasoning**: These are newer features in `Plotnine` 0.16.x (not yet released against this project's pinned 0.15.x) and are primarily used for quantization of continuous variables into discrete legend chunks. For the current MVP (Minimum Viable Product), discrete categorical and direct continuous scales provide higher immediate value.
 
 ## 3. Deferred Task List (Future Implementation)
@@ -42,6 +44,7 @@ During the transition across Plotnine 0.15.x point releases (pinned `>=0.15.4,<0
 
 ### B. Resolution: The Formula Parser
 We implemented an internal formula parser within `handle_facet_grid`:
+
 - It splits the `facets` string by `~`.
 - It converts `.` tokens to `None` for compatibility.
 - It maps the results to explicit `rows` and `cols` keys in the Plotnine constructor.

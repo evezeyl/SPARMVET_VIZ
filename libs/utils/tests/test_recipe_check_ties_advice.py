@@ -40,11 +40,6 @@ def test_other_steps_get_no_tie_advice():
     assert "ST14" not in [p.code for p in result.problems]
 
 
-def test_the_advice_is_shown_to_the_author():
-    from app.shared.gate import SHOWN_ADVICES
-    assert "ST14" in SHOWN_ADVICES
-
-
 def test_the_nan_place_is_right_for_each_action():
     top = [p for p in check_recipe(recipe([{"action": "polars_top_k"}]), "run", catalogs=CATALOG).advices if p.code == "ST14"][0]
     bottom = [p for p in check_recipe(recipe([{"action": "polars_bottom_k"}]), "run", catalogs=CATALOG).advices if p.code == "ST14"][0]

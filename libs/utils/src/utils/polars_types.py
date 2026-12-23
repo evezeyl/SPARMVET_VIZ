@@ -6,15 +6,14 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, function:dtype_of_text, constant:PARAMETER_KEYS
-# consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/formula_check.py (dtype_of_text), libs/utils/tests/test_polars_types.py, libs/utils/tests/test_formula_reads.py
+# provides: function:text_dtype_names, function:dtype_with_parameters, function:columns_taken, constant:PARAMETER_KEYS
+# consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
 """
-import ast
 import io
 from functools import lru_cache
-from typing import Dict, Tuple
+from typing import Dict, Sequence, Tuple
 
 import polars as pl
 
@@ -70,26 +69,9 @@ def dtype_with_parameters(name: str, field: dict):
     return cls()
 
 
-def dtype_of_text(text: str):
-    """The Polars dtype a type of a plan is written as (`str(dtype)`: `Int64`, `List(Int64)`, `Datetime(time_unit='us', time_zone=None)`), or None when the text is not one.
-    Only dtype names and literals are read (nothing is evaluated)."""
-    def read(node):
-        if isinstance(node, ast.Name):
-            return named(node.id)()
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            return named(node.func.id)(*(read(a) for a in node.args), **{k.arg: read(k.value) for k in node.keywords})
-        if isinstance(node, ast.Dict):
-            return {ast.literal_eval(k): read(v) for k, v in zip(node.keys, node.values)}
-        return ast.literal_eval(node)
-
-    def named(name: str):
-        cls = getattr(pl, name, None)
-        if not (isinstance(cls, type) and issubclass(cls, pl.DataType)):
-            raise ValueError(f"{name} is not a Polars dtype")
-        return cls
-
+def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:
+    """The names of a table that a text such as `*` or `^n.*$`, written where a step lists its columns, takes: the engine's own answer, in the order of the table; none when the engine refuses the text."""
     try:
-        found = read(ast.parse(text, mode="eval").body)
-    except Exception:  # noqa: BLE001 - a type the engine writes in a form this reader does not know: the caller is told that it is not known
-        return None
-    return found if isinstance(found, pl.DataType) else None
+        return tuple(pl.LazyFrame(schema={name: pl.Null for name in names}).select(pl.col(pattern)).collect_schema().names())
+    except Exception:  # noqa: BLE001 - not a pattern the engine knows: the step itself fails on it, with or without the column
+        return ()

@@ -12,7 +12,6 @@ removes the samples s1 to s15). The value list and the table rows are checked se
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_tier_decides_filter_form.py -q
 """
-import shutil
 import socket
 import subprocess
 import time
@@ -29,6 +28,7 @@ from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.shared.gate import validate_data_analysis_recipe
 from app.modules.session_manager import make_audit_step
 from app.modules.t3_audit_engine import dialog_rows_signature, stored_table_identity, value_choices
+from app.tests.conftest import own_run_folder
 from app.tests.audit_nodes import audited_lf
 from app.tests.browser_view import in_audit_mode, set_mode, set_view, show_place, show_plot
 from app.tests.subprocess_env import app_command, app_env
@@ -41,7 +41,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_tier_filter"
+WORK = own_run_folder("browser_tier_filter")
 REMOVED = [f"s{i}" for i in range(1, THRESHOLD)]            # s1 .. s15: the rows the audited step removes
 KEPT = [f"s{i}" for i in range(THRESHOLD, N + 1)]           # s16 .. s30
 EVERY = [f"s{i}" for i in range(1, N + 1)]
@@ -193,7 +193,6 @@ def _free_port() -> int:
 @pytest.fixture(scope="module")
 def staged_app():
     """The app on a deployment of its own: one table of 30 samples (sample_id, year, score) and one plot of the samples per year."""
-    shutil.rmtree(WORK / "user", ignore_errors=True)       # a session of an earlier run would be offered for "Continue" with its own (older) copy of the recipe
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label='t')

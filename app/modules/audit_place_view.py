@@ -50,12 +50,12 @@ WHAT THE CALLER (SLICE 3) MUST DO
 - The readers must raise for an audit step that cannot run, and the screen shows that error in the table's place: this module never turns an error into another table.
 - Show `TableFacts.words` in the title, and `Viewed.note`, `no_plot_reads` and `from_open_plot` as the design says.
 
-Consumed by: app/tests/test_audit_place_view.py (slice 3 wires it into app/handlers/home_theater.py). If deleted: nothing, until slice 3.
+Consumed by: app/tests/test_audit_place_view_places.py (slice 3 wires it into app/handlers/home_theater.py). If deleted: nothing, until slice 3.
 
 # @deps
 # provides: function:step_place_refusal, const:NOT_A_STEP_PLACE, function:viewed, function:table_for, function:view_identity, function:condition_fits, class:Viewed, class:TableFacts, class:Readers, class:NothingToShow, constant:SOURCE
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/lineage_data.py (Lineage), app/modules/t3_audit_engine.py (view_key, viewed_table), app/modules/place_path.py (resolve, start_choice), app/modules/audit_places.py (plots_below)
-# consumed_by: app/tests/test_audit_place_view.py
+# consumed_by: app/tests/test_audit_place_view_places.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0311, D-0457, D-0505, D-0506, D-0622, D-0630, D-0632)
 # @end_deps
 """

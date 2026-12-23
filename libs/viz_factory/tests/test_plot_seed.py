@@ -141,7 +141,9 @@ def test_audit_pin_beats_recipe_seed_in_the_picture(df):
 
 
 def test_a_layer_that_writes_no_seed_has_the_factory_seed_in_the_picture(df):
-    assert np.array_equal(positions(df, jitter()), positions(df, jitter(random_state=DEFAULT_RANDOM_STATE)))
+    # (the exact `plotnine_geom_point` with `position: jitter` is refused without a written seed, D-1603; the modified one keeps the default)
+    modified = [{"name": "modif_geom_jitter"}]
+    assert np.array_equal(positions(df, modified), positions(df, [{"name": "modif_geom_jitter", "params": {"random_state": DEFAULT_RANDOM_STATE}}]))
 
 
 # ---------------------------------------------------------------------------
@@ -163,7 +165,7 @@ def test_the_order_audit_pin_then_layer_number_then_recipe_default_then_zero():
 
 def test_the_recipe_default_gives_the_seed_in_the_picture_and_a_layer_number_still_holds(df):
     assert np.array_equal(positions(df, jitter(), plot_defaults={"random_state": 7}), positions(df, jitter(random_state=7)))
-    assert not np.array_equal(positions(df, jitter(), plot_defaults={"random_state": 7}), positions(df, jitter()))
+    assert not np.array_equal(positions(df, jitter(), plot_defaults={"random_state": 7}), positions(df, jitter(random_state=DEFAULT_RANDOM_STATE)))
     assert np.array_equal(positions(df, jitter(random_state=123), plot_defaults={"random_state": 7}), positions(df, jitter(random_state=123)))
 
 

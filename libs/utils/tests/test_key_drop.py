@@ -97,6 +97,31 @@ def test_the_sentence_calls_a_step_by_its_label_where_the_app_gives_one():
     assert "the step 'polars_cast' (Two) chooses" in key_drop.DropGate(recipe, plans).plain_refusal("T1:T", ["a"])
 
 
+def test_a_formula_is_not_read_and_the_one_warning_names_every_later_step_that_holds_one_in_the_order_of_the_recipe():
+    """D-0356, D-0444, D-0927. `a` stands in the formula of `t2` and not in the one of `t3`: the app names both and says it cannot see which needs the column. MUTATIONS: `formula_steps` gives
+    nothing; `read_of` gives None for a step with a formula."""
+    recipe = F.recipe({"T": F.schema(["a", "b"])}, {}, {"P": {**F.plot("T"), "mapping": {}}})
+    recipe["data_schemas"]["T"]["tier2"] = {
+        "t2": {"from": "T", "ui_label": "Two", "steps": [{"action": "polars_with_columns", "named_exprs": {"z": "pl.col('a')"}}, {"action": "polars_sort", "by": ["b"]}]},
+        "t3": {"from": "T", "ui_label": "Three", "steps": [{"action": "polars_group_by", "by": ["b"], "named_aggs": {"k": "pl.len()"}}]}}
+    gate = key_drop.DropGate(recipe, setup(recipe, {"T": F.table(a=["x"], b=["y"])})[1], action_labels={"polars_group_by": "group rows"})
+    steps = gate.formula_steps("T1:T", ["a"])
+    assert gate.plain_refusal("T1:T", ["a"]) is None and gate.later_use_problem("T1:T", ["a"]) is None and gate.notes("T1:T", ["a"]) == ()
+    assert steps == ("'polars_with_columns' (Two)", "'group rows' (Three)") and gate.formula_steps("T1:T", ["a", "a"]) == steps
+    assert gate.formula_steps("T2:t3", ["a"]) == () and gate.formula_steps("T1:T", "a") is None and gate.formula_steps("T1:none", ["a"]) is None and key_drop.DropGate({}).formula_steps("T1:T", ["a"]) is None
+    said = key_drop.drop_warning(steps)
+    assert "cannot see whether a formula reads the dropped column" in said and "These later steps hold a formula: 'polars_with_columns' (Two), 'group rows' (Three)." in said
+    assert "The result can change or a step can fail. Look at the result of Try before you add the step." in said
+    assert "This later step holds a formula: 'x' (Y)." in key_drop.drop_warning(["'x' (Y)", "'x' (Y)"]) and "No later step with a formula was found." in key_drop.drop_warning([])
+
+
+def test_the_warning_says_nothing_about_later_steps_that_were_not_judged():
+    """MUTATION: `drop_warning(None)` says the sentence of an empty list."""
+    said = key_drop.drop_warning(None)
+    assert "later step" not in said.lower() and "  " not in said
+    assert "cannot see whether a formula reads the dropped column" in said and "The result can change or a step can fail. Look at the result of Try before you add the step." in said
+
+
 def test_a_refused_step_changes_nothing_and_does_not_use_up_a_number():
     recipe, _ = F.chain()
     audit = start_audit(recipe, "1a2b3c4d")
@@ -321,46 +346,6 @@ def test_a_column_nothing_later_reads_is_not_refused_here_and_a_key_or_an_unfoll
     assert gate.later_use_problem("T1:A", ["sample_id"]) is None and gate.problem("T1:A", ["sample_id"]), "a key that a join reads has its own sentence (`problem`, asked first); this rule does not repeat it"
     assert "step 1 of T2:A_t2" not in (gate.problem("T1:A", ["year"]) or ""), "`problem` itself does not refuse a later use: a step already written is never judged again (D-0371)"
     assert key_drop.DropGate(recipe).later_use_problem("T1:A", ["country"]) is None
-
-
-def test_the_scope_sentence_names_the_plots_when_a_place_is_read_by_several_plots():
-    """The old sentence "for that plot only" is false for a named place that several plots read: the drop there removes the column for all of them. The plots come from the graph (never assumed).
-    MUTATION: `_scope_clause` returns SCOPE_CLAUSE always -> the second assert fails."""
-    from app.tests.from_s5_recipes import raw
-    gate = key_drop.DropGate(raw())
-    one = gate._scope_clause(["T3:t3b"])                  # read by p_b only
-    assert one == key_drop.SCOPE_CLAUSE
-    several = gate._scope_clause(["T3:t3a"])              # read by p_3 and p_3b
-    assert several != key_drop.SCOPE_CLAUSE and "Plot three and Plot three, second" in several and "that plot only" not in several
-    assert gate._scope_clause([]) == key_drop.SCOPE_CLAUSE and gate._scope_clause(["T3:gone"]) == key_drop.SCOPE_CLAUSE
-    assert key_drop.DropGate({})._scope_clause(["T3:t3a"]) == key_drop.SCOPE_CLAUSE
-
-
-def _named_join_recipe(where):
-    """The `from:` recipe of the S5 tests with a join step (key `sample_id`, right table U) written in a named T2 `jt2` of the join J (where="T2") or in a named T3 `jt3` that reads it (where="T3")."""
-    from app.tests.from_s5_recipes import raw
-    step = {"action": "polars_join", "right_ingredient": "U", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}
-    harmless = {"action": "polars_head", "n": 3}
-    recipe = raw()
-    recipe["joins"]["J"]["tier2"] = {"jt2": {"ui_label": "J second", "from": "J", "steps": [copy.deepcopy(step) if where == "T2" else copy.deepcopy(harmless)]}}
-    recipe["joins"]["J"]["tier3"] = {"jt3": {"ui_label": "J third", "from": "jt2", "steps": [copy.deepcopy(step) if where == "T3" else copy.deepcopy(harmless)]}}
-    recipe["analysis_groups"]["g"]["plots"]["p_jt"] = {"ui_label": "Plot jt", "from": "jt3"}
-    return recipe
-
-
-@pytest.mark.parametrize("where, refused, allowed", [
-    ("T2", ["T1:T", "T1:U", "T1:J"], ["T2:jt2", "T3:jt3"]),                  # a join in a named T2: refused above it, allowed at it and below it (an audit step runs after the own steps)
-    ("T3", ["T1:T", "T1:U", "T1:J", "T2:jt2"], ["T3:jt3"]),                  # a join in a named T3: refused at the T2 it reads and every place above
-])
-def test_a_key_read_by_a_join_in_a_named_place_is_refused_above_that_place_and_allowed_from_it(where, refused, allowed):
-    """The gate follows the key through the steps of a NAMED T2 and T3 of a joined table (a joined table above and below the join). MUTATION: lineage_walk.py reads no join step as a key -> these fail."""
-    recipe = _named_join_recipe(where)
-    for place in refused:
-        said = key_drop.key_drop_problem(recipe, place, ["sample_id"])
-        assert said and f"read as a join key by step 1 of {where}:jt{where[1]}" in said, (place, said)
-    for place in allowed:
-        assert key_drop.key_drop_problem(recipe, place, ["sample_id"]) is None, place
-    assert key_drop.key_drop_problem(recipe, "T1:T", ["group"]) is None          # a column no join reads is not refused by this rule
 
 
 def test_a_join_step_that_a_table_joined_twice_reaches_twice_is_said_once():

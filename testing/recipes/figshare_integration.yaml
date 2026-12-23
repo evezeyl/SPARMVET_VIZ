@@ -71,7 +71,7 @@ metadata_schema:
 joins:
   figshare_triple_join:
     ui_label: "figshare triple join"
-    description: '3-way left join: phenotypes (data table first) -> genotypes -> metadata (a left join, D-0633).
+    description: '3-way left join: phenotypes (data table first) -> genotypes -> metadata (a left join).
       Phenotypes expand rows per antibiotic (MIC). Genotypes expand rows per detected
       gene. The join is intentionally "long" to enable faceted visualisation.'
     from: [fg_phenotypes, fg_genotypes, metadata_schema]

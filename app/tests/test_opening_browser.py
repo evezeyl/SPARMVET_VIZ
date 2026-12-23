@@ -27,6 +27,8 @@ from app.tests.example_data_page import auto_continue
 
 from app.tests import gate_stage as g
 from app.tests.browser_view import set_mode
+from app.shared.build import named_place_path_for
+from utils.recipe_tiers import named_place_index, place_kind
 from app.tests.gate_stage import wait_shiny
 
 # Collects every message the progress line shows (the page may show only the last one at any moment).
@@ -79,7 +81,15 @@ def test_the_progress_line_moves_and_goes_the_tables_are_stored_and_a_plot_switc
         expect(page.locator("#dynamic_tabs img").first).to_be_visible(timeout=60_000)
 
         stored = store_state(g.WORK)
-        assert stored and any(name.endswith("__T2.parquet") for name in stored), f"the tables are stored by key: {sorted(stored)}"
+        # the stored name of a named T2 is made by the helper of the build (`<recipe>@<table>__T2_<id>.parquet`): every named T2 of the recipe is stored, once, and nothing is stored under the old unnamed T2 name
+        raw = g.shipped_recipe_raw()
+        t2_ids = [place for place in named_place_index(raw) if place_kind(raw, place) == "T2"]
+        assert t2_ids, "the recipe has named T2s"
+        expected = [named_place_path_for(raw, anchors_of(g.WORK), g.STAGE, place).name for place in t2_ids]
+        assert len(set(expected)) == len(expected)
+        names = sorted(stored)
+        assert all(names.count(name) == 1 for name in expected), f"each named T2 is stored once: expected {expected}, stored {names}"
+        assert not [n for n in names if n.endswith("__T2.parquet")], f"no table is stored under the old unnamed T2 name: {names}"
         built_before = len(built_lines(log))
         # switch through the plot tabs of the first group: every one reads its stored table
         tabs = page.locator("#dynamic_tabs .nav-underline .nav-link, #dynamic_tabs .nav-tabs .nav-link")

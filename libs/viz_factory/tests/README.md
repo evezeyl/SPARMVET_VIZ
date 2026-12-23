@@ -1,10 +1,10 @@
-# Viz Factory Artist Integrity Suite 🎨
+# Viz Factory tests 🎨
 
 This directory contains visual validation tests for the Electronic Artist Pillar (VizFactory).
 
 ## Tiered Data Integration (ADR-024)
 
-The test runner (`debug_runner.py`) has been synchronized to support the tiered data lifecycle. While VizFactory primarily focuses on Tier 3 (Plot Layers), the table a plot names in `from:` is built from the steps written in the tables of the data analysis recipe (a plot holds no steps):
+The plot of a recipe follows the tiered data lifecycle. While VizFactory primarily focuses on Tier 3 (Plot Layers), the table a plot names in `from:` is built from the steps written in the tables of the data analysis recipe (a plot holds no steps):
 
 ```yaml
 analysis_groups:
@@ -13,25 +13,15 @@ analysis_groups:
     plots:
       example_plot:
         ui_label: "Example"
-        from: geom_point_test
+        from: table
         mapping: { x: "x", y: "y" }
         layers:
           - name: plotnine_geom_point
 ```
 
-## Test Runners
+## The example of each component is its test
 
-- **debug_runner.py**: Single-plot renderer. Generates comparison plots (Baseline vs. Applied) for geoms and positions.
-  - usage: `python debug_runner.py path/to/data_analysis_recipe.yaml --output_dir tmp/viz/`
-- **viz_factory_integrity_suite.py**: Batch processor that renders every registered plot component and generates an integrity report.
-
-## Baseline Comparisons
-
-For geoms and positions, the runner automatically generates a side-by-side comparison:
-
-- **Left**: Default (Identity) state.
-- **Right**: Applied data analysis recipe state.
-Artifacts are saved as PNG files in `tmp/viz_factory/`.
+The hand-written test recipes, `debug_runner.py` and the integrity suite were removed (D-0051, ADR-106 V10). `test_every_yaml_example_renders.py` draws the `yaml_example` of every registered component and checks it, in a small generated recipe, with the recipe check. `debug_gallery.py` renders the plots of a recipe to PNG files. The `.tsv` files in `test_data/` stay (`libs/utils/tests/test_field_suggest.py` reads them).
 
 ## Pytest — fast component contract check
 

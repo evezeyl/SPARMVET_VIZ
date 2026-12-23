@@ -10,7 +10,7 @@ What the design expects (stated before the run, D-0561), on the demo `1_test_dat
 - the refusal is the same DECISION as before (a drop is refused by `plain_refusal` exactly when `problem` or `later_use_problem` refuses it): only the words changed;
 - the words name the column, the table and its tier, the tables and plots by the names the user sees, and carry no node id (`T1:ST22_Anchor`) and no step number ("step 8 of");
 - the sentence is one sentence, short (the old one was several hundred characters and listed every join step);
-- the counts of the walk: at the ResFinder table (tier 1) 7 columns, 6 refused with a real reason (1 join key, 5 read by a later step or drawn by a plot), 1 not refused;
+- the counts of the walk: at the ResFinder table (tier 1) 7 columns, 6 refused with a real reason (1 join key, 5 read by a later step or drawn by a plot), 1 not refused (only a formula names it);
 - a plot that draws the column is named; a join key names the tables whose join needs it.
 
 Mutation index (each seen failing): MUTATION P1 `plain_refusal` returns None for a certain join need; MUTATION P2 the sentence is built with the node id instead of the shown name.
@@ -55,16 +55,20 @@ def test_the_same_columns_are_refused_as_before_only_the_words_changed(world, pl
         assert (old is None) == (new is None), (place, column, old, new)
 
 
-def test_at_the_resfinder_table_every_column_is_refused_with_a_real_reason(world):
-    """The count of the walk: 1 join key, 6 columns a later step reads or a plot draws. The marker of the ids is one of them: a later formula names it (D-0927)."""
+def test_at_the_resfinder_table_six_of_seven_columns_are_refused_with_a_real_reason_and_the_seventh_is_told_with_its_formula(world):
+    """The count of the walk: 1 join key, 5 columns a later step reads or a plot draws. The marker of the ids is read by formulas only: the app does not read them, so the drop is accepted and the
+    warning names the steps (D-0356, D-0927)."""
     place = "T1:ResFinder"
     found = {c: world.gate.plain_refusal(place, [c]) for c in columns_at(world, place)}
-    assert len(found) == 7 and all(found.values())
-    refused = found
+    refused = {c: said for c, said in found.items() if said}
+    assert len(found) == 7 and set(found) - set(refused) == {"ResFinder_not_in_original_data"}
     assert "key of a later join" in refused["sample_id"]
-    for column in ("gene", "predicted_phenotype", "identity", "overlap", "status", "ResFinder_not_in_original_data"):
+    for column in ("gene", "predicted_phenotype", "identity", "overlap", "status"):
         assert "read by a later step" in refused[column], (column, refused[column])
-    assert "the plot AMR Heatmap" in refused["gene"] and "the plot Virulence Variants" in refused["status"], "a plot that draws the column is named by its name"
+    steps = world.gate.formula_steps(place, ["ResFinder_not_in_original_data"])
+    assert steps and all(one in key_drop.drop_warning(steps) for one in steps)
+    assert "the plot AMR Heatmap" in refused["gene"], "a plot that draws the column is named by its name"
+    assert "drawn by" not in refused["status"] and refused["status"].endswith("(ST22 Anchor)."), "no plot draws `status` any more (the figure Virulence Variants was replaced, 2026-12-21): only a later step reads it, and the sentence says so"
 
 
 def test_the_words_are_one_short_sentence_with_the_names_the_user_sees(world):
@@ -84,9 +88,9 @@ def test_the_table_and_tier_are_named_as_the_lineage_panel_names_them(world):
 
 
 def test_several_columns_are_named_each_with_its_reason(world):
-    sentence = world.gate.plain_refusal("T1:ST22_Anchor", ["sample_id", "Selected_Virulence_Genes", "status"])
-    assert sentence.startswith("Cannot drop 'sample_id', 'Selected_Virulence_Genes', 'status' at ST22 Anchor (Table, T1): ")
-    assert "'status' is drawn by the plot Virulence Variants" in sentence and "'Selected_Virulence_Genes' is read by a later step (" in sentence and not NODE_ID.search(sentence)
+    sentence = world.gate.plain_refusal("T1:Virulence_by_ST", ["sequence_type", "Selected_Virulence_Genes"])
+    assert sentence.startswith("Cannot drop 'sequence_type', 'Selected_Virulence_Genes' at Samples, their sequence type and virulence genes (Table, T1): ")
+    assert "drawn by the plot Virulence genes by sequence type" in sentence and not NODE_ID.search(sentence)
 
 
 def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(world):

@@ -15,7 +15,7 @@ The values of the data choice (PROVISIONAL names): `SRC`, `T1`, `T2:<named T2 id
 Consumed by: app/handlers/home_theater.py, app/modules/audit_place_view.py, app/modules/tables_list.py, app/tests/test_place_path.py.
 
 # @deps
-# provides: function:plot_path, function:path_of, function:choices, function:table_choices, function:start_choice, function:resolve, function:place_text, function:plot_place, function:is_choice, class:Choice, constant:SRC, constant:T1, constant:T3_EQUAL
+# provides: function:plot_path, function:path_of, function:choices, function:table_choices, function:start_choice, function:resolve, function:place_text, function:place_text_with_table, function:plot_place, function:is_choice, class:Choice, constant:SRC, constant:T1, constant:T3_EQUAL
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/handlers/home_theater.py, app/modules/audit_place_view.py, app/modules/tables_list.py, app/tests/test_place_path.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md sections 7.1, 9.1
@@ -94,6 +94,17 @@ def place_text(graph: RecipeGraph, raw: Any, node_id: str) -> str:
     if node.kind == "T1":
         return "T1"
     return node_id
+
+
+def place_text_with_table(graph: RecipeGraph, raw: Any, node_id: str) -> str:
+    """A place named where no table is around it (a tag beside an audit step, the badge of a plot): `place_text`, and for a tier 1 `T1: <shown name of the table>` (the bare `T1` of the data
+    choice names no table). A node the recipe does not have is named by its id, never by another place. PROVISIONAL words for the tier 1 form."""
+    if not graph.has_node(node_id):
+        return node_id
+    node = graph.node(node_id)
+    if node.kind == "T1":
+        return f"T1: {_table_text(raw, node.name)}"
+    return place_text(graph, raw, node_id)
 
 
 def _table_text(raw: Any, table: str) -> str:

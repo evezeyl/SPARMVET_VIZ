@@ -1,16 +1,16 @@
-"""One format number for session files (D-0312) and a Restore that refuses a session of another recipe (D-0317).
+"""One format number for session files (D-0312) and a Restore that refuses a session that names no recipe (the refusal of another recipe, D-0317 first half, was retired by Eve 2026-12-21 and replaced by D-1696).
 
 D-0312: every writer writes `schema_version` (SESSION_FORMAT_VERSION) and every reader compares it: a file with no number, a lower
-one or a higher one is refused as a whole with a plain line, nothing is converted. D-0317: a session whose recipe is not the open
-recipe is refused on Restore, nothing is applied. The same recipe with another content hash (b) keeps the warning and restores (not
-covered by D-0317, tested as unchanged); the same recipe on other main data is refused (G1, S1).
+one or a higher one is refused as a whole with a plain line, nothing is converted. A session whose recipe is not the open recipe runs on
+its own copy (`test_restore_branch_order.py`). The same recipe with another content hash keeps restoring, tested as unchanged; the same
+recipe on other main data is refused (G1, S1).
 
 Mutation index (grep "MUTATION"; each seen failing):
   MUTATION F1  `_read_current_json` / `read_register` does not compare the number
   MUTATION F2  the zip import does not compare the number before extraction
   MUTATION F3  `ensure_register` writes over a refused record
   MUTATION F4  `write_t3_ghost` writes `tier_toggle` again
-  MUTATION R1  `_restore_session` does not refuse a session of another recipe
+  MUTATION R1  `_restore_session` does not refuse a record that names no recipe
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_format_and_recipe.py -q
 """
@@ -237,35 +237,22 @@ def test_a_restore_of_a_refused_session_says_so_and_changes_nothing(tmp_path, mo
     assert _state(screen) == before
 
 
-# D-0317 (a): another recipe id is refused and nothing is applied
-def test_a_session_of_another_recipe_is_refused_and_nothing_is_applied(tmp_path, monkeypatch):
+# Eve 2026-12-21: another recipe id is no refusal any more (the session runs on its own copy: `test_restore_branch_order.py`); a record that names no recipe is refused
+def test_a_session_that_names_no_recipe_is_refused_and_nothing_is_applied(tmp_path, monkeypatch):
     """MUTATION R1 fails here."""
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="other_recipe")
+    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     _save_step(screen.manager)
+    reg = screen.manager.read_register(KEY)
+    reg["data_analysis_recipe_id"] = ""
+    sr.write_register(screen.manager.folder_of(KEY), reg)
     before = _state(screen)
     screen.run("_handle_session_actions")
-    assert screen.texts("error") == [f"❌ Session {KEY} belongs to another recipe (tiny). Open that recipe first, then restore the session."]
-    assert screen.texts("warning") == [] and screen.texts("message") == []
+    [text] = screen.texts("error")
+    assert "does not say which recipe it belongs to" in text and KEY in text
     assert _state(screen) == before and "audit_pipeline" not in before
 
 
-def test_the_refusal_names_the_label_when_there_is_one(tmp_path, monkeypatch):
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="other_recipe")
-    screen.manager.set_session_label(KEY, "my run")
-    screen.run("_handle_session_actions")
-    assert "Session my run belongs to another recipe (tiny)." in screen.texts("error")[0]
-
-
-def test_no_open_recipe_refuses_too_and_applies_nothing(tmp_path, monkeypatch):
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="")
-    _save_step(screen.manager)
-    before = _state(screen)
-    screen.run("_handle_session_actions")
-    assert "no recipe is open" in screen.texts("error")[0]
-    assert _state(screen) == before
-
-
-# D-0317 (b): the same recipe id with another content hash is NOT covered. W2: a view runs the session's own flat copy of its template (`test_session_copy_restore.py`), never compared
+# the same recipe id with another content hash is NOT covered. W2: a view runs the session's own flat copy of its template (`test_session_copy_restore.py`), never compared
 # with the template on disk; this scene has no orchestrator: the Restore goes through and says nothing about a recipe version
 def test_the_same_recipe_with_another_content_hash_restores_when_there_is_no_recipe_to_compare_with(tmp_path, monkeypatch):
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})

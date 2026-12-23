@@ -19,6 +19,19 @@ TITLE = "TEST LAB"
 SUBTITLE = "Prepare files for HOME"          # PROVISIONAL (design 4.1, 3.5)
 ENTRY = "Prepare and check files"
 
+# The explanation at the top of the central panel (Eve's answer to item 333, 2026-12-23; PROVISIONAL words, word for word).
+TOOL_TITLE = "Prepare and check files."
+TOOL_INTRO = ("Check that your data files are clean and ready to use in HOME. Add one or more files, the metadata file too: it is often where the problems are. "
+              "The app looks at the ids and fields of all the files together, shows each problem as an item, and you decide what to do with it.")
+TOOL_STEPS = (
+    "(1) Check ids and fields: do the sample ids match across the files? Are the fields the recipe expects there?",
+    "(2) Decide each problem: for example \"S2\" and \" S2\" with a space; your decisions are written in a copy of the file.",
+    "(3) Similar spellings: \"S2\" and \"s2\" may be the same id; the app only suggests, and you decide.",
+    "(4) Convert the format: files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads.",
+    "(5) Check that HOME accepts the copies: they go through HOME's own Data Import check.",
+)
+TOOL_PROMISE = "Your files are never changed. Nothing is written until every item is decided."
+
 ENCODING_NAMES = {"utf-8": "UTF-8", "windows-1252": "Windows-1252", "latin-1": "Latin-1", "utf-16": "UTF-16"}
 SEPARATOR_NAMES = {"\t": "Tab", ",": "Comma", ";": "Semicolon"}
 
@@ -215,7 +228,7 @@ FILE_BOX = "Add files (.tsv, .txt, .csv, .xlsx, .xlsm, .xls)"
 FILE_BUTTON = "Add files"
 FILE_PLACEHOLDER = "No file added"
 SHEETS_TO_READ = "Sheets to read: "
-STEP5_NOTE = "5 Check for HOME: not in this version"
+STEP5_NOTE = "5 Check that HOME accepts the copies: not in this version"
 NO_ID_OPTION = "This table has no id column (a look-up table)"
 CHOOSE_ID = "Choose the id column"
 CHOOSE_ENCODING = "Choose the encoding"
@@ -245,7 +258,7 @@ NO_ITEM_KINDS_PENDING = "No item is open. The fixes of the characters inside val
 NOTHING_TO_DECIDE = "Nothing to decide: no item was found in these files."
 STATE_FIXED = "fixed"
 STATE_KEPT = "kept as written"
-TOP_SUMMARY_EMPTY = "Add your files. Nothing is written until every item is decided, and your files are never changed."
+TOP_SUMMARY_EMPTY = ""      # the explanation is at the top of the central panel (TOOL_*)
 BOM_ROW = "(an invisible marker at the start of the file)"
 
 # buttons and titles of the items
@@ -580,7 +593,7 @@ STALE = "That is no longer open."
 QUESTION_MAKE_ONE = "Make them one sample"      # PROVISIONAL words
 QUESTION_GO_BACK = "Go back"
 QUESTION_CLOSED = "Nothing was decided."
-STEP_NAMES = {"files": "1 Files", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items", "write": "6 Write"}
+STEP_NAMES = {"files": "1 Files: convert the format", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items: decide each problem", "write": "6 Write"}
 TOOL_PREPARE = "prepare"                                  # the key of the tool "Prepare and check files" (the value the menu sends)
 MENU_LABEL = "Tools of TEST LAB"                          # for a screen reader
 RIGHT_NO_DECISIONS = "This tool has no decisions."       # PROVISIONAL: one line in the right panel while a tool without decisions is open

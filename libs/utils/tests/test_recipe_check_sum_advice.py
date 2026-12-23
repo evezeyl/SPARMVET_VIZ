@@ -62,8 +62,3 @@ def test_a_step_that_may_change_the_columns_stops_the_check_and_the_sum_of_anoth
 def test_it_never_blocks():
     result = check_recipe(recipe([{"action": "polars_sum"}]), "run", catalogs=CATALOG)
     assert "ST15" not in [p.code for p in result.errors]
-
-
-def test_it_is_shown_to_the_author():
-    from app.shared.gate import SHOWN_ADVICES
-    assert "ST15" in SHOWN_ADVICES

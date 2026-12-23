@@ -387,7 +387,7 @@ The column "Today" was brought up to date on 2026-11-20 (slices A and B merged o
 | My view without sandbox flag | gone: without the sandbox flag only Exploration exists (slice B) | not offered |
 | `comparison_mode_enabled` | child of the sandbox flag, fatal check both ways (D-0018, built) | child of the sandbox flag |
 | Export | steps, T2, T3 data | + original T1/T2, audit T1/T2, attrition table, coverage, audit keys, forked recipe |
-| Filters panel | one form, two actions by mode (Apply in Exploration; Send to Audit in Audit mode while T3 is viewed; since D-0878 the audit step is also offered at T1 and T2, and since FLOW-3 it is made with the step bar button Try); rows carry the key of their view (slice B) | same form, two actions (preview / audit step) |
+| Filters panel | one form, two actions by mode (Apply in Exploration; in Audit mode the audit step is made with the button Try in the Filters panel, to the right of "+ Add" (D-1490); "Send to Audit" is gone (FLOW-3); since D-0878 a step is offered at T1, T2 and T3; a column drop has its own Try beside the table); rows carry the key of their view (slice B) | same form, two actions (preview / audit step) |
 | `t3_translator` | plot-private fork, appends to tier-2 | + shared late insertion, + early source insertion |
 
 ## 14. Impact of the change and what must be retested
@@ -424,7 +424,7 @@ HOME test plan items). Checked list, to re-verify before the code starts.
 `ui_reachability_map`, `functionality_dependency_map`, `app_features_capability_matrix`,
 `app_features_scoping_guide`, `export_specification`, `design_t3_export_threading`, `reproducible_export_design`),
 `app/src/help/home.md` (and the help of the audit filters), `app/README.md`, a new page "Before you audit", user guide (`system_transparency`, `audit_pipeline`, `reproducible_plots`,
-`understanding_your_export`), `docs/appendix/FAQ.qmd`, `docs/appendix/data_lifecycle_theater.qmd`,
+`understanding_your_export`), `docs/appendix/FAQ.qmd`, (the page docs/appendix/data_lifecycle_theater.qmd is deleted, 2026-12-20),
 `docs/workflows/ui_app_features.qmd`, `docs/user_guide/glossary_and_feedback.qmd` (add data schema, join, table; there is no
 definition of collection or table in the documentation today), `docs/appendix/Standards_yaml.qmd` and
 `docs/foundations/data_contracts_adr.qmd` (`is_primary_key`: today "informational" and "unique identifier"; the

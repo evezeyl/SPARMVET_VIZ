@@ -58,7 +58,8 @@ Every export writes `effective_run.yaml` with a `seeds_per_plot` entry for every
 |---|---|---|
 | An audit step fixed it (Reshuffle) | that number (`audit`), also listed as a `random_seed` step in `audit_steps.yaml` and in the report | **Yes** in the same session; write it in the recipe to keep it. |
 | `random_state: 123` in the recipe | `123` (`recipe`) | **Yes**, always: the recipe fixes it. |
-| nothing about the seed | `0` (`default`) | **Yes**, with the same SPARMVET version; write the number to make the recipe say it. |
+| nothing about the seed, on a `modif_` layer | `0` (`default`) | **Yes**, with the same SPARMVET version; write the number to make the recipe say it. |
+| nothing about the seed, on an exact `plotnine_` random layer | no picture: the layer is refused until a seed is written (on the layer, or once in `plot_defaults`) | Not applicable. |
 
 The export records the number each plot was drawn with in `effective_run.yaml` (`seeds_per_plot`, with `seed_source_per_plot` saying where it comes from), and no longer writes a number into any recipe: a number you wrote yourself stays in your recipe, a layer that said nothing was drawn with the default (0) and the record says `default`. A number you pinned with Reshuffle is in the saves of the session part (see [Understanding Your Export](understanding_your_export.qmd)).
 

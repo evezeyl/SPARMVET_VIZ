@@ -123,8 +123,7 @@ def _try_for_plot(monkeypatch, dropped, plot="p_3"):
                    open_graph=lambda: SimpleNamespace(plot_from=lambda p: "T3:t3a"), lineage_calc=lambda: (object(), ""), recipe_raw=recipe, recipe_plans=lambda: None)
     _flush()
     world.live.set("preview_col_selector", [c for c in COLUMNS if c != dropped])
-    world.live.set("step_kind", "drop")
-    world.live.set("step_try", 1)
+    world.live.set("step_try_drop", 1)
     _flush()
     return world, _nodes_of(world)
 

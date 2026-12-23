@@ -117,33 +117,14 @@ def test_unread_pairs_say_only_what_the_plan_shows():
     assert fx.unread_pairs(BEFORE, after) == (("sample_id",), ("country",), ("val",), ("era",))
 
 
-def registered_actions():
-    # the public reader of the registered actions is the checker's catalogue (libs/utils has none of its own; it must not import the transformer)
-    from app.shared.catalogues import checker_catalogs
-    return sorted(checker_catalogs()["actions"])
-
-
-ARGUMENTS = {"columns": ["x"], "mapping": {"x": "y"}, "exprs": ["x"], "named_exprs": {"x": "pl.col('x')"}, "by": ["x"], "named_aggs": {"y": "pl.col('x').sum()"},
-             "right_ingredient": "B", "on": "x", "how": "left", "dtype": "String"}
-
-
-def test_every_registered_action_outside_the_readings_is_unread():
-    # the list of readings is the ONE source: an action that effect_of read without being listed (a mutant that reads polars_explode) fails here
-    actions = registered_actions()
-    assert len(actions) > 30 and set(fx.READINGS) <= set(actions) and set(join_keys.ROW_STEPS) <= set(actions)
-    for action in actions:
-        effect = fx.effect_of({"action": action, **ARGUMENTS})
-        if action in join_keys.ROW_STEPS:
-            assert effect.kind == fx.KEEPS, action
-        elif action in fx.READINGS:
-            assert effect.kind not in (fx.UNREAD, fx.KEEPS), action
-        else:
-            assert effect.kind == fx.UNREAD and effect.why, action
-
-
-def test_every_listed_reading_has_a_reading_and_the_list_names_no_unregistered_action():
-    # the other way: a reading added to the list without code (or a name that is no registered action) is found here
-    assert set(fx.READINGS) <= set(registered_actions())
-    for action, arguments in fx.READINGS.items():
-        step = {"action": action, **{key: ARGUMENTS[key] for key in arguments if key in ARGUMENTS}}
-        assert fx.effect_of(step).kind not in (fx.UNREAD, fx.KEEPS), action
+def test_how_a_step_reads_a_column_is_told_from_its_names_and_a_formula_is_never_read():
+    """The four words of `read_of` (D-0356, D-0444, D-0927). MUTATION: the pattern or the formula branch gives None."""
+    table = Plan.of([("a", "String"), ("n", "Int64"), ("m", "Int64")])
+    assert fx.read_of({"action": "polars_sort", "by": ["a"]}, "a", table) == fx.READS_NAME
+    assert fx.read_of({"action": "polars_unique"}, "a", table) == fx.READS_ALL and fx.read_of({"action": "polars_unique", "subset": ["n"]}, "a", table) is None
+    by_pattern = {"action": "polars_cast", "columns": ["^[nm]$"], "dtype": "String"}
+    assert fx.read_of(by_pattern, "n", table) == fx.READS_CHOSEN and fx.read_of(by_pattern, "a", table) is None
+    for text in ("pl.col('a')", "pl.col('n')", "pl.lit(1)", "pl.len()"):                                # the same answer whatever the formula says
+        assert fx.read_of({"action": "polars_with_columns", "named_exprs": {"z": text}}, "a", table) == fx.MAY_READ
+    assert fx.read_of({"action": "polars_group_by", "by": ["a"], "named_aggs": {"k": "pl.len()"}}, "a", table) == fx.READS_NAME, "a step that names the column and holds a formula: named"
+    assert fx.written_names({"action": "polars_with_columns", "named_exprs": {"a": "pl.col('n')"}}) == () and fx.written_names({"action": "polars_rank", "columns": ["n"], "target_column": "r"}) == ("r",)

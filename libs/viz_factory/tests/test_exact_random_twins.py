@@ -134,3 +134,55 @@ def test_unseeded_exact_rule():
     what, fix = unseeded_exact("plotnine_geom_sina", {})
     assert "modif_geom_sina" in fix and "random_state" in fix
     assert unseeded_exact("plotnine_geom_sina", {"random_state": True}) is not None
+
+
+# -- stat_summary that resamples, and any exact layer with position jitter; a seed in plot_defaults (2026-12-20) ----------
+
+RESAMPLED = [
+    ("stat_summary", {}),
+    ("stat_summary", {"fun_data": "mean_cl_boot"}),
+    ("stat_summary_bin", {"fun_data": "mean_cl_boot", "bins": 5}),
+    ("geom_point", {"position": "jitter"}),
+    ("geom_point", {"position": "position_jitter"}),
+]
+NOT_RANDOM = [("stat_summary", {"fun_data": "mean_se"}), ("stat_summary_bin", {"bins": 5}), ("geom_point", {"position": "identity"})]
+
+
+def render_with_defaults(data, name, params, plot_defaults=None, **layer):
+    spec = {"mapping": {"x": "g", "y": "v"}, "layers": [{"name": f"plotnine_{name}", "params": {**params, **layer}}]}
+    plot = VizFactory().render(pl.DataFrame(data), {"plots": {"p": spec}, "plot_defaults": plot_defaults or {}}, "p")
+    return _digest(plot.draw())
+
+
+@pytest.mark.parametrize("name, params", RESAMPLED)
+def test_a_resampled_or_jittered_exact_layer_without_a_seed_is_refused_by_the_render(data, name, params):
+    with pytest.raises(VisualizationError) as caught:
+        render_with_defaults(data, name, params)
+    text = str(caught.value)
+    assert "random_state is not written" in text and "plot_defaults" in text
+
+
+@pytest.mark.parametrize("name, params", NOT_RANDOM)
+def test_a_summary_without_resampling_and_a_position_without_noise_need_no_seed(data, name, params):
+    assert render_with_defaults(data, name, params) == render_with_defaults(data, name, params)
+
+
+@pytest.mark.parametrize("name, params", RESAMPLED + [("geom_jitter", {}), ("geom_sina", {})])
+def test_a_seed_in_plot_defaults_counts_and_the_same_recipe_gives_the_same_picture(data, name, params):
+    a = render_with_defaults(data, name, params, {"random_state": 3})
+    assert a == render_with_defaults(data, name, params, {"random_state": 3})
+    assert a == render_with_defaults(data, name, params, None, random_state=3), "the recipe seed is the layer seed written once"
+
+
+@pytest.mark.parametrize("name, params", [("geom_jitter", {}), ("geom_point", {"position": "jitter"})])
+def test_the_layer_seed_wins_over_plot_defaults_and_a_seed_of_zero_is_a_seed(data, name, params):
+    assert render_with_defaults(data, name, params, {"random_state": 9}, random_state=3) == render_with_defaults(data, name, params, None, random_state=3)
+    assert render_with_defaults(data, name, params, {"random_state": 0}) == render_with_defaults(data, name, params, None, random_state=0)
+    assert render_with_defaults(data, name, params, {"random_state": 0}) != render_with_defaults(data, name, params, {"random_state": 1})
+
+
+@pytest.mark.parametrize("written", [None, "random", "abc"])
+def test_a_wrong_seed_in_plot_defaults_is_refused_once_by_the_render(data, written):
+    with pytest.raises(VisualizationError) as caught:
+        render_with_defaults(data, "geom_jitter", {}, {"random_state": written})
+    assert str(caught.value).count("is not a seed") + str(caught.value).count("but a seed is") == 1

@@ -138,6 +138,10 @@ def _has_jupyter() -> bool:
         return False
 
 
+# A render takes about 3 s (html) to 8 s (pdf) alone, but the machine may be loaded (load above 15 pushed one past 120 s). The limit only fires on a hang, so a
+# long one costs a passing test nothing. It is the test's own limit; the app's own limits are in app/modules/report_render.py and are not changed here.
+RENDER_TIMEOUT_SECONDS = 600
+
 needs_quarto = pytest.mark.skipif(QUARTO is None, reason="quarto is not installed")
 needs_jupyter = pytest.mark.skipif(QUARTO is None or not _has_jupyter(),
                                    reason=f"no Quarto, or {JUPYTER_PYTHON} has no Jupyter, yaml and ipykernel: a cell cannot run here, so a marker cannot prove it")
@@ -159,7 +163,7 @@ def _end_tagged(tag: str) -> None:
             continue
 
 
-def _render(name: str, qmd: str, *, execute: bool, timeout: int = 120, to: str = "html"):
+def _render(name: str, qmd: str, *, execute: bool, timeout: int = RENDER_TIMEOUT_SECONDS, to: str = "html"):
     folder = WORK / f"{name}_{uuid.uuid4().hex[:8]}"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.qmd").write_text(qmd, encoding="utf-8")
@@ -249,7 +253,7 @@ def test_the_control_a_raw_text_runs_when_quarto_may_execute(kind):
     """Without this the other tests prove nothing: the raw text DOES write the marker when Quarto executes."""
     WORK.mkdir(parents=True, exist_ok=True)
     marker = WORK / f"control_{kind}_{uuid.uuid4().hex[:8]}.txt"
-    _render("control", _marker_report(kind, lambda t: t, marker), execute=True, timeout=110)
+    _render("control", _marker_report(kind, lambda t: t, marker), execute=True)
     assert marker.exists(), "the control did not run: this machine cannot prove anything about execution"
     marker.unlink()
 
@@ -261,7 +265,7 @@ def test_a_text_made_harmless_does_not_run_even_when_quarto_may_execute(kind, ho
     WORK.mkdir(parents=True, exist_ok=True)
     marker = WORK / f"safe_{kind}_{how}_{uuid.uuid4().hex[:8]}.txt"
     wrap = {"plain": plain, "code": code, "code_table": lambda t: code(t, True)}[how]
-    _render("safe", _marker_report(kind, wrap, marker), execute=True, timeout=110)
+    _render("safe", _marker_report(kind, wrap, marker), execute=True)
     assert not marker.exists(), "a text ran as code"
 
 
@@ -389,7 +393,7 @@ def _unsafe_insertions(function: ast.FunctionDef, lo: int = 0, hi: int = 10 ** 9
     return found
 
 
-LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions)
+LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines", "report_guide_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions; report_guide_lines of app/modules/recipe_guide_view.py is named here for its call in the export only: its BODY lives in app/modules, which this scan does not read, so the scan does not prove it; the safety of the body rests on test_recipe_guide_export.py::test_nothing_of_a_hostile_guide_reaches_the_report_as_code, a hostile guide through a real export)
 
 
 def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:
@@ -570,7 +574,7 @@ def test_the_control_a_title_that_is_only_yaml_safe_reads_a_file_or_stops_the_re
     """Without this the next test proves nothing: with a title that is only a valid YAML string, a TeX command or a shortcode takes effect."""
     path, token = _secret_file()
     title = _titles(path)[kind]
-    folder, result = _render("fm_control", _front(json.dumps(title)), execute=False, to=to, timeout=118)
+    folder, result = _render("fm_control", _front(json.dumps(title)), execute=False, to=to)
     if to == "html" and kind in ("input", "inputtex"):
         pytest.skip("a TeX command is only read by TeX: the HTML control for it is the shortcode case")
     if to == "docx" and kind in ("input", "inputtex"):
@@ -585,7 +589,7 @@ def test_the_control_a_title_that_is_only_yaml_safe_reads_a_file_or_stops_the_re
 def test_a_title_made_harmless_shows_as_text_in_html_pdf_and_word_and_reads_no_file(kind, to):
     path, token = _secret_file()
     title = _titles(path)[kind]
-    folder, result = _render("fm_safe", _front(yaml_string(title), yaml_string("an author")), execute=False, to=to, timeout=118)
+    folder, result = _render("fm_safe", _front(yaml_string(title), yaml_string("an author")), execute=False, to=to)
     assert result.returncode == 0, result.stderr[-600:]
     shown = re.sub(r"\s+", "", _document_text(folder, to))
     assert token not in shown, "the file was read into the document"

@@ -81,6 +81,7 @@ def action_my_action(lf, spec):
 ```
 
 **Rules:**
+
 - Every param must have `widget`, `label`, and `required`.
 - One name per role: input columns are `columns`, outputs are `new_column` or `new_columns`; no aliases (data analysis recipe format 1, DEC14/DEC15). A `polars_` action keeps the Polars parameter names.
 - Verify registration with `libs/transformer/tests/test_ui_schemas.py`.
@@ -180,7 +181,7 @@ Kind: exact.
 
 #### `modif_filter`
 
-Keep the rows where `column` <op> `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it.
+Keep the rows where `column` compares to `value` with the operator `op`: eq (equal), ne (not equal), gt (greater than), ge (greater than or equal), lt (less than), le (less than or equal), in and not_in (the value is a list), between (the value is [low, high]). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it. A Decimal column also accepts the value written as text (for example "0.1000000000000000001"), which keeps every digit; any other number column refuses a text.
 
 Kind: modified.
 

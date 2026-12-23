@@ -27,7 +27,7 @@ def test_two_identical_sessions_are_both_listed_say_so_and_the_continue_of_one_o
     from app.tests.real_data_identity import real_files, seed_register
     sm = SessionManager(bootloader.get_location("user_data"))
     files = real_files(OPEN_RECIPE)
-    steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T3:mlst_bar")]
+    steps = [make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, SAVED_REASON, place="T2:samples_with_era")]
     a = seed_register(sm, OPEN_RECIPE, files, label="twin_a", steps=steps, kept=dict(files))
     b = seed_register(sm, OPEN_RECIPE, files, label="twin_b", steps=steps, kept=dict(files))
     try:

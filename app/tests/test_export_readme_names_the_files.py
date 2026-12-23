@@ -80,3 +80,23 @@ def test_the_list_of_tables_fails_when_the_audited_files_are_left_out_of_the_sec
 def test_the_hash_is_named_for_what_it_covers(tmp_path, monkeypatch):
     readme, _files = readme_and_files(tmp_path, monkeypatch, *CASES["no_steps"])
     assert "audit steps and Reshuffle seed pins" in readme and "audit-steps/engine" not in readme
+
+
+@pytest.mark.parametrize("name", ["no_steps", "step_at_a_table"])
+def test_the_readme_says_how_to_open_the_tables_in_excel_and_no_table_starts_with_a_byte_order_mark(tmp_path, monkeypatch, name):
+    """D-1285: the README holds the lines of `EXCEL_UTF8_LINES` (Data, From Text/CSV, File origin UTF-8, and that there is no byte-order mark), and no exported `.tsv` (the audited
+    ones included) starts with a byte-order mark. It was held by a per-plot T3 test removed with the `from:` change.
+    MUTATION X1: the README without `*EXCEL_UTF8_LINES`; MUTATION X2: a table written with `utf-8-sig`."""
+    from app.handlers.export_handlers import EXCEL_UTF8_LINES
+
+    nodes, shared = CASES[name]
+    world = world_of(tmp_path, shared)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    readme = " ".join(archive.read(next(n for n in archive.namelist() if n.endswith("README.txt"))).decode().split())
+    for line in EXCEL_UTF8_LINES:
+        assert " ".join(line.split()) in readme
+    assert "Data, From Text/CSV" in readme and "File origin to UTF-8" in readme and "no byte-order mark" in readme
+    tables = [n for n in archive.namelist() if n.endswith(".tsv")]
+    assert tables
+    assert [n for n in tables if archive.read(n).startswith(b"\xef\xbb\xbf")] == []

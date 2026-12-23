@@ -42,7 +42,7 @@ Q2. Should a recipe be able to mark a table as a RESULT for the user, shown in t
 ## D. What assumes "a table shown is a plot's table" (as built)
 - HOME data preview: `app/handlers/home_theater.py:1670-1679` (the active plot's table), drawn as a grid (`:1702`), placed under the plot (`:1256-1258`). Sub-tabs: one per plot (`:119-143`).
 - Export: `app/handlers/export_handlers.py:1344-1382`: files only for tables a plot targets (a branch `task/export-every-table` is being built for T1 of the others).
-- Opening build: not built; `app/tests/test_opening_build.py:434-439` asserts an unused source is NOT read at opening, against D-0326.
+- Opening build: not built; app/tests/test_opening_build.py:434-439 (file removed on the from: change; now `test_opening_plan_places.py`) asserts an unused source is NOT read at opening, against D-0326.
 - Lineage walk: `libs/utils/src/utils/lineage_walk.py:31, 36, 515-517` (on `dev`: a place no plot reads is not a line; a branch `task/lineage-unread-tables-lines`, in review, makes it a line at tier 1).
 - `remove_from_all.py`: writes at T1 of every reached table, also unread ones.
 

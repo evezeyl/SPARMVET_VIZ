@@ -228,7 +228,7 @@ class FakeInput:
 class Panel:
     """`define_data_import_server` with its decorators made plain; a real orchestrator, session manager and store."""
 
-    def __init__(self, world: World, monkeypatch, sid: str):
+    def __init__(self, world: World, monkeypatch, sid: str, flags=("metadata_ingestion_enabled", "data_ingestion_enabled")):
         self.world = world
         self.functions, self.notes, self.modals, self.removed = {}, [], [], []
         monkeypatch.setattr(reactive, "Effect", lambda fn: self.functions.setdefault(fn.__name__, fn))
@@ -239,7 +239,8 @@ class Panel:
         monkeypatch.setattr(ui, "modal_remove", lambda *a, **k: self.removed.append(1))
         monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(
             get_default_data_analysis_recipe=lambda: "tiny", get_app_folder=lambda name: world.root / "user" / "SPARMVET-VIZ_APP" / name,
-            set_cached_asset=lambda *a, **k: None, is_enabled=lambda flag: False))      # TL3: the handler reads test_lab_enabled for the hint
+            set_cached_asset=lambda *a, **k: None,
+            is_enabled=lambda flag: flag in flags))      # the upload effects exist only when an ingestion flag is on; test_lab_enabled stays off
         self.usable = True      # what `view_data_status` says before the Apply: a recipe that waits for its files is not usable
         monkeypatch.setattr(handlers, "view_data_status", lambda *a: SimpleNamespace(usable=self.usable))
         self.run_version = reactive.Value(0)

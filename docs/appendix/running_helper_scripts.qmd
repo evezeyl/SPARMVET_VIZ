@@ -102,14 +102,6 @@ Bootstraps VizFactory YAML test stubs from existing TSV test data in `libs/viz_f
 ./.venv/bin/python assets/scripts/debug_bootstrap_viz_yamls.py
 ```
 
-### `debug_viz_factory_audit.py`
-
-Audits VizFactory component coverage — cross-references the registry against tasks and test data to identify gaps.
-
-```bash
-./.venv/bin/python assets/scripts/debug_viz_factory_audit.py
-```
-
 ---
 
 ## 6. Figshare Integration Scripts

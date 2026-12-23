@@ -95,18 +95,10 @@ def _new_layout():
         ui.h4("New recipe from data files"),
         ui.input_text("new_id", "Recipe id", placeholder="amr_study", width="260px"),
         ui.input_text("new_label", "Name shown in the recipe (optional)", width="320px"),
-        ui.input_file("data_files", "Your data files (tab or comma separated text)", multiple=True, accept=[".tsv", ".csv", ".txt"]),
+        ui.input_file("data_files", "Your data files (tab-separated text, .tsv)", multiple=True, accept=[".tsv"]),
         ui.output_ui("new_recipe_files"),
         ui.input_action_button("cancel_new", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-start")
-
-
-def _read_line(info: TableInfo):
-    """What the read of a file says: the separator it used and the columns it got, and a caution on one column (TL-READ-DELIM-1; the words are `utils.read_note`, PROVISIONAL)."""
-    note = info.note
-    if note is None:
-        return ui.div()
-    return ui.div(note.sentence, class_="spv-bp-note spv-bp-bad" if note.caution else "spv-bp-note")
 
 
 def _add_table_layout():
@@ -114,7 +106,7 @@ def _add_table_layout():
     return ui.div(
         ui.h4("Add a table from a data file"),
         ui.output_ui("add_table_kind_ui"),
-        ui.input_file("add_table_file", "Your data file (tab or comma separated text)", multiple=False, accept=[".tsv", ".csv", ".txt"]),
+        ui.input_file("add_table_file", "Your data file (tab-separated text, .tsv)", multiple=False, accept=[".tsv"]),
         ui.output_ui("add_table_details"),
         ui.input_action_button("add_table_close", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-addtable", id="add_table_box")
@@ -169,6 +161,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     export_kind: reactive.Value[str] = reactive.Value("")                       # "" | "home" | "session": which export box is open
 
     branch_action: reactive.Value[str] = reactive.Value("")
+    place_op: reactive.Value[str] = reactive.Value("")                          # "" | "rename" | "delete": the form of a named place that is open (PLACE-RENAME-DELETE-BLUEPRINT)
     text_wanted: reactive.Value[str] = reactive.Value("")                       # the file the Recipe text tab opens at (the map's "Show in the recipe text")
     chosen_action: reactive.Value[str] = reactive.Value("")                     # the action chosen in the form of a step (the parameters below the choice follow it)
 
@@ -189,7 +182,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def changed() -> None:
         rev.set(rev.get() + 1)
 
-    def finish(result: Any, retry=None) -> bool:
+    def finish(result: Any, retry=None, kind: str = "step") -> bool:
         """Show what a change gave; a Shared answer is kept and asked (design 8.2, "Shared file"). Returns True when the change was made."""
         if isinstance(result, Done):
             pending.set(None)
@@ -197,7 +190,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
             return True
         if isinstance(result, Shared):
-            pending.set({"shared": result, "retry": retry})
+            pending.set({"shared": result, "retry": retry, "kind": kind})
             say("")
             changed()
             return False
@@ -522,7 +515,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                     for c in info.columns]
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-                _read_line(info),
                 ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
                                 width="320px"),
@@ -644,12 +636,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         files = input.add_table_file()
         if up is None or not files:
             return
-        for name in list(up.names):
-            up.remove(name)
         f = files[0]
+        before = list(up.names)
         try:
             with open(f["datapath"], "rb") as handle:
                 up.add(f["name"], handle.read())
+            for name in before:                 # the new file replaces the old one only when it was accepted
+                if name != Path(f["name"]).name:
+                    up.remove(name)
         except (OSError, ScaffoldRefused) as error:
             say(str(error))
         add_rev.set(add_rev.get() + 1)
@@ -707,7 +701,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 for c in info.columns]
         return ui.div(
             ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-            _read_line(info),
             (ui.div("The recipe calls this table 'metadata_schema'.", class_="spv-bp-note") if kind == KIND_METADATA
              else ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px")),
             (ui.div("Additional data takes no part in the completion of the ids: no id column is asked.", class_="spv-bp-note") if kind == KIND_ADDITIONAL
@@ -773,6 +766,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         selected.set(key)
         adding.set(False)
         editing.set(None)
+        place_op.set("")
         pending.set(None)
         say("")
         changed()
@@ -782,7 +776,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def _pick():
         pick(str(input.pick()))
 
-    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted)
+    def open_place_op(op: str) -> None:
+        """The map's menu asks for the rename or delete form of the selected named place; the form itself is in the right panel."""
+        place_op.set(op if op in ("rename", "delete") else "")
+        adding.set(False)
+        editing.set(None)
+        pending.set(None)
+        say("")
+        changed()
+
+    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op)
 
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
@@ -1030,6 +1033,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.append(ui.div(line, class_="spv-bp-note"))
         if sel.holder in ("named_t2", "named_t3"):
             out.append(element_panel(m, sel, heading=False))          # the name, the reason and the engine of the place; `from` is shown fixed for a named T2
+            out.append(place_view(m, sel))
         items = []
         for i, step in enumerate(steps):
             items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
@@ -1175,6 +1179,93 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             editing.set(None)
             chosen_action.set("")
 
+    # --- rename and delete a named place (one edit, one undo; PROVISIONAL words)
+    def place_view(m: ScreenModel, sel: Selection):
+        op = place_op.get()
+        rows: List[Any] = [ui.div("The place itself", class_="spv-bp-h")]
+        if op == "rename":
+            readers = m.rename_readers(sel)
+            who = f" Read by {'; '.join(readers)}: they are changed with it." if readers else " Nothing reads it."
+            rows += [ui.div("The id is the name that `from:` uses (not the name shown, which you change above). Every place that reads this one is changed with it, in the same edit; one Undo brings all back." + who,
+                            class_="spv-bp-nodenote"),
+                     ui.input_text("place_new_id", "New id (letters, digits, _ or -; one list with the tables and the joins)", value=sel.ident or "", width="100%"),
+                     ui.div(ui.input_action_button("place_rename_do", "Rename", class_="spv-bp-btn spv-bp-primary"),
+                            ui.input_action_button("place_op_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row")]
+        elif op == "delete":
+            question = m.delete_question(sel)
+            if question is None:
+                rows.append(ui.div("This place cannot be deleted here.", class_="spv-bp-note"))
+            else:
+                rows.append(ui.div(question.text, class_="spv-bp-note", id=ns("place_delete_text"), role="alert"))
+                buttons: List[Any] = []
+                if not question.readers:
+                    buttons.append(ui.input_action_button("place_delete_do", "Delete", class_="spv-bp-btn spv-bp-danger"))
+                elif question.can_rewire:
+                    buttons.append(ui.input_action_button("place_delete_rewire", question.rewire_label, class_="spv-bp-btn spv-bp-danger"))
+                buttons.append(ui.input_action_button("place_op_cancel", "Cancel" if question.readers else "Do not delete", class_="spv-bp-btn"))
+                rows.append(ui.div(*buttons, class_="spv-bp-row"))
+        else:
+            rows.append(ui.div(ui.input_action_button("place_rename_open", "Rename this place", class_="spv-bp-btn"),
+                               ui.input_action_button("place_delete_open", "Delete this place", class_="spv-bp-btn"), class_="spv-bp-row"))
+        return ui.div(*rows, class_="spv-bp-form")
+
+    @reactive.effect
+    @reactive.event(input.place_rename_open)
+    def _place_rename_open():
+        open_place_op("rename")
+
+    @reactive.effect
+    @reactive.event(input.place_delete_open)
+    def _place_delete_open():
+        open_place_op("delete")
+
+    @reactive.effect
+    @reactive.event(input.place_op_cancel)
+    def _place_op_cancel():
+        place_op.set("")
+        say("Cancelled. Nothing was changed.")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.place_rename_do)
+    def _place_rename_do():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        new_id = str(val("place_new_id", "") or "").strip()
+
+        def do(both: bool):
+            result = m.rename_place(sel, new_id, change_shared=both)
+            if isinstance(result, Done):
+                pick(m.key_after_rename(sel, new_id))   # the same path as a click: no form of the old selection stays open
+            return result
+        finish(do(False), do, kind="change")
+
+    def _delete(rewire: bool) -> None:
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+
+        def do(both: bool):
+            key = m.key_after_delete(sel)
+            result = m.delete_place(sel, rewire=rewire, change_shared=both)
+            if isinstance(result, Done):
+                pick(key)   # the same path as a click: no form of the old selection stays open
+            return result
+        finish(do(False), do, kind="change")
+
+    @reactive.effect
+    @reactive.event(input.place_delete_do)
+    def _place_delete_do():
+        _delete(False)
+
+    @reactive.effect
+    @reactive.event(input.place_delete_rewire)
+    def _place_delete_rewire():
+        _delete(True)
+
     # --- branch from the end of a tier (one edit, one undo)
     def branch_view(m: ScreenModel, sel: Selection, offers: Dict[str, Optional[str]]):
         rows = [ui.div("Start from this plot" if sel.kind == "plot" else "Branch from the end of this tier", class_="spv-bp-h")]
@@ -1278,7 +1369,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
             out.append(ui.div("A field that is deleted is not imported by HOME. A change of a type changes how HOME reads that column.", class_="spv-bp-nodenote"))
-        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv", ".csv", ".txt"]))
+        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv"]))
         return ui.div(*out)
 
     @reactive.effect

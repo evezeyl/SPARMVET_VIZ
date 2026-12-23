@@ -55,7 +55,6 @@ _SNAPSHOT_JS = r"""() => {
     chosen_places: lines('chosen'),
     shown_place: lines('shown'),
     lineage_panel_open: q('#acc_lineage .accordion-collapse') ? q('#acc_lineage .accordion-collapse').classList.contains('show') : null,
-    step_kind: checked('#step_kind'),
     staged_rows: text('#filter_rows_ui'),
     trial_panel: text('.spv-trial-panel') ? 'present' : null,
     left_panels_open: open('#nav_accordion'),
@@ -244,18 +243,17 @@ def test_audit_with_places_chosen_and_not_shown_comes_back_as_it_was(home: Page)
 
 
 @NEEDS_AUDIT
-def test_audit_with_a_table_shown_and_the_drop_kind_comes_back_as_it_was(home: Page):
+def test_audit_with_a_table_shown_and_the_lineage_panel_folded_comes_back_as_it_was(home: Page):
     page = home
     set_mode(page, "audit")
     _open_panel(page)
     _clear_choice(page)
     show_place(page, "T1:ResFinder", keep_chosen=True)
-    page.locator("input[name='step_kind'][value='drop']").evaluate("(e) => e.click()")
     wait_shiny(page)
     page.locator("#lineage_root").locator("xpath=ancestor::*[@id='acc_lineage']").locator(".accordion-button").click()      # fold the lineage panel
     page.wait_for_timeout(600)
     before = snapshot(page)
-    assert before["step_kind"] == "drop" and before["lineage_panel_open"] is False and before["shown_place"] == ["T1:ResFinder"], before
+    assert before["lineage_panel_open"] is False and before["shown_place"] == ["T1:ResFinder"], before
     _assert_back(page, "Gallery", before)
 
 

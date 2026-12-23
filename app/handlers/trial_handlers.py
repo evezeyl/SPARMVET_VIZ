@@ -3,7 +3,7 @@
 Two-Category Law (ADR-045): this module holds @render.* and @reactive.* only; the rules (where a step is tried, when a trial ends, the lines of the panel, the words) are in `app/modules/audit_try.py`,
 the computation is the engine's (`app/modules/audit_trial.py`, `PlaceTrial`).
 
-WHAT THE USER SEES (Audit mode only). A staged step is TRIED with the one button "Try" of the STEP BAR (`step_try`, drawn by `step_bar_handlers`; the switch `step_kind` says whether it is the staged condition or a column drop, one at a time). The step is written
+WHAT THE USER SEES (Audit mode only). A staged step is TRIED with the button "Try" that names its kind, one at a time (D-0672, D-1490): the staged condition with `step_try`, in the Filters panel to the right of "+ Add", and a column drop with `step_try_drop`, beside the table (both drawn by `step_bar_handlers`). The step is written
 at the place shown, plus the other places chosen in "Path of the data" when the place shown is among them, and never at a place where the condition does not fit (that is told and
 nothing is tried). While the engine counts, a line says so (`app/src/www/trial_counting.js` shows it at the click; the answer comes after). The answer has TWO parts (D-0778: build and Try on the
 left, check the places in the centre, reason and add on the right):
@@ -20,7 +20,7 @@ names the places where the step was NOT written. The session is saved after each
 NOTHING applied (`apply_trial` is all or nothing for a reader; the committed list and the session file are written only after it succeeded).
 
 THE ONE WAY (FLOW-3, D-0662, D-0663, D-0672). This is the only way to create an audit step: show an item, stage the step, Try, (mark), reason, Add; one step at a time. A staged CONDITION is tried
-with the button Try of the step bar when the switch says "Condition on rows"; a COLUMN DROP is tried with the same button when it says "Drop columns": the columns the chooser
+with the button Try of the Filters panel (`step_try`); a COLUMN DROP is tried with its own button "Try the column drop" (`step_try_drop`, beside the table; each kind has its own Try, D-1490; no switch of kinds, D-1690): the columns the chooser
 does not select, at the table shown (PROVISIONAL, as the old drop was offered) and the other places chosen. Both give the same panel, marks, reason and Add; the panel says "drops N columns"
 for a drop. The old entries (the pop-up of "Send to Audit", the button of the lineage panel, the small form of a table no plot reads, the staged cards and the separate Apply) are gone.
 
@@ -43,8 +43,8 @@ Why the reason, the initials and the buttons are inputs with the number of the T
 new trial with the same ids could read a click or text of an OLDER trial before the new widget reports its own value. A new id has no value yet, so nothing is inherited.
 
 # @deps
-# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the one button Try of the step bar; it runs _try or _try_drop), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
+# consumes: app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -60,19 +60,21 @@ from app.modules.metadata_update import stamp as stamp_measured
 from utils.id_completion import METADATA_ID
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, counter_line, decision_ids, leave_question, pending_places, stamp_added,
+from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules import step_reach
 from app.modules.audit_places import effective_place, nodes_signature, place_words
 from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from utils.timestamps import now_iso
-from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary, kind_of_input
+from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary
 from app.modules.audit_log_use import entity_id_columns, record_added
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
 from app.shared.catalogues import action_schemas
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.shared.notices import make_notifier
 from app.modules.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
@@ -110,6 +112,7 @@ def define_trial_server(input, output, session, *,
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
     """
     _notify = make_notifier(notification_log, "audit")
+    _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
     reason_text = reactive.Value("")                    # the reason typed so far (a draft kept across trials; cleared when the decision is complete or discarded)
     reason_ok = reactive.Value(False)                   # whether the draft can be added (not empty): the buttons' state (an equality-guarded copy, R3)
@@ -123,7 +126,8 @@ def define_trial_server(input, output, session, *,
         """The choice "This step reaches" that counts now (`step_reach.effective_choice`): the control's value while it is on the page, else every reader."""
         try:
             graph = open_graph()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial._reach_choice", "the choice of the plots the step reaches is taken as every plot")
             return step_reach.ALL
         return step_reach.effective_choice(graph, step_reach.places_of_trial(shown_place(), _chosen()), safe_input(input, "step_reach", step_reach.ALL))
 
@@ -156,11 +160,13 @@ def define_trial_server(input, output, session, *,
         condition is the columns it was made for: the staged rows of the Filters panel are another thing and a change of the column chooser does not end it (PROVISIONAL: the panel names the columns tried)."""
         try:
             rid = recipe_id()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial._world_now", "the trial does not know which recipe it was made for")
             rid = ""
         try:
             keys = tuple(recipe_keys())
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial._world_now", "the trial does not know the data it was made for", TOLD_BY_THE_TABLE)
             keys = ("?", "?")
         state = home_state.get() if home_state is not None else {}
         world = world_of("audit" if in_audit() else "exploration", rid, keys, list(pending_filters.get()), _chosen(),
@@ -187,7 +193,8 @@ def define_trial_server(input, output, session, *,
                     _ids, written, pending = _decision_state(record)
                     if written and pending:
                         extra = f" The step is written at {len(written)} of {len(written) + len(pending)} places. It was NOT written at: {', '.join(place_name(p) for p in pending)}."
-                except Exception:
+                except Exception as exc:
+                    _reader_fault(exc, "trial._end", "the places where the step was written are not listed in the notice")
                     extra = ""
             try:
                 get_trial().discard()
@@ -227,16 +234,15 @@ def define_trial_server(input, output, session, *,
         _counter[0] += 1
         trial_state.set(TrialRecord(world, places, tuple(nodes), result, condition, _counter[0], kind, tuple(intended or places), reach_line, tuple(notes)))
 
-    @reactive.Effect
-    @reactive.event(input.step_try)
-    def _try_step():
-        """The one button Try of the step bar: the kind of step the switch names (a condition, or a column drop; one at a time, D-0672) is tried."""
+    def _start_try(kind: str):
+        """Try of a kind: the button that was pressed names it (a condition: Try in the Filters panel; a column drop: Try beside the table; one at a time, D-0672, D-1490)."""
         if not in_audit():
             return
         refusal = step_place_refusal(shown_place())     # FIRST: a source file shown (D-0842), or any item that is not a place, is never tried: one plain sentence, nothing computed
         if refusal:
             _notify(refusal, type="warning", duration=10)
             return
+        run = _try_drop if kind == KIND_DROP else _try
         # A new Try replaces the trial that exists. When that trial is a decision written at some places and not at others, the new Try would drop the pending places without a word: ask once
         # (D-0782 point 4), the same question as Discard. PROVISIONAL.
         with reactive.isolate():
@@ -244,17 +250,21 @@ def define_trial_server(input, output, session, *,
             if record is not None and trial_has_state(record):
                 _ids, written, pending = _decision_state(record)
                 if written and pending:
-                    _ask_leave(pending, then=_run_try)
+                    _ask_leave(pending, then=run)
                     return
-        _run_try()
+        run()
 
-    def _run_try():
-        with reactive.isolate():
-            kind = kind_of_input(safe_input(input, "step_kind", KIND_FILTER))
-        if kind == KIND_DROP:
-            _try_drop()
-        else:
-            _try()
+    @reactive.Effect
+    @reactive.event(input.step_try)
+    def _try_step():
+        """The button Try of a condition (in the Filters panel, D-1490)."""
+        _start_try(KIND_FILTER)
+
+    @reactive.Effect
+    @reactive.event(input.step_try_drop)
+    def _try_step_drop():
+        """The column drop's own button Try, beside the table (D-1490)."""
+        _start_try(KIND_DROP)
 
     def _try():
         """Compute the effect of the staged condition at the places, without applying anything. Refusals are one plain sentence and leave the state as it was."""
@@ -314,7 +324,7 @@ def define_trial_server(input, output, session, *,
         if problem:
             _notify(problem, type="warning", duration=12)
             return
-        notes = []
+        notes, found = [], []             # `found`: per judged place, the later steps that hold a formula (None: the place was not judged)
         if recipe_raw is not None:
             # the gate judges at the place that will really hold the step: for ALL the plots the places tried; for ONE plot the place the audit writes it at (made when the plot shares its place),
             # so a column that plot draws is refused as it is for all the plots (D-0782 point b; the same rule `DropGate` asks the audit copy)
@@ -335,10 +345,14 @@ def define_trial_server(input, output, session, *,
                     _notify(f"{refusal} Nothing was tried.", type="error", duration=10)
                     return
                 notes += gate.notes(place, to_drop)
+                found.append(gate.formula_steps(place, to_drop))
+        formulas = [step for steps in found for step in steps or ()]
+        if not formulas and (not found or None in found):
+            formulas = None                # not everything was judged: the warning does not say that no such step was found
         nodes = _for_plot(tried_drop_nodes(to_drop, places), plot)
-        _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=dict.fromkeys(notes))
+        _compute(KIND_DROP, places, nodes, drop_condition_lines(to_drop), _world_now(), reach_line=reach_line, notes=(*dict.fromkeys(notes), key_drop.drop_warning(formulas)))
         if trial_state.get() is not None:
-            _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and Add to audit pipeline).", type="message", duration=8)
+            _notify("The drop is tried: the answer is in the bar above the table (the effect at each place, the reason and " + ADD_LABEL + ").", type="message", duration=8)
 
     # ── Discard (her own: no notice; one question when places are still pending, D-0782 point 4) ────────────────────────────────────────────────
     _after_leave = [None]       # what to do once the user agrees to leave the pending places out (Discard: nothing more; a new Try: run it)
@@ -404,11 +418,11 @@ def define_trial_server(input, output, session, *,
     def _on_ended():
         try:
             get_trial().discard()
-        except Exception:
+        except Exception:      # the session is gone: nobody is left to tell; the folder is emptied at the next start of the app (`clean_trials`, `bootloader.py`)
             pass
     try:
         session.on_ended(_on_ended)
-    except Exception:
+    except Exception:      # the hook could not be registered: the folder is emptied at the next start of the app (`clean_trials`, `bootloader.py`)
         pass
 
     # ── "Show" beside a place or a reached item: look at what the trial does THERE without changing the places chosen (a change of the places ends the trial) ──────────────
@@ -423,7 +437,14 @@ def define_trial_server(input, output, session, *,
         if lineage is None:
             _notify(why or "The path of the data cannot be drawn, so nothing can be shown.", type="warning", duration=8)
             return
-        outcome = request_to_show(place, [], open_graph(), lineage)
+        try:
+            graph = open_graph()
+        except Exception as exc:
+            _reader_fault(exc, "trial._show", "the place asked for could not be shown")
+            if isinstance(exc, RECIPE_CANNOT_OPEN):
+                _notify("The recipe cannot be opened now, so nothing can be shown.", type="warning", duration=8)      # PROVISIONAL words
+            return
+        outcome = request_to_show(place, [], graph, lineage)
         if outcome.place is None:
             _notify(outcome.problem, type="warning", duration=8)
             return
@@ -441,13 +462,17 @@ def define_trial_server(input, output, session, *,
         wish = _follow.get()
         if wish is None or shown_item is None:
             return
-        node, recipe = wish
+        node, recipe, added_text = wish
         # the wish ends with what it was about: the mode left, another recipe, a session that no longer holds the step (a change of session replaces the steps), or the step removed
         if not in_audit() or recipe_id() != recipe or str(node.get("id")) not in {str(n.get("id")) for n in committed_nodes()}:
             with reactive.isolate():
                 _follow.set(None)
             return
-        graph = open_graph()
+        try:
+            graph = open_graph()
+        except Exception as exc:      # the recipe cannot be opened now: there is no place to follow; the gate or the session panel says why; any other fault is told
+            _reader_fault(exc, "trial._follow_made_place", "the place made for the step is not followed")
+            return
         place = effective_place(graph, node)
         if place == node.get("place") or not graph.has_node(place):
             return
@@ -456,8 +481,15 @@ def define_trial_server(input, output, session, *,
             return
         outcome = request_to_show(place, [], graph, lineage)
         with reactive.isolate():
-            if outcome.place is not None and shown_item.get() != outcome.place:
+            before = shown_item.get()
+            if outcome.place is not None and before != outcome.place:
                 shown_item.set(outcome.place)
+                # one line says why the page moved; it replaces the result line of the add (same id), so the audit panel keeps ONE result per action (section 14, result lines)
+                raw = recipe_raw() if recipe_raw is not None else None
+                plot = step_reach.plot_label_of(raw, str(node.get("for_plot"))) if isinstance(raw, dict) and node.get("for_plot") else None
+                line = jump_notice(added_text, plot, before, outcome.place)
+                if line:
+                    _notify(line, type="message", duration=10)
             _follow.set(None)
 
     def _name(node: str) -> str:
@@ -580,7 +612,7 @@ def define_trial_server(input, output, session, *,
         if record.kind == KIND_FILTER and user_data is not None:
             try:                                                # the entities that lost all their rows at this place, read BEFORE apply empties the trial's folder (D-0688)
                 removed = get_trial().removed_ids(_effect_place(record, place), entity_id_columns(recipe_raw() if recipe_raw is not None else {}))
-            except Exception as exc:
+            except Exception as exc:      # told: the record of the step says "not computed" with the cause
                 removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
         try:
             stored = get_trial().apply_trial(recipe_id(), applied, list(record.nodes), reason, recipe_plans(), only=here)
@@ -602,8 +634,6 @@ def define_trial_server(input, output, session, *,
         new_state = {**state, "audit_pipeline": steps, "audit_saves_count": int((state or {}).get("audit_saves_count", 0)) + 1}
         home_state.set(new_state)                               # the count is the saves of the session (the session panel reads it)
         for_one = [n for n in added if n.get("for_plot")]
-        if for_one:
-            _follow.set((for_one[-1], recipe_id()))
         if save_session is not None:
             warning = save_session(new_state)
             if warning:
@@ -613,7 +643,10 @@ def define_trial_server(input, output, session, *,
         remaining = [n for n in record.nodes if n.get("place") != place]
         intended = tuple(record.intended or record.places)
         written_now = len(intended) - len(remaining_places)
-        _notify(added_notice(place_name(place), written_now, len(intended)), type="message", duration=8)
+        added_text = added_notice(place_name(place), written_now, len(intended))
+        _notify(added_text, type="message", duration=8)
+        if for_one:
+            _follow.set((for_one[-1], recipe_id(), added_text))      # the page follows to the made place; the line that says why is written there
         if user_data is not None:
             panel_warnings = [{"name": "same_step", "text": w} for w in panel_model(record.result, record.condition, place_name, record.kind, nodes=here, applied=applied, notes=record.notes).warnings]
             reaches = [{"node": r.node, "words": place_name(r.node), "kind": r.kind, "state": r.state} for r in record.result.reaches]
@@ -656,7 +689,8 @@ def define_trial_server(input, output, session, *,
         try:
             with reactive.isolate():
                 graph_now = open_graph()
-        except Exception:
+        except Exception as exc:
+            _reader_fault(exc, "trial.trial_panel_ui", "the lines of who reads a place are missing in the trial panel")
             graph_now = None                      # the recipe cannot be drawn: the lines of who reads a place are left out (the engine's own error shows)
         model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes)
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note"), ui.div(PLACE_WARNING, class_="spv-trial-note")]
@@ -672,7 +706,7 @@ def define_trial_server(input, output, session, *,
             body.append(ui.tags.ul(*[ui.tags.li(line, _show_button(node)) for line, node in zip(model.effects, _shown_nodes(record, model.effect_nodes))], class_="spv-trial-effects"))
             if model.readers:
                 body.append(ui.div(ui.tags.b("Before you add the step: who reads this place"), ui.tags.ul(*[ui.tags.li(line) for line in model.readers]), class_="spv-trial-readers", role="note"))
-            body.append(ui.div("Reason and \"Confirm and add\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
+            body.append(ui.div(f"Reason and \"{ADD_LABEL}\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
             body.append(ui.div(model.reach_summary, class_="spv-trial-reach"))
             if model.reach_items:
                 body.append(ui.tags.details(ui.tags.summary("Show what they reach"), ui.tags.ul(*[ui.tags.li(item, _show_button(node)) for item, node in zip(model.reach_items, model.reach_nodes)], class_="spv-trial-items")))

@@ -36,8 +36,11 @@ def test_a_restore_writes_a_restore_event_into_the_register(tmp_path, monkeypatc
 
 
 def test_a_refused_restore_writes_a_refused_event(tmp_path, monkeypatch):
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="another_recipe")
+    from app.tests.register_seed import data_files
+    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1})
     screen.manager.write_t3_ghost(KEY, [a_step(reason="x")], {})
+    with reactive.isolate():      # the view reads other main data than the session was made on: refused (G1)
+        screen.home_state.set({**screen.home_state.get(), "data_files": data_files(tmp_path / "other", main="sample_id\tgene\nS7\tmecA\n")})
     screen.run("_handle_session_actions")
     events = _events(screen.manager, KEY, "restore")
     assert len(events) == 1 and events[0]["outcome"] == "refused", (events, screen.notes)

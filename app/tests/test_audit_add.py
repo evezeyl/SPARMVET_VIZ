@@ -209,3 +209,14 @@ def test_a_step_written_at_several_places_says_so_before_the_bin_is_used_and_a_s
     assert several_places_line(["T1:a", "T1:a"], words) is None, "the same place twice is one place"
     assert several_places_line(["T1:a"], words) is None and several_places_line([], words) is None
     assert "2 places" in several_places_line(["T1:a", "T2:a"], words)
+
+
+def test_jump_notice_says_why_the_page_moved_only_when_it_moved():
+    """Item 307: a step for one plot moves the page to its place; the line says it once. A step for every plot (nothing moved) and a jump to the same place say nothing more."""
+    from app.modules.audit_add import jump_notice
+    base = added_notice("T2 one_row_per_sample", 1, 1)
+    line = jump_notice(base, "Multi-resistance by country", "T2:one_row_per_sample", "PS:multi")
+    assert line.startswith(base) and "Now showing the place of this plot (Multi-resistance by country)." in line
+    assert jump_notice(base, None, "T2:a", "PS:b").endswith("Now showing the place of this plot.")
+    assert jump_notice(base, "P", "PS:b", "PS:b") is None            # the place shown did not change
+    assert jump_notice(base, "P", "T2:a", None) is None              # no place was reached

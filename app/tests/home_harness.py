@@ -90,7 +90,7 @@ analysis_groups:
         ui_label: With a random layer
         from: j_t2
         mapping: {{x: group, y: score}}
-        layers: [{{name: plotnine_geom_point, params: {{position: jitter}}}}]
+        layers: [{{name: modif_geom_jitter, params: {{}}}}]
       p_join:
         ui_label: On a join
         from: j_t2

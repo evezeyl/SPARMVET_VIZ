@@ -8,13 +8,14 @@ Two things are proved here:
    may be left out is in `ALL_COLUMNS_WHEN_ABSENT`, or is named here as one whose absence reads nothing; and nothing in the tables names an action that is not registered. A new action, or a new
    column parameter, fails here until the rule knows it, or the action is listed as one that reads no column. What `join_keys.key_columns` and `READINGS` say of the same arguments is held equal.
 2. drop and run agree (the engine builds the world, `uncertain_drop_world`): for each action that reads a column by name, a drop of that column before the step is refused by the gate; and
-   for a fixed sample of (place, column) of the shipped recipes, a drop the gate accepts builds, with no exception (a formula is read since the property test below was written).
+   for a fixed sample of (place, column) of the shipped recipes, a drop the gate accepts builds, or a later step that holds a formula is named in the warning (the app does not read inside a formula:
+   D-0356, D-0444, D-0927).
 
 The property test, every action with and without its optional parameters and every column, is `app/tests/test_drop_is_judged_as_it_runs.py`.
 
 # @deps
 # provides: —
-# consumes: libs/utils/src/utils/step_effects.py, libs/utils/src/utils/join_keys.py (key_columns), app/shared/catalogues.py, app/tests/uncertain_drop_world.py
+# consumes: libs/utils/src/utils/step_effects.py, libs/utils/src/utils/key_drop.py (DropGate.formula_steps), libs/utils/src/utils/join_keys.py (key_columns), app/shared/catalogues.py, app/tests/uncertain_drop_world.py
 # consumed_by: —
 # doc: .claude/knowledge/decision_ledger.md (D-0782, D-0927), .claude/design/spaces/HOME.md
 # @end_deps
@@ -23,7 +24,7 @@ import pytest
 
 from app.shared.catalogues import action_schemas
 from app.tests.uncertain_drop_world import World, step_drop, tsv_frame
-from utils import step_effects as fx
+from utils import key_drop, step_effects as fx
 from utils.audit_copy import AuditCopyError
 from utils.join_keys import key_columns
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -40,6 +41,14 @@ def test_every_registered_action_is_in_exactly_one_of_the_two_tables():
     assert not missing, f"an action the rule of the drop does not know (add it to NAMED_READS, or to NO_NAMED_READS when it reads no column by name): {missing}"
     stale = sorted((set(fx.NAMED_READS) | set(fx.NO_NAMED_READS) | set(fx.FORMULA_PARAMS)) - set(SCHEMAS))
     assert not stale, f"named in step_effects but not registered: {stale}"
+
+
+def test_no_table_of_step_effects_names_an_action_that_is_not_registered():
+    """step_effects.py is the one place that spells action names as strings (allowed by test_action_names); a renamed or removed action must fail here, in every table."""
+    for table in ("READINGS", "ALL_COLUMNS_WHEN_ABSENT", "NAMED_READS", "FORMULA_PARAMS"):
+        stale = sorted(set(getattr(fx, table)) - set(SCHEMAS))
+        assert not stale, f"{table} names actions that are not registered: {stale}"
+    assert not sorted(set(fx.NO_NAMED_READS) - set(SCHEMAS))
 
 
 def test_every_parameter_that_holds_column_names_is_read():
@@ -210,9 +219,9 @@ def test_a_drop_of_a_column_the_step_does_not_name_is_accepted_and_builds(tmp_pa
 # ---------------------------------------------------------------------------------------------------------------- the shipped recipes: what the gate accepts, builds
 
 @pytest.mark.parametrize("recipe_id, stride", [("1_test_data_ST22_dummy", 6), ("cgmlst_hamming", 3)])
-def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes(tmp_path, recipe_id, stride):
+def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes_or_the_warning_names_a_step_with_a_formula(tmp_path, recipe_id, stride):
     """A fixed sample (every `stride`-th place and column in sorted order, and every second place of a column that some step names, at most 12) of the shipped recipe: each drop that `add_step` accepts is written as a step of the author and built by the
-    engine, and it builds."""
+    engine. It builds, or the gate named a later step that holds a formula (`DropGate.formula_steps`), never otherwise."""
     from app.tests.test_uncertain_drop_engine import shipped
     from app.tests.uncertain_drop_world import author_version, build_all, with_author_step
     from utils.audit_copy import add_step, start_audit
@@ -222,7 +231,7 @@ def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes(tmp_path, recipe_
     targeted = [pc for pc in candidates if pc[1] in read_by_a_step][::2][:12]    # the places where a column a step names can be dropped: the case that the rule exists for
     sample = sorted(set(candidates[::stride]) | set(targeted))
     assert len(sample) >= 5, "the sample must hold places"
-    accepted = 0
+    accepted, gate = 0, key_drop.DropGate(loaded.raw, plans)
     for index, (place, column) in enumerate(sample):
         audit = start_audit(loaded.raw, "1a2b3c4d")
         try:
@@ -231,5 +240,5 @@ def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes(tmp_path, recipe_
             continue
         accepted += 1
         built = build_all(orch, recipe_id, author_version(loaded, with_author_step(loaded.raw, place, step_drop(column))), tmp_path / f"b{index}")
-        assert built.error is None, f"{place} {column}: the gate accepts the drop and the engine fails: {built.error}"
+        assert built.error is None or gate.formula_steps(place, [column]), f"{place} {column}: the gate accepts the drop, names no step with a formula, and the engine fails: {built.error}"
     assert accepted >= 3, "the sample must hold accepted drops, or it proves nothing"

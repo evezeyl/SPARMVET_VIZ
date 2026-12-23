@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:debug_distiller
-# consumes: libs/viz_factory/tests/test_data/
+# consumes: plotnine
 # consumed_by: manual distiller testing
 # doc: .claude/rules/rules_data_engine.md
 # @end_deps
@@ -31,7 +31,7 @@ def main():
     try:
         df = pl.DataFrame({"x": [1, 2, 3], "y": [1, 2, 3]})
         p = ggplot(df.to_pandas(), aes(x="x", y="y", color="y")) + \
-            geom_point() + scale_color_distiller(palette="Spectral")
+            geom_point() + scale_color_distiller(type="div", palette="Spectral")
         p.save(args.out)
         print(f"✅ Success: {args.out}")
     except Exception as e:

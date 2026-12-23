@@ -103,3 +103,12 @@ def test_a_named_place_without_ui_label_is_shown_by_its_id_never_by_an_invented_
     del r["data_schemas"]["T"]["tier2"]["t2a"]["ui_label"]
     g = build_graph(r)
     assert place_path.place_text(g, r, "T2:t2a") == "T2: t2a"
+
+
+def test_a_place_tag_names_the_place_the_step_is_at_with_its_ui_label(recipe):
+    """Walk W2: the tag beside an active filter said "T3" for a step written at a T2. It is the place the step is at, in the form of the data choice."""
+    r, g = recipe
+    assert place_path.place_text_with_table(g, r, "T2:t2a") == "T2: Group A only"
+    assert place_path.place_text_with_table(g, r, "T3:t3a") == "T3: First three of A"
+    assert place_path.place_text_with_table(g, r, "T1:T").startswith("T1: ")        # a tier 1 names its table, there is none around it
+    assert place_path.place_text_with_table(g, r, "T2:gone") == "T2:gone"            # a stale id is named by itself, never by another place

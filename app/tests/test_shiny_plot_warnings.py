@@ -27,6 +27,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.fresh_user_data import ONE_USER
@@ -34,7 +35,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_plot_warnings"
+WORK = own_run_folder("browser_plot_warnings")
 PLOT = "plot_warned"
 LABELS = {PLOT: "Warned plot"}
 ROWS = [("s1", "a", 1.0), ("s2", "a", 2.0), ("s3", "b", 3.0), ("s4", "b", 4.0), ("s5", "c", 5.0)]

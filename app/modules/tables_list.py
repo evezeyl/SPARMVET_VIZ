@@ -70,6 +70,12 @@ def marked_table(pick: Optional[str], open_plot_target: Optional[str]) -> Option
     return pick or open_plot_target
 
 
+def mark_to_send(marked: Optional[str], shown: Optional[str]) -> Optional[str]:
+    """The table the app must tell the page to mark: `marked` when the page does not already show it, else None. Shiny sends a `change` for an update of a radio, so an update that repeats what the
+    page shows is reported back as a choice of the user; one that arrives after a newer click puts the click back (FLAKY-TABLES-SECTION)."""
+    return marked if marked and marked != shown else None
+
+
 def pick_from_choice(choice: Optional[str], open_plot_target: Optional[str], tables: Sequence[str]) -> Optional[str]:
     """What the user's click means for the pick: None (follow the open plot) for an empty choice, a table that is not listed, or the table the open plot reads; else the table."""
     if not choice or choice not in tables or choice == open_plot_target:

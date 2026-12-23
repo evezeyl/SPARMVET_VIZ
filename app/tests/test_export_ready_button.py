@@ -99,10 +99,27 @@ def loaded(page: Page, shiny_app: ShinyAppProc):
 
 @pytest.fixture()
 def clean(loaded):
-    yield loaded
-    _open_export_panel(loaded)          # a test may leave the panel folded (after a visit to another user space the left panels come back as they were)
+    # before the test: the panel is open and the button is ready (the page's own mark, not only aria-disabled), so the first test
+    # (run 0) does not start while the page still waits for the server's echo of an earlier change
+    _open_export_panel(loaded)
     expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)
-    loaded.locator("#export_user_name").fill("")
+    expect(loaded.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=30_000)
+    expect(loaded.locator(BTN)).not_to_have_attribute("aria-disabled", "true", timeout=30_000)
+    _wait_shiny(loaded)
+    yield loaded
+    # a test may leave the panel folded (after a visit to another user space the left panels come back as they were, and the
+    # server may fold the panel again after the first look: seen once at teardown of the switch test): wait for the server to be
+    # quiet, then open the panel and fill, up to three tries; a panel that never opens still fails
+    for attempt in range(3):
+        _wait_shiny(loaded)
+        _open_export_panel(loaded)
+        try:
+            expect(loaded.locator("#export_user_name")).to_be_visible(timeout=15_000)
+            loaded.locator("#export_user_name").fill("", timeout=10_000)
+            break
+        except (AssertionError, PlaywrightTimeout):
+            if attempt == 2:
+                raise
     loaded.locator("input[name=export_plot_format][value=png]").check(force=True)
     loaded.locator("input[name=export_preset][value=web]").check(force=True)
     expect(loaded.locator(BTN)).not_to_have_attribute("aria-disabled", "true", timeout=15_000)

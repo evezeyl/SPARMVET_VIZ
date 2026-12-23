@@ -27,6 +27,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
 
 import yaml
 
+from utils.component_names import old_name_sentence
 from utils.recipe_check import spec
 from utils.strict_yaml import PlainDumper
 
@@ -143,12 +144,23 @@ def minimal_named_place(kind: str, from_: str, steps: Iterable[dict], ui_label: 
     return place
 
 
-def minimal_plot(from_: str, mapping: Mapping[str, str], layers: Optional[Iterable[dict]] = None, *, label: Optional[str] = None) -> dict:
+def minimal_plot(from_: str, mapping: Mapping[str, str], layers: Optional[Iterable[dict]] = None, *, label: Optional[str] = None,
+                 old_components: Optional[Mapping[str, str]] = None) -> dict:
     """One plot entry that reads `from_` (a table, a named T2 or a named T3, D-1425). A plot only draws: it holds no steps (D-1426). Without `layers` it is a
     bar chart (`plotnine_geom_bar`), which needs only `x`.
 
+    `old_components` is the table old name -> new name of the plot components (the catalogue `old_components`, which the recipe check reads too); a layer written with
+    an old name is refused with the new name, in the sentence of the check. Without the table nothing is known about old names. A name that is in neither is kept as it is.
+
     `label` is "Plot of <from_>" unless given; it is written as `ui_label` (D-0253). The content is written in the entry itself, with no `spec:` (D-0237).
     """
+    if layers is not None:
+        layers = list(layers)
+        for k, layer in enumerate(layers):
+            name = layer.get("name") if isinstance(layer, Mapping) else None
+            new = (old_components or {}).get(name) if isinstance(name, str) else None
+            if new:
+                raise ValueError(f"layers[{k}].name: {old_name_sentence(name, new)}; write {new}")
     return {
         "ui_label": label if label is not None else f"Plot of {from_}",
         "from": from_,

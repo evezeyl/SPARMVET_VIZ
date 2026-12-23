@@ -12,26 +12,9 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 from playwright.sync_api import Page
 
 from app.tests import gate_stage as g
-from app.tests.browser_view import open_plot, set_mode
+from app.tests.browser_view import open_plot, set_mode, set_view
 from app.tests.gate_stage import wait_shiny
 from app.tests.test_opening_browser import built_lines, store_state
-
-
-def _choose_data_view(page: Page, radio: str) -> None:
-    """Click one radio of "Table to view" and wait until the page says it is checked. The strip is drawn again by the server shortly after the
-    opening and after a plot is opened; a click that lands in that redraw is undone and Playwright raises "Clicking the checkbox did not change
-    its state" (flaky run of 2026-12-02). The cause is the redraw of the control, so the test waits for Shiny to be idle and clicks again; it
-    fails plainly when the radio never stays checked. No pause is used: the signal is the checked state."""
-    last = None
-    for _ in range(5):
-        try:
-            page.locator(radio).check(force=True)
-        except Exception as exc:  # noqa: BLE001
-            last = exc
-        wait_shiny(page, 60_000)
-        if page.locator(radio).is_checked():
-            return
-    raise AssertionError(f"{radio} never stayed checked after 5 clicks (last error: {last})")
 
 
 def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monkeypatch):
@@ -44,13 +27,15 @@ def test_user_actions_after_the_opening_build_nothing(page: Page, tmp_path, monk
         assert stored and built, "the opening built and stored the tables"
 
         open_plot(page, "mlst_bar")   # by id: the group of a plot is found from the page, whatever the order of the groups
-        # the waits are long: under the load of a parallel run a redraw can take more than the 10 s of `browser_view`
-        # every choice the plot offers (`place_path.choices`: Source, T1, the named T2 on its path and `T3`), as written by the page
-        wait_shiny(page, 60_000)   # the choices are drawn again when the open plot changes: read them when the page is idle
+        # every choice the plot offers (`place_path.choices`): Source, T1, the named T2 and named T3 on its path; the bare `T3` only when the plot reads a table or a named T2 (a plot that reads
+        # a named T3 has that place, `T3:<id>`, as its T3: test_place_path.py)
+        wait_shiny(page)   # the choices are drawn again when the open plot changes: read them when the page is idle
+        page.wait_for_function("() => [...document.querySelectorAll('#data_view input')].some(e => e.value === 'T2:samples_with_era')", timeout=30_000)      # the choices of mlst_bar (its named T2), not those of the plot open before
         offered = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
-        assert len(offered) >= 4 and {"T1", "SRC", "T3"} <= set(offered) and any(v.startswith("T2:") for v in offered), offered
+        assert len(offered) >= 4 and {"T1", "SRC"} <= set(offered) and any(v.startswith("T2:") for v in offered), offered
+        assert any(v == "T3" or v.startswith("T3:") for v in offered), offered      # the T3 of the plot is offered, as `T3` or as the named T3 it reads
         for value in offered:
-            _choose_data_view(page, f'#data_view input[value="{value}"]')
+            set_view(page, value)       # chosen once; the helper fails when the choice is lost or snaps back (no retries)
         # the mode row is drawn again while a mode is entered or left, which can undo a bare click under load (nightly run of 2026-11-29): `set_mode` waits until
         # the server has taken the mode, retries, and fails plainly when the mode never changes
         set_mode(page, "audit")

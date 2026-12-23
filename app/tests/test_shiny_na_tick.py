@@ -44,16 +44,24 @@ def test_the_tick_is_preselected_by_operator_and_flipping_it_changes_the_rows(pa
     _wait_for_fb_col_option(page, "ST")
     page.locator("#fb_col").select_option("ST")
     _wait_shiny(page)
+    # the form has taken the column: the box holds it and the text under the tick names it (computed by the server for that column)
+    page.wait_for_function(
+        "() => document.getElementById('fb_col').value === 'ST' && (document.getElementById('filter_na_text_ui') || {innerText: ''}).innerText.includes(' ST')",
+        timeout=10_000)
     assert _rows_in_grid(page) == 42
 
     # the tick is shown, preselected by operator: `!=` keeps, `=` removes; the counts are on the table the filter acts on
+    page.wait_for_function("() => Array.from(document.querySelectorAll('#fb_op option')).some(o => o.value === 'ne')", timeout=15_000)
     page.locator("#fb_op").select_option("ne")
     _wait_shiny(page)
+    expect(page.locator("#fb_op")).to_have_value("ne")
     expect(page.locator("#fb_na")).to_be_checked(timeout=5_000)
     expect(page.locator("#filter_na_text_ui")).to_contain_text("2 rows have no value in ST: they are kept")
     expect(page.locator("#filter_na_text_ui")).to_contain_text("kept because the box is ticked")   # the warning for != on a column with missing values
+    page.wait_for_function("() => Array.from(document.querySelectorAll('#fb_op option')).some(o => o.value === 'eq')", timeout=15_000)
     page.locator("#fb_op").select_option("eq")
     _wait_shiny(page)
+    expect(page.locator("#fb_op")).to_have_value("eq")
     expect(page.locator("#fb_na")).not_to_be_checked(timeout=5_000)
     expect(page.locator("#filter_na_text_ui")).to_contain_text("2 rows have no value in ST: they are removed")
 

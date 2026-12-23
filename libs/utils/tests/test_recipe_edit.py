@@ -436,3 +436,29 @@ def test_add_key_before_a_key_leaves_the_indented_trailing_comment_of_the_sectio
     edit = re_.add_key(TRAILING, (), "n", 5, before="b")
     assert edit.text == TRAILING.replace("# comment above b\n", "n: 5\n# comment above b\n")
     assert read(edit.text)["n"] == 5
+
+
+# -- add_key at the end of a section: an indented trailing comment stays inside its own section (D-1484)
+
+def test_add_key_at_the_end_of_a_section_keeps_its_indented_trailing_comment_in_that_section():
+    text = "a:\n  x: 1\n  # trailing comment of a\nb:\n  y: 2\n"
+    edit = re_.add_key(text, ("a",), "n", 5)
+    assert edit.text == "a:\n  x: 1\n  n: 5\n  # trailing comment of a\nb:\n  y: 2\n"
+    assert read(edit.text)["a"] == {"x": 1, "n": 5} and edit.removed_comments == ()
+
+
+def test_add_key_keeps_a_trailing_comment_at_the_end_of_the_file_and_after_a_blank_line():
+    at_end = "a:\n  x: 1\n  # tr end\n"
+    assert re_.add_key(at_end, ("a",), "n", 5).text == "a:\n  x: 1\n  n: 5\n  # tr end\n"
+    after_blank = "a:\n  x: 1\n  # tr\n\n  # more\nb: 2\n"
+    assert re_.add_key(after_blank, ("a",), "n", 5).text == "a:\n  x: 1\n  n: 5\n  # tr\n\n  # more\nb: 2\n"
+
+
+def test_add_key_before_a_key_after_a_blank_line_and_a_trailing_comment_leaves_both_above():
+    text = "a:\n  x: 1\n  # tr\n\n# above b\nb: 1\n"
+    assert re_.add_key(text, (), "n", 5, before="b").text == "a:\n  x: 1\n  # tr\n\nn: 5\n# above b\nb: 1\n"
+
+
+def test_add_key_into_a_flow_mapping_keeps_the_comment_after_it():
+    edit = re_.add_key("a: {x: 1}\n# c\nb: 1\n", ("a",), "n", 5)
+    assert edit.text.endswith("# c\nb: 1\n") and read(edit.text)["a"] == {"x": 1, "n": 5}

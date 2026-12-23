@@ -187,8 +187,7 @@ A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a compl
 
 - **Components registered**: 191 (counted 2026-11-14 from the plot component registry).
 - **Library tests**: the pytest files of the library pass (535 passed, 2026-11-14).
-- **Integrity suite**: `libs/viz_factory/tests/viz_factory_integrity_suite.py` cannot pass today. All 194 test recipes under `libs/viz_factory/tests/test_data/` are written in the old recipe form, which the loader refuses. The suite and the test recipes wait for a decision: migrate the recipes to the current form, or replace them.
-- **Last full audit with the suite**: 2026-05-11 (before recipe format 1); its numbers no longer apply.
+- **Test recipes**: the old hand-written test recipes (`tests/test_data/*_test.yaml`) and the integrity suite were removed (Eve, 2026-11-14, D-0051, ADR-106 V10). The `yaml_example` of each component is its test, in a small generated recipe: `tests/test_every_yaml_example_renders.py` (it draws, it passes the recipe check, extra parameters), `tests/test_registry_audit_vs_plotnine.py` (an exact component equals plotnine), `tests/test_every_component_randomness.py` and `app/tests/test_golden_s0b_pictures.py` (the same input gives the same picture). The `.tsv` files in `tests/test_data/` stay: another test reads them.
 
 ## Key Components (Violet Standard)
 
@@ -198,12 +197,8 @@ A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a compl
 - **ThemeFactory (themes/core.py)**: Manages stylistic presets including 3rd-party themes (538, Seaborn, XKCD), the multi-label `plotnine_labs` component, and DECO-2 single-axis label helpers `modif_xlab` / `modif_ylab` / `modif_ggtitle` / `modif_annotate` (free-form text/segment/rect/point overlays).
 - **FacetFactory (facets/core.py)**: Orchestrates layout partitioning (Wrap, Grid).
 - **headless art audit (libs/viz_factory/tests/debug_gallery.py)**: [Audit Utility] Cross-pillar tool for materializing all plots in a data analysis recipe into Layer 3 PNGs for bulk verification.
-- **IntegritySuite (viz_factory_integrity_suite.py)**: [Orchestrator] Programmatically audits all 193+ registered components for 1:1:1 evidence (was 176 before DECO-2).
 
-- **VisualisationRunner (tests/debug_runner.py)** - [Dev Tool]: High-performance CLI for rendering isolated components and verifying data analysis recipe mappings.
-- **Audit (tests/debug_audit.py)** - [Validator]: Scans for Ghost Tasks (Tasks marked [x] but missing logic).
 - **Distiller (tests/debug_distiller.py)** - [Component Debugger]: Isolated test for Color Distiller palettes and scaling.
-- **Sync (tests/debug_bulk_sync.py)** - [Developer Utility]: Logic tool to auto-reflect library test results into the central task tracker.
 - **ActionRegistry (registry.py)**: Decorator-based system for the dynamic extension of plot components.
 
 ## Tests
@@ -221,24 +216,14 @@ Verifies every registered component imports correctly, accepts realistic specs, 
 Test modules:
 - `libs/viz_factory/tests/test_deco2_components.py` — DECO-2 wrappers (42 cases)
 
-### 2. Integrity suite — end-to-end PNG materialisation
+### 2. The example of each component is its test
 
-Walks every `*_test.yaml` in `tests/test_data/` through `debug_runner.py` and writes PNG artefacts. Heavier (matplotlib renders) but the most thorough check that a component works end-to-end through data analysis recipe → ggplot → image:
+`tests/test_every_yaml_example_renders.py` takes the `yaml_example` of every registered component, draws it, puts it in a small generated recipe and checks it with the recipe check. A new component without an example fails it. To see one component, copy its example from the help into a recipe and open it in HOME or BLUEPRINT.
 
-```bash
-./.venv/bin/python libs/viz_factory/tests/viz_factory_integrity_suite.py --output_dir tmp/viz_factory/
-```
-
-### 3. Single-component CLI render (dev workflow)
-
-```bash
-./.venv/bin/python libs/viz_factory/tests/debug_runner.py libs/viz_factory/tests/test_data/{component}_test.yaml --output_dir tmp/viz_factory/
-```
-
-For each new `@register_plot_component`, follow the implementation workflow in `.claude/workflows/viz_factory_implementation.md`:
-1. Create `tests/test_data/{name}_test.yaml`
-2. Add a pytest case in the appropriate `tests/test_*.py` module (or create a new one)
-3. Render via debug_runner; verify the PNG; update README; mark task done.
+For each new `@register_plot_component`:
+1. Write its `yaml_example` in the schema (it is the test).
+2. Add a pytest case in the appropriate `tests/test_*.py` module (or create a new one) for what the example does not show.
+3. Update this README; mark the task done.
 
 Refer to the [Visualisation Factory Workflow](../../docs/workflows/visualisation_factory.qmd) for detailed implementation and usage examples.
 

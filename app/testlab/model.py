@@ -599,7 +599,7 @@ class PrepareModel:
     def summary(self) -> str:
         """The second line of the top bar (design 4.1)."""
         if self._run is None:
-            return words.TOP_SUMMARY_EMPTY
+            return ""      # the explanation of what the tool does is at the top of the central panel (words.TOOL_*, item 333)
         run = self._run
         counts = self.counts()
         text = words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions)

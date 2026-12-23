@@ -74,7 +74,7 @@ def test_the_counts_of_the_named_places(found):
                 t2 += tier == "tier2"
                 t3 += tier == "tier3"
         return t2, t3
-    # all named places (D-1450, D-1469; design 11.1): shipped recipes 13 and 7 (the includes are read by the loader, so the files are loaded below)
+    # all named places (D-1450, D-1469; design 11.1): shipped recipes 14 and 7 (the includes are read by the loader, so the files are loaded below)
     from utils.config_loader import ConfigManager
     total = [0, 0]
     for rid in ("1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration", "3_test_no_joins", "stress_test_master"):
@@ -84,14 +84,16 @@ def test_the_counts_of_the_named_places(found):
             total[1] += tier == "tier3"
     raw = ConfigManager(str(ROOT / "testing" / "recipes" / "retest" / "retest_tier2.yaml")).raw_config
     total[0] += sum(1 for t, _, _ in named_place_index(raw).values() if t == "tier2")
-    assert total == [13, 7]
+    assert total == [14, 7]
     eq = [0, 0]
     for rid in ("1_test_data_ST22_dummy_dirty", "1_test_data_ST22_dummy_dirty_no_null_text", "1_test_data_ST22_dummy_emptied"):
         raw = ConfigManager(str(ROOT / "app" / "tests" / "equality" / "recipes" / f"{rid}.yaml")).raw_config
         for tier, _, _ in named_place_index(raw).values():
             eq[0] += tier == "tier2"
             eq[1] += tier == "tier3"
-    assert eq == [9, 6]
+    # per recipe 3 named T2 (hits_by_gene_count, one_row_per_sample, plasmid_counts) and 3 named T3 (hits_no_hit_labelled, multiresistant_per_country, multiresistant_per_source);
+    # every one is compared with its hand-written counterpart (app/tests/equality/reference_1_test_data_ST22_dummy.py PLACES, test_recipe_equals_hand_written.py)
+    assert eq == [9, 9]
 
 
 def test_the_s0b_file_now_is_the_frozen_one_with_the_new_names(old):

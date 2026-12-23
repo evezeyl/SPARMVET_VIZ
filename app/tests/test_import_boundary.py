@@ -6,6 +6,7 @@ a function), none by text search:
 2. `app/shared/` imports nothing of `app.modules`, `app.handlers` or `app.src`;
 3. HOME's files import nothing of BLUEPRINT; ALLOWED_HOME_IMPORTS is empty since BP-S21 (an entry that matches no import is stale and fails);
 5. (BP-S21) no file of HOME's tree names the retired old screen (`wrangle_studio`, `WrangleStudio`, `blueprint_handlers`): a grep test of the names;
+7. no file under `libs/<lib>/tests` (debug scripts included) imports `app`: a library test uses only libraries; a test that needs the app lives in `app/tests`;
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
    `rules_runtime_environment.md` section 4).
 6. (BP-S16b, D-1143, D-1146, D-1152) the Claude helper is off without touching building: the building files of `app/blueprint/` (every file that is not `helper_*.py`)
@@ -278,9 +279,31 @@ def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]
     return problems
 
 
+def library_test_problems(root: Path) -> List[str]:
+    """Rule 7: no file under `libs/<lib>/tests` imports `app` (any depth, also under TYPE_CHECKING). A library and its tests must run without the app
+    (`rules_runtime_environment.md` section 4); a test that needs the app belongs in `app/tests`."""
+    problems: List[str] = []
+    libs_dir = root / "libs"
+    if not libs_dir.is_dir():
+        return problems
+    for lib in sorted(p.name for p in libs_dir.iterdir() if p.is_dir()):
+        tests = libs_dir / lib / "tests"
+        for folder, dirs, files in os.walk(tests):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__" and not d.startswith("."))
+            for name in sorted(files):
+                if not name.endswith(".py"):
+                    continue
+                path = Path(folder) / name
+                used = _read(root, path, problems)
+                for module, line in one_per_line(used, ("app",)):
+                    problems.append(f"{_rel(root, path)}:{line}: the test of the library {lib} imports {module} (rule 7). "
+                                    "A library test uses only libs; if it needs the app, move it to app/tests.")
+    return problems
+
+
 def all_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_HOME_IMPORTS) -> List[str]:
     return (new_code_problems(root, NEW_BLUEPRINT_DIRS, "1") + new_code_problems(root, SHARED_DIRS, "2")
-            + home_problems(root, allowed) + old_screen_name_problems(root) + library_problems(root) + helper_problems(root))
+            + home_problems(root, allowed) + old_screen_name_problems(root) + library_problems(root) + library_test_problems(root) + helper_problems(root))
 
 
 def all_testlab_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_TESTLAB_IMPORTS) -> List[str]:
@@ -424,6 +447,17 @@ def test_rule4_libraries_import_only_utils(tmp_path):
     assert any("transformer/a.py:1" in p for p in problems)
     assert any("test_lab/bad.py:1" in p for p in problems)
     assert not any("ok.py" in p for p in problems)
+
+
+def test_rule7_a_library_test_importing_app_fails(tmp_path):
+    files = {"libs/utils/tests/test_a.py": "def test_x():\n    from app.shared.gate import SHOWN_ADVICES\n",
+             "libs/utils/tests/sub/test_b.py": "import app\n",
+             "libs/utils/tests/test_ok.py": "from utils import x\nimport application_like\n",
+             "app/tests/test_c.py": "from app.shared import gate\n"}
+    problems = library_test_problems(_tree(tmp_path, files))
+    assert any("tests/test_a.py:2" in p for p in problems)
+    assert any("sub/test_b.py:1" in p for p in problems)
+    assert not any("test_ok.py" in p or "test_c.py" in p for p in problems)
 
 
 def test_unreadable_file_is_reported_not_skipped(tmp_path):

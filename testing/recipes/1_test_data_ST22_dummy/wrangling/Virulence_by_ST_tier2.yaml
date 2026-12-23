@@ -1,0 +1,54 @@
+ui_label: "Share of the samples of each sequence type that carry each virulence gene"
+why: "Counts DIFFERENT samples (never rows: a sample can have several rows), against ALL the samples of the sequence type; the first step counts them before any row is removed."
+from: Virulence_by_ST
+steps:
+  - action: polars_with_columns
+    comment: "All the different samples of the sequence type (the denominator), counted before any step removes a row."
+    named_exprs:
+      samples_in_sequence_type: pl.col('sample_id').n_unique().over('sequence_type')
+
+  - action: polars_with_columns
+    comment: "The row name shows n, because many sequence types have one or two samples."
+    named_exprs:
+      sequence_type_label: pl.col('sequence_type') + pl.lit(' (n=') + pl.col('samples_in_sequence_type').cast(pl.String) + pl.lit(')')
+
+  - action: polars_with_columns
+    comment: "Whether the sample has at least one gene of the list: a gene that is not on the list is an empty row, which only matters for a sample with no listed gene at all."
+    named_exprs:
+      sample_has_listed_gene: pl.col('Selected_Virulence_Genes').is_not_null().any().over('sample_id')
+
+  - action: polars_remove
+    comment: "Removes the empty rows (genes not on the list) of the samples that have a listed gene; a sample with no listed gene keeps its empty rows, so it stays counted."
+    predicates:
+      - "pl.col('Selected_Virulence_Genes').is_null()"
+      - "pl.col('sample_has_listed_gene')"
+
+  - action: polars_fill_null
+    comment: "A sample with no listed virulence gene keeps its place in its sequence type: it is counted under this name, not dropped."
+    columns: [Selected_Virulence_Genes]
+    value: "(no listed gene)"
+
+  - action: polars_group_by
+    by: [sequence_type, sequence_type_label, samples_in_sequence_type, Selected_Virulence_Genes]
+    maintain_order: true
+    named_aggs:
+      samples_with_gene: pl.col('sample_id').n_unique()
+
+  - action: polars_with_columns
+    named_exprs:
+      share_of_samples_pct: (pl.col('samples_with_gene') * 100 / pl.col('samples_in_sequence_type')).round(1)
+
+  - action: polars_with_columns
+    named_exprs:
+      tile_count_label: pl.col('samples_with_gene').cast(pl.String)
+
+  - action: polars_sort
+    comment: "Sequence types with most samples at the top of the figure (the first row is drawn at the bottom); the genes in alphabetical order."
+    by: [samples_in_sequence_type, sequence_type, Selected_Virulence_Genes]
+    descending: [false, false, false]
+    maintain_order: true
+
+  - action: polars_cast
+    comment: "Keeps this order of the rows on the axis."
+    columns: [sequence_type_label]
+    dtype: Categorical

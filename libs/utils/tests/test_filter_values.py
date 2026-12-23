@@ -481,3 +481,10 @@ def test_the_times_around_the_change_and_a_time_with_its_offset_still_work():
     assert f.filter(filter_condition("t", "eq", "2020-03-29 03:00:00+02:00", PARIS))["s"].to_list() == []
     filter_condition("t", "eq", "2020-10-25 02:30:00+01:00", PARIS)
     filter_condition("t", "eq", "2020-10-25 02:30:00+02:00", PARIS)
+
+
+def test_in_on_a_float_column_matches_the_typed_value_not_its_text():
+    """1e-07 is written 1e-07 by Python and 1e-7 by Polars: compared as text `in` keeps 0 rows, compared as numbers it keeps 1 (ADR-104 point 7)."""
+    frame = pl.DataFrame({"x": [0.5, 1.5, 1e-07], "s": ["a", "b", "c"]})
+    assert frame.filter(filter_condition("x", "in", [1e-07], pl.Float64))["s"].to_list() == ["c"]
+    assert frame.filter(filter_condition("x", "not_in", [1e-07], pl.Float64))["s"].to_list() == ["a", "b"]

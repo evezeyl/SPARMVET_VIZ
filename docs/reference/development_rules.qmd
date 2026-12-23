@@ -8,6 +8,7 @@
 ### 1. The Violet Law
 **Scope:** Human-readable documentation (`docs/` and Library `READMEs`).
 **Mandate:** When referring to a specific architectural component or engine block, it must be referred to using the `ClassName (filename.py)` syntax.
+
 - **Example:** `DataWrangler (data_wrangler.py)`
 - **Forbidden:** Using the violet prefix in functional variables, dictionaries, or execution files within `./libs/`.
 
@@ -19,13 +20,13 @@ Some libraries also have an optional command-line report, `libs/{lib}/tests/{lib
 ### 3. The Path Authority & Connector Mandate
 **Scope:** `config/` and `libs/connector`.
 **Mandate:** Hardware and system-level paths (Locations 1-5) MUST be strictly decoupled from UI App features files.
+
 - **Rule:** System connection paths must be defined exclusively in the deployment file (`config/deployment/`).
 - **Rule:** UI App features configurations (`config/ui/`) MUST ONLY control visual/functional masking (feature toggling, auto-save frequency, layout constraints).
 - **Enforcement:** Under no circumstances should a system path be hardcoded in a UI template YAML.
 
 ### Contact with developers (lead)
-- If you think that something does not make sense and is stupidely designed, report ASAP to lead developper
-(who is trying hard to do some good work but it still quite novice in that field !). Please share your knowledge to improve the project.
+- If something does not make sense, please report it on the project's [issues page](https://github.com/evezeyl/SPARMVET_VIZ/issues). How to contribute is described in [CONTRIBUTING.md](https://github.com/evezeyl/SPARMVET_VIZ/blob/main/CONTRIBUTING.md).
 
 
 ### Separation of Concerns : "Clean Library" rules
@@ -61,6 +62,7 @@ This is also where **data analysis recipe-driven** and **domain-agnostic at the 
 
 ### Import Strategy: Package-First Authority
 We use **Editable Mode** installations to treat our local libraries as first-class Python packages.
+
 - **Rule:** Always use `import ingestion` or `from transformer.data_wrangler import DataWrangler`.
 - **Rule:** Domain lib logic is **data analysis recipe-driven** — behaviour is determined by the data_analysis_recipe/config passed by the caller, not by hardcoded domain knowledge. Libs receive data as parameters; they never fetch data directly.
 - **No Path Hacking:** The use of `sys.path.append` or `sys.path.insert` to locate internal modules is strictly forbidden.
@@ -178,33 +180,40 @@ This registry tracks the purpose, inputs/outputs, and core logic of the various 
 
 #### `libs/` (Core Engine & Tooling)
 **`connector/src/connector/`** (`filesystem.py`, `irida.py`, `galaxy.py`, `base.py`)
+
 - **Purpose**: Resolves the folders of a deployment (`filesystem.py`) and holds the connectors for external sources.
 
 **`ingestion/src/ingestion/ingestor.py`**
+
 - **Purpose**: Reads the local data files named in the example-data file of a recipe, with the types declared in `input_fields` (`declared.py`).
 - **Inputs/Outputs**: CSV/TSV source file paths → Polars `LazyFrames`.
 - **Key Logic**: Strict import: a declared column that is not in the file, or a value the declared type cannot read, stops the load and names the problem (`Fail-Fast` ingestion).
 
 **`transformer/src/transformer/data_wrangler.py`**
+
 - **Purpose**: Core Layer 1 atomic cleaner. Runs the `steps` of a table's tier, applying registered actions to independent datasets.
 - **Inputs/Outputs**: Data schema dict & Raw dataset `LazyFrame` → Cleaned Tidy `LazyFrame`.
 - **Key Logic**: Action-agnostic dynamic dispatch mapping the action names of the recipe to Python functions.
 
 **`transformer/src/transformer/data_assembler.py`**
+
 - **Purpose**: Core Layer 2 orchestration. Builds relational mapping from multiple atomic sources, performing sequential declarative join steps.
 - **Inputs/Outputs**: Multiple `DataWrangler (data_wrangler.py)` results (LazyFrames) → the table of the join.
 - **Key Logic**: Runs the steps of the join's tier 1 (`polars_join` with its written keys), the last of which publishes the columns.
 
 **`transformer/src/transformer/registry.py` & `transformer/src/transformer/actions/base.py`**
+
 - **Purpose**: `actions/base.py` declares the `@register_action` decorator and holds the dictionary `AVAILABLE_WRANGLING_ACTIONS`; `registry.py` looks an action up in it.
 - **Key Logic**: Completely decouples transformer operations from UI execution limitations.
 
 **`transformer/src/transformer/actions/*.py`** (`polars_calls.py`, `polars_rows.py`, `polars_aggregations.py`, `polars_time_joins.py`, `texts.py`, `modified.py`, `composite.py`)
+
 - **Purpose**: The registered actions, grouped by kind (`polars_` calls, `modif_` actions, `step_` composites).
 - **Inputs/Outputs**: Parent `LazyFrame`, Parameter specs → Modified `LazyFrame` nodes.
 - **Key Logic**: Vectorized `pl.col()` implementations to preserve the LazyFrame pipeline deferring evaluation.
 
 **`transformer/tests/debug_wrangler.py`**
+
 - **Purpose**: Universal runner test script for headless, manual validation of a recipe independent of Shiny.
 
 #### `assets/scripts/` (Orchestration & Asset Tooling)
@@ -222,7 +231,7 @@ This registry tracks the purpose, inputs/outputs, and core logic of the various 
 1. **Implicit Polars Execution Scope**: 
    - `libs/` maintains pure `LazyFrame` processing until `viz_factory` rendering. Avoid using `.collect()` inside standard action decorators in order to preserve optimization and cross-decorator deferment.
 2. **Key-as-ID Join Resolution**:
-   - Multi-dataset Assembly declares its join keys in the join step (`on`, or `left_on` and `right_on`, always as lists). `is_entity_id: true` on an input field documents which column identifies the entity of a table; it does not drive the join.
+   - Multi-dataset Assembly declares its join keys in the join step (`on`, or `left_on` and `right_on`, always as lists). `is_entity_id: true` on an input field says which column identifies the entity of a table; it does not drive the join, but the app uses it, with the key pairs of the joins, to find the key of "remove from all the data" (see [Good Practice for Writing Recipes](../user_guide/good_practice_recipes.qmd)).
 3. **Dynamic Decorator Loading (`@register_action`)**: 
    - Rule scripts (like `libs/transformer/src/transformer/actions/modified.py`) are passively initialized through the local module directory `__init__.py`. This executes their `@register_action(name)` block to populate the global `AVAILABLE_WRANGLING_ACTIONS` dictionary upon app boot.
 4. **The Last Tier-1 Step as a Safe `.select()` Guard**:

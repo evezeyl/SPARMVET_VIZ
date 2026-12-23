@@ -27,7 +27,7 @@ The **ST22_Anchor** serves as the master assembly for the SPARMVET platform. Due
 | **ST22_Anchor (Final)**| 42 | 617 | 14.69 | **PASSED** |
 
 > [!NOTE]
-> The final ratio of **14.69** is lower than the raw Virulence input (23.4) because the `join_filter` in the ST22 data analysis recipe correctly pruned the dataset to include ONLY high-priority APEC/STEC virulence markers.
+> The final ratio of **14.69** is lower than the raw Virulence input (23.4) because the `join_filter` (now `polars_join`) in the ST22 data analysis recipe correctly pruned the dataset to include ONLY high-priority APEC/STEC virulence markers.
 
 ### Audit Conclusion
 The relational pipeline is **stable**. No 1:Many cross-joins were detected that would lead to memory-critical explosions.
@@ -47,6 +47,7 @@ The relational pipeline is **stable**. No 1:Many cross-joins were detected that 
 ## 📜 3. Mandatory Background Protocol
 
 Following the **Background Mandate (2026-04-17)**, all future script executions for data materialization or verification MUST use background execution flags:
+
 1. Use `run_command` with non-blocking logic.
 2. Monitor via `command_status`.
 3. Materialize audit traces to `tmp/` for forensic review.

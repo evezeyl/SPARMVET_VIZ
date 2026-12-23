@@ -54,9 +54,9 @@ def test_the_demo_has_the_expected_nodes_and_no_file_and_no_metadata(world):
     _, _, graph, _, lin = world
     # RECIPES-CONSOLIDATE-ST22 (2026-11-29): 29 tables (it was 27): -1 Detailed_summary (removed), +3 PlasmidFinder, PlasmidFinder_with_metadata and the look-up AMR_phenotype_reference; 20 plots (+3: the two
     # multi-resistance plots and the plasmid plot); the joins ResFinder_with_metadata and PlasmidFinder_with_metadata are read by plots now, so 4 tables are leaves (it was 6)
-    assert Counter(n.kind for n in lin.nodes) == {"T1": 25, "P": 20, "T2": 9, "T3": 4, "result": 4}
+    assert Counter(n.kind for n in lin.nodes) == {"T1": 26, "P": 20, "T2": 10, "T3": 4, "result": 4}
     assert not any(n.id.startswith("DS:") or n.name == META for n in lin.nodes)
-    assert lin.metadata_table == META and len(lin.edges) == 59   # (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow)
+    assert lin.metadata_table == META and len(lin.edges) == 63   # +4 on 2026-12-21: the three ingredients of Virulence_by_ST (MLST, VirulenceFinder, the APEC list) and its named T2; the figure's edge moved with it, not counted. (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow)
     assert [n.name for n in lin.nodes if n.kind == "P"] == graph.plots()      # a figure is a P node, never a step place (D-1456)
     tagged = [n.name for n in lin.nodes if n.brings_metadata]
     assert len(tagged) == 12 and "PlasmidFinder_with_metadata" in tagged and "ST22_Anchor" in tagged and "ResFinder" not in tagged
@@ -83,8 +83,8 @@ def test_the_four_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
 
 def test_the_independent_graphs_and_their_original_parents(world):
     lin = world[4]
-    # 56 nodes: the big graph has 45 now (the named places and the figures are nodes; it was 40, 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
-    assert [len(c.nodes) for c in lin.components] == [6, 1, 45, 4, 3, 3]
+    # the big graph has 47 now (+2, the joined table Virulence_by_ST and its named T2 gene_share_by_st, 2026-12-21; the plot virulence_variants was replaced by virulence_by_sequence_type, which reads them); it was 45 (the named places and the figures are nodes; it was 40, 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
+    assert [len(c.nodes) for c in lin.components] == [6, 1, 47, 4, 3, 3]
     big = lin.components[2]
     assert big.parents == tuple(f"T1:{t}" for t in ("FastP", "Quast", "Bracken", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes", "AMR_phenotype_reference")) and big.first_places == big.parents
     assert lin.components[3].parents == ("T1:PlasmidFinder",)
@@ -95,7 +95,7 @@ def test_the_independent_graphs_and_their_original_parents(world):
 def test_a_place_reaches_each_result_by_its_paths_with_the_steps_on_them(world):
     lin = world[4]
     reach = lin.reach["T1:ResFinder"]
-    assert reach.results == ("P:multi_resistance_by_country", "P:multi_resistance_by_source", "P:amr_heatmap", "P:virulence_bar", "P:virulence_variants", "P:qa_amr_genes_per_sample", "P:qa_fanout_rows_per_sample")
+    assert reach.results == ("P:multi_resistance_by_country", "P:multi_resistance_by_source", "P:amr_heatmap", "P:virulence_bar", "P:qa_amr_genes_per_sample", "P:qa_fanout_rows_per_sample")
     heat = reach.paths["P:amr_heatmap"]
     assert [p.nodes for p in heat] == [("T2:hits_by_gene_count", "T3:hits_no_hit_labelled", "P:amr_heatmap")] and [s.node for s in heat[0].steps][:2] == ["T2:hits_by_gene_count", "T2:hits_by_gene_count"] and heat[0].steps[-1].node == "T3:hits_no_hit_labelled"
     via_join = reach.paths["P:virulence_bar"]

@@ -73,6 +73,13 @@ def test_leaving_audit_mode_closes_the_panel_again():
     assert fw.right_panel_open("Home", "exploration", True) is False
 
 
+def test_the_guide_of_the_recipe_keeps_the_panel_open_in_both_modes():
+    assert fw.right_panel_open("Home", "exploration", True, guide_open=True) is True
+    assert fw.right_panel_open("Home", "exploration", False, guide_open=True) is True      # a setup without the audit
+    assert fw.right_panel_open("Home", "audit", True, guide_open=True) is True
+    assert fw.GUIDE_MODAL_SIZE in ("s", "m", "l", "xl")
+
+
 def test_help_modal_size_is_one_shiny_accepts():
     import re
     from shiny import ui

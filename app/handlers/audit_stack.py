@@ -35,6 +35,8 @@ from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
+from app.modules.place_samples import samples_line, samples_title
+from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from app.modules.audit_places import effective_place, nodes_reaching_node, place_line, plots_below
@@ -211,6 +213,7 @@ def define_server(input, output, session, *,
     check_audit_steps = lambda steps: open_recipe["check"](steps)      # noqa: E731 (read when asked: HOME fills the handle after this function ran)
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+    _reader_fault = reader_fault_for(session, notification_log, session_processing_issues)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _ghost_save_enabled = (
         bootloader.get_automation_setting("ghost_save", "enabled")
         if bootloader is not None else True
@@ -242,7 +245,8 @@ def define_server(input, output, session, *,
         if open_recipe and open_recipe.get("graph"):
             try:
                 return open_recipe["graph"]()
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack._graph_of_open_recipe", "the cards of the audit steps do not say which plots the place reaches")
                 return None
         raw = active_cfg().raw_config
         if _graph_memo.get("raw") is not raw:
@@ -258,8 +262,8 @@ def define_server(input, output, session, *,
         if open_recipe and open_recipe.get("raw"):
             try:
                 return open_recipe["raw"]()
-            except Exception:
-                pass
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack._raw_of_open_recipe", "the places the audit made are missing in the names of the cards")
         return active_cfg().raw_config
 
     def _active_target_ds() -> str:
@@ -310,7 +314,7 @@ def define_server(input, output, session, *,
         home_mode.get()
         try:
             input.sidebar_nav()
-        except Exception:
+        except Exception:      # a read for the dependency only: nothing here uses its value, and the cards below are drawn either way
             pass
         state = home_state.get()
         # The steps this plot is built from, at any tier: written at its own tier 3 or at a table it is built from (the audit copy runs them all in one order).
@@ -348,6 +352,18 @@ def define_server(input, output, session, *,
         committed_here = list(committed_here) + [n for n in orphans if n not in committed_here]
         all_nodes = sorted(committed_here, key=lambda n: sort_key(n.get("created_at", "")))
 
+        def _samples_div():
+            """The line "samples: 42 before, 40 after" for the table shown (D-1650): informs, blocks nothing; nothing when no table is shown, the place has no entity id column, or the tables cannot be read
+            (the fault is told, never a made-up number)."""
+            if not table_place or not open_recipe or not open_recipe.get("samples"):
+                return ui.span()
+            try:
+                counts = open_recipe["samples"](table_place)
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack.samples", "the count of samples at the table shown is not given", TOLD_BY_THE_TABLE)
+                return ui.span()
+            return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
+
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
         # a TABLE shown (slice 3b): the heading names the table as the lineage writes it ("ResFinder: Table, T1"); the plot's name otherwise
@@ -363,6 +379,7 @@ def define_server(input, output, session, *,
             return ui.div(
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
+                _samples_div(),
                 _tier_accordion(raw_now, graph, shown_places, {}, _open_tiers, active_cfg().raw_config),
                 class_="spv-audit-mine",
             )
@@ -459,7 +476,7 @@ def define_server(input, output, session, *,
             )
 
         orphan_block = ui.div(ui.h6("Steps that cannot be placed"), *orphan_cards, class_="spv-audit-orphans") if orphan_cards else ui.span()
-        return ui.div(adj_header, orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
+        return ui.div(adj_header, _samples_div(), orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step at one place (D-0780)
@@ -484,7 +501,8 @@ def define_server(input, output, session, *,
             sid = _delete_suffix(node)
             try:
                 clicks = int(getattr(input, f"t3_delete_{sid}")() or 0)
-            except Exception:
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack._handle_delete", "a click on the bin of an audit step could not be read, so the step was not removed")
                 continue
             prev = _last_delete_clicks.get(sid, 0)
             if clicks > prev:

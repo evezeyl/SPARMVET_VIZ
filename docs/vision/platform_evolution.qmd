@@ -48,7 +48,7 @@ This pattern ensures that **every plot in the system is fully reproducible by co
 
 ### Gallery Generation
 
-The `viz_factory_integrity_suite.py` runner will support a `--gallery` flag that auto-generates a `gallery_report.md` document combining all three example parts for every registered component.
+(The runner `viz_factory_integrity_suite.py` was removed, ADR-106 V10; this is a plan that needs another tool.) The runner would support a `--gallery` flag that auto-generates a `gallery_report.md` document combining all three example parts for every registered component.
 
 ```bash
 # Generate full gallery across all VizFactory layers:
@@ -123,7 +123,7 @@ The shift from tool to platform requires a short, focused sprint:
 
 | Priority | Task | Deliverable |
 | :--- | :--- | :--- |
-| **High** | Implement `--gallery` flag in `viz_factory_integrity_suite.py` | `tmp/gallery/gallery_report.md` |
+| **High** | Implement a gallery report (the integrity suite that was to carry the `--gallery` flag was removed, ADR-106 V10) | `tmp/gallery/gallery_report.md` |
 | **High** | Add gallery entry for Phase 9 plots (manually) | Figshare AMR gallery page |
 | **Medium** | Quarto gallery page (planned, not written yet) | Browsable cookbook |
 | **Low** | Interactive data analysis recipe editor (future) | Shiny UI YAML text area |

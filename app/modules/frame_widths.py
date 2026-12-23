@@ -1,8 +1,8 @@
 """
 @deps
-provides: function:css_width, function:data_attributes, function:right_panel_open, constant:LEFT, constant:RIGHT, constant:MAIN_MIN_SHARE, constant:HOME, constant:BLUEPRINT
+provides: function:css_width, function:data_attributes, function:right_panel_open, constant:LEFT, constant:RIGHT, constant:MAIN_MIN_SHARE, constant:HOME, constant:BLUEPRINT, constant:GUIDE_MODAL_SIZE
 consumes: none
-consumed_by: app/src/ui.py, app/handlers/home_theater.py, app/modules/orchestrator_helpers.py, app/tests/test_frame_widths.py, app/tests/test_panel_widths_browser.py
+consumed_by: app/src/ui.py, app/handlers/home_theater.py, app/handlers/recipe_guide_handlers.py, app/modules/orchestrator_helpers.py, app/tests/test_frame_widths.py, app/tests/test_panel_widths_browser.py
 doc: .claude/rules/rules_css_style_spec.md#12, .claude/design/spaces/HOME.md sections 2 to 14
 @end_deps
 
@@ -52,6 +52,8 @@ SPACE_LABELS = {HOME: "Home", BLUEPRINT: "Blueprint Architect", GALLERY: "Galler
 
 # The size of the help popup. Shiny accepts only "s", "m", "l" and "xl" (an unknown size is ignored). No design page names a size: PROVISIONAL.
 HELP_MODAL_SIZE = "l"
+# The size of the guide of a recipe opened "larger" (D-0084, D-1655): it holds tables. PROVISIONAL.
+GUIDE_MODAL_SIZE = "xl"
 
 
 def css_width(panel: PanelWidth) -> str:
@@ -75,12 +77,12 @@ def default_px(panel: PanelWidth, window_px: float) -> float:
     return min(max(panel.share * window_px, panel.floor), panel.ceiling)
 
 
-def right_panel_open(user_space: str, mode: str, audit_available: bool) -> bool:
+def right_panel_open(user_space: str, mode: str, audit_available: bool, guide_open: bool = False) -> bool:
     """Whether the right panel is open for this user space and mode (D-0375, D-0385).
 
     In HOME it is open in Audit mode only; with no audit in the app features the mode is always Exploration, so it is closed. The other user
-    spaces keep it open (D-0381). A panel the user opened by hand in Exploration is not undone until the mode or the user space changes.
+    spaces keep it open (D-0381). In HOME it is also open, in both modes, while the guide of the recipe stands in it (`guide_open`, D-1655). A panel the user opened by hand in Exploration is not undone until the mode or the user space changes.
     """
     if user_space != HOME:
         return True
-    return bool(audit_available and mode == "audit")
+    return bool(guide_open or (audit_available and mode == "audit"))

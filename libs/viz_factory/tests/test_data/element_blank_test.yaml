@@ -1,9 +1,0 @@
-
-data_path: "geom_point_test.tsv"
-plots:
-  plot1:
-    mapping: {x: x, y: y}
-    layers:
-      - name: modif_theme_minimal
-      - name: modif_element_blank
-        params: {target: panel_grid}

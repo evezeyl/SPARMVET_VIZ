@@ -220,6 +220,7 @@ class PlotContext:
         self.steps: list[Step] = []
         self.warnings: list = []   # PipelineError of severity warning: the plot draws, the author is told
         self.in_place = False
+        self.shown_as_message = False   # set when the draw failed and the message was drawn in place (see CheckedPlot._build)
         self.on_error: Optional[Callable[[VisualizationError], None]] = None
 
     def __deepcopy__(self, memo):
@@ -299,10 +300,12 @@ class CheckedPlot(ggplot):
     """A `ggplot` that names the layer and the fix when drawing fails. The factory returns this; it draws like any ggplot."""
 
     def draw(self, *, show: bool = False):
+        context = getattr(self, "_sparmvet", None)
+        if context is not None:
+            context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
             return super().draw(show=show)
         except Exception as exc:
-            context = getattr(self, "_sparmvet", None)
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")
             if context is not None and context.in_place:
                 if context.on_error is not None:
@@ -311,8 +314,21 @@ class CheckedPlot(ggplot):
                     size = tuple(self.theme.getp("figure_size"))
                 except Exception:
                     size = (6.4, 4.8)
+                context.shown_as_message = True
                 return error_figure(error, size)
             raise error from exc
+
+    def _build(self):
+        """Build for drawing; a plot that is shown as its message is rebuilt empty.
+
+        Shiny rebuilds a copy of the plot after drawing it, to map the screen to data coordinates (`get_coordmap_plotnine`).
+        For a plot already shown as its message that rebuild would raise the original error a second time, and Shiny would show
+        it raw in place of the message. The message has no data coordinates, so the copy is built as an empty plot."""
+        context = getattr(self, "_sparmvet", None)
+        if context is not None and context.shown_as_message:
+            ggplot.__init__(self)   # the context (`_sparmvet`) is kept: it is set again below
+            self._sparmvet = context
+        return super()._build()
 
 
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:

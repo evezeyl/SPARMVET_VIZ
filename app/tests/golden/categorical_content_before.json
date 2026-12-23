@@ -1,5 +1,5 @@
 {
-"note": "content of every golden table before CATEGORICAL-MIGRATION-1 (commit 806dc852): row count, column names, content hash; types are not recorded on purpose. demo_abromics entries moved on purpose 2026-11-16 (DEMO-JOIN-1, ledger D-0167: the join keeps every sample): they record the table of the new recipe; moved again on purpose 2026-11-17 (DATA-IDS-FIX-1, ledger D-0205: one common set of ids, the MLST file has one row per sample and scheme): they record the table of the corrected demo data, not the table before the migration. The entries of 1_Abromics_general_pipeline, 2_test_data_ST22_dummy and demo_abromics were removed on 2026-11-29 (the three recipes were dropped; RECIPES-CONSOLIDATE-ST22): nothing builds them any more.",
+"note": "content of every golden table before CATEGORICAL-MIGRATION-1 (commit 806dc852): row count, column names, content hash; types are not recorded on purpose. demo_abromics entries moved on purpose 2026-11-16 (DEMO-JOIN-1, ledger D-0167: the join keeps every sample): they record the table of the new recipe; moved again on purpose 2026-11-17 (DATA-IDS-FIX-1, ledger D-0205: one common set of ids, the MLST file has one row per sample and scheme): they record the table of the corrected demo data, not the table before the migration. The entries of 1_Abromics_general_pipeline, 2_test_data_ST22_dummy and demo_abromics were removed on 2026-11-29 (the three recipes were dropped; RECIPES-CONSOLIDATE-ST22): nothing builds them any more. The entry of the plot virulence_variants of 1_test_data_ST22_dummy was removed on 2026-12-21 (the figure was replaced by virulence_by_sequence_type, Eve's decision 299): nothing builds it any more; the new figure has no table from before the migration.",
 "recipes": {
 "1_test_data_ST22_dummy": {
 "plots": {
@@ -156,24 +156,6 @@
 "sha256": "233348ea64a3c9e1323f0f9be5fe1972b8f797a8efc45ee29070ecbcec2d8b43"
 },
 "virulence_bar": {
-"names": [
-"sample_id",
-"source",
-"year",
-"country",
-"sequence_type",
-"serotype",
-"Selected_Virulence_Genes",
-"VF_protein",
-"gene",
-"status",
-"phenotype",
-"virulence_count"
-],
-"rows": 617,
-"sha256": "98b42b80be15cc63a8df596e02960c9da5e75d1c602956be13b34951ddf7a6dc"
-},
-"virulence_variants": {
 "names": [
 "sample_id",
 "source",

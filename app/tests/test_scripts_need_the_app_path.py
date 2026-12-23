@@ -13,6 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from app.tests.conftest import own_run_folder
 import pytest
 
 
@@ -33,7 +34,7 @@ def run(script, arguments, *, with_path, cwd=ROOT):
 @pytest.fixture
 def project():
     """A folder inside the project (the recipe script refuses data outside it), removed afterwards."""
-    folder = ROOT / "tmpAI" / "scripts_path_test"
+    folder = own_run_folder("scripts_path_test")
     shutil.rmtree(folder, ignore_errors=True)
     (folder / "gallery").mkdir(parents=True)
     (folder / "samples.tsv").write_text("sample_id\tcountry\ns1\tNO\ns2\tSE\n")

@@ -140,6 +140,25 @@ def test_the_error_figure_survives_the_save_path_that_shiny_uses(tmp_path):
     assert (tmp_path / "e.png").stat().st_size > 0
 
 
+def test_a_plot_that_fails_in_the_build_step_is_shown_as_its_message_through_the_shiny_path(tmp_path):
+    """An empty table under a log scale fails inside plotnine's build, not in a layer's draw. Shiny rebuilds a copy of the plot after
+    drawing it (`get_coordmap_plotnine`); that rebuild must not raise the original error again (PLOT-BUILD-ERROR-RAW-TEXT)."""
+    from shiny.render._coordmap import get_coordmap_plotnine
+    plot = VizFactory().render(DF.clear(), recipe([{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_y_log10"}]), "p")
+    seen = []
+    shown = show_draw_errors(plot, on_error=seen.append)
+    result = shown.save_helper(filename=tmp_path / "e.png", format="png", units="in", dpi=50, width=4, height=3, verbose=False)
+    result.figure.savefig(**result.kwargs)
+    coordmap = get_coordmap_plotnine(shown, result.figure)   # raised the build error again before the fix
+    assert coordmap is not None and coordmap["panels"] == []
+    assert len(seen) == 1 and "layer 2 (plotnine_scale_y_log10)" in str(seen[0]) and "Fix:" in str(seen[0])
+    text = " ".join(t.get_text() for t in result.figure.findobj(matplotlib.text.Text))
+    assert "layer 2" in text
+    # drawn again, the plot is still the failing plot (never an empty picture without a message)
+    again = shown.draw(show=False)
+    assert len(seen) == 2 and "layer 2" in " ".join(t.get_text() for t in again.findobj(matplotlib.text.Text))
+
+
 def test_without_show_draw_errors_saving_a_failing_plot_raises(tmp_path):
     plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point", "params": {"size": "big"}}]), "p")
     with pytest.raises(VisualizationError):

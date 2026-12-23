@@ -32,6 +32,19 @@ MAPPING = "app/tests/golden/from_migration_mapping.yaml"
 TABLE_KEYS = ("rows", "columns", "sha256")
 # the plots whose place moves from "T3 own" to "T2" (257.1, D-1469): their steps became a named T2 and no named T3 is needed
 PLACE_MAY_CHANGE = {"plasmid_by_country": ("T3 own", "T2")}
+# Deliberate changes of a recipe made AFTER S0 was recorded, by a decision of Eve; each is named here so that the gate still finds every OTHER difference.
+# Key: "<set> <recipe id>". Values: plots removed from the recipe, plots added, tables (tier 1) added, named tier 2 places added.
+# 2026-12-21, decision 299 (question 299 of FOR_EVE/QUESTIONS.md, Eve): the demo figure `virulence_variants` was replaced by the frequency heatmap
+# `virulence_by_sequence_type`, which reads a new table `Virulence_by_ST` and its named T2 `gene_share_by_st`. S0 has no record of them, and nothing of
+# the old plot can be compared: the tables ST22_Anchor, hits_by_virulence_count and every other plot are still compared with S0.
+CHANGED_AFTER_S0 = {
+    "testing/recipes 1_test_data_ST22_dummy": {
+        "removed_plots": {"virulence_variants"},
+        "new_plots": {"virulence_by_sequence_type"},
+        "new_tables": {"Virulence_by_ST"},
+        "new_t2": {"gene_share_by_st"},
+    },
+}
 
 
 def _gb():
@@ -64,6 +77,8 @@ def compare_recipe(set_name: str, rid: str, old: dict, new: dict | None, mapping
     from_plot_steps = {pid for pid, p in places.items() if p.get("take", {}).get("plot") and p["kind"] == "named_t2"}
     out: list[str] = []
     placed: list[str] = []
+    changed = CHANGED_AFTER_S0.get(label, {})
+    skipped_plots = set(changed.get("removed_plots", ())) | set(changed.get("new_plots", ()))
 
     def table_name(name: str) -> str:
         return merged.get(name, name)
@@ -77,17 +92,17 @@ def compare_recipe(set_name: str, rid: str, old: dict, new: dict | None, mapping
             out.append(f"{label}: T2 of {table} differs or is not there (named T2 {t2_of.get(table)})")
     old_tables = {table_name(t) for t in old.get("t1", {})}
     place_tables = {p["table"] for p in places.values()}      # the table of a named place is recorded too (its T1 is new as a record, not as a value)
-    for table in sorted(set(new["t1"]) - old_tables - place_tables):
+    for table in sorted(set(new["t1"]) - old_tables - place_tables - set(changed.get("new_tables", ()))):
         out.append(f"{label}: T1 of {table} is new (not in S0)")
-    expected_new = from_plot_steps | set(t2_of.values())
+    expected_new = from_plot_steps | set(t2_of.values()) | set(changed.get("new_t2", ()))
     for pid in sorted(set(new["t2"]) - expected_new):
         out.append(f"{label}: named T2 {pid} is new and the mapping does not take it from plot steps")
     for pid in sorted(expected_new - set(new["t2"])):
         out.append(f"{label}: named T2 {pid} of the mapping is not built")
-    for plot in sorted(set(old.get("plots", {})) | set(new.get("plots", {}))):
+    for plot in sorted((set(old.get("plots", {})) | set(new.get("plots", {}))) - skipped_plots):
         if old.get("plots", {}).get(plot) != new.get("plots", {}).get(plot):
             out.append(f"{label}: plot {plot} differs, was dropped or is new")
-    for plot in sorted(set(old.get("reads", {})) | set(new.get("reads", {}))):
+    for plot in sorted((set(old.get("reads", {})) | set(new.get("reads", {}))) - skipped_plots):
         o, n = old.get("reads", {}).get(plot), new.get("reads", {}).get(plot)
         if not same_table(o, n):
             out.append(f"{label}: table read by {plot} differs, was dropped or is new")
@@ -147,7 +162,8 @@ def compare_pictures(old: dict, new: dict, old_names: dict) -> list[str]:
                 if o != n:
                     out.append(f"{set_name} {rid}: recipe not drawn the same")
                 continue
-            for plot in sorted(set(o["pictures"]) | set(n["pictures"])):
+            skipped = set(CHANGED_AFTER_S0.get(f"{set_name} {rid}", {}).get("removed_plots", ())) | set(CHANGED_AFTER_S0.get(f"{set_name} {rid}", {}).get("new_plots", ()))
+            for plot in sorted((set(o["pictures"]) | set(n["pictures"])) - skipped):
                 if o["pictures"].get(plot) != n["pictures"].get(plot):
                     out.append(f"{set_name} {rid} plot {plot}: picture differs, was dropped or is new")
     for name, rec in old.get("components", {}).items():

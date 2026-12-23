@@ -20,7 +20,7 @@ Imports only libraries, `app/shared` and `app/testlab` (`test_import_boundary`, 
 # provides: function:testlab_ui, function:testlab_menu_ui, function:testlab_right_ui, function:earlier_tools_ui, constant:RIGHT_SLOT, function:testlab_server
 # consumes: app/testlab/model.py, app/testlab/words.py, app/testlab/settings.py, shiny
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/testlab_screen_app.py, app/tests/test_testlab_screen_browser.py
-# doc: .claude/design/spaces/TEST_LAB.md (sections 3, 4, 14), config/ui/theme.css (section 45)
+# doc: .claude/design/spaces/TEST_LAB.md (sections 3, 4, 14), config/ui/theme.css (section 48)
 # @end_deps
 """
 from __future__ import annotations
@@ -109,6 +109,9 @@ def testlab_ui():
             ui.output_ui("message_line"),
             ui.div(ui.output_text("step_name"), style="display:none"),
             ui.div(
+                ui.div(ui.div(words.TOOL_TITLE, class_="spv-tl-intro-title"), ui.div(words.TOOL_INTRO, class_="spv-tl-note"),
+                       *[ui.div(t, class_="spv-tl-note spv-tl-intro-step") for t in words.TOOL_STEPS],
+                       ui.div(words.TOOL_PROMISE, class_="spv-tl-note"), class_="spv-tl-intro"),
                 ui.panel_conditional(when("files"), ui.div(
                     ui.input_file("files", words.FILE_BOX, multiple=True, accept=accept, button_label=words.FILE_BUTTON, placeholder=words.FILE_PLACEHOLDER),
                     ui.output_ui("files_view"))),

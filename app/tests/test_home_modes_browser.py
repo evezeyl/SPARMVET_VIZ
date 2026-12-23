@@ -14,19 +14,17 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import give_a_value, set_compare, set_mode, set_source, set_view, show_place
+from app.tests.browser_view import give_a_value, open_plot, set_compare, set_mode, set_source, set_view, show_place
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _open_filters_panel, _wait_shiny
 
 NOTICE = "#shiny-notification-panel"
-PLOT_TAB = ".nav-link:has-text('QC Reads Horizontal Barplot')"
 
 
 def _ready(page: Page, url: str) -> None:
     _load_data_analysis_recipe(page, url)
     _open_filters_panel(page)
-    page.locator(PLOT_TAB).first.click()
-    _wait_shiny(page)
+    open_plot(page, "qc_reads_horizontal_barplot")      # by id, from whatever group the page is on (an earlier test may have left another plot open)
     set_mode(page, "exploration")
     set_view(page, "T3")
     page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")
@@ -109,6 +107,22 @@ def test_no_notice_when_there_is_no_filter_to_clear(page: Page, shiny_app: Shiny
     assert "The filters were removed" not in shown, shown
 
 
+def test_a_plot_that_reads_a_named_t2_offers_it_and_every_view_changes_without_a_notice(page: Page, shiny_app: ShinyAppProc):
+    """D-1410, D-1420: the choices are the places on the path of the open plot. `mlst_bar` reads the named T2 `samples_with_era`: it offers Source, T1, that T2 and `T3` (= that T2), and every one
+    of them can be viewed (the radio stays on it and the badge names it, `set_view`) with no notice about a filter."""
+    _ready(page, shiny_app.url)
+    open_plot(page, "mlst_bar")
+    set_view(page, "T3")
+    assert page.locator("#data_view input").evaluate_all("els => els.map(e => e.value)") == ["SRC", "T1", "T2:samples_with_era", "T3"]
+    expect(page.locator("#data_view input[value=T3]")).to_be_checked()
+    _close_notices(page)
+    for view in ("T1", "T2", "SRC", "T3", "T2", "T3"):
+        set_view(page, view)
+    page.wait_for_timeout(1_000)
+    shown = page.evaluate("() => (document.getElementById('shiny-notification-panel') || {innerText: ''}).innerText")
+    assert "The filters were removed" not in shown, shown
+
+
 def test_audit_mode_has_compare_and_builds_a_condition_to_try_on_any_table_shown(page: Page, shiny_app: ShinyAppProc):
     _ready(page, shiny_app.url)
     set_mode(page, "audit")
@@ -132,11 +146,9 @@ def test_audit_mode_has_compare_and_builds_a_condition_to_try_on_any_table_shown
         show_place(page, a_table)
         expect(page.locator("#filter_send_to_audit")).to_have_count(0, timeout=10_000)
         expect(page.locator("#filter_controls_ui")).to_contain_text("press Try")
-        from app.tests.browser_view import choose_kind
-        choose_kind(page, "drop")
-        expect(page.locator("#step_try")).to_be_disabled()                      # a drop is offered at a table too (D-0878): with nothing deselected Try is off and says so
+        expect(page.locator("#step_try_drop")).to_be_disabled()                      # a drop is offered at a table too (D-0878): with nothing deselected Try is off and says so
         from app.modules.step_bar import NEEDS_DESELECTED
-        expect(page.locator(".spv-stepbar-why")).to_contain_text(NEEDS_DESELECTED)
+        expect(page.locator("#step_bar_drop_actions_ui .spv-stepbar-why")).to_contain_text(NEEDS_DESELECTED)
     finally:
         set_mode(page, "exploration")
         set_view(page, "T3")

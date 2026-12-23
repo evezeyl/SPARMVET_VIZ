@@ -251,7 +251,7 @@ def test_try_at_the_plot_shown_counts_the_rows_shows_the_trial_in_words_and_disc
     expect(panel).to_be_visible(timeout=60_000)
     expect(panel).to_contain_text(TRIAL_WORDS)
     removed = tables["plot"].height - tables["kept_plot"]
-    expect(panel).to_contain_text("Try is a test. To apply, press Add.")             # D-0837
+    expect(panel).to_contain_text("Try is a test. To apply, press Confirm and add.")             # D-0837
     expect(panel).to_contain_text(f"{HEATMAP_WORDS}: the step removes {removed} rows of {tables['plot'].height} here")
     expect(page.locator("#trial_entry_ui")).to_contain_text("Confirm and add")                  # D-0778, D-0782: the reason and "Confirm and add" at each place are in the right panel
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)                       # the preview shows the trial: the rows the independent count says
@@ -419,13 +419,22 @@ def test_a_trial_ends_with_one_notice_when_the_condition_changes(ready: Page, ta
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     close_notices(page)
+    watch_notices(page)
+    page.evaluate("""() => {
+        window.__noticeShape = [];
+        new MutationObserver(() => {
+            const ns = document.querySelectorAll('#shiny-notification-panel .shiny-notification');
+            if (ns.length) window.__noticeShape.push({count: ns.length, ids: Array.from(ns).map(n => n.id)});
+        }).observe(document.body, {childList: true, subtree: true});
+    }""")
     page.locator("#filter_remove_0").click()
     wait_shiny(page)
-    # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("The condition changed. The trial ended", timeout=15_000)
-    # One action, one line: exactly ONE notification is up, and it is the audit panel's fixed id (shiny writes it as shiny-notification-<id>).
-    expect(page.locator("#shiny-notification-panel .shiny-notification")).to_have_count(1)
-    expect(page.locator(f"#shiny-notification-{result_id('audit')}")).to_have_count(1)
+    # The notice is up for 10 s (trial_handlers._end) and `wait_shiny` can last longer under load: it is recorded from before the click (`watch_notices`) and read after. The panel being gone is a state that stays, so it is checked after.
+    notice_was_shown(page, "The condition changed. The trial ended")
+    # One action, one line: exactly ONE notification is up at any time, and it is the audit panel's fixed id (shiny writes it as shiny-notification-<id>).
+    shape = page.evaluate("() => window.__noticeShape")
+    assert shape and all(x["count"] == 1 for x in shape), shape
+    assert any(f"shiny-notification-{result_id('audit')}" in x["ids"] for x in shape), shape
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     assert trial_files() == []
@@ -439,10 +448,11 @@ def test_a_trial_ends_when_the_places_chosen_change(ready: Page, tables):
     press_try(page)
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     close_notices(page)
+    watch_notices(page)
     _line(page, "T1:ResFinder").click()
     wait_shiny(page)
-    # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("The places chosen changed. The trial ended", timeout=15_000)
+    # The notice is up for 10 s (trial_handlers._end) and `wait_shiny` can last longer under load: it is recorded from before the click (`watch_notices`) and read after. The panel being gone is a state that stays, so it is checked after.
+    notice_was_shown(page, "The places chosen changed. The trial ended")
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     assert trial_files() == []
 
@@ -536,12 +546,12 @@ def test_without_the_audit_there_is_no_try(page: Page, shiny_app: ShinyAppProc):
 
 
 @NEEDS_AUDIT
-def test_a_condition_built_on_one_table_is_never_tried_at_another(ready: Page, tables):
-    """FLOW-1 review: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again: refused with one plain
-    line, no new trial, no step. The condition belongs to the table it was built on.
-    Since D-1456 a figure is never a place for a step: the button is off and a click sent by hand is refused by the FIRST guard (the item shown is not a place), before the guard "built on another table"
-    can be reached; showing another TABLE clears the staged condition (test_audit_shown_browser). So the guard "built on another table" has no path of a user left in the browser; it is tested
-    headless in app/tests/test_audit_try.py. This test keeps what a user can still do: the figure shown, the condition kept, and nothing tried or written."""
+def test_a_figure_shown_keeps_the_staged_condition_and_a_try_sent_by_hand_is_refused_as_not_a_place(ready: Page, tables):
+    """FLOW-1 review, as D-1456 leaves it: build on ResFinder (T1), Try, Show the plot built from it (the trial keeps the staged condition), press Try again by hand (the button is off): refused with one
+    plain line ("is not a place where an audit step can be written"), no new trial, no step written.
+    The guard "this condition was built on another table than the one shown" (`BUILT_ELSEWHERE_LINE`, `trial_handlers._try`) is NOT reached here: the refusal of a figure comes first, and showing another TABLE
+    clears the staged condition (test_audit_shown_browser), so it has no path of a user left in the browser (it stays as a defence against a race). It is tested on the real handler in
+    app/tests/test_audit_try.py::test_the_try_handler_refuses_a_condition_built_on_another_table_and_tries_nothing."""
     page = ready
     enter_audit(page)
     show_place(page, "T1:ResFinder", keep_chosen=False)

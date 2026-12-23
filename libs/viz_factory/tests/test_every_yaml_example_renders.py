@@ -8,6 +8,11 @@ The example a user copies from the help must work. Each example is put in a reci
 its geom needs (`shape_of`), then rendered and drawn. A component that cannot be given a fair table here is listed
 in `NOT_JUDGED` with the reason; a component whose own example fails is listed in `KNOWN_DEFECTS` (strict xfail: the
 test fails when the defect is fixed, so the entry is removed then). Neither list may hold a name that is not registered.
+
+A component without an example fails (below). The same example in a small generated recipe, and the parameters the removed hand-written test recipes
+drew beyond the example, are checked with the recipe check in `app/tests/test_viz_examples_recipe_check.py` (the check lives in the app layer). Together with
+`test_registry_audit_vs_plotnine.py` (an exact component equals plotnine), `test_every_component_randomness.py` and `app/tests/test_golden_s0b_pictures.py`
+(the same input gives the same picture) these are the three proofs per component of ADR-106 V10.
 """
 import datetime as dt
 import warnings
@@ -23,7 +28,7 @@ matplotlib.use("Agg")
 import viz_factory  # noqa: F401  (registers the components)
 from utils.component_names import is_family, plotnine_name_of
 from matplotlib import pyplot as plt
-from viz_factory.registry import COMPONENT_SCHEMAS
+from viz_factory.registry import COMPONENT_SCHEMAS, PLOT_COMPONENTS
 from viz_factory.viz_factory import VizFactory, draw_checked
 
 N = 30
@@ -137,3 +142,9 @@ def test_the_two_lists_name_registered_components_only():
 ])
 def test_the_yaml_example_renders_and_draws(name):
     _draw(name)
+
+
+def test_every_registered_component_has_an_example():
+    # a new component without a yaml_example fails here, before the example tests below could skip it
+    assert set(COMPONENT_SCHEMAS) == set(PLOT_COMPONENTS)
+    assert [n for n, schema in COMPONENT_SCHEMAS.items() if not str(schema.get("yaml_example") or "").strip()] == []

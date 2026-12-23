@@ -10,8 +10,10 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_missi
 import hashlib
 import inspect
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import matplotlib
 import polars as pl
@@ -19,10 +21,19 @@ import pytest
 
 matplotlib.use("Agg")
 
-from app.tests.subprocess_env import app_env
 from viz_factory import group_order
 from viz_factory.group_order import ordered_id_var, ordered_multitype_sort
 from viz_factory.viz_factory import VizFactory
+
+REPO = Path(__file__).resolve().parents[3]
+
+
+def app_env() -> dict:
+    """os.environ with PYTHONPATH set to the sources of THIS checkout (the repository root and every libs/*/src), so that a worktree does not run the main checkout."""
+    inherited = os.environ.get("PYTHONPATH")
+    path = os.pathsep.join([str(REPO), *(str(p) for p in sorted((REPO / "libs").glob("*/src")))])
+    return {**os.environ, "PYTHONPATH": path + (os.pathsep + inherited if inherited else "")}
+
 
 GREY = "#7F7F7F"
 

@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import give_a_value, open_plot, preview_rows, set_mode, set_view, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import give_a_value, open_plot, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -47,6 +47,9 @@ def _wait_session_groups_open(page: Page, label: str) -> None:
                                timeout=10_000)
     except Exception as exc:  # noqa: BLE001
         raise AssertionError(f"[{label}] a group of the session panel was still opening after 10 s") from exc
+
+
+PLOT_READS = re.compile(r"^Plot reads T[123]")      # the badge names the place the plot reads (walk W2), never "Result"
 
 
 def _wait_shiny(page: Page, timeout: int = 10_000) -> None:
@@ -167,9 +170,13 @@ def _navigate_to_phenotype_plot(page: Page) -> None:
     """Navigate to the Curiosity group -> phenotype_genome_length_fragmentation plot
     (the only plot in 1_test_data_ST22_dummy with an inline jitter layer and no
     recipe-pinned random_state — REPRO-RESHUFFLE-1, #49)."""
+    # the state is set here, not left to the tests that ran before: Audit mode draws no group tabs (slice 3b), so a module that ended in Audit mode would hide the tab
+    set_mode(page, "exploration")
     curiosity_tab = page.locator(".nav-link:has-text('Curiosity')")
-    if curiosity_tab.count() == 0:
-        pytest.skip("Curiosity group tab not found in active data analysis recipe")
+    try:
+        curiosity_tab.first.wait_for(state="attached", timeout=20_000)
+    except Exception as exc:  # noqa: BLE001
+        raise AssertionError("The group tab 'Curiosity' is not on the page in Exploration mode: the recipe open now is not the demo recipe, or the page is not drawn") from exc
     curiosity_tab.first.click()
     _wait_shiny(page)
     plot_tab = page.locator(".nav-link:has-text('Phenotype Genome Length Fragmentation')")
@@ -183,11 +190,14 @@ def _navigate_to_mlst_plot(page: Page) -> None:
 
     Group label: "💊 AMR and ☠️ Virulence" (from data analysis recipe description field).
     Plot tab: "MLST Bar" (from p_id.replace("_"," ").title() in dynamic_tabs).
-    If navigation fails the caller should skip — this is dataset-specific.
+    If the plot is not on the page this FAILS (a missing tab is a fault, not a reason to skip).
     """
     # open the plot by its id, whatever the order of the groups (RECIPES-CONSOLIDATE-ST22)
-    if page.locator("a.nav-link[data-value='subtab_mlst_bar']").count() == 0:
-        pytest.skip("MLST Bar plot not found in active data analysis recipe")
+    set_mode(page, "exploration")   # Audit mode has no plot tabs (slice 3b): the state is set here, not left to the tests that ran before
+    try:
+        page.locator("a.nav-link[data-value='subtab_mlst_bar']").first.wait_for(state="attached", timeout=20_000)
+    except Exception as exc:  # noqa: BLE001
+        raise AssertionError("The plot tab 'MLST Bar' is not on the page in Exploration mode: the recipe open now is not the demo recipe, or the page is not drawn") from exc
     open_plot(page, "mlst_bar")
 
 
@@ -367,6 +377,7 @@ class TestAuditGate:
         # Switch to Audit mode on T3 — Try only renders in Audit mode (slice B).
         set_mode(page, "audit")
         set_view(page, "T3")
+        show_the_plots_table(page)    # a figure is never a place for a step (D-1456): show the table the plot reads
 
         stage_condition(page, "year", "gt", 2000)
         try_staged(page)
@@ -666,6 +677,7 @@ class TestPhase25Panels:
     _LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
     reason="Session panel only present for interactive app features files"
 )
+@pytest.mark.usefixtures("no_stored_sessions")
 class TestSessionListRefresh:
     """Seeds real session ghosts under the same `user_data` location the test app's
     own local-dev deployment resolves to (tmp/UI_TEST/user/), then drives the panel
@@ -843,8 +855,7 @@ class TestReshuffleControl:
         _load_data_analysis_recipe(page, shiny_app.url)
         self._restore_to_quality_control(page)
         plot_tab = page.locator(".nav-link:has-text('Assembly Quality Dotplot')")
-        if plot_tab.count() == 0:
-            pytest.skip("assembly_quality_dotplot sub-tab not found")
+        assert plot_tab.count() > 0, "The sub-tab 'Assembly Quality Dotplot' is not on the page after the return to Quality Control"
         plot_tab.first.click()
         _wait_shiny(page)
         page.wait_for_selector("#plot_group_assembly_quality_dotplot", timeout=10_000)
@@ -891,7 +902,7 @@ class TestViewBadges:
     def test_the_plot_is_the_result_and_the_table_starts_on_t3(self, page: Page, shiny_app: ShinyAppProc):
         _load_data_analysis_recipe(page, shiny_app.url)
         self._open_plot(page)
-        expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Result", timeout=15_000)
+        expect(page.locator(self.PLOT_BADGE).first).to_have_text(PLOT_READS, timeout=15_000)
         expect(page.locator(self.DATA_BADGE)).to_have_text("Viewing: T3", timeout=15_000)
 
     def test_plot_badge_follows_the_mode_and_says_when_the_audited_plot_is_the_result(
@@ -901,11 +912,11 @@ class TestViewBadges:
         self._choose(page, "home_mode", "audit")
         try:
             expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Audited", timeout=15_000)
-            # no audited step yet: the audited plot is identical to the Result
-            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text("identical to the Result", timeout=15_000)
+            # no audited step yet: the audited plot is identical to the place it reads
+            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text(re.compile(r"identical to T[123]"), timeout=15_000)
         finally:
             self._choose(page, "home_mode", "exploration")
-        expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Result", timeout=15_000)
+        expect(page.locator(self.PLOT_BADGE).first).to_have_text(PLOT_READS, timeout=15_000)
 
     def test_data_badge_follows_the_data_choice_and_is_independent_of_the_plot(
             self, page: Page, shiny_app: ShinyAppProc):
@@ -914,7 +925,7 @@ class TestViewBadges:
         self._choose(page, "data_view", "T1")
         try:
             expect(page.locator(self.DATA_BADGE)).to_have_text("Viewing: T1", timeout=15_000)
-            expect(page.locator(self.PLOT_BADGE).first).to_have_text("Plot: Result")   # a plot is never drawn from T1
+            expect(page.locator(self.PLOT_BADGE).first).to_have_text(PLOT_READS)   # a plot is never drawn from T1
         finally:
             self._choose(page, "data_view", "T3")
         expect(page.locator(self.DATA_BADGE)).to_have_text("Viewing: T3", timeout=15_000)
@@ -1023,7 +1034,7 @@ class TestPreviewFiltersOnReferenceViews:
             page.wait_for_timeout(1_500)
             assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before
             expect(page.locator("[id^='plot_badge_'] .spv-view-note", has_text="table only")).to_be_visible()
-            for view in ("T1", "T2", "T3"):          # whatever table is viewed, the plot is the Result
+            for view in ("T1", "T3"):                # whatever table the plot offers is viewed (this plot offers no named T2), the plot is the Result
                 set_view(page, view)
                 page.wait_for_timeout(500)
                 assert page.locator(".shiny-plot-output img").first.get_attribute("src") == src_before, view
@@ -1036,10 +1047,44 @@ class TestPreviewFiltersOnReferenceViews:
             # show the plot's table.
             expect(page.locator("#filter_remove_0")).to_have_count(0)
             expect(page.locator("[id^='plot_badge_'] .spv-view-badge").first).to_have_text("Plot: Audited", timeout=15_000)
-            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text("identical to the Result", timeout=15_000)
+            expect(page.locator("[id^='plot_badge_'] .spv-view-note").first).to_contain_text(re.compile(r"identical to T[123]"), timeout=15_000)
         finally:
             set_mode(page, "exploration")
             set_view(page, "T3")
+            if page.locator("#filter_remove_0").count():
+                page.locator("#filter_remove_0").click()
+                _wait_shiny(page)
+
+    def test_a_preview_filter_never_changes_a_plot_that_reads_a_named_t2(self, page: Page, shiny_app: ShinyAppProc):
+        """The same guarantee on a plot that offers a NAMED T2 (D-1410, D-1420; the plot `mlst_bar` reads the named T2 `samples_with_era`, so its choices are Source, T1, `T2:samples_with_era`
+        and `T3` = that T2): an Applied filter changes the table shown, never the plot, whichever of these places is viewed. The first test above covers a plot with no named T2."""
+        _load_data_analysis_recipe(page, shiny_app.url)
+        _open_filters_panel(page)
+        _navigate_to_mlst_plot(page)
+        set_view(page, "T2")                         # the one named T2 of this plot
+        img = page.locator(".shiny-plot-output img[alt='Plot: mlst_bar']")
+        expect(img).to_be_visible(timeout=15_000)
+        src_before = img.get_attribute("src")
+        page.wait_for_selector("#home_data_preview tbody tr", timeout=15_000)
+        page.locator("#fb_col").select_option(index=1)
+        _wait_shiny(page)
+        page.locator("#fb_op").select_option("ne")
+        _wait_shiny(page)
+        give_a_value(page)
+        page.locator("#filter_add_row").click()
+        expect(page.locator("#filter_remove_0")).to_be_visible(timeout=5_000)
+        page.locator("#filter_apply").click()
+        _wait_shiny(page)
+        try:
+            expect(page.locator("#home_data_preview_badge .spv-view-note", has_text="preview filter")).to_be_visible(timeout=15_000)    # the table shown IS filtered
+            page.wait_for_timeout(1_500)
+            assert page.locator(".shiny-plot-output img[alt='Plot: mlst_bar']").get_attribute("src") == src_before, "the plot changed with the filter on the named T2"
+            for view in ("T1", "T2", "T3"):
+                set_view(page, view)
+                page.wait_for_timeout(500)
+                assert page.locator(".shiny-plot-output img[alt='Plot: mlst_bar']").get_attribute("src") == src_before, view
+        finally:
+            set_view(page, "T2")
             if page.locator("#filter_remove_0").count():
                 page.locator("#filter_remove_0").click()
                 _wait_shiny(page)

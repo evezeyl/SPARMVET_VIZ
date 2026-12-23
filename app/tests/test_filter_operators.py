@@ -187,15 +187,20 @@ class TestCompound:
         assert r.height == 5  # no-op
 
 
-# --- Issue #56 / ADR-098: filters on a column the active view does not have ---
+# --- Issue #56 / ADR-098, then D-0050 and ADR-104 point 1: a filter on a column the active view does not have is never skipped ---
 
-def test_filter_on_missing_column_is_skipped_not_an_error():
+def test_filter_on_missing_column_is_an_error_never_a_skip():
+    """It used to be skipped (all rows stayed, the badge still counted the filter). Now it stops with a plain error that names the column (PROVISIONAL words);
+    the handlers remove such a filter with a notice before it gets here (`app/tests/test_filter_missing_column.py`)."""
     import polars as pl
-    from app.modules.t3_audit_engine import _apply_filter_rows, inapplicable_filter_rows
+    import pytest
+    from app.modules.t3_audit_engine import _apply_filter_rows
+    from utils.filter_values import FilterValueError
     lf = pl.DataFrame({"a": [1, 2, 3]}).lazy()
     rows = [{"column": "gone", "op": "eq", "value": "x"}, {"column": "a", "op": "ge", "value": "2"}]
-    assert _apply_filter_rows(lf, rows).collect()["a"].to_list() == [2, 3]
-    assert [f["column"] for f in inapplicable_filter_rows(lf, rows)] == ["gone"]
+    with pytest.raises(FilterValueError, match="gone"):
+        _apply_filter_rows(lf, rows)
+    assert _apply_filter_rows(lf, rows[1:]).collect()["a"].to_list() == [2, 3]
 
 
 def test_filter_that_leaves_zero_rows_is_empty_not_an_error():

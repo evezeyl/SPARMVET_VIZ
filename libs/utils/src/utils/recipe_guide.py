@@ -1,0 +1,290 @@
+"""The guide of a recipe: `<recipe id>_readme.md`, the text the recipe maker writes for the person who reads the figures (D-1634, D-1655 to D-1663).
+
+What a HOME user needs: to understand what the recipe does before choosing a filter. The guide says it in the author's words; the steps themselves are read from the recipe, so a user
+can always compare the two. This module finds the file, reads it safely, compares the version it names with the version of the recipe and says what is missing. It never writes a guide
+and never changes one (D-1663), and it refuses nothing: every problem is one plain sentence for the page (D-1656, D-1661).
+
+The file is found by its name alone, beside the recipe (D-1634). For a Gallery example the guide is its `example_meta.md` (D-1662).
+
+The form of a guide:
+    Written for recipe version: 1.8                  the first line, typed by the writer (D-1663; the wording of the line is PROVISIONAL)
+    <the fixed first sentence>                       `FIRST_SENTENCE` (D-1660, D-1663)
+    ## <the four headings>                           `HEADINGS` (D-1661; the fourth is optional; the wording of the headings is PROVISIONAL)
+
+A guide is text from somebody else: it is read as text (never run, never included), only as a regular file inside the folder of its recipe (a link that leaves the folder is not
+followed), at most `MAX_BYTES` long (PROVISIONAL limit), in UTF-8. The page turns it into markup with `app/shared/safe_markdown.py` only.
+
+Pure: no Shiny, no engine.
+
+# @deps
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
+# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/lineage_data.py (step_line), libs/utils/src/utils/display_names.py (shown_names, shown_name)
+# consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
+# doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
+# @end_deps
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, Union
+
+from utils import display_names, recipe_tiers
+from utils.lineage_data import step_line
+from utils.recipe_graph import build_graph
+
+GUIDE_SUFFIX = "_readme.md"                 # D-1634: `<recipe id>_readme.md`, beside the recipe
+GALLERY_GUIDE = "example_meta.md"           # D-1662: the guide of a Gallery example, beside its `data_analysis_recipe.yaml`
+GALLERY_RECIPE = "data_analysis_recipe.yaml"
+# PROVISIONAL. A guide is a page to read; a longer file is not shown. The page is drawn on the server, so a hostile guide (from a session zip or a bundle) would make other users wait: the drawing
+# (`safe_markdown`) took up to 30 s for 1 MB of hostile text, and about 8 s for 200 kB (measured, loaded machine). The example guide is 12 kB.
+MAX_BYTES = 200_000
+
+VERSION_LINE = "Written for recipe version:"        # PROVISIONAL wording of the first line (D-1663)
+FIRST_SENTENCE = ("This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.")
+HEADINGS = (                                        # D-1661; (the heading, whether a guide is expected to have it); PROVISIONAL wording
+    ("The question this recipe answers", True),
+    ("The data it expects", True),
+    ("The steps and places, and what happens there", True),
+    ("What each figure shows and does not show", False),
+)
+
+_VERSION = re.compile(r"^\s*written for recipe version\s*:?(.*)$", re.IGNORECASE)
+_FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
+
+
+@dataclass(frozen=True)
+class Guide:
+    """A guide as it was read. `data`: its bytes (what a copy holds). `text`: its text, "" when it cannot be shown. `problem`: why it cannot be shown, in one plain sentence ("" when it can)."""
+    name: str
+    data: bytes = b""
+    text: str = ""
+    problem: str = ""
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(self.data).hexdigest()
+
+
+def guide_name(recipe_id: str) -> str:
+    """The file name of the guide of a recipe (D-1634)."""
+    return f"{recipe_id}{GUIDE_SUFFIX}"
+
+
+def guide_file_of(recipe: Union[str, Path]) -> Path:
+    """The place of the guide of the recipe file `recipe` (`<folder>/<id>.yaml` -> `<folder>/<id>_readme.md`). It may not exist."""
+    recipe = Path(recipe)
+    return recipe.with_name(guide_name(recipe.stem))
+
+
+def find_guide(recipe: Union[str, Path]) -> Optional[Path]:
+    """The guide file beside a recipe, or None: `<id>_readme.md`, and for the recipe of a Gallery example its `example_meta.md` (D-1662). A link with no target counts as there: it is told, not passed over."""
+    own = guide_file_of(recipe)
+    if own.exists() or own.is_symlink():
+        return own
+    if Path(recipe).name == GALLERY_RECIPE:
+        meta = Path(recipe).with_name(GALLERY_GUIDE)
+        if meta.exists() or meta.is_symlink():
+            return meta
+    return None
+
+
+def guide_from_bytes(name: str, data: bytes) -> Guide:
+    """A guide from its bytes: the text, or the reason it cannot be shown. UTF-8 (a byte order mark is dropped)."""
+    if len(data) > MAX_BYTES:
+        return Guide(name, b"", "", f"The guide {name} is longer than {MAX_BYTES // 1000} kB, so it is not shown.")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return Guide(name, data, "", f"The guide {name} is not a text in UTF-8, so it cannot be shown. Save it as UTF-8 text.")
+    if "\x00" in text:
+        return Guide(name, data, "", f"The guide {name} is not a text file, so it cannot be shown.")
+    if not text.strip():
+        return Guide(name, data, "", f"The guide {name} is empty.")
+    return Guide(name, data, text)
+
+
+def read_guide(file: Optional[Path]) -> Optional[Guide]:
+    """The guide in `file`, or None when there is none (None given, or nothing at that place). Only a regular file whose real place is in the folder it is named in is read: a guide from
+    somebody else may be a link to another file of this computer."""
+    if file is None:
+        return None
+    file = Path(file)
+    if not file.exists() and not file.is_symlink():
+        return None
+    try:
+        real, folder = file.resolve(), file.parent.resolve()
+        if real.parent != folder:
+            return Guide(file.name, problem=f"The guide {file.name} is a link to a file outside the folder of the recipe, so it is not read.")
+        if not real.is_file():
+            return Guide(file.name, problem=f"The guide {file.name} is not a file, so it cannot be shown.")
+        with open(real, "rb") as handle:
+            data = handle.read(MAX_BYTES + 1)
+    except (OSError, RuntimeError) as error:      # RuntimeError: a loop of links
+        return Guide(file.name, problem=f"The guide {file.name} cannot be read ({error.__class__.__name__}).")
+    return guide_from_bytes(file.name, data)
+
+
+def version_of(raw: Any) -> str:
+    """The version label of a recipe (`info.version`, free text, D-1537) as text, "" when it has none."""
+    info = raw.get("info") if isinstance(raw, dict) else None
+    value = info.get("version") if isinstance(info, dict) else None
+    return "" if value is None else str(value).strip()
+
+
+def guide_version(text: str) -> str:
+    """The recipe version the FIRST line of a guide names (D-1663), "" when that line names none. Marks of bold, code or quotes around the version are not part of it."""
+    first = text.split("\n", 1)[0].strip()
+    found = _VERSION.match(first.strip("*_`> "))
+    return found.group(1).strip().strip("*_`'\"").strip() if found else ""
+
+
+VERSION_SHOWN = 80      # PROVISIONAL: a version label longer than this is cut where it is told; the file keeps it whole
+
+
+def _cut(text: str) -> str:
+    """A version label as it is put in a sentence: one line, at most `VERSION_SHOWN` characters, the cut shown by "..." (a guide is text from somebody else and its first line may be a page long)."""
+    one = " ".join(text.split())
+    return one if len(one) <= VERSION_SHOWN else one[:VERSION_SHOWN] + "..."
+
+
+def version_is_number(raw: Any) -> bool:
+    """Whether the recipe writes `info.version` as a number (no quotes): YAML then reads `1.10` as 1.1 and `1.0` as 1.0, so the label the app sees may not be the one the writer typed."""
+    info = raw.get("info") if isinstance(raw, dict) else None
+    value = info.get("version") if isinstance(info, dict) else None
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+QUOTE_THE_VERSION = ("The recipe writes its version as a number: YAML reads `1.10` as 1.1, so the app may not see the label as it was typed. Write the version between quotes in the recipe "
+                     "(`version: \"1.10\"`) so that it is read as written.")      # S1; PROVISIONAL words
+
+
+def version_notice(guide: str, recipe: str, recipe_is_number: bool = False) -> str:
+    """The notice of HOME about the versions (D-1657, D-1663), "" when both name the same one. `guide`: `guide_version(...)`; `recipe`: `version_of(...)`; `recipe_is_number`: `version_is_number(...)`.
+    The labels are free text and are compared as text: the app says that they differ, never which one is newer (D-1537), and `1.1` and `1.10` are two labels (they are not made equal: that would hide a
+    real difference). When the recipe's version is a number, a sentence tells the recipe maker to write it between quotes. The labels are cut at `VERSION_SHOWN` characters where they are told. PROVISIONAL words."""
+    shown_guide, shown_recipe = _cut(guide), _cut(recipe)
+    if guide and recipe:
+        text = "" if guide == recipe else (f"This guide was written for version {shown_guide} of the recipe; the recipe is version {shown_recipe}. The guide may describe other steps or other limits: compare it with the steps read from the recipe, below.")
+    elif guide:
+        text = f"This guide was written for version {shown_guide} of the recipe, but the recipe names no version, so the app cannot say whether they belong together."
+    elif recipe:
+        text = f"This guide does not name the version of the recipe it was written for (the recipe is version {shown_recipe}), so the app cannot say whether they belong together."
+    else:
+        text = "Neither this guide nor the recipe names a version, so the app cannot say whether they belong together."
+    return f"{text} {QUOTE_THE_VERSION}" if text and recipe_is_number else text
+
+
+def _heading_of(line: str) -> Optional[Tuple[int, str]]:
+    """(level, title) when `line` is a heading: one to six `#`, a blank, then the title (blanks and closing `#` around it do not count), else None. Read in code, in one pass over the line: a pattern with
+    several blank-and-`#` parts takes cubic time on a line of many blanks, and a guide is text from somebody else."""
+    level = len(line) - len(line.lstrip("#"))
+    if not 1 <= level <= 6 or level == len(line) or not line[level].isspace():
+        return None
+    return level, line[level:].strip().rstrip("#").strip()
+
+
+def _sections(text: str) -> List[Tuple[str, str]]:
+    """(heading, the text under it up to the next heading of the same or a higher level) of every heading outside a code block. Linear in the size of the text: the end of each section is found once,
+    from the last heading backwards, and a line is skipped as a heading line by a set."""
+    lines = text.splitlines()
+    heads: List[Tuple[int, int, str]] = []
+    fence = ""
+    for number, line in enumerate(lines):
+        mark = _FENCE.match(line)
+        if mark:
+            fence = "" if fence and mark.group(1)[:3] == fence else fence or mark.group(1)[:3]
+            continue
+        head = None if fence else _heading_of(line)
+        if head:
+            heads.append((number, head[0], head[1]))
+    head_lines = {number for number, _, _ in heads}
+    ends = [len(lines)] * len(heads)
+    later: List[Tuple[int, int]] = []      # (level, line) of the headings after this one that could end a section, the nearest on top
+    for k in range(len(heads) - 1, -1, -1):
+        number, level, _ = heads[k]
+        while later and later[-1][0] > level:
+            later.pop()
+        ends[k] = later[-1][1] if later else len(lines)
+        later.append((level, number))
+    out = []
+    for (number, _, title), end in zip(heads, ends):
+        body = [lines[n] for n in range(number + 1, end) if n not in head_lines]
+        out.append((title, "\n".join(body).strip()))
+    return out
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[\W_]+", " ", re.sub(r"^\s*\(?\d+[.)]?\s+", "", text)).strip().casefold()
+
+
+def form_notices(text: str) -> List[str]:
+    """What the form of a guide lacks, one plain sentence each (told, never refused: D-1660, D-1661): the fixed first sentence (the notice says it, so the reader has it), and a heading with nothing under it
+    or not there. The fourth heading is optional: only an empty one is told. A heading is known by its words (a number before it, capitals and punctuation do not count). PROVISIONAL words."""
+    notices = []
+    if _plain(FIRST_SENTENCE) not in _plain(text):
+        notices.append(f"The author left out the sentence every guide begins with: \"{FIRST_SENTENCE}\"")
+    found: Dict[str, List[str]] = {}
+    for title, body in _sections(text):
+        found.setdefault(_plain(title), []).append(body)
+    empty = [title for title, expected in HEADINGS if not any(found.get(_plain(title), ())) and (expected or _plain(title) in found)]
+    if empty:
+        notices.append("The author wrote nothing under: " + "; ".join(empty) + ".")
+    return notices
+
+
+def _step_words(step: Any) -> str:
+    """One step in full for the page: `step_line` and, for a step that computes columns, every column with its formula (a threshold is in there, so it is never shortened)."""
+    words = step_line(step)
+    if not isinstance(step, dict):
+        return words
+    formulas = [f"{name} = {' '.join(str(formula).split())}" for key in ("named_exprs", "named_aggs") if isinstance(step.get(key), dict) for name, formula in step[key].items()]
+    return words if not formulas else f"{words}{'; ' if ': ' in words else ': '}{'; '.join(formulas)}"
+
+
+@dataclass(frozen=True)
+class PlaceOutline:
+    """One place or figure of a recipe, as the recipe writes it. `title`: the name shown and its tier (`MLST (T1)`), or the plot. `reads`: the shown names of what it reads. `why`: the recipe's own `why`
+    ("" when it gives none). `steps`: (the step in one line, its `comment` or "") in order. `is_plot`: a figure (it holds no step)."""
+    id: str
+    title: str
+    reads: Tuple[str, ...]
+    why: str
+    steps: Tuple[Tuple[str, str], ...]
+    is_plot: bool = False
+
+
+def outline_of(raw: Any) -> List[PlaceOutline]:
+    """The places and steps of a resolved recipe, read from the recipe itself (D-1637: the page shows them with or without a guide): every table, every named place and every plot, in the order of the
+    recipe graph, with the `why` of the place and the `comment` of each step as written (D-1638), nothing added. Raises `RecipeGraphError` for a recipe that cannot be drawn as a graph."""
+    graph = build_graph(raw)
+    names = display_names.shown_names(raw)
+
+    def title(nid: str) -> str:
+        node = graph.node(nid)
+        if node.kind == "DS":
+            return f"the data file of {display_names.shown_name(names, display_names.TABLE, node.name)}"
+        if node.kind == "P":
+            return display_names.shown_name(names, display_names.PLOT, node.name)
+        if node.kind in recipe_tiers.NAMED_KINDS:
+            return f"{str(graph.place_entry(nid).get('ui_label') or '').strip() or node.name} (T{recipe_tiers.tier_number(node.kind)})"
+        return f"{display_names.shown_name(names, display_names.TABLE, node.name)} (T1)"
+
+    def body(nid: str) -> Any:
+        node = graph.node(nid)
+        if node.kind == "P":
+            return recipe_tiers.plot_entry(raw, node.name)
+        return graph.place_entry(nid) if node.kind in recipe_tiers.NAMED_KINDS else recipe_tiers.collection_body(raw, node.name)
+
+    out = []
+    for nid in graph.nodes():
+        node = graph.node(nid)
+        if node.kind == "DS":
+            continue
+        entry = body(nid)
+        why = " ".join(str(entry.get("why") or "").split()) if isinstance(entry, dict) else ""
+        steps = tuple((_step_words(s), " ".join(str(s.get("comment") or "").split()) if isinstance(s, dict) else "") for s in node.steps)
+        out.append(PlaceOutline(nid, title(nid), tuple(title(p) for p in graph.parents(nid)), why, steps, node.kind == "P"))
+    return out

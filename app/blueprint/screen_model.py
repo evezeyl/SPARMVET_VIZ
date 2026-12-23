@@ -14,7 +14,7 @@ Rules kept here, none of them new:
 - a data file the user uploads is copied into the session (`recipe/data/`, by SHA-256) and listed in the example-data file; it is not part of undo (told in the words below).
 
 # @deps
-# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
+# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, class:DeleteQuestion, method:ScreenModel.rename_place, method:ScreenModel.delete_place, method:ScreenModel.delete_question, method:ScreenModel.rename_readers, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
 # consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
 # consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py, app/tests/test_blueprint_one_table_branch.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
@@ -40,6 +40,7 @@ from app.blueprint.export_service import Exported, Refused as ExportRefused, exp
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
+from app.shared.file_check import name_refusal
 from app.shared.catalogues import checker_catalogs
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import recipe_branch, recipe_tiers
@@ -124,6 +125,18 @@ class Shared:
     own_copy_for: Optional[Tuple[Any, ...]]
     new_file: str
     text: str
+
+
+@dataclass(frozen=True)
+class DeleteQuestion:
+    """What the screen asks before a named place is deleted. `readers`: the places that read it (plain words, one each). `text`: the question in plain words. `can_rewire`: whether the answer "delete it and
+    let them read what it read" is offered (`rewire_label` is that answer's button); it is offered whenever something reads the place. `breaks`: what the recipe check would report after the delete
+    (a warning, never a refusal: Eve item 297, 2026-12-21). With no reader the only answer is the plain delete."""
+    readers: Tuple[str, ...]
+    text: str
+    can_rewire: bool
+    rewire_label: str = ""
+    breaks: Tuple[str, ...] = ()
 
 
 Result = Union[Done, Refused, Shared]
@@ -730,6 +743,9 @@ class ScreenModel:
         name = Path(file_name).name
         if not name or name.startswith("."):
             return Refused("The file has no usable name.")
+        wrong_name = name_refusal(name)        # the rule of HOME, by the name (only `.tsv`); a refused file is not copied and the list does not change
+        if wrong_name:
+            return Refused(wrong_name)
         target, _ = self._copy_data_file(name, data)
         self._list_data_file(table_id, f"{DATA_DIR}/{target.name}")
         self.preview_service.empty()
@@ -958,6 +974,8 @@ class ScreenModel:
         place = self.graph_place(sel)
         if place is None:
             return Refused("A branch starts at the end of a tier: choose a tier.")
+        if action == recipe_branch.NEW_PLOT:   # the layers are refused at once when they name a component by its old name
+            params.setdefault("old_components", self.catalogs.get("old_components"))
         try:
             edit = self.session.branch_edit(action, place, **params)
         except EditRefused as error:
@@ -988,6 +1006,78 @@ class ScreenModel:
             return recipe_branch.join_candidates(raw, place)
         except EditRefused:
             return []
+
+    # -- rename and delete a named place (PLACE-RENAME-DELETE-BLUEPRINT). PROVISIONAL: every word of the sentences below (owner: the builder, to be read by Eve) ------------------------------
+    def is_named_place(self, sel: Optional[Selection]) -> bool:
+        """True for the selection of a named T2 or a named T3 (the only places that can be renamed or deleted here)."""
+        return sel is not None and sel.kind == "tier" and sel.holder in NAMED_HOLDERS
+
+    def rename_place(self, sel: Selection, new_id: str, *, change_shared: bool = False) -> Result:
+        """Rename the named place and every `from:` that reads it, as ONE edit (one undo). The rule of the name is the checker's; a refusal says why and writes nothing."""
+        if not self.is_named_place(sel):
+            return Refused("Only a named T2 or a named T3 can be renamed here: choose one.")
+        try:
+            edit = recipe_branch.rename_place(self.raw(), self.graph_place(sel), str(new_id).strip())
+        except EditRefused as error:
+            return Refused(error.reason)
+        return self._apply(edit, edit.what, change_shared)
+
+    def rename_readers(self, sel: Selection) -> Tuple[str, ...]:
+        """The places that read the named place and are changed with it by a rename, in plain words (empty: nothing reads it, or the recipe cannot be drawn)."""
+        if not self.is_named_place(sel):
+            return ()
+        try:
+            return tuple(r.words for r in recipe_branch.place_readers(self.raw(), self.graph_place(sel)))
+        except EditRefused:
+            return ()
+
+    def key_after_rename(self, sel: Selection, new_id: str) -> str:
+        """The tree key of the renamed place (the selection follows the place)."""
+        return f"tier:{sel.holder}:{str(new_id).strip()}:{sel.tier}"
+
+    def delete_question(self, sel: Selection) -> Optional[DeleteQuestion]:
+        """The question asked before the named place is deleted: nothing reads it (a plain question), or these places read it (a question with the answers: cancel, or delete and let them read what
+        the place read). None when the selection is not a named place or the recipe cannot be drawn."""
+        if not self.is_named_place(sel):
+            return None
+        raw = self.raw()
+        kind = "T2" if sel.holder == "named_t2" else "T3"
+        try:
+            plan = recipe_branch.delete_plan(raw, self.graph_place(sel))
+        except EditRefused:
+            return None
+        steps = len(self.steps(sel))
+        lost = f"{steps} step{'s' if steps != 1 else ''}"
+        if not plan.readers:
+            return DeleteQuestion((), f"Delete the named {kind} {sel.ident}? Nothing reads it. Its {lost} will be removed from the recipe. You can undo it.", False)
+        words = tuple(r.words for r in plan.readers)
+        who = "; ".join(words)
+        text = f"Delete the named {kind} {sel.ident}? Read by {who}. They would read {plan.rewire_to} and lose {lost}. Undo is possible."
+        if plan.breaks:
+            text += (" Warning: the recipe would then fail its check (" + " ".join(plan.breaks) + "), and HOME does not open a recipe that fails its check until you fix it.")
+        return DeleteQuestion(words, text, True, f"Delete it, let them read {plan.rewire_to}", breaks=plan.breaks)
+
+    def delete_place(self, sel: Selection, *, rewire: bool = False, change_shared: bool = False) -> Result:
+        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the confirmation of the question); never silently."""
+        if not self.is_named_place(sel):
+            return Refused("Only a named T2 or a named T3 can be deleted here: choose one.")
+        try:
+            edit = recipe_branch.delete_place(self.raw(), self.graph_place(sel), rewire=rewire)
+        except EditRefused as error:
+            return Refused(error.reason)
+        return self._apply(edit, edit.what, change_shared)
+
+    def key_after_delete(self, sel: Selection) -> str:
+        """The tree key to select once the named place is gone: the named T2 a deleted named T3 read, or the tier 1 of the table a deleted named T2 sat in (read BEFORE the delete)."""
+        raw = self.raw()
+        found = recipe_tiers.named_place_index(raw).get(sel.ident) if isinstance(raw, dict) else None
+        if found is None:
+            return "top"
+        tier, table, place = found
+        if sel.holder == "named_t3" and isinstance(place.get("from"), str):
+            return f"tier:named_t2:{place['from']}:tier2"
+        holder = "join" if isinstance(raw.get("joins"), dict) and table in raw["joins"] else "schema"
+        return f"tier:{holder}:{table}:tier1"
 
     def groups(self) -> List[Tuple[str, str]]:
         raw = self.raw()

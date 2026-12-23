@@ -234,16 +234,17 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
     return dirty, picker.log + log
 
 
-def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_values: list) -> None:
+def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_values: list, layout_root: Path | None = None) -> None:
     """Write the part of the shipped recipe that the equality check covers as ONE file, pointing at the staged data, with the tables' `null_values` as given.
 
     The shipped recipe says `null_values: []` (no text is missing). A missing cell in a number column cannot be read without a null text, so most staged recipes say that the
     empty text is a missing value (after the strip). Everything else is the shipped recipe: the `completion` blocks, the steps of every table, join and plot (fragments written in)."""
+    layout = layout_root or repo      # the project root the written paths are computed against (the shipped recipe is always read from `repo`)
     from utils.recipe_loader import load_recipe
     shipped = repo / "testing/recipes" / f"{RECIPE_ID}.yaml"
     raw, problems = load_recipe(shipped)
     assert raw is not None and not problems, problems
-    rel_data = (out_dir / "data" / data_folder).relative_to(repo).as_posix()
+    rel_data = (out_dir / "data" / data_folder).relative_to(layout).as_posix()
     staged = {k: copy.deepcopy(raw[k]) for k in ("spec_version", "data_engine", "plot_engine", "info", "plot_defaults")}
     staged = {"id": new_id, **staged}
     staged["info"]["ui_label"] = f"STAGED copy of {RECIPE_ID} for the equality check ({data_folder})"
@@ -260,10 +261,10 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     for name, table in (*staged["data_schemas"].items(), ("metadata_schema", staged["metadata_schema"])):
         old = SOURCE_DIR + "/"
         assert shipped_files[name].lstrip("./").startswith(old), shipped_files[name]
-        listed[name] = Path(os.path.relpath(repo / rel_data / Path(shipped_files[name]).name, target)).as_posix()
+        listed[name] = Path(os.path.relpath(layout / rel_data / Path(shipped_files[name]).name, target)).as_posix()
         table["null_values"] = list(null_values)
     for name in staged["additional_datasets_schemas"]:
-        listed[name] = Path(os.path.relpath(repo / shipped_files[name], target)).as_posix()
+        listed[name] = Path(os.path.relpath(layout / shipped_files[name], target)).as_posix()
     target.mkdir(parents=True, exist_ok=True)
     example_data_file_of(target / f"{new_id}.yaml").write_text(example_data_text(new_id, listed), encoding="utf-8")
     header = (f"# STAGED COPY of the demo recipe {RECIPE_ID}.yaml (EQUALITY-CHECK-1): reads app/tests/equality/data/{data_folder}; null_values is {null_values}.\n"
@@ -282,6 +283,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20261115, help="seed of the random choice of rows (default 20261115)")
     parser.add_argument("--source-dir", default=str(repo / SOURCE_DIR), help="folder of the shipped data files")
     parser.add_argument("--out-dir", default=str(here), help="folder that receives data/ and recipes/ (default: this folder)")
+    parser.add_argument("--layout-root", default=str(repo), help="project root that the example-data paths are computed against; --out-dir must be inside it "
+                        "(default: this repository; a test gives a temporary folder laid out like the project, so that nothing is written in the repository)")
     args = parser.parse_args()
     out_dir = Path(args.out_dir).resolve()
     clean = {name: read_rows(Path(args.source_dir) / FILES[name], COLUMNS[name]) for name in FILES}
@@ -304,7 +307,7 @@ def main() -> None:
         encoding="utf-8")
 
     for new_id, folder, null_values in SCENARIOS.values():
-        stage_recipe(repo, out_dir, new_id, folder, null_values)
+        stage_recipe(repo, out_dir, new_id, folder, null_values, Path(args.layout_root).resolve())
     print(f"written under {out_dir}")
 
 
