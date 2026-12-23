@@ -87,6 +87,30 @@ def _parse(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
     return text.cast(dtype, strict=False)
 
 
+def _year_not_written(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
+    """True where a year before 1000 was read from a text that does not write it with four digits: '24' read by %Y is the year 24."""
+    year = _parse(column, name, dtype, field).dt.year()
+    return (year < 1000) & column.str.contains(year.cast(pl.String).str.zfill(4), literal=True).not_()
+
+
+def _add_short_years(lf: pl.LazyFrame, fields: Dict[str, Any], short_years: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each date column that holds a year the text does not write."""
+    if not short_years:
+        return
+    found = lf.select([pl.struct(text=pl.col(slug), year=_parse(pl.col(slug), fields[slug]["type"], None, fields[slug]).dt.year())
+                       .filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug)
+                       for slug, flag in short_years.items()]).collect()
+    for slug in short_years:
+        rows = found[slug][0].to_list()
+        if not rows:
+            continue
+        shown = ", ".join(f"{row['text']!r} (read as the year {row['year']})" for row in rows)
+        problems.append(f"The column '{slug}' is declared as {fields[slug]['type']} with the format {fields[slug]['format']!r}. "
+                        f"The data holds {_what_is_held(shown, len(rows))}: the year is not written with four digits.")
+        tips.append(f"Suggestion: write %y in `format` of '{slug}' if the year has two digits, or correct the data. "
+                    "A year before 1000 is written with four digits (0024).")
+
+
 def _what_is_held(shown: List[str], count: int) -> str:
     """'the value X' for one value, 'the values X, Y' for several."""
     return f"the value {shown}" if count == 1 else f"the values {shown}"
@@ -113,6 +137,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     cleaned: List[pl.Expr] = []
     parsed: List[pl.Expr] = []
     checks: Dict[str, pl.Expr] = {}
+    short_years: Dict[str, pl.Expr] = {}
     for slug, field in fields.items():
         field = field or {}
         name, dtype = field_dtype(dataset_name, slug, field)
@@ -134,6 +159,8 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             continue
         parsed.append(_parse(pl.col(slug), name, dtype, field).alias(slug))
         checks[slug] = pl.col(slug).is_not_null() & _parse(pl.col(slug), name, dtype, field).is_null()
+        if name in ("Date", "Datetime"):
+            short_years[slug] = _year_not_written(pl.col(slug), name, dtype, field)
     if not parsed:
         return lf
     # one pass finds every value that the declared type cannot read, so the error names the column and the values
@@ -155,6 +182,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The data holds {_what_is_held(shown, len(values))}, "
                             "which cannot be read as that type.")
             tips.append(_type_hint(slug, fields[slug]["type"]) + "Suggestion: list the word in null_values if it means missing.")
+    _add_short_years(lf, fields, short_years, problems, tips)
     if problems:
         raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
     return lf.with_columns(parsed)

@@ -467,7 +467,7 @@ The three sections share one id space; a repeated id is refused: S02 for two sch
 | `type` | R | a Polars dtype name that a text file can hold (below) |
 | `categories` | o | the levels of an `Enum`, in order (required for `Enum`; it also fixes the axis order of a plot, the legend and the order of the segments of a stack. An order with a meaning is set here, on the column (D-1329): a `scale_*_discrete` `limits` changes legend and colours but does not reorder a stack. Missing values of such a column come last, D-1326) |
 | `precision`, `scale` | o | for `Decimal` |
-| `format` | R for `Date`, `Datetime`, `Time` | how the text is written in the file, for example `%Y-%m-%d` or `%d/%m/%Y` (item 409, Eve 2026-12-23; FD07). Nothing is guessed: the reader refuses a date column without it. A format that can never give the year, month and day (a Time: the hour and minute) is refused. `%y` (two digits, read as 1970 to 2069) is allowed when written. |
+| `format` | R for `Date`, `Datetime`, `Time` | how the text is written in the file, for example `%Y-%m-%d` or `%d/%m/%Y` (item 409, Eve 2026-12-23; FD07). Nothing is guessed: the reader refuses a date column without it. A format that can never give the year, month and day (a Time: the hour and minute) is refused. `%y` (two digits, read as 1970 to 2069) is allowed when written. Reading refuses a year before 1000 that the text does not write with four digits (`03/04/24` under `%Y` would be the year 24). |
 | `time_unit`, `time_zone` | o | for `Datetime` |
 | `original_name` | o | the column name in the file when it differs (exact match); shown in Blueprint |
 | `ui_label` | o | the name of the column shown to the user (default: the slug); was `label` (D-0468) |

@@ -77,6 +77,8 @@ Every `Date`, `Datetime` and `Time` field states its `format`. The app never gue
 | `2024-04-03 14:30:00` | `format: "%Y-%m-%d %H:%M:%S"` |
 | `14:30` | `format: "%H:%M"` |
 
+A year written with two digits needs `%y`. With `%Y`, `03/04/24` would be the year 24: the app refuses the file and names the value. A year before 1000 is written with four digits (`0024`).
+
 In BLUEPRINT the format is written in the box beside the type of the field.
 
 ### Valid Types

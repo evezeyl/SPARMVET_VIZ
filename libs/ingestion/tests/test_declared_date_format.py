@@ -35,3 +35,26 @@ def test_a_file_with_day_and_month_swapped_is_refused_when_a_value_shows_it(tmp_
     with pytest.raises(IngestionError) as info:
         ingest(tmp_path, "id\td\ns1\t03/04/2024\ns2\t04/13/2024\n", {**ID, "d": {"type": "Date", "format": "%d/%m/%Y"}}, **EXPLICIT)
     assert "The column 'd'" in str(info.value) and "'04/13/2024'" in str(info.value) and "'03/04/2024'" not in str(info.value)
+
+
+@pytest.mark.parametrize("field, value", [
+    ({"type": "Date", "format": "%d/%m/%Y"}, "03/04/24"),
+    ({"type": "Datetime", "format": "%d/%m/%Y %H:%M"}, "03/04/24 10:00"),
+])
+def test_a_two_digit_year_read_by_a_four_digit_format_is_refused(tmp_path, field, value):
+    with pytest.raises(IngestionError) as info:
+        ingest(tmp_path, f"id\td\ns1\t{value}\n", {**ID, "d": field}, **EXPLICIT)
+    message = str(info.value)
+    assert "The column 'd'" in message and f"'{value}'" in message and "not written with four digits" in message
+    assert "%y" in info.value.tip
+
+
+@pytest.mark.parametrize("form, value, year", [("%d/%m/%y", "03/04/24", 2024), ("%d/%m/%Y", "03/04/0024", 24), ("%Y-%m-%d", "0999-01-02", 999)])
+def test_a_year_that_is_written_as_it_is_read_is_accepted(tmp_path, form, value, year):
+    df = ingest(tmp_path, f"id\td\ns1\t{value}\n", {**ID, "d": {"type": "Date", "format": form}}, **EXPLICIT)
+    assert df["d"].dt.year().to_list() == [year]
+
+
+def test_a_missing_date_is_not_judged_by_its_year(tmp_path):
+    df = ingest(tmp_path, "id\td\ns1\t\ns2\t03/04/2024\n", {**ID, "d": {"type": "Date", "format": "%d/%m/%Y"}}, **EXPLICIT)
+    assert df["d"].null_count() == 1

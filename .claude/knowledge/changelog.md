@@ -6,7 +6,7 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ## [2026-12-23] - a date is never guessed: `format` is required (item 409; branch `task/faults-reading`)
 
-- ⚠️ 🔑 **Every `Date`, `Datetime` and `Time` field states `format`** (new check FD07). A recipe without it, or with a format that can never give the date (a Time: hour and minute), is refused; the reader guesses nothing either. Before, `03/04/2024` was read as 3 April without a word. Older recipes, sessions and export bundles that declare a date type without a format are refused until the format is written.
+- ⚠️ 🔑 **Every `Date`, `Datetime` and `Time` field states `format`** (new check FD07). A recipe without it, or with a format that can never give the date (a Time: hour and minute), is refused; the reader guesses nothing either. Reading also refuses a year before 1000 that the text does not write with four digits (`03/04/24` under `%Y` was read as the year 24). Before, `03/04/2024` was read as 3 April without a word. Older recipes, sessions and export bundles that declare a date type without a format are refused until the format is written.
 - A proposed date field (new recipe, "Propose the fields") carries `format: '%Y-%m-%d'`; dates that also fit year-day-month are proposed as `String`. BLUEPRINT's field table has a box for `format`.
 - The Gallery examples `point_simple` and `point_faceted` write `%Y-%m-%d` (pictures unchanged).
 
