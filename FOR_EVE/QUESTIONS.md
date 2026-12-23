@@ -1011,6 +1011,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **343 (TEST_LAB, the Dummy data tool, the banner at the top of the central panel; PROVISIONAL) The grey text goes on a new line:** Her feedback (Eve, 2026-12-23): on the Dummy data tool, the grey text of the central top banner is put on a new line; otherwise the banner is fine. Question 5 of the page (her layout and its two details) is NOT answered by this; I ask it again.
 
+**344 (TEST_LAB, the Dummy data panel holds a new tool and the older generator for one file; D-1187 kept the older tools until their successors are tested) The old generator is removed once the new tool is tested and misses nothing:** Her answer (Eve, 2026-12-23): remove the old tool, but first find out whether it adds any function or feature that the new tool lacks; test the new tool properly, then remove the dead old tool. Facts (verified in `app/testlab/words.py:589-595`, `app/handlers/test_lab_handlers.py:594-648`, branch `task/testlab-screen-fix`): the panel "Dummy data" holds both; the linked columns ("Columns that belong together") are NOT removed and are in the new tool. NOT compared yet: the features of the old generator (for example the named error scenarios and the deliberate errors of `TEST_LAB.md` section 12) against the new tool; the coordinator lists them. Rule for the result: a feature of the old tool that the new one lacks is brought to her one by one (keep, move into the new tool, or drop), never dropped silently.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
