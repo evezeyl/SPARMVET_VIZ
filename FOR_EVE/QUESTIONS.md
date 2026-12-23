@@ -1041,6 +1041,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **358 (follows 357; TEST_LAB) When to work out more id patterns:** Her answer (Eve, 2026-12-23): keep the check as it is for now; finding more patterns is possibly for the refactor, NOT decided, and would be a study first. Nothing is built.
 
+**359 (answers 319; demo recipe, Exploration and Audit; closes the shape question of issue #67) Genes by sequence type, virulence and resistance apart:** Her answer (Eve, 2026-12-23): option A; it is a demo recipe, so it needs to be correct. The table ST22_Anchor keeps virulence only (ResFinder is taken out of it), and a heatmap of resistance genes by sequence type is added, the same kind as the virulence heatmap (share of ALL samples of the ST, the number of samples in the tile, n per ST; D-1691). READING, flagged (mine): (a) the list of virulence and resistance genes per sample (combinations in one sample) is not built; (b) "correct" means the new figure is checked against the raw result files; a sample with no ResFinder row is looked at first (a review of 2026-11-11 found 4 such samples and, for 3 of them, resistance genes listed in the summary table), because "none found" and "not in the table" are not the same; what was found is shown to her before the figure is merged. Item 354 (a sample with no listed virulence gene stays) still applies.
+
 
 
 
