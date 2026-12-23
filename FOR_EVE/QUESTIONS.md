@@ -1165,6 +1165,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **420 (recipes; ResFinder lines with NaN, the coordinator's question) :** Her answer (Eve, 2026-12-23): ResFinder never writes NaN; because its results are not complete for all the ids of the data, a processing step adds the missing ids to the ResFinder results and says how to fill the fields. So the solution is in how the recipe is used: it adds the missing results so that all ids are in all results. READING, flagged (mine): such lines are added lines ("ran, no hit" or what the recipe says), not lost values; whether the step she means is the app's completion of the ids or a step before the app is to be confirmed.
 
+**421 (recipes; tie between two equally good hits) :** Her answer (Eve, 2026-12-23): (1) yes, PlasmidFinder follows the same tie rule as ResFinder. (2) Hits are compared on identity and overlap; a missing accession number would be strange, since a hit is a comparison with an existing allele that should have one. READING, flagged (mine): a hit without an accession is not expected; the accession step of the tie rule (D-0111, her decision of 16 November) stays; whether such a hit should also be reported is being asked.
+
 
 
 
