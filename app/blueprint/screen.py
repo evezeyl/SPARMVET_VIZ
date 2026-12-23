@@ -38,7 +38,7 @@ from app.blueprint import words
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
-from utils.polars_types import FORMAT_EXAMPLES
+from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 from utils.recipe_forms import choices as form_choices
 from utils.strict_yaml import dump_plain
 
@@ -56,6 +56,7 @@ def _click(ns_id: str, payload: Any) -> str:
 
 
 def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
+    df = exact_times_as_text(df)
     head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
     body = []
     for row in df.head(limit).iter_rows():

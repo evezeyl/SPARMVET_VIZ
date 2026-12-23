@@ -96,6 +96,7 @@ from app.handlers.id_warning_handlers import define_server as define_id_warning_
 from app.handlers.result_lines_handlers import define_result_lines_server
 from app.handlers.opening_handlers import define_server as define_opening_server, opening_cover_text, opening_waits
 from utils.missing_values import column_missing_words
+from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.viz_factory import show_draw_errors
@@ -2931,7 +2932,7 @@ def define_server(input, output, session, *,
                     df = df.select(visible_cols)
 
             # summary off: the grid counts the table it is handed (the first 100 rows), so "of 100" would read as the table's total; the badge says the size (D-0488)
-            return render.DataGrid(df, filters=False, height="300px", summary=False)
+            return render.DataGrid(exact_times_as_text(df), filters=False, height="300px", summary=False)
         except Exception as e:
             if isinstance(e, AUDIT_ERRORS):
                 _report_plot_exception(e, "T3Audit", "audit steps of the data preview")

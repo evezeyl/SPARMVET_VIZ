@@ -99,6 +99,19 @@ def decimal_problem(field: dict) -> Optional[str]:
     return None
 
 
+def times_finer_than_microseconds(df: pl.DataFrame) -> Tuple[str, ...]:
+    """The Time columns that hold digits below one microsecond: Python and pandas keep no such digit (TIME-NANOSECONDS-DRAW-1), so what shows or draws them
+    must keep the digits as text or say what is cut."""
+    return tuple(name for name, dtype in df.schema.items()
+                 if dtype == pl.Time and bool((df[name].cast(pl.Int64) % 1000 != 0).any()))
+
+
+def exact_times_as_text(df: pl.DataFrame) -> pl.DataFrame:
+    """`df` for a table on the screen: a Time column with digits below one microsecond is shown as text, so that every digit is shown."""
+    names = times_finer_than_microseconds(df)
+    return df.with_columns(pl.col(n).dt.to_string("%H:%M:%S%.f") for n in names) if names else df
+
+
 def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:
     """The names of a table that a text such as `*` or `^n.*$`, written where a step lists its columns, takes: the engine's own answer, in the order of the table; none when the engine refuses the text."""
     try:

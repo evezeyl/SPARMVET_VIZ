@@ -12,6 +12,7 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 - ⚠️ 🔑 **Every `Decimal` field states `scale`** (new check FD08). A recipe without it is refused, and a value with more digits after the point than `scale` is refused by name when read (before: `1.234` became `1` without a word). BLUEPRINT's field table has a box for it.
 - ⚠️ A number too large for its Float type (`1e400`) and a date outside what `time_unit: ns` can hold are refused by name; before they became infinite, or another date.
+- A table with times finer than a microsecond can be drawn: the picture cuts them to microseconds and says so; the data preview shows every digit (TIME-NANOSECONDS-DRAW-1).
 ---
 
 ## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517)
