@@ -1151,6 +1151,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **413 (TEST_LAB) How similar two spellings must be:** Her answer (Eve, 2026-12-23): option B, the new tool gets the slider and its value is recorded with the choices. Added by her: the slider needs a decent default. READING, flagged (mine): she means this slider; the value is being asked.
 
+**414 (records, at the usage limit):** Her answers (Eve, 2026-12-23): the slider of 413 starts at 0.7; the old task "check a recipe when you choose it" (CHECK-ON-SELECT) is closed. The coordinator ensures no work is lost when the usage limit is reached; she uses the free reset when work is blocked and asks for a resume by hand.
+
 
 
 
