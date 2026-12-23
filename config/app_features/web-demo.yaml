@@ -4,26 +4,39 @@
 ui_label: "Web Demo"
 
 flags:
+  # rule, if off: comparison_mode_enabled must be off (else the app does not start); t3_sandbox_enabled and session_management_enabled have no effect
   interactivity_enabled: true
   gallery_enabled: false
   # Can the user access the Blueprint Architect (data analysis recipe IDE)?
+  # rule, if off: data_analysis_recipe_edit_enabled and blueprint_agent_enabled must be off (else the app does not start)
   blueprint_enabled: false
   # Can the user edit the YAML escape hatch in Blueprint IDE? (ADR-075; depends on blueprint_enabled)
+  # rule, if on: blueprint_enabled must be on (else the app does not start)
   data_analysis_recipe_edit_enabled: false
   # Can the user converse with the BLUEPRINT AI Agent helper? (ADR-076; depends on blueprint_enabled)
+  # rule, if on: blueprint_enabled must be on (else the app does not start); the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)
   blueprint_agent_enabled: false
   # Can the user access the Test Lab (data utilities)?
   test_lab_enabled: false
+  # rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
   comparison_mode_enabled: false
+  # rule, if on: interactivity_enabled must be on (else this flag is ignored)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
   session_management_enabled: false
+  # rule, if off: data_ingestion_enabled has no effect
   import_helper_enabled: false
+  # rule, if on: comparison_mode_enabled, session_management_enabled and export_enabled must be on (else the app does not start); interactivity_enabled must be on (else this flag is ignored); when interactivity_enabled is on, the right panel of HOME must have a visible audit_stack slot (else the app does not start)
+  # rule, if off: comparison_mode_enabled must be off (else the app does not start)
   t3_sandbox_enabled: false
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
   export_enabled: false
   # Can the user import a reproducibility bundle (Export panel)? A flag that is not written counts as on (D-1334; PROVISIONAL)
   bundle_import_enabled: false
   # Can the user import a session zip (Session Management panel; the panel itself needs session_management_enabled)? (D-1334; PROVISIONAL)
   session_zip_import_enabled: false
   metadata_ingestion_enabled: false
+  # rule, if on: import_helper_enabled must be on (else this flag is ignored)
   data_ingestion_enabled: false
   show_app_features_badge: false
 

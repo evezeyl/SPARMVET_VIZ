@@ -2,7 +2,7 @@
 @deps
 provides: class:AppFeaturesValidator
 consumes: config/app_features/*.yaml, app/modules/deployment_error.py, app/shared/helper_deployment.py (the helper keys users, backends, key; BP-S16c)
-consumed_by: app/src/server.py (validate_file with the deployment's app_features_override, D-0018), scripts/validate_app_features_config.py, scripts/audit_app_features_flags.py, app/tests/test_app_features_validator.py
+consumed_by: app/tests/test_flag_comments.py, app/src/server.py (validate_file with the deployment's app_features_override, D-0018), scripts/validate_app_features_config.py, scripts/audit_app_features_flags.py, app/tests/test_app_features_validator.py
 doc: .claude/knowledge/architecture_decisions.md#adr-077, #adr-078, #adr-099 (Consequences: Rule 6c), .claude/rules/rules_app_features_flags.md (Rule 6, D-0018)
 """
 from pathlib import Path
@@ -60,6 +60,89 @@ _FATAL_CASCADE_GATES: dict[str, list[str]] = {
     ],
 }
 
+# The audit needs these three flags on (Rule 6, D-0018): FATAL.
+_T3_COMPANIONS = [
+    "comparison_mode_enabled",
+    "session_management_enabled",
+    "export_enabled",
+]
+
+# Comparison needs the audit (Rule 6) and interactivity (Rule 6b, D-1535): FATAL.
+_COMPARISON_NEEDS = ["t3_sandbox_enabled", "interactivity_enabled"]
+
+# Requirements that are not a flag needing another flag, said in the comment of the flag (words PROVISIONAL).
+_EXTRA_ON_CLAUSES: dict[str, list[str]] = {
+    # Rule 6c
+    "t3_sandbox_enabled": [
+        f"when interactivity_enabled is on, the right panel of HOME must have a visible {AUDIT_SLOT} slot (else the app does not start)"
+    ],
+    # Rule 8 (D-1300)
+    "blueprint_agent_enabled": [
+        "the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)"
+    ],
+}
+
+
+def flag_requirements() -> list[tuple[str, str, str]]:
+    """Every requirement between two flags that this module enforces, as (flag, needs, kind): the flag, when on, needs `needs` on.
+
+    kind is "fatal" (the app does not start) or "ignored" (the Bootloader switches the flag off and a warning says so). Built from the
+    tables above, so the comments of the app features files (flag_comment_lines) and the checks read the same rules.
+    """
+    rules: list[tuple[str, str, str]] = []
+    rules += [("t3_sandbox_enabled", c, "fatal") for c in _T3_COMPANIONS]
+    rules += [("comparison_mode_enabled", n, "fatal") for n in _COMPARISON_NEEDS]
+    rules += [(child, master, "ignored") for master, kids in _CASCADE_GATES.items() for child in kids
+              if not (child == "comparison_mode_enabled")]
+    rules += [(child, master, "fatal") for master, kids in _FATAL_CASCADE_GATES.items() for child in kids]
+    seen: set = set()
+    return [r for r in rules if not (r in seen or seen.add(r))]
+
+
+def _join(names: list[str], word: str) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" {word} " + names[-1]
+
+
+def flag_comment_lines(flag: str) -> list[str]:
+    """The comment lines (text after "# ") that say what `flag` requires; empty when it has no rule. One source for the comments in config/app_features/*.yaml."""
+    rules = flag_requirements()
+    on_parts: list[str] = []
+    for kind, tail in (("fatal", "else the app does not start"), ("ignored", "else this flag is ignored")):
+        needs = [n for f, n, k in rules if f == flag and k == kind]
+        if needs:
+            on_parts.append(f"{_join(needs, 'and')} must be on ({tail})")
+    on_parts += _EXTRA_ON_CLAUSES.get(flag, [])
+    off_parts: list[str] = []
+    for kind, tail in (("fatal", "else the app does not start"), ("ignored", "")):
+        deps = [f for f, n, k in rules if n == flag and k == kind]
+        if deps:
+            off_parts.append(f"{_join(deps, 'and')} must be off ({tail})" if kind == "fatal" else f"{_join(deps, 'and')} {'has' if len(deps) == 1 else 'have'} no effect")
+    lines = []
+    if on_parts:
+        lines.append("rule, if on: " + "; ".join(on_parts))
+    if off_parts:
+        lines.append("rule, if off: " + "; ".join(off_parts))
+    return lines
+
+
+def flags_with_rules() -> list[str]:
+    """The flags that have a comment line, in a fixed order."""
+    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES)
+    return sorted(names)
+
+
+def deployment_comment_block() -> list[str]:
+    """The comment block of config/deployment/templates/deployment_template.yaml (app_features_override): one line per flag and rule."""
+    out = [
+        "# app_features_override: flags written here win over the app features file; the flag rules are checked on the file and the override together.",
+        "#   Example: app_features_override: {data_ingestion_enabled: false}",
+        "#   What each flag asks of the others (generated from AppFeaturesValidator, checked by a test):",
+    ]
+    for flag in flags_with_rules():
+        for line in flag_comment_lines(flag):
+            out.append(f"#   {flag}: {line}")
+    return out
+
 
 class AppFeaturesValidator:
     """Validates app features file completeness at startup.
@@ -109,11 +192,6 @@ class AppFeaturesValidator:
                 where += " and app_features_override of the deployment (" + ", ".join(from_override) + ")"
             return where
 
-        _T3_COMPANIONS = [
-            "comparison_mode_enabled",
-            "session_management_enabled",
-            "export_enabled",
-        ]
         if features.get("t3_sandbox_enabled", False):
             for companion in _T3_COMPANIONS:
                 if not features.get(companion, False):
