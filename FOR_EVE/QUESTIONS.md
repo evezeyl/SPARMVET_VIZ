@@ -1137,6 +1137,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **406 (Running the work) Heavy runs and advice:** Her answer (Eve, 2026-12-23): heavy runs may start now too, as long as the computer does not crash. The coordinator also remembers to ask the data scientist and the other agents for advice. She looks at the figure of 380 to say whether it is ok (not yet answered).
 
+**407 (follows 380, 299; virulence heatmap of the demo) Look of the figure:** Her answer (Eve, 2026-12-23): (1) "Non Determined" goes at the bottom of the sequence types, set apart from the rest. (2) The number in each tile is a percentage, so the figure is read correctly; "n=x" stays with the sequence type. (3) The number of genes in the column name is counted from the list; if that cannot be done, a wording without a number is used (the typed number would only hold while the lookup table stays the same). READING, flagged (mine): (2) changes the count-in-tile part of 299 (the APP figure "resistance by serovar" also shows counts in the tiles, with colour as percentage); the resistance heatmap of 359 follows the same form; the figure is not yet approved, a new picture is shown.
+
 
 
 
