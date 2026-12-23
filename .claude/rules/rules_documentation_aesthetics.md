@@ -23,6 +23,7 @@ This rulebook merges documentation strategies and aesthetic constraints into a u
 
 - **Primary Guides (`foundations/`, `workflows/`):** Compressed, technical, focused on "Why" and "Flow". Provide rapid high-level overviews for developers.
 - **Appendix Galleries (`appendix/`):** Step-by-step exhaustive user manuals focused on "Copy-Paste" step lists and "How-To". Example: All pipelines and visual components MUST include concrete YAML usage examples ("Step lists") for non-programmers.
+- **Examples in the documentation (Eve, 2026-12-23, item 328):** Purpose: an example in the documentation must work in the app. Context: the app changes, and an example typed on a page does not. Rule: when possible, take examples from real tested files, shown with an include. A few typed lines are allowed to explain one point. A test checks each example against the app and fails when the app refuses it: correct the page, never silence the test. (The test: `app/tests/test_docs_examples.py`.)
 
 ## 3. The Violet Law (Documentation Standard ONLY)
 
