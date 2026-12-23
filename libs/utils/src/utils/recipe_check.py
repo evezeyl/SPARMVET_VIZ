@@ -1053,6 +1053,8 @@ class _Check:
                 known.append(target)
             return True
         effect = step_effects.effect_of(step)                # the one reading of these steps (`step_effects`)
+        if effect.kind == step_effects.KEEPS:                # only rows are removed, reordered or picked
+            return True
         if effect.kind == step_effects.RENAME:
             names = dict(effect.pairs)                       # all names change at once, so that two columns can swap
             renamed = {names.get(column, column): dtype for column, dtype in types.items()}

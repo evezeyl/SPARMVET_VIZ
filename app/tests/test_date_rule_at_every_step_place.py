@@ -14,6 +14,7 @@ import copy
 import pytest
 
 from app.shared.catalogues import checker_catalogs
+from utils import join_keys, step_effects
 from utils.recipe_check import check_recipe, spec
 from utils.recipe_factory import minimal_join, minimal_named_place, minimal_recipe, minimal_schema
 
@@ -85,6 +86,15 @@ def test_a_formula_that_reads_text_without_a_format_is_refused_there(place):
     path = PLACES[place]
     made = written(path, {"action": "polars_with_columns", "named_exprs": {"made": "pl.col('sample_id').str.to_date()"}})
     assert found(made, "ST06") == [f"{'.'.join(path)}.steps[{len(steps_at(made, path))}].named_exprs"]
+
+
+@pytest.mark.parametrize("action", sorted(join_keys.ROW_STEPS))       # the whole set: a row step added later is covered
+def test_the_column_types_are_followed_through_a_step_that_keeps_the_columns(action):
+    assert step_effects.effect_of({"action": action}).kind == step_effects.KEEPS
+    path = PLACES["tier 1 of a table"]
+    made = written(path, {"action": action})
+    steps_at(made, path).append({"action": "polars_cast", "columns": ["word"], "dtype": "Date"})
+    assert found(made, "ST18") == [f"{'.'.join(path)}.steps[{len(steps_at(made, path))}].dtype"]
 
 
 def test_the_specification_holds_no_other_place():
