@@ -1133,6 +1133,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **404 (Exploration and Audit page, part C; contradictions) :** Her answer (Eve, 2026-12-23): option A, the page home_redesign_intent_and_consequences.md is removed after a check; the intent is kept in the HOME pages, knowing that many revisions may have modified part of it. Contradictions are first inspected through their history (when the decisions were made and whether they were reviewed since); only those that still look contradictory come to her.
 
+**405 (Exploration and Audit page; page names and next steps) :** Her answer (Eve, 2026-12-23): the split into home_exploration and home_audit was an example; what matters is that the pages are kept in the design folder under spaces/, with meaningful names for the pointers. She reads the contradictions later. The coordinator continues to fix as much as it can by itself. READING, flagged (mine): the draft page is not reviewed now; the file names in the accepted CLAUDE.md line (399) follow the names chosen.
+
 
 
 
