@@ -33,6 +33,7 @@ from app.shared.gate import checker_advices, validate_data_analysis_recipe
 from app.modules.name_budget import name_problem
 from app.modules.home_data_check import check_data_analysis_recipe_data, data_paths_of
 from utils.config_loader import inside_root, project_root_of
+from utils.example_data import example_data_file_of
 from utils.recipe_loader import load_recipe
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
@@ -716,12 +717,14 @@ class Bootloader:
         while only a `stat` of the recipe files and of the folders around them is unchanged (size, modification time, inode and change time:
         the kernel sets the last two, so a copy that keeps the size and the modification time is still seen); any difference scans again."""
         files = self._recipe_scan_cache.get(name)
-        if files is not None and files[0] == self._stat_key(files[1], self._recipe_dirs(files[1])):
+        # the data list `<id>.data.yaml` is watched with the recipe files: it names the data files, so after an edit of it in place the scan is made again
+        listing = [str(example_data_file_of(Path(path)))] if data else []
+        if files is not None and files[0] == self._stat_key(files[1] + listing, self._recipe_dirs(files[1])):
             return files[1], files[2], files[3]
         recipe_files = self._recipe_files(path)
         recipe_signature = files_signature(recipe_files)
         data_files = [str(p) for p in data_paths_of(path, self.allowed_data_folders)] if data else []
-        key = self._stat_key(recipe_files, self._recipe_dirs(recipe_files))
+        key = self._stat_key(recipe_files + listing, self._recipe_dirs(recipe_files))
         self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
         return recipe_files, recipe_signature, data_files
 

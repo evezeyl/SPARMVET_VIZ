@@ -110,3 +110,20 @@ def test_a_fragment_that_includes_itself_does_not_stop_the_scan(project):
     itself = write(project, "loop.yaml", "again: !include loop.yaml\n")
     recipe = write(project, "r.yaml", "thing: !include loop.yaml\n")
     assert listed(recipe) == real(recipe, itself)
+
+
+def test_a_file_that_the_edited_data_list_names_in_another_folder_is_watched(project):
+    """The listing `<id>.data.yaml` edited in place (the folder of the recipe does not change): the files HOME watches follow it, so a later change of the newly listed file is seen."""
+    recipe = write(project, "r.yaml", "data_schemas:\n  t:\n    source: {type: local_tsv}\n    input_fields: {sample_id: {type: String}}\n"
+                   "analysis_groups:\n  g:\n    ui_label: G\n    plots:\n      p: {ui_label: P, target_dataset: t, mapping: {x: sample_id}, layers: [{name: geom_bar}]}\n")
+    write(project, "f1.tsv", "sample_id\nS1\n")
+    listing = write(project, "r.data.yaml", "recipe_id: r\ntables:\n  t:\n    path: f1.tsv\n")
+    home = Bootloader.__new__(Bootloader)
+    home._recipe_scan_cache, home.allowed_data_folders = {}, None
+
+    def watched():
+        return {os.path.realpath(f) for f in home._recipe_scan("r", str(recipe))[2]}
+
+    assert watched() == real(project / "f1.tsv", listing)
+    write(project, "r.data.yaml", "recipe_id: r\ntables:\n  t:\n    path: data/f2.tsv\n")
+    assert watched() == real(project / "data" / "f2.tsv", listing)
