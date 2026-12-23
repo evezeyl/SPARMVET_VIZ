@@ -623,6 +623,28 @@ def decision_affix(table: str, side: str, text: str, count: int) -> str:
     return f"`{text}` removed from the {where} of {count} ids of {table}"
 
 
+# what a choice about the characters would do to the decisions already taken, said before it is made (item 340; PROVISIONAL words)
+FIX_ASK = "With this choice, decisions you already took are touched:"
+FIX_GO_ON = "Make the choice"
+
+
+def fix_undoes(number: int, text: str) -> str:
+    return f"Decision {number} ({text}) is undone: the values it names are not there any more."
+
+
+def fix_reaches_less(number: int, text: str, rows: Sequence[tuple]) -> str:
+    shown = "; ".join(f"`{value}` ({table} line {line})" for table, line, value in rows[:5]) + ("; ..." if len(rows) > 5 else "")
+    return f"Decision {number} ({text}) no longer reaches {_n(len(rows), 'row')}: {shown}. It stays for the others."
+
+
+def fix_asks_again(number: int, text: str) -> str:
+    return f"The item of decision {number} ({text}) is asked again."
+
+
+def fixes_done(lines: Sequence[str]) -> str:
+    return FIXES_RECORDED + " " + " ".join(lines)
+
+
 def decision_bulk(count: int, use: bool) -> str:
     return f"Every item of one kind ({count}): " + ("use the first suggestion" if use else "keep separate")
 

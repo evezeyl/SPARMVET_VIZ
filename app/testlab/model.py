@@ -267,6 +267,7 @@ class PrepareModel:
         self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
         self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
         self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files, the sentences about the rows), ...) the user confirmed would join samples
+        self._ticks: Optional[tuple] = None                                    # the ticks of the characters she sent while a question about them was open
         self._affixes: list[tuple[str, str, str]] = []                          # the proposals of a shared ending or beginning the user took: (table, side, text), applied by `check`
         self._settled: dict[int, Settled] = {}                                 # decision number (the log's) -> the items it settled and the items it brought
 
@@ -588,6 +589,7 @@ class PrepareModel:
         self._drop_question()
         self._merges = {}
         self._affixes = []
+        self._ticks = None
         return self._run
 
     def unlock(self) -> None:
@@ -598,6 +600,7 @@ class PrepareModel:
         self._drop_question()
         self._merges = {}
         self._affixes = []
+        self._ticks = None
 
     # ---- what the screen shows after the check -------------------------------------------------------------------------------
     def _need_run(self) -> Run:
@@ -642,24 +645,65 @@ class PrepareModel:
         out = []
         for iv in run.panel:
             cells = tuple((o.table, o.line, o.column, vv.spelled(o.value), vv.spelled(o.after)) for o in iv.occurrences)
-            out.append(InsideLine(iv.key, words.inside_line(iv.character_count, iv.name, iv.cell_count, iv.fix), iv.ticked, states[iv.key], iv.note, cells))
+            ticked = iv.ticked if self._ticks is None else iv.key in self._ticks          # what she unticked stays unticked while a question about it is open or after "Go back"
+            out.append(InsideLine(iv.key, words.inside_line(iv.character_count, iv.name, iv.cell_count, iv.fix), ticked, states[iv.key], iv.note, cells))
         return tuple(out)
 
     def accept_fixes(self, ticked: Sequence[str]) -> None:
         run = self._need_run()
         self._not_stopped()
+        ticks = tuple(sorted(set(ticked)))
+        lines = self._fix_lines(run, ticked=ticks)
+        if lines:
+            self._ticks = ticks
+            self._question = (Question(words.FIX_ASK, words.FIX_GO_ON, words.QUESTION_GO_BACK, "", tuple(lines)), ("fixes", ticks), [])
+            raise NeedsConfirm(words.FIX_ASK)
+        self._apply_fixes(run, ticks)
+
+    def _apply_fixes(self, run: Run, ticks: tuple) -> None:
         try:
-            run.accept_fixes(set(ticked))
+            run.accept_fixes(set(ticks))
         except AssistantError as error:
             raise FileRefused(str(error)) from error
+        self._ticks = None
+        self._written = None
 
     def undo_fix(self, key: str) -> str:
         run = self._need_run()
+        lines = self._fix_lines(run, undo=key)
+        if lines:
+            self._question = (Question(words.FIX_ASK, words.FIX_GO_ON, words.QUESTION_GO_BACK, "", tuple(lines)), ("undo_fix", key), [])
+            raise NeedsConfirm(words.FIX_ASK)
+        return self._apply_undo_fix(run, key)
+
+    def _apply_undo_fix(self, run: Run, key: str) -> str:
+        ordinals = self._ordinals(run)
         try:
             entries = run.undo_fix(key)
         except AssistantError as error:
             raise FileRefused(str(error)) from error
-        return self._said_undone(entries[1:])
+        self._written = None
+        return self._said_undone([ordinals.get(e.undoes, e.undoes) for e in entries[1:]])
+
+    def _fix_lines(self, run: Run, **choice) -> list:
+        """The sentences of what a choice about the characters would do to the decisions already taken; [] when nothing."""
+        try:
+            touched = run.fix_consequences(**choice)
+        except AssistantError as error:
+            raise FileRefused(str(error)) from error
+        if not touched:
+            return []
+        shown = {d.number: d for d in self.decisions()}
+        out = []
+        for number, what, rows in touched:
+            d = shown[number]
+            if what == "undone":
+                out.append(words.fix_undoes(d.ordinal, d.text))
+            elif what == "less":
+                out.append(words.fix_reaches_less(d.ordinal, d.text, [(t, line, vv.spelled(v)) for t, line, v in rows]))
+            else:
+                out.append(words.fix_asks_again(d.ordinal, d.text))
+        return out
 
     def similar_stop(self) -> str:
         """"" when the similar spellings were looked for; else the one plain message that the tool has STOPPED (too many ids that do not match to compare). The check is never skipped:
@@ -945,6 +989,13 @@ class PrepareModel:
             if item_id not in {i.id for i in run.open_items()}:
                 raise StaleItem(words.STALE)
             return self._decide_item(run, item_id, key, typed, meets)
+        if hold[0] in ("fixes", "undo_fix"):
+            gone = {e.number for e in run.active_decisions()}
+            self._apply_fixes(run, hold[1]) if hold[0] == "fixes" else self._apply_undo_fix(run, hold[1])
+            for number in gone - {e.number for e in run.active_decisions()}:
+                self._settled.pop(number, None)
+                self._merges.pop(number, None)
+            return words.fixes_done(question.details)
         _kind, kind, scope, use = hold
         return self._decide_bulk(run, kind, scope, use, meets)
 
@@ -1126,7 +1177,7 @@ class PrepareModel:
             if e.action == "bulk":
                 text = words.decision_bulk(len(e.bulk), e.choice == assistant.USE)
             elif e.action == "affix":
-                text = words.decision_affix(e.item, e.scope, e.value, len(e.names))
+                text = words.decision_affix(e.item, e.scope, e.value, len(set(run.reached(e.number).values())))
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:4]) + (", ..." if len(e.names) > 4 else "")
                 if e.choice == assistant.USE and e.value:

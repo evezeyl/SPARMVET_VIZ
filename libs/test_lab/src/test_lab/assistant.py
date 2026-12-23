@@ -202,8 +202,9 @@ class ReusePlan:
 @dataclass(frozen=True)
 class _Effect:
     """`target`: "ids" (the id column of every table), "field" (`table`, `column`), "cells" (`table`: `cells` (line, column, before, after)), "header" (`table`,
-    `column`: `before`, `after`), "row" (`table`: the id `before` is kept on `line` only). `names` are the values that must be in the target for the decision to apply;
-    `mapping` (before, after) the values it changes."""
+    `column`: `before`, `after`), "row" (`table`: the id `before` is kept on `line` only), "affix" (`table`: the text `before` is removed from the side `after` of every id that
+    has it when the effect is applied, a rule and not a list of values, so that a change of the character fixes does not undo it). `names` are the values that must be in the target
+    for the decision to apply; `mapping` (before, after) the values it changes."""
     target: str
     rule: str
     table: Optional[str] = None
@@ -439,10 +440,13 @@ def _effect_dict(item: str, eff: "_Effect") -> dict:
         d["values"] = [{"before": b, "after": a, "before_spelled": vv.spelled(b), "after_spelled": vv.spelled(a)} for b, a in eff.mapping]
     if eff.cells:
         d["cells"] = [{"line": ln, "column_number": c + 1, "before": b, "after": a} for ln, c, b, a in eff.cells]
-    if eff.before is not None:
-        d["before"] = eff.before
-    if eff.after is not None:
-        d["after"] = eff.after
+    if eff.target == "affix":
+        d["text"], d["side"] = eff.before, eff.after
+    else:
+        if eff.before is not None:
+            d["before"] = eff.before
+        if eff.after is not None:
+            d["after"] = eff.after
     if eff.line is not None:
         d["line"] = eff.line
     return d
@@ -674,6 +678,37 @@ class Run:
             number, why = st.failed[0]
             added.append(self._append(action="undo", undoes=number, reason=why))
 
+    def reached(self, number: int) -> dict[tuple[str, int], str]:
+        """The rows decision `number` changes or removes now: (table, line) -> the value before the change."""
+        return {(c.table, c.line): c.before for c in self._state().changes if c.decision == str(number)}
+
+    def fix_consequences(self, *, ticked: Optional[Iterable[str]] = None, undo: Optional[str] = None) -> tuple[tuple[int, str, tuple], ...]:
+        """What a choice about the characters inside values would do to the decisions already taken, without doing it: (decision number, what, rows) for each decision it
+        would touch. `what` is "undone" (its values are not there any more), "less" (it reaches fewer rows; `rows` are (table, line, value before) no longer reached) or
+        "asked" (its item is asked again). `ticked`: the ticks of "accept the ticked fixes"; `undo`: the kind whose choice is undone."""
+        fork = self._fork()
+        numbers = [e.number for e in self.active_decisions()]
+        before = {n: self.reached(n) for n in numbers}
+        decided = set(self._state().decided.values())
+        if undo is not None:
+            fork.undo_fix(undo)
+        else:
+            fork.accept_fixes(ticked)
+        still = {e.number for e in fork.active_decisions()}
+        now_decided = set(fork._state().decided.values())
+        out = []
+        for n in numbers:
+            if n not in still:
+                out.append((n, "undone", ()))
+                continue
+            after = fork.reached(n)
+            lost = tuple((t, line, value) for (t, line), value in sorted(before[n].items()) if (t, line) not in after)
+            if lost:
+                out.append((n, "less", lost))
+            elif n in decided and n not in now_decided:
+                out.append((n, "asked", ()))
+        return tuple(out)
+
     def accept_fixes(self, ticked: Optional[Iterable[str]] = None) -> LogEntry:
         """The one click "Accept the ticked fixes" (D-1192): every kind not yet decided is accepted when ticked and kept as written otherwise. `ticked` None: the default
         ticks of the panel."""
@@ -822,8 +857,8 @@ class Run:
         after = [affixes.strip(v, side, text) for v in ids]
         if any(a == "" for a in after) or len(set(after)) != len(after):
             raise AssistantError(f"Removing `{vv.spelled(text)}` would leave an empty id or make two ids of {table} equal: not done.")
-        eff = _Effect(target="ids", rule=f"decision: shared {'ending' if side == 'suffix' else 'beginning'} of the ids removed", table=table, column=tab.idcol,
-                      names=tuple(v for v, _a in mapping), mapping=mapping)
+        eff = _Effect(target="affix", rule=f"decision: shared {'ending' if side == 'suffix' else 'beginning'} of the ids removed", table=table, column=tab.idcol,
+                      before=text, after=side)
         names = tuple((v, vv.spelled(v), ()) for v, _a in mapping)
         entry = self._append(action="affix", item=table, category="ids", kind="Affix", scope=side, choice="remove_affix", value=text, names=names, effects=((table, eff),))
         self._settle()
@@ -1107,6 +1142,22 @@ class Run:
         tab = next((t for t in tabs if t.label == eff.table), None)
         if tab is None:
             return f"no table {eff.table}"
+        if eff.target == "affix":
+            text, side, c = eff.before, eff.after, tab.idcol
+            ids = list(dict.fromkeys(row[c] for ri, row in enumerate(tab.rows) if tab.alive[ri] and c < len(row)))
+            mapping = {v: affixes.strip(v, side, text) for v in ids if affixes.strip(v, side, text) != v}
+            if not mapping:
+                return f"no id of {tab.label} has `{vv.spelled(text)}` at its {'end' if side == 'suffix' else 'start'}"
+            after = [mapping.get(v, v) for v in ids]
+            if "" in after or len(set(after)) != len(after):
+                return f"removing `{vv.spelled(text)}` would leave an empty id or make two ids of {tab.label} equal"
+            if not check_only:
+                for ri, row in enumerate(tab.rows):
+                    if tab.alive[ri] and c < len(row) and row[c] in mapping:
+                        before = row[c]
+                        row[c] = mapping[before]
+                        record(tab, tab.lines[ri], c, before, row[c], eff.rule, "user", dec)
+            return None
         if eff.target == "header":
             if tab.headers[eff.column] != eff.before:
                 return f"the header is `{vv.spelled(tab.headers[eff.column])}`"
@@ -1304,7 +1355,7 @@ class Run:
             if e.action == "bulk":
                 lines.append(f"  Decision {e.number}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
             elif e.action == "affix":
-                lines.append(f"  Decision {e.number}: {e.category}: removed `{vv.spelled(e.value)}` from the {'end' if e.scope == 'suffix' else 'start'} of {_n(len(e.names), 'id')} of {e.item}")
+                lines.append(f"  Decision {e.number}: {e.category}: removed `{vv.spelled(e.value)}` from the {'end' if e.scope == 'suffix' else 'start'} of {_n(len(set(self.reached(e.number).values())), 'id')} of {e.item}")
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:6]) + (", ..." if len(e.names) > 6 else "")
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""

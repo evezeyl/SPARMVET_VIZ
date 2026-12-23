@@ -322,7 +322,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.effect
     @reactive.event(input.confirm_question)
     def _confirm_question():
-        attempt(model.confirm_question, words.DECIDED)
+        attempt(model.confirm_question)
 
     @reactive.effect
     @reactive.event(input.cancel_question)
@@ -537,6 +537,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                                 ui.tags.button(words.INSIDE_BUTTON, type="button", class_="spv-tl-btn spv-tl-primary",
                                                onclick=_send(ns("accept_fixes"), "{keys: Array.from(this.closest('.spv-tl-centre').querySelectorAll('[data-key]')).filter(function(b){return b.checked;}).map(function(b){return b.dataset.key;})}")),
                                 class_="spv-tl-row"))
+        asked = model.question()
+        parts += _ask_html(asked if asked and not asked.item_id else None)
         parts.append(_goto_button(ns("go"), words.STEP_BUTTON_ITEMS, "items"))
         return ui.div(*parts, class_="spv-tl-inside")
 
@@ -572,6 +574,14 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                                 ui.tags.button(words.NEXT_ITEM, type="button", class_="spv-tl-btn", onclick=_send(ns("next_item"), "1")), class_="spv-tl-row"))
         return parts
 
+    def _ask_html(asked) -> list:
+        """The open question (a press that would make samples one, or a fix of characters that would touch decisions), with its two buttons; [] when there is none."""
+        ask = ([ui.div(ui.HTML(_md(asked.text)), ui.tags.ul(*[ui.tags.li(ui.HTML(_md(d))) for d in asked.details]) if asked.details else ui.span(),
+                       ui.div(ui.tags.button(asked.confirm_label, type="button", class_="spv-tl-btn spv-tl-danger", onclick=_send_once(ns("confirm_question"), "Date.now()")),
+                              ui.tags.button(asked.back_label, type="button", class_="spv-tl-btn spv-tl-primary", onclick=_send_once(ns("cancel_question"), "Date.now()")), class_="spv-tl-row"),
+                       class_="spv-tl-message spv-tl-ask", role="alertdialog")] if asked else [])
+        return ask
+
     @render.ui
     def items_view():
         rev.get()
@@ -591,10 +601,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 return ui.div(*similar, ui.div(words.NOTHING_TO_DECIDE, class_="spv-tl-note"), _goto_button(ns("go"), words.STEP_BUTTON_WRITE, "write"))
             return ui.div(*similar, ui.div(words.nothing_open(made), class_="spv-tl-note"), _goto_button(ns("go"), words.STEP_BUTTON_WRITE, "write"))
         asked = model.question()
-        ask = ([ui.div(ui.HTML(_md(asked.text)), ui.tags.ul(*[ui.tags.li(ui.HTML(_md(d))) for d in asked.details]) if asked.details else ui.span(),
-                       ui.div(ui.tags.button(asked.confirm_label, type="button", class_="spv-tl-btn spv-tl-danger", onclick=_send_once(ns("confirm_question"), "Date.now()")),
-                              ui.tags.button(asked.back_label, type="button", class_="spv-tl-btn spv-tl-primary", onclick=_send_once(ns("cancel_question"), "Date.now()")), class_="spv-tl-row"),
-                       class_="spv-tl-message spv-tl-ask", role="alertdialog")] if asked else [])
+        if asked and not asked.item_id:      # a question about the fixes of characters is drawn with them (step 3)
+            asked = None
+        ask = _ask_html(asked)
         return ui.div(*similar, *_item_html(v), *ask, class_="spv-tl-item")
 
     # -- step 5 (Write)

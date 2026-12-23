@@ -784,3 +784,70 @@ def test_the_bulk_buttons_say_their_change_too(tmp_path):
     before = _cells(m)
     m.press_bulk(view.bulk.kind, view.bulk.scope, True)
     assert view.bulk.use_effect == words.change_line(view.bulk.use_label, _really_changed(before, _cells(m)))
+
+
+# ---------------------------------------------------------------------------------------------------- round 2, step 3: a fix of characters does not silently undo a removal
+NBSP, SOFT = "\u00a0", "\u00ad"
+
+
+def _affixed(tmp_path, odd: str, other_odd: str) -> PrepareModel:
+    """Six ids ending `.fasta`; one more id written as `odd` in files.tsv and `other_odd` in meta.tsv. The ending is taken, then the files are checked."""
+    ids = [f"S{i:03d}" for i in range(1, 7)]
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("files.tsv", ("id\tv\n" + "".join(f"{i}.fasta\tx\n" for i in ids) + f"{odd}\tx\n").encode())
+    m.add("meta.tsv", ("id\tw\n" + "".join(f"{i}\ty\n" for i in ids) + f"{other_odd}\ty\n").encode())
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    m.set_id("files.tsv", "id")
+    m.set_id("meta.tsv", "id")
+    m.take_affix("files.tsv", "suffix", ".fasta")
+    m.check()
+    return m
+
+
+def _files_ids(m):
+    return [r[0] for t in m.run._state().tabs if t.label == "files.tsv" for r in t.rows]
+
+
+def test_unticking_the_fix_keeps_both_the_removed_ending_and_the_kept_character(tmp_path):
+    m = _affixed(tmp_path, f"A{NBSP}1.fasta", "A 1")
+    assert "A 1" in _files_ids(m), "with the fix in view the ending is gone"
+    m.accept_fixes([])                                          # keep the no-break space as written
+    assert [d.text for d in m.decisions()] == [words.decision_affix("files.tsv", "suffix", ".fasta", 7)], "the removal holds"
+    ids = _files_ids(m)
+    assert f"A{NBSP}1" in ids and not any(i.endswith(".fasta") for i in ids)
+    assert m.run.kind_states()["no_break_space"] == "kept"
+
+
+def test_a_fix_choice_that_takes_an_id_out_of_the_removal_asks_first_and_names_it(tmp_path):
+    m = _affixed(tmp_path, f"A1.fas{SOFT}ta", "A1")
+    assert "A1" in _files_ids(m)
+    key = next(l.key for l in m.inside_lines())
+    with pytest.raises(NeedsConfirm):
+        m.accept_fixes([])
+    q = m.question()
+    said = " ".join(q.details)
+    assert "A1.fas" in said and ".fasta" in said and "files.tsv line 8" in said and q.item_id == ""
+    assert m.run.kind_states()[key] == "pending" and len(m.decisions()) == 1, "nothing changed yet"
+    assert [l.ticked for l in m.inside_lines()] == [False], "her unticked box is still unticked while the question is open"
+    m.cancel_question()
+    assert m.run.kind_states()[key] == "pending" and len(m.decisions()) == 1
+    with pytest.raises(NeedsConfirm):
+        m.accept_fixes([])
+    m.confirm_question()
+    assert m.run.kind_states()[key] == "kept" and len(m.decisions()) == 1
+    assert m.decisions()[0].text == words.decision_affix("files.tsv", "suffix", ".fasta", 6), "the count says what it does now"
+
+
+def test_a_decision_that_would_be_undone_by_a_fix_choice_is_named_before_it_happens(tmp_path):
+    m = _two(tmp_path, f"id\tv\nA{NBSP}B\t1\nC\t2\n".encode(), b"id\tw\na B\t1\nC\t2\n")
+    group = next(i for i in m.run.open_items() if i.category.startswith("group"))
+    m.press(group.id, next(b.key for b in m.item_view(group.id).buttons if b.label == "Use a B for all"))
+    with pytest.raises(NeedsConfirm):
+        m.accept_fixes([])
+    q = m.question()
+    assert any("decision 1" in d.lower() and "undone" in d for d in q.details), q.details
+    assert len(m.decisions()) == 1
+    said = m.confirm_question()
+    assert m.decisions() == () and "decision 1" in said.lower()
