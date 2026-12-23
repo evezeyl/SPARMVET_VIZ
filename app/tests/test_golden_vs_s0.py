@@ -145,6 +145,14 @@ def test_the_nan_hits_excuse_only_the_named_tables_and_plots_of_the_dirty_recipe
     lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
     text = "\n".join(line for line in lines if name in line)
     assert "T1 of ResFinder_with_metadata " in text and "table read by multi_resistance_by_country" in text and "place of plasmid_by_country" in text
+    for where, key, value in (("t1", "rows", 60), ("t1", "columns", []), ("reads", "rows", 30)):      # the excused table and plot, changed another way
+        broken = copy.deepcopy(found)
+        rec = broken["s0"]["sets"]["app/tests/equality/recipes"]["recipes"][name]
+        item = "ResFinder_with_metadata" if where == "t1" else "plasmid_by_country"
+        rec[where][item][key] = value
+        rec[where][item].pop(gate.WITHOUT_ADDED, None)
+        lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+        assert any(name in line and item in line for line in lines), (where, key)
     pictures = copy.deepcopy(old["from_s0b_pictures"])
     drawn = pictures["sets"]["app/tests/equality/recipes"]["recipes"][name]["pictures"]
     other = next(p for p in drawn if p != "plasmid_by_country")
