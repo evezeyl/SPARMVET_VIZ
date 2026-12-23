@@ -1157,6 +1157,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **416 (release tests) The password of the Windows test machine is in the repository:** Found by her (Eve, 2026-12-23). Her instruction: a new sandbox is made whose password is hidden and kept on her computer, and it is said that a fix for this was applied. Added by her: the commits say that the old test machine is gone; this kind of leak is to be prevented, even if the risk is low.
 
+**417 (HOME; follows 409) Numbers changed when the file is read:** Her answer (Eve, 2026-12-23): option a, a Decimal column must state the number of decimals in the recipe, and a value that does not fit is refused with its column and value.
+
 
 
 
