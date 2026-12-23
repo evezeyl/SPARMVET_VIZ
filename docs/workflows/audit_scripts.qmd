@@ -93,7 +93,7 @@ Files in `tests/`, `tmp/`, `tmpAI/`, and `__pycache__` are excluded.
 
 ```python
 # @deps
-# provides: action:cast, action:coalesce
+# provides: action:polars_cast, action:polars_coalesce
 # consumes: libs/transformer/src/transformer/actions/base.py
 # consumed_by: app/modules/orchestrator.py
 # @end_deps
