@@ -131,8 +131,10 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
     decisions = page.locator(".spv-tl-decision")
     count = decisions.count()
     assert count >= 3
-    decisions.first.locator("button:has-text('Undo')").click()
+    # an earlier decision: the line that says the later ones are being checked is on from the click itself, and off when the answer is there
+    assert decisions.first.locator("button:has-text('Undo')").evaluate("b => { b.click(); return document.documentElement.classList.contains('spv-tl-checking-on'); }")
     _wait(page)
+    expect(page.locator(".spv-tl-checking")).to_be_hidden()
     expect(page.locator(".spv-tl-decision")).to_have_count(count - 1)
     line = page.locator(".spv-tl-message")
     expect(line).to_contain_text(words.reopened(words.STEP_NAMES["items"]))

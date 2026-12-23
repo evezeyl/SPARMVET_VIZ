@@ -67,6 +67,17 @@ def _send_once(ns_id: str, payload: str) -> str:
     return "if (event.detail > 1) { return; } " + _send(ns_id, payload)
 
 
+# shows the line `.spv-tl-checking` from the click until the server is idle again (an Undo that checks the later decisions again can take seconds)
+_CHECKING = ("var h=document.documentElement;h.classList.add('spv-tl-checking-on');"
+             "window.jQuery(document).one('shiny:idle',function(){h.classList.remove('spv-tl-checking-on');});")
+
+
+def _undo_click(number: int, ns_id: str, later: bool) -> str:
+    """The handler of the Undo of a decision. `later`: there are decisions after it, which are checked again."""
+    once = _send_once(ns_id, str(number))
+    return once.replace(_send(ns_id, str(number)), _CHECKING + _send(ns_id, str(number))) if later else once
+
+
 def _rows(rows, columns) -> str:
     head = "".join(f"<th>{_e(c)}</th>" for c in columns)
     body = "".join("<tr>" + "".join(f"<td>{_e(v)}</td>" for v in r[:len(columns)]) + "</tr>" for r in rows[:LIST_SHOWN])
@@ -547,7 +558,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 state = words.STATE_FIXED if l.state == "accepted" else words.STATE_KEPT
                 head = f'<span class="spv-tl-lab">{_e(l.text)}: <b>{state}</b></span>'
             note = f'<div class="spv-tl-nodenote">{_e(l.note)}</div>' if l.note else ""
-            undo = (f'<button type="button" class="spv-tl-btn" onclick="{_e(_send(ns("undo_fix"), json.dumps(l.key)))}">{_e(words.UNDO)}</button>' if l.state != "pending" else "")
+            back = (_CHECKING if model.decisions() else "") + _send(ns("undo_fix"), json.dumps(l.key))
+            undo = f'<button type="button" class="spv-tl-btn" onclick="{_e(back)}">{_e(words.UNDO)}</button>' if l.state != "pending" else ''
             parts.append(ui.HTML(f'<div class="spv-tl-kind">{head} {undo}{note}<details class="spv-tl-details"><summary>The cells ({len(l.cells)})</summary>'
                                  f'{_rows(l.cells, ("File", "Line", "Column", "Before", "After"))}</details></div>'))
         if pending:
@@ -664,9 +676,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             return ui.div(ui.div(words.RIGHT_EMPTY, class_="spv-tl-note"), class_="spv-tl-rightcard")
         decisions = model.decisions()
         parts = [ui.div(words.decisions_so_far(model.counts().decisions), class_="spv-tl-nodenote")]
+        if decisions:
+            parts.append(ui.div(words.CHECKING_LATER, class_="spv-tl-checking", role="status"))
         for d in decisions:
             inner = [ui.div(ui.span(ui.HTML(_md(f"{d.ordinal}. {d.text}")), class_="spv-tl-note"),
-                            ui.tags.button(words.UNDO, type="button", class_="spv-tl-btn", onclick=_send_once(ns("undo"), str(d.number))), class_="spv-tl-decision")]
+                            ui.tags.button(words.UNDO, type="button", class_="spv-tl-btn", onclick=_undo_click(d.number, ns("undo"), d is not decisions[-1])), class_="spv-tl-decision")]
             if d.settled and (d.settled.gone or d.settled.new):
                 st = d.settled
                 items = "".join(f"<li>{_md(what)}: {_e(why)}</li>" for what, why in st.gone) + "".join(f"<li>New: {_md(n)}</li>" for n in st.new)

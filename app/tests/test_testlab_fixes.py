@@ -1056,6 +1056,28 @@ def test_a_press_and_an_undo_do_not_repeat_the_work_for_every_item_or_every_pair
         decided += 1
         assert checks <= 1, f"press {decided} checked the files {checks} times"
         assert matched <= 2 and members <= 2 * items, f"press {decided}: {matched} matchings, {members} items read for {items} items"
+    checks, matched, members = work(partial(m.undo, m.decisions()[-1].number))
+    decided -= 1
+    assert checks == 0, f"the Undo of the last decision checked the files {checks} times"
     checks, matched, members = work(partial(m.undo, m.decisions()[0].number))
     assert checks <= decided + 1, f"the Undo checked the files {checks} times"
     assert matched <= 2 * checks and members <= 2 * items * checks, f"the Undo: {matched} matchings, {members} items read"
+
+
+def test_an_undo_of_the_last_decision_gives_the_state_from_before_it(tmp_path):
+    m = _eve(tmp_path)
+
+    def state():
+        return [(i.id, i.category, i.payload) for i in m.run.open_items()], _cells(m)
+
+    _press_label(m, "Use SAMPLE_008 for all", "group_strong")
+    before = state()
+    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    m.undo(m.decisions()[-1].number)
+    assert state() == before
+
+
+def test_only_an_undo_with_later_decisions_says_that_it_checks_them():
+    from app.testlab import screen
+    assert "spv-tl-checking-on" in screen._undo_click(3, "tl-undo", True) and "tl-undo" in screen._undo_click(3, "tl-undo", True)
+    assert "spv-tl-checking-on" not in screen._undo_click(3, "tl-undo", False)

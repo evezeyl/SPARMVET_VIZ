@@ -43,6 +43,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # Bumped when a key function, a kind or the order of the kinds changes; written in every decision record beside unicodedata.unidata_version.
@@ -363,6 +364,7 @@ def cleaned(value: str) -> str:
     return _form_key(value)
 
 
+@lru_cache(maxsize=65536)                        # the same few thousand ids are written out again and again (the screen, the notes)
 def spelled(value: str) -> str:
     """The value with every invisible or unusual character written out: `S010<U+200B>`, `S1<NBSP>`, `A<U+030A>7`.
 

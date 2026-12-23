@@ -635,6 +635,7 @@ class Run:
         self._cache: Optional[tuple[int, _State]] = None
         self._befores: dict = {}                 # (the choices about characters, the endings taken out) -> `_Before`; shared with the forks
         self._seen: dict = {}                    # (the fixes, the decisions) -> what there was after them (`steps`); shared with the forks
+        self._previous: Optional[tuple] = None   # ((the fixes, the decisions), `_State`) before the last decision: an Undo of it goes back there without a new check
 
     # -- forks (the reuse plan works on a copy) --
     def _fork(self) -> "Run":
@@ -642,7 +643,7 @@ class Run:
         other.__dict__.update(self.__dict__)
         other._log = list(self._log)
         other._cache = self._cache
-        other._seen = {}                       # a fork numbers its own entries: what it sees is its own
+        other._seen, other._previous = {}, None    # a fork numbers its own entries: what it sees is its own
         return other
 
     def _before_decisions(self) -> _Before:
@@ -665,6 +666,10 @@ class Run:
             self._befores[key] = _Before.of(states)
         return self._befores[key]
 
+    def _state_key(self) -> tuple:
+        """What the state is made of: the choices about the characters and the decisions in force."""
+        return (tuple(sorted(self.kind_states().items())), tuple(e.number for e in self.active_decisions()))
+
     def _before_key(self, affix: Sequence[LogEntry]) -> tuple:
         return (tuple(sorted(self.kind_states().items())), tuple((e.item, e.scope, e.value) for e in affix))
 
@@ -672,7 +677,8 @@ class Run:
         """Keep what the state on the screen already says, just before a decision is added to it, so that neither `steps` nor the first press makes it a second time."""
         if not self._log:                     # the files with no entry at all: the state before any decision
             self._befores.setdefault(self._before_key(()), _Before.of([(st, True)]))
-        key = (self._before_key(())[0], tuple(e.number for e in self.active_decisions()))
+        key = self._state_key()
+        self._previous = (key, st)
         if key not in self._seen:
             self._seen[key] = Glance(st.findings.items, frozenset(i.id for i in st.findings.items if i.id not in st.decided))
 
@@ -1098,7 +1104,10 @@ class Run:
     def _state(self) -> _State:
         if self._cache is not None and self._cache[0] == len(self._log):
             return self._cache[1]
-        st = self._evaluate()
+        if self._previous is not None and self._previous[0] == self._state_key():
+            st = self._previous[1]
+        else:
+            st = self._evaluate()
         self._cache = (len(self._log), st)
         return st
 

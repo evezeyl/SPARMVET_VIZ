@@ -916,6 +916,7 @@ def banner_line(name: str, note: str) -> str:
 # After an Undo that opens a choice again (item 385 (3); PROVISIONAL)
 UNDO_HELP = "If you undo a decision and a choice is open again, a line at the top names the step and has a button to go there."
 REOPENED_BUTTON = "Go to that step"
+CHECKING_LATER = "Checking the later decisions..."          # PROVISIONAL words: shown while an Undo makes the later steps again
 
 
 def reopened(step_name: str) -> str:
