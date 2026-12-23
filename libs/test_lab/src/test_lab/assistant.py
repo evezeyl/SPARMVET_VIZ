@@ -473,7 +473,7 @@ def _tool_version() -> str:
 class Run:
     """One set check and what the user decided (see the module text). `clock` gives the time of a log entry (default: `utils.timestamps.now_iso`)."""
 
-    def __init__(self, sources: Sequence[Source], *, clock: Optional[Callable[[], str]] = None, what: str = "id"):
+    def __init__(self, sources: Sequence[Source], *, clock: Optional[Callable[[], str]] = None, what: str = "id", similar_cap: Optional[int] = None):
         sources = list(sources)
         if not sources:
             raise AssistantError("Add at least one file.")
@@ -483,6 +483,7 @@ class Run:
         self._sources = tuple(sorted(sources, key=lambda s: s.table.label))
         self._clock = clock or timestamps.now_iso
         self._what = what
+        self._similar_cap = similar_cap          # None: the library's own cap; a test gives a small one
         self._log: list[LogEntry] = []
         self._replaces: tuple[tuple[str, str], ...] = ()
         base = cleaning.findings([s.table for s in self._sources], similar=False, what=what)
@@ -877,7 +878,7 @@ class Run:
             else:
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
-        findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what)
+        findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap)
         decided: dict = {}
         sig_of = {it.id: _signature(it.payload) for it in findings.items}
         failed_numbers = {n for n, _ in failed}
@@ -967,6 +968,9 @@ class Run:
     def refusal(self) -> Optional[str]:
         """Why the copy cannot be written now (D-1179), in plain words; None when nothing is open (PROVISIONAL words, read in TL-W)."""
         st = self._state()
+        stop = self.similar_stop()
+        if stop is not None:
+            return "Not written: " + stop.skipped + " Add other files, or check the files."
         count = self.open_count()
         if count.total == 0:
             return None
@@ -979,6 +983,11 @@ class Run:
         if count.kinds_pending:
             parts.append(f"The fixes of the characters inside values are not accepted yet ({_n(count.kinds_pending, 'kind')}): accept them, or untick a kind to keep it as written.")
         return "Not written: " + " ".join(parts) + " Decide them, or save your choices so far."
+
+    def similar_stop(self) -> Optional[cleaning.Similar]:
+        """The stop of the similar-spellings check (item 339): not None when there were too many ids to compare. The check is never skipped: while this holds nothing can be written."""
+        similar = self._state().findings.similar
+        return similar if similar.skipped else None
 
     def write(self, out_dir) -> Written:
         """The ONE pass (design 5.5): the copies, `changes.tsv`, `id_changes.tsv`, `report.txt` and `decisions.yaml`, into `out_dir`, which must be new or empty.

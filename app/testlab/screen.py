@@ -548,9 +548,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         rev.get()
         if model.run is None:
             return ui.div()
+        stop = model.similar_stop()
+        if stop:      # the check of similar spellings could not be made: nothing is decided here and nothing is written (item 339)
+            return ui.div(ui.div(stop, class_="spv-tl-message spv-tl-bad", role="alert"))
         v = model.item_view()
-        note = model.similar_note()
-        similar = [ui.div(note, class_="spv-tl-message spv-tl-ask")] if note else []
+        similar = []
         if v is None:
             count = model.run.open_count()
             made = len(model.run.active_decisions())

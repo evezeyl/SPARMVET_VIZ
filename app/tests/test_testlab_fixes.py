@@ -11,6 +11,7 @@ Every file is invented in this test.
 # @end_deps
 """
 import pytest
+from test_lab.assistant import AssistantError
 
 from app.testlab import words
 from app.testlab.model import FileRefused, NeedsConfirm, PrepareModel, StaleItem
@@ -18,8 +19,8 @@ from app.testlab.model import FileRefused, NeedsConfirm, PrepareModel, StaleItem
 CLOCK = lambda: "2026-01-01T00:00:00"
 
 
-def _two(tmp_path, a: bytes, b: bytes) -> PrepareModel:
-    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+def _two(tmp_path, a: bytes, b: bytes, similar_cap=None) -> PrepareModel:
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK, similar_cap=similar_cap)
     m.add("a.tsv", a)
     m.add("b.tsv", b)
     for f in m.files:
@@ -127,32 +128,55 @@ def test_apply_to_every_item_asks_first_when_a_result_meets_the_id_of_another_sa
     assert len(m.decisions()) == 1 and "confirmed" in m.record_bytes().decode("utf-8")
 
 
-# ---------------------------------------------------------------------------------------------------- 2 similar spellings not looked for
-def _big(tmp_path) -> PrepareModel:
-    a = "id\tv\n" + "".join(f"A{n:05d}\t1\n" for n in range(1500)) + ""
-    b = "id\tw\n" + "".join(f"B{n:05d}\t1\n" for n in range(1500))
-    return _two(tmp_path, a.encode(), b.encode())
+# ---------------------------------------------------------------------------------------------------- 2 similar spellings: never skipped (item 339)
+def _big(tmp_path, cap=1000) -> PrepareModel:
+    """Two files whose ids have nothing in common: 40 + 40 ids, 80 candidates against 80 ids = 6,400 pairs; the cap is given small, so no huge file is made."""
+    a = "id\tv\n" + "".join(f"A{n:05d}\t1\n" for n in range(40))
+    b = "id\tw\n" + "".join(f"B{n:05d}\t1\n" for n in range(40))
+    return _two(tmp_path, a.encode(), b.encode(), similar_cap=cap)
 
 
-def test_when_similar_spellings_were_not_looked_for_the_screen_and_the_record_say_so(tmp_path):
+def test_above_the_cap_the_tool_stops_with_one_plain_message_and_nothing_can_be_written(tmp_path):
     m = _big(tmp_path)
-    note = m.similar_note()
-    assert note and "not looked for" in note
-    assert note in m.summary(), "never '0 items' alone"
-    assert note in m.write_plan()
-    assert m.item_view() is None
-    m.write()
-    record = m.record_bytes().decode("utf-8")
-    assert "not looked for" in record
-    import zipfile, io
-    with zipfile.ZipFile(io.BytesIO(m.zip_bytes())) as zf:
-        assert "not looked for" in zf.read("decisions.yaml").decode("utf-8")
-        assert "not looked for" in zf.read("report.txt").decode("utf-8")
-    assert m.refusal() is None, "it does not block Write (provisional)"
+    stop = m.similar_stop()
+    assert stop.startswith("Stopped:") and "a.tsv: 40 ids" in stop and "b.tsv: 40 ids" in stop and "1,000 pairs" in stop
+    assert "may not belong together" in stop and "use different ids" in stop and "Check the files" in stop
+    assert "you can still write" not in stop.lower() and "not looked for" not in stop
+    assert m.summary() == stop, "never '0 items' alone"
+    assert m.refusal() == stop
+    with pytest.raises(FileRefused):
+        m.write()
+    with pytest.raises(FileRefused):
+        m.accept_fixes([])
+    with pytest.raises(FileRefused):
+        m.press_bulk("capitals", "ids", True)
+    with pytest.raises(AssistantError):
+        m.run.write(tmp_path / "out")                    # the library refuses too: one rule, two doors
+
+
+def test_the_same_files_below_the_cap_are_checked_in_full_and_write_is_not_stopped(tmp_path):
+    m = _big(tmp_path, cap=1_000_000)
+    assert m.similar_stop() == ""
+    assert m.refusal() is None or "Stopped" not in m.refusal()
+    assert m.run.findings.similar.skipped is None
+
+
+def test_adding_other_files_lifts_the_stop(tmp_path):
+    m = _big(tmp_path)
+    assert m.similar_stop()
+    m.unlock()
+    m.remove("b.tsv")
+    m.add("c.tsv", ("id\tw\n" + "".join(f"A{n:05d}\t1\n" for n in range(40))).encode())
+    m.use_proposal("c.tsv")
+    m.read_files()
+    m.set_id("a.tsv", "id")
+    m.set_id("c.tsv", "id")
+    m.check()
+    assert m.similar_stop() == "", "files whose ids match are compared"
 
 
 def test_a_small_set_says_nothing_about_a_skipped_check(tmp_path):
-    assert _capitals(tmp_path).similar_note() == ""
+    assert _capitals(tmp_path).similar_stop() == ""
 
 
 # ---------------------------------------------------------------------------------------------------- 3 a typed value that is another sample

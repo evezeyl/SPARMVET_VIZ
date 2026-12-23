@@ -370,11 +370,12 @@ def test_a_pair_already_in_a_group_is_not_offered_twice_and_a_single_file_offers
     assert findings([meta(tmp_path, "S011", "S001")]).similar.pairs == ()
 
 
-def test_too_many_pairs_are_not_compared_and_the_findings_say_so(tmp_path, monkeypatch):
-    monkeypatch.setattr(cleaning, "SIMILAR_CAP", 3)
-    f = findings([meta(tmp_path, "S001", "S002", "S003"), data(tmp_path, "S011", "S012", "S013")])
+def test_too_many_pairs_are_not_compared_and_the_findings_carry_what_the_stop_says(tmp_path):
+    f = cleaning.findings([meta(tmp_path, "S001", "S002", "S003"), data(tmp_path, "S011", "S012", "S013")], similar_cap=3)
     assert f.similar.pairs == () and f.similar.compared == 0
     assert "not looked for" in f.similar.skipped and "similar spellings" in f.similar.skipped
+    assert f.similar.cap == 3 and f.similar.ids == 6 and f.similar.candidates == 6
+    assert dict(f.similar.unmatched) == {t: 3 for t, _ in f.similar.unmatched} and len(f.similar.unmatched) == 2
 
 
 def test_similar_spellings_can_be_left_out_and_come_in_a_fixed_order(tmp_path):

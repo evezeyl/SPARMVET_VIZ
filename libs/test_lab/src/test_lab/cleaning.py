@@ -342,10 +342,16 @@ class SimilarPair:
 
 @dataclass(frozen=True)
 class Similar:
-    """The similar spellings: `pairs`, how many pairs were looked at, and `skipped` (a plain sentence) when there were too many to compare: the comparison is then not made and the findings say so."""
+    """The similar spellings: `pairs`, how many pairs were looked at, and `skipped` (a plain sentence) when there were too many to compare. A check that is not made is never passed over
+    (item 339): the run then STOPS and nothing can be written. For that the stop carries what the screen says: `cap` (the pairs the check looks at), `unmatched` (for each table, how many of
+    its ids are missing from at least one other table), `ids` (how many different ids there are in all) and `candidates` (how many of them are missing from some table)."""
     pairs: tuple[SimilarPair, ...] = ()
     compared: int = 0
     skipped: Optional[str] = None
+    cap: int = 0
+    unmatched: tuple[tuple[str, int], ...] = ()
+    ids: int = 0
+    candidates: int = 0
 
 
 @dataclass(frozen=True)
@@ -631,14 +637,17 @@ def _single_items(scope: str, table: Optional[str], column: Optional[str], place
     return out
 
 
-def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set]) -> Similar:
+def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set], cap: Optional[int] = None) -> Similar:
     """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files. The rule is the one function
     `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id."""
     found_in = {v: frozenset(p[0] for p in places) for v, places in ids.items()}
-    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD, SIMILAR_CAP)
-    if result.skipped:
-        return Similar(skipped=result.skipped)
+    cap = SIMILAR_CAP if cap is None else cap
+    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD, cap)
     universe = frozenset(all_tables)
+    if result.skipped:
+        missing_somewhere = {v for v, t in found_in.items() if t != universe}
+        unmatched = tuple((label, sum(1 for v in missing_somewhere if label in found_in[v])) for label in sorted(universe))
+        return Similar(skipped=result.skipped, cap=cap, unmatched=unmatched, ids=len(found_in), candidates=len(missing_somewhere))
 
     def member(v):
         return SimilarMember(v, vv.spelled(v), tuple(sorted(found_in[v])), tuple(sorted(universe - found_in[v])), tuple(sorted(ids[v])))
@@ -646,13 +655,14 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
     return Similar(pairs, result.compared)
 
 
-def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id") -> Findings:
+def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None) -> Findings:
     """The findings of the set check over `tables` (design 5): the facts of each table, the kinds of 5.8 with counts, the groups of ids across all the files, the groups
     inside each column, the single values with a problem, the problems of whole columns, the repeats made by the trim or a fix, the similar spellings, the headers for
     the user to decide; and `items`, the things to decide in order. Pure: it reads the cells it is given and returns values.
 
     `ticked` are the keys of the fixes of 5.8 the id findings are made after (default: the default ticks of `Findings.inside_values`); `similar` False leaves the similar
-    spellings out; `what` is the word the weak kinds use ("Possibly the same id"). Raises CleaningInputError for tables that cannot be checked."""
+    spellings out; `what` is the word the weak kinds use ("Possibly the same id"); `similar_cap` is the number of candidate pairs the similar check looks at (default `SIMILAR_CAP`; a test
+    gives a small one, so that no huge file is made). Raises CleaningInputError for tables that cannot be checked."""
     tables = list(tables)
     idx = _check(tables)
     # the cells after the trim, one list for each column
@@ -807,7 +817,7 @@ def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None,
             repeats.append(Repeat(_hash("repeat", t.label, v), t.label, v, tuple(auto.lines[i] for i in rows), tuple(dict.fromkeys(raw_ids)), tuple(created),
                                   not differing, differing, True))
     # ---- similar spellings
-    sim = _similar(id_places, labels, group_of) if similar else Similar()
+    sim = _similar(id_places, labels, group_of, similar_cap) if similar else Similar()
     # ---- the information of each table
     table_findings = []
     for ti, t in enumerate(tables):

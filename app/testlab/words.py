@@ -5,7 +5,7 @@ approved text covers (a header item, a kind of item the table has no row for, th
 functions, no Shiny, so that a test reads the words without a browser.
 
 # @deps
-# provides: function:encoding_proposal, function:encoding_fails, function:latin1_warning, function:automatic_line, function:refusal, function:written, function:write_line, function:merge_problem, function:similar_not_looked, the sentences, labels and buttons of model.py and screen.py
+# provides: function:encoding_proposal, function:encoding_fails, function:latin1_warning, function:automatic_line, function:refusal, function:written, function:write_line, function:merge_problem, function:similar_stop, the sentences, labels and buttons of model.py and screen.py
 # consumes: standard library
 # consumed_by: app/testlab/model.py, app/testlab/screen.py, app/tests/test_testlab_words.py, app/tests/test_testlab_fixes.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 4.3), D-1289
@@ -607,12 +607,14 @@ def work_folder_refused(folder: str, why: str) -> str:
 
 
 # the three things the review asked for
-def similar_not_looked(sentence: str) -> str:
-    """The library's sentence that the similar spellings were not looked for, with what it means for the user (PROVISIONAL, a question for Eve: it does not block Write)."""
-    return f"{sentence} So 'no item to decide' does not mean that there are no similar spellings: check them yourself."
+def similar_stop(unmatched: Sequence[tuple], ids: int, candidates: int, cap: int) -> str:
+    """The one plain message when there are too many ids to compare their spellings (item 339; PROVISIONAL words): what is counted, the likely cause, what to do. The check is never skipped."""
+    per_file = "; ".join(f"{name}: {_n(count, 'id')}" for name, count in unmatched)
+    return (f"Stopped: the spellings of the ids cannot be compared. {candidates:,} of the {ids:,} different ids are missing from at least one file, which is more than the "
+            f"{cap:,} pairs this check looks at. Ids missing from at least one other file, per file: {per_file}. So many ids that do not match is not a matter of spelling: the files "
+            f"may not belong together, or they use different ids. Check the files. Nothing can be written until you add other files (use \"{CHANGE_FILES}\").")
 
 
-SIMILAR_RECORD_PREFIX = "Similar spellings: "
 
 
 def merge_problem(value: str, files: Sequence[str]) -> str:

@@ -145,14 +145,16 @@ def test_a_double_click_on_a_value_that_is_another_id_asks_and_does_not_decide(p
     expect(page.locator(".spv-tl-centre .spv-tl-choice").first).to_be_visible()
 
 
-def test_a_check_that_was_not_made_is_said_where_the_items_are_and_at_write(page: Page, tmp_path):
+def test_a_check_that_cannot_be_made_stops_the_tool_and_write_is_off(page: Page, tmp_path):
+    """Item 339: too many ids that do not match to compare their spellings. The tool says so, once, plainly, and nothing can be written."""
     a = "id\tv\n" + "".join(f"A{n:05d}\t1\n" for n in range(1500))
     b = "id\tw\n" + "".join(f"B{n:05d}\t1\n" for n in range(1500))
     _upload(page, tmp_path, {"a.tsv": a.encode(), "b.tsv": b.encode()})
     _to_items(page)
-    expect(page.locator(".spv-tl-centre")).to_contain_text("not looked for")
-    expect(page.locator("#tl-summary_line")).to_contain_text("not looked for")
+    expect(page.locator(".spv-tl-centre")).to_contain_text("Stopped: the spellings of the ids cannot be compared")
+    expect(page.locator(".spv-tl-centre")).to_contain_text("a.tsv: 1,500 ids")
+    expect(page.locator("#tl-summary_line")).to_contain_text("Stopped")
     page.click(".spv-tl-node:has-text('6 Write')")
     _wait(page)
-    expect(page.locator(".spv-tl-centre")).to_contain_text("not looked for")
-    expect(page.locator("button:has-text('Write the corrected copies')")).to_be_enabled()
+    expect(page.locator(".spv-tl-centre")).to_contain_text("Stopped")
+    expect(page.locator("button:has-text('Write the corrected copies')")).to_be_disabled()

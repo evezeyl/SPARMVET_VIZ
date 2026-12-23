@@ -235,13 +235,14 @@ class PrepareModel:
     """The state of one run of "Prepare and check files" (see the module text). `scratch_parent`: where the model makes its own folder (None: the system's temporary folder)."""
 
     def __init__(self, scratch_parent: Optional[Path] = None, *, scratch_prefix: Optional[str] = None, name_budget: Optional[int] = None,
-                 windows: Optional[bool] = None, clock: Optional[Callable[[], str]] = None):
+                 windows: Optional[bool] = None, clock: Optional[Callable[[], str]] = None, similar_cap: Optional[int] = None):
         self._scratch_parent = Path(scratch_parent) if scratch_parent is not None else None
         self._scratch_prefix = scratch_prefix
         self._scratch: Optional[Path] = None      # made at the first file (an unwritable folder must not stop the rest of the app at the start of a session)
         self._name_budget = name_budget
         self._windows = windows
         self._clock = clock
+        self._similar_cap = similar_cap          # None: the library's cap (`SIMILAR_CAP`); a test gives a small one
         self._files: dict[str, FileEntry] = {}
         self._run: Optional[Run] = None
         self._written: Optional[tuple[int, Written, bytes, str]] = None      # (log length when written, what, zip bytes, the words)
@@ -512,7 +513,7 @@ class PrepareModel:
                 table = Table(reading.automatic(t.read), id_column=id_column, is_metadata=(t.label == meta))
                 sources.append(Source(entry.path, table))
         try:
-            self._run = Run(sources, clock=self._clock, what=what)
+            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap)
             self._run.items                                  # the findings are made here, so that a refusal comes now
         except (CleaningInputError, AssistantError) as error:
             self._run = None
@@ -579,6 +580,7 @@ class PrepareModel:
 
     def accept_fixes(self, ticked: Sequence[str]) -> None:
         run = self._need_run()
+        self._not_stopped()
         try:
             run.accept_fixes(set(ticked))
         except AssistantError as error:
@@ -592,12 +594,18 @@ class PrepareModel:
             raise FileRefused(str(error)) from error
         return self._said_undone(entries[1:])
 
-    def similar_note(self) -> str:
-        """"" when the similar spellings were looked for; else the sentence that says they were not (too many ids to compare), so that "no item" is never read as "checked"."""
+    def similar_stop(self) -> str:
+        """"" when the similar spellings were looked for; else the one plain message that the tool has STOPPED (too many ids that do not match to compare). The check is never skipped:
+        while this is not empty nothing is decided and nothing is written; the user adds other files (item 339)."""
         if self._run is None:
             return ""
-        skipped = self._run.findings.similar.skipped
-        return words.similar_not_looked(skipped) if skipped else ""
+        stop = self._run.similar_stop()
+        return words.similar_stop(stop.unmatched, stop.ids, stop.candidates, stop.cap) if stop else ""
+
+    def _not_stopped(self) -> None:
+        why = self.similar_stop()
+        if why:
+            raise FileRefused(why)
 
     def counts(self) -> Counts:
         """The items still to decide and the decisions in force, counted once: the top line, the item card and the right panel read this and nothing else."""
@@ -610,9 +618,10 @@ class PrepareModel:
             return ""      # the explanation of what the tool does is at the top of the central panel (words.TOOL_*, item 333)
         run = self._run
         counts = self.counts()
-        text = words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions)
-        note = self.similar_note()
-        return f"{text} {note}" if note else text
+        stop = self.similar_stop()
+        if stop:
+            return stop
+        return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions)
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:
@@ -790,6 +799,7 @@ class PrepareModel:
         """Decide an item with one of its buttons (`ItemView.buttons`); returns a plain sentence of what was decided. A refusal of the library is raised as `FileRefused` with its words.
         An item that is not open (decided already, gone, renumbered: a second click) raises `StaleItem` and changes nothing."""
         run = self._need_run()
+        self._not_stopped()
         if item_id not in {i.id for i in run.open_items()}:
             self._drop_question()
             raise StaleItem(words.STALE)
@@ -906,6 +916,7 @@ class PrepareModel:
         """"Apply to every item of this kind": one decision that names the items. The library may refuse (two items share a value): its words are raised. When no item of the kind is open
         any more (a second click) it raises `StaleItem`. When it would make samples ONE it asks first, like `press`."""
         run = self._need_run()
+        self._not_stopped()
         groups = [i.payload for i in run.open_items() if isinstance(i.payload, GroupItem) and i.payload.group.kind == kind and i.payload.scope == scope]
         if not groups:
             self._drop_question()
@@ -989,6 +1000,9 @@ class PrepareModel:
     def refusal(self) -> Optional[str]:
         """Why the copies cannot be written now, in the approved words (text 15); None when they can."""
         run = self._need_run()
+        stop = self.similar_stop()
+        if stop:
+            return stop
         count = run.open_count()
         if count.total == 0:
             return None
@@ -996,33 +1010,27 @@ class PrepareModel:
 
     def write_plan(self) -> str:
         run = self._need_run()
-        note = self.similar_note()
-        tail = f" {note}" if note else ""
         if self.refusal():
-            return words.write_line(len(run.sources), None, None) + tail
+            return words.write_line(len(run.sources), None, None)
         plan = self.scratch / "plan"
         if plan.exists():
             shutil.rmtree(plan)
         try:
             counted = run.write(plan)          # a trial pass into the model's own folder, to give the true counts before the user writes
         except AssistantError:
-            return words.write_line(len(run.sources), None, None) + tail
+            return words.write_line(len(run.sources), None, None)
         finally:
             shutil.rmtree(plan, ignore_errors=True)
-        return words.write_line(len(run.sources), counted.changes, counted.id_changes) + tail
+        return words.write_line(len(run.sources), counted.changes, counted.id_changes)
 
     def _notes(self) -> tuple:
-        """What the screen knows and the library's record does not: a value that the user confirmed would join samples (only decisions still in force), and that the similar spellings were
-        not looked for. Written as comment lines at the end of `decisions.yaml` (a comment is not read back) and as lines of `report.txt`."""
+        """What the screen knows and the library's record does not: a value that the user confirmed would join samples (only decisions still in force), and what a decision settled. Written as comment lines at the end of `decisions.yaml` (a comment is not read back) and as lines of `report.txt`."""
         run = self._need_run()
         active = {e.number for e in run.active_decisions()}
         lines = [words.merge_confirmed(n, vv.spelled(v), f) for n, meets in sorted(self._merges.items()) if n in active for v, f in meets]
         for d in self.decisions():
             if d.settled and (d.settled.gone or d.settled.new):
                 lines.append(words.record_settled(d.number, d.text, [f"{what} ({why})" for what, why in d.settled.gone], list(d.settled.new)))
-        note = self.similar_note()
-        if note:
-            lines.append(words.SIMILAR_RECORD_PREFIX + note)
         return tuple(lines)
 
     def _annotated_record(self) -> str:
