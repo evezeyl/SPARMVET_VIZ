@@ -62,6 +62,16 @@ _CHECK = """async (args) => {
     if (ownStar !== 1) wrong.push([id, 'its star is not under it', ownStar]);
   }
   await send('lineage_shown', {place: null});
+  // a "*" reads as its own table's: it lies clearly nearer to its own dot than to the dot below in the same column
+  const centre = e => { const b = box(e); return [(b.left + b.right) / 2, (b.top + b.bottom) / 2]; };
+  for (const star of Array.from(root.querySelectorAll('.spv-lin-dotmark')).filter(e => e.style.display !== 'none' && e.textContent)) {
+    const own = root.querySelector(`.spv-lin-dot[data-id="${CSS.escape(star.dataset.for)}"]`);
+    const s = centre(star), o = centre(own);
+    for (const other of dots) {
+      const n = centre(other);
+      if (other !== own && Math.abs(n[0] - o[0]) < 1 && n[1] > o[1] && !(s[1] - o[1] < 0.75 * (n[1] - s[1]))) wrong.push([star.dataset.for, 'its star reads as the table below', other.dataset.id]);
+    }
+  }
   await send('lineage_marks', {});
   return wrong;
 }"""

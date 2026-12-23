@@ -604,7 +604,7 @@
           r.at = p;
           // HOME: the "*" is under its table too, and stays beside the word "shown" when both are there (D-1171); BLUEPRINT's "!" and "i" stay at the upper right
           if (single) { r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5); }
-          else { r.dotmark.setAttribute("x", p[0] + (shownNow() === n.id ? SHOWN_W / 2 + 5 : 0)); r.dotmark.setAttribute("y", p[1] + SHOWN_TOP + 10); r.dotmark.setAttribute("text-anchor", "middle"); }
+          else { r.dotmark.setAttribute("x", p[0] + (shownNow() === n.id ? SHOWN_W / 2 + 5 : 0)); r.dotmark.setAttribute("y", p[1] + (shownNow() === n.id ? SHOWN_TOP + 10 : 17)); r.dotmark.setAttribute("text-anchor", "middle"); }
           r.dotmark.textContent = marksNow()[n.id] ? markOf(n.id) : "";
           r.dotmark.setAttribute("class", "spv-lin-dotmark" + (single && markOf(n.id) === "i" ? " spv-lin-info" : ""));
           r.shownbg.setAttribute("x", p[0] - SHOWN_W / 2); r.shownbg.setAttribute("y", p[1] + SHOWN_TOP);
