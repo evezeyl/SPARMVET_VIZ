@@ -30,6 +30,15 @@ def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
 
 
+# Bootstrap ignores a click on Close while the popup fades in. The page marks each popup when it has finished opening; the mark stays, so a wait that starts late still sees it.
+_MARK_OPENED = "document.addEventListener('shown.bs.modal', e => e.target.setAttribute('data-test-opened', '1'), true);"
+
+
+def _close_popup(page: Page) -> None:
+    page.wait_for_selector(".modal[data-test-opened]", timeout=30000)
+    page.click(".modal-footer button")
+
+
 @pytest.fixture()
 def files(tmp_path):
     (tmp_path / "amr.tsv").write_text("sample\tgene\tidentity\n" + "".join(f"{i:03d}\tg{i % 3}\t{90 + i % 10}\n" for i in range(1, 26)), encoding="utf-8")
@@ -41,6 +50,7 @@ def files(tmp_path):
 def test_the_first_screen_has_no_join_a_popup_previews_the_data_and_the_recipe_is_made_with_the_tables_only(browser, screen_app, files):
     shutil.rmtree(FOLDER, ignore_errors=True)
     page = browser.new_page()
+    page.add_init_script(_MARK_OPENED)
     try:
         page.goto(screen_app.url)
         page.wait_for_selector("#bp-start_new")
@@ -66,12 +76,12 @@ def test_the_first_screen_has_no_join_a_popup_previews_the_data_and_the_recipe_i
         expect(modal.locator("tbody tr").first).to_contain_text("001")
         expect(modal.locator("thead")).to_contain_text("identity")
         expect(modal.locator("thead")).to_contain_text("Int64")
-        page.click(".modal-footer button")
+        _close_popup(page)
         expect(modal).to_have_count(0, timeout=10000)
         # a second click on another file opens that file's popup
         page.click("#bp-preview_lookup_tsv")
         expect(page.locator("#new_recipe_preview")).to_contain_text("All 3 rows", timeout=15000)
-        page.click(".modal-footer button")
+        _close_popup(page)
         expect(page.locator("#new_recipe_preview")).to_have_count(0, timeout=10000)
         # the choices, then the recipe with the tables only
         page.select_option("#bp-idcol_amr_tsv", "sample")
@@ -187,6 +197,7 @@ def test_the_preview_shows_text_for_the_column_chosen_as_the_id(browser, screen_
     page = browser.new_page()
     try:
         (files / "nums.tsv").write_text("sample\tn\n1\t5\n2\t6\n", encoding="utf-8")
+        page.add_init_script(_MARK_OPENED)
         _new_recipe(page, screen_app, "types")
         _give(page, files, "nums.tsv")
         head = page.locator("#new_recipe_preview thead th").first
@@ -195,7 +206,7 @@ def test_the_preview_shows_text_for_the_column_chosen_as_the_id(browser, screen_
             _wait(page)
             page.click("#bp-preview_nums_tsv")
             expect(head).to_contain_text(shown, timeout=15000)
-            page.click(".modal-footer button")
+            _close_popup(page)
             expect(page.locator("#new_recipe_preview")).to_have_count(0, timeout=10000)
     finally:
         page.close()

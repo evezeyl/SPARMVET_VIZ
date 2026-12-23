@@ -102,13 +102,13 @@ def test_the_node_menu_branches_from_the_end_of_a_tier_and_undo_takes_it_back(de
     page.fill("#bp-br_label", "From the map")
     page.click("#bp-branch_do")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("plot")
-    expect(page.locator(".spv-bp-tree")).to_contain_text("from_map")
+    expect(page.locator("#bp-message_text")).to_contain_text("plot", timeout=30000)
+    expect(page.locator(".spv-bp-tree")).to_contain_text("from_map", timeout=30000)
     page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='P:from_map']", state="attached", timeout=30000)
     page.click("#bp-undo")
-    _wait(page)
-    expect(page.locator(".spv-bp-tree")).not_to_contain_text("from_map")
-    assert page.locator(".spv-bp-map .spv-lin-dot[data-id='P:from_map']").count() == 0
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone", timeout=30000)
+    expect(page.locator(".spv-bp-tree")).not_to_contain_text("from_map", timeout=30000)
+    expect(page.locator(".spv-bp-map .spv-lin-dot[data-id='P:from_map']")).to_have_count(0, timeout=30000)
 
 
 def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(demo_page: Page):
@@ -141,9 +141,8 @@ def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_
     expect(page.locator("#bp-check_line")).to_contain_text("errors")
     expect(page.locator("#bp-text_edit")).to_have_value(changed, timeout=15000)
     page.click("#bp-undo")
-    _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("Undone")
-    expect(page.locator("#bp-text_edit")).to_have_value(original, timeout=15000)
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone", timeout=60000)      # the Apply before it and the Undo each take seconds on the demo recipe
+    expect(page.locator("#bp-text_edit")).to_have_value(original, timeout=30000)
 
 
 def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
@@ -181,7 +180,7 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     page.locator("#bp-text_edit").fill(re.sub(r"action: \S+", "action: polars_no_such_action", text, count=1))
     page.click("#bp-text_apply")
     _wait(page)
-    expect(page.locator("#bp-check_line")).to_contain_text("1 error")
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
     # The mark is the text element right after the dot of its place. The demo recipe also carries an advice, which the map marks with "i"
     # (information, D-1405) and never with "!": the error and the information are told apart.
     info = page.locator(".spv-bp-map .spv-lin-dotmark.spv-lin-info", has_text="i")
@@ -190,7 +189,7 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     expect(mark).to_have_text("!", timeout=15000)
     page.click("#bp-undo")
     _wait(page)
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
     expect(mark).not_to_have_text("!", timeout=15000)
     expect(info.first).to_be_attached()
 
@@ -218,6 +217,13 @@ def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_s
     expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table Summary")
 
 
+def _poll_alerts(page: Page) -> None:
+    """Draw the Alerts lines again and wait for THAT drawing: each drawing carries the number of the click that asked for it."""
+    asked = int(page.locator("#test_alerts").get_attribute("data-poll")) + 1
+    page.click("#poll_alerts")
+    expect(page.locator(f"#test_alerts[data-poll='{asked}']")).to_be_attached(timeout=60000)
+
+
 def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
     """D-1383, D-1394, D-1395: a new finding is one Alerts line; an unrelated change does not write it again; a fixed problem's line is removed; there is no Problems tab."""
     page = demo_page
@@ -230,21 +236,18 @@ def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
     expect(box).to_be_visible(timeout=15000)
     original = box.input_value()
     bad = re.sub(r"action: \S+", "action: polars_no_such_action", original, count=1)
-    page.click("#poll_alerts")
-    _wait(page)
+    _poll_alerts(page)
     before = page.locator(".test-alert").count()
     box.fill(bad)
     page.click("#bp-text_apply")
-    _wait(page)
-    page.click("#poll_alerts")
-    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
+    _poll_alerts(page)
     lines = page.locator(".test-alert")
     assert lines.count() > before, "the finding of the check is written"
     assert "BLUEPRINT, error:" in lines.last.inner_text() or "BLUEPRINT, warning:" in lines.last.inner_text()
     page.click("#bp-undo")                                                # the problem is fixed: its line is removed
-    _wait(page)
-    page.click("#poll_alerts")
-    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
+    _poll_alerts(page)
     assert page.locator(".test-alert").count() == before
 
 
@@ -258,9 +261,8 @@ def _make_a_problem(page: Page) -> str:
     expect(box).to_be_visible(timeout=15000)
     box.fill(re.sub(r"action: \S+", "action: polars_no_such_action", box.input_value(), count=1))
     page.click("#bp-text_apply")
-    _wait(page)
-    page.click("#poll_alerts")
-    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
+    _poll_alerts(page)
     return box.input_value()
 
 
