@@ -49,7 +49,10 @@ MERGED = {"more_exprs", "more_by", "more_columns"}
 OVERRIDE = {("polars_sort", "descending"): {"widget": "any", "label": "Descending: true or false for all columns, or a list with one value per column"},
             ("polars_sort", "nulls_last"): {"widget": "any", "label": "Nulls last: true or false for all columns, or a list with one value per column"},
             ("polars_str_split", "by"): {"widget": "string", "label": "Separator"},
-            ("polars_str_splitn", "by"): {"widget": "string", "label": "Separator"}}
+            ("polars_str_splitn", "by"): {"widget": "string", "label": "Separator"},
+            # numbers Polars defaults to None: without a widget here the form would write a typed 2 as the text "2"
+            **{key: {"widget": "number"} for key in (("polars_sample", "n"), ("polars_sample", "fraction"), ("polars_sample", "seed"), ("polars_fill_null", "limit"),
+                                                    ("polars_str_splitn", "n"), ("polars_list_slice", "offset"), ("polars_list_slice", "length"))}}
 
 # Parameters whose absence would hide a choice that changes the result: required although Polars defaults them (DEC34).
 REQUIRED = {

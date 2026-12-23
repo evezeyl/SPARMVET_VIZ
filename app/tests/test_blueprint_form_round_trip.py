@@ -295,3 +295,14 @@ def test_save_of_the_untouched_recipe_text_keeps_its_line_ends(tmp_path):
     assert isinstance(model.replace_file(main, shown + "# a note\n"), Done)
     assert path.read_bytes() == before + b"# a note\r\n"
     assert not isinstance(model.replace_file(main, shown), Shared)
+
+
+@pytest.mark.parametrize("action,param,typed,written", [
+    ("polars_sample", "n", "2", 2), ("polars_sample", "fraction", "0.5", 0.5), ("polars_sample", "seed", "1", 1), ("polars_fill_null", "limit", "2", 2),
+    ("polars_str_splitn", "n", "2", 2), ("polars_list_slice", "offset", "-2", -2), ("polars_list_slice", "length", "3", 3),
+])
+def test_a_number_typed_into_a_new_step_is_written_as_a_number(tmp_path, action, param, typed, written):
+    model = _open(tmp_path, write_source(tmp_path / "src", CLEAN))
+    sel = model.selection("tier:schema:T:tier1")
+    value = model.step_from_form(sel, action, None, {param: typed})[param]
+    assert value == written and type(value) is type(written)
