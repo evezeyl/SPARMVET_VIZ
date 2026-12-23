@@ -16,6 +16,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_half_writt
 # @end_deps
 """
 import asyncio
+import json
 
 from shiny import reactive
 
@@ -140,4 +141,22 @@ def test_a_card_restore_goes_on_at_once_when_the_gate_has_nothing_to_ask(tmp_pat
         live.input.set(f"session_restore_{SAFE(KEY_B)}", 0)
         await _aflush(6)
         assert len(gate.thens) == 1 and len(live.texts("Session restored")) == 1
+    asyncio.run(scenario())
+
+
+def test_a_card_restore_that_is_refused_asks_nothing_about_the_trial(tmp_path, monkeypatch):
+    """D-1706: "Leave them out" ends the trial, so a Restore that the checks refuse must not ask it."""
+    async def scenario():
+        gate = _StubGate(True)
+        live = Live(tmp_path, monkeypatch, restore_gate=gate)
+        await _aflush()
+        [save] = [p for p in live.manager.folder_of(KEY_A).rglob("*.json") if p.name.startswith(("audit_", "t3_"))]
+        content = json.loads(save.read_text(encoding="utf-8"))
+        content["audit_steps_sha256"] = "f" * 64
+        save.write_text(json.dumps(content), encoding="utf-8")
+        _restore_click(live, KEY_A)
+        live.input.set(f"session_restore_{SAFE(KEY_B)}", 0)
+        await _aflush(6)
+        assert len(live.texts("do not match their recorded checksum")) == 1, live.notes
+        assert gate.thens == [] and live.texts("Session restored") == []
     asyncio.run(scenario())

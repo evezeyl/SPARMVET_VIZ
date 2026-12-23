@@ -15,6 +15,7 @@ Mutation index (each made once, the named test failed):
 
   O8 the data files are not put back after the data check of a refused Restore     -> test_a_refused_restore_puts_the_views_own_data_files_back
 
+  O9 the gate is asked before the checks                                          -> test_a_restore_that_will_be_refused_does_not_ask_*
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_branch_order.py -q
 """
@@ -56,10 +57,10 @@ class RecordingView(TinyView):
         super().set_recipe_run(recipe_id, run)
 
 
-def _scene(tmp_path, monkeypatch, *, listed: bool, copy_gone: bool = False):
+def _scene(tmp_path, monkeypatch, *, listed: bool, copy_gone: bool = False, gate=None):
     """A session of the demo template with its copy and one save, restored from a view whose open recipe is `other_open`; the deployment lists the demo template or not."""
     view = RecordingView(data_files(tmp_path / "data"), tmp_path / "recipes")
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="other_open", extra={"orchestrator": view})
+    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="other_open", extra={"orchestrator": view, "restore_gate": gate})
     discovered = {"other_open": "x.yaml", **({DEMO: "y.yaml"} if listed else {})}
     updates = []
     monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(
@@ -140,6 +141,40 @@ def test_a_refused_restore_puts_the_views_own_data_files_back(tmp_path, monkeypa
     assert LATE_REFUSALS["steps_changed"][1] in text
     assert view.session_files(DEMO) == mine
     assert any("amr" in f and f["amr"].path == kept for f in view.used), "the reading did switch the view to the kept upload, so the line above can fail"
+
+
+class _Asking:
+    """A gate that asks: the Restore must wait for the answer."""
+
+    def __init__(self):
+        self.thens = []
+
+    def ask(self, then):
+        self.thens.append(then)
+        return True
+
+
+@pytest.mark.parametrize("how", sorted(LATE_REFUSALS))
+def test_a_restore_that_will_be_refused_does_not_ask_about_the_half_written_trial(tmp_path, monkeypatch, how):
+    """D-1706: the question "Leave them out?" ends the trial, so it comes only when every check of the Restore has passed. MUTATION O9: the gate is asked before the checks."""
+    gate = _Asking()
+    screen, view, _ = _scene(tmp_path, monkeypatch, listed=True, gate=gate)
+    LATE_REFUSALS[how][0](screen)
+    screen.run("_handle_session_actions")
+    assert LATE_REFUSALS[how][1] in screen.texts("error")[0]
+    assert gate.thens == []
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_the_question_comes_before_anything_of_the_view_is_switched(tmp_path, monkeypatch, listed):
+    gate = _Asking()
+    screen, view, updates = _scene(tmp_path, monkeypatch, listed=listed, gate=gate)
+    screen.run("_handle_session_actions")
+    assert len(gate.thens) == 1
+    assert updates == [] and view._recipe_runs == {} and view.copy_only == frozenset() and view.session_files(DEMO) == {}
+    with reactive.isolate():
+        gate.thens[0]()
+    assert len(updates) == 1 and view._recipe_runs[DEMO].session_id == KEY
 
 
 def test_another_listed_recipe_runs_on_its_own_copy_not_the_template(tmp_path, monkeypatch):

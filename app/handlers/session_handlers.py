@@ -119,7 +119,7 @@ def define_session_server(input, output, session, *,
         S5: the orchestrator of this view; a Restore makes it read the session's own data (its per-session mapping, the copies the app kept), and a deletion makes it
         forget the copies that were deleted. None: the data this view reads is never changed here (as before S5).
     restore_gate : RestoreGate | None
-        D-1706: asked before a Restore from the list or from a card; when a trial is written at some places and pending at others it shows the question "N places have no step. Leave them out?"
+        D-1706: asked at a Restore from the list or from a card, after its checks have passed and before anything is switched; when a trial is written at some places and pending at others it shows the question "N places have no step. Leave them out?"
         and the Restore waits for the answer (Keep going: nothing is restored). None: no question.
     data_refresh_trigger : reactive.Value[int] | None
         Raised when a Restore or a deletion changed which files this view reads, so that HOME looks at the data again.
@@ -585,17 +585,19 @@ def define_session_server(input, output, session, *,
     _list_handled = {"at": None}
 
     def _restore_asking(session_id: str, on_error) -> None:
-        """A Restore of the user's click (the list or a card): first the question of a half-written trial (D-1706), then `_restore_session`; `on_error(exc)` tells a failure. The Restore that
-        goes on by itself after a move to the session's own copy (`_continue_own_copy_restore`) is the same Restore and does not ask again."""
-        def go() -> None:
+        """A Restore of the user's click (the list or a card): `_restore_session`; `on_error(exc)` tells a failure. The question of a half-written trial (D-1706) comes after every check of the
+        Restore has passed and before anything is switched, because "Leave them out" ends the trial and a Restore that is refused must not have cost it. When she agrees the Restore runs
+        again, checks included, and does not ask; the Restore that goes on by itself after a move to the session's own copy (`_continue_own_copy_restore`) does not ask either."""
+        def go(asking: bool) -> None:
+            ask = None
+            if asking and restore_gate is not None:
+                ask = lambda: restore_gate.ask(lambda: go(False))      # noqa: E731
             with reactive.isolate():
                 try:
-                    _restore_session(session_id)
+                    _restore_session(session_id, ask)
                 except Exception as exc:      # noqa: BLE001 - told to the user by the caller's sentence
                     on_error(exc)
-        if restore_gate is not None and restore_gate.ask(go):
-            return
-        go()
+        go(True)
 
     @reactive.Effect
     @reactive.event(lambda: safe_input(input, "session_list_choice", None) if safe_input is not None else None, ignore_none=True)
@@ -1038,7 +1040,7 @@ def define_session_server(input, output, session, *,
 
     _pending_own_copy: reactive.Value = reactive.Value(None)      # (session id, recipe id) of a Restore waiting for the selector to reach the session's own copy (D-1252)
 
-    def _open_on_own_copy(ghost: dict, session_id: str, saved_id: str) -> None:
+    def _open_on_own_copy(ghost: dict, session_id: str, saved_id: str, ask=None) -> None:
         """The session's recipe is not the open one (D-1252, Eve 2026-12-21). The Restore runs the session on its own copy (the checks that decide whether it may run are the same ones, D-0960):
         a version or a copy that is refused refuses here and the view is not touched; otherwise, when the deployment has no template of that recipe, it is listed in this view as running only on
         the session's copy; the selector moves to it (a template that is listed stays a template: the view runs the session's copy of it), and the Restore goes on when the selector has
@@ -1068,6 +1070,10 @@ def define_session_server(input, output, session, *,
                 orchestrator.remove_copy_only(saved_id)
         if checked is None:
             return
+        if ask is not None and ask():      # D-1706: the checks passed; nothing is switched until she agrees
+            if added:
+                orchestrator.remove_copy_only(saved_id)
+            return
         run = checked[0]
         orchestrator.set_recipe_run(saved_id, run)
         _pending_own_copy.set((session_id, saved_id))
@@ -1086,8 +1092,8 @@ def define_session_server(input, output, session, *,
             _restore_session(pending[0])
 
     @_notify.as_one_result
-    def _restore_session(session_id: str) -> None:
-        """Run T1/T2 restore + open T3 ghost picker notification."""
+    def _restore_session(session_id: str, ask=None) -> None:
+        """Run T1/T2 restore + open T3 ghost picker notification. `ask()` (D-1706) is called once every check has passed; True: the Restore stops here, nothing switched."""
         if session_manager is None or home_state is None:
             return
 
@@ -1110,7 +1116,7 @@ def define_session_server(input, output, session, *,
             _notify("❌ " + f"Session {ghost.get('label') or session_id} does not say which recipe it belongs to, so it cannot be restored. Delete it and start a new session.", type="error", duration=12)
             return
         if orchestrator is not None and saved_id != _open_recipe_id():
-            _open_on_own_copy(ghost, session_id, saved_id)
+            _open_on_own_copy(ghost, session_id, saved_id, ask)
             return
 
         # The saves of the session, scanned before anything is compared: the newest save's own hashes are compared with the session's copy of its template (W2).
@@ -1136,6 +1142,8 @@ def define_session_server(input, output, session, *,
             run_before = None
         checked = _restore_checks(ghost, session_id, recipe_id, t3_ghosts, run_before)
         if checked is None:
+            return
+        if ask is not None and ask():      # D-1706: nothing of the view is switched yet
             return
         run, wanted, current_files = checked
 
