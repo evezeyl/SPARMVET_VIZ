@@ -97,6 +97,10 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 
 **[ADDED by an agent, not Eve's words]** The section "The Decisions block of a brief" is removed. A brief names the task, the files and the governing rule files; the agent reads `.claude/workflows/decision_compliance.md`, checks `.claude/knowledge/decision_ledger.md` for what is decided about its task and follows it. Where no decision exists and one is needed, that is an open point for Eve (`D-0165`). The reviewer checks the diff against the ledger. Old text: `.claude/outdated/.claude/workflows/agent_dispatch_howto_2026-11-29.md`.
 
+## 8b. The second-model check of the documents that decide (Eve, 2026-12-23, item 330; D-1572)
+
+Purpose: a document that replaces decisions or rules is what everybody works from afterwards, so a sentence in it that is wrong or that nobody decided becomes the rule without Eve seeing it. Which documents: the decision records and build rules (the ADR log, the rule files, the design pages and the ledger), not the user documentation. Rule: before Eve sees such a document, an agent on a different model than the writer checks every sentence against the code and the decision ledger, and adds a list of what it could not confirm. Eve gets the document together with that list.
+
 ## 8. New session or compact? (written 2026-11-25 for Eve; a rule of thumb from practice, not measured)
 
 In VS Code the model and effort of the session are the ones chosen in the drop-down. The `model` and `effort` in `.claude/agents/coordinator.md` apply only to `claude --agent coordinator` on the command line. Any model can coordinate: type `-coordinate` once at the start of a session (only a Fable session does it by itself). No worker is ever Fable.
