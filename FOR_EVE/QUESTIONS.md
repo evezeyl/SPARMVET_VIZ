@@ -1159,6 +1159,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **417 (HOME; follows 409) Numbers changed when the file is read:** Her answer (Eve, 2026-12-23): option a, a Decimal column must state the number of decimals in the recipe, and a value that does not fit is refused with its column and value.
 
+**418 (BLUEPRINT and recipes; follows 409) A date converted inside a formula or a type step:** Her answer (Eve, 2026-12-23): option a, the same rule everywhere, refused without a stated format.
+
 
 
 
