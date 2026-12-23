@@ -1075,6 +1075,10 @@ Questions 1 to 5 of the coordinator's page:
 
 **375 (K12; all modes) The size limit of a shown guide:** Her answer (Eve, 2026-12-23): option A, keep 200 kB, with a message when a guide is too long (the built message: "The guide <name> is longer than 200 kB, so it is not shown.").
 
+**376 (follows 375; all modes) The size limit of a guide can be set in the configuration:** Her answer (Eve, 2026-12-23): there should be a configuration option to raise or lower the limit, for flexibility with the use case. READING, flagged (mine): it is a setting of the deployment file (the key name is chosen by the builder, PROVISIONAL); without it the limit is 200 kB; a value that is not a positive number is refused at start in plain words; the message when a guide is too long names the limit in force.
+
+**377 (K12, first guide rule sentence) Keeping a recipe guide up to date:** Her answer (Eve, 2026-12-23): yes, add it. Words: "Why: people read the guide to understand the figures, so a guide that describes old steps misleads them. Rule: when you change what a step does, read the recipe's guide (<recipe id>_guide.md) and correct it. When info.version changes, change the version on the guide's first line. A reason the recipe does not give is written 'no justification given'. Example: you change a filter from identity above 90 to above 95, so the guide must say 95." It goes in rules_data_analysis_recipe_structure.md, with the pointer to the form of the guide (.claude/design/spaces/HOME.md section 3) and the sentence that the recipe never names the guide, as the builder proposed.
+
 
 
 
