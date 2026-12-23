@@ -4,6 +4,14 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-23] - a date is never guessed: `format` is required (item 409; branch `task/faults-reading`)
+
+- ⚠️ 🔑 **Every `Date`, `Datetime` and `Time` field states `format`** (new check FD07). A recipe without it, or with a format that can never give the date (a Time: hour and minute), is refused; the reader guesses nothing either. Before, `03/04/2024` was read as 3 April without a word. Older recipes, sessions and export bundles that declare a date type without a format are refused until the format is written.
+- A proposed date field (new recipe, "Propose the fields") carries `format: '%Y-%m-%d'`; dates that also fit year-day-month are proposed as `String`. BLUEPRINT's field table has a box for `format`.
+- The Gallery examples `point_simple` and `point_faceted` write `%Y-%m-%d` (pictures unchanged).
+
+---
+
 ## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517)
 
 - ⚠️ 🔑 **The recipe format changes; the format number stays 1 (D-1525).** A joined table writes `from: [A, B]` in place of `ingredients:` (the first is the base, D-1454); a plot writes `from:` in place of `target_dataset` (D-1425); `tier2:` and `tier3:` of a table hold NAMED places, each with an id, a `ui_label`, a `from:` and its steps (D-1452, D-1515, D-1470); a plot holds no `tier3` and no `steps` (D-1426). The old keys are refused with the new form (checks F02, F06; the `from:` rules are F01 to F12: `.claude/design/recipe_format_spec.md` section 11).

@@ -13,7 +13,9 @@ missing-value words; missing values do not vote. Then, in this order:
    and the reason says which value and why;
 2. `Int64` when every value is a whole number written the plain way (at most 15 digits, so it always fits);
 3. `Float64` when every value is a decimal number written the plain way (and is finite);
-4. `Boolean` when every value is `true` or `false`; `Date` when every value is `YYYY-MM-DD` and a real date;
+4. `Boolean` when every value is `true` or `false`; `Date`, with `format: '%Y-%m-%d'`, when every value is `YYYY-MM-DD` and a real date and at least one value
+   proves the order (item 409: a format is required, and nothing is picked silently). When every value could also be year-day-month (all the last parts are 12 or
+   less, and not every value has the same two numbers) the column is `String` and the reason says so;
 5. otherwise `String`; when the column holds plain numbers and something else ("NaN", "n/a"), the reason names the first such value. A column with no value at all is `String` (nothing to vote), and says so.
 No column is marked as an id by its name and no join key is assumed (D-1181): which column is the id is the recipe maker's choice. The type stays editable
 (`utils.recipe_edit.set_field_type`).
@@ -42,6 +44,7 @@ _LONG_DIGITS = r"^[+-]?[0-9]{16,}"      # the whole-number part: a long run afte
 _WHOLE = r"^-?(0|[1-9][0-9]*)$"
 _DECIMAL = r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$"
 _ISO_DATE = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+_ISO_FORMAT = "%Y-%m-%d"
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,7 @@ class TypeSuggestion:
     (PROVISIONAL words; empty when there is nothing to say)."""
     type: str
     reason: str = ""
+    format: str = ""        # how the text of a date is written; empty for every other type
 
 
 @dataclass(frozen=True)
@@ -63,10 +67,14 @@ class ColumnSuggestion:
     values: int
     missing: int
     all_different: bool
+    format: str = ""
 
     def field(self) -> Dict[str, Any]:
         """The input field this column gets: type, label, the exact file header."""
-        return {"type": self.type, "ui_label": self.header.replace("_", " ").title(), "original_name": self.header}
+        field = {"type": self.type, "ui_label": self.header.replace("_", " ").title(), "original_name": self.header}
+        if self.format:
+            field["format"] = self.format
+        return field
 
 
 def sanitize_name(name: str) -> str:
@@ -112,7 +120,11 @@ def suggest_type(values: pl.Series, null_values: Iterable[str] = (), strip: bool
     if vote.is_in(["true", "false"]).all():
         return TypeSuggestion("Boolean")
     if vote.str.contains(_ISO_DATE).all() and vote.str.to_date("%Y-%m-%d", strict=False).is_not_null().all():
-        return TypeSuggestion("Date")
+        month, day = vote.str.slice(5, 2), vote.str.slice(8, 2)
+        if (day.cast(pl.Int8) <= 12).all() and (month != day).any():
+            return TypeSuggestion("String", f"the dates fit both %Y-%m-%d and %Y-%d-%m (no value has a number above 12 to tell the month from the day, for example "
+                                            f"'{vote.filter(month != day)[0]}'): if the file is year-month-day, set the type Date and the format %Y-%m-%d")
+        return TypeSuggestion("Date", format=_ISO_FORMAT)
     plain = vote.str.contains(_DECIMAL)
     if plain.any() and not plain.all():
         # numbers and something else: the column is text, and the screen says which value stopped it (a word such as NaN or n/a is the usual one)
@@ -135,7 +147,7 @@ def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip:
         column = df[header]
         picked = suggest_type(column, words, strip)
         voting = _voting(column, words, strip)
-        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), column.len() - voting.len(), column.n_unique() == df.height))
+        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), column.len() - voting.len(), column.n_unique() == df.height, picked.format))
     return out
 
 

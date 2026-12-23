@@ -52,7 +52,7 @@ def test_a_boolean_field_is_boolean_even_when_every_cell_is_empty(tmp_path):
 
 def test_a_datetime_and_a_time_field_are_read_as_such(tmp_path):
     df = ingest(tmp_path, "id\tat\tt\ns1\t2022-03-01 10:00:00\t10:00:00\n",
-                {"id": {"type": "String"}, "at": {"type": "Datetime"}, "t": {"type": "Time"}}, **EXPLICIT)
+                {"id": {"type": "String"}, "at": {"type": "Datetime", "format": "%Y-%m-%d %H:%M:%S"}, "t": {"type": "Time", "format": "%H:%M:%S"}}, **EXPLICIT)
     assert df["at"].dtype.base_type() == pl.Datetime and df["at"][0] == datetime.datetime(2022, 3, 1, 10, 0)
     assert df["t"].dtype == pl.Time and df["t"][0] == datetime.time(10, 0)
 
@@ -200,7 +200,7 @@ def test_columns_with_a_different_number_of_bad_values_are_all_reported(tmp_path
     """Found by the Data Import panel test: one column with two bad values, one with none, one with one."""
     with pytest.raises(IngestionError) as info:
         ingest(tmp_path, "id\ta\tb\tc\ns1\tx\t1\t2022-01-01\ns2\ty\t2\tnot a date\ns3\t3\t4\t2022-01-03\n",
-               {"id": {"type": "String"}, "a": {"type": "Int64"}, "b": {"type": "Int64"}, "c": {"type": "Date"}}, **EXPLICIT)
+               {"id": {"type": "String"}, "a": {"type": "Int64"}, "b": {"type": "Int64"}, "c": {"type": "Date", "format": "%Y-%m-%d"}}, **EXPLICIT)
     message = str(info.value)
     assert "The column 'a' is declared as Int64. The data holds the values 'x', 'y'" in message
     assert "The column 'c' is declared as Date. The data holds the value 'not a date'" in message and "column 'b'" not in message
@@ -242,17 +242,18 @@ def test_several_values_outside_an_enum_say_which_are_not_in_the_list(tmp_path):
 
 @pytest.mark.parametrize("type_name, good, bad, must_say, must_not_say", [
     ("Float64", "1.5", "abc", "(String if it is text)", "Float64 for decimals"),
-    ("Int64", "1", "abc", "Float64 for decimals", "Suggestion: write `format`"),
-    ("Date", "2022-01-01", "not a date", "Suggestion: write `format` for 'v'", "Float64"),
+    ("Int64", "1", "abc", "Float64 for decimals", "Suggestion: check that `format`"),
+    ("Date", "2022-01-01", "not a date", "Suggestion: check that `format` of 'v'", "Float64"),
     ("Boolean", "true", "maybe", "reads the words true and false", "Float64"),
     ("Decimal", "1.50", "abc", "(String if it is text)", "Float64 for decimals"),
-    ("Int32", "1", "abc", "Float64 for decimals", "Suggestion: write `format`"),
-    ("UInt16", "1", "abc", "Float64 for decimals", "Suggestion: write `format`"),
-    ("Datetime", "2022-01-01 10:00:00", "abc", "Suggestion: write `format` for 'v'", "Float64"),
-    ("Time", "10:30:00", "abc", "Suggestion: write `format` for 'v'", "Float64"),
+    ("Int32", "1", "abc", "Float64 for decimals", "Suggestion: check that `format`"),
+    ("UInt16", "1", "abc", "Float64 for decimals", "Suggestion: check that `format`"),
+    ("Datetime", "2022-01-01 10:00:00", "abc", "Suggestion: check that `format` of 'v'", "Float64"),
+    ("Time", "10:30:00", "abc", "Suggestion: check that `format` of 'v'", "Float64"),
 ])
 def test_the_tip_for_a_value_that_does_not_fit_fits_the_type(tmp_path, type_name, good, bad, must_say, must_not_say):
-    field = {"type": type_name, **({"precision": 6, "scale": 2} if type_name == "Decimal" else {})}
+    forms = {"Date": "%Y-%m-%d", "Datetime": "%Y-%m-%d %H:%M:%S", "Time": "%H:%M:%S"}
+    field = {"type": type_name, **({"precision": 6, "scale": 2} if type_name == "Decimal" else {}), **({"format": forms[type_name]} if type_name in forms else {})}
     with pytest.raises(IngestionError) as info:
         ingest(tmp_path, f"id\tv\ns1\t{good}\ns2\t{bad}\n", {"id": {"type": "String"}, "v": field}, **EXPLICIT)
     tip = info.value.tip

@@ -16,7 +16,7 @@ from typing import Any, Dict, List
 import polars as pl
 
 from utils.errors import IngestionError
-from utils.polars_types import dtype_with_parameters, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, dtype_with_parameters, format_problem, text_dtype_names
 from utils.recipe_check import spec as recipe_spec
 
 # @deps
@@ -57,6 +57,12 @@ def field_dtype(dataset_name: str, slug: str, field: Dict[str, Any]):
         hint = " " + " ".join(advice) if advice else f" Write {replacement}." if replacement else ""
         raise _fail(f"Data schema '{dataset_name}', field '{slug}': '{name}' is not a Polars dtype that a text file can hold.{hint}",
                     f"Allowed: {', '.join(text_dtype_names())}.")
+    if name in FORMAT_EXAMPLES:
+        problem = format_problem(name, field.get("format"))
+        if problem is not None:
+            first, second = FORMAT_EXAMPLES[name]
+            raise _fail(f"Data schema '{dataset_name}', field '{slug}': the type is {name} and {problem}. The app does not guess how it is written.",
+                        f"Write format for '{slug}', as the data is written: for example format: '{first}' or format: '{second}'.")
     try:
         return name, dtype_with_parameters(name, field)
     except KeyError as exc:
@@ -72,12 +78,12 @@ def _parse(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
     if name == "Boolean":
         return text.str.to_lowercase().replace_strict({"true": True, "false": False}, default=None, return_dtype=pl.Boolean)
     if name == "Date":
-        return text.str.to_date(format=field.get("format"), strict=False)
+        return text.str.to_date(format=field["format"], strict=False)
     if name == "Datetime":
-        return text.str.to_datetime(format=field.get("format"), time_unit=field.get("time_unit", "us"),
+        return text.str.to_datetime(format=field["format"], time_unit=field.get("time_unit", "us"),
                                     time_zone=field.get("time_zone"), strict=False)
     if name == "Time":
-        return text.str.to_time(format=field.get("format"), strict=False)
+        return text.str.to_time(format=field["format"], strict=False)
     return text.cast(dtype, strict=False)
 
 
@@ -94,7 +100,7 @@ def _type_hint(slug: str, type_name: str) -> str:
     if type_name.startswith(("Int", "UInt")):
         return f"{base} (Float64 for decimals, String if it is text). "
     if type_name in ("Date", "Datetime", "Time"):
-        return f"{base} (String if it is text). Suggestion: write `format` for '{slug}' if the dates are written in a form other than year-month-day, for example %d/%m/%Y. "
+        return f"{base} (String if it is text). Suggestion: check that `format` of '{slug}' says how the data is written (for example %Y-%m-%d or %d/%m/%Y). "
     if type_name == "Boolean":
         return f"{base} (String if it is text). Suggestion: a Boolean reads the words true and false (upper or lower case); change the data. "
     return f"{base}. "

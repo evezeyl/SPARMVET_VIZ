@@ -467,7 +467,7 @@ The three sections share one id space; a repeated id is refused: S02 for two sch
 | `type` | R | a Polars dtype name that a text file can hold (below) |
 | `categories` | o | the levels of an `Enum`, in order (required for `Enum`; it also fixes the axis order of a plot, the legend and the order of the segments of a stack. An order with a meaning is set here, on the column (D-1329): a `scale_*_discrete` `limits` changes legend and colours but does not reorder a stack. Missing values of such a column come last, D-1326) |
 | `precision`, `scale` | o | for `Decimal` |
-| `format` | o | the parse format for `Date`, `Datetime`, `Time` |
+| `format` | R for `Date`, `Datetime`, `Time` | how the text is written in the file, for example `%Y-%m-%d` or `%d/%m/%Y` (item 409, Eve 2026-12-23; FD07). Nothing is guessed: the reader refuses a date column without it. A format that can never give the year, month and day (a Time: the hour and minute) is refused. `%y` (two digits, read as 1970 to 2069) is allowed when written. |
 | `time_unit`, `time_zone` | o | for `Datetime` |
 | `original_name` | o | the column name in the file when it differs (exact match); shown in Blueprint |
 | `ui_label` | o | the name of the column shown to the user (default: the slug); was `label` (D-0468) |
@@ -815,6 +815,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | FD04 | E | `source_name` | `original_name` |
 | FD05 | E | `is_entity_id` not true/false; `categories` missing for `Enum` or not a list of text; `precision`, `scale`, `format`, `time_unit`, `time_zone` on a type that does not use them | |
 | FD06 | E | a field entry is a bare string | `{type: String}` |
+| FD07 | E | a `Date`, `Datetime` or `Time` field without `format`, or with one that is not a text, is empty, or can never give the date (a Time: the hour and minute); item 409 (words PROVISIONAL) | names the table and column and gives two examples, for a Date `%Y-%m-%d` and `%d/%m/%Y` |
 | ST01 | E | step without `action` (shorthand), or not a mapping | |
 | ST02 | E | unknown action; an old action name | did-you-mean; the new name from the old-name table |
 | ST03 | E | parameter not in the action's schema (`id` and `comment` are allowed everywhere) | did-you-mean; `column`, `source`, `target_column`, `source_column` -> `columns` where that is the name |
