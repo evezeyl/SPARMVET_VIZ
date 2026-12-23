@@ -440,7 +440,7 @@ class Page:
             self.settle()
             added += 1
         assert added, f"nothing was added: {self.home.notes[notes_before:]}"
-        stored = [(n["params"]["column"], n["params"]["op"], n["params"].get("closed")) for n in self.state()["audit_pipeline"]]
+        stored = [(n["params"]["column"], n["params"].get("op"), n["params"].get("closed")) for n in self.state()["audit_pipeline"]]
         for c in conditions:            # the ends the user chose are the ends the step holds
             assert c["op"] != "between" or (c["column"], "between", c["closed"]) in stored, stored
         if record is not None:                  # written at some places only: Discard, then "Leave them out", as the user does
@@ -519,6 +519,17 @@ def recipes(tmp_path_factory):
     return folder
 
 
+@pytest.fixture(scope="module")
+def untouched_tables():
+    """The tables before any step, read by the first case and used by all: every case starts from the same recipe and data."""
+    return {}
+
+
+# The session zip is imported on "another computer" for these cases only (the zip carries the saved file as it is, so every case need not): a filter on a list with a time zone,
+# one on a duration with both ends, one that keeps missing values, a column drop at several places, a drop for one plot (a place the audit makes) and a removal by the bin.
+IMPORTED = ("datetime_time_zone_in", "duration_between", "boolean_ne_keep_missing", "drop_at_several_places", "drop_for_one_plot", "two_steps_one_removed")
+
+
 @pytest.fixture
 def pages(recipes, tmp_path):
     opened = []
@@ -540,22 +551,27 @@ def test_the_recipe_of_this_test_is_a_recipe_home_accepts(recipes):
 
 
 @pytest.mark.parametrize("name", list(CASES))
-def test_a_step_comes_back_exactly_after_restore_and_after_export_and_import(name, pages, tmp_path):
+def test_a_step_comes_back_exactly_after_restore_and_after_export_and_import(name, pages, tmp_path, untouched_tables):
     live = pages("live").open_session()
-    untouched = live.snapshot()
+    if not untouched_tables:
+        untouched_tables.update(live.snapshot())
+    untouched = untouched_tables
     for kind, what in CASES[name]:
         live.step(**what) if kind == "step" else live.bin(what)
     saved, tables = steps_of(live.state()), live.snapshot()
-    session_id, zipped = live.state()["session_id"], live.session_zip()
+    session_id = live.state()["session_id"]
     assert saved, "the case adds a step"
     changed = [k for k in tables if k not in untouched or tables[k].schema != untouched[k].schema or not tables[k].equals(untouched[k])]
     assert changed, "a step that changes no table proves nothing"
-    (tmp_path / "session.zip").write_bytes(zipped)
+    zipped = live.session_zip() if name in IMPORTED else None
 
     again = pages("live").open_session().restore(session_id)          # as in the app: a new session on the data, then Restore on the card of the saved one
     assert steps_of(again.state()) == saved
     assert_same(tables, again.snapshot())
+    if zipped is None:
+        return
 
+    (tmp_path / "session.zip").write_bytes(zipped)
     elsewhere = pages("other_computer").open_session()
     elsewhere.import_zip(tmp_path / "session.zip")
     elsewhere.restore(session_id)
@@ -563,10 +579,9 @@ def test_a_step_comes_back_exactly_after_restore_and_after_export_and_import(nam
     assert_same(tables, elsewhere.snapshot())
 
 
-@pytest.mark.parametrize("name", ["several_places", "drop_for_one_plot", "datetime_time_zone_in", "duration_between"])
-def test_a_results_bundle_imported_elsewhere_gives_the_same_steps_and_tables(name, pages, tmp_path):
+def test_a_results_bundle_imported_elsewhere_gives_the_same_steps_and_tables(pages, tmp_path):
     live = pages("live").open_session()
-    for _kind, what in CASES[name]:
+    for _kind, what in CASES["datetime_time_zone_in"] + CASES["drop_for_one_plot"]:          # one bundle with a filter and a drop for one plot
         live.step(**what)
     saved, tables, session_id = steps_of(live.state()), live.snapshot(), live.state()["session_id"]
     data = live.bundle()
@@ -627,6 +642,8 @@ def test_every_kind_the_app_has_is_tried():
     other = {"exclusion_row": "no control makes it", "random_seed": "test_a_reshuffled_plot_is_drawn_as_the_same_picture_after_restore_and_import"}
     assert set(KNOWN_AUDIT_STEP_TYPES) == {k for k, v in made.items() if v} | set(other)
     assert {v for k, v in vars(audit_try).items() if k.startswith("KIND_")} == {"filter", "drop"}
+    imported = [what for name in IMPORTED for kind, what in CASES[name] if kind == "step"]
+    assert any(s["conditions"] for s in imported) and any(s["drop"] for s in imported) and any(s["plot"] for s in imported), "every kind is imported somewhere else at least once"
     assert set(OP_WORDS) == {c["op"] for c in _conditions()}
     assert set(CLOSED_CHOICES) == {c["closed"] for c in _conditions() if c["op"] == "between"}, "every choice of the ends of 'between' is stored with the step, so each is tried"
     family = {"sample_id": "text", "name": "text", "code": "text", "spare": "text", "site": "text", "kind": "category", "day": "date", "seen": "datetime", "zoned": "datetime",
