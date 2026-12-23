@@ -257,7 +257,10 @@ def build_export_provenance(
         if versions[_key] == _app_versions.UNKNOWN:
             _missing(_label, "it could not be read")
     release_version = _app_versions.release_field("release")      # a release build has no git: it says what it is in VERSION.txt
-    if release_version == _app_versions.UNKNOWN:
+    if release_version == _app_versions.UNKNOWN and _app_versions.is_release():      # never the git of a repository around a release
+        release_version = NOT_RECORDED
+        _missing("the release version", "VERSION.txt does not say it")
+    elif release_version == _app_versions.UNKNOWN:
         release_version = NOT_RECORDED
         try:
             release_version = _sp.check_output(

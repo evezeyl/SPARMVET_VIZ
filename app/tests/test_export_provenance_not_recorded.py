@@ -165,3 +165,22 @@ def test_a_release_built_without_git_says_the_commit_was_not_recorded(release_fo
     (release_folder / "VERSION.txt").write_text("release: app-0.1.0-linux\ngit_commit: nogit\n", encoding="utf-8")
     assert app_versions.release_field("git_commit") == app_versions.UNKNOWN
     assert "the git commit of the app" in _details(_prov())
+
+
+def test_a_release_without_git_unzipped_inside_another_repository_never_takes_its_commit(tmp_path, monkeypatch):
+    """A release folder holds VERSION.txt; the repository around it is not the app's. Its commit and release name must not be recorded."""
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "outer"]):
+        subprocess.run(git + args, cwd=tmp_path, check=True)
+    root = tmp_path / "app-release"
+    root.mkdir()
+    (root / "VERSION.txt").write_text("git_commit: nogit\n", encoding="utf-8")
+    monkeypatch.setattr(app_versions, "_ROOT", root)
+    monkeypatch.chdir(root)
+    app_versions.git_commit.cache_clear()
+    try:
+        prov = _prov()
+    finally:
+        app_versions.git_commit.cache_clear()
+    assert prov["git_commit"] == app_versions.UNKNOWN and prov["release_version"] == NOT_RECORDED
+    assert {"the git commit of the app", "the release version"} <= set(_details(prov))

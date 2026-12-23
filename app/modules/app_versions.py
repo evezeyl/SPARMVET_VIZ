@@ -1,5 +1,5 @@
 # @deps
-# provides: function:release_field, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# provides: function:is_release, release_field, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
 # consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess)
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/session_import.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
@@ -49,6 +49,11 @@ def _package_version(package: str) -> str:
         return UNKNOWN
 
 
+def is_release() -> bool:
+    """True when `VERSION.txt` is at the root of the app: this is a release, not a checkout, and any git repository around it is not the app's."""
+    return (_ROOT / RELEASE_FILE).exists()
+
+
 def release_field(key: str) -> str:
     """One value of `VERSION.txt` at the root of the app, which the release build writes (`assets/scripts/build_portable_release.py`); `unknown` when the file or the value is not there
     (a checkout has no such file) or says `nogit` (a release built without git)."""
@@ -64,11 +69,10 @@ def release_field(key: str) -> str:
 
 @lru_cache(maxsize=1)
 def git_commit() -> str:
-    """The short commit of the code that runs: `VERSION.txt` of a release, else the checkout's git; `unknown` when neither can be read. Read once per process: the running code does not change
-    under it. A release file wins, so that a release unzipped inside another repository never reports that repository's commit."""
-    built = release_field("git_commit")
-    if built != UNKNOWN:
-        return built
+    """The short commit of the code that runs: `VERSION.txt` of a release, else the checkout's git; `unknown` when it cannot be read. Read once per process: the running code does not change
+    under it. In a release git is never asked, so that a release unzipped inside another repository never reports that repository's commit."""
+    if is_release():
+        return release_field("git_commit")
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
         return out or UNKNOWN
