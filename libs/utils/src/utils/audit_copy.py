@@ -530,5 +530,6 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
     for place, kind in _unread_audit_steps(audit_recipe):
         errors.append(f"An audit step is written at {place}, where no list of steps is read ({kind}): nothing would run it.")
     errors.extend(_made_place_errors(audit_recipe, original_recipe))
-    errors.extend(_differences(_normal(original_recipe), restored(audit_recipe, original_recipe), ""))
+    # both sides without audit steps: an original that holds some is refused above, and its audit steps must not be said to be removed original steps
+    errors.extend(_differences(_normal(recipe_tiers.without_audit_steps(original_recipe)), restored(audit_recipe, original_recipe), ""))
     return errors
