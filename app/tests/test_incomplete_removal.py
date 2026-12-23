@@ -17,6 +17,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_incomplete_removal
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 import polars as pl
 import pytest
@@ -26,12 +27,17 @@ from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.audit_places import effective_place
 from app.modules.incomplete_removal import (
-    LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, RIGHT_SENTENCE, FigureRows, NotChecked,
+    HOW_SENTENCE, LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, RIGHT_SENTENCE, FigureRows, NotChecked,
     check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of)
 from app.tests.test_audit_view import RECIPE_ID, World
 
 IDS = ["S1", "S2", "S3"]
 END = "No checked figure holds rows this step removes"
+
+
+def _full(note):
+    """Everything "All places" says."""
+    return " ".join(head + " " + " ".join(items) for head, items in note.listed)
 
 
 def _schema(columns, keys=("sample_id",)):
@@ -114,14 +120,18 @@ def test_the_figures_that_still_hold_the_rows_are_named_and_the_earliest_places(
     (got,) = Sim().check([_step()])
     assert _held(got) == {"Ps": (1, 1, 0), "Pe": (1, 1, 0)} and got.clean == 1 and not got.not_checked
     assert got.places == ("T1:S", "T1:E") and got.no_place == ()
-    text = " ".join(_note([got]).sentences)
-    assert "Ps (1 row of 1 sample)" in text and RIGHT_SENTENCE in text and "as early as possible: T1:S; T1:E." in text and END not in text
+    note = _note([got])
+    assert note.sentences == (f"2 figures still hold rows removed here.\n{RIGHT_SENTENCE} To remove them there too, do it as early as possible:\nT1:S\nT1:E",)
+    full = dict(note.listed)
+    assert full["Condition"] == (got.words,) and full["Figures that still hold rows"] == ("Ps (1 row of 1 sample)", "Pe (1 row of 1 sample)")
+    assert full["Where to remove them"] == ("T1:S", "T1:E") and full["How"] == (HOW_SENTENCE,) and full["What this note does not check"] == (LIMIT_SENTENCE,)
+    assert got.words not in note.sentences[0] and LIMIT_SENTENCE not in note.sentences[0] and "Ps" not in note.sentences[0]
 
 
 def test_the_end_line_appears_when_every_figure_is_clean_and_the_note_does_not_disappear():
     note = _note(Sim().check([_step(), _step(node_id="b", place="T1:S"), _step(node_id="c", place="T1:E")]))
-    assert note and len(note.sentences) == 1 and note.sentences[0].startswith(f"{END} (sample_id")
-    assert note.caveat == (LIMIT_SENTENCE,)
+    assert note.sentences == (f"{END}.",)
+    assert dict(note.listed)["What this note does not check"] == (LIMIT_SENTENCE,)
 
 
 def test_following_the_advice_one_place_at_a_time_holds_exactly_what_the_tables_hold():
@@ -149,10 +159,10 @@ def test_rows_with_no_value_are_counted_apart_and_said():
     s = pl.DataFrame({"sample_id": IDS, "val": [None, "a", "zz"]})
     (got,) = Sim(_recipe({"Ps": "S"}), s=s).check([_step(column="val", value=("zz",), na="remove")])
     assert _held(got) == {"Ps": (2, 2, 1)}
-    assert "2 rows of 2 samples, 1 with no value in val" in _note([got]).sentences[0]
+    assert "2 rows of 2 samples, 1 with no value in val" in _full(_note([got]))
     only = pl.DataFrame({"sample_id": IDS, "val": [None, "a", "a"]})
     (got,) = Sim(_recipe({"Ps": "S"}), s=only).check([_step(column="val", value=("zz",), na="remove")])
-    assert _held(got) == {"Ps": (1, 1, 1)} and "all with no value in val" in _note([got]).sentences[0]
+    assert _held(got) == {"Ps": (1, 1, 1)} and "all with no value in val" in _full(_note([got]))
     (got,) = Sim(_recipe({"Ps": "S"}), s=only).check([_step(column="val", value=("zz",), na="keep")])
     assert got.holds == () and got.clean == 1
 
@@ -185,7 +195,7 @@ def test_a_renamed_column_is_followed_by_the_lineage_and_said():
     sim = Sim(recipe, rename={"val": "value2"})
     (got,) = sim.check([_step(column="value2", value=("a",), place="T1:J")])      # written after the rename: the figure of S holds it under its first name
     assert got.holds == (FigureRows("Ps", "val", 3, 3, 0),) and got.places == ("T1:S",) and got.clean == 1
-    assert "column val there" in _note([got]).sentences[0]
+    assert "column val there" in _full(_note([got]))
 
 
 def test_a_column_of_the_same_name_that_is_not_linked_is_not_followed_by_name():
@@ -193,7 +203,7 @@ def test_a_column_of_the_same_name_that_is_not_linked_is_not_followed_by_name():
     recipe["data_schemas"]["Z"] = _schema(["sample_id", "val"], keys=())
     sim = Sim(recipe)
     (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: sim.s.lazy())
-    assert NotChecked("Pz", NOT_FOLLOWED) in got.not_checked and "Pz" not in _held(got)
+    assert NotChecked("Pz", NOT_FOLLOWED, "val") in got.not_checked and "Pz" not in _held(got)
 
 
 def test_a_condition_that_does_not_fit_and_a_table_that_cannot_be_read_are_said():
@@ -228,7 +238,8 @@ def test_a_place_whose_table_cannot_be_read_is_not_offered_and_the_figure_says_i
 
     (got,) = sim.check([_step()], place=place, faults=(Broken,))
     assert got.places == () and got.no_place == ("Ps",)
-    assert "No place where this condition can be added was found for: Ps." in _note([got]).sentences[0]
+    assert "No place to add the condition was found for 1 figure." in _note([got]).sentences[0]
+    assert dict(_note([got]).listed)["No place to add the condition was found for"] == ("Ps",)
 
 
 def test_the_metadata_table_is_never_a_place_to_act():
@@ -250,10 +261,15 @@ def test_only_row_steps_and_one_condition_once():
 
 def test_two_conditions_each_have_their_block_and_clean_ones_share_one_line():
     sim = Sim()
-    note = _note(sim.check([_step(), _step(node_id="b", value=("S3",))]))
-    assert sum("still hold rows" in t for t in note.sentences) == 2 and len(set(note.sentences)) == len(note.sentences)
+    conditions = sim.check([_step(), _step(node_id="b", value=("S3",))])
+    note = _note(conditions)
+    assert [t.split("\n")[0] for t in note.sentences] == [f"{c.short}: 2 figures still hold rows it removes." for c in conditions]
+    assert conditions[0].short != conditions[1].short
     clean = [_step(node_id=f"{v}{p}", value=(v,), place=p) for v in ("S2", "S3") for p in ("T1:J", "T1:S", "T1:E")]
-    assert _note(sim.check(clean)).sentences == ("For 2 conditions, no checked figure holds the rows they remove.",)
+    got = sim.check(clean)
+    (line,) = _note(got).sentences
+    assert line == f"For 2 conditions ({got[0].short}; {got[1].short}), no checked figure holds the rows they remove."
+    assert "with no sample_id" not in line
 
 
 def test_conditions_over_the_bound_are_said_and_have_no_end_line():
@@ -262,7 +278,7 @@ def test_conditions_over_the_bound_are_said_and_have_no_end_line():
     assert [c.skipped for c in got] == [False] * MAX_CONDITIONS_CHECKED + [True, True]
     note = _note(got)
     assert f"Only the first {MAX_CONDITIONS_CHECKED} conditions are checked; 2 more are not, so rows may remain." in note.sentences
-    assert f"For {MAX_CONDITIONS_CHECKED} conditions" in note.sentences[0]
+    assert note.sentences[0].startswith(f"For {MAX_CONDITIONS_CHECKED} conditions (")
     assert len(dict(note.listed)["Conditions that are not checked"]) == 2
 
 
@@ -279,9 +295,8 @@ def test_figures_over_the_bound_are_not_checked_and_no_end_line_is_written():
 def test_the_sentence_names_a_few_and_the_full_list_holds_all():
     sim = Sim(_recipe({f"P{i}": "S" for i in range(NAMED + 4)}))
     note = _note(sim.check([_step(place="T1:E")]))
-    assert "and 4 more" in note.sentences[0] and f"P{NAMED} " not in note.sentences[0]
-    assert len(note.listed[0][1]) == NAMED + 4
-    assert _note(sim.check([_step(place="T1:E")])).listed and not _note(Sim().check([_step()])).listed
+    assert note.sentences[0].startswith(f"{NAMED + 4} figures still hold rows removed here.")
+    assert len(dict(note.listed)["Figures that still hold rows"]) == NAMED + 4
 
 
 def test_a_step_that_is_removed_again_gives_the_figures_back():
@@ -308,6 +323,51 @@ def test_a_step_at_a_tier_three_place_leaves_the_places_before_it_named():
     assert sim.graph.plot_from("Pt") == "T3:n"
     (got,) = sim.check([_step(place="T3:n")])
     assert set(_held(got)) == {"Ps"} and got.places == ("T1:S",) and got.clean == 1
+
+
+def test_only_the_first_places_are_named_and_the_rest_are_counted():
+    (got,) = Sim().check([_step()])
+    many = replace(got, places=tuple(f"T1:{i}" for i in range(NAMED + 2)))
+    lines = _note([many]).sentences[0].split("\n")
+    assert lines[2:] == ["T1:0", "T1:1", "T1:2", "and 2 more"]
+    assert dict(_note([many]).listed)["Where to remove them"] == many.places
+
+
+def test_a_figure_whose_table_has_a_column_of_the_same_name_says_so_and_is_not_counted():
+    recipe = _recipe({"Ps": "S", "Pz": "Z", "Pn": "N"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id", "val"], keys=())
+    recipe["data_schemas"]["N"] = _schema(["other"], keys=())
+    sim = Sim(recipe)
+    tables = {"Ps": sim.s, "Pz": sim.s, "Pn": pl.DataFrame({"other": ["x"]})}
+    (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: tables[p].lazy())
+    assert got.not_checked == (NotChecked("Pz", NOT_FOLLOWED, "val"), NotChecked("Pn", NOT_FOLLOWED))
+    assert "Pz" not in _held(got) and "T1:Z" not in got.places
+    note = _note([got])
+    assert "2 figures cannot be checked (1 has a column named val: look at it)." in note.sentences[0]
+    listed = dict(note.listed)["Figures that cannot be checked"]
+    assert listed[0] == f"Pz: {NOT_FOLLOWED}. Its table has a column with the same name (val), which the app cannot link to this one: look at it yourself"
+    assert listed[1] == f"Pn: {NOT_FOLLOWED}"
+
+
+def test_on_a_table_with_no_step_the_words_speak_of_no_step_there():
+    held = Sim().check([_step()])
+    text = note_of(held, None, str, str, here=False).sentences[0]
+    assert text.startswith("2 figures still hold rows your step removes.") and "this step" not in text and "removed here" not in text
+    clean = Sim().check([_step(), _step(node_id="b", place="T1:S"), _step(node_id="c", place="T1:E")])
+    assert note_of(clean, None, str, str, here=False).sentences == ("No checked figure holds rows your step removes.",)
+
+
+def test_the_shared_end_line_keeps_the_number_that_cannot_be_checked():
+    recipe = _recipe({"Ps": "S", "Pz": "Z"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id"], keys=())
+    sim = Sim(recipe)
+    nodes = [_step(node_id=v, value=(v,), place="T1:S") for v in ("S2", "S3")]
+    got = sim.check(nodes, figure=lambda p: sim.figure("Ps", nodes).lazy())
+    (line,) = _note(got).sentences
+    assert line.split("\n")[1] == "For each: 1 figure cannot be checked (1 has a column named sample_id: look at it)."
+    differ = [got[0], replace(got[1], not_checked=got[1].not_checked * 2)]
+    lines = _note(differ).sentences[0].split("\n")
+    assert lines[1].startswith(f"{got[0].short}: 1 figure ") and lines[2].startswith(f"{got[1].short}: 2 figures ")
 
 
 # ---------------------------------------------------------------------------------------------------------------- the property on the demo
@@ -360,6 +420,8 @@ def test_on_the_demo_the_note_says_a_figure_holds_rows_exactly_when_it_does(demo
                     really[plot] = rows
         assert {f.plot: f.rows for f in got.holds} == really, (start, order, [n["place"] for n in nodes])
         cannot = {n.plot for n in got.not_checked}
+        # the four figures whose table has a column of that name, not linked: said as a fact
+        assert {n.plot for n in got.not_checked if n.same_name} == UNLINKED - {"qa_aggregated_no_key"}
         assert cannot == without | UNLINKED and got.clean == len(graph.plots()) - len(cannot) - len(really)
         text = " ".join(note_of([got], None, str, str).sentences)
         assert (END in text) == (not really)

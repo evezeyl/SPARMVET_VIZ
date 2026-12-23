@@ -13,10 +13,16 @@ drawn from, as it is now (audited where an audit step changes it, else original)
   - clean: the column is there and no row matches;
   - cannot be checked, with the reason: the table has no such column, the walk cannot follow the column to the figure (never followed by its name alone), the condition cannot take the column
     there, the table cannot be read, or the figure is beyond the bound. Never counted as clean.
+A figure that cannot be checked because the column is not followed (or was removed on the way), and whose table has a column of the same name, says so as a fact (`NotChecked.same_name`): the
+same name is not proof of the same thing, so it is not counted as holding rows and no place is named for it; the user looks at it.
+
 The column in a figure's table is the one the lineage walk (`utils.lineage_walk.walk`, the walk of the audit dialog) gives for that figure from the places the condition is written at.
 
 (b) WHERE TO ACT. For the figures that hold rows, the places upstream of them, in the order of the recipe (tier 1 before tier 2 before tier 3), whose table still holds matching rows and where a
 step can be written: the earliest ones (a place is not named when a place before it on the same path holds rows). A figure with none is said to have none. The metadata table is never a place.
+
+THE WORDS are short where they are always shown (how many figures, that it can be right, the first places, what cannot be checked) and full in "All places" (the conditions written out, the
+figures with their rows, how to remove them, the reasons, what the note does not check). On a table no audit step reaches, the words do not speak of a step there.
 
 THE BOUNDS protect the right panel from a wait: at most `MAX_FIGURES_CHECKED` figures per condition and `MAX_CONDITIONS_CHECKED` conditions. What is beyond them is said, and the end line
 "No checked figure holds rows ..." is never written for a condition with a figure that was left out by a bound.
@@ -66,10 +72,12 @@ def no_column(column: str) -> str:
     return f"its table has no column {column}"
 
 
-# what the note does not check (PROVISIONAL words); said once, under every note that has a condition
+# how to remove the rows at a named place (PROVISIONAL words); said in "All places"
+HOW_SENTENCE = "Choose one of these places in Path of the data, press Show, and try the same condition. Its lineage shows which figures it reaches."
+# what the note does not check (PROVISIONAL words); said once, in "All places" of every note that has a condition
 LIMIT_SENTENCE = ("Only figures are checked. Totals and scores computed before the place of a step still include the removed rows and are not checked; "
                   "original tables are exported as they are.")
-RIGHT_SENTENCE = "That can be right, for example for quality control."
+RIGHT_SENTENCE = "Can be right, for example for quality control."
 
 
 @dataclass(frozen=True)
@@ -85,14 +93,16 @@ class FigureRows:
 
 @dataclass(frozen=True)
 class NotChecked:
-    """A figure that was not judged, with the reason (one of the words above): said, never counted as clean."""
+    """A figure that was not judged, with the reason (one of the words above): said, never counted as clean. `same_name` is the name of a column its table has that is called like the column of the
+    condition although the lineage does not link the two ("" when it has none): a fact to look at, never taken as the same column."""
     plot: str
     why: str
+    same_name: str = ""
 
 
 @dataclass(frozen=True)
 class Condition:
-    """One condition checked: `decision` the id of the first step that writes it, `words` how it reads, `column` the column of the step; the figures that hold rows, the number of clean figures,
+    """One condition checked: `decision` the id of the first step that writes it, `words` how it reads in full and `short` without the words about rows with no value, `column` the column of the step; the figures that hold rows, the number of clean figures,
     the figures not checked, `places` where to act (earliest first) and `no_place` the holding figures that have none. `skipped` is True for a condition beyond the bound: nothing was read."""
     decision: str
     words: str
@@ -103,14 +113,15 @@ class Condition:
     places: Tuple[str, ...] = ()
     no_place: Tuple[str, ...] = ()
     skipped: bool = False
+    short: str = ""
 
 
 @dataclass(frozen=True)
 class Note:
-    """The words of the note under the counts line, one block each, in the order they are shown. `listed` is the full list the user can open: (heading, lines); empty when the sentences already say everything."""
+    """The words of the note under the counts line: `sentences` the short blocks that are always shown (one for each condition with something to say; a block can hold several lines, cut by "\\n"),
+    `listed` the full account the user can open ("All places"): (heading, lines)."""
     sentences: Tuple[str, ...]
     listed: Tuple[Tuple[str, Tuple[str, ...]], ...] = ()
-    caveat: Tuple[str, ...] = ()
     lookalikes: str = ""
 
     def __bool__(self) -> bool:
@@ -250,6 +261,15 @@ def _matching(read: Callable[[], Any], params: Dict[str, Any], column: str, id_c
     return _Matching(rows, samples, empty)
 
 
+def _same_name(read: Callable[[], Any], called: Sequence[str], faults: Tuple[type, ...]) -> str:
+    """The first of the names of the condition's column that the table also has, "" when it has none or cannot be read (the reason then stays as it is)."""
+    try:
+        names = read().collect_schema().names()
+    except faults:
+        return ""
+    return next((c for c in called if c in names), "")
+
+
 def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[str, Any]], written_of: Callable[[str], Sequence[str]], figure_table: Callable[[str], Any],
                      place_table: Callable[[str], Any], id_columns: Sequence[str], faults: Tuple[type, ...] = (), max_conditions: int = MAX_CONDITIONS_CHECKED,
                      max_figures: int = MAX_FIGURES_CHECKED) -> List[Condition]:
@@ -262,10 +282,12 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
     for number, condition in enumerate(_conditions(graph, plans, committed, written_of), start=1):
         params = condition.params
         words = describe_filter(params["column"], params.get("op", "eq"), params.get("value"), params.get("na"), params.get("closed"))
+        short = describe_filter(params["column"], params.get("op", "eq"), params.get("value"), None, params.get("closed"))
         if number > max_conditions:
-            out.append(Condition(condition.decision, words, params["column"], skipped=True))
+            out.append(Condition(condition.decision, words, params["column"], skipped=True, short=short))
             continue
         followed = _Followed(graph, plans, condition.written)
+        called = tuple(dict.fromkeys([params["column"], *(c for _, c in condition.written)]))      # the names the condition has where it is written
         holds: List[FigureRows] = []
         not_checked: List[NotChecked] = []
         clean = 0
@@ -273,7 +295,9 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
             node = f"P:{plot}"
             column = followed.name(node)
             if column is None:
-                not_checked.append(NotChecked(plot, no_column(params["column"]) if followed.gone(node) else NOT_FOLLOWED))
+                same = _same_name(lambda p=plot: figure_table(p), called, faults) if index < max_figures else ""
+                why = no_column(params["column"]) if followed.gone(node) and not same else NOT_FOLLOWED
+                not_checked.append(NotChecked(plot, why, same))
                 continue
             if index >= max_figures:
                 not_checked.append(NotChecked(plot, OVER_FIGURES))
@@ -288,7 +312,7 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
             else:
                 clean += 1
         act, no_place = _where_to_act(graph, places, followed, holds, params, place_table, id_columns, faults)
-        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place))
+        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short))
     return out
 
 
@@ -341,56 +365,102 @@ def _rows_words(f: FigureRows, column: str) -> str:
 
 
 def _cannot_words(item: Condition) -> str:
-    """"4 figures cannot be checked (its table has no column sample_id)." (the reason only when all have the same one)."""
-    if not item.not_checked:
-        return ""
-    reasons = {n.why for n in item.not_checked}
-    tail = f" ({next(iter(reasons))})" if len(reasons) == 1 else ""
+    """"9 figures cannot be checked (4 have a column named sample_id: look at them)."; "" when every figure was checked."""
     number = len(item.not_checked)
+    if not number:
+        return ""
+    named = [n.same_name for n in item.not_checked if n.same_name]
+    tail = ""
+    if named:
+        columns = " or ".join(dict.fromkeys(named))
+        tail = f" ({len(named)} {'has' if len(named) == 1 else 'have'} a column named {columns}: look at {'it' if len(named) == 1 else 'them'})"
     return f"{_plural(number, 'figure')} cannot be checked{tail}."
 
 
-def note_of(conditions: Sequence[Condition], lookalikes: Optional["LookAlikes"], figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> Note:
-    """The note: for each condition with rows left in figures, those figures and where to act; the conditions whose checked figures hold nothing, in one line; the conditions beyond the bound; the
-    full list; what is not checked; and the look-alike ids. An empty note is false."""
+def _cannot_line(figure: NotChecked, name: str) -> str:
+    said = f"{name}: {figure.why}"
+    if figure.same_name:
+        said += f". Its table has a column with the same name ({figure.same_name}), which the app cannot link to this one: look at it yourself"
+    return said
+
+
+def _holding_block(item: Condition, label: str, here: bool, place_name: Callable[[str], str]) -> str:
+    """The short lines of a condition with rows left in figures: how many figures, that it can be right, the first places where to act, what has no place, what cannot be checked."""
+    holding = len(item.holds)
+    start = f"{_plural(holding, 'figure')} still {'holds' if holding == 1 else 'hold'} rows"
+    lines = [f"{label}: {start} it removes." if label else f"{start} removed here." if here else f"{start} your step removes."]
+    if item.places:
+        lines.append(f"{RIGHT_SENTENCE} To remove them there too, do it as early as possible:")
+        lines.extend(place_name(p) for p in item.places[:NAMED])
+        if len(item.places) > NAMED:
+            lines.append(f"and {len(item.places) - NAMED} more")
+    else:
+        lines.append(RIGHT_SENTENCE)
+    if item.no_place:
+        lines.append(f"No place to add the condition was found for {_plural(len(item.no_place), 'figure')}.")
+    lines.append(_cannot_words(item))
+    return "\n".join(t for t in lines if t)
+
+
+def _full_account(item: Condition, label: str, figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> List[Tuple[str, Tuple[str, ...]]]:
+    """The groups of "All places" for one condition: the condition in full, the figures with their rows, where and how to remove them, what has no place, what cannot be checked."""
+    tail = f" ({label})" if label else ""
+    out: List[Tuple[str, Tuple[str, ...]]] = [(f"Condition{tail}", (item.words,))]
+    if item.holds:
+        out.append((f"Figures that still hold rows{tail}", tuple(f"{figure_name(f.plot)} ({_rows_words(f, item.column)})" for f in item.holds)))
+    if item.places:
+        out.append((f"Where to remove them{tail}", tuple(place_name(p) for p in item.places)))
+        out.append((f"How{tail}", (HOW_SENTENCE,)))
+    if item.no_place:
+        out.append((f"No place to add the condition was found for{tail}", tuple(figure_name(p) for p in item.no_place)))
+    if item.not_checked:
+        out.append((f"Figures that cannot be checked{tail}", tuple(_cannot_line(n, figure_name(n.plot)) for n in item.not_checked)))
+    return out
+
+
+def note_of(conditions: Sequence[Condition], lookalikes: Optional["LookAlikes"], figure_name: Callable[[str], str], place_name: Callable[[str], str], here: bool = True) -> Note:
+    """The note: short blocks that are always shown (for each condition with rows left in figures, their number and where to act; the conditions whose checked figures hold nothing, in one block;
+    the conditions beyond the bound), the full account for "All places" (the conditions in full, the figures, the places, what is not checked) and the look-alike ids. `here` is False when no audit
+    step reaches the table shown: the words then do not speak of a step "here". With several conditions every line says which one it is about. An empty note is false."""
     checked = [c for c in conditions if not c.skipped]
+    shorts = [c.short for c in conditions]
+    labels = {id(c): "" if len(conditions) == 1 else c.short if shorts.count(c.short) == 1 else c.words for c in conditions}
+    step = "this step" if here else "your step"
     sentences: List[str] = []
     listed: List[Tuple[str, Tuple[str, ...]]] = []
     ends: List[Condition] = []
     for item in checked:
-        cut = sum(n.why == OVER_FIGURES for n in item.not_checked)
-        if item.holds:          # one block for the condition: its figures, where to act, what has no place, what cannot be checked
-            names = [f"{figure_name(f.plot)} ({_rows_words(f, item.column)})" for f in item.holds]
-            block = [f"These figures still hold rows this step removes ({item.words}): {_some(names)}. {RIGHT_SENTENCE}"]
-            if item.places:
-                block.append(f"To remove them there too, do it as early as possible: {_some([place_name(p) for p in item.places])}. "
-                             "Choose one in Path of the data, Show, and try the same condition. Its lineage shows which figures it reaches.")
-            if item.no_place:
-                block.append(f"No place where this condition can be added was found for: {_some([figure_name(p) for p in item.no_place])}.")
-            block.append(_cannot_words(item))
-            sentences.append(" ".join(t for t in block if t))
-        elif cut:
-            sentences.append(f"Only the first {MAX_FIGURES_CHECKED} figures are checked for the condition ({item.words}), so rows may remain in the others.")
+        label = labels[id(item)]
+        listed.extend(_full_account(item, label, figure_name, place_name))
+        if item.holds:
+            sentences.append(_holding_block(item, label, here, place_name))
+        elif any(n.why == OVER_FIGURES for n in item.not_checked):
+            said = f"Only the first {MAX_FIGURES_CHECKED} figures are checked, so rows may remain in the others."
+            sentences.append(f"{label}: {said}" if label else said)
         elif item.clean:
             ends.append(item)
         else:
-            sentences.append(f"No figure could be checked for the condition ({item.words}). {_cannot_words(item)}".strip())
-        if len(item.holds) > NAMED or len(item.places) > NAMED or len(item.no_place) > NAMED:
-            listed.append((f"Figures that still hold rows ({item.words})", tuple(f"{figure_name(f.plot)} ({_rows_words(f, item.column)})" for f in item.holds)))
-            if item.places:
-                listed.append((f"Where to remove them ({item.words})", tuple(place_name(p) for p in item.places)))
-        if item.not_checked:
-            listed.append((f"Figures that cannot be checked ({item.words})", tuple(f"{figure_name(n.plot)}: {n.why}" for n in item.not_checked)))
+            said = f"No figure could be checked. {_cannot_words(item)}".strip()
+            sentences.append(f"{label}: {said}" if label else said)
     if len(ends) == 1:
-        sentences.append(" ".join(t for t in (f"No checked figure holds rows this step removes ({ends[0].words}).", _cannot_words(ends[0])) if t))
+        label = labels[id(ends[0])]
+        line = f"{label}: no checked figure holds rows it removes." if label else f"No checked figure holds rows {step} removes."
+        sentences.append(" ".join(t for t in (line, _cannot_words(ends[0])) if t))
     elif ends:
-        unchecked = " Figures that cannot be checked are listed under All places." if any(c.not_checked for c in ends) else ""
-        sentences.append(f"For {len(ends)} conditions, no checked figure holds the rows they remove.{unchecked}")
+        lines = [f"For {len(ends)} conditions ({'; '.join(labels[id(c)] for c in ends)}), no checked figure holds the rows they remove."]
+        cannot = [_cannot_words(c) for c in ends]
+        if len(set(cannot)) == 1:
+            lines.append(f"For each: {cannot[0]}" if cannot[0] else "")
+        else:
+            lines.extend(f"{labels[id(c)]}: {words}" for c, words in zip(ends, cannot) if words)
+        sentences.append("\n".join(t for t in lines if t))
     skipped = [c for c in conditions if c.skipped]
     if skipped:
         sentences.append(f"Only the first {len(checked)} conditions are checked; {len(skipped)} more {'is' if len(skipped) == 1 else 'are'} not, so rows may remain.")
         listed.append(("Conditions that are not checked", tuple(c.words for c in skipped)))
-    return Note(tuple(sentences), tuple(listed), (LIMIT_SENTENCE,) if conditions else (), lookalike_sentence(lookalikes) if lookalikes is not None else "")
+    if conditions:
+        listed.append(("What this note does not check", (LIMIT_SENTENCE,)))
+    return Note(tuple(sentences), tuple(listed), lookalike_sentence(lookalikes) if lookalikes is not None else "")
 
 
 def lookalikes_remaining(before: Any, after: Optional[Any], id_columns: Sequence[str]) -> Optional[LookAlikes]:

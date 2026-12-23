@@ -592,7 +592,7 @@ def define_server(input, output, session, *,
         open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
         open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
         open_recipe["samples"] = lambda node: _samples_at(node)
-        open_recipe["incomplete"] = lambda node: _incomplete_at(node)
+        open_recipe["incomplete"] = lambda node, here: _incomplete_at(node, here)
 
     def _place_words_of(place: str) -> str:
         """A place as the screen names it (`place_path.place_text_with_table`: "T3: <ui_label>"); "" when there is no place or the recipe cannot be read now."""
@@ -761,7 +761,7 @@ def define_server(input, output, session, *,
 
     _incomplete_memo: dict = {}
 
-    def _incomplete_at(node: str) -> incomplete_removal.Note:
+    def _incomplete_at(node: str, here: bool) -> incomplete_removal.Note:
         """The note "incomplete removal" under the sample counts of the table place `node` (`incomplete_removal`; D-1650, questions 322, 367, 368 and 412): for every committed row condition, what
         the figures hold now and where to act, and the ids that look like a removed one at this place. The conditions are those of all committed steps, whatever table is shown, so the note does
         not vanish when the view changes. The check of the figures is kept while the steps, the recipe and the data are the same, so that the walk and the reads are not repeated at every draw of
@@ -808,7 +808,7 @@ def define_server(input, output, session, *,
             name = _place_name(place)
             return name if name != place else place_line(place, raw)
 
-        return incomplete_removal.note_of(conditions, found, figure_name, place_name)
+        return incomplete_removal.note_of(conditions, found, figure_name, place_name, here)
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.

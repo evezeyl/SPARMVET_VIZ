@@ -40,11 +40,11 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     panel = page.locator("#audit_nodes_tier3")
     expect(panel.locator(".spv-audit-samples")).to_contain_text("samples: 42 before, 41 after", timeout=30_000)
     note = panel.locator(".spv-audit-incomplete")
-    expect(note.first).to_contain_text("These figures still hold rows this step removes", timeout=30_000)
-    expect(note.first).to_contain_text("That can be right")
-    expect(panel.locator(".spv-audit-incomplete", has_text="as early as possible")).to_have_count(1)
-    expect(panel.locator(".spv-audit-incomplete", has_text="figures cannot be checked")).to_have_count(1)
-    expect(panel.locator(".spv-audit-incomplete", has_text="exported as they are")).to_have_count(1)
+    expect(note.first).to_contain_text("8 figures still hold rows removed here.", timeout=30_000)
+    lines = note.first.inner_text().split("\n")      # the short form: the places are lines of their own
+    assert lines == ["8 figures still hold rows removed here.", "Can be right, for example for quality control. To remove them there too, do it as early as possible:",
+                     "FastP: Table, T1", "Quast: Table, T1", "Bracken: Table, T1", "and 2 more", "9 figures cannot be checked (4 have a column named sample_id: look at them)."]
+    expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
     # 367: the full list opens from the keyboard and stays open when the panel is drawn again
     full = panel.locator("details.spv-audit-places")
@@ -54,8 +54,10 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     expect(full.locator("li").first).to_be_visible()
     listed = full.locator("li").count()
     assert listed > 9      # figures that hold rows, places and the figures that cannot be checked
+    expect(full).to_contain_text("exported as they are")
+    expect(full).to_contain_text("Its table has a column with the same name (sample_id)")
     show_place(page, "T1:FastP", keep_chosen=False)
-    expect(note.first).to_contain_text("These figures still hold rows this step removes", timeout=30_000)     # 412: it does not vanish with the view
+    expect(note.first).to_contain_text("8 figures still hold rows your step removes.", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
     expect(full.locator("li")).to_have_count(listed)
     expect(full.locator("li").first).to_be_visible()
     # and stays closed once she closes it

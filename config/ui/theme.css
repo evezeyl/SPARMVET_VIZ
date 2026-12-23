@@ -1356,7 +1356,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-audit-samples { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; padding: 4px; }
 /* The two sentences "incomplete removal" under the counts line (question 322, D-1650; PROVISIONAL): the amber tint `#fff3cd` with text `#856404` and the 3px `#ffc107` bar of the information lines (rules_css_style_spec.md sections 1e, 20); words, not colour, say what it is. */
 .spv-audit-incomplete-block { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 4px; }
-.spv-audit-incomplete { font-size: 0.75rem; font-weight: 400; color: #856404; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; overflow-wrap: anywhere; }
+.spv-audit-incomplete { font-size: 0.75rem; font-weight: 400; color: #856404; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; overflow-wrap: anywhere; white-space: pre-line; }
 .spv-audit-places { font-size: 0.75rem; color: #1a1a1a; padding: 2px 8px; overflow-wrap: anywhere; }
 .spv-audit-places > summary { cursor: pointer; font-weight: 600; color: #345beb; }
 .spv-audit-places > summary:focus-visible { outline: 2px solid #345beb; }
