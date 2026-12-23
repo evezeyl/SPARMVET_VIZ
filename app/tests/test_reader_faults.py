@@ -590,6 +590,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('audit_stack.py', 'audit_stack._graph_of_open_recipe', 'RECIPE_CANNOT_OPEN'): 1,
     ('audit_stack.py', 'audit_stack._handle_delete', 'RECIPE_CANNOT_OPEN'): 1,
     ('audit_stack.py', 'audit_stack._raw_of_open_recipe', 'RECIPE_CANNOT_OPEN'): 1,
+    ('audit_stack.py', 'audit_stack.incomplete', 'TOLD_BY_THE_TABLE'): 1,
     ('audit_stack.py', 'audit_stack.samples', 'TOLD_BY_THE_TABLE'): 1,
     ('filter_and_audit_handlers.py', 'filter._active_frame', 'TOLD_BY_THE_TABLE'): 1,
     ('filter_and_audit_handlers.py', 'filter._dialog_table', 'TOLD_BY_THE_TABLE'): 1,
