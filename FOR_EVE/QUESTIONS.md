@@ -1073,6 +1073,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **374 (K11; follows 313; Audit) Every message names a place the way HOME does:** Her answer (Eve, 2026-12-23): option A. The trial panel, the refusal of an audit step, the Restore notice, the new-session question and any other message use "T2: <label>", not "Table X (tier 1)" or "Place X (tier 2)".
 
+**375 (K12; all modes) The size limit of a shown guide:** Her answer (Eve, 2026-12-23): option A, keep 200 kB, with a message when a guide is too long (the built message: "The guide <name> is longer than 200 kB, so it is not shown.").
+
 
 
 
