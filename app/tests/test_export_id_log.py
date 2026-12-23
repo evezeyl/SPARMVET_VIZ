@@ -13,7 +13,7 @@ import yaml
 
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.id_check_run import id_log_folder
-from app.tests.test_export_unread_tables import Wide, _export, _members, _zip
+from app.tests.test_export_unread_tables import Wide, _export, _members, _zip, bump
 
 
 @pytest.fixture(autouse=True)
@@ -39,6 +39,20 @@ def test_the_bundle_holds_the_log_of_the_ids_and_the_readme_names_it(tmp_path, m
     readme = members["README.txt"].decode()
     assert "  id_log.yaml       — the log of the ids" in readme and "read it before you rely on the results" in readme
     assert '"missing in original table"' in readme and "sentence of the recipe maker" in readme
+
+
+def test_the_bundle_says_a_marker_the_app_named_otherwise_than_the_recipe(tmp_path, monkeypatch):
+    world = Wide(tmp_path)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    assert "U_not_in_original_data" in text
+    recipe.write_text(text.replace("U_not_in_original_data", "weight"))
+    bump(recipe)
+    members = _members(_zip(_export(world, monkeypatch)[0]))
+    line = "The marker 'weight' is already a field of the table 'U', so the app used the column name 'weight_2' for the added lines of U."
+    tables = {t["table"]: t for t in yaml.safe_load(members["id_log.yaml"])["entries"][0]["ids"]["tables"]}
+    assert tables["U"]["marker_not_as_written"] == line and "marker_not_as_written" not in tables["T"]
+    assert line in members["README.txt"].decode()
 
 
 def test_the_entry_of_the_export_carries_the_fingerprints_of_the_export(tmp_path, monkeypatch):

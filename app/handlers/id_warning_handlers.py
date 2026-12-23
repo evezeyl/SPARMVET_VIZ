@@ -26,6 +26,7 @@ WARNING_ID = "id_warning_ui"
 EXPORT_SLOT_ID = "export_id_warning_ui"
 TITLE = "Check the ids before you use these results."
 LOG_TITLE = "The log of the ids could not be written."    # PROVISIONAL words: the only finding is the log, the ids themselves are equal
+NAME_TITLE = "A column the app adds has another name than the recipe writes."    # PROVISIONAL words: the only finding is the name of a marker column (D-1347)
 READ_BUTTON = "I have read this"
 
 
@@ -84,7 +85,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         action = (ui.tags.a("Hide", href="#", class_="spv-id-link", onclick=_click("id_warning_hide") + " return false;") if status.read else
                   ui.tags.button(READ_BUTTON, type="button", id="id_warning_read", class_="btn btn-primary spv-id-button", onclick=_click("id_warning_read")))
         return ui.div(
-            ui.div(TITLE if (ids_differ(run) or run.error) else LOG_TITLE, class_="spv-id-title"),
+            ui.div(TITLE if (ids_differ(run) or run.error) else LOG_TITLE if run.log_warning else NAME_TITLE, class_="spv-id-title"),
             ui.tags.ul(*[ui.tags.li(line) for line in lines], class_="spv-id-lines"),
             ui.div(log_place_text(run), class_="spv-id-place"),
             ui.tags.details(ui.tags.summary("Show the log of the ids"), ui.tags.pre(run.log_text or "", class_="spv-id-log"), class_="spv-id-detail",
