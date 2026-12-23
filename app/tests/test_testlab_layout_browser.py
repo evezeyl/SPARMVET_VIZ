@@ -86,11 +86,11 @@ def test_each_tool_opens_alone_and_changing_tool_loses_nothing(page: Page, shiny
     page.set_input_files("#tl-files", [str(p) for p in files.values()])
     _wait(page)
     expect(page.locator(".spv-tl-filecard")).to_have_count(3)
-    # each earlier tool alone: its own title only, the right panel says it has no decisions, Prepare's work is out of sight
+    # each earlier tool alone: its own title only, the right panel says no choice was made yet, Prepare's work is out of sight
     for tool in EARLIER:
         _choose(page, tool)
         assert _titles(page) == [tool], (tool, _titles(page))
-        expect(page.locator("#audit_sidebar")).to_contain_text("This tool has no decisions.")
+        expect(page.locator("#audit_sidebar")).to_contain_text("No choice made yet.")
         expect(page.locator("#nav_sidebar #tl-menu .accordion-button:not(.collapsed)")).to_have_text(tool)
         expect(page.locator(".spv-tl-filecard:visible")).to_have_count(0)    # hidden, not removed
     # something typed in one of them stays when she goes away and comes back
@@ -100,6 +100,8 @@ def test_each_tool_opens_alone_and_changing_tool_loses_nothing(page: Page, shiny
     mine.write_text("sample\tfarm\ns1\tA\ns2\tB\n", encoding="utf-8")
     page.set_input_files("#tl_dummy_files", [str(mine)])
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("mine.tsv", timeout=30_000)
+    expect(page.locator("#audit_sidebar")).to_contain_text("Files: mine.tsv.")             # the right panel lists the choices made in this tool (item 345)
+    expect(page.locator("#audit_sidebar")).to_contain_text("The id map with the real ids is not given.")
     _choose(page, "Anonymise")
     _choose(page, "Prepare and check files")
     assert _titles(page) == [PREPARE_TITLE]
@@ -156,7 +158,7 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     expect(page.locator(".theater-container-main .spv-tl-decision")).to_have_count(0)
     # another tool and back: the decisions are kept, the right panel says it has none while the other tool is open
     _choose(page, "Anonymise")
-    expect(page.locator("#audit_sidebar")).to_contain_text("This tool has no decisions.")
+    expect(page.locator("#audit_sidebar")).to_contain_text("No choice made yet.")
     expect(page.locator("#audit_sidebar .spv-tl-decision")).to_have_count(0)
     _choose(page, "Prepare and check files")
     expect(page.locator("#audit_sidebar .spv-tl-decision")).to_have_count(2)

@@ -632,7 +632,63 @@ QUESTION_CLOSED = "Nothing was decided."
 STEP_NAMES = {"files": "1 Files: convert the format", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items: decide each problem", "write": "6 Write"}
 TOOL_PREPARE = "prepare"                                  # the key of the tool "Prepare and check files" (the value the menu sends)
 MENU_LABEL = "Tools of TEST LAB"                          # for a screen reader
-RIGHT_NO_DECISIONS = "This tool has no decisions."       # PROVISIONAL: one line in the right panel while a tool without decisions is open
+RIGHT_NO_CHOICE = "No choice made yet."                    # PROVISIONAL (item 345): the right panel of a tool in which the user has made no choice yet
+RIGHT_CHOICES_HEAD = "Your choices in this tool:"
+
+
+def _listed(names: Sequence[str]) -> str:
+    return ", ".join(names)
+
+
+# The right panel of the other tools lists the choices the user made, in plain words (item 345; PROVISIONAL). One short sentence for each choice.
+def choice_files(label: str, names: Sequence[str]) -> str:
+    return f"{label}: {_listed(names)}."
+
+
+def choice_value(label: str, value: str) -> str:
+    return f"{label}: {value}."
+
+
+def choice_yes_no(sentence_yes: str, sentence_no: str, yes: bool) -> str:
+    return sentence_yes if yes else sentence_no
+
+
+def choice_dummy_id(file: str, column: str) -> str:
+    return f"{file}: the id column is {column}." if column else f"{file}: no id column chosen."
+
+
+def choice_dummy_invented(file: str, columns: Sequence[str]) -> str:
+    return f"{file}: columns made up from their type, no real value copied: {_listed(columns)}."
+
+
+def choice_dummy_lines(file: str, lines: str) -> str:
+    return f"{file}: {lines} lines to make."
+
+
+def choice_dummy_linked(file: str, columns: Sequence[str]) -> str:
+    return f"{file}: columns that belong together: {_listed(columns)}."
+
+
+def choice_dummy_seed(seed: str) -> str:
+    return f"Seed: {seed}. The same files, choices and seed give the same files."
+
+
+def choice_dummy_prefix(prefix: str) -> str:
+    return f"A fake id starts with {prefix}."
+
+
+def choice_dummy_ids_from(name: str) -> str:
+    return f"The fake ids of an earlier run are reused (file {name})."
+
+
+def choice_dummy_map(given: bool) -> str:
+    return ("The id map with the real ids is given too: keep it with your real data, do not share it." if given
+            else "The id map with the real ids is not given.")
+
+
+def choice_older_generator(n_rows: str, mode: str) -> str:
+    return f"Older generator: {n_rows} rows, {mode}."
+
 # The earlier tools (D-1187: they stay until their successors are tested): (key, name, one line, the output the earlier handlers fill). Names of the later tools where an earlier tool IS that tool
 # (PROVISIONAL): the panel "Synthetic Data" holds the dummy data tool, "Anonymisation" is Anonymise.
 EARLIER_TOOLS = (

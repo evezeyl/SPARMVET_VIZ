@@ -33,6 +33,7 @@ from typing import Any, Optional
 from shiny import module, reactive, render, ui
 
 from app.testlab import words
+from app.testlab.choices import choices_of
 from app.testlab.model import LIBRARY_REFUSALS, ZIP_NAME, FileEntry, FileRefused, ItemView, NeedsConfirm, PrepareModel, StaleItem, NO_ID
 from app.testlab.model import ENCODINGS, SEPARATORS, EXCEL_SUFFIXES, TEXT_SUFFIXES
 from app.testlab.settings import TestLabSettings
@@ -151,6 +152,15 @@ def testlab_server(input, output, session, settings: TestLabSettings):
 
     def ns(name: str) -> str:
         return session.ns(name)
+
+    root_input = session.root_scope().input
+
+    def _root_value(name: str):
+        """The value of a control of another tool (they are not in this module), or None when it has none yet."""
+        try:
+            return root_input[name]()
+        except Exception:
+            return None
 
     def say(text: str, kind: str = "ok") -> None:
         message.set((kind, text))
@@ -587,7 +597,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     def right_view():
         rev.get()
         if tool.get() != words.TOOL_PREPARE:
-            return ui.div(ui.div(words.RIGHT_NO_DECISIONS, class_="spv-tl-note"), class_="spv-tl-rightcard")
+            # the other tools keep their controls at the root of the page; what the user chose there is read from it (a render reads, it never sets: R1)
+            made = choices_of(tool.get(), _root_value)
+            if not made:
+                return ui.div(ui.div(words.RIGHT_NO_CHOICE, class_="spv-tl-note"), class_="spv-tl-rightcard")
+            return ui.div(ui.div(words.RIGHT_CHOICES_HEAD, class_="spv-tl-nodenote"), *[ui.div(c, class_="spv-tl-note spv-tl-choicemade") for c in made], class_="spv-tl-rightcard")
         if model.run is None:
             return ui.div(ui.div(words.RIGHT_EMPTY, class_="spv-tl-note"), class_="spv-tl-rightcard")
         decisions = model.decisions()
