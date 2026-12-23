@@ -949,6 +949,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **312 (small choices from the builds, point 13, Exploration and Audit) "template" and "recipe":** Your answer (Eve, 2026-12-23), in her words reformulated: the recipe TEMPLATE is what the user chooses from the list when creating a new session. The RECIPE is what is used inside a session (the session's own copy). Where a text could be unclear about which of the two it means, the coordinator and the agents must say it precisely (name which one, or say "the template in the list" or "this session's recipe"). READING, flagged: this is the reverse of my first suggestion (recipe for what the user opens, template for the kept copy); it matches earlier decisions (the list of recipes are templates; a session works on its own copy; D-1034, D-0954). The coordinator checks every user message and page that uses either word, and the notice "template changed" keeps the word template for the list version.
 
+**313 (small choices from the builds, point 14, Audit) The report names a place the way HOME does:** Your answer (Eve, 2026-12-23): a. The export report writes "T2: <label>" like HOME, not "Place c_t2 (tier 2)" (`app/modules/audit_places.py:229`). Her reason (READING, flagged): one name for one place.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
