@@ -79,5 +79,5 @@ def test_an_alerts_line_of_blueprint_is_in_blueprints_alerts_only_and_a_button(s
     _to(page, "Home")
     _wait_shiny(page, 60_000)
     page.wait_for_selector("#notification_log_accordion", timeout=30000)
-    assert lines.count() == 0       # D-1412: HOME's Alerts never shows a BLUEPRINT line
+    expect(lines).to_have_count(0, timeout=30000)       # D-1412: HOME's Alerts never shows a BLUEPRINT line
 

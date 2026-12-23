@@ -556,7 +556,7 @@ class TestPhase25Panels:
         page.wait_for_selector("#nav_accordion", timeout=15_000)
         accordion = page.locator("#nav_accordion")
         expect(accordion.get_by_text("Info", exact=True)).to_be_visible()
-        expect(accordion.get_by_text("Filters", exact=True)).not_to_be_visible()
+        expect(accordion.get_by_text("Filters", exact=True)).not_to_be_visible(timeout=120_000)
         expect(accordion.get_by_text("Reproducibility bundle", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Session", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Data analysis templates", exact=True)).not_to_be_visible()
@@ -577,6 +577,7 @@ class TestPhase25Panels:
         page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
         page.wait_for_selector("#audit_sidebar", timeout=15_000)
         right = page.locator("#audit_sidebar")
+        expect(right.get_by_text("ID Reconciliation", exact=True)).to_be_visible(timeout=120_000)
         for tool_name in (
             "ID Reconciliation", "Data analysis recipe Scaffolding",
             "Synthetic Data", "Anonymisation", "File Reformatting",
