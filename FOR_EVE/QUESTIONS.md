@@ -1101,6 +1101,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **388 (Exploration and Audit page, Q1; BLUEPRINT) The Claude helper waits for the click:** Her answer (Eve, 2026-12-23): option A. The helper never changes a recipe without the user's Apply: it shows its proposal with the difference, and the user applies or discards it. This is her decision, no longer only the text of an old ADR.
 
+**389 (Exploration and Audit page, Q2; BLUEPRINT) A language model on the user's own computer:** Her answer (Eve, 2026-12-23): option B. It stays a written wish (a helper that runs locally, for closed networks), not planned; the two settings that do nothing (`endpoint`, `gallery_awareness`) are removed from the features files until it is built.
+
 
 
 
