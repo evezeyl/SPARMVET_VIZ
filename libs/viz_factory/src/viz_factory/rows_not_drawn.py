@@ -117,7 +117,7 @@ class _CannotCount(Exception):
 
 
 # --- what was studied -------------------------------------------------------------------------------------------------
-# How each geom turns the final data into marks. A geom that is not here has not been studied, so it is not counted.
+# How each geom turns the final data into marks (tests/test_rows_not_drawn_components.py judges each by its pictures). A geom that is not here has not been studied, so it is not counted.
 _MARK, _PATH, _STEP, _RIBBON, _POLYGON, _RASTER, _RUG, _NOTHING = "mark", "path", "step", "ribbon", "polygon", "raster", "rug", "nothing"
 GEOMS = {
     **dict.fromkeys(("geom_point", "geom_count", "geom_jitter", "geom_pointdensity", "geom_qq", "geom_sina", "geom_text",
@@ -133,6 +133,10 @@ GEOMS = {
     # these draw no row of the table: an empty layer that stretches the axes, and two decorations of the panel
     **dict.fromkeys(("geom_blank", "_geom_logticks", "_geom_stripes"), _NOTHING),
 }
+# A body with four sides: every side needs a place, and a body squeezed flat against the edge of the panel is not seen.
+_RECTANGLES = {"geom_bar", "geom_col", "geom_histogram", "geom_rect", "geom_tile", "geom_bin_2d"}
+# Drawn with a line only, and no line has an empty width. plotnine does not list `size` among what these cannot miss.
+_LINES_ONLY = {"geom_linerange", "geom_errorbar", "geom_errorbarh", "geom_pointrange", "geom_rug", "geom_crossbar"}
 _CURVES = {"geom_violin"}   # one shape made of many computed points, like the paths and ribbons
 # The statistics whose marks can be followed back to their rows one by one; the others make one shape out of many rows.
 _TRACED = {"stat_identity", "stat_unique", "stat_sum", "stat_sina", "stat_pointdensity", "stat_qq"}
@@ -141,9 +145,10 @@ _BY_X = {"stat_count", "stat_summary"}   # one mark for each group and x
 STATS = _TRACED | _BY_X | {
     "stat_bin", "stat_bin_2d", "stat_bindot", "stat_boxplot", "stat_density", "stat_density_2d", "stat_ecdf",
     "stat_ellipse", "stat_hull", "stat_qq_line", "stat_quantile", "stat_smooth", "stat_summary_bin", "stat_ydensity"}
-# In these an empty weight counts as nothing (or spoils the sum), so the row is not used.
-_USES_WEIGHT = {"stat_count", "stat_bin", "stat_bin_2d", "stat_bindot", "stat_boxplot", "stat_density", "stat_ydensity",
-                "stat_smooth", "stat_quantile"}
+# In the first ones an empty weight counts as 0, so the row is not used. In the others it spoils the whole group, or
+# nothing at all, by the method chosen: that was not studied, so a layer with such a weight is not counted.
+_EMPTY_WEIGHT_IS_ZERO = {"stat_count", "stat_bin", "stat_bin_2d", "stat_bindot"}
+_EMPTY_WEIGHT_SPOILS = {"stat_boxplot", "stat_density", "stat_ydensity", "stat_smooth", "stat_quantile", "stat_sum"}
 POSITIONS = {"position_identity", "position_stack", "position_fill", "position_dodge", "position_dodge2",
              "position_jitter", "position_jitterdodge", "position_nudge"}
 COORDS = {"coord_cartesian", "coord_fixed", "coord_flip", "coord_trans"}
@@ -160,7 +165,10 @@ _PARENTS = {"xmin": ("x", "width"), "xmax": ("x", "width"), "xend": ("x", "angle
 
 
 def rows_not_drawn(plot) -> PlotCount:
-    """Count, for each layer of `plot` (what `VizFactory.render` returned), the rows of its table that are not drawn."""
+    """Count, for each layer of `plot` (what `VizFactory.render` returned), the rows of its table that are not drawn.
+
+    The count is about a plot that can be drawn. Whether it can is told by the draw itself: a plot that fails there shows its
+    error in place of a picture, and no count belongs beside it."""
     rows = 0
     try:
         rows = len(plot.data) if plot.data is not None else 0
@@ -230,8 +238,8 @@ class _Blame:
             self.state[name][ids] = state
             codes[ids] = np.where(state == 0, 0, np.where(old > 0, old, new))
 
-    def lose(self, ids: np.ndarray, needed: set, infinite_too: bool = False, otherwise: str = OTHER) -> None:
-        """The rows `ids` are gone. The cause is the first one among the needed aesthetics that lack a value; else `otherwise`."""
+    def lose(self, ids: np.ndarray, needed: set, infinite_too: bool = False, otherwise: str = OTHER, by: tuple = ()) -> None:
+        """The rows `ids` are gone. The cause is the first one among the needed aesthetics that lack a value; else `otherwise`, due to `by`."""
         ids = np.unique(ids)
         ids = ids[self.lost[ids] == 0]
         if not len(ids):
@@ -247,7 +255,7 @@ class _Blame:
         for code in np.unique(first):
             chosen = first == code
             if code == none:
-                self._note(ids[chosen], otherwise, ())
+                self._note(ids[chosen], otherwise, by)
                 continue
             blamed = (table[:, chosen] == code)
             patterns, which = np.unique(blamed, axis=1, return_inverse=True)
@@ -316,12 +324,13 @@ class _Layer:
     @property
     def needed(self) -> set:
         geom = self.lay.geom
-        return set(geom.REQUIRED_AES) | set(geom.NON_MISSING_AES)
+        more = {"xmin", "xmax", "ymin", "ymax"} if self.geom in _RECTANGLES else {"xend", "yend"} if self.geom == "geom_spoke" else set()
+        return set(geom.REQUIRED_AES) | set(geom.NON_MISSING_AES) | more
 
     @property
     def stat_needs(self) -> set:
         needed = set(self.lay.stat.REQUIRED_AES) | set(self.lay.stat.NON_MISSING_AES) | {"x", "y"}
-        return needed | ({"weight"} if self.stat in _USES_WEIGHT else set())
+        return needed | ({"weight"} if self.stat in _EMPTY_WEIGHT_IS_ZERO else set())
 
     def ids(self) -> np.ndarray:
         data = self.lay.data
@@ -440,6 +449,8 @@ def _hook_layer(layer: _Layer) -> None:
 
     def watched_statistic(layout):
         before = layer.ids()
+        if layer.stat in _EMPTY_WEIGHT_SPOILS and layer.blame.state.get("weight", np.zeros(1)).any():
+            raise _CannotCount(f"a weight of {layer.geom} is empty or infinite, and what {layer.stat} does with it was not studied")
         compute_statistic(layout)
         if layer.stat == "stat_identity" or not len(before):
             return
@@ -625,7 +636,9 @@ def _after_statistic(layer: _Layer, before: np.ndarray) -> None:
         return
     # a statistic that did not leave out an empty value is spoiled by it: the row is still a row without a value
     for name in layer.stat_needs.intersection(layer.blame.state):
-        layer.blame.lose(entered[layer.blame.state[name][entered] > 0], layer.stat_needs, infinite_too=True)
+        state = layer.blame.state[name][entered]
+        spoiled = state == 1 if name == "weight" else state > 0   # an infinite weight is used: it makes an infinite bar
+        layer.blame.lose(entered[spoiled], layer.stat_needs, infinite_too=True)
     for rows, cause in layer.empty:
         layer.blame.lose(rows, set(), otherwise=cause)
     _check_the_sum(layer, data)
@@ -688,14 +701,14 @@ def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number:
     if layer.traced:
         drawn = layer.rows_of(seen)
         lost = np.setdiff1d(layer.present, drawn)
-        counted["losses"] = tuple(_loss(layer, *group) for group in blame.groups(lost))
+        counted["losses"] = _losses(layer, blame.groups(lost))
         counted["at_edge"] = _apart(layer, edge, drawn)
         counted["partly"] = _apart(layer, partly, drawn)
         counted["hidden_by_zoom"] = _numbers(np.intersect1d(np.setdiff1d(zoomed, layer.rows_of(
             np.setdiff1d(seen, _tokens(layer, zoomed)))), drawn))
         return LayerCount(**counted)
     lost_rows = np.flatnonzero(layer.blame.lost)
-    counted["losses"] = tuple(_loss(layer, *group) for group in layer.blame.groups(lost_rows))
+    counted["losses"] = _losses(layer, layer.blame.groups(lost_rows))
     if layer.marks is not None:
         lost_marks = np.setdiff1d(layer.marks, seen)
         counted["marks"] = len(layer.marks)
@@ -729,12 +742,17 @@ def _numbers(ids: np.ndarray) -> tuple:
 
 def _apart(layer: _Layer, found: list, drawn: np.ndarray) -> tuple:
     """Rows that are drawn, but not where or not as the author would expect, as losses of their own kind."""
-    parts = []
-    for cause, aesthetics, rows in found:
-        rows = np.intersect1d(rows, drawn)
-        if len(rows):
-            parts.append(_loss(layer, cause, aesthetics, rows))
-    return tuple(parts)
+    kept = ((cause, aesthetics, np.intersect1d(rows, drawn)) for cause, aesthetics, rows in found)
+    return _losses(layer, [group for group in kept if len(group[2])])
+
+
+def _losses(layer: _Layer, groups) -> tuple:
+    """One loss for each cause and column: two computed columns (xmin, xmax) of one mapped column are one loss for the author."""
+    merged: dict = {}
+    for cause, aesthetics, rows in groups:
+        loss = _loss(layer, cause, aesthetics, rows)
+        merged.setdefault((loss.cause, loss.aesthetics, loss.columns), set()).update(loss.rows)
+    return tuple(Loss(*key, rows=tuple(sorted(rows))) for key, rows in merged.items())
 
 
 def _loss(layer: _Layer, cause: str, aesthetics: tuple, rows: np.ndarray) -> Loss:
@@ -742,8 +760,11 @@ def _loss(layer: _Layer, cause: str, aesthetics: tuple, rows: np.ndarray) -> Los
     mapping = layer.lay.mapping
     named: list[str] = []
     for name in aesthetics:
-        if name not in mapping:
-            name = next((parent for parent in _PARENTS.get(name, ()) if parent in mapping), name)
+        if name not in mapping:   # the parent that has the same fault in these rows, else the first one she mapped
+            parents = [parent for parent in _PARENTS.get(name, ()) if parent in mapping]
+            at_fault = [parent for parent in parents if cause != OTHER and parent in layer.blame.code
+                        and (layer.blame.code[parent][rows] == _CODE[cause]).any()]
+            name = next(iter(at_fault + parents), name)
         if name not in named:
             named.append(name)
     if cause in (ONE_VALUE, EMPTY_PANEL, ALONE) or (cause == OTHER and not aesthetics):
@@ -784,7 +805,11 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     if layer.draws != _RUG:
         for name in needed:
             has_place &= ~no_place[name]
-    visible = has_place & ~in_empty & ~no_panel
+    flat = _flat_at_the_edge(final, at_infinity) if layer.geom in _RECTANGLES else np.zeros(len(final), dtype=bool)
+    no_width = final["size"].isna().to_numpy() if layer.geom in _LINES_ONLY else np.zeros(len(final), dtype=bool)
+    if layer.geom == "geom_crossbar":
+        no_width = no_width & ~_paints(final["fill"])   # its box is still seen when it is filled
+    visible = has_place & ~in_empty & ~no_panel & ~flat & ~no_width
     alone = np.zeros(len(final), dtype=bool)
     taken = np.zeros(len(final), dtype=bool)
     partly = []
@@ -806,26 +831,37 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     # an empty panel hides the rows that had a value; those without one keep their own cause
     blame.lose(rows_of(ids[in_empty]), layer.needed | {"x", "y"}, otherwise=EMPTY_PANEL)
     blame.lose(rows_of(ids[no_panel]), set())
+    blame.lose(rows_of(ids[no_width]), {"size"})
+    for cause, at, rows in _at_infinity(blame, at_infinity, flat, ids, rows_of):
+        blame.lose(rows, set(), otherwise=cause, by=at)
     blame.lose(rows_of(ids[alone]), set(), otherwise=ALONE)
     blame.lose(rows_of(ids[taken]), set())
     blame.lose(rows_of(ids[~visible]), layer.needed | {"x", "y"})
     if not layer.traced:
         return ids[visible], [], np.zeros(0, dtype=int), []
-    edge: dict = {}
-    for name in places:
-        for line in np.flatnonzero(at_infinity[name] & visible):
-            edge.setdefault(int(ids[line]), set()).add(name)
+    edge = _at_infinity(blame, at_infinity, visible, ids, rows_of)
     zoomed = rows_of(ids[visible & _hidden_by_zoom(final, plot, panels, places)])
-    return ids[visible], _edge_groups(layer, edge, rows_of), zoomed, partly
+    return ids[visible], edge, zoomed, partly
 
 
-def _edge_groups(layer: _Layer, edge: dict, rows_of) -> list:
-    groups: dict = {}
-    for token, names in edge.items():
-        for row in rows_of(np.array([token])):
-            in_table = any(layer.blame.code[name][row] == _CODE[INFINITE] for name in names if name in layer.blame.code)
-            groups.setdefault((INFINITE if in_table else AXIS, tuple(sorted(names))), []).append(row)
-    return [(cause, names, np.array(rows)) for (cause, names), rows in sorted(groups.items())]
+def _at_infinity(blame: _Blame, at_infinity: dict, chosen: np.ndarray, ids: np.ndarray, rows_of) -> list:
+    """(cause, aesthetics, rows) of the chosen lines with an infinite place: the table held it, or the axis made it."""
+    names = sorted(at_infinity)
+    lines = np.flatnonzero(chosen & np.logical_or.reduce([at_infinity[name] for name in names])) if names else []
+    if not len(lines):
+        return []
+    patterns, which = np.unique(np.array([at_infinity[name][lines] for name in names]), axis=1, return_inverse=True)
+    which = np.asarray(which).reshape(-1)
+    found = []
+    for number in range(patterns.shape[1]):
+        at = tuple(name for name, on in zip(names, patterns[:, number]) if on)
+        rows = rows_of(ids[lines[which == number]])
+        in_table = np.zeros(len(rows), dtype=bool)
+        for name in at:
+            if name in blame.code:
+                in_table |= blame.code[name][rows] == _CODE[INFINITE]
+        found += [(cause, at, rows[mask]) for cause, mask in ((INFINITE, in_table), (AXIS, ~in_table)) if mask.any()]
+    return found
 
 
 def _after_coord(final: pd.DataFrame, coord):
@@ -840,6 +876,21 @@ def _after_coord(final: pd.DataFrame, coord):
                 values = np.asarray((coord.trans_x if name in _X else coord.trans_y).transform(values), dtype=float)
         no_place[name], at_infinity[name] = np.isnan(values), np.isinf(values)
     return no_place, at_infinity
+
+
+def _paints(colours: pd.Series) -> np.ndarray:
+    return colours.map(lambda one: one is not None and one == one and str(one).lower() not in ("none", "")).to_numpy(dtype=bool)
+
+
+def _flat_at_the_edge(final: pd.DataFrame, at_infinity: dict) -> np.ndarray:
+    """A rectangle with two opposite sides at the same infinity is drawn without any width: nothing is seen, unless it has an outline."""
+    flat = np.zeros(len(final), dtype=bool)
+    for low, high in (("xmin", "xmax"), ("ymin", "ymax")):
+        if low in at_infinity and high in at_infinity:
+            both = at_infinity[low] & at_infinity[high]
+            if both.any():
+                flat |= both & (np.sign(final[low].to_numpy(dtype=float)) == np.sign(final[high].to_numpy(dtype=float)))
+    return flat & ~_paints(final["color"]) if flat.any() else flat
 
 
 def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dict, panels: np.ndarray) -> np.ndarray:

@@ -106,6 +106,17 @@ CASES = {
     "an empty weight counts for nothing": (
         table(g=list("aabb"), w=[1.0, None, 2, 3]), {"x": "g", "weight": "w"}, [layer("geom_bar")], "not_used",
         {("no_value", ("w",)): [1]}),
+    "a bar with no place on a log axis, on either side": (
+        table(x=[1.0, 2, 3], y=[1.0, 0, 10]), XY, [layer("geom_col"), layer("scale_y_log10")], "rows",
+        {("axis_cannot_show", ("y",)): [1]}),
+    "an infinite weight makes an infinite bar": (
+        table(g=list("aabb"), w=[1.0, INF, 2, 3]), {"x": "g", "weight": "w"}, [layer("geom_bar")], "not_used", {}),
+    "a line range with an empty size has no line": (
+        table(x=[1.0, 2, 3], s=[1.0, None, 2]), {"x": "x", "ymin": "x", "ymax": "x", "size": "s"}, [layer("geom_linerange")], "rows",
+        {("no_value", ("s",)): [1]}),
+    "a tile with an empty width": (
+        table(x=[1.0, 2, 3], w=[1.0, None, 1]), {"x": "x", "y": "x", "width": "w"}, [layer("geom_tile")], "rows",
+        {("no_value", ("w",)): [1]}),
     "equal points are one mark, and a lost one is all its rows": (
         table(x=[1.0, 1, 2, 3, 3], y=[1.0, 1, 2, None, None]), XY, [layer("stat_unique")], "rows", {("no_value", ("y",)): [3, 4]}),
     "a count of points drops a row with an empty colour": (
@@ -261,7 +272,7 @@ def test_the_table_of_the_plot_is_not_changed():
 def unknown(plot):
     count = rows_not_drawn(plot)
     assert not count.known and count.layers == () and count.rows == TEN.height
-    assert not nothing_can_be_lost(plot) or "failed" in count.why_unknown
+    assert not nothing_can_be_lost(plot)
     return count.why_unknown
 
 
@@ -292,6 +303,22 @@ def test_random_points_with_limits_are_not_counted_after_the_draw():
     assert first.known and read_count(first.layers[0])[("no_value", ("y",))] == [3, 5]
     picture(plot)
     assert "before drawing" in unknown(plot)
+
+
+@pytest.mark.parametrize("name, mapping", [("geom_boxplot", {"x": "g", "y": "x"}), ("geom_density", {"x": "x"}), ("geom_violin", {"x": "g", "y": "x"}),
+                                           ("geom_smooth", {"x": "x", "y": "x"}), ("geom_count", {"x": "x", "y": "x"})])
+def test_an_empty_weight_that_was_not_studied_is_not_counted(name, mapping):
+    params = {"method": "lm"} if name == "geom_smooth" else {}
+    assert "weight" in unknown(make(TEN, {**mapping, "weight": "cn"}, layer(name, **params)))
+    if name not in ("geom_density", "geom_violin"):   # with any weight these two fail in plotnine itself, so there is no picture
+        assert rows_not_drawn(make(TEN, {**mapping, "weight": "x"}, layer(name, **params))).known
+
+
+def test_two_computed_columns_of_one_mapped_column_are_one_loss():
+    data = table(x=[1.0, 2, 3, 4], y=X1TO6[:4], w=[1.0, 1, None, 1])
+    one = rows_not_drawn(make(data, {**XY, "width": "w"}, layer("geom_tile"), layer("scale_x_continuous", limits=[1, 10]))).layers[0]
+    keys = [(loss.cause, loss.columns) for loss in one.losses]
+    assert len(keys) == len(set(keys)) and read_count(one) == {("no_value", ("w",)): [2], ("outside_limits", ("x",)): [0]}
 
 
 def test_a_table_that_already_has_the_name_of_the_number_is_not_counted():
