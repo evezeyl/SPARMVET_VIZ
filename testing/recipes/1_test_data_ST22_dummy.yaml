@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.9'
+  version: '1.10'
 
 # ── Data Schemas ──────────────────────────────────────────────────────────────
 # Fragment files: 1_test_data_ST22_dummy/{input_fields,wrangling,assembly,plots}/
@@ -203,7 +203,7 @@ additional_datasets_schemas:
     tier1:
       steps:
         # A column that says "this gene is on the list": a left join with this table gives it the value true for a gene on the list and empty for a gene that is not,
-        # which is how Virulence_by_ST keeps every sample (the inner joins of ST22_Anchor and AR1 drop the genes that are not on the list, and with them the samples that have none).
+        # which is how Virulence_by_ST keeps every sample (ST22_Anchor marks the genes the same way and keeps a sample that has none; the inner join of AR1 drops the genes that are not on the list, and with them the samples that have none).
         - action: polars_with_columns
           named_exprs:
             on_the_list: pl.lit(True)
@@ -408,7 +408,7 @@ joins:
 
   ST22_Anchor:
     ui_label: "ST22 Anchor"
-    description: "One row per sample, selected virulence gene and AMR gene hit (a sample with no AMR hit counts as one hit): metadata, FastP, ResFinder, MLST and VirulenceFinder joined, then only the genes of the APEC/STEC list kept (inner join)."
+    description: "One row per sample, selected virulence gene and AMR gene hit (a sample with no AMR hit counts as one hit): metadata, FastP, ResFinder, MLST and VirulenceFinder joined, then only the genes of the APEC/STEC list kept. A sample with none of them stays, with an empty gene name (one row per AMR gene hit)."
     from: [FastP, metadata_schema, ResFinder, MLST, VirulenceFinder, APEC_STEC_virulence_genes]
     tier1: !include '1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml'
     tier2:

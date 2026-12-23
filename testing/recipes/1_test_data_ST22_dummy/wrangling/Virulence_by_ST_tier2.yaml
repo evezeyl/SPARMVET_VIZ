@@ -24,9 +24,9 @@ steps:
       - "pl.col('sample_has_listed_gene')"
 
   - action: polars_fill_null
-    comment: "A sample with no listed virulence gene keeps its place in its sequence type: it is counted under this name, not dropped."
+    comment: "A sample with no listed virulence gene keeps its place in its sequence type: it is counted under this name, not dropped. The name is not a gene. Its number is the length of the APEC/STEC list (11 genes), and the figure's subtitle and description repeat it: change them together."
     columns: [Selected_Virulence_Genes]
-    value: "(no listed gene)"
+    value: "none of the 11 genes"
 
   - action: polars_group_by
     by: [sequence_type, sequence_type_label, samples_in_sequence_type, Selected_Virulence_Genes]

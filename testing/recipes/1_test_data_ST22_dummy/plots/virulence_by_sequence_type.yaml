@@ -1,5 +1,5 @@
 ui_label: "Virulence genes by sequence type"
-description: "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST."
+description: "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"none of the 11 genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
 from: gene_share_by_st
 mapping:
@@ -30,6 +30,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type
-    subtitle: "Colour: share of the samples of the ST that carry the gene. Number: how many samples.\nn = samples of the ST. No tile: the gene was not found in that ST."
+    subtitle: "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"none of the 11 genes\" is not a gene: no listed gene was found,\nor the sample has no VirulenceFinder result."
     x: Virulence gene
     y: Sequence type

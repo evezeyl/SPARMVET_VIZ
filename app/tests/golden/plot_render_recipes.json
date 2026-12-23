@@ -2568,7 +2568,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "virulence_bar": {
-     "description": "One bar per sample: the number of DIFFERENT virulence genes detected in the sample (VirulenceFinder) that are on the APEC/STEC list of the recipe. It counts genes, not table rows: the table behind the figure (ST22_Anchor) has one row per sample, virulence gene and AMR gene hit, so counting its rows would make a sample with more AMR hits look more virulent. The plot's own tier 3 makes one row per sample with the genes joined into one text (virulence_genes) and their number (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them is not in the table behind the figure.",
+     "description": "One bar per sample: the number of DIFFERENT virulence genes detected in the sample (VirulenceFinder) that are on the APEC/STEC list of the recipe. It counts genes, not table rows: the table behind the figure (ST22_Anchor) has one row per sample, virulence gene and AMR gene hit, so counting its rows would make a sample with more AMR hits look more virulent. The plot's own tier 3 makes one row per sample with the genes joined into one text (virulence_genes) and their number (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them stays, with a count of 0 and no bar.",
      "from": "virulence_genes_per_sample",
      "layers": [
       {
@@ -2620,7 +2620,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "virulence_by_sequence_type": {
-     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST.",
+     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"none of the 11 genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.",
      "from": "gene_share_by_st",
      "layers": [
       {
@@ -2660,7 +2660,7 @@
       {
        "name": "plotnine_labs",
        "params": {
-        "subtitle": "Colour: share of the samples of the ST that carry the gene. Number: how many samples.\nn = samples of the ST. No tile: the gene was not found in that ST.",
+        "subtitle": "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"none of the 11 genes\" is not a gene: no listed gene was found,\nor the sample has no VirulenceFinder result.",
         "title": "Virulence genes by sequence type",
         "x": "Virulence gene",
         "y": "Sequence type"
