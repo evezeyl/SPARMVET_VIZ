@@ -1427,8 +1427,12 @@ class Journal:
 
     def _append(self, event: dict) -> None:
         self.store.mkdir(parents=True, exist_ok=True)
-        with open(self._log, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+        with open(self._log, "a+b") as handle:
+            if handle.seek(0, os.SEEK_END):
+                handle.seek(-1, os.SEEK_END)
+                if handle.read(1) != b"\n":          # a last line that lost its newline: the new line is never joined to it
+                    handle.write(b"\n")
+            handle.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
 

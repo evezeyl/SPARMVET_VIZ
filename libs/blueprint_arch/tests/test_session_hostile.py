@@ -18,7 +18,7 @@ import yaml
 from blueprint_arch import draft_session
 from blueprint_arch.draft_session import CARD, DraftStore, SessionRefused
 from utils import recipe_edit
-from utils.recipe_edit import EditRefused, Journal, SetValue
+from utils.recipe_edit import Change, EditRefused, FileChange, Journal, SetValue
 
 SECRET = b"secret: sentinel-3f9a\n"
 
@@ -361,6 +361,22 @@ def test_09_a_file_the_include_check_cannot_read_is_refused(store, tmp_path, con
     else:
         archive = _zip_of(store, tmp_path, members=[(member, content)])
     _refused(store, archive, match="include lines")
+
+
+def test_04_a_change_after_a_lost_final_newline_stays_on_its_own_line(tmp_path):
+    root = tmp_path / "s" / "recipe"
+    root.mkdir(parents=True)
+    (root / "r.yaml").write_bytes(b"a: 1\n")
+    journal = Journal(root, tmp_path / "s" / "journal")
+    journal.commit(Change("one", [FileChange(root / "r.yaml", b"a: 1\n", b"a: 2\n")]))
+    log = tmp_path / "s" / "journal" / "journal.jsonl"
+    log.write_bytes(log.read_bytes().rstrip(b"\n"))
+    journal.commit(Change("two", [FileChange(root / "r.yaml", b"a: 2\n", b"a: 3\n")]))
+    assert [json.loads(line)["what"] for line in log.read_text().splitlines()] == ["one", "two"]
+    log.write_bytes(log.read_bytes().rstrip(b"\n"))
+    journal.undo()
+    journal.undo()
+    assert (root / "r.yaml").read_bytes() == b"a: 1\n"
 
 
 # -- 10 (the text sent to the Claude helper) is in app/tests/test_session_include_read_outside.py
