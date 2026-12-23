@@ -1,6 +1,7 @@
 # @deps
 # provides: app_ui (Shiny UI definition, page_fillable layout)
 # consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20)
+# consumes: app/src/www/guide_window.js (the movable guide window), app/handlers/recipe_guide_handlers.py (guide_window_ui)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
@@ -13,6 +14,7 @@
 from pathlib import Path
 from shiny import ui
 from app.src.bootloader import bootloader
+from app.handlers.recipe_guide_handlers import guide_window_ui
 from app.modules import frame_widths, home_return
 
 print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
@@ -150,6 +152,7 @@ app_ui = ui.page_fillable(
         ui.tags.script(src=_versioned("/preview_switch.js")),
         ui.tags.script(src=_versioned("/tab_reclick.js")),
         ui.tags.script(src=_versioned("/guide_fold.js")),      # the fold of the recipe guide panel tells the app (item 302)
+        ui.tags.script(src=_versioned("/guide_window.js")),      # "Open larger": the movable window of the guide that does not block the page (item 321)
         # the places of the audit dialog as the path of the lineage; the places that follow from a ticked place are derived (greyed)
         # the lineage panel of HOME in Audit mode: the list and the map of dots to choose the place of an audit step (D-0629, D-0634)
         ui.tags.script(src=_versioned("/lineage_view.js")),
@@ -181,6 +184,8 @@ app_ui = ui.page_fillable(
     )] if bootloader.get_ui_banner() else []),
 
     panel_widths_data(),
+
+    guide_window_ui(),     # the window of "Open larger" of the recipe guide: in the shell, so that no redraw of an output removes it (item 321)
 
     # 3-Zone Shell (ADR-029a)
     ui.layout_sidebar(
