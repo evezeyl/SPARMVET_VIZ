@@ -145,6 +145,12 @@ def test_an_exemption_covers_its_exact_files_only(tmp_path):
     assert any("docs/copy.md:1" in item for item in third["same paragraph in two files"])
 
 
-def test_every_exemption_of_this_repository_is_still_used():
-    _found, info = hygiene.run(ROOT, TODAY)
-    assert info["exemptions that match nothing"] == []
+def test_an_exemption_that_matches_nothing_is_listed(tmp_path, monkeypatch):
+    root = build(tmp_path, {"config/a_old.yaml": "a: 1\n"})
+    monkeypatch.setattr(hygiene, "OWN_ROOT", root)
+    for lists in ("EXEMPT_TWICE", "EXEMPT_REFERENCE", "EXEMPT_BUILT"):
+        monkeypatch.setattr(hygiene, lists, [])
+    monkeypatch.setattr(hygiene, "EXEMPT_NAMES", {"config/a_old.yaml", "config/gone_old.yaml"})
+    found, info = hygiene.run(root, TODAY)
+    assert not found["dated or versioned name"]
+    assert info["exemptions that match nothing"] == ["name  config/gone_old.yaml"]

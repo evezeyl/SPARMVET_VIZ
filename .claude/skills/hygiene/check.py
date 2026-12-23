@@ -180,6 +180,7 @@ def load_script(root: Path, name: str):
 
 # The scripts that are called belong to the checkout that holds this file.
 OWN_ROOT = Path(__file__).resolve().parents[3]
+SCRIPTS_ROOT = OWN_ROOT  # apart, so that a test can point OWN_ROOT (where the exemptions apply) at a made-up tree
 
 # ---------------------------------------------------------------- checks
 
@@ -205,7 +206,7 @@ def design_pages(repo: Repo) -> tuple[list[str], list[str]]:
 
 
 def broken_references(repo: Repo, used: set) -> list[str]:
-    links = load_script(OWN_ROOT, "check_doc_links")
+    links = load_script(SCRIPTS_ROOT, "check_doc_links")
     found = links.find_problems(repo.root, repo.live_docs())
     targets = sorted({t for _f, _n, _k, t in found})
     ignored = set()
@@ -218,7 +219,7 @@ def broken_references(repo: Repo, used: set) -> list[str]:
 
 
 def old_words(repo: Repo) -> list[str]:
-    audit = load_script(OWN_ROOT, "audit_old_words")
+    audit = load_script(SCRIPTS_ROOT, "audit_old_words")
     if audit is None:
         return []
     words = {w: re.compile(rx, re.I) for w, rx in audit.WORDS.items()}
