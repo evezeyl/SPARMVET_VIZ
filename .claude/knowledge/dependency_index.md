@@ -741,8 +741,8 @@
 
 ## `app/modules/plan_composer.py`
 - **Role:** `ref`
-- **provides:** `function:compose`, `function:compose_plan_book`, `function:composition_order`, `function:compose_candidate_plan_book`, `class:Composition`, `class:PlanComposerBug`, `function:plan_book_for_the_gate`
-- **consumes:** `app/shared/build.py (ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`, `schemas_of: the parts of the build`, `BP-S8b`, `BP-S8c)`, `app/modules/orchestrator.py (refuse_an_unsound_audit_form`, `DataOrchestrator.locator`, `read_memo)`, `app/modules/opening_build.py (plan_places)`, `libs/utils/src/utils/build_failure.py (step_failure_error)`, `libs/utils/src/utils/plan_book.py`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/audit_copy.py`
+- **provides:** `function:compose`, `function:compose_plan_book`, `function:composition_order`, `class:Composition`, `class:PlanComposerBug`, `function:plan_book_for_the_gate`
+- **consumes:** `app/shared/build.py (ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`, `schemas_of: the parts of the build`, `BP-S8b`, `BP-S8c)`, `app/modules/orchestrator.py (refuse_an_unsound_audit_form`, `DataOrchestrator.locator`, `read_memo)`, `app/modules/opening_build.py (plan_places)`, `libs/utils/src/utils/build_failure.py (step_failure_error)`, `libs/utils/src/utils/plan_book.py`, `libs/utils/src/utils/recipe_graph.py`
 - **consumed_by:** `app/tests/test_plan_composer_places.py`, `app/tests/test_plan_composer_audit.py`, `app/modules/audit_run.py`, `libs/utils/src/utils/table_keys.py`, `app/modules/session_manager.py`, `app/handlers/filter_and_audit_handlers.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0325`, `D-0351`, `D-0358`, `D-0195`, `D-0326`, `D-0342`, `D-0176)`
 
@@ -1924,12 +1924,6 @@
 - **consumes:** `testing/deployments/ (writes deployment file)`, `app/shared/helper_deployment.py (the `users` key`, `D-1157`, `D-1300)`
 - **consumed_by:** `app/tests/test_create_test_deployment_users.py`
 - **doc:** `docs/workflows/connector.qmd`, `.claude/knowledge/architecture_decisions.md#ADR-048`
-
-## `assets/scripts/debug_bootstrap_viz_yamls.py`
-- **Role:** `info`
-- **provides:** `script:debug_bootstrap_viz_yamls`
-- **consumes:** `libs/viz_factory/tests/test_data/ (writes bootstrapped YAML test data analysis recipes)`
-- **doc:** `.claude/knowledge/architecture_decisions.md#ADR-041`
 
 ## `assets/scripts/dry_run_big_move.py`
 - **Role:** `info`

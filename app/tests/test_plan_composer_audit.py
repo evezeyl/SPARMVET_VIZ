@@ -1,36 +1,24 @@
-"""The plan of an audit copy, the plan of a candidate step, the reuse of the plan of the audit as it is, and the plan for the gate of a key drop (`app/modules/plan_composer.py`).
+"""The plan of an audit copy and the plan for the gate of a key drop (`app/modules/plan_composer.py`).
 
 Promises of the old `test_plan_composer.py` that no test held after the recipe format changed, written again for the `from:` form (the world of `from_s5_world.py`: tables T and M, the
 join J, the named T2 j2, the named T3 j3, plots on each):
 - the plan of an audit copy follows its audit steps and the plan of the original does not move; a filter changes no column;
-- a candidate plan is the plan of the recipe with ONE more step; the audit copy given is not changed; a drop that a later filter needs fails in the candidate and the walk says the build
-  fails; a drop the gate refuses makes no candidate;
-- a candidate that reuses the composition of the audit as it is gives the book of a full recomposition, and reads only the sources the place needs;
 - the plan for the gate: a bug of the composer is logged, told and raised, never "cannot tell"; the cases of the recipe or the caller give None and no notice.
 
-Mutation index (each seen failing, see the handoff): MUTATION PC6 the candidate recomposes the recipe without the new step; PC7 `plan_book_for_the_gate` gives None for a bug of the
-composer. (A candidate that reuses the composition and takes the place the step changed is stopped by the number of steps of that place, a second guard of the code; the guard of the
-definition itself is proved in `test_plan_composer_places.py`, MUTATION PC4a.)
+Mutation index (each seen failing, see the handoff): MUTATION PC7 `plan_book_for_the_gate` gives None for a bug of the composer. (MUTATION PC6, the candidate plan, went with
+`compose_candidate_plan_book`, retired, item 311 of FOR_EVE/QUESTIONS.md.)
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_plan_composer_audit.py -q
 """
 from __future__ import annotations
 
-import copy
-from unittest import mock
 
 import pytest
 
-from app.modules import plan_composer
-from app.modules.plan_composer import BUG_NOTICE, PlanComposerBug, compose, compose_candidate_plan_book, compose_plan_book, plan_book_for_the_gate
-from app.shared.build import ingredient_parts
+from app.modules.plan_composer import BUG_NOTICE, PlanComposerBug, compose, compose_plan_book, plan_book_for_the_gate
 from app.tests.from_s5_world import FromWorld
-from utils import key_drop
 from utils.audit_copy import AuditCopyError, add_step, start_audit
 from utils.errors import RecipeLoadError
-from utils.lineage_records import BUILD_FAILS, Start
-from utils.lineage_walk import walk
-from utils.plan_book import Plan, PlanFailure
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 
@@ -118,75 +106,6 @@ def test_a_drop_of_a_join_key_is_refused_with_the_plan_and_the_copy_is_not_chang
     with pytest.raises(AuditCopyError, match="read as a join key"):
         add_step(audit, "T1:T", drop("sample_id"), "because", plans=base.book)
     assert audit.created == 0 and audit.recipe == original.raw, "a refused call changes nothing"
-
-
-# ---- a candidate -----------------------------------------------------------------------------------------------------------------------------------------------------
-
-def test_a_candidate_plan_is_the_plan_of_the_recipe_with_one_more_step_and_changes_nothing_given(world, original):
-    base = compose(world.orch, "tiny", original)
-    audit = start_audit(original.raw, "1a2b3c4d")
-    before = copy.deepcopy((audit.recipe, audit.created))
-    cand = compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:M", drop("note"), base.book)
-    assert (audit.recipe, audit.created) == before, "the audit copy given is not changed"
-    n = len(base.graph.node("T1:M").steps)
-    assert cand.get("T1:M", n + 1).names == tuple(x for x in base.book.get("T1:M", n).names if x != "note")
-    assert end_of(cand, base.graph, "T1:T") == end_of(base.book, base.graph, "T1:T"), "a table beside is the same"
-
-
-def test_a_drop_of_a_column_a_later_filter_needs_is_refused_and_its_candidate_plan_shows_that_the_build_would_fail(world, original, monkeypatch):
-    """j3 filters on `score`; dropping `score` at T breaks that filter. The gate refuses the drop (D-0782 b, D-0927), so no candidate is made. A candidate made past that rule shows that the
-    refusal is right: the engine's plan fails at the filter, and the walk says so (`BUILD_FAILS`) beside its own reading."""
-    base = compose(world.orch, "tiny", original)
-    audit = start_audit(original.raw, "1a2b3c4d")
-    with pytest.raises(AuditCopyError, match="names 'score'"):
-        compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:T", drop("score"), base.book)
-    monkeypatch.setattr(key_drop.DropGate, "later_use_problem", lambda self, place, columns: None)
-    cand = compose_candidate_plan_book(world.orch, "tiny", original, audit, "T1:T", drop("score"), base.book)
-    assert isinstance(cand.get("T2:j2", 1), PlanFailure) and "score" in cand.get("T2:j2", 1).sentence and isinstance(cand.get("T1:J", 1), Plan)
-    levels = ("source", "T1", "T2", "T3")
-    line = next(x for x in walk(base.graph, base.book, Start("T1:T", "score"), levels=levels, kind="drop", candidates={"T1:T": cand}).lines if x.place == "T1:T")
-    broken = [c for c in line.consequences if c.code == BUILD_FAILS]
-    assert line.consequences_checked and broken and broken[0].place == "T2:j2" and "score" in broken[0].get("sentence")
-    unchecked = next(x for x in walk(base.graph, base.book, Start("T1:T", "score"), levels=levels, kind="drop").lines if x.place == "T1:T")
-    assert not unchecked.consequences_checked, "without candidate plans the walk says it did not check"
-
-
-def test_a_candidate_for_a_drop_the_gate_refuses_is_not_made(world, original):
-    base = compose(world.orch, "tiny", original)
-    with pytest.raises(AuditCopyError, match="read as a join key"):
-        compose_candidate_plan_book(world.orch, "tiny", original, start_audit(original.raw, "1a2b3c4d"), "T1:T", drop("sample_id"), base.book)
-
-
-# ---- a candidate that reuses the composition of the audit as it is ----------------------------------------------------------------------------------------------------
-
-def candidate_graph(audit, place, step, plans):
-    trial = audit.__class__(copy.deepcopy(audit.original), copy.deepcopy(audit.recipe), audit.audit_id, audit.created)
-    add_step(trial, place, copy.deepcopy(step), "candidate", plans=plans)
-    return build_graph(trial.recipe)
-
-
-@pytest.mark.parametrize("place, column", [("T1:T", "extra"), ("T1:M", "note"), ("T1:J", "extra"), ("T2:j2", "note"), ("T3:j3", "extra")])
-def test_a_candidate_that_reuses_the_composition_gives_the_book_of_a_full_recomposition(world, original, place, column):
-    base = compose(world.orch, "tiny", original)
-    audit = start_audit(original.raw, "1a2b3c4d")
-    fresh = compose_candidate_plan_book(world.orch, "tiny", original, audit, place, drop(column), base.book)
-    cheap = compose_candidate_plan_book(world.orch, "tiny", original, audit, place, drop(column), base.book, base=base)
-    graph = candidate_graph(audit, place, drop(column), base.book)
-    assert same_book(cheap, fresh, graph)
-    assert not end_of(cheap, graph, place).has(column), "the place the step is written at has the plan WITH the step, not the plan taken from the base"
-
-
-def test_the_reuse_reads_only_the_sources_the_place_needs(world, original):
-    base = compose(world.orch, "tiny", original)
-    audit = start_audit(original.raw, "1a2b3c4d")
-
-    def reads(place, column, **kwargs):
-        with mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
-            compose_candidate_plan_book(world.orch, "tiny", original, audit, place, drop(column), base.book, **kwargs)
-        return sorted(call.args[0] for call in read.call_args_list)
-    assert reads("T2:j2", "note", base=base) == [], "a named T2: no source is read again"
-    assert reads("T1:M", "note", base=base) == ["M"], "a tier 1 of a source: that source only"
-    assert reads("T1:M", "note") == ["M", "T"], "without the base everything is read again"
 
 
 # ---- the plan for the gate -------------------------------------------------------------------------------------------------------------------------------------------
