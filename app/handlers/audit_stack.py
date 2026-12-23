@@ -364,6 +364,18 @@ def define_server(input, output, session, *,
                 return ui.span()
             return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
+        def _incomplete_div():
+            """The sentences "incomplete removal" under the counts line (question 322, D-1650): the same condition would still remove rows at another place; ids that look like a removed one remain. Each only
+            when true; they inform and block nothing. The fault of a reader is told and no sentence is made up."""
+            if not table_place or not open_recipe or not open_recipe.get("incomplete"):
+                return ui.span()
+            try:
+                sentences = open_recipe["incomplete"](table_place)
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack.incomplete", "the check for an incomplete removal is not given", TOLD_BY_THE_TABLE)
+                return ui.span()
+            return ui.div(*[ui.div(text, class_="spv-text-sm spv-audit-incomplete", role="status") for text in sentences], class_="spv-audit-incomplete-block") if sentences else ui.span()
+
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
         # a TABLE shown (slice 3b): the heading names the table as the lineage writes it ("ResFinder: Table, T1"); the plot's name otherwise
@@ -476,7 +488,7 @@ def define_server(input, output, session, *,
             )
 
         orphan_block = ui.div(ui.h6("Steps that cannot be placed"), *orphan_cards, class_="spv-audit-orphans") if orphan_cards else ui.span()
-        return ui.div(adj_header, _samples_div(), orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
+        return ui.div(adj_header, _samples_div(), _incomplete_div(), orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step at one place (D-0780)

@@ -488,3 +488,7 @@ Existing tokens only. On the map and in the tree of BLUEPRINT, an error (severit
 ## 22. BLUEPRINT problem to its place (BP-PROBLEM-CLICK, D-1407, 2026-12-17; PROVISIONAL, `theme.css` section 43)
 
 Existing tokens only. A BLUEPRINT line of the Alerts panel that opens its place is a button drawn as text: it keeps the colour of its line (section 1c, 1e), is underlined, and shows a 2px `#345beb` outline on hover and keyboard focus (as the lineage dots, section 9g; an outline, never a fill change). The "!" or "i" of a BLUEPRINT map dot is clickable (pointer cursor). No new colour, no new size.
+
+## 23. HOME Audit mode: the sentences "incomplete removal" (question 322, D-1650, 2026-12-23; PROVISIONAL, `theme.css` after `.spv-audit-samples`)
+
+Existing tokens only. The one or two sentences under the counts line of the right panel (`.spv-audit-incomplete`) are the information line of section 20: the amber tint `#fff3cd` with the text `#856404` (section 1e) and a 3px `#ffc107` left bar, 0.75rem / 400. They are information, not an error: no error red. No new colour, no new size.
