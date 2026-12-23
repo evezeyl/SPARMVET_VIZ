@@ -348,8 +348,8 @@ def test_a_joined_table_has_a_made_of_tag_and_no_other_node_has_one(world):
     assert by["T1:ResFinder"]["made_of"] == "" and by["P:amr_heatmap"]["made_of"] == ""
 
 
-def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_inner_join(world):
-    """ST22_Anchor joins the metadata SECOND and APEC LAST as an inner join (the defect of 2026-12-02: the tag put meta last and hid the inner join)."""
+def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_joins(world):
+    """ST22_Anchor joins the metadata SECOND and APEC LAST (the defect of 2026-12-02: the tag put meta last). Its last join is a left join since item 354."""
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
     tag = by["T1:ST22_Anchor"]["made_of"]
@@ -359,10 +359,10 @@ def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_in
     detail = by["T1:ST22_Anchor"]["detail"]
     steps = [ln for ln in detail if ln[:2] in {f"{k}." for k in range(1, 10)}]
     assert steps[0].startswith("1. FastP (base table)") and steps[1].startswith("2. left join with the metadata on sample_id")
-    assert steps[-1].startswith("6. inner join with") and "VF_gene" in steps[-1] and "keeps only the rows found in both" in steps[-1]
+    assert steps[-1].startswith("6. left join with") and "VF_gene" in steps[-1] and "keeps every row of the table so far" in steps[-1]
     assert any("appears more than once on the right adds rows" in ln for ln in detail)
     anchor = lin.node("T1:ST22_Anchor")
-    assert [j.number for j in anchor.joins] == sorted(j.number for j in anchor.joins) and [j.how for j in anchor.joins] == ["left"] * 4 + ["inner"]
+    assert [j.number for j in anchor.joins] == sorted(j.number for j in anchor.joins) and [j.how for j in anchor.joins] == ["left"] * 5
 
 
 def _node(**kw):
