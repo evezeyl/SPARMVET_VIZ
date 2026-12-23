@@ -2589,7 +2589,7 @@
 ## `libs/utils/src/utils/list_params.py`
 - **Role:** `ref`
 - **provides:** `function:text_for_list`
-- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/tests/test_list_params.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/tests/test_text_where_a_list_is_meant.py`, `app/tests/test_text_where_a_list_is_meant_recipe.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-106`
 
 ## `libs/utils/src/utils/location_overrides.py`

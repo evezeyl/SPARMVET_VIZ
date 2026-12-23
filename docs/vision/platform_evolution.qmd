@@ -32,30 +32,9 @@ This approach directly supports **Low-Level Coding** — the practice where doma
 
 ---
 
-## 3. The Gallery & Example Pattern (ADR-025)
+## 3. The Gallery & Example Pattern (ADR-025, ADR-106)
 
-The Gallery is a **Visual Cookbook** — a curated collection of verified plot examples. Each entry is a 3-part **Example**:
-
-::: {.callout-important}
-**The 3-Part Example Contract (ADR-025)**
-
-1. **Data Header** — A TSV snippet (first 5 rows) showing the expected column structure.
-2. **YAML Data analysis recipe** — The exact copy-paste data analysis recipe that produced the plot. Nothing more, nothing less.
-3. **Rendered Plot** — The PNG output from that exact data analysis recipe, serving as visual confirmation.
-:::
-
-This pattern ensures that **every plot in the system is fully reproducible by copying its example**. A user finding an interesting visualisation can immediately understand what data shape is required, copy the data analysis recipe, adapt the column names, and render their own version.
-
-### Gallery Generation
-
-(The runner `viz_factory_integrity_suite.py` was removed, ADR-106 V10; this is a plan that needs another tool.) The runner would support a `--gallery` flag that auto-generates a `gallery_report.md` document combining all three example parts for every registered component.
-
-```bash
-# Generate full gallery across all VizFactory layers:
-./.venv/bin/python libs/viz_factory/tests/viz_factory_integrity_suite.py \
-    --gallery \
-    --output tmp/gallery
-```
+Each Gallery example is a folder under `assets/gallery_data/` with a recipe (`data_analysis_recipe.yaml`), example data (`example_data.tsv`), a guidance page (`example_meta.md`) and a drawn preview (`preview_plot.png`). The Gallery browses these files; it draws nothing while the app runs.
 
 ---
 

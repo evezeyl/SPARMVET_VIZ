@@ -266,7 +266,7 @@ The browser download stays. When an export is complete (the results bundle and t
 
 ---
 
-**Deferred, not decided (old spec section 7, this page):** per-plot height and width control before bundling (EXPORT-4; D-0294 keeps plot width and height as format fields), the TubeMap picture in the report (EXPORT-TUBEMAP), selective per-tier tick boxes (EXPORT-2, explicitly not built: the content follows the state), a choice of plots to export (removed, D-0292), a server-side write to the user's own place (done differently: section 12), and a configurable content of the export per app features file (deferred pending funding or new use cases). A progress line during the 60 to 85 seconds the build takes is a task (EXPORT-PROGRESS).
+**Deferred, not decided (old spec section 7, this page):** per-plot height and width control before bundling (EXPORT-4; D-0294 keeps plot width and height as format fields), selective per-tier tick boxes (EXPORT-2, explicitly not built: the content follows the state), a choice of plots to export (removed, D-0292), a server-side write to the user's own place (done differently: section 12), and a configurable content of the export per app features file (deferred pending funding or new use cases). A progress line during the 60 to 85 seconds the build takes is a task (EXPORT-PROGRESS). The TubeMap picture (EXPORT-TUBEMAP) is moot: TubeMap is retired.
 
 ---
 
