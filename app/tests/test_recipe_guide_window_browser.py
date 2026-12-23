@@ -5,7 +5,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 
 # @deps
 # provides: test:recipe_guide_window_browser
-# consumes: app/src/www/guide_window.js, app/handlers/recipe_guide_handlers.py (guide_window_ui), app/src/ui.py, config/ui/theme.css (section 46), app/tests/gate_stage.py
+# consumes: app/src/www/guide_window.js, app/handlers/recipe_guide_handlers.py (guide_window_ui), app/src/ui.py, config/ui/theme.css (section 47), app/tests/gate_stage.py
 # consumed_by: CI
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/current_limits.md
 # @end_deps
@@ -146,6 +146,67 @@ def test_the_window_goes_when_the_user_leaves_home(browser: Browser, tmp_path, w
             assert page.locator(WINDOW).evaluate("e => e.open") is False
             _go(page, "Home")
             assert page.locator(WINDOW).evaluate("e => e.open") is False, "the app does not open it again by itself"
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def test_escape_in_another_modal_leaves_the_window_alone(browser: Browser, tmp_path, with_guide):
+    """The Escape handler acts only while the focus is inside the window: a Bootstrap modal (like the ones Shiny shows) closes by its own rule and the window stays."""
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            _ready(page)
+            page.evaluate("""() => {
+                const m = document.createElement('div');
+                m.className = 'modal'; m.id = 'scratch_modal'; m.tabIndex = -1;
+                m.innerHTML = '<div class="modal-dialog"><div class="modal-content"><div class="modal-body"><button id="scratch_ok" class="btn">ok</button></div></div></div>';
+                document.body.appendChild(m);
+                bootstrap.Modal.getOrCreateInstance(m).show();
+            }""")
+            expect(page.locator("#scratch_modal")).to_be_visible()
+            page.locator("#scratch_ok").focus()
+            page.keyboard.press("Escape")
+            expect(page.locator("#scratch_modal")).not_to_be_visible(timeout=10_000)      # the modal closed by its own rule
+            assert page.locator(WINDOW).evaluate("e => e.open"), "Escape in the modal did not close the window"
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def test_focus_returns_to_the_recipe_button_when_the_opener_was_drawn_again(browser: Browser, tmp_path, with_guide):
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            _ready(page)
+            page.evaluate("() => { window.__old = document.getElementById('recipe_guide_larger'); }")
+            set_mode(page, "audit")      # the panel is drawn again: the button that opened the window is a new element
+            expect(page.locator("#audit_nodes_header_ui")).to_be_visible(timeout=60_000)
+            g.wait_shiny(page, 60_000)
+            assert page.evaluate("() => !document.body.contains(window.__old)"), "the opener really was replaced"
+            page.locator(TITLE).focus()
+            page.keyboard.press("Escape")
+            expect(page.locator(WINDOW)).not_to_be_visible()
+            assert page.evaluate("() => document.activeElement.id") == "btn_recipe_guide"
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def test_a_change_of_recipe_changes_the_text_and_the_window_stays_open(browser: Browser, tmp_path, with_guide):
+    """Chosen behaviour: the window shows the guide of the recipe now open (the app never closes it for the user); the second staged recipe has no guide."""
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            _ready(page)
+            before = _box(page)
+            page.select_option("#data_analysis_recipe_id", g.OTHER)
+            expect(page.locator(WINDOW)).to_contain_text("wrote no guide", timeout=240_000)
+            expect(page.locator(WINDOW)).not_to_contain_text("Which samples carry the gene?")
+            assert page.locator(WINDOW).evaluate("e => e.open")
+            after = _box(page)
+            assert abs(after["x"] - before["x"]) <= 1 and abs(after["y"] - before["y"]) <= 1, "the place is kept"
+            g.wait_shiny(page, 240_000)      # the app is still opening the second recipe: let it finish before it is stopped
             assert not g.server_errors(log)
         finally:
             page.close()

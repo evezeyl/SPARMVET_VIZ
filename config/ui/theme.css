@@ -43,7 +43,7 @@
  *  42. HOME Exploration: the Tables section of the left panel (D-1397 to D-1400)
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
  *  45. HOME: the guide of the recipe: the button above Info, the accordion panel in the right panel, the pop-up (D-1655, D-1658; item 302)
- *  46. HOME: the movable window of the recipe guide, "Open larger" (item 321)
+ *  47. HOME: the movable window of the recipe guide, "Open larger" (item 321)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1537,7 +1537,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-guide-accordion .accordion-button:not(.collapsed) { background: #ffffff; box-shadow: none; }
 .spv-guide-accordion .accordion-body { padding: 8px; }
 
-/* ── 46. HOME: the movable window of the recipe guide, "Open larger" (item 321; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 1d, 2, 3a, 9a) ──── */
+/* ── 47. HOME: the movable window of the recipe guide, "Open larger" (item 321; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 1d, 2, 3a, 9a) ──── */
 dialog.spv-guide-win { position: fixed; inset: auto; margin: 0; padding: 0; width: min(560px, 90vw); height: 60vh; min-width: 280px; min-height: 160px; max-width: 95vw; max-height: 95vh; z-index: 20; display: none; flex-direction: column; resize: both; overflow: hidden; background: #ffffff; color: #1a1a1a; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 dialog.spv-guide-win[open] { display: flex; }
 .spv-guide-win-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; min-height: 32px; padding: 4px 8px; background: #f8f9fa; border-bottom: 1px solid #e9ecef; cursor: move; touch-action: none; user-select: none; }
