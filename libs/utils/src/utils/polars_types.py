@@ -6,7 +6,7 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
+# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, function:decimal_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/ingestion/src/ingestion/declared.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
@@ -77,6 +77,25 @@ def dtype_with_parameters(name: str, field: dict):
     if name == "Datetime":
         return pl.Datetime(field.get("time_unit", "us"), field.get("time_zone"))
     return cls()
+
+
+def decimal_problem(field: dict) -> Optional[str]:
+    """Why a Decimal field does not say how many digits to keep, in a few words; None when it does (Eve, 2026-12-23, item 417: never rounded silently).
+
+    `scale` (digits after the point) is required; `precision` (digits in all, 1 to 38, the default) is not."""
+    def whole(value) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool)
+
+    scale, precision = field.get("scale"), field.get("precision")
+    if scale is None:
+        return "no number of decimals (scale) is written"
+    if not whole(scale) or scale < 0:
+        return f"scale is {scale!r}, not a whole number from 0"
+    if precision is not None and not (whole(precision) and 1 <= precision <= 38):
+        return f"precision is {precision!r}, not a whole number from 1 to 38"
+    if scale > (precision if precision is not None else 38):
+        return f"scale is {scale}, more than the {precision if precision is not None else 38} digits the number can hold"
+    return None
 
 
 def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:

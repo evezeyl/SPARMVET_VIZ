@@ -392,6 +392,8 @@ def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSugge
         if type_name in FORMAT_EXAMPLES and "format" not in fields[c.key]:
             first, second = FORMAT_EXAMPLES[type_name]
             notes.append(f"Table '{table}', column '{c.header}': write its format (how the {type_name} is written, for example {first} or {second}); the app does not guess it.")
+        if type_name == "Decimal":
+            notes.append(f"Table '{table}', column '{c.header}': write its scale (the number of digits after the point, for example 2); the app does not choose it.")
         if c.header in choice.types:
             notes.append(f"Table '{table}', column '{c.header}': the type is {type_name}, as you changed it (the rule proposed {c.type}).")
         elif as_text and c.type != TEXT_TYPE:

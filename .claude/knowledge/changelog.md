@@ -10,6 +10,7 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 - A proposed date field (new recipe, "Propose the fields") carries `format: '%Y-%m-%d'`; dates that also fit year-day-month are proposed as `String`. BLUEPRINT's field table has a box for `format`.
 - The Gallery examples `point_simple` and `point_faceted` write `%Y-%m-%d` (pictures unchanged).
 
+- ⚠️ 🔑 **Every `Decimal` field states `scale`** (new check FD08). A recipe without it is refused, and a value with more digits after the point than `scale` is refused by name when read (before: `1.234` became `1` without a word). BLUEPRINT's field table has a box for it.
 ---
 
 ## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517)

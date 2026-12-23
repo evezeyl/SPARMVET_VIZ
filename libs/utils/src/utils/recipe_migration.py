@@ -116,6 +116,8 @@ def _field_edits(text: str, fields: yaml.Node, report: List[str], where: str) ->
                 report.append(f"{where}.{_scalar_text(slug_node)}: type {old} -> {new_name}")
                 if new_name in FORMAT_EXAMPLES and _find(definition, "format") is None:
                     report.append(f"{where}.{_scalar_text(slug_node)}: a person must write the format of this {new_name}; it is not guessed")
+                if new_name == "Decimal" and _find(definition, "scale") is None:
+                    report.append(f"{where}.{_scalar_text(slug_node)}: a person must write the scale (digits after the point) of this Decimal; it is not chosen")
     return edits
 
 

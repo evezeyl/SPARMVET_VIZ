@@ -1428,6 +1428,15 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         return ui.tags.input(type="text", value="" if current_format is None else str(current_format), placeholder=f"format, for example {example}" if example else "format",
                              class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Format of {name}"})
 
+    def _scale_input(name: str, type_name: str, current_scale, in_data):
+        """The `scale` of a Decimal column (item 417: required, never chosen by the app). Shown also when another type still has one, so it can be cleared."""
+        if type_name != "Decimal" and current_scale is None:
+            return None
+        script = f"Shiny.setInputValue({json.dumps(ns('scale_change'))}, {{name: {json.dumps(name)}, value: this.value}}, {{priority: 'event'}});"
+        hint = "digits after the point (scale)" if in_data is None else f"scale: the data file has up to {in_data} digits after the point"
+        return ui.tags.input(type="text", inputmode="numeric", value="" if current_scale is None else str(current_scale), placeholder=hint,
+                             class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Scale of {name}", "title": hint})
+
     # --- fields of a table (design 2.5)
     def fields_panel(m: ScreenModel, sel: Selection):
         rows = m.fields_of(sel)
@@ -1442,7 +1451,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             k = _key(r["name"])
             body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else "")),
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
-                                              _format_input(r["name"], r["type"], r["format"])),
+                                              _format_input(r["name"], r["type"], r["format"]),
+                                              _scale_input(r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)),
                                    ui.tags.td(ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
@@ -1490,6 +1500,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         act = input.format_change()
         name, value = act["name"], act["value"]
         finish(m.set_field_format(sel, name, value), lambda both: m.set_field_format(sel, name, value, change_shared=both))
+
+    @reactive.effect
+    @reactive.event(input.scale_change)
+    def _scale_change():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.scale_change()
+        name, value = act["name"], act["value"]
+        finish(m.set_field_scale(sel, name, value), lambda both: m.set_field_scale(sel, name, value, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.table_file)

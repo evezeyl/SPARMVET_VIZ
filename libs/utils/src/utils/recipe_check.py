@@ -52,7 +52,7 @@ from utils.formula_check import exponent_columns, formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, dtype_with_parameters, format_problem, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
@@ -674,6 +674,8 @@ class _Check:
                     self.add("FD05", f"{path}.{key}", f"{key} is for {', '.join(users)}, not {type_}", f"remove {key}")
             if type_ in FORMAT_EXAMPLES:
                 self.date_format(definition, type_, path)
+            if type_ == "Decimal":
+                self.decimal_scale(definition, path)
             if type_ == "Enum" and not (isinstance(definition.get("categories"), list) and definition["categories"]
                                          and all(isinstance(c, str) for c in definition["categories"])):
                 self.add("FD05", f"{path}.categories", "an Enum needs its levels, in order", "write categories: [low, high]")
@@ -691,6 +693,17 @@ class _Check:
         self.add("FD07", f"{path}.format",
                  f"The column {column!r} of the table {table.rsplit('.', 1)[-1]!r} is declared {type_name}, and {problem}. The app does not guess how it is written.",
                  f"write format in the field, as the data is written: for example format: '{first}' or format: '{second}'")
+
+    def decimal_scale(self, definition: dict, path: str) -> None:
+        """FD08 (item 417): a Decimal column states how many digits it keeps after the point; no value is rounded without a word."""
+        problem = decimal_problem(definition)
+        if problem is None:
+            return
+        table, _, column = path.rpartition(".input_fields.")
+        key = "precision" if problem.startswith("precision") else "scale"
+        self.add("FD08", f"{path}.{key}",
+                 f"The column {column!r} of the table {table.rsplit('.', 1)[-1]!r} is declared Decimal, and {problem}. The app does not choose how many to keep.",
+                 "write scale in the field, the number of digits after the point: for example scale: 2 (1.25) or scale: 0 (whole numbers)")
 
     # -- steps
     def tiers(self, parent: Any, path: str, code: str, element: str, table_id: Any) -> "_Tiers":

@@ -49,7 +49,8 @@ Only the columns written in `input_fields` are read. A declared column that is m
 | `null_values`, `strip` | Override the schema's setting for this field. | `null_values: ["", "NA"]` |
 | `categories` | The levels of an `Enum` field. | `categories: [low, high]` |
 | `format` | **Required** on every `Date`, `Datetime` and `Time` field: how the text is written in the file. See "Dates and times" below. | `format: "%Y-%m-%d"` |
-| `precision`, `scale` | Digits of a `Decimal` field. | `precision: 10` |
+| `scale` | **Required** on every `Decimal` field: the digits kept after the point. A value with more digits is refused, never rounded. | `scale: 2` |
+| `precision` | Digits in all of a `Decimal` field, 1 to 38 (38 when not written). | `precision: 10` |
 | `time_unit`, `time_zone` | Parameters of a `Datetime` field. | `time_unit: us` |
 
 Every data schema also states `null_values` and `strip` (see the authoring guide): there is no default.
