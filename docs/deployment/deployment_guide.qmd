@@ -86,7 +86,7 @@ For IRIDA, the app downloads files from the IRIDA REST API into `local_cache` be
 | Field | Default if absent | Effect |
 |---|---|---|
 | `default_data_analysis_recipe` | None | The data analysis recipe selector is shown if the app features show it; if they hide it, the app stops with a message (a static page must name its data analysis recipe) |
-| `default_app_features` | From app features file selection | App features selector shown in UI |
+| `default_app_features` | None | Then SPARMVET_APP_FEATURES must name one; else the app does not start. |
 | `branding.banner` | no banner | `{logo_url, ui_label, description}`: the logo, the name and a line of text shown at the top of the app and in the Deployment panel |
 | `branding.show_recipe_name` | `true` | `false` hides the banner of the open recipe in HOME (its `info.ui_label`) |
 | `branding.contact`, `branding.theme_css` | none, the default stylesheet | the contact shown when a recipe has a bug (it is then not in the list) or when a data file of the chosen recipe is missing or refused, if the recipe has no `info.contact` of its own; a stylesheet layered over the default one |
@@ -257,7 +257,7 @@ These two settings are **orthogonal**: a `pipeline-static` app features can poin
 
 **Branding and operator locks** also belong to the deployment: `branding:` (a stylesheet layered over the default one, and a banner) and `app_features_override:` (flags that are set whatever the app features file says). **Folders** accept `~` and `${VAR}`. The logo and the tab icon of the Norwegian Veterinary Institute that the demonstration settings use (`testing/branding/logo-no.svg`, `release/tab_icon.svg`) are for the demonstration only: they may not be used for any other purpose, and a deployment of your own must replace them with its own (see `NOTICE`).
 
-**Session import limits** (`session_import:`) are set in the deployment file: `session_import.max_zip_mb` is the largest session zip, as a file, that the Session panel accepts, and `session_import.max_unpacked_mb` is the largest total size of what is inside it once unpacked (a small zip can expand, so both are checked before anything is written). Both are numbers of megabytes above 0; a key that is absent uses the default (500 and 2048; D-0972, D-0973; the key names are provisional). The same limits apply to the import of a bundle zip (Reproducibility import), and the Export warns, never blocks, when the zip it made is over `max_zip_mb`. A zip over a limit is refused with its size, the limit and the place where the limit is set. A wrong value stops the app at start with a message that names the key. A session zip whose session key already exists is never written over silently: the user chooses to replace it, keep both or cancel. A session zip of a recipe and main data that a stored session already has is refused (it is the same session): the user reuses the stored session, or deletes it in the Session panel and imports the zip again.
+**Session import limits** (`session_import:`) are set in the deployment file: `session_import.max_zip_mb` is the largest session zip, as a file, that the Session panel accepts, and `session_import.max_unpacked_mb` is the largest total size of what is inside it once unpacked (a small zip can expand, so both are checked before anything is written). Both are numbers of megabytes above 0; a key that is absent uses the default (500 and 2048; D-0972, D-0973; the key names are provisional). The same limits apply to the import of a bundle zip (Reproducibility import), and the Export warns, never blocks, when the zip it made is over `max_zip_mb`. A zip over a limit is refused with its size, the limit and the place where the limit is set. A wrong value stops the app at start with a message that names the key. A session zip whose session key already exists is never written over silently: the user chooses to replace it, keep both or cancel. An import is refused only when a stored session has the same recipe, the same data and the same audit steps; the app names it, and that session can be used. A session with other audit steps is imported beside it.
 
 **Users** (`users: one` or `users: many`, a missing line counts as `many`, PROVISIONAL words, D-1157) tell BLUEPRINT's Claude helper whether the system keyring and the Claude login of the account that runs the app may be used: only for one user. With `many` (or no line) and the Claude login allowed the app starts with the helper off and says why (D-1300). See `docs/reference/environment_variables.qmd`, section `users`.
 
@@ -270,7 +270,7 @@ These two settings are **orthogonal**: a `pipeline-static` app features can poin
 For any deployment context, an admin must:
 
 1. **Write the deployment file** — copy the template, fill in paths, set `deployment_type`, `default_data_analysis_recipe`, and `default_app_features`.
-2. **Ensure data directories exist** — create the four location paths under `project_root` and set appropriate permissions.
+2. **Ensure data directories exist** — create the three location paths under `project_root` and set appropriate permissions.
 3. **Place the initial data analysis recipe** — put the pipeline YAML data analysis recipe(s) in `locations.data_analysis_recipes`.
 4. **For IRIDA**: ensure `SPARMVET_IRIDA_TOKEN` is injected at container launch by IRIDA; do not put tokens in the deployment file.
 5. **For Galaxy**: bundle the deployment file inside the Docker image (or mount it), and reference it in the tool XML wrapper.
@@ -313,14 +313,10 @@ from utils.recipe_structure import build_plot_lineage
 
 ```python
 # Trace a plot backward to its raw data sources
-lineage = build_plot_lineage("amr_heatmap", "testing/recipes/master.yaml")
+lineage = build_plot_lineage("amr_heatmap", "testing/recipes/1_test_data_ST22_dummy.yaml")
 for step in lineage:
     print(f"{step['rel']} ({step['role']}) → {step['schema_id']}")
-# Output:
-#   amr_heatmap (plot) → amr_combined
-#   amr_combined (assembly) → amr_results, metadata
-#   amr_results (data_schema) → [raw input]
-#   metadata (data_schema) → [raw input]
+# Prints one line per step, from the plot back to its source tables.
 ```
 
 The API is fully headless and carries no UI dependencies — suitable for automation, auditing, and CI pipelines.
