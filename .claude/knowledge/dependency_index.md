@@ -355,7 +355,7 @@
 ## `app/handlers/test_lab_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (test_lab_handlers)`
-- **consumes:** `app/modules/test_lab_studio.py (scaffold_from_uploads)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/reformatter.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
+- **consumes:** `app/modules/test_lab_studio.py (scaffold_from_uploads)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
@@ -1078,6 +1078,13 @@
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
 
+## `app/testlab/choices.py`
+- **Role:** `info`
+- **provides:** `function:choices_of`, `constant:TOOLS_WITH_CHOICES`
+- **consumes:** `app/testlab/words.py`, `libs/test_lab/src/test_lab/dummy.py`
+- **consumed_by:** `app/testlab/screen.py`, `app/tests/test_testlab_choices.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16)`, `item 345`
+
 ## `app/testlab/model.py`
 - **Role:** `info`
 - **provides:** `class:PrepareModel`, `class:FileEntry`, `class:TableEntry`, `class:ItemView`, `class:Button`, `class:BulkView`, `class:AutoCount`, `class:InsideLine`, `class:FileRefused`, `class:StaleItem`, `class:NeedsConfirm`, `class:Question`, `class:ReadFailed`, `function:merge_check`, `function:merge_problem`, `constant:LIBRARY_REFUSALS`, `constant:NO_ID`
@@ -1101,7 +1108,7 @@
 
 ## `app/testlab/words.py`
 - **Role:** `info`
-- **provides:** `function:encoding_proposal`, `function:encoding_fails`, `function:latin1_warning`, `function:automatic_line`, `function:refusal`, `function:written`, `function:write_line`, `function:merge_problem`, `function:similar_not_looked`, `the sentences`, `labels and buttons of model.py and screen.py`
+- **provides:** `function:encoding_proposal`, `function:encoding_fails`, `function:latin1_warning`, `function:automatic_line`, `function:refusal`, `function:written`, `function:write_line`, `function:merge_problem`, `function:similar_stop`, `the sentences`, `labels and buttons of model.py and screen.py`
 - **consumes:** `standard library`
 - **consumed_by:** `app/testlab/model.py`, `app/testlab/screen.py`, `app/tests/test_testlab_words.py`, `app/tests/test_testlab_fixes.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 4.3)`, `D-1289`
@@ -1897,6 +1904,11 @@
 - **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/tests/testlab_samples.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.4)`
 
+## `app/tests/test_testlab_choices.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/choices.py`, `app/testlab/words.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16)`, `item 345`
+
 ## `app/tests/test_testlab_fix_browser.py`
 - **Role:** `info`
 - **consumes:** `app/tests/testlab_screen_app.py`, `app/testlab/screen.py`
@@ -2223,9 +2235,16 @@
 - **consumed_by:** `app/modules/orchestrator.py (find_dataset_file`, `validate_read: the one full read of a source file at read time`, `ADR-034)`, `app/modules/data_import_check.py (ingest_file`, `file_kind: the Data Import check is this read)`, `libs/transformer/tests/debug_assembler.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-013`, `.claude/knowledge/architecture_decisions.md#ADR-094`
 
+## `libs/test_lab/src/test_lab/affixes.py`
+- **Role:** `info`
+- **provides:** `class:AffixProposal`, `function:find`, `function:strip`
+- **consumes:** `-`
+- **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `app/testlab/model.py`, `libs/test_lab/tests/test_affixes.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md#165`
+
 ## `libs/test_lab/src/test_lab/anonymiser.py`
 - **Role:** `info`
-- **provides:** `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `PersonalValueConflict`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
+- **provides:** `function:separate_outputs`, `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `PersonalValueConflict`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
 - **consumes:** `test_lab.change_tables (the change tables)`, `test_lab.reading (the strict read with the line of every row)`, `polars`, `hmac`, `hashlib`, `secrets`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_anonymiser.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#9`, `D-1175`, `D-1187`, `D-1194`, `D-1147`
@@ -2239,7 +2258,7 @@
 ## `libs/test_lab/src/test_lab/assistant.py`
 - **Role:** `info`
 - **provides:** `class:Run`, `class:Source`, `class:LogEntry`, `class:OpenCount`, `class:Written`, `class:ReusePlan`, `class:AssistantError`, `class:WriteRefused`, `function:read_record`, `function:record_yaml`, `function:typed_problem`, `constant:CHOICES`, `constant:RECORD_FIRST_LINE`
-- **consumes:** `test_lab.change_tables (the change tables)`, `test_lab.cleaning (findings`, `fix_value`, `inside_keys`, `Table)`, `test_lab.reading (Automatic`, `Read`, `header_items`, `rules)`, `utils.value_variants (cleaned`, `spelled`, `STRIP_SET`, `RULES_VERSION)`, `utils.timestamps (now_iso)`, `pyyaml (safe_load of a record)`, `standard library`
+- **consumes:** `test_lab.affixes (find`, `strip)`, `test_lab.change_tables (the change tables)`, `test_lab.cleaning (findings`, `fix_value`, `inside_keys`, `Table)`, `test_lab.reading (Automatic`, `Read`, `header_items`, `rules)`, `utils.value_variants (cleaned`, `spelled`, `STRIP_SET`, `RULES_VERSION)`, `utils.timestamps (now_iso)`, `pyyaml (safe_load of a record)`, `standard library`
 - **consumed_by:** `libs/test_lab/tests/test_assistant.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#13`, `D-1175`, `D-1179`, `D-1180`, `D-1186`, `D-1187`, `D-1189`, `D-1192`, `D-1193`
 
@@ -2290,17 +2309,16 @@
 - **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_reading.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
 
-## `libs/test_lab/src/test_lab/reformatter.py`
-- **Role:** `info`
-- **provides:** `DataReformatter class (convert_xlsx`, `convert_csv`, `convert_folder)`
-- **consumes:** `polars`, `pathlib (stdlib/third-party)`
-- **consumed_by:** `libs/test_lab/tests/test_reformatter.py`
-
 ## `libs/test_lab/src/test_lab/scaffolder.py`
 - **Role:** `info`
 - **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/read_note.py`
 - **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
+
+## `libs/test_lab/tests/test_affixes.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/affixes.py`, `libs/test_lab/src/test_lab/assistant.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.5)`
 
 ## `libs/test_lab/tests/test_assistant.py`
 - **Role:** `info`
