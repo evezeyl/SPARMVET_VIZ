@@ -13,6 +13,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_form_rou
 import difflib
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from app.blueprint import screen_model
@@ -24,6 +25,8 @@ from app.modules.name_budget import name_problem
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 from app.tests.test_every_recipe_follows_the_spec import GALLERY_RECIPES, RECIPE_FILES, rel
 from blueprint_arch.draft_session import DraftStore, SessionRefused
+from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from utils.errors import TransformationError
 from utils.recipe_edit import same_recipe
 
 ALL_RECIPES = RECIPE_FILES + GALLERY_RECIPES
@@ -306,3 +309,22 @@ def test_a_number_typed_into_a_new_step_is_written_as_a_number(tmp_path, action,
     sel = model.selection("tier:schema:T:tier1")
     value = model.step_from_form(sel, action, None, {param: typed})[param]
     assert value == written and type(value) is type(written)
+
+
+@pytest.mark.parametrize("param", ["offset", "length"])
+def test_a_column_name_typed_for_a_list_slice_is_written_as_text_and_runs(tmp_path, param):
+    model = _open(tmp_path, write_source(tmp_path / "src", CLEAN))
+    sel = model.selection("tier:schema:T:tier1")
+    step = model.step_from_form(sel, "polars_list_slice", None, {"columns": ["x"], param: "start"})
+    assert step[param] == "start"
+    step = {"offset": 1, **step}                                      # offset is required: the case of length needs one
+    frame = pl.LazyFrame({"x": [[5, 6, 7, 8]], "start": [2]})
+    result = AVAILABLE_WRANGLING_ACTIONS["polars_list_slice"](frame, step).collect()["x"].to_list()
+    assert result == ([[7, 8]] if param == "offset" else [[6, 7]])
+
+
+@pytest.mark.parametrize("value", [[1], True, {"a": 1}])
+def test_a_list_slice_still_refuses_what_is_neither_a_number_nor_a_column_name(value):
+    step = {"action": "polars_list_slice", "columns": ["x"], "offset": value}
+    with pytest.raises(TransformationError):
+        AVAILABLE_WRANGLING_ACTIONS["polars_list_slice"](pl.LazyFrame({"x": [[5, 6]]}), step).collect()

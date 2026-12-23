@@ -52,7 +52,8 @@ OVERRIDE = {("polars_sort", "descending"): {"widget": "any", "label": "Descendin
             ("polars_str_splitn", "by"): {"widget": "string", "label": "Separator"},
             # numbers Polars defaults to None: without a widget here the form would write a typed 2 as the text "2"
             **{key: {"widget": "number"} for key in (("polars_sample", "n"), ("polars_sample", "fraction"), ("polars_sample", "seed"), ("polars_fill_null", "limit"),
-                                                    ("polars_str_splitn", "n"), ("polars_list_slice", "offset"), ("polars_list_slice", "length"))}}
+                                                    ("polars_str_splitn", "n"))},
+            **{("polars_list_slice", name): {"widget": "number", "or_column": True} for name in ("offset", "length")}}
 
 # Parameters whose absence would hide a choice that changes the result: required although Polars defaults them (DEC34).
 REQUIRED = {
