@@ -1171,6 +1171,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **423 (running the work) Quota until Saturday:** Her instruction (Eve, 2026-12-23): the limit was reached and reset; about double the usual use is available and the next reset is Saturday at 15:00; the quota is to be used as fully as possible until then, to finish as much as possible of the app.
 
+**424 (running the work) Tonight without questions:** Her instruction (Eve, 2026-12-23): the coordinator works on what needs no answer from her; where that is not enough, it does the repository hygiene. She reviews the waiting questions on the morning of 2026-12-24.
+
 
 
 
