@@ -73,7 +73,8 @@ _SCALE_AXIS_OVERLAY = {
 _VIRIDIS_PARAMS = {
     "option": {"widget": "enum", "label": "Viridis palette variant", "required": False,
                "default": "viridis",
-               "options": ["viridis", "magma", "inferno", "plasma", "cividis"]},
+               "options": ["viridis", "magma", "inferno", "plasma", "cividis",
+                           "viridis_r", "magma_r", "inferno_r", "plasma_r", "cividis_r"]},
     "name": {"widget": "string", "label": "Scale title", "required": False},
     "guide": {"widget": "enum", "label": "Guide type", "required": False,
               "options": ["legend", "colorbar", "none"]},
@@ -298,6 +299,8 @@ def handle_fill_cmap(p: ggplot, spec: Dict[str, Any]) -> ggplot:
 def _viridis_colour_map(spec: Dict[str, Any]) -> Dict[str, Any]:
     """The colour map of a viridis scale is written `option` (or `cmap_name`), never both: plotnine refuses `option`."""
     spec = dict(spec)
+    if spec.get("guide") == "none":     # plotnine reads the text "none" of a scale as a guide name; None means no guide
+        spec["guide"] = None
     if "cmap_name" in spec and "option" in spec:
         raise ValueError("Write either `option` or `cmap_name` for the colour map of a viridis scale, not both.")
     if "cmap_name" not in spec:

@@ -11,6 +11,7 @@ import pytest
 matplotlib.use("Agg")
 
 from matplotlib import pyplot as plt
+from matplotlib.offsetbox import AnchoredOffsetbox
 from utils.component_names import component_family
 from utils.errors import VisualizationError
 from viz_factory.arguments import argument_catalog
@@ -92,3 +93,35 @@ def test_a_removed_parameter_is_not_offered_and_the_refusal_says_what_to_write(n
 ])
 def test_what_the_refusals_advise_draws(name, params):
     drawn(name, params)
+
+
+def legends(name, params, aesthetic, column):
+    geom = "plotnine_geom_col" if aesthetic == "fill" else "plotnine_geom_point"
+    spec = {"from": "d", "mapping": {"x": "g", "y": "v", aesthetic: column}, "layers": [{"name": geom}, {"name": name, "params": params}]}
+    figure = draw_checked(VizFactory().render(TABLE, {"plots": {"p": spec}}, "p"))
+    figure.canvas.draw()
+    plt.close(figure)
+    return len(figure.findobj(AnchoredOffsetbox))
+
+
+@pytest.mark.parametrize("name", VIRIDIS)
+def test_every_value_the_viridis_form_offers_draws(name):
+    fill = "v" if name.endswith("_c") else "g"
+    params = COMPONENT_SCHEMAS[name]["params"]
+    for option in params["option"]["options"]:
+        drawn(name, {"option": option}, fill=fill)
+    for guide in params["guide"]["options"]:
+        drawn(name, {"guide": guide}, fill=fill)
+
+
+@pytest.mark.parametrize("name", VIRIDIS)
+def test_the_advised_reversed_maps_are_in_the_list(name):
+    assert {"viridis_r", "magma_r", "inferno_r", "plasma_r", "cividis_r"} <= set(COMPONENT_SCHEMAS[name]["params"]["option"]["options"])
+
+
+@pytest.mark.parametrize("name", VIRIDIS)
+def test_guide_none_of_viridis_hides_the_legend(name):
+    aesthetic = name.split("_")[2]
+    fill = "v" if name.endswith("_c") else "g"
+    shown = legends(name, {}, aesthetic, fill)
+    assert shown > 0 and legends(name, {"guide": "none"}, aesthetic, fill) == 0
