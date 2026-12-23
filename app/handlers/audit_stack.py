@@ -394,7 +394,18 @@ def define_server(input, output, session, *,
                     *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(item) for item in items])) for head, items in note.listed],
                     class_="spv-audit-places", open="" if key in _open_place_lists else None,
                     **{"data-key": key, "ontoggle": "Shiny.setInputValue('audit_incomplete_open', {key: this.dataset.key, open: this.open, at: Date.now()}, {priority: 'event'})"})
-            return ui.div(*[line(t) for t in note.sentences], full, line(note.lookalikes) if note.lookalikes else ui.span(),
+            def box(block):
+                parts = [ui.div(block.title, class_="spv-audit-incomplete-title")] if block.title else []
+                for part in block.parts:
+                    parts.append(ui.div(
+                        ui.div(part.head, class_="spv-audit-incomplete-head") if part.head else None,
+                        *[ui.div(t) for t in part.lines],
+                        ui.tags.ul(*[ui.tags.li(t) for t in part.places]) if part.places else None,
+                        *[ui.div(t) for t in part.after],
+                        class_="spv-audit-incomplete-part"))
+                return ui.div(*parts, class_="spv-text-sm spv-audit-incomplete", role="status")
+
+            return ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
                           class_="spv-audit-incomplete-block")
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of

@@ -1,7 +1,7 @@
 """The note "incomplete removal" beside the sample counts, in the browser (questions 322, 367 and 412, D-1650; HOME, Audit mode, the demo recipe `1_test_data_ST22_dummy`).
 
 What a person does and sees: with the tier 1 of ResFinder shown, a condition on `sample_id` (one sample left out) is added the one way (build the condition, Try, reason, Add to audit pipeline); the right panel says "samples: N before, M
-after" and, under it, which figures still hold rows the step removes, where to act as early as possible, and how many figures cannot be checked. The note is still there when another table is shown (it never just disappears). The demo data
+after" and, under it, three short parts: in how many figures the rows still are, where to start removing them, and how many figures were not checked. The note is still there when another table is shown (it never just disappears). The demo data
 hold no look-alike id, so that sentence is absent. After the step is removed (the bin of its card) the note is gone.
 
 Run (qa app features: every flag on, ghost save off):
@@ -40,10 +40,14 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     panel = page.locator("#audit_nodes_tier3")
     expect(panel.locator(".spv-audit-samples")).to_contain_text("samples: 42 before, 41 after", timeout=30_000)
     note = panel.locator(".spv-audit-incomplete")
-    expect(note.first).to_contain_text("8 figures still hold rows removed here.", timeout=30_000)
-    lines = note.first.inner_text().split("\n")      # the short form: the places are lines of their own
-    assert lines == ["8 figures still hold rows removed here.", "Can be right, for example for quality control. To remove them there too, do it as early as possible:",
-                     "FastP: Table, T1", "Quast: Table, T1", "Bracken: Table, T1", "and 2 more", "9 figures cannot be checked (4 have a column named sample_id: look at them)."]
+    expect(note.first).to_contain_text("Still in 8 figures", timeout=30_000)
+    lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
+    assert lines == ["Still in 8 figures", "This can be right, for example for quality control.", "To remove there too, start at", "FastP: Table, T1", "Quast: Table, T1", "and 3 more",
+                     "Not checked: 9 figures", "4 have a column sample_id: look at them."]
+    assert note.first.locator("li").all_inner_texts() == ["FastP: Table, T1", "Quast: Table, T1"]
+    heads = note.first.locator(".spv-audit-incomplete-head")
+    assert heads.all_inner_texts() == ["Still in 8 figures", "To remove there too, start at", "Not checked: 9 figures"]
+    assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 3
     expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
     # 367: the full list opens from the keyboard and stays open when the panel is drawn again
@@ -57,7 +61,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     expect(full).to_contain_text("exported as they are")
     expect(full).to_contain_text("Its table has a column with the same name (sample_id)")
     show_place(page, "T1:FastP", keep_chosen=False)
-    expect(note.first).to_contain_text("8 figures still hold rows your step removes.", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
+    expect(note.first).to_contain_text("Still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
     expect(full.locator("li")).to_have_count(listed)
     expect(full.locator("li").first).to_be_visible()
     # and stays closed once she closes it

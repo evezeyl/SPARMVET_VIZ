@@ -58,6 +58,7 @@ from app.modules.t3_audit_engine import _apply_filter_rows, describe_filter
 
 ROW_STEP_TYPES = ("filter_row", "exclusion_row")     # the committed steps that remove rows by a condition
 NAMED = 3                    # figures, places or ids named in a sentence before "and N more" (the same few as `value_variants.LINE_LIMIT`)
+PLACES_NAMED = 2             # PROVISIONAL: the places listed under "start at" before "and N more" (answer 412: the earliest places)
 MAX_FIGURES_CHECKED = 40     # PROVISIONAL: the most figures whose table is read for one condition, a bound on the wait of the right panel
 MAX_CONDITIONS_CHECKED = 8   # PROVISIONAL: the most different conditions that are checked
 
@@ -77,7 +78,8 @@ HOW_SENTENCE = "Choose one of these places in Path of the data, press Show, and 
 # what the note does not check (PROVISIONAL words); said once, in "All places" of every note that has a condition
 LIMIT_SENTENCE = ("Only figures are checked. Totals and scores computed before the place of a step still include the removed rows and are not checked; "
                   "original tables are exported as they are.")
-RIGHT_SENTENCE = "Can be right, for example for quality control."
+RIGHT_SENTENCE = "This can be right, for example for quality control."
+START_HEADING = "To remove there too, start at"      # the places listed under it are the earliest ones (answer 412)
 
 
 @dataclass(frozen=True)
@@ -117,15 +119,36 @@ class Condition:
 
 
 @dataclass(frozen=True)
+class Part:
+    """One short part of a block of the note: `head` the bold line ("" for a part that is one plain sentence), `lines` its plain lines, `places` a list of places, `after` the lines under the list."""
+    head: str = ""
+    lines: Tuple[str, ...] = ()
+    places: Tuple[str, ...] = ()
+    after: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Block:
+    """One box of the note: `title` the condition it is about ("" when there is only one), and its parts."""
+    parts: Tuple[Part, ...]
+    title: str = ""
+
+    def text(self) -> Tuple[str, ...]:
+        """The lines of the block in the order shown."""
+        head = [self.title] if self.title else []
+        return tuple(head + [line for p in self.parts for line in (p.head, *p.lines, *p.places, *p.after) if line])
+
+
+@dataclass(frozen=True)
 class Note:
-    """The words of the note under the counts line: `sentences` the short blocks that are always shown (one for each condition with something to say; a block can hold several lines, cut by "\\n"),
+    """The words of the note under the counts line: `blocks` the short boxes that are always shown (one for each condition with something to say),
     `listed` the full account the user can open ("All places"): (heading, lines)."""
-    sentences: Tuple[str, ...]
+    blocks: Tuple[Block, ...]
     listed: Tuple[Tuple[str, Tuple[str, ...]], ...] = ()
     lookalikes: str = ""
 
     def __bool__(self) -> bool:
-        return bool(self.sentences or self.lookalikes)
+        return bool(self.blocks or self.lookalikes)
 
 
 @dataclass(frozen=True)
@@ -364,17 +387,17 @@ def _rows_words(f: FigureRows, column: str) -> str:
     return what
 
 
-def _cannot_words(item: Condition) -> str:
-    """"9 figures cannot be checked (4 have a column named sample_id: look at them)."; "" when every figure was checked."""
+def _not_checked_part(item: Condition, head: str = "Not checked") -> Optional[Part]:
+    """"Not checked: 9 figures" / "4 have a column sample_id: look at them."; None when every figure was checked."""
     number = len(item.not_checked)
     if not number:
-        return ""
+        return None
     named = [n.same_name for n in item.not_checked if n.same_name]
-    tail = ""
+    lines: Tuple[str, ...] = ()
     if named:
         columns = " or ".join(dict.fromkeys(named))
-        tail = f" ({len(named)} {'has' if len(named) == 1 else 'have'} a column named {columns}: look at {'it' if len(named) == 1 else 'them'})"
-    return f"{_plural(number, 'figure')} cannot be checked{tail}."
+        lines = (f"{len(named)} {'has' if len(named) == 1 else 'have'} a column {columns}: look at {'it' if len(named) == 1 else 'them'}.",)
+    return Part(f"{head}: {_plural(number, 'figure')}", lines)
 
 
 def _cannot_line(figure: NotChecked, name: str) -> str:
@@ -384,22 +407,17 @@ def _cannot_line(figure: NotChecked, name: str) -> str:
     return said
 
 
-def _holding_block(item: Condition, label: str, here: bool, place_name: Callable[[str], str]) -> str:
-    """The short lines of a condition with rows left in figures: how many figures, that it can be right, the first places where to act, what has no place, what cannot be checked."""
-    holding = len(item.holds)
-    start = f"{_plural(holding, 'figure')} still {'holds' if holding == 1 else 'hold'} rows"
-    lines = [f"{label}: {start} it removes." if label else f"{start} removed here." if here else f"{start} your step removes."]
+def _holding_block(item: Condition, title: str, place_name: Callable[[str], str]) -> Block:
+    """The box of a condition with rows left in figures, in three short parts: in how many figures (and that it can be right), where to start removing them, what was not checked."""
+    no_place = (f"No place to add the condition was found for {_plural(len(item.no_place), 'figure')}.",) if item.no_place else ()
+    still = Part(f"Still in {_plural(len(item.holds), 'figure')}", (RIGHT_SENTENCE,) + (() if item.places else no_place))
+    parts = [still]
     if item.places:
-        lines.append(f"{RIGHT_SENTENCE} To remove them there too, do it as early as possible:")
-        lines.extend(place_name(p) for p in item.places[:NAMED])
-        if len(item.places) > NAMED:
-            lines.append(f"and {len(item.places) - NAMED} more")
-    else:
-        lines.append(RIGHT_SENTENCE)
-    if item.no_place:
-        lines.append(f"No place to add the condition was found for {_plural(len(item.no_place), 'figure')}.")
-    lines.append(_cannot_words(item))
-    return "\n".join(t for t in lines if t)
+        more = len(item.places) - PLACES_NAMED
+        after = ((f"and {more} more",) if more > 0 else ()) + no_place
+        parts.append(Part(START_HEADING, places=tuple(place_name(p) for p in item.places[:PLACES_NAMED]), after=after))
+    parts.append(_not_checked_part(item))
+    return Block(tuple(p for p in parts if p is not None), title)
 
 
 def _full_account(item: Condition, label: str, figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> List[Tuple[str, Tuple[str, ...]]]:
@@ -419,48 +437,50 @@ def _full_account(item: Condition, label: str, figure_name: Callable[[str], str]
 
 
 def note_of(conditions: Sequence[Condition], lookalikes: Optional["LookAlikes"], figure_name: Callable[[str], str], place_name: Callable[[str], str], here: bool = True) -> Note:
-    """The note: short blocks that are always shown (for each condition with rows left in figures, their number and where to act; the conditions whose checked figures hold nothing, in one block;
-    the conditions beyond the bound), the full account for "All places" (the conditions in full, the figures, the places, what is not checked) and the look-alike ids. `here` is False when no audit
-    step reaches the table shown: the words then do not speak of a step "here". With several conditions every line says which one it is about. An empty note is false."""
+    """The note: boxes that are always shown (for each condition with rows left in figures, their number, where to start and what was not checked; the conditions whose checked figures hold
+    nothing, in one box; the conditions beyond the bound), the full account for "All places" (the conditions in full, the figures, the places, what is not checked) and the look-alike ids.
+    `here` is False when no audit step reaches the table shown: the words then do not speak of "this step". With several conditions every box says which one it is about. An empty note is false."""
     checked = [c for c in conditions if not c.skipped]
     shorts = [c.short for c in conditions]
     labels = {id(c): "" if len(conditions) == 1 else c.short if shorts.count(c.short) == 1 else c.words for c in conditions}
     step = "this step" if here else "your step"
-    sentences: List[str] = []
+    blocks: List[Block] = []
     listed: List[Tuple[str, Tuple[str, ...]]] = []
     ends: List[Condition] = []
+
+    def said(line: str, title: str = "", item: Optional[Condition] = None) -> None:
+        parts = (Part(lines=(line,)), _not_checked_part(item) if item is not None else None)
+        blocks.append(Block(tuple(p for p in parts if p is not None), title))
+
     for item in checked:
         label = labels[id(item)]
         listed.extend(_full_account(item, label, figure_name, place_name))
         if item.holds:
-            sentences.append(_holding_block(item, label, here, place_name))
+            blocks.append(_holding_block(item, label, place_name))
         elif any(n.why == OVER_FIGURES for n in item.not_checked):
-            said = f"Only the first {MAX_FIGURES_CHECKED} figures are checked, so rows may remain in the others."
-            sentences.append(f"{label}: {said}" if label else said)
+            said(f"Only the first {MAX_FIGURES_CHECKED} figures are checked, so rows may remain in the others.", label)
         elif item.clean:
             ends.append(item)
         else:
-            said = f"No figure could be checked. {_cannot_words(item)}".strip()
-            sentences.append(f"{label}: {said}" if label else said)
+            said("No figure could be checked.", label, item)
     if len(ends) == 1:
         label = labels[id(ends[0])]
-        line = f"{label}: no checked figure holds rows it removes." if label else f"No checked figure holds rows {step} removes."
-        sentences.append(" ".join(t for t in (line, _cannot_words(ends[0])) if t))
+        said("No checked figure holds rows it removes." if label else f"No checked figure holds rows {step} removes.", label, ends[0])
     elif ends:
-        lines = [f"For {len(ends)} conditions ({'; '.join(labels[id(c)] for c in ends)}), no checked figure holds the rows they remove."]
-        cannot = [_cannot_words(c) for c in ends]
+        line = f"For {len(ends)} conditions ({'; '.join(labels[id(c)] for c in ends)}), no checked figure holds the rows they remove."
+        cannot = [_not_checked_part(c) for c in ends]
         if len(set(cannot)) == 1:
-            lines.append(f"For each: {cannot[0]}" if cannot[0] else "")
+            parts = [_not_checked_part(ends[0], "Not checked for each")]
         else:
-            lines.extend(f"{labels[id(c)]}: {words}" for c, words in zip(ends, cannot) if words)
-        sentences.append("\n".join(t for t in lines if t))
+            parts = [_not_checked_part(c, f"{labels[id(c)]}: not checked") for c in ends]
+        blocks.append(Block((Part(lines=(line,)), *(p for p in parts if p is not None))))
     skipped = [c for c in conditions if c.skipped]
     if skipped:
-        sentences.append(f"Only the first {len(checked)} conditions are checked; {len(skipped)} more {'is' if len(skipped) == 1 else 'are'} not, so rows may remain.")
+        said(f"Only the first {len(checked)} conditions are checked; {len(skipped)} more {'is' if len(skipped) == 1 else 'are'} not, so rows may remain.")
         listed.append(("Conditions that are not checked", tuple(c.words for c in skipped)))
     if conditions:
         listed.append(("What this note does not check", (LIMIT_SENTENCE,)))
-    return Note(tuple(sentences), tuple(listed), lookalike_sentence(lookalikes) if lookalikes is not None else "")
+    return Note(tuple(blocks), tuple(listed), lookalike_sentence(lookalikes) if lookalikes is not None else "")
 
 
 def lookalikes_remaining(before: Any, after: Optional[Any], id_columns: Sequence[str]) -> Optional[LookAlikes]:
