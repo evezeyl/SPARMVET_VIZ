@@ -83,12 +83,12 @@ def test_no_shipped_join_brings_the_metadata_in_with_an_inner_join(path):
     assert inner_joins_with_the_metadata(raw_of(path)) == []
 
 
-def test_the_look_up_list_may_still_be_an_inner_join():
-    """Her words: the look-up filter is intended. AR1 joins the APEC/STEC list with `how: inner`; ST22_Anchor marks the listed genes with a left join, so that
-    a sample with none of them stays (item 354, `test_virulence_genes_shape.py`)."""
-    for table, how in (("AR1_MLST_Serotype_Virulence", "inner"), ("ST22_Anchor", "left")):
+def test_the_demo_tables_mark_the_listed_genes_and_do_not_drop_a_sample():
+    """AR1 and ST22_Anchor mark the listed APEC/STEC genes with a left join, so that a sample with none of them stays (items 354 and 381,
+    `test_virulence_genes_shape.py`). An inner join with a look-up list is not refused by the recipe check: only the metadata is (J16)."""
+    for table in ("AR1_MLST_Serotype_Virulence", "ST22_Anchor"):
         steps = raw_of(PIPELINES / f"{DEMO}.yaml")["joins"][table]["tier1"]["steps"]
-        assert [s["how"] for s in steps if s.get("right_ingredient") == "APEC_STEC_virulence_genes"] == [how]
+        assert [s["how"] for s in steps if s.get("right_ingredient") == "APEC_STEC_virulence_genes"] == ["left"]
 
 
 # -- the check can fail ---------------------------------------------------------------------------------

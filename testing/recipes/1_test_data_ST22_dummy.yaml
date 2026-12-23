@@ -203,7 +203,7 @@ additional_datasets_schemas:
     tier1:
       steps:
         # A column that says "this gene is on the list": a left join with this table gives it the value true for a gene on the list and empty for a gene that is not,
-        # which is how Virulence_by_ST keeps every sample (ST22_Anchor marks the genes the same way and keeps a sample that has none; the inner join of AR1 drops the genes that are not on the list, and with them the samples that have none).
+        # which is how Virulence_by_ST keeps every sample (ST22_Anchor and AR1 mark the genes the same way and keep a sample that has none).
         - action: polars_with_columns
           named_exprs:
             on_the_list: pl.lit(True)
@@ -443,7 +443,7 @@ joins:
 
   AR1_MLST_Serotype_Virulence:
     ui_label: "AR1 MLST Serotype Virulence"
-    description: Production-grade Sample-to-Gene Mapping (Abromics Pilot).
+    description: "Production-grade Sample-to-Gene Mapping (Abromics Pilot). Only the genes of the APEC/STEC list; a sample with none of them stays, with an empty gene name."
     from: [MLST, metadata_schema, VirulenceFinder, APEC_STEC_virulence_genes]
     tier1: !include '1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml'
     labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "selected_virulence_genes": "Gene (VirulenceFinder)", "vf_protein": "Protein (VirulenceFinder)"}

@@ -160,6 +160,34 @@ def amr_lines(anchor, sample) -> list:
     return rows.select("gene", "identity", "overlap", "status", "phenotype").rows()
 
 
+def ar1_table(recipes_dir) -> pl.DataFrame:
+    """AR1_MLST_Serotype_Virulence (no T2, no plot): one row per sample and listed virulence gene."""
+    recipes_dir, base = recipes_dir if isinstance(recipes_dir, tuple) else (recipes_dir, ROOT)
+    with contextlib.redirect_stdout(io.StringIO()):
+        work = recipes_dir.parent / "built_ar1"
+        work.mkdir(exist_ok=True)
+        o = DataOrchestrator(recipes_dir, example_base=base)
+        return o.materialize_tier1(RID, "AR1_MLST_Serotype_Virulence", work / "a.parquet", keys=o.compute_data_analysis_recipe_keys(RID)).collect()
+
+
+def test_ar1_keeps_a_sample_with_no_gene_of_the_list_with_an_empty_gene_name(tmp_path):
+    shipped = ar1_table(PIPELINES)
+    made = ar1_table(edited_copy(tmp_path, made_up_virulence))
+    assert made["sample_id"].n_unique() == shipped["sample_id"].n_unique() == 42
+    assert made.columns == shipped.columns and made.dtypes == shipped.dtypes
+    for sample in NO_LISTED_GENE:
+        row = made.filter(pl.col("sample_id") == sample)
+        assert row.height == 1, f"{sample}: one line"
+        assert row["selected_virulence_genes"].to_list() == [None] and row["vf_protein"].to_list() == [None]
+        # the serotype comes with the VirulenceFinder file, so a sample with no line in it has none
+        same = [c for c in made.columns if c not in ("selected_virulence_genes", "vf_protein") and not (c == "serotype" and sample == NOT_IN_FILE)]
+        assert row.select(same).rows() == shipped.filter(pl.col("sample_id") == sample).head(1).select(same).rows()
+    # listed and unlisted genes: only the listed ones; no other sample changes
+    others = ~pl.col("sample_id").is_in(list(NO_LISTED_GENE))
+    assert made.filter(others).equals(shipped.filter(others))
+    assert set(made["selected_virulence_genes"].drop_nulls().to_list()) <= listed_genes()
+
+
 def test_a_sample_with_no_gene_of_the_list_stays_with_an_empty_gene_name_and_counts_0(tmp_path):
     shipped = build(PIPELINES, tables=("ST22_Anchor",))["ST22_Anchor"]
     made = build(edited_copy(tmp_path, made_up_virulence), tables=("ST22_Anchor",))
