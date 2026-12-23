@@ -55,7 +55,7 @@ The heatmap of resistance genes takes another way: ResFinder (T1), then **Resist
 
 ### Plasmids
 
-**PlasmidFinder (T1)** has the same two limits, identity above 90 and overlap above 80 (*no justification given*), and keeps the best hit of each plasmid type in each sample. **PlasmidFinder with metadata (T1)** adds source, year and country. **Samples with each plasmid type, one row per country and plasmid type (T2)** counts the samples; there is no `sample_id` any more. A sample with no plasmid hit is shown as its own bar, `no plasmid hit`, and a sample with no country as its own panel, `no country`.
+**PlasmidFinder (T1)** has the same two limits, identity above 90 and overlap above 80 (*no justification given*), and keeps the best hit of each plasmid type in each sample (highest identity, then highest overlap, then lowest accession compared as text, then the first row of the file). **PlasmidFinder with metadata (T1)** adds source, year and country. **Samples with each plasmid type, one row per country and plasmid type (T2)** counts the samples; there is no `sample_id` any more. A sample with no plasmid hit is shown as its own bar, `no plasmid hit`, and a sample with no country as its own panel, `no country`.
 
 ### Virulence genes
 

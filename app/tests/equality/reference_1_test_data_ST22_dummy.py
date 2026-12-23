@@ -96,7 +96,7 @@ def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> 
     recipe: an identity or overlap that is NaN (not measured, not calculated) is made empty first, so it is never a hit (D-0113).
     recipe: status is "no hit" on a line the app added (the marker is true), else "Detected"; a line passes when it is an added line or has identity above 90 AND overlap above 80
     (strictly greater; a missing value does not pass, `na: remove`); a sample whose lines ALL fail keeps ONE line, its first in the file, and that line is emptied
-    (gene, phenotype, identity, overlap, accession) with the status "no hit" (D-0776, D-0777); the kept lines are sorted best first (identity, then overlap, both from the highest; ResFinder only: then accession from the lowest, an empty one last, D-0111;
+    (gene, phenotype, identity, overlap, accession) with the status "no hit" (D-0776, D-0777); the kept lines are sorted best first (identity, then overlap, both from the highest, then accession from the lowest, an empty one last, D-0111;
     file order among ties) and one line per sample and gene is kept, the first (the best hit, D-0757).
     """
     marker = f"{name}_not_in_original_data"
@@ -111,12 +111,9 @@ def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> 
     failing = [s for s, ok in passing.items() if not ok]
     keep = [p or (not passing[r["sample_id"]] and index == first[r["sample_id"]]) for index, (r, p) in enumerate(zip(rows, passes))]
     kept = table.filter(pl.Series(keep, dtype=pl.Boolean))
-    # recipe: polars_sort by [identity, overlap], descending, maintain_order: true; then polars_unique subset [sample_id, gene], keep first, maintain_order: true.
+    # recipe: polars_sort by [identity, overlap, accession], maintain_order: true; then polars_unique subset [sample_id, gene], keep first, maintain_order: true.
     #   Meaning: Polars puts (default) a missing identity or overlap first.
-    if name == "ResFinder":
-        kept = kept.sort(["identity", "overlap", "accession"], descending=[True, True, False], nulls_last=[False, False, True], maintain_order=True)
-    else:
-        kept = kept.sort(["identity", "overlap"], descending=True, maintain_order=True)
+    kept = kept.sort(["identity", "overlap", "accession"], descending=[True, True, False], nulls_last=[False, False, True], maintain_order=True)
     kept = kept.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
     is_failing = pl.col("sample_id").is_in(failing, nulls_equal=True)
     status = pl.when(pl.col(marker)).then(pl.lit("no hit")).otherwise(pl.lit("Detected"))

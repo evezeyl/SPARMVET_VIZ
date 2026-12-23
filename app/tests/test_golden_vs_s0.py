@@ -123,6 +123,35 @@ def test_a_changed_table_and_a_changed_place_are_differences(old, mapping, found
     assert any("multi_resistance_by_country" in line for line in lines) and any("place of mlst_bar" in line for line in lines)
 
 
+def test_an_added_column_excuses_only_itself_in_the_recipes_named_for_it(old, mapping, found):
+    """`accession` was added to the demo tables after S0 (D-0111). A value that changes beside it, and the same column in a recipe not named, are still differences."""
+    label = "testing/recipes 1_test_data_ST22_dummy"
+    rec = found["baseline"]["recipes"]["1_test_data_ST22_dummy"]["t1"]["ResFinder"]
+    was = old["baseline"]["recipes"]["1_test_data_ST22_dummy"]["t1"]["ResFinder"]
+    assert not gate.same_table(was, rec) and gate.same_table(was, gate.as_of_s0(was, rec, label)), "the only difference is the column"
+    assert not gate.same_table(was, gate.as_of_s0(was, rec, "testing/recipes cgmlst_hamming"))
+    changed = {**rec, gate.WITHOUT_ADDED: {**rec[gate.WITHOUT_ADDED], "sha256": "0" * 64}}
+    assert not gate.same_table(was, gate.as_of_s0(was, changed, label))
+
+
+def test_the_nan_hits_excuse_only_the_named_tables_and_plots_of_the_dirty_recipes(old, mapping, found):
+    """D-0113: the dirty recipes differ from S0 where they held a NaN hit. Another table of the same recipe, a dropped named table and a changed place are still differences."""
+    name = "1_test_data_ST22_dummy_dirty"
+    broken = copy.deepcopy(found)
+    rec = broken["s0"]["sets"]["app/tests/equality/recipes"]["recipes"][name]
+    del rec["t1"]["ResFinder_with_metadata"]
+    rec["reads"]["multi_resistance_by_country"]["sha256"] = "0" * 64
+    rec["reads"]["plasmid_by_country"]["place"] = "T1"
+    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+    text = "\n".join(line for line in lines if name in line)
+    assert "T1 of ResFinder_with_metadata " in text and "table read by multi_resistance_by_country" in text and "place of plasmid_by_country" in text
+    pictures = copy.deepcopy(old["from_s0b_pictures"])
+    drawn = pictures["sets"]["app/tests/equality/recipes"]["recipes"][name]["pictures"]
+    other = next(p for p in drawn if p != "plasmid_by_country")
+    drawn[other]["rgba_sha256"] = drawn["plasmid_by_country"]["rgba_sha256"] = "0" * 64
+    assert [line.split(" plot ")[1] for line in gate.compare_pictures(old["from_s0b_pictures"], pictures, {})] == [f"{other}: picture differs, was dropped or is new"]
+
+
 def test_a_changed_gallery_picture_and_a_dropped_example_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
     names = sorted(broken["s0"]["gallery"])

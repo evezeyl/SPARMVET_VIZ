@@ -1,7 +1,7 @@
 """The best hit per sample and gene of the demo recipe on made-up rows: a hit whose identity or overlap is NaN, and hits that are equal.
 
-Rules: a NaN is never the best hit (D-0113, D-0757); a sample whose hits all fail keeps one line "no hit" (D-0776); ResFinder, with equal identity and
-overlap: the lowest accession in text order, then the first row of the file (D-0111). The rows are written as a tab-separated file and read by the
+Rules: a NaN is never the best hit (D-0113, D-0757); a sample whose hits all fail keeps one line "no hit" (D-0776); with equal identity and
+overlap (D-0111 for ResFinder, the same rule PROVISIONAL for PlasmidFinder): the lowest accession in text order, then the first row of the file (D-0111). The rows are written as a tab-separated file and read by the
 ingestion with the table's own schema, then the shipped tier 1 steps run.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_demo_hit_tables_nan_and_ties.py -q
@@ -77,13 +77,13 @@ def test_a_nan_hit_beside_a_passing_hit_of_another_gene_adds_no_line(schemas, tm
     assert _rows(table, "s", TOOLS[tool][1]) == [("h", "Detected", 99.0, 99.0, "A2")]
 
 
-# -- the tie rule of ResFinder (D-0111) ------------------------------------------------------------------------------------
+# -- the tie rule (D-0111; PROVISIONAL for PlasmidFinder) ------------------------------------------------------------------
 
-def test_equal_identity_and_overlap_keep_the_lowest_accession_in_text_order(schemas, tmp_path):
+@pytest.mark.parametrize("tool", list(TOOLS))
+def test_equal_identity_and_overlap_keep_the_lowest_accession_in_text_order(schemas, tmp_path, tool):
     """Text order: AB10 comes before AB9. The lowest one is the last row of the file, so file order cannot give the answer."""
-    table = _run(schemas, tmp_path, "ResFinder", [("s", "g", "95", "90", "AB9"), ("s", "g", "95", "90", "AB10")])
+    table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", "AB9"), ("s", "g", "95", "90", "AB10")])
     assert table["accession"].to_list() == ["AB10"]
-    assert table["predicted_phenotype"].to_list() == ["row1"]
 
 
 def test_equal_accession_keeps_the_first_row_of_the_file(schemas, tmp_path):
@@ -91,14 +91,16 @@ def test_equal_accession_keeps_the_first_row_of_the_file(schemas, tmp_path):
     assert table["predicted_phenotype"].to_list() == ["row0"]
 
 
-def test_identity_and_overlap_come_before_the_accession(schemas, tmp_path):
-    table = _run(schemas, tmp_path, "ResFinder", [("s", "g", "95", "90", "A1"), ("s", "g", "96", "90", "Z1"),
-                                                   ("t", "g", "95", "90", "A1"), ("t", "g", "95", "91", "Z1")])
+@pytest.mark.parametrize("tool", list(TOOLS))
+def test_identity_and_overlap_come_before_the_accession(schemas, tmp_path, tool):
+    table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", "A1"), ("s", "g", "96", "90", "Z1"),
+                                           ("t", "g", "95", "90", "A1"), ("t", "g", "95", "91", "Z1")])
     assert dict(table.select("sample_id", "accession").rows()) == {"s": "Z1", "t": "Z1"}
 
 
-def test_an_empty_accession_does_not_win_a_tie(schemas, tmp_path):
-    table = _run(schemas, tmp_path, "ResFinder", [("s", "g", "95", "90", ""), ("s", "g", "95", "90", "Z1")])
+@pytest.mark.parametrize("tool", list(TOOLS))
+def test_an_empty_accession_does_not_win_a_tie(schemas, tmp_path, tool):
+    table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", ""), ("s", "g", "95", "90", "Z1")])
     assert table["accession"].to_list() == ["Z1"]
 
 

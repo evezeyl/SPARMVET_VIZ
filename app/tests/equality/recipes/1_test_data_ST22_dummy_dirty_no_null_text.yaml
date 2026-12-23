@@ -171,7 +171,7 @@ data_schemas:
           value: no hit
   PlasmidFinder:
     ui_label: PlasmidFinder
-    description: Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap. A hit whose identity or overlap is empty or not a number (NaN) is never kept.
+    description: Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A hit whose identity or overlap is empty or not a number (NaN) is never kept.
     source:
       type: local_tsv
     null_values: []
@@ -246,12 +246,18 @@ data_schemas:
         - _keep
         - _line_number
       - action: polars_sort
-        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties.'
+        comment: 'Best hit first: identity, then overlap, both from the highest; among equal hits the lowest accession in text order (an empty accession comes last); if that is equal too, the first row of the file.'
         by:
         - identity
         - overlap
+        - accession
         descending:
         - true
+        - true
+        - false
+        nulls_last:
+        - false
+        - false
         - true
         maintain_order: true
       - action: polars_unique

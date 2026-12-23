@@ -45,6 +45,31 @@ CHANGED_AFTER_S0 = {
         "new_t2": {"gene_share_by_st"},
     },
 }
+# D-0113 (a NaN identity or overlap is never a hit): the two DIRTY equality recipes read files that hold NaN hits on purpose, which S0 let through as hits. Their tables that
+# held such a row differ from S0 by it: ResFinder loses 2 rows, PlasmidFinder 1 (checked 2026-12-23: the T1 table is the S0-time table without its NaN rows, same order; no
+# other row moved). They are compared with from_s0_golden.json and with the hand-written reference (app/tests/equality), not with S0.
+_NAN_HITS = {"changed_tables": {"ResFinder", "ResFinder_with_metadata", "PlasmidFinder_with_metadata"}, "changed_plots": {"plasmid_by_country"}}
+CHANGED_AFTER_S0.update({f"app/tests/equality/recipes 1_test_data_ST22_dummy_{kind}": _NAN_HITS for kind in ("dirty", "dirty_no_null_text")})
+# A column that a decision ADDED to tables after S0 (D-0111, D-0112, 2026-12-23: the ResFinder accession is declared, so that equal hits can be ordered by it). A table
+# of a recipe named here that differs from S0 is equal when the same table WITHOUT the column is equal to the record of S0: rows, columns, types, values and row order.
+# S0 itself is never rewritten, and a table of S0 that already had the column is compared with it in place.
+ADDED_AFTER_S0 = {label: ("accession",) for label in (
+    "testing/recipes 1_test_data_ST22_dummy",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_dirty",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_dirty_no_null_text",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_emptied",
+)}
+WITHOUT_ADDED = "without_added"      # the key of a record built now that holds the record of the table without the added columns
+
+
+def as_of_s0(old: dict | None, new: dict | None, label: str) -> dict | None:
+    """The record built now that is to be compared with the record of S0: for a recipe with an added column, the record of the table without it when the full one differs."""
+    if not isinstance(new, dict) or WITHOUT_ADDED not in new:
+        return new
+    full = {k: v for k, v in new.items() if k != WITHOUT_ADDED}
+    if full == old or label not in ADDED_AFTER_S0 or not isinstance(old, dict):
+        return full
+    return {**full, **new[WITHOUT_ADDED]}
 
 
 def _gb():
@@ -79,16 +104,22 @@ def compare_recipe(set_name: str, rid: str, old: dict, new: dict | None, mapping
     placed: list[str] = []
     changed = CHANGED_AFTER_S0.get(label, {})
     skipped_plots = set(changed.get("removed_plots", ())) | set(changed.get("new_plots", ()))
+    changed_values = set(changed.get("changed_plots", ()))      # the values of these plots differ by a decision; their PLACE is still checked
+    skipped_tables = set(changed.get("changed_tables", ()))
 
     def table_name(name: str) -> str:
         return merged.get(name, name)
 
     for table, rec in old.get("t1", {}).items():
-        if not same_table(rec, new["t1"].get(table_name(table))):
+        if table_name(table) in skipped_tables and table_name(table) in new["t1"]:      # changed by a decision, but still there
+            continue
+        if not same_table(rec, as_of_s0(rec, new["t1"].get(table_name(table)), label)):
             out.append(f"{label}: T1 of {table} differs or is not there")
     for table, rec in old.get("t2", {}).items():
         found = new["t2"].get(t2_of[table]) if table in t2_of else new["t1"].get(table_name(table))      # no tier 2 before: the T2 was the T1
-        if not same_table(rec, found):
+        if table_name(table) in skipped_tables and found is not None:
+            continue
+        if not same_table(rec, as_of_s0(rec, found, label)):
             out.append(f"{label}: T2 of {table} differs or is not there (named T2 {t2_of.get(table)})")
     old_tables = {table_name(t) for t in old.get("t1", {})}
     place_tables = {p["table"] for p in places.values()}      # the table of a named place is recorded too (its T1 is new as a record, not as a value)
@@ -100,11 +131,11 @@ def compare_recipe(set_name: str, rid: str, old: dict, new: dict | None, mapping
     for pid in sorted(expected_new - set(new["t2"])):
         out.append(f"{label}: named T2 {pid} of the mapping is not built")
     for plot in sorted((set(old.get("plots", {})) | set(new.get("plots", {}))) - skipped_plots):
-        if old.get("plots", {}).get(plot) != new.get("plots", {}).get(plot):
+        if plot not in changed_values and old.get("plots", {}).get(plot) != as_of_s0(old.get("plots", {}).get(plot), new.get("plots", {}).get(plot), label):
             out.append(f"{label}: plot {plot} differs, was dropped or is new")
     for plot in sorted((set(old.get("reads", {})) | set(new.get("reads", {}))) - skipped_plots):
-        o, n = old.get("reads", {}).get(plot), new.get("reads", {}).get(plot)
-        if not same_table(o, n):
+        o, n = old.get("reads", {}).get(plot), as_of_s0(old.get("reads", {}).get(plot), new.get("reads", {}).get(plot), label)
+        if o is None or n is None or (plot not in changed_values and not same_table(o, n)):
             out.append(f"{label}: table read by {plot} differs, was dropped or is new")
             continue
         if "place" not in o:
@@ -162,7 +193,8 @@ def compare_pictures(old: dict, new: dict, old_names: dict) -> list[str]:
                 if o != n:
                     out.append(f"{set_name} {rid}: recipe not drawn the same")
                 continue
-            skipped = set(CHANGED_AFTER_S0.get(f"{set_name} {rid}", {}).get("removed_plots", ())) | set(CHANGED_AFTER_S0.get(f"{set_name} {rid}", {}).get("new_plots", ()))
+            changed = CHANGED_AFTER_S0.get(f"{set_name} {rid}", {})
+            skipped = set(changed.get("removed_plots", ())) | set(changed.get("new_plots", ())) | set(changed.get("changed_plots", ()))
             for plot in sorted((set(o["pictures"]) | set(n["pictures"])) - skipped):
                 if o["pictures"].get(plot) != n["pictures"].get(plot):
                     out.append(f"{set_name} {rid} plot {plot}: picture differs, was dropped or is new")
@@ -179,6 +211,16 @@ def compare_pictures(old: dict, new: dict, old_names: dict) -> list[str]:
 def build_now(gb, with_pictures: bool) -> dict:
     old_cwd = os.getcwd()
     os.chdir(ROOT)
+    real_record = gb.table_record
+    added = sorted({c for columns in ADDED_AFTER_S0.values() for c in columns})
+
+    def record_with_added(frame):
+        record = real_record(frame)
+        if set(added) & set(frame.columns):
+            record[WITHOUT_ADDED] = real_record(frame.drop(added, strict=False))
+        return record
+
+    gb.table_record = record_with_added
     try:
         root = Path("testing/recipes")
         baseline = gb.build(root, gb.recipe_ids(root), with_plots=True)
@@ -188,6 +230,7 @@ def build_now(gb, with_pictures: bool) -> dict:
             found["pictures"] = gb.build_pictures([Path(f) for f in gb.PICTURE_SETS], drawings=1)
         return found
     finally:
+        gb.table_record = real_record
         os.chdir(old_cwd)
 
 

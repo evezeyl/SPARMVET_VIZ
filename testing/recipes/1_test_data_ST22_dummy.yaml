@@ -121,7 +121,7 @@ data_schemas:
 
   PlasmidFinder:
     ui_label: "PlasmidFinder"
-    description: "Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap. A hit whose identity or overlap is empty or not a number (NaN) is never kept."
+    description: "Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A hit whose identity or overlap is empty or not a number (NaN) is never kept."
     source:
       type: local_tsv
     null_values: []
