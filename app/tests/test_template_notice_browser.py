@@ -88,6 +88,12 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
         expect(notice).to_be_visible(timeout=30_000)
         expect(page.locator("#home_template_notice_words")).to_contain_text("has changed since this session took its copy")
         expect(page.locator("#home_template_notice_words")).to_contain_text("Parts that differ:")
+        expect(page.locator("#home_template_notice_words")).not_to_contain_text("(data_schemas)")      # D-1705: the keys are in the fold, not in the sentence
+        fold = page.locator("#home_template_notice_internal")
+        expect(fold.locator("summary")).to_have_text("Internal names")
+        assert fold.get_attribute("open") is None, "the fold is closed until the user opens it"
+        fold.locator("summary").click()
+        expect(fold.locator("li").first).to_contain_text(":")
         expect(page.locator("#template_keep")).to_have_text("Keep my copy")
         expect(page.locator("#template_new_session")).to_have_text("Start a new session on the new template")
         assert page.locator("#home_template_notice button").count() == 2, "two buttons and no update button (D-0958)"

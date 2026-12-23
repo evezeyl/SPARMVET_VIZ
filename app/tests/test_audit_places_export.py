@@ -20,7 +20,7 @@ import yaml
 from utils.strict_yaml import dump_plain
 
 from utils.audit_copy import AuditCopyError, all_audit_steps
-from app.modules.audit_places import audit_copy_for, place_step_records, place_words
+from app.modules.audit_places import audit_copy_for, place_namer, place_step_records
 from utils.declared_plans import declared_plan_book
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
@@ -50,14 +50,14 @@ def world(tmp_path_factory):
 
 def test_the_record_of_a_step_names_the_place_the_reason_and_the_plots_built_from_it(world):
     n = node()
-    (record,) = place_step_records(world["graph"], [n])
-    assert record["place"] == "T1:ResFinder" and record["place_words"] == "Table ResFinder (tier 1)" == place_words("T1:ResFinder")
+    (record,) = place_step_records(world["graph"], [n], world["loaded"].raw)
+    assert record["place"] == "T1:ResFinder" and record["place_words"] == "T1: ResFinder" == place_namer(world["graph"], world["loaded"].raw)("T1:ResFinder")
     assert record["started_from"] == "amr_heatmap" and record["reason"].startswith("keep the hits") and record["action"] == "filter_row"
     assert record["params"]["column"] == "identity" and record["id"] == n["id"]
     assert record["plots"] == [p for p in world["graph"].plots() if f"P:{p}" in world["graph"].below("T1:ResFinder")]
     assert record["plots"], "the plots built from the table are not empty (a test that compares two empty lists proves nothing)"
     assert "amr_heatmap" in record["plots"] and "mlst_bar" not in record["plots"]
-    assert place_step_records(world["graph"], []) == []
+    assert place_step_records(world["graph"], [], world["loaded"].raw) == []
 
 
 def test_the_audit_copy_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
@@ -296,12 +296,12 @@ def test_the_report_line_names_the_step_by_its_words_and_the_id_audit_steps_yaml
     place = ep.place_file_of(audit_graph, "T1:ResFinder")
     index = ep.ExportIndex(world["graph"], [ep.WrittenFile(place, True, "ResFinder/T1_audited.tsv", rows=1, columns=1)], lambda t: t, audit_graph)
     from app.modules.audit_places import node_of_copy_step
-    records = place_step_records(world["graph"], nodes)
+    records = place_step_records(world["graph"], nodes, world["loaded"].raw)
     facts = dict(zip([r["id"] for r in records], step_facts(records, [])))
     words = {cid: f"{facts[nid]['what']} at {facts[nid]['where']} (step {nid} in audit_steps.yaml)" for cid, nid in node_of_copy_step(nodes).items()}
     line = ep.audited_file_sentences(index, step_words=words)[0]
     assert all(n["id"] in line for n in nodes), "the id audit_steps.yaml holds is in the line"
-    assert "Table ResFinder (tier 1)" in line and "identity" in line, "the place and the condition are in the line"
+    assert "T1: ResFinder" in line and "identity" in line, "the place and the condition are in the line"
     assert not any(s.step_id in line for s in all_audit_steps(copy.recipe)), "the audit recipe's own id is not what the reader gets"
     # an id that has no words is written as it is and says so, never dropped
     unknown = ep.audited_file_sentences(index)[0]

@@ -23,7 +23,7 @@ Pure: no Shiny. Consumed by: app/handlers/template_notice_handlers.py (the notic
 If deleted: a session cannot be told that its template changed.
 
 # @deps
-# provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:question_lines
+# provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:internal_names, function:question_lines
 # consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), libs/utils/src/utils/timestamps.py
 # consumed_by: app/handlers/template_notice_handlers.py, app/handlers/session_handlers.py, app/tests/test_template_notice.py
 # doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061), D-1029)
@@ -178,7 +178,7 @@ def notice_lines(notice: TemplateNotice) -> list[str]:
     day = notice.changed_on or "an unknown day"
     lines = [f"The template '{notice.label}' has changed since this session took its copy (the template file was last changed on {day})."]
     if notice.parts:
-        lines.append("Parts that differ: " + ", ".join(words if words == key else f"{words} ({key})" for key, words in notice.parts) + ".")
+        lines.append("Parts that differ: " + ", ".join(words for _key, words in notice.parts) + ".")
     elif notice.can_start_new:
         lines.append("No top-level part differs; the template is written differently from the copy.")
     if notice.problems:
@@ -190,6 +190,12 @@ def notice_lines(notice: TemplateNotice) -> list[str]:
         lines.append("This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. "
                      "'Start a new session on the new template' leaves this session as it is (it stays in the session list and can be restored) and starts a new session without audit steps and without data: you choose its data.")
     return lines
+
+
+def internal_names(notice: TemplateNotice) -> list[str]:
+    """The internal key of each part that differs, for the fold the user can open (D-1705; the recipe maker finds the key there): "words: key" for a part whose words are not its key; none when no part
+    has a different key (the fold is then not shown). PROVISIONAL words."""
+    return [f"{words}: {key}" for key, words in notice.parts if words != key]
 
 
 def keep_my_copy(session_manager, notice: TemplateNotice) -> dict | None:

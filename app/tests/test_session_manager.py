@@ -419,7 +419,7 @@ def test_set_get_label_via_the_register(sm, tmp_path):
 def test_label_works_before_any_save_exists(sm, tmp_path):
     """A brand-new session (a register only, no Apply yet) can be labelled."""
     sid = seed_session(sm, tmp_path / "d")
-    assert sm.get_session_label(sid).startswith("my_pipeline: amr.tsv ("), "the default label: the recipe and its main data files with their dates"
+    assert sm.get_session_label(sid).startswith("my_pipeline (20"), "the default label: the recipe and the day the session was made (D-1708)"
     sm.set_session_label(sid, "first label, before any Apply")
     assert sm.get_session_label(sid) == "first label, before any Apply"
 

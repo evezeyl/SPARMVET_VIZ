@@ -450,7 +450,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **The counter** (D-0782 point 4; built). "Step '<condition>': written at 2 of 4 places. Still pending: <names>. Nothing is written at a pending place." The pending places are derived, never stored twice.
 
-**Leaving with places pending** (D-0782; built). Discard, or a new Try that replaces the trial, asks once: "N places have no step. Leave them out?". Any other end of the trial gives one notice naming the places without the step.
+**Leaving with places pending** (D-0782, D-1706; built). Discard, a new Try that replaces the trial, or a Restore (from a card or from the list of the template, Eve 2026-12-23) asks once: "N places have no step. Leave them out?". "Leave them out" ends the trial and then restores; "Keep going" restores nothing and leaves the trial as it was. The question appears only when the decision is written at some places and pending at others; in every other state the Restore goes on as before. The one question code is `trial_handlers._ask_leave`; the Restore reaches it through `app/modules/restore_gate.py` (`RestoreGate`, made by `home_theater`, registered by the trial handlers, asked by `session_handlers._restore_asking`). The Restore that goes on by itself after the move to a session's own copy does not ask again. Any other end of the trial (mode, recipe, condition, places) gives one notice naming the places without the step. Tests: `app/tests/test_restore_half_written_trial.py`.
 
 **What is saved** (D-0302, D-0672, D-0680; built). Each Add and each removal saves the session. Only added steps are saved; a trial or a staged condition is not. The save format belongs to `session_register.md` section 7.
 

@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: function:default_label (one builder of the label, LABEL_LONG_FORM_CHARS), function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:default_label (one builder of the label: recipe name and session day, unique), function:labels_under, function:unique_label, function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/session_import.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0312)
@@ -25,7 +25,7 @@ import secrets
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable, Iterable, Mapping
 
 from app.modules import app_versions as av
 from utils.table_keys import batch_hash_of
@@ -229,47 +229,64 @@ def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] 
 
 
 LABEL_MAX = 120      # PROVISIONAL: the longest default label (the hard cap of every form)
-LABEL_LONG_FORM_CHARS = 80      # PROVISIONAL (Eve 2026-12-21, small choice 7): the ONE threshold of the long form: two or more files AND a normal-form label longer than this many characters
-
-
-def _file_text(rec: Mapping, table: str) -> str:
-    return f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})"
 
 
 def _cut(text: str, room: int) -> str:
     return text if len(text) <= room else text[:max(room - 3, 0)] + "..."
 
 
-def default_label(recipe_name: str, main_files: Mapping) -> str:
-    """The default label of a new session, built from what the user knows: the recipe's name as shown and the names and dates of the main data files (PROVISIONAL form; Eve 2026-12-21).
+def default_label(recipe_name: str, day: str, taken: Iterable[str] = ()) -> str:
+    """The default label of a new session: "recipe name (session date)" (D-1707, D-1708, Eve 2026-12-23; words PROVISIONAL). THE one builder of the label.
 
-    `main_files` is the register's `main_data.files` (`{table: {"original_name", "date", ...}}`). THE one builder of the label. Normal form: "recipe name: file name (date)", the files joined by ", ".
-    When two or more files make that form longer than `LABEL_LONG_FORM_CHARS` characters the label is the long form "recipe name, date, N files" (the date of the newest file), so the date is always
-    visible; the files are in the tooltip of the label in the session panel (`label_tooltip`). A label that is still over `LABEL_MAX` is cut in its file name (or recipe name), never in its date.
-    Nothing else is added: no species or dataset information is invented. The user edits the label in the session panel."""
+    `day` is the day the session was made (`YYYY-MM-DD`, the first ten characters of its `created_at`), never the date of a data file. No file name is in the label: the files, their dates and
+    hashes are in the register, on the session card and in the tooltip (`label_tooltip`). Unique (D-1709, PROVISIONAL): when the label is in `taken` (the labels of the sessions that already exist), the
+    second and later get " (2)", " (3)" and so on, the first number that is free. A label over `LABEL_MAX` is cut in the recipe name, never in its date or its number. The user edits it afterwards."""
     name = str(recipe_name)
-    items = [_file_text(rec, table) for table, rec in sorted(main_files.items())]
-    if not items:
-        return _cut(name, LABEL_MAX)
-    normal = f"{name}: {', '.join(items)}"
-    if len(items) >= 2 and len(normal) > LABEL_LONG_FORM_CHARS:
-        dates = [str(rec.get("date")) for rec in main_files.values() if rec.get("date")]
-        when = max(dates) if dates else "no date"
-        return _cut(f"{name}, {when}, {len(items)} files", LABEL_MAX)
-    if len(normal) <= LABEL_MAX:
-        return normal
-    if len(items) == 1:
-        [(table, rec)] = list(main_files.items())
-        date = f" ({rec.get('date') or 'no date'})"
-        fixed = len(name) + len(": ") + len(date)
-        file_name = str(rec.get("original_name") or table)
-        if fixed + 4 <= LABEL_MAX:
-            return f"{name}: {_cut(file_name, LABEL_MAX - fixed)}{date}"
-    return _cut(normal, LABEL_MAX)
+
+    def build(number: int) -> str:
+        tail = f" ({day})" + ("" if number == 1 else f" ({number})")
+        return _cut(name, LABEL_MAX - len(tail)) + tail
+    return _numbered(build, taken)
+
+
+def _numbered(build: Callable[[int], str], taken: Iterable[str]) -> str:
+    """THE one numbering (D-1709): `build(n)` is the label with number n (1 = no number); the first one that is not in `taken` wins."""
+    taken_set = {str(t).strip() for t in taken}
+    number = 1
+    while True:
+        label = build(number)
+        if label not in taken_set:
+            return label
+        number += 1
+
+
+def unique_label(label: str, taken: Iterable[str]) -> str:
+    """A label that is kept as it is (an imported session's own text) made different from `taken` only when it equals one: " (2)", " (3)", the first free number (D-1708, D-1709). An empty label stays empty."""
+    if not (label or "").strip():
+        return label
+    return _numbered(lambda n: label if n == 1 else f"{label} ({n})", taken)
+
+
+def labels_under(root: Path, skip: str | None = None) -> list[str]:
+    """The labels of every session register under `root` (all recipes), except the folder named `skip` (a session an import is about to replace). A folder that cannot be read is not counted here: the session list tells the user about it."""
+    out = []
+    root = Path(root)
+    if not root.exists():
+        return out
+    for path in root.glob(f"*/{REGISTER_FILE}"):
+        if skip is not None and path.parent.name == skip:
+            continue
+        try:
+            register = read_register(path.parent)
+        except Exception:      # noqa: BLE001 - an unreadable register is told by the list, it has no label to compare with
+            continue
+        if register and (register.get("label") or "").strip():
+            out.append(register["label"])
+    return out
 
 
 def label_tooltip(data_names) -> str:
-    """The tooltip of a session label: every main data file with its date, one per line (the long form of the label names only their number)."""
+    """The tooltip of a session label: every main data file with its date, one per line (the label holds no file name)."""
     return "\n".join(str(n) for n in data_names)
 
 
@@ -279,13 +296,13 @@ def audit_display_name(register: dict, audit: dict) -> str:
 
 
 def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: str | None = None, session_id: str | None = None, now: str | None = None,
-                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None, recipe_copy: Mapping | None = None) -> dict:
+                 recipe_name: str | None = None, source: str | None = None, intake: Mapping | None = None, recipe_copy: Mapping | None = None, taken_labels: Iterable[str] = ()) -> dict:
     """A new register for `recipe_id` on the data files `files` (`{table: {"path", "sha256"}}`). Revision 0: the first write makes it 1.
 
     `recipe_copy` (W2, D-0975): the record of the session's flat copy of its template (`recipe_copy.keep`); the session's recipe hash is then the copy's. A session's copy is made ONCE and
     never changes (no "update to the current template", D-0958).
 
-    `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the main files); "" is a label the user chose to leave empty."""
+    `label` None: the default label (`default_label` of `recipe_name`, else the recipe id, and the day `now`, made different from `taken_labels`, the labels of the existing sessions); "" is a label the user chose to leave empty."""
     now = now or now_iso()
     described = describe_files(files, source=source, intake=intake, now=now)
     main = {t: {**described[t], "stored": bool(described[t].get("copy_path"))} for t in main_tables(described)}      # `stored`: the session reads a copy in its own folder (W4a, `copy_path`)
@@ -310,7 +327,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
     if METADATA_ID in described:
         register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files), described))
         register["current_metadata_version"] = "m1"
-    register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
+    register["label"] = default_label(recipe_name or recipe_id, str(now)[:10], taken_labels) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
     if recipe_copy:
         add_event(register, EVENT_RECIPE_COPY, now, recipe_sha256=recipe_copy.get("sha256"), kept=bool(recipe_copy.get("stored")),

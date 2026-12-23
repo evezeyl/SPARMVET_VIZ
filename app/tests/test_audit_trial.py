@@ -249,7 +249,7 @@ def test_the_placeholder_reason_is_in_no_file_no_session_no_export_and_the_calle
     stored = trial.apply_trial(RECIPE_ID, [], tried, "removed after the lab notebook", world.plans)
     assert TRIAL_REASON not in json.dumps(stored)                                             # what a session file would hold
     assert [n["reason"] for n in stored] == ["removed after the lab notebook"]
-    records = place_step_records(world.graph, stored)                                           # what audit_steps.yaml, the README and the report hold
+    records = place_step_records(world.graph, stored, world.loaded.raw)                                           # what audit_steps.yaml, the README and the report hold
     assert TRIAL_REASON not in json.dumps(records) and records[0]["reason"] == "removed after the lab notebook"
     assert TRIAL_REASON not in yaml.safe_dump(audit_copy_for(world.loaded.raw, stored, world.plans).recipe)
     for folder in (trial.trial_root, audit.audit_dir, world.anchors):
@@ -474,11 +474,11 @@ def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fal
     stored = trial.apply_trial(RECIPE_ID, [], tried, "a reason", world.plans, when="2026-11-26T11:30:00")
     assert stored[0]["created_at"] == "2020-01-01T08:00:00" and stored[0]["applied_at"] == "2026-11-26T11:30:00"
     assert "applied_at" not in tried[0]                                                              # the caller's node is not changed
-    record = place_step_records(world.graph, stored)[0]
+    record = place_step_records(world.graph, stored, world.loaded.raw)[0]
     assert record["committed_at"] == "2026-11-26T11:30:00"
     assert recipe_tiers.collection_body(audit_copy_for(world.loaded.raw, stored, world.plans).recipe, "ResFinder")["tier1"]["steps"][-1]["comment"] == "a reason", "D-1280: the comment of a written step is the reason; the day is in the record"
     legacy = {k: v for k, v in stored[0].items() if k != "applied_at"}
-    assert place_step_records(world.graph, [legacy])[0]["committed_at"] == "2020-01-01T08:00:00"      # a step stored before the key existed
+    assert place_step_records(world.graph, [legacy], world.loaded.raw)[0]["committed_at"] == "2020-01-01T08:00:00"      # a step stored before the key existed
     now = with_applied_at([tried[0]])[0]["applied_at"]
     assert len(now) == 25 and now >= "2026-11-26" and now[19] in "+-" and "applied_at" not in tried[0]      # ISO 8601, local, with the offset (`libs/utils/src/utils/timestamps.py`)
     later = [step("T1:MLST", value=world.ids[1])]
