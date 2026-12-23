@@ -1,7 +1,7 @@
 # engine: python-polars (reads uploaded files with Polars for the TEST_LAB tools)
 # @deps
 # provides: function:define_server (test_lab_handlers)
-# consumes: app/modules/test_lab_studio.py (scaffold_from_uploads), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/reformatter.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
+# consumes: app/modules/test_lab_studio.py (scaffold_from_uploads), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
 # consumed_by: app/src/server.py
 # doc: .claude/rules/rules_test_lab.md §6, .claude/design/spaces/TEST_LAB.md
 # @end_deps
@@ -14,7 +14,7 @@ live in libs/test_lab/ and are called from render functions below.
 
 Individual tool panel handlers are added by:
   TL-UI-RECONCILE-1, TL-UI-SCAFFOLD-1, TL-UI-SYNTH-1,
-  TL-UI-ANON-1, TL-UI-REFORMAT-1, DUMMY-DATA-SHARED-IDS (dummy data).
+  TL-UI-ANON-1, DUMMY-DATA-SHARED-IDS (dummy data).
 """
 
 import io
@@ -1068,131 +1068,6 @@ def define_server(
         return f"{result['stem']}_anonymised.zip"
 
     # ── end TL-UI-ANON-1 ─────────────────────────────────────────────────
-
-    # ── File Reformatting (TL-UI-REFORMAT-1) ─────────────────────────────
-
-    @output
-    @render.ui
-    def tl_reformat_ui():
-        return ui.div(
-            ui.input_file(
-                "tl_reformat_file",
-                "Upload file (XLSX, XLS, CSV, TSV)",
-                accept=[".xlsx", ".xls", ".xlsm", ".csv", ".tsv", ".txt"],
-                multiple=False,
-            ),
-            ui.output_ui("tl_reformat_sheet_ui"),
-            ui.input_select(
-                "tl_reformat_delimiter",
-                "CSV delimiter (ignored for XLSX)",
-                choices={"comma": "Comma (,)", "semicolon": "Semicolon (;)",
-                         "tab": "Tab", "pipe": "Pipe (|)"},
-                selected="comma",
-            ),
-            ui.download_button(
-                "tl_reformat_download",
-                "Convert & Download TSV",
-                class_="btn btn-primary btn-sm mt-2",
-            ),
-            ui.output_ui("tl_reformat_status_ui"),
-            class_="p-2",
-        )
-
-    @reactive.Calc
-    def _reformat_file_info():
-        f = input.tl_reformat_file()
-        if not f:
-            return None
-        return f[0]
-
-    @reactive.Calc
-    def _reformat_is_xlsx():
-        info = _reformat_file_info()
-        if info is None:
-            return False
-        return Path(info["name"]).suffix.lower() in {".xlsx", ".xls", ".xlsm"}
-
-    @reactive.Calc
-    def _reformat_sheet_names():
-        """Read sheet names from an uploaded XLSX without converting."""
-        if not _reformat_is_xlsx():
-            return []
-        info = _reformat_file_info()
-        try:
-            import polars as pl
-            sheets = pl.read_excel(info["datapath"], sheet_id=0)
-            return list(sheets.keys())
-        except Exception:
-            return []
-
-    @output
-    @render.ui
-    def tl_reformat_sheet_ui():
-        if not _reformat_is_xlsx():
-            return ui.div()
-        sheets = _reformat_sheet_names()
-        if not sheets:
-            return ui.p("Could not read sheets.", class_="text-muted small")
-        return ui.input_checkbox_group(
-            "tl_reformat_sheets",
-            "Sheets to extract (default: all)",
-            choices=sheets,
-            selected=sheets,
-        )
-
-    @output
-    @render.ui
-    def tl_reformat_status_ui():
-        info = _reformat_file_info()
-        if info is None:
-            return ui.p("Upload a file to begin.", class_="text-muted small mt-1")
-        if _reformat_is_xlsx():
-            sheets = _reformat_sheet_names()
-            return ui.p(
-                f"XLSX detected — {len(sheets)} sheet(s): {', '.join(sheets)}",
-                class_="text-muted small mt-1",
-            )
-        return ui.p(
-            f"File ready: {info['name']}",
-            class_="text-muted small mt-1",
-        )
-
-    @render.download(filename=lambda: _reformat_download_filename())
-    async def tl_reformat_download():
-        from test_lab.reformatter import DataReformatter
-        info = _reformat_file_info()
-        if info is None:
-            yield b""
-            return
-        reformatter = DataReformatter()
-        src = Path(info["datapath"])
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            if _reformat_is_xlsx():
-                chosen = list(input.tl_reformat_sheets()) or None
-                sheets = reformatter.convert_xlsx(src, out_dir=tmp_path, sheet_names=chosen)
-                # Zip multiple TSVs into one archive
-                import zipfile
-                buf = io.BytesIO()
-                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                    for tsv_file in sorted(tmp_path.glob("*.tsv")):
-                        zf.write(tsv_file, tsv_file.name)
-                yield buf.getvalue()
-            else:
-                delim_map = {"comma": ",", "semicolon": ";", "tab": "\t", "pipe": "|"}
-                delim = delim_map.get(input.tl_reformat_delimiter(), ",")
-                df = reformatter.convert_csv(src, delimiter=delim, out_dir=tmp_path)
-                out_file = tmp_path / f"{src.stem}.tsv"
-                yield out_file.read_bytes()
-
-    def _reformat_download_filename():
-        info = _reformat_file_info()
-        if info is None:
-            return "converted.tsv"
-        stem = Path(info["name"]).stem
-        return f"{stem}_converted.zip" if _reformat_is_xlsx() else f"{stem}.tsv"
-
-    # ── end TL-UI-REFORMAT-1 ─────────────────────────────────────────────
 
     @output
     @render.ui

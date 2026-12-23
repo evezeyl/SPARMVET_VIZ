@@ -8,7 +8,7 @@ alternatives considered): `.claude/design/developer_workflow.md`.
 ## 1. A map, not a wizard
 
 Every tool below is independently useful and can be entered directly. If you only need to
-convert an Excel file to TSV, use the Reformatter and stop there. If you only need synthetic
+convert an Excel file to TSV, use Prepare and check files and stop there. If you only need synthetic
 test data, use AquaSynthesizer and stop there. Nothing forces you through stages you do not
 need — each tool runs to completion and hands you a downloadable file; closing its panel
 resets it to empty, with no hidden state carried forward.
@@ -20,7 +20,7 @@ resets it to empty, with no hidden state carried forward.
    Prepare data         Scaffold           Build pipeline        Run
    (TEST_LAB)           (TEST_LAB)         (BLUEPRINT)           (HOME)
    ───────────          ──────────         ──────────────        ──────────
-   Reformat             Data analysis      Add wrangling/joins   Load data analysis recipe
+   Prepare files        Data analysis      Add wrangling/joins   Load data analysis recipe
    Reconcile IDs  ───►   recipe      ───►  Add plots/groups ───► Run analysis
    Anonymise            Scaffolding        Preview / validate    Filter + audit
    Synthesise           (boilerplate)      Save data analysis    Export (with provenance)
@@ -34,7 +34,7 @@ resets it to empty, with no hidden state carried forward.
 
 | Stage | What it does | Standalone use |
 |---|---|---|
-| **1. Prepare data** (TEST_LAB) | Reformatter cleans XLSX/CSV to TSV; ID Reconciliation checks IDs line up across files and produces a reusable id transformation; Anonymiser strips identifying columns; AquaSynthesizer generates demo or stress-test data. | "I just need clean TSVs" / "Do my files' IDs match?" / "Make this safe to share" / "Give me test data." |
+| **1. Prepare data** (TEST_LAB) | Prepare and check files reads CSV/XLSX (the tabs you tick) and writes corrected TSVs; ID Reconciliation checks IDs line up across files and produces a reusable id transformation; Anonymiser strips identifying columns; AquaSynthesizer generates demo or stress-test data. | "I just need clean TSVs" / "Do my files' IDs match?" / "Make this safe to share" / "Give me test data." |
 | **2. Scaffold** (TEST_LAB) | Data analysis recipe Scaffolding turns prepared files (plus an optional id transformation) into a *boilerplate* data analysis recipe ZIP — structure, inferred column types, primary-key hints, and ID-cleaning steps. It never generates analysis groups, plots, or the join strategy — that is your job in BLUEPRINT. | "Give me a starting point, not a finished pipeline." |
 | **3. Build pipeline** (BLUEPRINT) | Open the boilerplate and build the real pipeline with no code: add wrangling/join/plot nodes through forms, organise groups, preview on Apply, validate, save. GALLERY feeds this stage as *inspiration* — browse a worked example, copy its YAML, adapt it. | "I have files and a scientific goal; build me a pipeline." |
 | **4. Run** (HOME) | Load the finished data analysis recipe, explore and filter, send decisions to the audit trail with a reason, export with full provenance. | The consumer end — this is what the HOME scientist does with what you built. |
@@ -48,7 +48,7 @@ nothing stops you from skipping it if your data does not need it.
 |---|---|---|
 | Anonymise several related files | Reconcile IDs | Anonymisation must map the same original ID to the same anonymised ID in every file, or joins break after anonymising. Reconciliation confirms the IDs actually line up before you replace them. |
 | Scaffold a data analysis recipe with joins | Reconcile IDs | The scaffolder bakes a verified join key and ID-cleaning steps into `tier1`; without reconciliation it has nothing to bake. |
-| Reconcile messy-format files | Reformat | Reconciliation needs clean tabular TSVs, not an XLSX or an odd-delimiter CSV. |
+| Reconcile messy-format files | Prepare and check files | Reconciliation needs clean tabular TSVs, not an XLSX or an odd-delimiter CSV. |
 | Test a pipeline you are building | Synthesise data | Stress-test data exercises error handling before real data is loaded. |
 
 A developer with already-clean, already-aligned data skips Reconciliation entirely — it is

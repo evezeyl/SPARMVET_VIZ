@@ -783,7 +783,6 @@ EARLIER_TOOLS = (
     ("scaffold", "Data analysis recipe Scaffolding", "Generate boilerplate pipeline data analysis recipe from uploaded files.", "tl_scaffold_ui"),
     ("dummy", "Dummy data", "Make demo or stress-test datasets: dummy data from your own files with the same fake ids in every file, and the older generator for one file.", "tl_synth_ui"),
     ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
-    ("reformat", "File Reformatting", "Convert XLSX (multi-sheet) and CSV files to TSV.", "tl_reformat_ui"),
 )
 STEP_NONE = " (none)"
 STEP_READY = " (ready)"

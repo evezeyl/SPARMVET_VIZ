@@ -30,7 +30,7 @@ from app.tests.testlab_samples import write_example
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 OPENING_WAIT_MS = 120_000
 SKIP = pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")
-TOOLS = ("Prepare and check files", "ID Reconciliation", "Data analysis recipe Scaffolding", "Dummy data", "Anonymise", "File Reformatting")
+TOOLS = ("Prepare and check files", "ID Reconciliation", "Data analysis recipe Scaffolding", "Dummy data", "Anonymise")
 EARLIER = TOOLS[1:]
 PREPARE_TITLE = "TEST LAB"          # the title bar of Prepare (its entry line says "Prepare and check files"); the earlier tools show their own name
 

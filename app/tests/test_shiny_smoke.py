@@ -569,7 +569,7 @@ class TestPhase25Panels:
         page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
         right = page.locator("#audit_sidebar")
         expect(right).to_contain_text("Decisions appear here after the files are checked", timeout=OPENING_WAIT_MS)
-        for tool_name in ("ID Reconciliation", "Data analysis recipe Scaffolding", "Synthetic Data", "Dummy data", "Anonymisation", "Anonymise", "File Reformatting"):
+        for tool_name in ("ID Reconciliation", "Data analysis recipe Scaffolding", "Synthetic Data", "Dummy data", "Anonymisation", "Anonymise"):
             expect(right.get_by_text(tool_name, exact=True)).to_have_count(0)
 
     @pytest.mark.skipif(

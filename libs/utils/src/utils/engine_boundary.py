@@ -151,7 +151,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("libs/test_lab/src/test_lab/aqua_synthesizer.py", _P, TABLE_LIBRARY, "makes synthetic Polars tables"),
     ("libs/test_lab/src/test_lab/bootstrapper.py", _P, TABLE_LIBRARY, "reads data files with Polars to write a first recipe"),
     ("libs/test_lab/src/test_lab/extractor.py", _P, TABLE_LIBRARY, "extracts tables from workbooks into Polars"),
-    ("libs/test_lab/src/test_lab/reformatter.py", _P, TABLE_LIBRARY, "converts file formats through Polars"),
     ("libs/test_lab/src/test_lab/reading.py", _P, TABLE_LIBRARY, "trims the cells of a user's file with Polars' own strip, the call HOME's recipes make"),
     ("libs/test_lab/src/test_lab/scaffolder.py", _P, TABLE_LIBRARY, "infers the input fields of a recipe from Polars tables"),
     ("libs/id_reconciliation/src/id_reconciliation/core.py", _P, TABLE_LIBRARY, "matches the IDs of two Polars LazyFrames"),

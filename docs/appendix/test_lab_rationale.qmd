@@ -38,8 +38,7 @@ blockers, each with its own tool, each independent of the others:
 4. **Anonymiser** — strips identifying columns and replaces an ID column with a sequential, hash-based, or
    custom-prefix anonymous id, writing an original-id-to-anon-id mapping alongside so the substitution can
    be traced (but not reversed by a reader who only has the anonymised file).
-5. **Reformatter / Extractor** — converts XLSX/CSV files to TSV, including multi-sheet Excel workbooks
-   split one sheet per output TSV — the practical first step for data that arrives in spreadsheet form.
+5. **Prepare and check files / Extractor** — reads text files and the tabs you tick of an Excel workbook (each tab its own table, written as `<book>_<tab>.tsv`), checks the ids across all of them and writes corrected copies — the practical first step for data that arrives in spreadsheet form.
 
 Each tool is reached independently from the Test Lab panel (gated by `test_lab_enabled`, developer/qa
 app features only) and leaves no trace once you move on — only a file you chose to download or a named

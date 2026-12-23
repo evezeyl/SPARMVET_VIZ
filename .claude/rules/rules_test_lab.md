@@ -24,7 +24,7 @@
 
 TEST_LAB is a **toolbox**, not a workspace with session continuity.
 
-- Each tool (ID Reconciliation, Data Analysis Recipe Scaffolding, AquaSynthesizer, Anonymisation, Reformatter) runs to completion and returns a downloadable artifact.
+- Each tool (ID Reconciliation, Data Analysis Recipe Scaffolding, AquaSynthesizer, Anonymisation) runs to completion and returns a downloadable artifact.
 - Between runs, tools hold no state. Closing a tool panel resets it to empty state.
 - **Named files only persist** — id transformation and named scenario YAMLs saved explicitly by the user.
 - Unsaved results (match tables, preview rows, progress messages) are in-memory and lost on panel close or browser refresh.
@@ -183,7 +183,7 @@ Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a
 
 `test_lab_studio.py` (under `app/modules/`) is a module-level orchestrator class. It may hold Python state but MUST NOT import `shiny.reactive` or register `@render.*` functions. Those belong in `test_lab_handlers.py`.
 
-`libs/test_lab/` classes (`DataAnalysisRecipeBootstrapper`, `AquaSynthesizer`, `Anonymiser`, `DataReformatter`, `DataAnalysisRecipeScaffolder`, `XlsxExtractor`) must not reference Shiny types, including in `TYPE_CHECKING` blocks. There is no `TestLabSession` class in the library — `TestLabStudio` (`app/modules/test_lab_studio.py`, Tier 3) plays that per-interaction coordinator role, outside the library and outside the Two-Category Law boundary by design.
+`libs/test_lab/` classes (`DataAnalysisRecipeBootstrapper`, `AquaSynthesizer`, `Anonymiser`, `DataAnalysisRecipeScaffolder`, `XlsxExtractor`) must not reference Shiny types, including in `TYPE_CHECKING` blocks. There is no `TestLabSession` class in the library — `TestLabStudio` (`app/modules/test_lab_studio.py`, Tier 3) plays that per-interaction coordinator role, outside the library and outside the Two-Category Law boundary by design.
 
 ---
 
