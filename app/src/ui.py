@@ -97,7 +97,7 @@ def _testlab_screen() -> list:
 
 
 def _testlab_menu() -> list:
-    """The LEFT panel of TEST_LAB: the accordion menu of its tools, mounted once in the frame's left panel above the panels the sidebar file lists (the alerts). Same gate as the centre."""
+    """The LEFT panel of TEST_LAB: the accordion menu of its tools, mounted once in the frame's left panel below the panels the sidebar file lists (the alerts come first, item 335). Same gate as the centre."""
     if not bootloader.is_enabled("test_lab_enabled"):
         return []
     from app.testlab.screen import testlab_menu_ui
@@ -209,9 +209,9 @@ app_ui = ui.page_fillable(
                     ui.output_ui("sidebar_nav_ui"),
                     class_="px-3 py-2 border-bottom bg-white mb-2"
                 ),
-                *_testlab_menu(),
                 ui.div(
                     ui.output_ui("sidebar_tools_ui"),
+                    *_testlab_menu(),      # after the panels of the sidebar file: the Alerts are the first accordion under the chooser in every user space (item 335)
                     class_="flex-grow-1 overflow-auto"
                 ),
                 class_="h-100 w-100 d-flex flex-column"

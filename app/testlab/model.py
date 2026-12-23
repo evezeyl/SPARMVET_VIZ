@@ -108,6 +108,7 @@ class FileEntry:
     proposed_encoding: str = ""
     proposed_separator: str = ""
     proposal_text: str = ""
+    separator_why: str = ""
     warning: str = ""
     error: str = ""
     workbook: Optional[reading.Workbook] = None
@@ -204,24 +205,30 @@ def _where(places: Sequence[tuple]) -> str:
     return "; ".join(f"{t} {'line' if len(ls) == 1 else 'lines'} {', '.join(str(n) for n in ls)}" for t, ls in by.items())
 
 
-def proposed_separator(path: Path, encoding: str) -> str:
-    """PROVISIONAL: the separator of the first non-empty line, outside quotes (the one used most: tab, comma or semicolon; a tab when none). Only a proposal."""
+def separator_counts(path: Path, encoding: str) -> dict:
+    """The number of each separator (tab, comma, semicolon) in the first non-empty line, outside quotes; all zero when there is no such line."""
+    counts = {s: 0 for s in SEPARATORS}
     try:
         head = path.read_bytes()[:65536].decode(encoding, errors="replace")
     except (LookupError, OSError):
-        return "\t"
+        return counts
     for raw in head.splitlines():
         if raw.strip():
-            counts = {s: 0 for s in SEPARATORS}
             quoted = False
             for ch in raw:
                 if ch == '"':
                     quoted = not quoted
                 elif not quoted and ch in counts:
                     counts[ch] += 1
-            best = max(SEPARATORS, key=lambda s: (counts[s], s == "\t"))
-            return best if counts[best] else "\t"
-    return "\t"
+            break
+    return counts
+
+
+def proposed_separator(path: Path, encoding: str) -> str:
+    """PROVISIONAL: the separator of the first non-empty line, outside quotes (the one used most: tab, comma or semicolon; a tab when none). Only a proposal."""
+    counts = separator_counts(path, encoding)
+    best = max(SEPARATORS, key=lambda s: (counts[s], s == "\t"))
+    return best if counts[best] else "\t"
 
 
 class PrepareModel:
@@ -355,6 +362,7 @@ class PrepareModel:
         proposal = reading.proposal(entry.path)
         entry.proposed_encoding = proposal.encoding
         entry.proposed_separator = proposed_separator(entry.path, proposal.encoding)
+        entry.separator_why = words.separator_why(separator_counts(entry.path, proposal.encoding), entry.proposed_separator)
         line = proposal.finding.bad_byte.line if proposal.finding.bad_byte else None
         if proposal.finding.family == "UTF-8" or proposal.finding.bad_byte is None:
             entry.proposal_text = words.encoding_proposal_named(entry.name, proposal.encoding)

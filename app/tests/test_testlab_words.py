@@ -65,3 +65,38 @@ def test_text_18_written():
 def test_one_file_and_three_files_are_listed_in_the_plain_way():
     assert words.written(["a.tsv"]).startswith("Written: a.tsv, plus")
     assert words.written(["a.tsv", "b.tsv", "c.tsv"]).startswith("Written: a.tsv, b.tsv and c.tsv, plus")
+
+
+EVE_333_TEXT = (
+    'Prepare and check files. Check that your data files are clean and ready to use in HOME. Add one or more files, the metadata file too: it is often where the problems are. '
+    'The app looks at the ids and fields of all the files together, shows each problem as an item, and you decide what to do with it. '
+    '(1) Check ids and fields: do the sample ids match across the files? Are the fields the recipe expects there? '
+    '(2) Decide each problem: for example "S2" and " S2" with a space; your decisions are written in a copy of the file. '
+    '(3) Similar spellings: "S2" and "s2" may be the same id; the app only suggests, and you decide. '
+    '(4) Convert the format: files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads. '
+    "(5) Check that HOME accepts the copies: they go through HOME's own Data Import check. "
+    'Your files are never changed. Nothing is written until every item is decided.'
+)      # Eve's answer to item 333 (2026-12-23), typed here word for word so that an edit of words.py cannot pass by comparing the words with themselves
+
+
+def test_the_explanation_at_the_top_is_eves_text_word_for_word():
+    assert " ".join([words.TOOL_TITLE, words.TOOL_INTRO, *words.TOOL_STEPS, words.TOOL_PROMISE]) == EVE_333_TEXT
+
+
+def test_detected_line_says_what_was_detected_and_that_it_may_be_wrong():
+    assert words.detected_line("windows-1252", ";") == "Detected: encoding Windows-1252, separator semicolon. The detection may be wrong."
+    assert words.detected_line("utf-8", "\t") == "Detected: encoding UTF-8, separator tab. The detection may be wrong."
+
+
+def test_proposed_line_names_the_button_and_what_it_chooses():
+    line = words.proposed_line("windows-1252", ";")
+    assert "Use what was detected" in line and "Windows-1252" in line and "semicolon" in line
+
+
+def test_separator_why_gives_the_counts_and_the_no_separator_case():
+    assert words.separator_why({"\t": 0, ",": 1, ";": 4}, ";") == "Separator: the first line holds 4 semicolons, 1 comma; semicolon is the one used most."
+    assert "no tab, comma or semicolon" in words.separator_why({"\t": 0, ",": 0, ";": 0}, "\t")
+
+
+def test_no_id_sentence():
+    assert words.NO_ID_OPTION == "This table has no id column (for example a look-up table)."

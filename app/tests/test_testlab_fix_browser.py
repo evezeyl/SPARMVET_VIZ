@@ -49,7 +49,7 @@ def _upload(page: Page, tmp_path: Path, files: dict) -> None:
 def _to_items(page: Page) -> None:
     n = page.locator(".spv-tl-filecard").count()
     for i in range(n):
-        page.locator("button:has-text('Use the proposal')").nth(i).click()
+        page.locator("button:has-text('Use what was detected')").nth(i).click()
         _wait(page)
     page.click("button:has-text('Read the files')")
     _wait(page)

@@ -126,7 +126,7 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     page.set_input_files("#tl-files", [str(p) for p in files.values()])
     _wait(page)
     for i in range(3):
-        page.locator("button:has-text('Use the proposal')").nth(i).click()
+        page.locator("button:has-text('Use what was detected')").nth(i).click()
         _wait(page)
     page.click("button:has-text('Read the files')")
     _wait(page)
@@ -185,7 +185,7 @@ def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_b
     page.set_input_files("#tl-files", [str(p) for p in files.values()])
     _wait(page)
     for i in range(3):
-        page.locator("button:has-text('Use the proposal')").nth(i).click()
+        page.locator("button:has-text('Use what was detected')").nth(i).click()
         _wait(page)
     page.click("button:has-text('Read the files')")
     _wait(page)

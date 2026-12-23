@@ -390,7 +390,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                         class_="spv-tl-row")]
         if entry.kind == "text":
             if not locked:
-                parts.append(ui.div(ui.HTML(_md(entry.proposal_text)), class_="spv-tl-note"))
+                parts.append(ui.div(words.detected_line(entry.proposed_encoding, entry.proposed_separator), class_="spv-tl-note spv-tl-detected"))
+                parts.append(ui.div(ui.HTML(_md(entry.proposal_text)), ui.div(entry.separator_why), class_="spv-tl-note spv-tl-why"))
+                parts.append(ui.div(words.proposed_line(entry.proposed_encoding, entry.proposed_separator), class_="spv-tl-note spv-tl-proposed"))
                 enc_opts = f'<option value="">{_e(words.CHOOSE_ENCODING)}</option>' + "".join(
                     f'<option value="{_e(e)}"{" selected" if entry.encoding == e else ""}>{_e(words.encoding_label(e))}</option>' for e in ENCODINGS)
                 sep_opts = f'<option value="">{_e(words.CHOOSE_SEPARATOR)}</option>' + "".join(
@@ -559,6 +561,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             return ui.div()
         why = model.refusal()
         parts = [ui.div(model.write_plan(), class_="spv-tl-step")]
+        parts.append(ui.div(words.WRITE_EXPLAIN, class_="spv-tl-note"))
         done = model.written()
         if why:
             parts.append(ui.div(why, class_="spv-tl-bad"))

@@ -72,8 +72,15 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
     expect(page.locator(".spv-tl-filecard")).to_have_count(3)
     expect(page.locator(".spv-tl-filecard").nth(1)).to_contain_text("not saved as UTF-8")
     expect(page.locator("button:has-text('Read the files')")).to_be_disabled()
+    # item 334/335: what was detected is told BEFORE the user chooses, in its own line, then why, then what the button proposes
+    amr_card = page.locator(".spv-tl-filecard").nth(1)
+    expect(amr_card.locator(".spv-tl-detected")).to_have_text("Detected: encoding Windows-1252, separator semicolon. The detection may be wrong.")
+    expect(amr_card.locator(".spv-tl-why")).to_contain_text("semicolon")
+    expect(amr_card.locator(".spv-tl-proposed")).to_contain_text("Use what was detected")
     for i in range(3):
-        page.locator("button:has-text('Use the proposal')").nth(i).click()
+        expect(page.locator(".spv-tl-filecard").nth(i).locator(".spv-tl-detected")).to_contain_text("The detection may be wrong.")
+    for i in range(3):
+        page.locator("button:has-text('Use what was detected')").nth(i).click()
         _wait(page)
     page.click("button:has-text('Read the files')")
     _wait(page)
@@ -86,7 +93,7 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
     _wait(page)
     cards.nth(1).locator("select").nth(2).select_option(label="sample_id")
     _wait(page)
-    cards.nth(2).locator("select").nth(2).select_option(index=1)                          # "This table has no id column (a look-up table)"
+    cards.nth(2).locator("select").nth(2).select_option(index=1)                          # "This table has no id column (for example a look-up table)."
     _wait(page)
     page.click("button:has-text('Check the files')")
     _wait(page)

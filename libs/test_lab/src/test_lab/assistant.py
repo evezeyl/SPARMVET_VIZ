@@ -354,7 +354,7 @@ def _scalar(value) -> str:
     return _escape(str(value))
 
 
-def _emit(value, indent: int = 0) -> list[str]:
+def _emit(value, indent: int = 0, spaced: bool = False) -> list[str]:
     pad = " " * indent
     lines: list[str] = []
     if isinstance(value, dict):
@@ -363,7 +363,7 @@ def _emit(value, indent: int = 0) -> list[str]:
         for key, item in value.items():
             if isinstance(item, (dict, list)) and item:
                 lines.append(f"{pad}{key}:")
-                lines.extend(_emit(item, indent + 2))
+                lines.extend(_emit(item, indent + 2, spaced=(key == "log")))      # a blank line between the decisions of the log, to be read (item 334)
             elif isinstance(item, (dict, list)):
                 lines.append(f"{pad}{key}: {'{}' if isinstance(item, dict) else '[]'}")
             else:
@@ -372,7 +372,9 @@ def _emit(value, indent: int = 0) -> list[str]:
     if isinstance(value, list):
         if not value:
             return [pad + "[]"]
-        for item in value:
+        for position, item in enumerate(value):
+            if spaced and position:
+                lines.append("")
             if isinstance(item, (dict, list)) and item:
                 sub = _emit(item, indent + 2)
                 lines.append(pad + "- " + sub[0][indent + 2:])
@@ -1100,14 +1102,15 @@ class Run:
         active = self.active_decisions()
         lines += ["", f"Your decisions: {len(active)}"]
         for e in active:
+            lines.append("")
             if e.action == "bulk":
-                lines.append(f"  {e.number}. every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
+                lines.append(f"  Log number {e.number}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:6]) + (", ..." if len(e.names) > 6 else "")
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                lines.append(f"  {e.number}. {e.category}: {e.choice}{extra} ({shown})")
+                lines.append(f"  Log number {e.number}: {e.category}: {e.choice}{extra} ({shown})")
         user = sum(1 for r in change_rows if r[10] == "user")
         lines += ["", f"Written: {', '.join(tab.read.name + '.tsv' for tab in st.tabs)}, changes.tsv ({_n(len(change_rows), 'change')}, {user} from your decisions), "
                       f"id_changes.tsv ({_n(len(id_rows), 'id')}), decisions.yaml.", "Your original files are not changed."]

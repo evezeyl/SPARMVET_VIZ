@@ -221,7 +221,9 @@ DROP_YES = "Yes, drop them and change the files"
 KEEP_WORKING = "Keep working"
 CHANGE_FILES = "Change the files"
 REMOVE = "Remove"
-USE_PROPOSAL = "Use the proposal"
+WRITE_EXPLAIN = ("The new data are the corrected copies of your files, one .tsv file for each table. The record of the changes is the other files: changes.tsv and id_changes.tsv "
+                 "(every change, cell by cell), decisions.yaml (your decisions, each with its log number) and report.txt. Your own files are not changed.")      # PROVISIONAL (item 334)
+USE_PROPOSAL = "Use what was detected"
 READ_BUTTON = "Read the files"
 CHECK_BUTTON = "Check the files"
 FILE_BOX = "Add files (.tsv, .txt, .csv, .xlsx, .xlsm, .xls)"
@@ -229,7 +231,7 @@ FILE_BUTTON = "Add files"
 FILE_PLACEHOLDER = "No file added"
 SHEETS_TO_READ = "Sheets to read: "
 STEP5_NOTE = "5 Check that HOME accepts the copies: not in this version"
-NO_ID_OPTION = "This table has no id column (a look-up table)"
+NO_ID_OPTION = "This table has no id column (for example a look-up table)."
 CHOOSE_ID = "Choose the id column"
 CHOOSE_ENCODING = "Choose the encoding"
 CHOOSE_SEPARATOR = "Choose the separator"
@@ -384,6 +386,29 @@ def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: 
     """The second line of the top bar once the files are checked (design 4.1)."""
     return (f"{_n(files, 'file')} read. {auto_text} Inside values: {_n(kinds, 'kind')} offered (ticked). "
             f"{counts_line(items_open, made)} Nothing is written until every item is decided.")
+
+
+def _sep_word(separator: str) -> str:
+    return SEPARATOR_NAMES.get(separator, separator).lower()
+
+
+def detected_line(encoding: str, separator: str) -> str:
+    """What the app detected, before the user chooses (item 334; PROVISIONAL words)."""
+    return f"Detected: encoding {encoding_label(encoding)}, separator {_sep_word(separator)}. The detection may be wrong."
+
+
+def separator_why(counts: dict, separator: str) -> str:
+    """Why this separator was detected: what the first line holds (PROVISIONAL words)."""
+    if not any(counts.values()):
+        return "The first line holds no tab, comma or semicolon, so a tab was detected."
+    parts = ", ".join(f"{counts[s]} {_sep_word(s)}{'' if counts[s] == 1 else 's'}" for s in sorted(counts, key=lambda s: -counts[s]) if counts[s])
+    return f"Separator: the first line holds {parts}; {_sep_word(separator)} is the one used most."
+
+
+def proposed_line(encoding: str, separator: str) -> str:
+    """What the button proposes (item 334, 335; PROVISIONAL words)."""
+    return (f"Proposed: \"{USE_PROPOSAL}\" chooses encoding {encoding_label(encoding)} and separator {_sep_word(separator)} for this file. "
+            f"You can choose others in the two lists.")
 
 
 def encoding_line(encoding: str, separator: str) -> str:

@@ -363,3 +363,37 @@ def test_the_model_removes_only_its_own_folder_on_close(tmp_path):
     m.close()
     assert not m.scratch.exists()
     assert all(p.exists() for p in files.values()), "the user's files are never touched"
+
+
+def test_the_detected_encoding_and_separator_are_known_before_anything_is_chosen(tmp_path):
+    files = write_example(tmp_path / "mine")
+    m = _model(tmp_path)
+    for path in files.values():
+        m.add_path(path)
+    by_name = {f.name: f for f in m.files}
+    amr = by_name["amr.csv"]
+    assert amr.encoding == "" and amr.separator == "", "nothing is applied before the user chooses"
+    assert (amr.proposed_encoding, amr.proposed_separator) == ("windows-1252", ";")
+    assert "semicolon" in amr.separator_why
+    assert words.detected_line(amr.proposed_encoding, amr.proposed_separator) == "Detected: encoding Windows-1252, separator semicolon. The detection may be wrong."
+    m.use_proposal("amr.csv")
+    assert (amr.encoding, amr.separator) == ("windows-1252", ";")
+
+
+def test_the_record_has_a_blank_line_between_decisions_and_each_has_its_log_number(tmp_path):
+    m, _files = _example(tmp_path)
+    m.check()
+    _decide_all(m)
+    m.write()
+    with zipfile.ZipFile(io.BytesIO(m.zip_bytes())) as zf:
+        record = zf.read("decisions.yaml").decode("utf-8")
+        report = zf.read("report.txt").decode("utf-8")
+    log = record.split("\nlog:\n", 1)[1].split("\nactive:", 1)[0]
+    entries = [e for e in log.split("\n\n") if e.strip()]
+    assert len(entries) >= 2 and all(e.lstrip().startswith("- number:") for e in entries), "one block per decision, a blank line between"
+    decisions = [l for l in report.splitlines() if l.startswith("  Log number ")]
+    assert decisions, "the report gives each decision its log number"
+    lines = report.splitlines()
+    for i, l in enumerate(lines):
+        if l.startswith("  Log number "):
+            assert lines[i - 1] == "" or lines[i - 1].startswith("Your decisions"), "a blank line before each decision"
