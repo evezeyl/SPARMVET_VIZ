@@ -1053,6 +1053,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **364 (answers 344 and closes 363; TEST_LAB, Dummy data; PARTLY REOPENS D-1187) Keep the new tool, drop the old generator:** Her answer (Eve, 2026-12-23): users did not see the tool yet because it was not finished, but it will be on for users; the new tool is kept and the old one dropped, because a user might want to test a recipe with dummy data (she agrees it is at the limit of what a user needs). READING, flagged (mine): features 6 (reading dummy_data.yaml back), 7 (editable settings), 8 (preview of 10 rows) and 9 (cleaning of column names) are not moved before the old generator goes; the conditions of 344 stay (the new tool is tested properly first, including that one file gives the same fake ids with linked columns) and of 361 (the app tests cover the bad data); the new words of the rule text about the header of generated files come to her. In which app setups users get TEST_LAB is not decided here.
 
+**365 (follows 364; TEST_LAB) The lab can be switched on by the configuration files:** Her answer (Eve, 2026-12-23): the lab will need to be turned on for users, so it must be possible to turn it on by the configuration files; which profiles get it is decided later.
+
 
 
 
