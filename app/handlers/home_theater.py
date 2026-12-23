@@ -706,9 +706,12 @@ def define_server(input, output, session, *,
             raise RuntimeError(f"The table '{picked}' reads no source table, so there is no Source view for it." if picked
                                else f"The plot '{plot_id}' reads no source table, so there is no Source view for it.")
         data_analysis_recipe_id = _open_recipe_id()
-        # the key holds the recipe's own hash too (review F1): after an edit of how a source table is declared the table is read again
+        # the key holds the recipe's own hash too (review F1): after an edit of how a source table is declared the table is read again.
+        # It holds the file that is read too: the kept table is a lazy read of that path, and the same bytes move to another path (the intake
+        # copy of a first use, then the session's own copy, the first one removed)
         keys = _data_analysis_recipe_keys()
-        key = (data_analysis_recipe_id, table, keys.data_batch_hash, keys.data_analysis_recipe_sha256)
+        key = (data_analysis_recipe_id, table, keys.data_batch_hash, keys.data_analysis_recipe_sha256,
+               str(orchestrator.locate_dataset_file(data_analysis_recipe_id, table, {})))
         if key not in _source_memo:
             if len(_source_memo) >= 8:
                 _source_memo.clear()
