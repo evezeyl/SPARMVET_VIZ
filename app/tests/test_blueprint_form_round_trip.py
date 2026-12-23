@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 from app.blueprint import screen_model
-from app.blueprint.form_text import (EMPTY_TOKEN, as_browser, element_control, format_list, format_text, param_control, parse_list, parse_text,
-                                     untouched)
+from app.blueprint.form_text import (EMPTY_TOKEN, NOT_IN_LIST, as_browser, element_control, format_list, format_text, param_control, parse_list,
+                                     parse_text, untouched)
 from app.blueprint.screen_model import Done, ScreenModel, Shared, coerce_param
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
@@ -221,6 +221,67 @@ def test_save_of_one_change_in_a_table_keeps_the_empty_cell(tmp_path):
     for change in model.changed_values(sel, got):
         model.set_value(sel, *change)
     assert model.raw()["data_schemas"]["T"]["null_values"] == []             # required: cleared is "none", not a missing key
+
+
+# -- a value the box does not offer ----------------------------------------------------------------------------------------------------------------------------
+
+UNKNOWN_STEPS = {
+    "a column that is not there, in a list": {"action": "polars_sort", "by": ["sample_id", "gone"], "maintain_order": True},
+    "a column that is not there, alone": {"action": "modif_filter", "column": "gone", "op": "ne", "value": "x", "na": "keep"},
+    "a choice that is not offered": {"action": "modif_filter", "column": "sample_id", "op": "about", "value": "x", "na": "keep"},
+}
+
+
+@pytest.mark.parametrize("step", UNKNOWN_STEPS.values(), ids=UNKNOWN_STEPS.keys())
+def test_a_step_value_the_box_does_not_offer_is_marked_and_kept(tmp_path, step):
+    model = _open(tmp_path, write_source(tmp_path / "src", dict(CLEAN, t1=[step])))
+    sel = model.selection("tier:schema:T:tier1")
+    _, _, controls = model.step_controls(sel, step["action"], 0)
+    value = "about" if step.get("op") == "about" else "gone"
+    holding = [c for c in controls.values() if value in ([c.shown] if isinstance(c.shown, str) else c.shown)]
+    assert len(holding) == 1, controls                                     # the box shows the value the recipe holds
+    if holding[0].choices:                                                 # a list marks it; with no list (the columns are not known) it is a text box
+        assert holding[0].choices[value] == f"{value} {NOT_IN_LIST}"
+    else:
+        assert model.columns_here(sel) == ()
+    got = _shown(controls.items())
+    got["comment"] = "zz note"
+    assert isinstance(model.replace_step(sel, 0, model.step_from_form(sel, step["action"], 0, got), change_shared=True), Done)
+    assert model.steps(sel)[0] == dict(step, comment="zz note")            # the comment only: the value the box does not know stays
+
+
+def test_an_element_value_that_is_not_a_choice_is_marked_and_kept(tmp_path):
+    source = write_source(tmp_path / "src", CLEAN)
+    source.write_text(source.read_text().replace("from: c_final\n        mapping", "from: gone\n        mapping"))
+    model = _open(tmp_path, source)
+    sel = model.selection("plot:p")
+    boxes = _element_boxes(model, sel)
+    control = dict(boxes)["from"]
+    assert as_browser(control) == "gone" and control.choices["gone"] == f"gone {NOT_IN_LIST}"
+    before = _bytes(model)
+    assert model.changed_values(sel, _shown(boxes)) == [] and _bytes(model) == before
+    got = _shown(boxes)
+    got["ui_label"] = "zz"
+    for change in model.changed_values(sel, got):
+        model.set_value(sel, *change)
+    plot = model.raw()["analysis_groups"]["g"]["plots"]["p"]
+    assert plot["ui_label"] == "zz" and plot["from"] == "gone"
+
+
+def test_an_empty_value_in_a_chosen_list_is_shown_in_a_box_that_can_say_it():
+    control = param_control("column_selector", True, ["a", ""], columns=("a", "b"))
+    assert control.widget == "text" and control.shown == f"a, {EMPTY_TOKEN}"
+    assert param_control("column_selector", True, ["a"], columns=("a", "b")).choices == {"a": "a", "b": "b"}
+
+
+@pytest.mark.parametrize("widget,multi,value,extra", [
+    ("column_selector", False, "gone", {"columns": ("a",)}), ("column_selector", True, ["a", "gone"], {"columns": ("a",)}),
+    ("enum", False, "gone", {"options": ("a",)}), ("enum", True, ["a", "gone"], {"options": ("a",)}),
+])
+def test_every_list_marks_the_value_it_does_not_offer(widget, multi, value, extra):
+    control = param_control(widget, multi, value, **extra)
+    assert control.choices["gone"] == f"gone {NOT_IN_LIST}" and control.choices["a"] == "a"
+    assert untouched(control, as_browser(control))
 
 
 def test_save_of_the_untouched_recipe_text_keeps_its_line_ends(tmp_path):

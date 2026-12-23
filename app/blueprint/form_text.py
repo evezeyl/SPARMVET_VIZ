@@ -10,7 +10,7 @@ For a changed control, the texts below can say every value:
 - a list, a mapping or another value that a plain box cannot hold is shown as YAML and read as YAML.
 
 # @deps
-# provides: class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text
+# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text
 # consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/tests/test_blueprint_form_round_trip.py
 # @end_deps
@@ -25,6 +25,7 @@ from utils.strict_yaml import dump_plain
 
 EMPTY_TOKEN = "(empty cell)"
 NOT_SET = "(not set)"
+NOT_IN_LIST = "(not in the list)"      # words PROVISIONAL
 LIST_HELP = (f"Values are separated by commas. {EMPTY_TOKEN} stands for an empty cell. "
              "Put a value with a comma, or with spaces at its ends, between double quotes.")
 
@@ -112,11 +113,17 @@ def _text(shown: str, read: str = "text") -> Control:
     return Control("textarea" if "\n" in shown else "text", shown, read)
 
 
+def _labels(held: Sequence[str], offered: Sequence[str]) -> Dict[str, str]:
+    """{value: label} of a list: the values the recipe holds first (the browser returns them in the order of the list), each one the list does not offer marked."""
+    every = list(dict.fromkeys(list(held) + list(offered)))
+    return {v: v if v in offered else f"{v} {NOT_IN_LIST}" for v in every}
+
+
 def _select(shown: str, options: Sequence[str]) -> Control:
     """A one-choice list: `(not set)` first, and the value the recipe holds even when it is none of the options (it would be lost otherwise)."""
     choices = {"": NOT_SET} | {o: o for o in options}
     if shown not in choices:
-        choices[shown] = f"{shown} (not one of the choices)"
+        choices[shown] = f"{shown} {NOT_IN_LIST}"
     return Control("select", shown, "choice", choices)
 
 
@@ -146,23 +153,25 @@ def param_control(widget: str, multi: bool, value: Any, options: Sequence[Any] =
     """The control of one parameter of a step, from its registry widget and the value the step holds (None: not written)."""
     words = isinstance(value, list) and all(isinstance(v, str) for v in value)
     picked = ([value] if isinstance(value, str) else list(value)) if (isinstance(value, str) or words) else None
+    if multi and picked and "" in picked:
+        picked = None                        # a list in the browser drops an empty value: such a list is shown in a text box, which can say it
     if widget == "bool":
         if value is None or isinstance(value, bool):
             return _select("" if value is None else str(value).lower(), ("true", "false"))
     elif widget == "enum" and options:
         allowed = [str(o) for o in options]
-        if multi and (value is None or words):
+        if multi and (value is None or picked is not None):
             chosen = picked or []
-            return Control("select", tuple(chosen), "choice", {o: o for o in list(dict.fromkeys(chosen)) + allowed}, True)
+            return Control("select", tuple(chosen), "choice", _labels(chosen, allowed), True)
         if not multi and (value is None or isinstance(value, str)):
             return _select(value or "", allowed)
     elif widget == "column_selector" and columns:
         if value is None or (picked is not None and (multi or isinstance(value, str))):
             chosen = list(dict.fromkeys(picked or []))
-            every = chosen + [c for c in columns if c not in chosen]                 # the chosen ones first: the browser returns them in the order of the list
+            labels = _labels(chosen, list(columns))
             if multi:
-                return Control("selectize", tuple(chosen), "choice", {c: c for c in every}, True)
-            return Control("selectize", chosen[0] if chosen else "", "choice", {"": NOT_SET} | {c: c for c in every})
+                return Control("selectize", tuple(chosen), "choice", labels, True)
+            return Control("selectize", chosen[0] if chosen else "", "choice", {"": NOT_SET} | labels)
     if value is None:
         return Control("text", "", "param")
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
