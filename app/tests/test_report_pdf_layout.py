@@ -17,6 +17,7 @@ import zipfile
 import pytest
 
 from app.modules.program_run import run_group
+from app.tests.test_export_report_texts import RENDER_TIMEOUT_SECONDS
 from app.modules.report_pdf_layout import REPORT_PDF_FILTER_NAME
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_unread_tables import Wide
@@ -55,7 +56,7 @@ def test_the_pdf_report_has_no_line_past_the_page_width(tmp_path, monkeypatch):
             f"| 1 | {LONG_PATH} | `{LONG_HASH}` | {LONG_HASH} | {LONG_HASH} | {LONG_PATH} |\n")
     (work / "report.qmd").write_text(qmd, encoding="utf-8")
     monkeypatch.undo()
-    result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, encoding="utf-8", timeout=300)
+    result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, encoding="utf-8", timeout=RENDER_TIMEOUT_SECONDS)
     assert (work / "report.pdf").exists(), result.stderr[-1500:]
     subprocess.run(["pdftotext", "-bbox", "report.pdf", "bbox.html"], cwd=work, check=True)
     width, past = None, []
