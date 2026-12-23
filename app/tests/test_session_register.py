@@ -216,6 +216,13 @@ def test_labels_are_made_different_with_the_first_free_number():
     assert sr.default_label("recipe", "2026-12-23", ["recipe (2026-12-23)", "recipe (2026-12-23) (3)"]) == "recipe (2026-12-23) (2)"
 
 
+def test_unique_label_keeps_a_free_text_numbers_a_clash_and_leaves_an_empty_label():
+    assert sr.unique_label("mine", ["other"]) == "mine"
+    assert sr.unique_label("mine", ["mine"]) == "mine (2)"
+    assert sr.unique_label("mine", ["mine", "mine (2)"]) == "mine (3)"
+    assert sr.unique_label("", [""]) == ""
+
+
 def test_a_long_recipe_name_is_cut_never_its_date_or_its_number():
     name = "R" * 300
     one = sr.default_label(name, "2026-12-23")

@@ -8,7 +8,7 @@ first asks the same question as Discard and a new Try ("N places have no step. L
 # @deps
 # provides: class:RestoreGate
 # consumes: nothing (pure)
-# consumed_by: app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/handlers/session_handlers.py, app/tests/test_restore_gate.py
+# consumed_by: app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/handlers/session_handlers.py, app/tests/test_restore_half_written_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-1706), .claude/design/spaces/HOME.md
 # @end_deps
 """

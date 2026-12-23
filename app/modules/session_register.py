@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: function:default_label (one builder of the label: recipe name and session day, unique), function:labels_under, function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:default_label (one builder of the label: recipe name and session day, unique), function:labels_under, function:unique_label, function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/session_import.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0312)
@@ -241,24 +241,41 @@ def default_label(recipe_name: str, day: str, taken: Iterable[str] = ()) -> str:
     `day` is the day the session was made (`YYYY-MM-DD`, the first ten characters of its `created_at`), never the date of a data file. No file name is in the label: the files, their dates and
     hashes are in the register, on the session card and in the tooltip (`label_tooltip`). Unique (D-1709, PROVISIONAL): when the label is in `taken` (the labels of the sessions that already exist), the
     second and later get " (2)", " (3)" and so on, the first number that is free. A label over `LABEL_MAX` is cut in the recipe name, never in its date or its number. The user edits it afterwards."""
-    taken_set = {str(t).strip() for t in taken}
     name = str(recipe_name)
+
+    def build(number: int) -> str:
+        tail = f" ({day})" + ("" if number == 1 else f" ({number})")
+        return _cut(name, LABEL_MAX - len(tail)) + tail
+    return _numbered(build, taken)
+
+
+def _numbered(build: Callable[[int], str], taken: Iterable[str]) -> str:
+    """THE one numbering (D-1709): `build(n)` is the label with number n (1 = no number); the first one that is not in `taken` wins."""
+    taken_set = {str(t).strip() for t in taken}
     number = 1
     while True:
-        tail = f" ({day})" + ("" if number == 1 else f" ({number})")
-        label = _cut(name, LABEL_MAX - len(tail)) + tail
+        label = build(number)
         if label not in taken_set:
             return label
         number += 1
 
 
-def labels_under(root: Path) -> list[str]:
-    """The labels of every session register under `root` (all recipes). A folder that cannot be read is not counted here: the session list tells the user about it."""
+def unique_label(label: str, taken: Iterable[str]) -> str:
+    """A label that is kept as it is (an imported session's own text) made different from `taken` only when it equals one: " (2)", " (3)", the first free number (D-1708, D-1709). An empty label stays empty."""
+    if not (label or "").strip():
+        return label
+    return _numbered(lambda n: label if n == 1 else f"{label} ({n})", taken)
+
+
+def labels_under(root: Path, skip: str | None = None) -> list[str]:
+    """The labels of every session register under `root` (all recipes), except the folder named `skip` (a session an import is about to replace). A folder that cannot be read is not counted here: the session list tells the user about it."""
     out = []
     root = Path(root)
     if not root.exists():
         return out
     for path in root.glob(f"*/{REGISTER_FILE}"):
+        if skip is not None and path.parent.name == skip:
+            continue
         try:
             register = read_register(path.parent)
         except Exception:      # noqa: BLE001 - an unreadable register is told by the list, it has no label to compare with

@@ -834,7 +834,7 @@
 - **Role:** `ref`
 - **provides:** `class:RestoreGate`
 - **consumes:** `nothing (pure)`
-- **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/trial_handlers.py`, `app/handlers/session_handlers.py`, `app/tests/test_restore_gate.py`
+- **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/trial_handlers.py`, `app/handlers/session_handlers.py`, `app/tests/test_restore_half_written_trial.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1706)`, `.claude/design/spaces/HOME.md`
 
 ## `app/modules/session_choice.py`
@@ -881,7 +881,7 @@
 
 ## `app/modules/session_register.py`
 - **Role:** `ref`
-- **provides:** `function:default_label (one builder of the label: recipe name and session day`, `unique)`, `function:labels_under`, `function:label_tooltip`, `function:recipe_file_words (D-1460: the recipe file named without its absolute path)`, `constant:EVENT_TEMPLATE_KEPT (W7)`, `constant:EVENT_STEPS_REAPPLIED (S7)`, `function:copy_record`, `constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template)`, `function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder)`, `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
+- **provides:** `function:default_label (one builder of the label: recipe name and session day`, `unique)`, `function:labels_under`, `function:unique_label`, `function:label_tooltip`, `function:recipe_file_words (D-1460: the recipe file named without its absolute path)`, `constant:EVENT_TEMPLATE_KEPT (W7)`, `constant:EVENT_STEPS_REAPPLIED (S7)`, `function:copy_record`, `constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template)`, `function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder)`, `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
 - **consumes:** `libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files`, `ADR-101)`, `libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)`
 - **consumed_by:** `app/modules/session_manager.py`, `app/modules/audit_session_save.py`, `app/handlers/home_theater.py`, `app/handlers/session_handlers.py`, `app/modules/session_import.py`, `app/tests/test_session_data_records.py`, `app/tests/test_session_register.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/knowledge/decision_ledger.md (D-0312)`
@@ -1684,6 +1684,11 @@
 ## `app/tests/test_restore_half_written_trial.py`
 - **Role:** `info`
 - **consumes:** `app/modules/restore_gate.py`, `app/handlers/trial_handlers.py`, `app/handlers/session_handlers.py`, `app/tests/test_trial_add_dependencies.py (the harness)`, `app/tests/test_session_clicks_once.py (the harness)`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1706`, `D-0782)`
+
+## `app/tests/test_restore_half_written_trial_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/test_audit_add_browser.py (its helpers and fixtures)`, `app/handlers/session_handlers.py`, `app/handlers/trial_handlers.py`, `app/modules/restore_gate.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1706`, `D-0782)`
 
 ## `app/tests/test_safe_markdown.py`

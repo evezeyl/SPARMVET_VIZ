@@ -465,6 +465,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
         if keep_both:
             stored_key = f"{session_id}_imported_{stamp}"
             mark_as_imported_copy(staged, stored_key, session_id)
+        _make_label_unique(staged, root, None if keep_both else (session_id if target.exists() else None))
         _note_import(staged, session_id, layout, run, run_bytes)
         if keep_both:
             staged.rename(root / stored_key)
@@ -519,6 +520,17 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
         raise
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _make_label_unique(staged: Path, root: Path, replaced: str | None) -> None:
+    """D-1708, D-1709: the label of the imported session is kept as it is unless it equals the label of a session already stored; then it gets " (2)", " (3)". `replaced` is the folder this import
+    replaces: its label is not taken (the session goes). The label is written before the session is moved into place."""
+    register = json.loads((staged / sr.REGISTER_FILE).read_text(encoding="utf-8"))
+    label = register.get("label") or ""
+    fresh = sr.unique_label(label, sr.labels_under(root, skip=replaced))
+    if fresh != label:
+        register["label"] = fresh
+        sr.write_register(staged, register)
 
 
 def _note_import(staged: Path, zip_session_id: str, layout: ZipLayout, run: dict | None, run_bytes: bytes) -> None:
