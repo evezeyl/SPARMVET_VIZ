@@ -36,7 +36,7 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
+# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
 # consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/id_reconciliation/src/id_reconciliation/core.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
@@ -45,11 +45,12 @@ import ast
 import inspect
 import re
 from functools import lru_cache
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 import polars as pl
 from utils.fix_text import SUGGESTION
 from utils.plan_book import is_pattern
+from utils.polars_types import FORMAT_EXAMPLES, format_problem
 
 MAX_LENGTH = 2000
 MAX_NODES = 400
@@ -627,16 +628,131 @@ def formula_problems(text) -> List[str]:
     uncalled = kind in ("module", "dtype", "when") or kind in _NAMESPACES or kind.startswith(("function:", "method:"))
     if not checker.problems and uncalled:
         checker.refuse("the formula does not build an expression (a name is left uncalled)", "call it, for example pl.col('x')")
-    return checker.problems
+    if checker.problems:
+        return checker.problems
+    # item 418: text becomes a date, a date-time or a time only with a written format; what can be told from the formula alone
+    return _text_parsing_problems(tree) + _cast_problems(tree, {}, complete=False)
+
+
+# ---- text turned into a date, a date-time or a time inside a formula (item 418, Eve 2026-12-23: the rule of a declared column, FD07) ------------
+
+_DATE_TYPE_NAMES = ("Date", "Datetime", "Time")
+# The methods of the namespace `str` that read a date from text: the type each gives (strptime: its first argument says it) and the place of `format`.
+_TEXT_PARSERS = {"to_date": ("Date", 0), "to_datetime": ("Datetime", 0), "to_time": ("Time", 0), "strptime": (None, 1)}
+_DATE_FIX = "write format, as the text is written, for example str.to_date('%d/%m/%Y'), str.to_datetime('%Y-%m-%d %H:%M') or str.to_time('%H:%M')"
+
+
+def _date_types_in(node: ast.AST) -> List[str]:
+    """The date, date-time and time types that the text of `node` names (`pl.Date`, `pl.List(pl.Datetime('ms'))`, ...)."""
+    return [n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute) and _is_pl(n.value) and n.attr in _DATE_TYPE_NAMES]
+
+
+def _argument(call: ast.Call, name: str, position: int) -> Optional[ast.AST]:
+    keyword = next((k.value for k in call.keywords if k.arg == name), None)
+    return keyword if keyword is not None else call.args[position] if len(call.args) > position else None
+
+
+def _text_parsing_problems(tree: ast.Expression) -> List[str]:
+    """`str.to_date`, `str.to_datetime`, `str.to_time` and `str.strptime` need a format written as a text that can give the value."""
+    found = []
+    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+        func = call.func
+        if not (isinstance(func, ast.Attribute) and func.attr in _TEXT_PARSERS and isinstance(func.value, ast.Attribute) and func.value.attr == "str"):
+            continue
+        type_name, position = _TEXT_PARSERS[func.attr]
+        if type_name is None:
+            named = _date_types_in(_argument(call, "dtype", 0) or ast.Constant(value=None))
+            type_name = named[0] if named else None
+        form = _argument(call, "format", position)
+        text = form.value if isinstance(form, ast.Constant) else None
+        if not isinstance(text, str) or not text.strip():
+            problem = "no format is written as a text"
+        else:
+            problem = format_problem(type_name, text) if type_name else None
+        if problem is not None:
+            found.append(f"str.{func.attr} reads a {(type_name or 'date').lower()} from text, and {problem}. The app does not guess how it is written."
+                         + _fix(_DATE_FIX))
+    return found
+
+
+def _holds_text(dtype) -> bool:
+    """True when a value of this dtype is text, or holds text (a list, an array or a struct with text in it)."""
+    if dtype in (pl.String, pl.Categorical) or isinstance(dtype, (pl.Enum,)):
+        return True
+    if isinstance(dtype, (pl.List, pl.Array)):
+        return _holds_text(dtype.inner)
+    if isinstance(dtype, pl.Struct):
+        return any(_holds_text(field.dtype) for field in dtype.fields)
+    return False
+
+
+def text_cast_message(what: str, type_name: str) -> str:
+    """The words of a cast that would read a date from text: `what` names the cast."""
+    first, second = FORMAT_EXAMPLES[type_name]
+    return (f"{what} reads a {type_name} from text, and no format is written. The app does not guess how it is written."
+            + _fix(f"declare the column as {type_name} with its format in input_fields, or read it in a polars_with_columns step with its format, "
+                   f"for example pl.col('x').str.{'to_date' if type_name == 'Date' else 'to_datetime' if type_name == 'Datetime' else 'to_time'}('{second}')"))
+
+
+def _resolved_types(node: ast.AST, schema) -> Tuple[Optional[list], bool]:
+    """(the dtypes of the expression `node` on a table of `schema`, False), or (None, ...) when they cannot be known; the second value is True when a
+    column it reads is not in the table (the engine says that itself)."""
+    expression = None
+    try:
+        expression = eval(compile(ast.Expression(body=node), "<formula>", "eval"), dict(EVAL_GLOBALS))  # noqa: S307 - the formula passed the check
+        return list(pl.LazyFrame(schema=dict(schema)).select(expression).collect_schema().dtypes()), False
+    except Exception:  # noqa: BLE001 - a column that is not known, or an element of a list: the type cannot be told here
+        try:
+            missing = any(name not in schema for name in expression.meta.root_names())
+        except Exception:  # noqa: BLE001
+            missing = False
+        return None, missing
+
+
+def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]:
+    """`cast(<date type>)` of a value that is text (and `return_dtype=<date type>` with a text written in the call). `complete` says that `schema` is the whole
+    table (the run): a type that still cannot be told is then refused; with a part of the table (the recipe check) it is left to the run."""
+    found = []
+    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+        given = _argument(call, "return_dtype", 2)
+        if call.func.attr in ("replace_strict", "replace") and given is not None and _date_types_in(given):
+            if any(isinstance(n, ast.Constant) and isinstance(n.value, str) for a in (*call.args, *(k.value for k in call.keywords if k.arg != "return_dtype"))
+                   for n in ast.walk(a)):
+                found.append(text_cast_message(f"{call.func.attr} with return_dtype", _date_types_in(given)[0]))
+            continue
+        if call.func.attr != "cast":
+            continue
+        dtype = _argument(call, "dtype", 0)
+        named = _date_types_in(dtype) if dtype is not None else []
+        if not named:
+            continue
+        types, missing = _resolved_types(call.func.value, schema)
+        if types is None:
+            if complete and not missing:
+                found.append(f"cast to {named[0]}: the type of the value before it cannot be told, so it could be text read without a format. "
+                             "The app does not guess how it is written." + _fix("read text with its format (str.to_date('%d/%m/%Y')), or declare the column with its format"))
+        elif any(_holds_text(t) for t in types):
+            found.append(text_cast_message(f"cast to {named[0]}", named[0]))
+    return found
+
+
+def cast_problems(text: str, schema, *, complete: bool = False) -> List[str]:
+    """The casts of an allowed formula that would read a date from text, on a table of `schema` ({column: dtype}); see `_cast_problems`."""
+    if formula_problems(text):
+        return []
+    return _cast_problems(_parse(text), schema, complete=complete)
 
 
 # The only names a checked formula can see; there are no builtins.
 EVAL_GLOBALS = {"__builtins__": {}, "pl": pl}
 
 
-def evaluate_formula(text):
-    """Check, then run a formula with empty builtins; raises FormulaError with every problem if it is refused."""
+def evaluate_formula(text, schema=None):
+    """Check, then run a formula with empty builtins; raises FormulaError with every problem if it is refused. `schema` ({column: dtype}) is the whole table the
+    formula is applied to: a cast that would read a date from text is then refused, also where the text alone cannot tell (item 418)."""
     problems = formula_problems(text)
+    if not problems and schema is not None:
+        problems = _cast_problems(_parse(text), schema, complete=True)
     if problems:
         raise FormulaError(" ".join(_sentence(p) for p in problems))
     try:

@@ -1,0 +1,94 @@
+"""Item 418: in a formula or a type step, text becomes a date, date-time or time only with a written format; at the recipe check and at the run.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests/test_text_read_as_date.py -q
+"""
+import datetime
+
+import polars as pl
+import pytest
+
+from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from utils.errors import TransformationError
+from utils.formula_check import FormulaError, cast_problems, evaluate_formula, formula_problems
+
+TABLE = pl.DataFrame({"s": ["03/04/2024"], "n": [1], "d": [datetime.date(2024, 4, 3)], "l": [["03/04/2024"]], "c": pl.Series(["24-04-03"], dtype=pl.Categorical)})
+SCHEMA = dict(TABLE.schema)
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('s').str.to_date()", "pl.col('s').str.to_date(None)", "pl.col('s').str.to_datetime()", "pl.col('s').str.to_time()",
+    "pl.col('s').str.strptime(pl.Date)", "pl.col('s').str.strptime(pl.Datetime('ms'))", "pl.col('s').str.to_date(format=pl.col('s'))",
+    "pl.col('s').str.to_date('%Y')", "pl.col('s').str.strptime(pl.Date, format='')", "pl.when(pl.col('n') > 0).then(pl.col('s').str.to_date())",
+    "pl.lit('24-04-03').cast(pl.Date)", "pl.lit('a').str.strip_chars().cast(pl.Datetime)", "pl.col('n').replace_strict({1: '24-04-03'}, return_dtype=pl.Date)",
+])
+def test_a_formula_that_reads_a_date_from_text_without_a_format_is_refused_without_any_table(text):
+    problems = formula_problems(text)
+    assert problems and "does not guess how it is written" in problems[0]
+    with pytest.raises(FormulaError):
+        evaluate_formula(text)
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('s').str.to_date('%d/%m/%Y')", "pl.col('s').str.to_datetime(format='%d/%m/%Y %H:%M')", "pl.col('s').str.to_time('%H:%M')",
+    "pl.col('s').str.strptime(pl.Date, '%d/%m/%Y')", "pl.col('d').cast(pl.Datetime)", "pl.col('n').cast(pl.Date)", "pl.lit(1).cast(pl.Date)",
+    "pl.col('d').dt.year()", "pl.col('s').cast(pl.String)", "pl.col('n').replace_strict({1: 2}, return_dtype=pl.Date)",
+])
+def test_a_written_format_and_a_cast_of_a_date_or_a_number_are_allowed(text):
+    assert formula_problems(text) == []
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('s').cast(pl.Date)", "pl.col('c').cast(pl.Date)", "pl.col('s').str.strip_chars().cast(pl.Datetime, strict=False)",
+    "pl.col('s', 'd').cast(pl.Date)", "pl.col('l').cast(pl.List(pl.Date))", "pl.col('l').list.eval(pl.element().cast(pl.Date))",
+])
+def test_the_run_refuses_a_cast_of_text_that_the_text_alone_cannot_tell(text):
+    assert formula_problems(text) == []
+    with pytest.raises(FormulaError, match="does not guess"):
+        evaluate_formula(text, SCHEMA)
+
+
+@pytest.mark.parametrize("text", ["pl.col('d').cast(pl.Datetime)", "pl.col('n').cast(pl.Date)", "pl.col('missing').cast(pl.Date)", "pl.col('d', 'n').cast(pl.Date)"])
+def test_the_run_allows_dates_and_numbers_and_leaves_a_missing_column_to_the_engine(text):
+    evaluate_formula(text, SCHEMA)
+
+
+def test_the_check_refuses_only_what_the_known_columns_show():
+    assert cast_problems("pl.col('s').cast(pl.Date)", {"s": pl.String}) and not cast_problems("pl.col('s').cast(pl.Date)", {})
+
+
+def run(action, spec, lf=TABLE.lazy()):
+    return AVAILABLE_WRANGLING_ACTIONS[action](lf, {"action": action, **spec})
+
+
+@pytest.mark.parametrize("column", ["s", "c"])
+@pytest.mark.parametrize("dtype", ["Date", "Datetime", "Time"])
+def test_the_type_step_refuses_to_read_a_text_column_as_a_date(column, dtype):
+    with pytest.raises(TransformationError, match=f"polars_cast of the column '{column}' reads a {dtype} from text") as info:
+        run("polars_cast", {"columns": [column], "dtype": dtype}).collect()
+    assert "str." in info.value.tip
+
+
+def test_the_type_step_still_casts_dates_and_numbers():
+    assert run("polars_cast", {"columns": ["d"], "dtype": "Datetime"}).collect()["d"].dtype == pl.Datetime
+    assert run("polars_cast", {"columns": ["n"], "dtype": "Date"}).collect()["n"].dtype == pl.Date
+
+
+@pytest.mark.parametrize("action, spec", [
+    ("polars_with_columns", {"named_exprs": {"x": "pl.col('s').cast(pl.Date)"}}),
+    ("polars_group_by", {"by": ["n"], "maintain_order": True, "named_aggs": {"x": "pl.col('s').cast(pl.Date).max()"}}),
+    ("polars_remove", {"predicates": ["pl.col('s').cast(pl.Date) > pl.date(2024, 1, 1)"]}),
+])
+def test_every_step_with_a_formula_refuses_it_at_the_run(action, spec):
+    with pytest.raises(TransformationError, match="does not guess"):
+        run(action, spec).collect()
+
+
+def test_a_join_on_conditions_reads_the_columns_of_both_tables():
+    spec = {"right_ingredient": "r", "predicates": ["pl.col('d') >= pl.col('start').cast(pl.Date)"], "__right_df__": pl.LazyFrame({"start": ["2024-01-01"]})}
+    with pytest.raises(TransformationError, match="does not guess"):
+        run("modif_join_where", spec).collect()
+
+
+def test_a_written_format_is_read_as_written():
+    got = run("polars_with_columns", {"named_exprs": {"x": "pl.col('s').str.to_date('%d/%m/%Y')"}}).collect()
+    assert got["x"].to_list() == [datetime.date(2024, 4, 3)]

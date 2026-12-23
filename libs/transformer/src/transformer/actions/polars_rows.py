@@ -147,7 +147,7 @@ def _remove_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     names = lf.collect_schema().names()
     predicates = []
     for text in clean["predicates"]:
-        predicate = _formula(text)
+        predicate = _formula(text, lf.collect_schema())
         _require_columns("polars_remove", predicate.meta.root_names(), names)
         dtype = lf.select(predicate.alias("_predicate")).collect_schema()["_predicate"]
         if dtype != pl.Boolean:

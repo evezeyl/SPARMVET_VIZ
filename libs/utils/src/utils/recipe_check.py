@@ -48,7 +48,7 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unse
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import exponent_columns, formula_problems
+from utils.formula_check import cast_problems, exponent_columns, formula_problems, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -584,6 +584,7 @@ class _Check:
         if isinstance(fields_, dict):
             self.sum_advices(tiers, fields_)
             self.exponent_advices(tiers, fields_)
+            self.text_date_casts(tiers, fields_)
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(tiers, [(table_id, fields_)], joins=False)
 
@@ -945,6 +946,62 @@ class _Check:
                              "A")
             if not isinstance(name, str) or name not in JOIN_KEEPS_COLUMNS and name not in (action_names.SUM, action_names.CUM_SUM):
                 return False  # the columns after this step are not known from the declarations
+        return True
+
+    def text_date_casts(self, tiers: "_Tiers", fields: dict) -> None:
+        """ST18 and ST06 (item 418): a type step or a formula that turns a text into a date without a written format.
+
+        The type of a column is known as in ST17: its declared type along each chain of places, a `polars_cast` and a formula that makes a column followed; any
+        other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
+        actions = (self.catalogs or {}).get("actions") or {}
+        declared = {name: _declared_dtype(definition) for name, definition in fields.items()}
+        declared = {name: dtype for name, dtype in declared.items() if dtype is not None}
+        said = set()
+        for chain, _first in tiers.chains():
+            types = dict(declared)
+            for _place, steps_path, steps in chain:
+                if not self._text_date_segment(steps, steps_path, types, actions, said):
+                    break
+
+    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], actions: dict, said: set) -> bool:
+        """One place of a chain; False when the columns after a step are not known."""
+        def say(code: str, where: str, message: str) -> None:
+            if (where, message) not in said:
+                said.add((where, message))
+                what, fix = split_fix(message)
+                self.add(code, where, what, fix)
+
+        for index, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                return False
+            name = step.get("action")
+            where = f"{steps_path}[{index}]"
+            if name == action_names.CAST:
+                columns, dtype = step.get("columns"), step.get("dtype")
+                if not isinstance(columns, list) or not isinstance(dtype, str) or not all(isinstance(c, str) for c in columns):
+                    return False
+                for column in columns:
+                    if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical):
+                        say("ST18", f"{where}.dtype", text_cast_message(f"polars_cast of the column {column!r}", dtype))
+                    made = _declared_dtype({"type": dtype})
+                    if made is None:
+                        types.pop(column, None)
+                    else:
+                        types[column] = made
+                continue
+            schema = actions.get(name) if isinstance(name, str) else None
+            if isinstance(schema, dict):
+                for param, texts in _formula_texts(step, schema):
+                    for text in texts:
+                        if not formula_problems(text):  # a formula that is refused already is told once (ST06)
+                            for message in cast_problems(text, types):
+                                say("ST06", f"{where}.{param}", message)
+            if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
+                for made in step["named_exprs"]:
+                    types.pop(made, None)   # the type of a column made here is not known
+                continue
+            if not isinstance(name, str) or name not in JOIN_KEEPS_COLUMNS:
+                return False
         return True
 
     def exponent_advices(self, tiers: "_Tiers", fields: dict) -> None:

@@ -29,7 +29,9 @@ import polars as pl
 
 from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
-from utils.formula_check import FormulaError, evaluate_formula
+from utils.fix_text import split_fix
+from utils.formula_check import FormulaError, evaluate_formula, text_cast_message
+from utils.polars_types import FORMAT_EXAMPLES
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
 from utils.ui_schema import step_problems
@@ -190,10 +192,10 @@ def _dtype(name: str):
     return dtype
 
 
-def _formula(text: str):
-    """A Polars expression written as text, checked before it runs (`utils.formula_check`, spec section 15)."""
+def _formula(text: str, schema=None):
+    """A Polars expression written as text, checked before it runs (`utils.formula_check`, spec section 15). `schema` is the table it is applied to."""
     try:
-        return evaluate_formula(text)
+        return evaluate_formula(text, schema)
     except FormulaError as exc:
         raise TransformationError(f"The formula {text!r} is refused: {exc}",
                                   tip="Write a Polars expression built from pl.col, pl.lit, pl.when and Expr methods, for example pl.col('x') * 2")
@@ -280,7 +282,8 @@ _frame("polars_unpivot", "unpivot", "Wide table to long table (Polars LazyFrame.
 
 
 def _with_columns(lf, spec, target):
-    named = {name: _formula(text) for name, text in spec["named_exprs"].items()}
+    schema = lf.collect_schema()
+    named = {name: _formula(text, schema) for name, text in spec["named_exprs"].items()}
     return lf.with_columns(**named)
 
 
@@ -320,7 +323,8 @@ def _group_by_schema():
 
 def _group_by_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     clean = _checked("polars_group_by", spec)
-    aggs = {name: _formula(text) for name, text in clean["named_aggs"].items()}
+    schema = lf.collect_schema()
+    aggs = {name: _formula(text, schema) for name, text in clean["named_aggs"].items()}
     if not clean["by"]:
         return lf.select(**aggs)
     return lf.group_by(clean["by"], maintain_order=clean["maintain_order"]).agg(**aggs)
@@ -367,6 +371,18 @@ def _refuse_silent_truncation(lf: pl.LazyFrame, columns, dtype) -> None:
                     tip="Round first in a step of its own (polars_round with decimals: 0, or the rule you want), then cast")
 
 
+def _refuse_dates_from_text(lf: pl.LazyFrame, columns, dtype) -> None:
+    """A cast of a text column to a date, a date-time or a time reads it in a form that nobody wrote: refused (item 418, the rule of a declared column)."""
+    name = getattr(dtype, "__name__", type(dtype).__name__)
+    if name not in FORMAT_EXAMPLES:
+        return
+    schema = lf.collect_schema()
+    for column in columns:
+        if column in schema and schema[column] in (pl.String, pl.Categorical, pl.Enum):
+            what, fix = split_fix(text_cast_message(f"polars_cast of the column {column!r}", name))
+            raise TransformationError(f"step polars_cast: {what}", tip=fix)
+
+
 def _expr(action, path, description, example, rules=None):
     *owner, method = path
 
@@ -377,6 +393,7 @@ def _expr(action, path, description, example, rules=None):
         columns = spec["columns"]
         if action == "polars_cast":
             _refuse_silent_truncation(lf, columns, kwargs["dtype"])
+            _refuse_dates_from_text(lf, columns, kwargs["dtype"])
         base = pl.col(columns)
         for part in owner[1:]:                       # the namespace: str, list, dt
             base = getattr(base, part)

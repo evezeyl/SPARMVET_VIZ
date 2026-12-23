@@ -282,7 +282,12 @@ def _join_where(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     if not predicates or not all(isinstance(text, str) for text in predicates):
         raise TransformationError("step modif_join_where: `predicates` is a list of one or more formulas written as text",
                                   tip="Write for example predicates: [\"pl.col('year') >= pl.col('start_year')\"]")
-    expressions = [calls._formula(text) for text in predicates]
+    suffix = clean.get("suffix") or "_right"
+    left_names = lf.collect_schema()
+    both = dict(left_names)     # the columns a predicate can read: the first table's, then the second's (with the suffix when the name is taken)
+    for name, dtype in right.collect_schema().items():
+        both[name + suffix if name in left_names else name] = dtype
+    expressions = [calls._formula(text, both) for text in predicates]
     # Polars returns the matching pairs in a different order on every run (a row index would be the only stable thing in
     # them): the pairs are put in the order of the first table, then of the second (ADR-090).
     left_row = _free_name("__row_of_first_table__", lf, right)
@@ -392,7 +397,8 @@ def _window_action(action: str, method: str):
         if not clean["named_aggs"]:
             raise TransformationError(f"step {action}: `named_aggs` is empty, so the step would compute nothing",
                                       tip="Write at least one result column with its formula, for example n: \"pl.len()\"")
-        aggregations = {name: calls._formula(text) for name, text in clean["named_aggs"].items()}
+        schema = lf.collect_schema()
+        aggregations = {name: calls._formula(text, schema) for name, text in clean["named_aggs"].items()}
         _require_window_index(lf, clean, action)
         try:
             result = getattr(lf, method)(**calls._kwargs(clean, target, action)).agg(**aggregations)
