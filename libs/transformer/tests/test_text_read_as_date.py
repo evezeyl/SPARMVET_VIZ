@@ -103,3 +103,34 @@ def test_a_column_pattern_is_resolved_before_the_rule_is_applied(pattern):
 def test_a_column_pattern_cannot_cut_decimals_either():
     with pytest.raises(TransformationError, match="would drop them"):
         run("polars_cast", {"columns": ["^x.*$"], "dtype": "Int64"}, pl.LazyFrame({"x1": [1.9]})).collect()
+
+
+# The inner values of a list or a struct have their own type: a cast of them is judged by that type (dates and numbers run, text is refused).
+INSIDE = pl.DataFrame({"dates": [[datetime.datetime(2024, 4, 3, 10)]], "numbers": [[1, 2]], "texts": [["03/04/2024"]], "v": [1], "st": [{"n": 1, "w": "03/04/2024"}],
+                       "nested": [[[1]]], "nested_texts": [[["03/04/2024"]]]})
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('dates').list.eval(pl.element().cast(pl.Date))",
+    "pl.col('numbers').list.eval(pl.element().cast(pl.Date))",
+    "pl.col('numbers').list.eval(pl.element().cast(pl.Datetime))",
+    "pl.col('numbers').list.eval(pl.col('').cast(pl.Date))",
+    "pl.col('nested').list.eval(pl.element().list.eval(pl.element().cast(pl.Date)))",
+    "pl.col('v').cumulative_eval(pl.element().first().cast(pl.Date))",
+    "pl.col('st').struct.with_fields(pl.field('n').cast(pl.Date))",
+])
+def test_a_cast_of_inner_dates_or_numbers_runs(text):
+    out = INSIDE.lazy().select(evaluate_formula(text, dict(INSIDE.schema))).collect()
+    assert "Date" in str(out.dtypes[0])
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('texts').list.eval(pl.element().cast(pl.Date))",
+    "pl.col('texts').list.eval(pl.col('').cast(pl.Date))",
+    "pl.col('nested_texts').list.eval(pl.element().list.eval(pl.element().cast(pl.Date)))",
+    "pl.col('numbers').list.eval(pl.element().cast(pl.String).cast(pl.Date))",
+    "pl.col('st').struct.with_fields(pl.field('w').cast(pl.Date))",
+])
+def test_a_cast_of_inner_text_is_refused(text):
+    with pytest.raises(FormulaError, match="does not guess how it is written"):
+        evaluate_formula(text, dict(INSIDE.schema))

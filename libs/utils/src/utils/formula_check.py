@@ -42,6 +42,7 @@ list built from constants is never repeated or formatted with `*` or `%` and has
 # @end_deps
 """
 import ast
+import copy
 import inspect
 import re
 from functools import lru_cache
@@ -713,11 +714,66 @@ def _resolved_types(node: ast.AST, schema) -> Tuple[Optional[list], bool]:
         return None, missing
 
 
+class _AsColumns(ast.NodeTransformer):
+    """`pl.element()`, `pl.col('')` and `pl.field(name)` inside an inner expression, written as ordinary columns of the names given, so that their type can be asked."""
+
+    def __init__(self, element: Optional[str], fields: dict) -> None:
+        self.element, self.fields = element, fields
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        func = node.func
+        if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "pl":
+            value = node.args[0].value if len(node.args) == 1 and isinstance(node.args[0], ast.Constant) else None
+            name = self.element if func.attr == "element" and not node.args or func.attr == "col" and value == "" else self.fields.get(value) if func.attr == "field" else None
+            if name is not None:
+                func.attr, node.args = "col", [ast.copy_location(ast.Constant(value=name), node)]
+                return node
+        return self.generic_visit(node)
+
+
+def _inner_scope(call: ast.Call, schema) -> Optional[tuple]:
+    """For a call that runs an expression on the inside of a value (`list.eval`, `cumulative_eval`, `struct.with_fields`): (the columns that expression
+    sees, the rewriter of its arguments). None for any other call, and when the type of the value cannot be told (the inner expression then stays unresolved, and
+    a cast to a date there is refused). `arr.eval` is left so: Polars itself fails inside on a cast to a date there."""
+    method, receiver = call.func.attr, call.func.value
+    space = receiver.attr if isinstance(receiver, ast.Attribute) else None
+    if not (method in ("eval", "filter") and space == "list" or method == "cumulative_eval" or method == "with_fields" and space == "struct"):
+        return None
+    types, _missing = _resolved_types(receiver if method == "cumulative_eval" else receiver.value, schema)
+    if not types:
+        return None
+    if method == "with_fields":
+        fields = {field.name: field.dtype for dtype in types if isinstance(dtype, pl.Struct) for field in dtype.fields}
+        named = {name: f"__field__{name}" for name in fields}
+        return {**dict(schema), **{named[name]: dtype for name, dtype in fields.items()}}, _AsColumns(None, named)
+    inner = types if method == "cumulative_eval" else [dtype.inner for dtype in types if isinstance(dtype, pl.List)]
+    if not inner:
+        return None
+    element = next((dtype for dtype in inner if _holds_text(dtype)), inner[0])   # several columns at once: one that holds text decides
+    return {**dict(schema), "__element__": element}, _AsColumns("__element__", {})
+
+
+def _calls_in_their_scope(node: ast.AST, schema):
+    """(call of a method, the columns it sees) for every such call of the formula: an expression on the inside of a list or a struct sees the inner values."""
+    scope = None
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        scope = _inner_scope(node, schema)
+        yield node, schema
+    if scope is None:
+        for child in ast.iter_child_nodes(node):
+            yield from _calls_in_their_scope(child, schema)
+        return
+    inside, rewrite = scope
+    yield from _calls_in_their_scope(node.func, schema)
+    for argument in (*node.args, *(keyword.value for keyword in node.keywords)):
+        yield from _calls_in_their_scope(rewrite.visit(copy.deepcopy(argument)), inside)
+
+
 def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]:
     """`cast(<date type>)` of a value that is text (and `return_dtype=<date type>` with a text written in the call). `complete` says that `schema` is the whole
     table (the run): a type that still cannot be told is then refused; with a part of the table (the recipe check) it is left to the run."""
     found = []
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)):
+    for call, schema in _calls_in_their_scope(tree, schema):
         given = _argument(call, "return_dtype", 2)
         if call.func.attr in ("replace_strict", "replace") and given is not None and _date_types_in(given):
             if any(isinstance(n, ast.Constant) and isinstance(n.value, str) for a in (*call.args, *(k.value for k in call.keywords if k.arg != "return_dtype"))
