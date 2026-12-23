@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/incomplete_removal.py (the two sentences "incomplete removal" under the counts, question 322), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
@@ -81,9 +81,9 @@ from app.modules.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
-from app.modules import place_samples
+from app.modules import incomplete_removal, place_samples
 from app.modules.audit_log_use import entity_id_columns
-from app.modules.audit_places import audited_shape, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
+from app.modules.audit_places import audited_shape, effective_place, nodes_reaching_node, nodes_reaching_plot, nodes_signature, place_line, place_nodes, plots_below
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
@@ -592,6 +592,7 @@ def define_server(input, output, session, *,
         open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
         open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
         open_recipe["samples"] = lambda node: _samples_at(node)
+        open_recipe["incomplete"] = lambda node: _incomplete_at(node)
 
     def _place_words_of(place: str) -> str:
         """A place as the screen names it (`place_path.place_text_with_table`: "T3: <ui_label>"); "" when there is no place or the recipe cannot be read now."""
@@ -757,6 +758,42 @@ def define_server(input, output, session, *,
         the readers raise: the right panel (`audit_stack`) tells the fault and shows no line."""
         raw = active_cfg().raw_config
         return place_samples.sample_counts(_original_place_lf(node), _audited_place_lf(node), entity_id_columns(raw))
+
+    _incomplete_memo: dict = {}
+
+    def _incomplete_at(node: str) -> tuple:
+        """The sentences "incomplete removal" under the sample counts of the table place `node` (`incomplete_removal`; D-1650, question 322), each only when true: (a) the same condition of a committed row
+        step would still remove rows at another place that holds the column and where the decision is not written, (b) ids that look like a removed one remain at this place. Kept while the steps, the
+        recipe and the data are the same, so that the walk and the reads are not repeated at every draw of the panel. Raises what the readers raise: the right panel (`audit_stack`) tells the fault."""
+        nodes = _committed_place_nodes()
+        if not nodes:
+            return ()
+        raw = active_cfg().raw_config
+        keys = _data_analysis_recipe_keys()
+        memo_key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, nodes_signature(nodes), node)
+        if memo_key in _incomplete_memo:
+            return _incomplete_memo[memo_key]
+        graph = _open_graph()
+        reaching = nodes_reaching_node(graph, nodes, node)
+        written = {}
+        for n in nodes:
+            written.setdefault(str(n.get("id")), []).append(effective_place(graph, n))
+        ids = entity_id_columns(raw)
+        sentences = []
+        if reaching:
+            def table_of(place):
+                audited_here = _audited_place_lf(place)
+                return audited_here if audited_here is not None else _original_place_lf(place)
+            for item in incomplete_removal.condition_elsewhere(graph, _recipe_plans(), reaching, lambda gid: written.get(gid, []), table_of, ids):
+                sentences.append(incomplete_removal.elsewhere_sentence(item, lambda p: place_line(p, raw)))
+            audited = _audited_place_lf(node)
+            found = incomplete_removal.lookalikes_remaining(_original_place_lf(node), audited, ids) if audited is not None else None
+            if found is not None:
+                sentences.append(incomplete_removal.lookalike_sentence(found))
+        if len(_incomplete_memo) >= 8:
+            _incomplete_memo.clear()
+        _incomplete_memo[memo_key] = tuple(sentences)
+        return _incomplete_memo[memo_key]
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
