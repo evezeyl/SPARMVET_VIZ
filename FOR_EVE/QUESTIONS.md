@@ -1139,6 +1139,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **407 (follows 380, 299; virulence heatmap of the demo) Look of the figure:** Her answer (Eve, 2026-12-23): (1) "Non Determined" goes at the bottom of the sequence types, set apart from the rest. (2) The number in each tile is a percentage, so the figure is read correctly; "n=x" stays with the sequence type. (3) The number of genes in the column name is counted from the list; if that cannot be done, a wording without a number is used (the typed number would only hold while the lookup table stays the same). READING, flagged (mine): (2) changes the count-in-tile part of 299 (the APP figure "resistance by serovar" also shows counts in the tiles, with colour as percentage); the resistance heatmap of 359 follows the same form; the figure is not yet approved, a new picture is shown.
 
+**408 (follows 407; virulence heatmap) Final look:** Her answer (Eve, 2026-12-23): the counts in the tiles stay as they are; only "Non Determined" moves to the bottom, then the figure is good. READING, flagged (mine): the column name keeps "11" for now (accepted while the lookup table stays the same; this replaces point 3 of 407); point 2 of 407 is withdrawn, 299 holds.
+
 
 
 
