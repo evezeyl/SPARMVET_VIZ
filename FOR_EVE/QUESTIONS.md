@@ -1045,6 +1045,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **360 (follows 344, features 1 and 2 of the comparison; TEST_LAB, Dummy data; REOPENS D-1187 for this function and drops the way to start "from a line of column names" of TEST_LAB.md section 8) Dummy data without any file:** Her answer (Eve, 2026-12-23): option B, drop it. Her reason: dummy files are for testing a recipe, and that is done by making them from the data that will be used. Neither making data from a list of column names nor setting a number of rows without a file is moved into the new tool. READING, flagged (mine): the way to start "from a recipe" (also in section 8, not built) is not decided by this answer.
 
+**361 (follows 344, feature 3 of the comparison; TEST_LAB, Dummy data; REOPENS D-1187 for this function and the "Deliberate errors" of TEST_LAB.md section 8, and narrows D-1159) Errors added on purpose are not a feature of the lab:** Her answer (Eve, 2026-12-23): adding deliberate errors serves to test the app; such tests of the app should exist, but they do not belong in the lab. So neither the six kinds of the old generator, nor the list of kinds in the design, nor the list of planted errors (errors.tsv) is built in TEST_LAB; the app is tested for bad data by its own tests. READING, flagged (mine): (a) this also settles feature 4 (the demo/stress-test switch) and feature 10 (the old command line options), which only serve errors or data without a file (360): dropped; feature 11 (the cap on rows without a file) has no object left; (b) before the old generator is removed, the coordinator checks which kinds of bad data the app tests already cover and adds the missing ones.
+
 
 
 
