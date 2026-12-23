@@ -1145,6 +1145,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **410 (BLUEPRINT and HOME) A join that multiplies lines:** Her answer (Eve, 2026-12-23): the app cannot judge whether the join is right, that depends on the recipe (the data may belong in wide form), it is the recipe maker's matter; option D: a line with the numbers at the join in BLUEPRINT only, nothing in HOME, no statement added to recipes.
 
+**411 (the repository; old working files and what belongs in git) :** Her answer (Eve, 2026-12-23): the old working files can be removed from git now, but are kept in git on her own computer (a separate repository is fine) so they can be searched; she may delete the public repository later, when the app is good enough, and keep only what should be kept. It must be decided what is kept only locally and what goes into git; the ADRs and the design pages of the spaces, which are the truth, are in git for now; this links to the earlier preparation of a different repository for the refactor. Whether the history is rewritten now is being asked.
+
 
 
 
