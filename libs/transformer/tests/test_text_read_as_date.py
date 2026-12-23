@@ -141,3 +141,37 @@ def test_the_type_step_to_decimal_is_refused_in_plain_words_that_name_the_ways_t
         run("polars_cast", {"columns": ["n"], "dtype": "Decimal"})
     assert "precision and scale" in told.value.tip and "pl.Decimal(10, 2)" in told.value.tip
     assert run("polars_with_columns", {"named_exprs": {"made": "pl.col('n').cast(pl.Decimal(10, 2))"}}).collect()["made"].dtype == pl.Decimal(10, 2)
+
+
+# `%Y` accepts a two-digit year and reads `24` as the year 24: only the data shows it, so the step refuses at the run (PROVISIONAL, item 418).
+def make(formula, *values):
+    return AVAILABLE_WRANGLING_ACTIONS["polars_with_columns"](pl.DataFrame({"s": list(values)}).lazy(),
+                                                              {"action": "polars_with_columns", "named_exprs": {"made": formula}})
+
+
+@pytest.mark.parametrize("formula, value", [
+    ("pl.col('s').str.to_date('%d/%m/%Y')", "03/04/24"),
+    ("pl.col('s').str.to_datetime('%d/%m/%Y %H:%M')", "03/04/24 10:00"),
+    ("pl.col('s').str.strptime(pl.Date, '%Y-%m-%d')", "24-04-03"),
+    ("pl.col('s').str.to_date('%d/%m/%Y').dt.year()", "03/04/24"),
+    ("pl.when(pl.col('s') == 'x').then(None).otherwise(pl.col('s').str.to_date('%F', strict=False))", "24-04-03"),
+])
+def test_a_year_not_written_with_four_digits_is_refused_at_the_run(formula, value):
+    with pytest.raises(TransformationError, match="the year is not written with four digits") as told:
+        make(formula, value).collect()
+    assert repr(value) in str(told.value) and "read as the year 24" in str(told.value) and "0024" in told.value.tip
+
+
+def test_a_year_written_with_four_digits_and_a_two_digit_branch_that_gives_the_value_are_read():
+    assert make("pl.col('s').str.to_date('%d/%m/%Y')", "03/04/2024", "03/04/0024").collect()["made"].to_list() == [datetime.date(2024, 4, 3), datetime.date(24, 4, 3)]
+    mixed = "pl.coalesce(pl.col('s').str.to_date('%d/%m/%y', strict=False), pl.col('s').str.to_date('%d/%m/%Y', strict=False))"
+    assert make(mixed, "03/04/24", "03/04/2024").collect()["made"].to_list() == [datetime.date(2024, 4, 3)] * 2
+
+
+@pytest.mark.parametrize("action, spec", [
+    ("polars_group_by", {"by": [], "maintain_order": True, "named_aggs": {"made": "pl.col('s').str.to_date('%d/%m/%Y').min()"}}),
+    ("polars_remove", {"predicates": ["pl.col('s').str.to_date('%d/%m/%Y') < pl.date(2000, 1, 1)"]}),
+])
+def test_the_other_steps_with_a_formula_refuse_it_too(action, spec):
+    with pytest.raises(TransformationError, match="the year is not written with four digits"):
+        run(action, spec, pl.DataFrame({"s": ["03/04/24"]}).lazy())

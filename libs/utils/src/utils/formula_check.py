@@ -657,6 +657,30 @@ def _argument(call: ast.Call, name: str, position: int) -> Optional[ast.AST]:
     return keyword if keyword is not None else call.args[position] if len(call.args) > position else None
 
 
+# The words that every refusal of a year below 1000 not written with four digits holds (the data check finds these refusals by them).
+YEAR_NOT_WRITTEN = "the year is not written with four digits"
+_FOUR_DIGIT_YEAR = ("%Y", "%-Y", "%_Y", "%0Y", "%F", "%+", "%G")
+
+
+def four_digit_year_readers(text: str) -> list:
+    """(the value before the call, the call itself, its format) for every `str.to_date`, `str.to_datetime` and `str.strptime` of an allowed formula whose format
+    reads a four-digit year; the first two are expressions as text. A two-digit year is accepted by such a format and read as that year (`24` is the year 24),
+    which only the data can show."""
+    if formula_problems(text):
+        return []
+    found = []
+    for call in (n for n in ast.walk(_parse(text)) if isinstance(n, ast.Call)):
+        func = call.func
+        if not (isinstance(func, ast.Attribute) and func.attr in ("to_date", "to_datetime", "strptime") and isinstance(func.value, ast.Attribute)
+                and func.value.attr == "str"):
+            continue
+        form = _argument(call, "format", 1 if func.attr == "strptime" else 0)
+        written = form.value if isinstance(form, ast.Constant) else None
+        if isinstance(written, str) and any(part in written for part in _FOUR_DIGIT_YEAR):
+            found.append((ast.unparse(func.value.value), ast.unparse(call), written))
+    return found
+
+
 def _text_parsing_problems(tree: ast.Expression) -> List[str]:
     """`str.to_date`, `str.to_datetime`, `str.to_time` and `str.strptime` need a format written as a text that can give the value."""
     found = []

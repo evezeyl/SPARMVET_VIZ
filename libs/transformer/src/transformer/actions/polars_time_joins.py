@@ -288,6 +288,7 @@ def _join_where(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     for name, dtype in right.collect_schema().items():
         both[name + suffix if name in left_names else name] = dtype
     expressions = [calls._formula(text, both) for text in predicates]
+    calls._refuse_years_not_written("modif_join_where", lf.join(right, how="cross", suffix=suffix), predicates, both)
     # Polars returns the matching pairs in a different order on every run (a row index would be the only stable thing in
     # them): the pairs are put in the order of the first table, then of the second (ADR-090).
     left_row = _free_name("__row_of_first_table__", lf, right)
@@ -399,6 +400,7 @@ def _window_action(action: str, method: str):
                                       tip="Write at least one result column with its formula, for example n: \"pl.len()\"")
         schema = lf.collect_schema()
         aggregations = {name: calls._formula(text, schema) for name, text in clean["named_aggs"].items()}
+        calls._refuse_years_not_written(action, lf, clean["named_aggs"].values(), schema)
         _require_window_index(lf, clean, action)
         try:
             result = getattr(lf, method)(**calls._kwargs(clean, target, action)).agg(**aggregations)

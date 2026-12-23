@@ -61,7 +61,7 @@ from transformer.anchor import write_anchor
 from app.shared.engines import data_entry
 from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
-from utils.formula_check import NOT_GUESSED
+from utils.formula_check import NOT_GUESSED, YEAR_NOT_WRITTEN
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
 from utils import portable_names
@@ -445,7 +445,7 @@ def date_from_text_refusals(recipe_id: str, recipe: dict, tables: dict) -> list:
             lf.collect_schema()
             return lf
         except Exception as exc:  # noqa: BLE001 - only the refusal of this rule is told here
-            if NOT_GUESSED in f"{exc} {getattr(exc, 'tip', '')}":
+            if any(phrase in f"{exc} {getattr(exc, 'tip', '')}" for phrase in (NOT_GUESSED, YEAR_NOT_WRITTEN)):
                 told.append((where, exc))
             return None
 

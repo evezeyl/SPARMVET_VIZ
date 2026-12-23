@@ -30,7 +30,7 @@ import polars as pl
 from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
 from utils.fix_text import split_fix
-from utils.formula_check import FormulaError, evaluate_formula, text_cast_message
+from utils.formula_check import YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
 from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
@@ -203,6 +203,42 @@ def _formula(text: str, schema=None):
         raise TransformationError(f"Failed to evaluate the formula {text!r}: {exc}", tip="Write a valid Polars expression, for example pl.col('x') * 2")
 
 
+def _refuse_years_not_written(action: str, lf: pl.LazyFrame, texts, schema, *, whole: bool = False) -> None:
+    """A formula that reads a date with `%Y` accepts a two-digit year and reads `24` as the year 24: refused when the data shows it, in the words of a declared column
+    (PROVISIONAL, item 418). `whole`: the formula is one value per row, so its result is judged (a `%y` branch may give the value that is used); otherwise each
+    reading call is judged on the rows the step gets. What cannot be computed on those rows (the inside of a list) is not judged.
+
+    The texts are formulas the caller has already read through `_formula`; here they are only evaluated again."""
+    for text in texts:
+        readers = four_digit_year_readers(text)
+        if not readers:
+            continue
+        judged = list(readers)
+        if whole:
+            try:
+                if isinstance(lf.select(evaluate_formula(text, schema)).collect_schema().dtypes()[0], (pl.Date, pl.Datetime)):
+                    judged = [(None, text, readers[0][2])]
+            except Exception:  # noqa: BLE001 - the step says what is wrong with its formula
+                continue
+        for receiver, value, form in judged:
+            sources = [r for r, _c, _f in readers] if receiver is None else [receiver]
+            try:
+                read = evaluate_formula(value, schema)
+                year = read.dt.year()
+                written = year.cast(pl.String).str.zfill(4)
+                unwritten = [~evaluate_formula(source, schema).cast(pl.String).str.contains(written, literal=True) for source in sources]
+                rows = lf.select(text=evaluate_formula(sources[0], schema).cast(pl.String), year=year, short=(year < 1000) & pl.all_horizontal(unwritten)) \
+                    .filter(pl.col("short")).unique(maintain_order=True).head(3).collect()
+            except Exception:  # noqa: BLE001 - not computable on these rows; the step itself says what is wrong with it
+                continue
+            if rows.height:
+                shown = ", ".join(f"{row['text']!r} (read as the year {row['year']})" for row in rows.to_dicts())
+                raise TransformationError(
+                    f"step {action}: a date is read from text with the format {form!r}. The data holds the value{'s' if rows.height > 1 else ''} {shown}: "
+                    f"{YEAR_NOT_WRITTEN}",
+                    tip="Suggestion: write %y in the format if the year has two digits, or correct the data. A year before 1000 is written with four digits (0024).")
+
+
 def _checked(action: str, spec: dict) -> dict:
     """The step without the engine's own keys, after the same rule set that the checker uses (never a silent no-op)."""
     clean = {k: v for k, v in spec.items() if not (isinstance(k, str) and k.startswith("__") and k.endswith("__"))}
@@ -284,6 +320,7 @@ _frame("polars_unpivot", "unpivot", "Wide table to long table (Polars LazyFrame.
 def _with_columns(lf, spec, target):
     schema = lf.collect_schema()
     named = {name: _formula(text, schema) for name, text in spec["named_exprs"].items()}
+    _refuse_years_not_written("polars_with_columns", lf, spec["named_exprs"].values(), schema, whole=True)
     return lf.with_columns(**named)
 
 
@@ -325,6 +362,7 @@ def _group_by_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     clean = _checked("polars_group_by", spec)
     schema = lf.collect_schema()
     aggs = {name: _formula(text, schema) for name, text in clean["named_aggs"].items()}
+    _refuse_years_not_written("polars_group_by", lf, clean["named_aggs"].values(), schema)
     if not clean["by"]:
         return lf.select(**aggs)
     return lf.group_by(clean["by"], maintain_order=clean["maintain_order"]).agg(**aggs)
