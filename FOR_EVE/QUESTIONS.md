@@ -1117,6 +1117,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **396 (Exploration and Audit page, B1) One source of truth:** Her answer (Eve, 2026-12-23): there is only one source of truth: the old design is retired and agents are sent to the new design; the chain of changes is kept complete, because a missing link causes problems (it explains why agents were sometimes hard to make understand). The exact line for CLAUDE.md is being reworded and is not yet accepted.
 
+**397 (Exploration and Audit page, B1 and part C) Consolidate under spaces; retired is removed:** Her answer (Eve, 2026-12-23): option A, the new page is the only one for Exploration and Audit (the overlapping parts leave HOME.md, detail only there is moved across first). What is retired is removed from git with a commit message, not kept as a file. Everything is consolidated under `.claude/design/spaces/`; HOME may have a home_exploration and a home_audit page. READING, flagged (mine): this extends D-1573 (replaced decisions leave, the commit message names them) to old design pages and replaces the archive of D-0769 for them. Where pages shared by several spaces go is being asked.
+
 
 
 
