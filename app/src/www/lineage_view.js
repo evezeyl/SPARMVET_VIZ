@@ -30,6 +30,7 @@
   var DEFAULTS = { split: 0.45, bodyH: 360 };                 // the text area has no default height of its own (it grows with its words up to a limit)
   var LIMITS = { split: [0.2, 0.8], bodyH: [140, 900], textH: [60, 600] };
   var ZOOM = [0.5, 4];
+  var SHOWN_W = 50, SHOWN_H = 12, SHOWN_TOP = 12;      // the "shown" mark under a dot, in map units (PROVISIONAL); the rows of HOME's map leave room for it (HOME_DY)
   var lastMarks = {};
   var lastShown = null;
   var panels = [];
@@ -151,7 +152,8 @@
       st.chosen = JSON.parse(JSON.stringify(memory.chosen)); st.order = memory.order.slice(); st.last = memory.last; st.mode = memory.mode;
       root.setAttribute("data-chosen", JSON.stringify(st.order.reduce(function (acc, g) { return acc.concat(st.chosen[g] || []); }, [])));
     }
-    var view = { k: 1, tx: 0, ty: 0 };
+    var startX = single ? 0 : 4;      // HOME: room at the left for the "shown" mark under a table of the first column, which is wider than the margin of the layout
+    var view = { k: 1, tx: startX, ty: 0 };
     var prefs = readPrefs();
     var refs = {};
 
@@ -311,7 +313,8 @@
     var headLayer = svg("g", { "class": "spv-lin-heads" });
     var vp = svg("g", { "class": "spv-lin-vp" });
     var edgeLayer = svg("g"), dotLayer = svg("g"), numLayer = svg("g");
-    vp.appendChild(edgeLayer); vp.appendChild(dotLayer); vp.appendChild(numLayer);
+    var markLayer = svg("g");          // the shown mark and the "*", above every dot and arrow
+    vp.appendChild(edgeLayer); vp.appendChild(dotLayer); vp.appendChild(numLayer); vp.appendChild(markLayer);
     map.appendChild(vp); map.appendChild(headLayer);
     mapWrap.appendChild(map);
     var edgeEls = data.edges.map(function (e) {
@@ -331,16 +334,21 @@
       dotLayer.appendChild(d);
       var m = svg("text", { "class": "spv-lin-dotmark", "aria-hidden": "true" });
       m.textContent = "";
-      dotLayer.appendChild(m);
+      m.setAttribute("data-for", n.id);        // whose mark it is (the marks lie in a layer of their own, not beside the dot)
+      (single ? dotLayer : markLayer).appendChild(m);
       if (single) m.addEventListener("click", function () { activate(n.id); });      // a click on the "!" or "i" picks the place like a click on the dot (D-1407); the mark is clickable by theme.css section 43
-      var sb = svg("rect", { "class": "spv-lin-shownbg", "aria-hidden": "true", width: 42, height: 13, rx: 3 });      // the green fill behind the word "shown" (D-1422)
-      dotLayer.appendChild(sb);
-      var sm = svg("text", { "class": "spv-lin-shownmark", "aria-hidden": "true" });
+      // the shown one: a green frame around its dot (PROVISIONAL) and, directly under it, the word "shown" on a green fill (D-1171, D-1422)
+      var sf = n.shape === "square" ? svg("rect", { rx: 4, "class": "spv-lin-shownframe", "aria-hidden": "true" }) : svg("circle", { "class": "spv-lin-shownframe", "aria-hidden": "true" });
+      dotLayer.insertBefore(sf, d);
+      var sb = svg("rect", { "class": "spv-lin-shownbg", "aria-hidden": "true", width: SHOWN_W, height: SHOWN_H, rx: 3 });
+      markLayer.appendChild(sb);
+      var sm = svg("text", { "class": "spv-lin-shownmark", "aria-hidden": "true", "text-anchor": "middle" });
       sm.textContent = "";
-      dotLayer.appendChild(sm);
+      sm.setAttribute("data-for", n.id);
+      markLayer.appendChild(sm);
       wire(d, n.id);
       refs[n.id] = refs[n.id] || {};
-      refs[n.id].dot = d; refs[n.id].dotmark = m; refs[n.id].shownmark = sm; refs[n.id].shownbg = sb;
+      refs[n.id].dot = d; refs[n.id].dotmark = m; refs[n.id].shownmark = sm; refs[n.id].shownbg = sb; refs[n.id].shownframe = sf;
     });
     var numEls = {};                    // one small number for each independent graph: the same N as the list heading
     data.groups.forEach(function (g) {
@@ -435,7 +443,19 @@
     }
 
     // ---- pan and zoom: a transform of the group of dots; the strokes keep their width (CSS vector-effect)
+    // half the side (or the radius) of the green frame, in map units: outside the ring of a chosen place (5 px wide, not scaled by the zoom) at every zoom
+    function frameHalf() { return Math.max(10, 5.5 + 4.5 / view.k); }
+    function sizeFrames() {
+      var h = frameHalf();
+      data.nodes.forEach(function (n) {
+        var f = refs[n.id] && refs[n.id].shownframe, p = refs[n.id] && refs[n.id].at;
+        if (!f || !p) return;
+        if (n.shape === "square") { f.setAttribute("x", p[0] - h); f.setAttribute("y", p[1] - h); f.setAttribute("width", 2 * h); f.setAttribute("height", 2 * h); }
+        else { f.setAttribute("cx", p[0]); f.setAttribute("cy", p[1]); f.setAttribute("r", h); }
+      });
+    }
     function applyView() {
+      sizeFrames();
       vp.setAttribute("transform", "translate(" + view.tx.toFixed(1) + " " + view.ty.toFixed(1) + ") scale(" + view.k.toFixed(3) + ")");
       headEls.forEach(function (h) {
         var x = h.x * view.k + view.tx;
@@ -444,7 +464,7 @@
         h.tn.nodeValue = h.dx * view.k < 76 ? h.short : h.text;       // the text node only: the <title> child (the hover text) stays
       });
     }
-    function resetView() { view.k = 1; view.tx = 0; view.ty = 0; applyView(); }
+    function resetView() { view.k = 1; view.tx = startX; view.ty = 0; applyView(); }
     function zoomAt(factor, cx, cy) {
       var k = clamp(view.k * factor, ZOOM);
       var f = k / view.k;
@@ -575,16 +595,20 @@
         r.dot.setAttribute("aria-pressed", chosenSet[n.id] ? "true" : "false");
         r.shownmark.style.display = on && shownNow() === n.id ? "" : "none";
         r.shownbg.style.display = r.shownmark.style.display;
+        r.shownframe.style.display = r.shownmark.style.display;
         r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (shownNow() === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (marksNow()[n.id] ? (single ? (markOf(n.id) === "!" ? ", the check found an error here" : ", the check has information here") : ", holds audit step(s)") : "") + ", graph " + n.gnum);
         if (on) {
           var p = s.pos[n.id];
           if (n.shape === "square") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }
           else { r.dot.setAttribute("cx", p[0]); r.dot.setAttribute("cy", p[1]); }
-          r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5);
+          r.at = p;
+          // HOME: the "*" is under its table too, and stays beside the word "shown" when both are there (D-1171); BLUEPRINT's "!" and "i" stay at the upper right
+          if (single) { r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5); }
+          else { r.dotmark.setAttribute("x", p[0] + (shownNow() === n.id ? SHOWN_W / 2 + 5 : 0)); r.dotmark.setAttribute("y", p[1] + SHOWN_TOP + 10); r.dotmark.setAttribute("text-anchor", "middle"); }
           r.dotmark.textContent = marksNow()[n.id] ? markOf(n.id) : "";
           r.dotmark.setAttribute("class", "spv-lin-dotmark" + (single && markOf(n.id) === "i" ? " spv-lin-info" : ""));
-          r.shownbg.setAttribute("x", p[0] + 5); r.shownbg.setAttribute("y", p[1] + 2);
-          r.shownmark.setAttribute("x", p[0] + 8); r.shownmark.setAttribute("y", p[1] + 12);
+          r.shownbg.setAttribute("x", p[0] - SHOWN_W / 2); r.shownbg.setAttribute("y", p[1] + SHOWN_TOP);
+          r.shownmark.setAttribute("x", p[0]); r.shownmark.setAttribute("y", p[1] + SHOWN_TOP + 9.5);
           r.shownmark.textContent = shownNow() === n.id ? "\u2713 shown" : "";
         }
         var mk = marksNow()[n.id];
@@ -595,6 +619,7 @@
       heads.forEach(function (h) {
         h.el.style.display = h.nodes.some(function (i) { return visible[i]; }) ? "" : "none";
       });
+      sizeFrames();
       edgeEls.forEach(function (e) {
         var on = visible[e.from] && visible[e.to];
         e.el.style.display = on ? "" : "none";

@@ -1516,6 +1516,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-lin-shown:not(:empty)::before { content: "\2713\00a0"; }
 .spv-lin-shown:empty { display: none; }
 .spv-lin-shownbg { fill: #1e7e34; pointer-events: none; }
+/* the frame around the shown table or figure (PROVISIONAL): outside the dark ring of a chosen place and the amber ring of what is built from it */
+.spv-lin-shownframe { fill: none; stroke: #1e7e34; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #ffffff; pointer-events: none; }
 
 /* ── 45. HOME: the guide of the recipe (D-1635, D-1655, D-1658; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1b, 1d, 1e, 2, 3, 7) ──── */

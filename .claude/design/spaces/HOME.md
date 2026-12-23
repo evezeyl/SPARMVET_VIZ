@@ -344,7 +344,7 @@ Built: the walk and its notes exist as data (`libs/utils/src/utils/lineage_walk.
 
 **Decided, not built:**
 
-- The names "As received" and "App start (T1)" are decided (D-1282); still to build with them (D-1171): more vertical spacing between branches, and "shown" and `*` both under the table with `*` visible beside "shown" (D-1171).
+- The names "As received" and "App start (T1)" are decided (D-1282). Built with them (D-1171, PROVISIONAL sizes): the rows of HOME's map are wider apart (`HOME_DY`; BLUEPRINT's map keeps its spacing), and "shown" and `*` are both under their own table, `*` beside "shown". An arrow that passes there runs behind the mark. A frame in the green of the mark around the shown table or figure is a proposal of an agent, not a decision (PROVISIONAL, `rules_css_style_spec.md` section 14).
 - After the demo: a lineage place for plots that is not selectable yet (D-0853); better selecting and showing on the map (D-0855, D-0868); a way to show several chosen places (D-0804); a review of the colour meaning (D-0862); a study of following a full join (D-0897).
 
 How the lineage is computed (the walk, the readings of a step, renames) belongs to the data engine document.

@@ -254,7 +254,7 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
     expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
     expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_have_text("*", timeout=10_000)
-    assert "*" in (_dot(page, "T1:Quality_metrics").evaluate("e => e.nextSibling.textContent"))
+    assert "*" in page.locator("#lineage_root .spv-lin-dotmark[data-for='T1:Quality_metrics']").text_content()
     # the step shows in the audit panel of another plot too, and its bin removes it and its mark
     show_plot(page, "qc_reads_horizontal_barplot")
     expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
@@ -284,6 +284,9 @@ def _fresh_page(page: Page, url: str) -> None:
     page.goto("about:blank")
     _load_data_analysis_recipe(page, url)
     _open_filters_panel(page)
+
+
+START_SHIFT = [4.0, 0.0]      # HOME's map starts a little to the right: room for the "shown" mark under a table of the first column
 
 
 def _view_scale(page: Page) -> float:
@@ -507,7 +510,7 @@ def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page.locator("#lineage_root .spv-lin-zoom[title^='Zoom out']").click()
     assert _view_scale(page) < 1.0
     page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
-    assert _view_scale(page) == 1.0 and _view_shift(page) == [0.0, 0.0]
+    assert _view_scale(page) == 1.0 and _view_shift(page) == START_SHIFT
     box = page.locator("#lineage_root .spv-lin-map").bounding_box()
     page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)      # the top right of the map: the toast of a step sits at the bottom right
     page.mouse.wheel(0, -300)                                     # no Ctrl: the page scrolls, the map does not zoom
@@ -526,7 +529,7 @@ def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page.keyboard.press("ArrowLeft")
     assert _view_shift(page)[0] > shift[0]
     page.keyboard.press("0")
-    assert _view_shift(page) == [0.0, 0.0]
+    assert _view_shift(page) == START_SHIFT
     # a dot can still be chosen after all that
     _dot(page, "T1:ResFinder").click()
     expect(_line(page, "T1:ResFinder")).to_have_class(__import__("re").compile(r"chosen"))

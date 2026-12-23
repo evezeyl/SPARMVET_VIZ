@@ -26,7 +26,7 @@ in `config/ui/theme.css` section 29; the words and the colours are PROVISIONAL (
 Consumed by: app/handlers/lineage_handlers.py (the panel), app/tests/test_lineage_layout.py. If deleted: HOME's Audit mode has no lineage panel.
 
 # @deps
-# provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:why_line, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:MARGIN, constant:TOP
+# provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:why_line, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:HOME_DY, constant:MARGIN, constant:TOP
 # consumes: libs/utils/src/utils/display_names.py (tagged_name, short_tag), libs/utils/src/utils/lineage_data.py (Lineage, LineageNode)
 # consumed_by: app/handlers/lineage_handlers.py, app/tests/test_lineage_layout.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0629, D-0634)
@@ -42,7 +42,8 @@ from utils import step_effects
 from utils.lineage_data import ASOF, CONDITIONS, Lineage, LineageNode
 
 DX = 78          # pixels between two levels
-DY = 17          # pixels between two dots of one level
+DY = 17          # pixels between two dots of one level (BLUEPRINT's map)
+HOME_DY = 32     # the same for HOME's map: under a table there is room for the "shown" mark and the "*", over no other table (D-1171)
 MARGIN = 22      # pixels around the map (room for the number of an independent graph at the left of its first dot)
 TOP = 26         # pixels above the first row of dots: the headings of the columns (view_data shifts every dot down by it)
 
@@ -178,7 +179,7 @@ def _source_node(ds: str, t1: str, shown: str) -> LineageNode:
                        "", "", False, "a source file is read-only: it is viewed here and is never a place for a step", False, 0, None, "", shown)
 
 
-def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optional[Dict[str, int]] = None) -> Tuple[Dict[str, Tuple[int, int]], Tuple[int, int]]:
+def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optional[Dict[str, int]] = None, dy: int = DY) -> Tuple[Dict[str, Tuple[int, int]], Tuple[int, int]]:
     """The place of each node of `ids` (in graph order) as pixels, and the size of the map: `({id: (x, y)}, (width, height))`.
 
     Only the arrows between nodes of `ids` count. A node with no arrow in is at level 0. Within a level the nodes are grouped by `group_of` (the independent graph, in the order of
@@ -210,9 +211,9 @@ def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optio
             return (group_rank[(group_of or {}).get(i, 0)], mean, order[i])
         for k, i in enumerate(sorted(members, key=key)):
             slot[i] = k
-    pos = {i: (MARGIN + level[i] * DX, MARGIN + slot[i] * DY) for i in shown}
+    pos = {i: (MARGIN + level[i] * DX, MARGIN + slot[i] * dy) for i in shown}
     width = MARGIN * 2 + max(level.values()) * DX
-    height = MARGIN * 2 + max(slot.values()) * DY
+    height = MARGIN * 2 + max(slot.values()) * dy
     return pos, (width, height)
 
 
@@ -340,7 +341,7 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
     return lines
 
 
-def view_data(lineage: Lineage) -> Dict[str, Any]:
+def view_data(lineage: Lineage, dy: int = DY) -> Dict[str, Any]:
     """The JSON of the panel: nodes (with their words and the dots they keep when the lineage is cut around them), arrows, groups (the independent graphs), and one layout for the
     whole recipe (key "") and one for each node that can be chosen (key: its id; the nodes of "around my selection"). Deterministic and JSON-serialisable.
 
@@ -364,7 +365,7 @@ def view_data(lineage: Lineage) -> Dict[str, Any]:
 
     def put(key: str, shown: Sequence[str]) -> None:
         """The layout of `shown` under `key`, every dot moved down by TOP (the headings sit above), with its headings and graph numbers."""
-        p, (w, h) = layout(shown, edges_all, group_of)
+        p, (w, h) = layout(shown, edges_all, group_of, dy)
         p = {i: (x, y + TOP) for i, (x, y) in p.items()}
         layouts[key] = {i: list(v) for i, v in p.items()}
         sizes[key] = [w, h + TOP]
