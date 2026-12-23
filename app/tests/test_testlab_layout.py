@@ -89,3 +89,25 @@ def test_the_bulk_line_names_the_kind_and_how_many_items_share_it(tmp_path):
     assert line.startswith(words.BULK_TITLE) and view.bulk.title in line and "3 items" in line
     assert words.bulk_summary("Only capitals differ", 7) != words.bulk_summary("Only capitals differ", 3)
     m.close()
+
+
+def _banner_lines(tag) -> tuple:
+    """(the title line, the grey line) of a banner, as text: the two rows the shared form draws."""
+    text = _html(tag)
+    title = re.search(r'<div class="spv-tl-row spv-tl-titleline">(.*?)</div>', text, re.S)
+    grey = re.search(r'<div class="spv-tl-row spv-tl-greyline">(.*?)</div>', text, re.S)
+    assert title and grey, "a banner has a title line and a grey line"
+    assert title.start() < grey.start(), "the title line comes first"
+    return re.sub(r"<[^>]+>", " ", title.group(1)).split(), re.sub(r"<[^>]+>", " ", grey.group(1)).strip()
+
+
+def test_the_banner_of_every_tool_is_two_lines_title_then_the_grey_text():
+    """Items 343 and 347: the grey text of the first banner of the central panel is on the line under the title, for ALL tools (one shared form, `tool_banner`)."""
+    banner = screen.tool_banner("Some tool", "a grey sentence", below=("x",))
+    title, grey = _banner_lines(banner)
+    assert title == ["Some", "tool"] and grey == "a grey sentence", "the grey text is not in the title row"
+    for panel, (key, name, note, _out) in zip(screen.earlier_tools_ui(), words.EARLIER_TOOLS):
+        title, grey = _banner_lines(panel)
+        assert " ".join(title) == name and grey == note, name
+    source = (ROOT / "app/testlab/screen.py").read_text(encoding="utf-8")
+    assert "return tool_banner(words.TITLE, words.SUBTITLE" in source, "Prepare and check files uses the same form"
