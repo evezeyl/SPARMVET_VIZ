@@ -20,11 +20,18 @@ import shutil
 from pathlib import Path
 
 import polars as pl
+from matplotlib.text import Text
+from plotnine import theme
 from app.tests.conftest import own_run_folder
 import pytest
+import yaml
 
 from app.modules.orchestrator import DataOrchestrator
+from utils.config_loader import ConfigManager
+from utils.plot_render_recipe import plot_render_recipe
+from utils.recipe_tiers import plot_entries
 from utils.table_keys import clear_data_analysis_recipe_cache
+from viz_factory.viz_factory import VizFactory
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE_ID = "1_test_data_ST22_dummy"
@@ -32,6 +39,7 @@ PLOT = "virulence_by_sequence_type"
 DATA = "1_test_data_ST22_dummy"
 VF_FILE = "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
 APEC_GENES = {"astA", "cvaC", "hlyF", "iroN", "irp2", "iss", "iucC", "iutA", "ompT", "papC", "tsh"}
+NO_GENE = "none of the 11 genes"       # the column of the samples with no listed gene (item 355; words PROVISIONAL)
 LONE_ST_SAMPLE = "99275906"           # the only sample of ST 101 in the demo data
 
 
@@ -160,17 +168,17 @@ def test_a_sample_with_no_gene_of_the_list_stays_in_the_denominator(table_no_lis
     """The lone ST 101 sample has no listed gene. Its ST keeps n=1 and a row says so; the 42 samples stay the denominators (an inner join would give 41)."""
     rows = _rows_of(table_no_listed_gene, "101 (n=1)")
     assert rows.height == 1
-    assert rows["Selected_Virulence_Genes"].to_list() == ["(no listed gene)"] and rows["samples_with_gene"].to_list() == [1] and rows["share_of_samples_pct"].to_list() == [100.0]
+    assert rows["Selected_Virulence_Genes"].to_list() == [NO_GENE] and rows["samples_with_gene"].to_list() == [1] and rows["share_of_samples_pct"].to_list() == [100.0]
     per_st = table_no_listed_gene.group_by("sequence_type").agg(pl.col("samples_in_sequence_type").first().alias("n"))
     assert per_st["n"].sum() == 42
-    assert not _rows_of(table, "101 (n=1)")["Selected_Virulence_Genes"].to_list() == ["(no listed gene)"], "in the shipped data every sample has a listed gene, so the row is absent"
+    assert not _rows_of(table, "101 (n=1)")["Selected_Virulence_Genes"].to_list() == [NO_GENE], "in the shipped data every sample has a listed gene, so the row is absent"
     assert table_no_listed_gene["samples_with_gene"].sum() == 342 - _rows_of(table, "101 (n=1)").height + 1
 
 
 def test_a_sample_with_no_virulence_row_at_all_stays_in_the_denominator(table_no_virulence_row):
     """The first join must keep the samples of the typing table: a sample the virulence file does not list is a sample with no listed gene, not a missing sample."""
     rows = _rows_of(table_no_virulence_row, "101 (n=1)")
-    assert rows["Selected_Virulence_Genes"].to_list() == ["(no listed gene)"] and rows["samples_in_sequence_type"].to_list() == [1]
+    assert rows["Selected_Virulence_Genes"].to_list() == [NO_GENE] and rows["samples_in_sequence_type"].to_list() == [1]
     assert table_no_virulence_row.group_by("sequence_type").agg(pl.col("samples_in_sequence_type").first().alias("n"))["n"].sum() == 42
 
 
@@ -178,3 +186,44 @@ def test_the_demo_recipe_has_no_old_virulence_variants_plot():
     text = (ROOT / "testing/recipes/1_test_data_ST22_dummy.yaml").read_text(encoding="utf-8")
     assert "virulence_variants" not in text and "virulence_by_sequence_type" in text
     assert not (ROOT / "testing/recipes/1_test_data_ST22_dummy/plots/integration_plot.yaml").exists()
+
+
+# -- the words of the column (item 355) ---------------------------------------------------------------------------
+
+def test_the_column_name_says_the_length_of_the_gene_list_and_every_text_that_names_it_agrees():
+    """The name holds a number: it must be the number of genes of the list the recipe reads, in the step that writes it and in every text that repeats it."""
+    genes = pl.read_csv(ROOT / "testing/data" / DATA / "Virulence_genes_APEC/Virulence_genes_APEC.tsv", separator="\t")["Gene_name"].drop_nulls().unique()
+    name = f"none of the {genes.len()} genes"
+    folder = ROOT / "testing/recipes" / RECIPE_ID
+    steps = yaml.safe_load((folder / "wrangling/Virulence_by_ST_tier2.yaml").read_text(encoding="utf-8"))["steps"]
+    assert [s["value"] for s in steps if s["action"] == "polars_fill_null"] == [name]
+    plot = yaml.safe_load((folder / f"plots/{PLOT}.yaml").read_text(encoding="utf-8"))
+    subtitle = next(layer for layer in plot["layers"] if layer["name"] == "plotnine_labs")["params"]["subtitle"]
+    words = f'"{name}" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.'
+    assert words in " ".join(subtitle.split("\n")) and words in plot["description"]
+    guide = (ROOT / "testing/recipes" / f"{RECIPE_ID}_readme.md").read_text(encoding="utf-8")
+    assert guide.count(f"`{name}`") == 2 and "(no listed gene)" not in guide
+
+
+def test_no_gene_of_the_list_or_of_the_data_can_be_taken_for_the_column_name():
+    """Only a gene of the list reaches the column of genes, and no gene name holds a space."""
+    listed = pl.read_csv(ROOT / "testing/data" / DATA / "Virulence_genes_APEC/Virulence_genes_APEC.tsv", separator="\t")["Gene_name"].drop_nulls().to_list()
+    found = pl.read_csv(ROOT / "testing/data" / DATA / VF_FILE, separator="\t", infer_schema_length=0)["virulence_finder_virulencegenes_proteinname"]
+    names = found.str.split(",").explode().str.split(":").list.first().str.strip_chars().drop_nulls().unique().to_list()
+    assert NO_GENE not in [*listed, *names]
+    assert not [g for g in [*listed, *names] if " " in g]
+
+
+@pytest.mark.parametrize("size", [(8, 5), (7.37, 4.8)], ids=["export default", "HOME, a window of about 1100 px"])
+def test_no_line_of_the_title_or_subtitle_is_cut(table, size):
+    """The subtitle starts where the panel starts, right of the sequence types, so it has less room than the figure is wide."""
+    raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
+    recipe = plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT])
+    figure = (VizFactory().render(table.lazy(), recipe, PLOT) + theme(figure_size=size, dpi=100)).draw()
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    texts = [t for t in figure.findobj(Text) if t.get_text().startswith(("Colour: share", "Virulence genes by"))]
+    assert len({t.get_text() for t in texts}) == 2, "the title and the subtitle are drawn"
+    for text in texts:
+        box = text.get_window_extent(renderer)
+        assert box.x0 >= 0 and box.x1 <= figure.bbox.width, f"cut: {text.get_text()!r} ends at {box.x1:.0f} of {figure.bbox.width:.0f}"
