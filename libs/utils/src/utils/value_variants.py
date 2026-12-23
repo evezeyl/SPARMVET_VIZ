@@ -398,7 +398,7 @@ _PHRASES: Dict[str, str] = {
 _WEAK_RISK: Dict[str, str] = {
     SEPARATOR_MISSING: " This kind can also join different {what}s (`S1-2` and `S12`): check before you choose.",
     LEADING_ZEROS: " This kind can also join different {what}s when both exist (`S01` and `S001`): check before you choose.",
-    AFFIX: " This kind can also join a {what} and its repeat (`S001` and `S001_R1`): check before you choose.",
+    AFFIX: " This kind can also join one {what} and its repeat (`S001` and `S001_R1`): check before you choose.",
     SIMILAR: " They may be two different {what}s.",
     EXCEL_DATE: " It cannot be recovered from the file: check it against the source.",
 }

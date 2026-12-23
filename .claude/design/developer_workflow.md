@@ -34,7 +34,7 @@ independent tools can be *used together* — and where the seams between them si
 ## 2. The First Principle — Every Module Stands Alone
 
 **The workflow is a map, not a wizard.** Each tool is independently useful and can be entered
-directly. A user who only needs to convert an Excel file uses the Reformatter and leaves. A
+directly. A user who only needs to convert an Excel file uses "Prepare and check files" and leaves. A
 user who only needs synthetic test data uses AquaSynthesizer and leaves. Nothing forces a user
 through earlier stages they do not need.
 
@@ -60,7 +60,7 @@ stage their data and goal require.
    Prepare data           Scaffold             Build pipeline           Run
    (TEST_LAB)             (TEST_LAB)           (BLUEPRINT)              (HOME)
    ─────────────          ────────────         ──────────────           ──────────
-   Reformat               Data Analysis Recipe             Open boilerplate         Load data analysis recipe
+   Check files            Data Analysis Recipe             Open boilerplate         Load data analysis recipe
    Reconcile IDs    ───►  Scaffolding    ───►  Add wrangling/joins ───► Run analysis
    Anonymise              (boilerplate         Add plots/groups         Filter + audit
    Synthesise             data analysis recipe ZIP)        Preview / validate       Export (provenance)
@@ -76,7 +76,7 @@ stage their data and goal require.
 
 | Tool | Produces | Standalone use |
 |---|---|---|
-| **Reformatter** | TSV(s) from XLSX/CSV | "I just need clean TSVs" |
+| **Prepare and check files** | Corrected TSV copies (from XLSX and CSV too) and a record | "I just need clean TSVs" |
 | **ID Reconciliation** | Verified ID matches + id transformation (YAML) | "Do my files' IDs line up?" |
 | **Anonymiser** | Anonymised TSV(s) + mapping TSV | "Make this safe to share" |
 | **AquaSynthesizer** | Synthetic TSV + config (demo or stress-test) | "Give me test/edge-case data" |
@@ -111,7 +111,7 @@ them (and own the consequences).
 |---|---|---|
 | **Anonymise multiple related files** | Reconcile IDs first | Anonymisation must map the *same original ID to the same anon ID across files* so joins stay valid. Reconciliation verifies the IDs actually align before they are replaced. (Single-file anonymisation needs no precursor.) |
 | **Scaffold a data analysis recipe with joins** | Reconcile IDs first | The scaffolder bakes verified join keys + ID-cleaning step lists into `tier1`. Without reconciliation it has no step list to bake and no verified key. |
-| **Reconcile messy-format files** | Reformat first | Reconciliation needs clean tabular TSVs; an XLSX or odd-delimiter CSV is reformatted first. |
+| **Reconcile messy-format files** | Prepare and check files first | Reconciliation needs clean tabular TSVs; an XLSX or odd-delimiter CSV is converted and checked first. |
 | **Test a data analysis recipe you are building** | Synthesise data | Stress-test data exercises the pipeline's error handling before real data is loaded. |
 
 Reconciliation is therefore *frequently the first optional step* — but it is never mandatory,
@@ -191,7 +191,7 @@ Every row above is "export here, choose there" or "copy by hand." No control rea
 ```
                           ┌─────────────────────────── TEST_LAB ───────────────────────────┐
                           │                                                                 │
-  raw files ──► Reformat ─┼─► clean TSVs                                                     │
+  raw files ──► Check    ─┼─► clean TSVs                                                     │
    (xlsx/csv)             │       │                                                          │
                           │       ├──────────────► AquaSynthesizer ──► synthetic TSV ──────┐ │
                           │       │                 (demo / stress)    + config/scenario   │ │

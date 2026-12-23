@@ -679,3 +679,9 @@ class TestTwoFolders:
         assert sorted(p.name for p in share.iterdir()) == ["anonymised_metadata.tsv", "anonymised_second.tsv"]
         assert any(p.name.startswith("mapping_") for p in private.iterdir())
         assert not any(p.name.startswith("mapping_") for p in share.iterdir())
+
+
+def test_the_words_do_not_say_that_only_the_ids_change_when_personal_columns_are_taken_out():
+    from test_lab.anonymiser import README_TEXT
+    for words in (PSEUDONYMISATION_WORDS, README_TEXT):
+        assert "columns chosen as personal are taken out" in words

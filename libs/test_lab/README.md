@@ -26,11 +26,10 @@ Scientists often receive Excel workbooks, need anonymised shareable datasets, or
 
 ## CLI Usage
 
-Only `aqua_synthesizer.py` exposes an `argparse` CLI (a legacy standalone entry point —
+`dummy.py` (see above) and `aqua_synthesizer.py` expose an `argparse` CLI (the second a legacy standalone entry point —
 the class API `AquaSynthesizer().propose_config()` + `.generate()` is what the app actually
-uses). The other five components (Bootstrapper, Extractor, Reformatter, Anonymiser,
-Scaffolder) are class-only APIs with no CLI; four of them are wired directly into
-`app/handlers/test_lab_handlers.py` (Bootstrapper is not yet wired in — see Key Components).
+uses). The other components (Bootstrapper, Extractor, Anonymiser, Scaffolder) are class-only
+APIs with no CLI; the app uses the Anonymiser and the Scaffolder.
 
 ```bash
 # Legacy quick-generate mode: fabricate n_rows of dummy data for the given headers

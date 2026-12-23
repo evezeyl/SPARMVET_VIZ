@@ -5,7 +5,7 @@ Anonymiser: pseudonymisation of the ids of a set of files for TEST_LAB (headless
 Design: `.claude/design/studies/testlab_2026-12/round4/design.md` section 9. Decisions: D-1175 and D-1187 (kept, changed in place), D-1194 (a keyed hash),
 D-1147 (bug fixes), D-1176 (ids are trimmed).
 
-This is PSEUDONYMISATION, never anonymisation (`PSEUDONYMISATION_WORDS`): whoever has the mapping file can put the real ids back, and the other columns are not changed.
+This is PSEUDONYMISATION, never anonymisation (`PSEUDONYMISATION_WORDS`): whoever has the mapping file can put the real ids back, and only the ids and the chosen personal columns are changed.
 
 What it does:
   - one mapping for all the files given, so joins keep working (`anonymise_batch`);
@@ -62,7 +62,7 @@ _MANDATORY_HEADER = (
 )
 
 PSEUDONYMISATION_WORDS = (
-    "The codes replace the ids; whoever has the mapping file can put the real ids back. "
+    "The codes replace the ids, and the columns chosen as personal are taken out; whoever has the mapping file can put the real ids back. "
     "The other columns are not changed: dates, places or rare values can still identify a sample."
 )
 MAPPING_FILE_WORDS = "This file links the codes back to the real ids. Keep it apart from the data you share."
@@ -625,7 +625,7 @@ README_TEXT = (
     f"- `{PRIVATE_FOLDER}/`: the mapping file (it links every code back to the real id) and the record of the run (what was done, with which settings). "
     "These are for you only.\n\n"
     f"{DO_NOT_SEND} Whoever has the mapping file can put the real ids back.\n\n"
-    "The codes replace the ids. The other columns are not changed: dates, places or rare values can still identify a sample.\n"
+    "The codes replace the ids, and the columns chosen as personal are taken out. The other columns are not changed: dates, places or rare values can still identify a sample.\n"
 )
 
 
