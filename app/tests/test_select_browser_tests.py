@@ -211,12 +211,40 @@ def test_a_change_of_comments_or_layout_selects_nothing(tmp_path):
     assert chosen(res) == set() and any("only comments or layout" in n for n in res.notes)
 
 
-def test_a_changed_docstring_is_a_change(tmp_path):
-    root, base = new_repo(tmp_path, {"app/modules/d.py": 'def f():\n    """one"""\n    return 1\n'})
+DOC_SRC = ('"""Module doc one."""\nX = 1\n\nclass K:\n    """Class doc one."""\n    v = 1\n\n\ndef f():\n    """Func doc one."""\n    return 1\n')
+
+
+def _doc_case(tmp_path, extra=None):
+    root, base = new_repo(tmp_path, {"app/modules/d.py": DOC_SRC, **(extra or {})})
     data = make_map(base)
-    data["tests"][TESTS[0]]["files"]["app/modules/d.py"] = [[1, 3]]
-    head = commit(root, {"app/modules/d.py": 'def f():\n    """two"""\n    return 1\n'})
+    data["tests"][TESTS[0]]["files"]["app/modules/d.py"] = [[1, 11]]
+    return root, base, data
+
+
+def test_a_change_wholly_inside_a_module_class_or_function_docstring_selects_nothing(tmp_path):
+    root, base, data = _doc_case(tmp_path)
+    for old in ("Module doc one.", "Class doc one.", "Func doc one."):
+        head = commit(root, {"app/modules/d.py": DOC_SRC.replace(old, old.replace("one", "two"))}, "doc")
+        res = run(root, base, head, data)
+        assert chosen(res) == set() and any("only docstrings" in n for n in res.notes), old
+        git(root, "reset", "-q", "--hard", base)
+
+
+def test_a_change_of_code_and_docstring_together_selects_as_before(tmp_path):
+    root, base, data = _doc_case(tmp_path)
+    head = commit(root, {"app/modules/d.py": DOC_SRC.replace("Func doc one.", "Func doc two.").replace("return 1", "return 2")})
     assert chosen(run(root, base, head, data)) == {TESTS[0]}
+    git(root, "reset", "-q", "--hard", base)
+    head = commit(root, {"app/modules/d.py": DOC_SRC.replace("Module doc one.", "Module doc two.").replace("X = 1", "X = 2")})
+    assert chosen(run(root, base, head, data)) == {TESTS[0]}          # a module-level change: every test that ran the file
+
+
+def test_a_docstring_change_where_code_reads_docstrings_is_placed_as_code(tmp_path):
+    reader = "def help_of(f):\n    return f.__doc__\n"
+    root, base, data = _doc_case(tmp_path, {"app/modules/reader.py": reader})
+    head = commit(root, {"app/modules/d.py": DOC_SRC.replace("Func doc one.", "Func doc two.")})
+    res = run(root, base, head, data)
+    assert chosen(res) == {TESTS[0]} and any("reads docstrings" in n for n in res.notes)
 
 
 def test_a_new_plain_function_selects_nothing_but_a_decorated_one_or_a_class_selects_the_file(tmp_path):
@@ -580,3 +608,46 @@ def test_a_process_that_measured_source_and_ended_normally_leaves_coverage_data(
     pids = bmap.recorded_pids(folder)
     assert len(list(folder.glob(".coverage.*"))) == 1
     assert bmap.incomplete_reason(folder, pids, []) is None
+
+
+KNOWN_DOC_READERS = {
+    "libs/transformer/src/transformer/actions/polars_calls.py",   # sets __doc__ of an action from its description
+    "libs/transformer/src/transformer/actions/polars_rows.py",    # copies inner.__doc__ (same folder as the actions it wraps)
+    "libs/utils/src/utils/engine_help.py",                        # reads the docs of third-party (Polars, plotnine) objects only
+}
+
+
+def doc_readers(root):
+    """The non-test .py files of libs/ and app/ that read docstrings at run time (`__doc__`, `getdoc`, `cleandoc`)."""
+    import ast
+    found = set()
+    for top in ("libs", "app"):
+        for path in (root / top).rglob("*.py"):
+            rel = path.relative_to(root)
+            if "tests" in rel.parts or ".venv" in rel.parts:
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError):
+                continue
+            for n in ast.walk(tree):
+                if (isinstance(n, ast.Attribute) and n.attr in ("__doc__", "getdoc", "cleandoc")) or \
+                   (isinstance(n, ast.Name) and n.id in ("getdoc", "cleandoc")) or \
+                   (isinstance(n, ast.Constant) and n.value == "__doc__"):
+                    found.add(rel.as_posix())
+                    break
+    return found
+
+
+def test_no_docstring_reader_appears_outside_the_known_list():
+    new = doc_readers(ROOT) - KNOWN_DOC_READERS
+    assert not new, (f"code that reads docstrings at run time is new: {sorted(new)}. select_browser_tests.py treats a docstring-only change as inert "
+                     "unless code in the SAME folder (or below) reads docstrings; extend that rule in the script, or add the file to KNOWN_DOC_READERS "
+                     "when its folder rule is enough.")
+
+
+def test_the_docstring_reader_scan_finds_a_planted_reader(tmp_path):
+    (tmp_path / "libs" / "x").mkdir(parents=True)
+    (tmp_path / "app").mkdir()
+    (tmp_path / "libs" / "x" / "r.py").write_text("def h(f):\n    return f.__doc__\n")
+    assert doc_readers(tmp_path) == {"libs/x/r.py"}
