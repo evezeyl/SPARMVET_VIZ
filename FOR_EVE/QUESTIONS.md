@@ -965,6 +965,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **320 (the virulence heatmap of the demo, Exploration and Audit; follows 299) The column "(no listed gene)" for a sample with none of the 11 genes:** Your answer (Eve, 2026-12-23): a. Keep the column; the data science viewpoint verifies it (that the percentage per sequence type counts every sample of the ST, that the column is told honestly, and that it fits her rule of 299 that a gene not found has no colour). Her reason (READING, flagged): the share stays honest because every sample of the ST is in the denominator. The demo data never produces such a sample today.
 
+**321 (recipe guide, part 2 of 302; Audit) The movable "Open larger" window uses a library:** Your answer (Eve, 2026-12-23): b, reuse a library; most users have a mouse. READING, flagged: the library is vendored locally with its licence and entry in `VENDOR_MANIFEST.md` (ADR-071, no CDN); the coordinator picks the candidate (WinBox, Apache-2.0, was looked at; jsPanel4 names no licence on its page) and tells her its licence, size and what it does with the keyboard (close button, Escape, focus); if keyboard use is poor she is asked once more, not decided for her. Narrow screens (under about 900 px) keep the folding panel. The accordion part of 302 is already built.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
