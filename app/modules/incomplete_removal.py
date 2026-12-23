@@ -116,6 +116,7 @@ class Condition:
     no_place: Tuple[str, ...] = ()
     skipped: bool = False
     short: str = ""
+    on_id: bool = False      # the condition is on an entity id column of the recipe, under one of the names it has where it is written
 
 
 @dataclass(frozen=True)
@@ -335,7 +336,7 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
             else:
                 clean += 1
         act, no_place = _where_to_act(graph, places, followed, holds, params, place_table, id_columns, faults)
-        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short))
+        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=any(c in id_columns for c in called)))
     return out
 
 
@@ -407,10 +408,16 @@ def _cannot_line(figure: NotChecked, name: str) -> str:
     return said
 
 
+def _still_head(figures: int, on_id: bool) -> str:
+    """The head of the box: what is still there, then in how many figures. "samples" is the word of the samples line of the panel; a condition on another column removes rows, not samples."""
+    word = "sample" if on_id else "row"
+    return f"Removed {word}{'s' if figures != 1 else ''} still in {_plural(figures, 'figure')}"
+
+
 def _holding_block(item: Condition, title: str, place_name: Callable[[str], str]) -> Block:
     """The box of a condition with rows left in figures, in three short parts: in how many figures (and that it can be right), where to start removing them, what was not checked."""
     no_place = (f"No place to add the condition was found for {_plural(len(item.no_place), 'figure')}.",) if item.no_place else ()
-    still = Part(f"Still in {_plural(len(item.holds), 'figure')}", (RIGHT_SENTENCE,) + (() if item.places else no_place))
+    still = Part(_still_head(len(item.holds), item.on_id), (RIGHT_SENTENCE,) + (() if item.places else no_place))
     parts = [still]
     if item.places:
         more = len(item.places) - PLACES_NAMED

@@ -40,13 +40,13 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     panel = page.locator("#audit_nodes_tier3")
     expect(panel.locator(".spv-audit-samples")).to_contain_text("samples: 42 before, 41 after", timeout=30_000)
     note = panel.locator(".spv-audit-incomplete")
-    expect(note.first).to_contain_text("Still in 8 figures", timeout=30_000)
+    expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
     lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
-    assert lines == ["Still in 8 figures", "This can be right, for example for quality control.", "To remove there too, start at", "FastP: Table, T1", "Quast: Table, T1", "and 3 more",
+    assert lines == ["Removed samples still in 8 figures", "This can be right, for example for quality control.", "To remove there too, start at", "FastP: Table, T1", "Quast: Table, T1", "and 3 more",
                      "Not checked: 9 figures", "4 have a column sample_id: look at them."]
     assert note.first.locator("li").all_inner_texts() == ["FastP: Table, T1", "Quast: Table, T1"]
     heads = note.first.locator(".spv-audit-incomplete-head")
-    assert heads.all_inner_texts() == ["Still in 8 figures", "To remove there too, start at", "Not checked: 9 figures"]
+    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "To remove there too, start at", "Not checked: 9 figures"]
     assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 3
     expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
@@ -61,7 +61,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     expect(full).to_contain_text("exported as they are")
     expect(full).to_contain_text("Its table has a column with the same name (sample_id)")
     show_place(page, "T1:FastP", keep_chosen=False)
-    expect(note.first).to_contain_text("Still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
+    expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
     expect(full.locator("li")).to_have_count(listed)
     expect(full.locator("li").first).to_be_visible()
     # and stays closed once she closes it

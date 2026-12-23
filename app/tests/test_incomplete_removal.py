@@ -130,7 +130,7 @@ def test_the_figures_that_still_hold_the_rows_are_named_and_the_earliest_places(
     assert _held(got) == {"Ps": (1, 1, 0), "Pe": (1, 1, 0)} and got.clean == 1 and not got.not_checked
     assert got.places == ("T1:S", "T1:E") and got.no_place == ()
     note = _note([got])
-    assert note.blocks == (Block((Part("Still in 2 figures", (RIGHT_SENTENCE,)), Part(START_HEADING, places=("T1:S", "T1:E")))),)
+    assert note.blocks == (Block((Part("Removed samples still in 2 figures", (RIGHT_SENTENCE,)), Part(START_HEADING, places=("T1:S", "T1:E")))),)
     full = dict(note.listed)
     assert full["Condition"] == (got.words,) and full["Figures that still hold rows"] == ("Ps (1 row of 1 sample)", "Pe (1 row of 1 sample)")
     assert full["Where to remove them"] == ("T1:S", "T1:E") and full["How"] == (HOW_SENTENCE,) and full["What this note does not check"] == (LIMIT_SENTENCE,)
@@ -272,7 +272,7 @@ def test_two_conditions_each_have_their_block_and_clean_ones_share_one_line():
     sim = Sim()
     conditions = sim.check([_step(), _step(node_id="b", value=("S3",))])
     note = _note(conditions)
-    assert [b.title for b in note.blocks] == [c.short for c in conditions] and [b.parts[0].head for b in note.blocks] == ["Still in 2 figures"] * 2
+    assert [b.title for b in note.blocks] == [c.short for c in conditions] and [b.parts[0].head for b in note.blocks] == ["Removed samples still in 2 figures"] * 2
     assert conditions[0].short != conditions[1].short
     clean = [_step(node_id=f"{v}{p}", value=(v,), place=p) for v in ("S2", "S3") for p in ("T1:J", "T1:S", "T1:E")]
     got = sim.check(clean)
@@ -304,7 +304,7 @@ def test_figures_over_the_bound_are_not_checked_and_no_end_line_is_written():
 def test_the_sentence_names_a_few_and_the_full_list_holds_all():
     sim = Sim(_recipe({f"P{i}": "S" for i in range(NAMED + 4)}))
     note = _note(sim.check([_step(place="T1:E")]))
-    assert _lines(note)[0][0] == f"Still in {NAMED + 4} figures"
+    assert _lines(note)[0][0] == f"Removed samples still in {NAMED + 4} figures"
     assert len(dict(note.listed)["Figures that still hold rows"]) == NAMED + 4
 
 
@@ -364,7 +364,7 @@ def test_a_figure_whose_table_has_a_column_of_the_same_name_says_so_and_is_not_c
 def test_on_a_table_with_no_step_the_words_speak_of_no_step_there():
     held = Sim().check([_step()])
     text = _text(note_of(held, None, str, str, here=False))
-    assert text.startswith("Still in 2 figures") and "this step" not in text and "removed here" not in text
+    assert text.startswith("Removed samples still in 2 figures") and "this step" not in text and "removed here" not in text
     clean = Sim().check([_step(), _step(node_id="b", place="T1:S"), _step(node_id="c", place="T1:E")])
     assert _lines(note_of(clean, None, str, str, here=False)) == [("No checked figure holds rows your step removes.",)]
 
@@ -493,3 +493,12 @@ def test_the_two_sentences_are_independent():
     # nothing left, a look-alike remains
     assert Sim(s=pl.DataFrame({"sample_id": ["S1"], "val": ["a"]}), e=pl.DataFrame({"sample_id": ["S1"], "gene": ["g"]})).check([_step()])[0].holds == ()
     assert lookalikes_remaining(_ids("S2", "s2"), _ids("s2"), ["sample_id"]) is not None
+
+
+def test_the_head_says_what_is_still_there():
+    """A condition on a column that is not a sample id removes rows, not samples; one figure is singular."""
+    (by_value,) = Sim().check([_step(column="gene", value=("g",), place="T1:J")])
+    assert not by_value.on_id
+    assert _note([by_value]).blocks[0].parts[0].head == "Removed row still in 1 figure"
+    (one,) = Sim(_recipe({"Ps": "S"})).check([_step(place="T1:E")])
+    assert _note([one]).blocks[0].parts[0].head == "Removed sample still in 1 figure"
