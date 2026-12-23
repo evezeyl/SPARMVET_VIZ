@@ -24,7 +24,7 @@ flags:
   comparison_mode_enabled: true
   # Session Management visibility
   # rule, if on: interactivity_enabled must be on (else this flag is ignored)
-  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start); session_zip_import_enabled has no effect
   session_management_enabled: true
   # External Import helper visibility
   # rule, if off: data_ingestion_enabled has no effect
@@ -34,11 +34,13 @@ flags:
   # rule, if off: comparison_mode_enabled must be off (else the app does not start)
   t3_sandbox_enabled: true
   # Can the user export results (bundle zip + scope toggle)?
-  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start); bundle_import_enabled has no effect
   export_enabled: true
   # Can the user import a reproducibility bundle (Export panel)? A flag that is not written counts as on (D-1334; PROVISIONAL)
+  # rule, if on: no effect unless export_enabled is on (its control is in the Export panel)
   bundle_import_enabled: true
   # Can the user import a session zip (Session Management panel; the panel itself needs session_management_enabled)? (D-1334; PROVISIONAL)
+  # rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)
   session_zip_import_enabled: true
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?

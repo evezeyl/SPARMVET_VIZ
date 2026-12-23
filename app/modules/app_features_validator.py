@@ -2,7 +2,7 @@
 @deps
 provides: class:AppFeaturesValidator
 consumes: config/app_features/*.yaml, app/modules/deployment_error.py, app/shared/helper_deployment.py (the helper keys users, backends, key; BP-S16c)
-consumed_by: app/tests/test_flag_comments.py, app/src/server.py (validate_file with the deployment's app_features_override, D-0018), scripts/validate_app_features_config.py, scripts/audit_app_features_flags.py, app/tests/test_app_features_validator.py
+consumed_by: app/tests/test_flag_comments.py, assets/scripts/flag_comments.py, app/src/bootloader.py (ignored_requirements), app/src/server.py (validate_file with the deployment's app_features_override, D-0018), scripts/validate_app_features_config.py, scripts/audit_app_features_flags.py, app/tests/test_app_features_validator.py
 doc: .claude/knowledge/architecture_decisions.md#adr-077, #adr-078, #adr-099 (Consequences: Rule 6c), .claude/rules/rules_app_features_flags.md (Rule 6, D-0018)
 """
 from pathlib import Path
@@ -60,15 +60,24 @@ _FATAL_CASCADE_GATES: dict[str, list[str]] = {
     ],
 }
 
-# The audit needs these three flags on (Rule 6, D-0018): FATAL.
-_T3_COMPANIONS = [
-    "comparison_mode_enabled",
-    "session_management_enabled",
-    "export_enabled",
+# The FATAL requirements between two flags of the audit and of comparison: (flag, needs, rule). validate() reads this table to raise them, and
+# flag_requirements() reads it for the comments of the files: one source (question 331). Rule 6 (D-0018): the audit needs comparison, sessions and
+# export, and comparison needs the audit; Rule 6b (D-1535): comparison needs interactivity.
+_AUDIT_RULES: list[tuple[str, str, str]] = [
+    ("t3_sandbox_enabled", "comparison_mode_enabled", "6"),
+    ("t3_sandbox_enabled", "session_management_enabled", "6"),
+    ("t3_sandbox_enabled", "export_enabled", "6"),
+    ("comparison_mode_enabled", "t3_sandbox_enabled", "6"),
+    ("comparison_mode_enabled", "interactivity_enabled", "6b"),
 ]
 
-# Comparison needs the audit (Rule 6) and interactivity (Rule 6b, D-1535): FATAL.
-_COMPARISON_NEEDS = ["t3_sandbox_enabled", "interactivity_enabled"]
+# Flags whose control is created only inside the panel that another flag gates: (flag, needs, panel). Not enforced by the validator (a flag on without its
+# panel creates nothing and is not an error), said in the comments of the files so that the person who writes the file is told. A test checks that the
+# control is not created without the panel flag (app/tests/test_flag_comments.py).
+_NO_EFFECT_WITHOUT: list[tuple[str, str, str]] = [
+    ("bundle_import_enabled", "export_enabled", "Export panel"),
+    ("session_zip_import_enabled", "session_management_enabled", "Session panel"),
+]
 
 # Requirements that are not a flag needing another flag, said in the comment of the flag (words PROVISIONAL).
 _EXTRA_ON_CLAUSES: dict[str, list[str]] = {
@@ -83,6 +92,11 @@ _EXTRA_ON_CLAUSES: dict[str, list[str]] = {
 }
 
 
+def ignored_requirements() -> list[tuple[str, str]]:
+    """The (flag, needs) pairs whose flag the Bootloader switches off, with a warning, when `needs` is off (Group B and C): the Bootloader reads this list."""
+    return [(f, n) for f, n, k in flag_requirements() if k == "ignored"]
+
+
 def flag_requirements() -> list[tuple[str, str, str]]:
     """Every requirement between two flags that this module enforces, as (flag, needs, kind): the flag, when on, needs `needs` on.
 
@@ -90,8 +104,7 @@ def flag_requirements() -> list[tuple[str, str, str]]:
     tables above, so the comments of the app features files (flag_comment_lines) and the checks read the same rules.
     """
     rules: list[tuple[str, str, str]] = []
-    rules += [("t3_sandbox_enabled", c, "fatal") for c in _T3_COMPANIONS]
-    rules += [("comparison_mode_enabled", n, "fatal") for n in _COMPARISON_NEEDS]
+    rules += [(f, n, "fatal") for f, n, _ in _AUDIT_RULES]
     rules += [(child, master, "ignored") for master, kids in _CASCADE_GATES.items() for child in kids
               if not (child == "comparison_mode_enabled")]
     rules += [(child, master, "fatal") for master, kids in _FATAL_CASCADE_GATES.items() for child in kids]
@@ -111,12 +124,16 @@ def flag_comment_lines(flag: str) -> list[str]:
         needs = [n for f, n, k in rules if f == flag and k == kind]
         if needs:
             on_parts.append(f"{_join(needs, 'and')} must be on ({tail})")
+    on_parts += [f"no effect unless {n} is on (its control is in the {panel})" for f, n, panel in _NO_EFFECT_WITHOUT if f == flag]
     on_parts += _EXTRA_ON_CLAUSES.get(flag, [])
     off_parts: list[str] = []
     for kind, tail in (("fatal", "else the app does not start"), ("ignored", "")):
         deps = [f for f, n, k in rules if n == flag and k == kind]
         if deps:
             off_parts.append(f"{_join(deps, 'and')} must be off ({tail})" if kind == "fatal" else f"{_join(deps, 'and')} {'has' if len(deps) == 1 else 'have'} no effect")
+    no_effect = [f for f, n, _ in _NO_EFFECT_WITHOUT if n == flag]
+    if no_effect:
+        off_parts.append(f"{_join(no_effect, 'and')} {'has' if len(no_effect) == 1 else 'have'} no effect")
     lines = []
     if on_parts:
         lines.append("rule, if on: " + "; ".join(on_parts))
@@ -127,7 +144,7 @@ def flag_comment_lines(flag: str) -> list[str]:
 
 def flags_with_rules() -> list[str]:
     """The flags that have a comment line, in a fixed order."""
-    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES)
+    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES) | {f for f, _, _ in _NO_EFFECT_WITHOUT} | {n for _, n, _ in _NO_EFFECT_WITHOUT}
     return sorted(names)
 
 
@@ -192,42 +209,42 @@ class AppFeaturesValidator:
                 where += " and app_features_override of the deployment (" + ", ".join(from_override) + ")"
             return where
 
-        if features.get("t3_sandbox_enabled", False):
-            for companion in _T3_COMPANIONS:
-                if not features.get(companion, False):
-                    errors.append(DeploymentError(
-                        component="AppFeaturesValidator",
-                        problem=(
-                            f"t3_sandbox_enabled is true but {companion} is false: "
-                            "the audit requires comparison, sessions and export"
-                        ),
-                        location=_where("t3_sandbox_enabled", companion),
-                        fix=(
-                            f"Set {companion}: true, or set t3_sandbox_enabled: false. "
-                            "Both flags must agree."
-                        ),
-                        who="operator",
-                        reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
-                        related=("t3_sandbox_enabled", companion),
-                    ))
-        # With interactivity off, Rule 6b below is the one line for comparison (the audit is off then too: one thing said per flag).
-        if (features.get("comparison_mode_enabled", False) and not features.get("t3_sandbox_enabled", False)
-                and features.get("interactivity_enabled", False)):
-            errors.append(DeploymentError(
-                component="AppFeaturesValidator",
-                problem=(
-                    "comparison_mode_enabled is true but t3_sandbox_enabled is false: "
-                    "comparison requires the audit"
-                ),
-                location=_where("comparison_mode_enabled", "t3_sandbox_enabled"),
-                fix=(
-                    "Set t3_sandbox_enabled: true (with session_management_enabled and "
-                    "export_enabled), or set comparison_mode_enabled: false. Both flags must agree."
-                ),
-                who="operator",
-                reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
-                related=("comparison_mode_enabled", "t3_sandbox_enabled"),
-            ))
+        for flag, needs, rule in _AUDIT_RULES:
+            if rule != "6" or not features.get(flag, False) or features.get(needs, False):
+                continue
+            if flag == "t3_sandbox_enabled":
+                errors.append(DeploymentError(
+                    component="AppFeaturesValidator",
+                    problem=(
+                        f"t3_sandbox_enabled is true but {needs} is false: "
+                        "the audit requires comparison, sessions and export"
+                    ),
+                    location=_where("t3_sandbox_enabled", needs),
+                    fix=(
+                        f"Set {needs}: true, or set t3_sandbox_enabled: false. "
+                        "Both flags must agree."
+                    ),
+                    who="operator",
+                    reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
+                    related=("t3_sandbox_enabled", needs),
+                ))
+            # With interactivity off, Rule 6b below is the one line for comparison (the audit is off then too: one thing said per flag).
+            elif features.get("interactivity_enabled", False):
+                errors.append(DeploymentError(
+                    component="AppFeaturesValidator",
+                    problem=(
+                        "comparison_mode_enabled is true but t3_sandbox_enabled is false: "
+                        "comparison requires the audit"
+                    ),
+                    location=_where("comparison_mode_enabled", "t3_sandbox_enabled"),
+                    fix=(
+                        "Set t3_sandbox_enabled: true (with session_management_enabled and "
+                        "export_enabled), or set comparison_mode_enabled: false. Both flags must agree."
+                    ),
+                    who="operator",
+                    reference=".claude/rules/rules_app_features_flags.md (Rule 6) + D-0018",
+                    related=("comparison_mode_enabled", "t3_sandbox_enabled"),
+                ))
 
         # Rule 6c (ADR-099 "Consequences": the sandbox flag requires the `audit_stack` slot; D-0778, D-1491): the reason of an audit step is written in the right panel of HOME, in the slot
         # `audit_stack`. With the audit on and no such slot (or the panel not shown) no audit step can be added and nothing says why: refused at start, never rewritten.
@@ -260,22 +277,23 @@ class AppFeaturesValidator:
                 ))
 
         # Rule 6b (D-1535): comparison on while interactivity is off is refused, never switched off silently. Judged on the RESOLVED flags (file plus override).
-        if features.get("comparison_mode_enabled", False) and not features.get("interactivity_enabled", False):
-            errors.append(DeploymentError(
-                component="AppFeaturesValidator",
-                problem=(
-                    "comparison_mode_enabled is true but interactivity_enabled is false: "
-                    "comparison needs interactivity"
-                ),
-                location=_where("comparison_mode_enabled", "interactivity_enabled"),
-                fix=(
-                    "Set interactivity_enabled: true, or set comparison_mode_enabled: false. "
-                    "Both flags must agree."
-                ),
-                who="operator",
-                reference=".claude/rules/rules_app_features_flags.md (Rule 6b, cascade 1) + D-1535",
-                related=("comparison_mode_enabled", "interactivity_enabled"),
-            ))
+        for flag, needs, rule in _AUDIT_RULES:
+            if rule == "6b" and features.get(flag, False) and not features.get(needs, False):
+                errors.append(DeploymentError(
+                    component="AppFeaturesValidator",
+                    problem=(
+                        "comparison_mode_enabled is true but interactivity_enabled is false: "
+                        "comparison needs interactivity"
+                    ),
+                    location=_where("comparison_mode_enabled", "interactivity_enabled"),
+                    fix=(
+                        "Set interactivity_enabled: true, or set comparison_mode_enabled: false. "
+                        "Both flags must agree."
+                    ),
+                    who="operator",
+                    reference=".claude/rules/rules_app_features_flags.md (Rule 6b, cascade 1) + D-1535",
+                    related=("comparison_mode_enabled", "interactivity_enabled"),
+                ))
 
         # Rule 5: child flags must not be True when their master gate is False
         # (Soft cascade — bootloader will silently suppress at runtime; warn so operator knows.)
