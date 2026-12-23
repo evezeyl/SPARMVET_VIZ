@@ -1157,8 +1157,8 @@ def define_server(input, output, session, *,
             now = None
         if now is not None and list(clicked) == now and _steps_recipe["id"] in (None, now[0]):
             return True
-        _notify(f"{not_done} was not applied to the plot '{p_id}': the recipe or its session changed between your click and its processing. Nothing was changed. "
-                f"Click again on the plot you see now.", type="warning", duration=12)
+        _notify(f"{not_done} was not done for the plot '{p_id}': the recipe or session changed while your click was on its way. Nothing was changed. "
+                f"Click again on the plot shown now.", type="warning", duration=12)      # PROVISIONAL words
         return False
 
     def _make_group_plot_handler(p_id: str):
@@ -1401,7 +1401,7 @@ def define_server(input, output, session, *,
                     f"The Reshuffle click of the plot '{p_id}' could not be read, so the arrangement was not changed",
                     "reload the page (F5) and click Reshuffle again", exc), type="error", duration=10)
                 return
-            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "Reshuffle"):
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Reshuffle'"):
                 return
             new_seed = secrets.randbits(31)
             hs = home_state.get()

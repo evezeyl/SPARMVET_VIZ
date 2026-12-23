@@ -79,7 +79,7 @@ def test_a_metadata_update_whose_ids_cannot_be_checked_is_accepted_and_says_so(w
     (verdict,) = world.check(world.upload(META + "s9\tNO\t2009\n"))      # a new id: refused when the ids can be read
     assert verdict.ok, verdict.error
     assert len(verdict.warnings) == 1, verdict.warnings
-    assert "The ids of 'meta_v2.tsv' were NOT checked" in verdict.warnings[0]
+    assert "The ids in 'meta_v2.tsv' were NOT compared with your data" in verdict.warnings[0]
     assert "is_entity_id" in verdict.warnings[0]
 
 

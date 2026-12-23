@@ -112,7 +112,24 @@ def test_a_click_drawn_for_another_recipe_or_session_writes_nothing_and_says_so(
         before = h.home_state.get()
         h.effects[handler]()
         assert h.home_state.get() == before
-    assert len(h.notes) == 1 and "was not applied to the plot 'p_table'" in h.notes[0][1], h.notes
+    assert len(h.notes) == 1 and "was not done for the plot 'p_table'" in h.notes[0][1], h.notes
+
+
+def test_a_click_that_overtakes_the_change_of_recipe_writes_nothing(tmp_path, monkeypatch):
+    """The selector already holds another recipe, but the audit steps in the state are still those of the recipe before (the sync has not run): a click drawn for the new recipe
+    must not write into them. MUTATION R3: the `_steps_recipe` half of `_click_is_for_what_is_open` removed."""
+    fake = mock.MagicMock()
+    h = home(tmp_path, monkeypatch, "audit", pinned=False, plot="p_table", input_=fake)
+    with reactive.isolate():
+        h.effects["_sync_session_provenance"]()      # the steps in the state are now those of the recipe `tiny`
+        h.inputs["data_analysis_recipe_id"] = "other_recipe"
+        session = str(h.home_state.get().get("session_id") or "")
+        fake.plot_reshuffle_click_p_table.return_value = ["other_recipe", h.home_state.get().get("session_id") or ""]
+        before = h.home_state.get()
+        h.notes.clear()
+        h.effects["_handle_reshuffle"]()
+        assert h.home_state.get() == before, session
+    assert len(h.notes) == 1 and "was not done for the plot 'p_table'" in h.notes[0][1], h.notes
 
 
 def test_the_button_carries_the_recipe_and_session_it_is_drawn_for(tmp_path, monkeypatch):

@@ -240,8 +240,8 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         if update.problem:
             return update.problem
         if update.no_id:
-            warnings.append(f"The ids of '{c.name}' were NOT checked against the data of this session: the recipe marks no column of the metadata as the id (is_entity_id), so the app "
-                            "cannot tell which ids the file holds. Check yourself that it describes the same samples as before.")      # PROVISIONAL words
+            warnings.append(f"The ids in '{c.name}' were NOT compared with your data: the recipe does not say which column of the metadata holds the ids (is_entity_id). "
+                            "Check yourself that these are the ids of your data.")      # PROVISIONAL words
             return None
         check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
         refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
