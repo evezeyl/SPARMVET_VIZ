@@ -1,5 +1,24 @@
 # Handoff: active state (last update 2026-12-23)
 
+## OPEN STATE 2026-12-23 (evening)
+
+The blocks below this one are history. State taken from the coordinator's progress note (`tmpAI/coordinator/progress_2026-12-23.md`, main checkout); check it for anything newer.
+
+**Merged:** dev holds merges 9b2117aae and cd9039ed1 (gates clean) and the records of Eve's answers up to 378; the main checkout is back on dev. The answers 308 to 378 are in the ledger (D-1699 to D-1770; D-1689 retired, replaced by D-1745). Docs commits on dev are not pushed.
+
+**Open branches (worktrees under `.claude/worktrees/`), none merged:**
+
+- `testlab-screen-2` (TEST_LAB corrections): review said FIX FIRST; fix round running or done. Pages for Eve `tmpAI/reports/testlab_corrections_1223.md` (port 8768). Still to do: re-review; UML, remove 2 broken and 5 outdated elements; conflicts with dev in `theme.css` and `engine_boundary_map.md`.
+- `bp-new-recipe-steps` (BLUEPRINT new recipe): re-review MERGE (fccd4a3bd); Eve told to look (port 8769); merge after she looked.
+- `merge-1223d`: gate red test fixed (88f240732); incomplete-removal additions (D-1758 to D-1760) being built; browser part not run.
+- `st22-anchor-keep` (items 354, 355 built; 359 to build): pictures shown; two questions to her open; merge after she has seen them.
+- `flag-comments` (27d068a41, reviewed): her yes to the two rule sentences is given (369, 370); merge dev, write them, run its tests.
+- `guide-window`, `incomplete-removal`: earlier branches, see the progress note.
+
+**Waits for Eve:** her looks at TEST_LAB and BLUEPRINT; the heatmap questions (column order; same fix for AR1) and the resistance heatmap choices; the KEEP list `tmpAI/reports/open_questions_check_1223.md`; the studies 318, 319/320, 325, 337, 344; whether another place that cannot be judged is named ("not judged at <place>").
+
+**Order of the next builds (her order: TEST_LAB first, then BLUEPRINT 350, then the rest; at most 3 agents):** (a) incomplete-removal additions; (b) resistance heatmap (359); (c) these records, then a second-model check and merge; (d) dummy-data round and 365; (e) items 351 to 353; (f) the large-file measurement (342) on a quiet machine. The whole browser list runs once, on one combined branch (merge-1223d, bp-new-recipe-steps after its review, flag-comments), then the headless suite. Then: flag sentences, typed labels and plan composer (372, 373), place names (374) after merge-1223d, guide rename and rules (371, 375 to 378) after the open branches, TB1b and TB3 after the lab is merged.
+
 ## 2026-12-23, merges 9b2117aae and cd9039ed1 (records pass; read first)
 
 - Merged 9b2117aae (each test process removes its own browser state folder) and cd9039ed1 (docstring-only changes select no browser tests; docs use the current action names). All gates clean.
