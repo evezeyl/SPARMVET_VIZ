@@ -1135,6 +1135,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **405 (Exploration and Audit page; page names and next steps) :** Her answer (Eve, 2026-12-23): the split into home_exploration and home_audit was an example; what matters is that the pages are kept in the design folder under spaces/, with meaningful names for the pointers. She reads the contradictions later. The coordinator continues to fix as much as it can by itself. READING, flagged (mine): the draft page is not reviewed now; the file names in the accepted CLAUDE.md line (399) follow the names chosen.
 
+**406 (Running the work) Heavy runs and advice:** Her answer (Eve, 2026-12-23): heavy runs may start now too, as long as the computer does not crash. The coordinator also remembers to ask the data scientist and the other agents for advice. She looks at the figure of 380 to say whether it is ok (not yet answered).
+
 
 
 
