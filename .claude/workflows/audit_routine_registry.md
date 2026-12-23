@@ -18,6 +18,7 @@
 | Routine | Frequency | Schedule | Status | Last Run | Next Run | Routine ID | Owner |
 |---------|-----------|----------|--------|----------|----------|---|---|
 | @deps block verification | Weekly | Sundays 23:00 | `[x] Active` | 2026-12-19 ✅ PASS (18 files) | 2026-05-11 | — | Local (systemd) |
+| Repository hygiene, level 1 (`.claude/skills/hygiene/check.py`; how: its `SKILL.md`) | On-demand | Manual trigger (`/hygiene`) | `[x] Active` | — | — | — | Local (manual) |
 | ADR-011 cross-lib violation scan | Weekly | Sundays 23:00 | `[x] Active` | 2026-12-19 ✅ PASS | 2026-05-11 | — | Local (systemd) |
 | Recipe check over every recipe (`check_recipe`, validate, data check, set check; replaces the assembler audit, issue #81) | Weekly | Wednesdays 22:00 | `[x] Active` | 2026-12-19 ✅ PASS (16 s) | next Wednesday | — | Local (systemd, paused) |
 | Task-to-code drift check | Weekly | Fridays 20:00 | `[x] Active` | 2026-12-19 ❌ FAIL: 10 stale paths in open tasks (triage) | 2026-05-16 | — | Local (systemd) |

@@ -1,0 +1,63 @@
+---
+name: hygiene
+description: Find the same thing written in several places and old text beside new in this repository (broken references, stale statements, leftovers, contradictions). Use when the user types /hygiene, /hygiene full or /hygiene delete, or before and after a clean-up of rules, design pages or documentation.
+---
+
+# Repository hygiene
+
+Purpose: an agent that reads the wrong copy builds the wrong thing, and the contradiction comes back to the user.
+
+Every level presents its findings first. Nothing is edited or deleted before the findings were shown.
+
+**In a coordinator session the coordinator does not run the script:** the `reviewer` runs the check and reports; a `scribe`
+or a builder makes the edits.
+
+## `/hygiene` (level 1, seconds, reads text only)
+
+```bash
+./.venv/bin/python .claude/skills/hygiene/check.py            # --all: every finding; --fail: exit 1 on findings
+```
+
+Report in the chat, at most 15 lines: findings by kind, the ones that matter most, what you propose. No report file
+unless a brief asks for one.
+
+A finding is a place to look at, not a verdict. A false positive: tune the lists at the top of `check.py`, and keep a
+test in `app/tests/test_hygiene_check.py` that shows the real case is still found.
+
+What level 1 cannot see:
+- "Written twice" finds only the same words (a paragraph, or a long heading). A rule said again in other words is not found.
+- A broken reference on a line that says removed, retired, planned or the like is not reported.
+- Built and not built are compared only where a task ID stands close to the words. A task closed as "will not build"
+  looks the same as a built one.
+- A file named only in a record (log, study, archive) counts as named by nothing.
+- Contradictions of meaning. That is level 2.
+
+## `/hygiene full` (level 2, review by reading)
+
+1. Run level 1.
+2. Read in these clusters, each by one read-only `reviewer`, at most 3 at once:
+   - rules, `CLAUDE.md`, workflows, agents, skills;
+   - the HOME design pages;
+   - the BLUEPRINT, TEST_LAB and GALLERY design pages;
+   - the shared design pages;
+   - user documentation (`docs/`) and READMEs.
+   The decision ledger and the ADR log are sources to check against, not text to review.
+3. Brief of each reviewer: find contradictions, statements that are no longer true, a rule written in two places, "decided"
+   said of something that no ledger line decides, "built" said of something that is not. **Every finding quotes both
+   places** (file and line). No quote, no finding.
+4. For a contradiction, trace its history first (ledger, `FOR_EVE/QUESTIONS.md`, git) and give the chain of changes:
+   when each side was decided, what was asked, what replaced it. Only what the trace does not settle goes to the user.
+5. Present the findings by importance, each with a proposed fix. Edits follow after the answer.
+
+## `/hygiene delete` (level 3, what can leave git)
+
+1. Run level 1 with `--all`; add the files that no other file names, the dated names and the biggest files.
+2. For each proposal say: the file, why it can leave, and what refers to it (search for its name).
+3. Delete nothing before the list was presented: what the user already decided (retired design pages leave) is shown to
+   the coordinator; everything else is shown to the user.
+4. The commit message names each removed file and what replaced it. Git keeps the history.
+
+## After a run
+
+A new rule found in a finding is written in one place only, the narrowest one. A finding that is not fixed now becomes a
+task in `.claude/tasks/tasks.md`.
