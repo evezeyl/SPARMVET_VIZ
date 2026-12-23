@@ -35,7 +35,7 @@ from utils import action_names
 from utils.errors import IngestionError, NotUtf8Error
 from utils.example_data import example_data_file_of
 from utils.field_suggest import ColumnSuggestion, read_text_table, sanitize_name, suggest_columns
-from utils.polars_types import text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, text_dtype_names
 from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_factory import minimal_join, minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_tiers import METADATA_SCHEMA
@@ -387,6 +387,11 @@ def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSugge
         as_text = c.header == choice.id_column or c.header in key_headers
         type_name = choice.types.get(c.header, TEXT_TYPE if as_text else c.type)
         fields[c.key] = {**c.field(), "type": type_name}      # the label and the exact header are the suggestion's (one place, `utils.field_suggest`)
+        if type_name != c.type:
+            fields[c.key].pop("format", None)      # the proposed format belongs to the proposed type only
+        if type_name in FORMAT_EXAMPLES and "format" not in fields[c.key]:
+            first, second = FORMAT_EXAMPLES[type_name]
+            notes.append(f"Table '{table}', column '{c.header}': write its format (how the {type_name} is written, for example {first} or {second}); the app does not guess it.")
         if c.header in choice.types:
             notes.append(f"Table '{table}', column '{c.header}': the type is {type_name}, as you changed it (the rule proposed {c.type}).")
         elif as_text and c.type != TEXT_TYPE:

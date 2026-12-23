@@ -30,7 +30,7 @@ from typing import Dict, List, Optional, Tuple
 import yaml
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
-from utils.polars_types import text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, text_dtype_names
 from utils.recipe_check import spec
 from utils.step_migration import NotConvertible, convert_step
 from utils.strict_yaml import PlainDumper
@@ -114,6 +114,8 @@ def _field_edits(text: str, fields: yaml.Node, report: List[str], where: str) ->
                 new_name = new.split(" ")[0]
                 edits.append(_Edit(start, end, _quoted_like(text[start:end], new_name)))
                 report.append(f"{where}.{_scalar_text(slug_node)}: type {old} -> {new_name}")
+                if new_name in FORMAT_EXAMPLES and _find(definition, "format") is None:
+                    report.append(f"{where}.{_scalar_text(slug_node)}: a person must write the format of this {new_name}; it is not guessed")
     return edits
 
 

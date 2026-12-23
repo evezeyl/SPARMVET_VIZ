@@ -48,7 +48,7 @@ Only the columns written in `input_fields` are read. A declared column that is m
 | `is_entity_id` | Marks the column that identifies the entity (on the demo, the sample). It is the column used to join a table with the metadata and to find the entity's rows, for example to remove an entity from the analysis. If its values are unique in the table, it is also the key of the table: one row per entity. If its values repeat, the table has several rows per entity (a long table, for example one row per sample and gene). The column then refers to the entity, and a row is identified by the entity id together with the other columns that distinguish the rows. It does not drive the join (join keys are written in the join step), but it is not only informational: the app uses it, with the key pairs of the joins, to find the key for "remove from all the data" (see [Good Practice for Writing Recipes](../user_guide/good_practice_recipes.qmd), "Declare the ID key"). (Was `is_primary_key`, then `is_entity_key`: both are refused with the new name.) | `is_entity_id: true` |
 | `null_values`, `strip` | Override the schema's setting for this field. | `null_values: ["", "NA"]` |
 | `categories` | The levels of an `Enum` field. | `categories: [low, high]` |
-| `format` | Format text for `Date`, `Datetime` and `Time` fields. | `format: "%Y-%m-%d"` |
+| `format` | **Required** on every `Date`, `Datetime` and `Time` field: how the text is written in the file. See "Dates and times" below. | `format: "%Y-%m-%d"` |
 | `precision`, `scale` | Digits of a `Decimal` field. | `precision: 10` |
 | `time_unit`, `time_zone` | Parameters of a `Datetime` field. | `time_unit: us` |
 
@@ -64,6 +64,22 @@ A table of `data_schemas`, and the `metadata_schema`, that declares an entity id
 | `meaning` | A sentence that you write: what an added line means for THIS table. It is required, and the checker does not judge it (a missing or empty sentence is refused, E05). The app shows it beside its own words for an added line, `missing in original table`. | `meaning: "The tool ran and found no resistance gene for this entity: Not Found, counted as 0."` |
 
 The app adds the lines when it reads the files, before the steps of tier 1. See the page "Good Practice for Writing Recipes".
+
+### Dates and times
+
+Every `Date`, `Datetime` and `Time` field states its `format`. The app never guesses it: `03/04/2024` is 3 April in `%d/%m/%Y` and 4 March in `%m/%d/%Y`. A recipe without it is refused.
+
+| The file holds | Write |
+| :--- | :--- |
+| `2024-04-03` | `format: "%Y-%m-%d"` |
+| `03/04/2024` (day first) | `format: "%d/%m/%Y"` |
+| `03/04/24` | `format: "%d/%m/%y"` (two digits: 00 to 69 are read as 2000 to 2069, 70 to 99 as 1970 to 1999) |
+| `2024-04-03 14:30:00` | `format: "%Y-%m-%d %H:%M:%S"` |
+| `14:30` | `format: "%H:%M"` |
+
+A year written with two digits needs `%y`. With `%Y`, `03/04/24` would be the year 24: the app refuses the file and names the value. A year before 1000 is written with four digits (`0024`).
+
+In BLUEPRINT the format is written in the box beside the type of the field.
 
 ### Valid Types
 

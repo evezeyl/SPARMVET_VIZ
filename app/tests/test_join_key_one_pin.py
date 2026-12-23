@@ -32,8 +32,8 @@ TYPES = {
     "Enum_a": {"type": "Enum", "categories": ["a"]}, "Enum_ab": {"type": "Enum", "categories": ["a", "b"]},
     "Int8": {"type": "Int8"}, "Int16": {"type": "Int16"}, "Int32": {"type": "Int32"}, "Int64": {"type": "Int64"},
     "UInt32": {"type": "UInt32"}, "UInt64": {"type": "UInt64"}, "Float32": {"type": "Float32"}, "Float64": {"type": "Float64"},
-    "Boolean": {"type": "Boolean"}, "Date": {"type": "Date"},
-    "Datetime_us": {"type": "Datetime", "time_unit": "us"}, "Datetime_ms": {"type": "Datetime", "time_unit": "ms"},
+    "Boolean": {"type": "Boolean"}, "Date": {"type": "Date", "format": "%Y-%m-%d"},
+    "Datetime_us": {"type": "Datetime", "time_unit": "us", "format": "%Y-%m-%d %H:%M:%S"}, "Datetime_ms": {"type": "Datetime", "time_unit": "ms", "format": "%Y-%m-%d %H:%M:%S"},
 }
 
 

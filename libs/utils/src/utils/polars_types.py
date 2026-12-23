@@ -6,14 +6,15 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, function:columns_taken, constant:PARAMETER_KEYS
-# consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
+# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
+# consumed_by: libs/utils/src/utils/recipe_check.py, libs/ingestion/src/ingestion/declared.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
 """
+import datetime
 import io
 from functools import lru_cache
-from typing import Dict, Sequence, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 import polars as pl
 
@@ -26,6 +27,15 @@ PARAMETER_KEYS: Dict[str, Tuple[str, ...]] = {
     "time_unit": ("Datetime",),
     "time_zone": ("Datetime",),
 }
+
+# The types whose text is read with a `format` the recipe must state (Eve, 2026-12-23, item 409: nothing is guessed), and two examples for each.
+FORMAT_EXAMPLES: Dict[str, Tuple[str, str]] = {
+    "Date": ("%Y-%m-%d", "%d/%m/%Y"),
+    "Datetime": ("%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M"),
+    "Time": ("%H:%M:%S", "%H:%M"),
+}
+# Two moments that differ in year, month, day, hour and minute: what a format writes of them must be read back.
+_FORMAT_PROBES = (datetime.datetime(2003, 11, 29, 17, 48, 59), datetime.datetime(1999, 1, 5, 6, 7, 8))
 
 _SAMPLES = {"Boolean": "true", "Date": "2024-01-02", "Datetime": "2024-01-02 03:04:05", "Time": "03:04:05", "Decimal": "1.5"}
 
@@ -75,3 +85,39 @@ def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:
         return tuple(pl.LazyFrame(schema={name: pl.Null for name in names}).select(pl.col(pattern)).collect_schema().names())
     except Exception:  # noqa: BLE001 - not a pattern the engine knows: the step itself fails on it, with or without the column
         return ()
+
+
+def _reads_back(type_name: str, form: str, moment: datetime.datetime) -> bool:
+    """True when the engine writes `moment` with `form` and reads the same date (for a Time: hour and minute) back from that text."""
+    series = pl.Series([moment])
+    written = form.replace("%#z", "%z")      # `%#z` can be read but not written
+    try:
+        if type_name == "Datetime" and any(code in written for code in ("%z", "%:z", "%::z", "%Z", "%+", "%s")):
+            series = series.dt.replace_time_zone("UTC")
+        text = series.dt.strftime(written)
+        if type_name == "Time":
+            read = text.str.to_time(format=form, strict=False)[0]
+            return read is not None and (read.hour, read.minute) == (moment.hour, moment.minute)
+        reader = text.str.to_date if type_name == "Date" else text.str.to_datetime
+        read = reader(format=form, strict=False)[0]
+        return read is not None and (read.year, read.month, read.day) == (moment.year, moment.month, moment.day)
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:  # noqa: BLE001 - an unknown code: the engine raises, or panics (not an Exception); both mean the format cannot be used
+        return False
+
+
+def format_problem(type_name: str, form: Any) -> Optional[str]:
+    """Why `form` cannot be the `format` of a column of the type `type_name` (Date, Datetime or Time), in a few words; None when it can.
+
+    Refused is only what can never give a right value: no format, not a text, an empty text, or a format from which the
+    engine cannot read back the year, month and day (for a Time: the hour and minute). A two-digit year (`%y`) is allowed:
+    the recipe says so."""
+    if form is None:
+        return "no format is written"
+    if not isinstance(form, str) or not form.strip():
+        return "the format is empty or is not a text"
+    if all(_reads_back(type_name, form, moment) for moment in _FORMAT_PROBES):
+        return None
+    needs = "the hour and the minute" if type_name == "Time" else "the year, the month and the day"
+    return f"the format {form!r} cannot give {needs}"
