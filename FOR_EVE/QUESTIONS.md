@@ -1085,6 +1085,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **380 (follows 355; virulence heatmap of the demo) The column for samples with none of the listed genes:** Her answer (Eve, 2026-12-23): it is named "None of the 11 preselected genes" (the genes are the selection of the lookup table) and it stands on the right of the genes, not between them. READING, flagged (mine): the subtitle line uses the same name; the order is made without a hand-written list of gene names in the plot (a gene added to the lookup table must not disappear from the figure); if that needs a new feature, it comes back to her.
 
+**381 (follows 354; demo recipe) The table AR1_MLST_Serotype_Virulence keeps every sample too:** Her answer (Eve, 2026-12-23): option A, the same fix as 354: a sample with none of the listed virulence genes stays, with an empty gene name; only listed genes are counted.
+
 
 
 
