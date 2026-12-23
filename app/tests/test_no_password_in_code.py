@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import os
 import shutil
 import stat
 import subprocess
@@ -201,13 +202,16 @@ def _push(repo: Path, *refs: str) -> subprocess.CompletedProcess:
 
 
 @pytest.fixture
-def hooked(repo, tmp_path):
-    """The repository with the real script and hook, and a local bare remote."""
+def hooked(repo, tmp_path, monkeypatch):
+    """The repository with the real script and hook, and a local bare remote.
+
+    The hook runs `python3` in a repository that has no environment of its own, as this one: the interpreter of the tests is put first on PATH under that name.
+    """
     for name in ("assets/scripts/check_secrets.py", ".gitleaks.toml"):
         _commit(repo, name, (ROOT / name).read_text())
-    (tmp_path / "repo" / ".git" / "info" / "exclude").write_text(".venv\n")
-    (repo / ".venv" / "bin").mkdir(parents=True)
-    (repo / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "python3").symlink_to(sys.executable)
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     _git(repo, "remote", "add", "remote", str(remote))
