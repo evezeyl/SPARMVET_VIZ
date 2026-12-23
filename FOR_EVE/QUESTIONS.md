@@ -1113,6 +1113,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **394 (Exploration and Audit page, Q5; BLUEPRINT) The four small wishes:** Her answer (Eve, 2026-12-23): (1) focus on one lineage (hide what is neither before nor after the clicked table) is a TASK, because it helps to build even complex recipes step by step; independent branches means without counting the link the shared metadata makes. (2) a picture of each choice (shape, palette) is kept as a wish: a visual help to choose would be nice. (3) completion while typing a formula: a task if not too difficult, otherwise it falls to the AI helper (READING, flagged: she accepted column names only). (4) the number of matching ids while designing a join: a task.
 
+**395 (Exploration and Audit page, Q6; HOME and BLUEPRINT) Say what a session export holds:** Her answer (Eve, 2026-12-23): option A, "Export session (.zip)" says beside its button that the data files go into the zip; with it, BLUEPRINT's "Export session" says that the conversation is included.
+
 
 
 
