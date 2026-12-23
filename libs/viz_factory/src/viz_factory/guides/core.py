@@ -1,5 +1,6 @@
 # engine: python-plotnine (the plot components of the guide family, wrapping plotnine)
-from typing import Dict, Any
+from dataclasses import fields
+from typing import Dict, Any, Optional
 
 # @deps
 # provides: component:guides, component:guide_legend, component:guide_colorbar, component:guide_colourbar, component:guide_none, component:guide_nrow, component:guide_ncol, component:guide_title, component:guide_label, component:guide_direction, component:guide_reverse
@@ -13,6 +14,42 @@ from plotnine import (
 )
 from viz_factory.errors import CannotAct
 from viz_factory.registry import register_plot_component
+
+# plotnine keeps one guide per aesthetic and a new one replaces it, which would drop the settings written before. The settings
+# written for an aesthetic are kept on its guide and given to the next one, so they are all in the figure whatever their order.
+_WRITTEN = "_sparmvet_written"   # settings written so far
+_KIND = "_sparmvet_kind"         # "legend" or "colorbar" when a layer says which, else None
+_CLASSES = {"legend": guide_legend, "colorbar": guide_colorbar}
+_KIND_NAMES = {"legend": "legend", "colorbar": "colorbar", "colourbar": "colorbar"}
+_KIND_WORDS = {"legend": "a legend", "colorbar": "a colour bar"}
+
+
+def _settings_of(kind: str) -> set:
+    return {f.name for f in fields(_CLASSES[kind]) if f.init}
+
+
+def _set_guide(p: ggplot, mapping: str, kind: Optional[str], settings: Dict[str, Any]) -> ggplot:
+    """Set `settings` on the guide of the aesthetic `mapping`, keeping what was written for it before.
+
+    `kind` is the kind of guide the layer asks for, None for a setting that both kinds or the legend have. A later value of the
+    same setting wins, and so does a later kind; a setting the resulting guide does not have is refused.
+    """
+    aesthetic = "color" if mapping == "colour" else mapping
+    old = getattr(p.guides, aesthetic, None)
+    if isinstance(old, str):
+        kind = kind or _KIND_NAMES.get(old)
+    written = {**getattr(old, _WRITTEN, {}), **settings}
+    kind = kind or getattr(old, _KIND, None)
+    drawn = kind or "legend"
+    other = "legend" if drawn == "colorbar" else "colorbar"
+    lost = sorted(name for name in written if name not in _settings_of(drawn) and name in _settings_of(other))
+    if lost:
+        raise CannotAct(f"{', '.join(lost)}: not a setting of {_KIND_WORDS[drawn]}, and {aesthetic} is given {_KIND_WORDS[drawn]}",
+                        f"remove {', '.join(lost)}, or remove the layer that makes the guide of {aesthetic} {_KIND_WORDS[drawn]}")
+    guide = _CLASSES[drawn](**written)
+    setattr(guide, _WRITTEN, written)
+    setattr(guide, _KIND, kind)
+    return p + guides(**{aesthetic: guide})
 
 
 @register_plot_component("modif_guides", renamed_from="guides", ui_schema={
@@ -37,7 +74,7 @@ from viz_factory.registry import register_plot_component
         "alpha": {"widget": "enum", "label": "Alpha guide", "required": False,
                   "options": ["legend", "none"]},
     },
-    "description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is passed on to plotnine as it is.",
+    "description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is refused. Settings written by other guide layers for the same aesthetic are kept.",
     "yaml_example": "layers:\n  - name: modif_guides\n    params:\n      color: legend\n      fill: colorbar",
 })
 def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -48,18 +85,17 @@ def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         color: "none"
         fill: "legend"
     """
-    guide_specs = {}
     for mapping, guide_type in spec.items():
+        if guide_type is None:      # plotnine's own default of `guides`: nothing is set
+            continue
         if guide_type == "none" or guide_type is False:
-            guide_specs[mapping] = False
-        elif guide_type == "legend":
-            guide_specs[mapping] = guide_legend()
-        elif guide_type == "colorbar":
-            guide_specs[mapping] = guide_colorbar()
+            p = p + guides(**{mapping: False})
+        elif isinstance(guide_type, str) and guide_type in _KIND_NAMES:
+            p = _set_guide(p, mapping, _KIND_NAMES[guide_type], {})
         else:
-            guide_specs[mapping] = guide_type
-
-    return p + guides(**guide_specs)
+            raise CannotAct(f"{guide_type!r} is not a guide (given for {mapping})",
+                            "write one of legend, colorbar, colourbar, none")
+    return p
 
 
 @register_plot_component("modif_guide_legend", renamed_from="guide_legend", ui_schema={
@@ -91,7 +127,7 @@ def handle_guide_legend(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if not mapping:
         raise CannotAct("guide_legend needs 'mapping', the aesthetic the guide is for",
                         "write mapping: fill (or color, shape, size ...)")
-    return p + guides(**{mapping: guide_legend(**spec)})
+    return _set_guide(p, mapping, "legend", spec)
 
 
 @register_plot_component("modif_guide_colorbar", renamed_from="guide_colorbar", ui_schema={
@@ -122,7 +158,7 @@ def handle_guide_colorbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if not mapping:
         raise CannotAct("guide_colorbar needs 'mapping', the aesthetic the guide is for",
                         "write mapping: fill (or color, shape, size ...)")
-    return p + guides(**{mapping: guide_colorbar(**spec)})
+    return _set_guide(p, mapping, "colorbar", spec)
 
 
 @register_plot_component("modif_guide_colourbar", renamed_from="guide_colourbar", ui_schema={
@@ -201,7 +237,7 @@ def handle_guide_nrow(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if nrow is None:
         raise CannotAct("guide_nrow needs 'nrow', the number it sets",
                         "write nrow: 2 (the key `value` is also read)")
-    return p + guides(**{mapping: guide_legend(nrow=nrow, **spec)})
+    return _set_guide(p, mapping, None, {"nrow": nrow, **spec})
 
 
 @register_plot_component("step_guide_ncol", renamed_from="guide_ncol", ui_schema={
@@ -232,7 +268,7 @@ def handle_guide_ncol(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if ncol is None:
         raise CannotAct("guide_ncol needs 'ncol', the number it sets",
                         "write ncol: 2 (the key `value` is also read)")
-    return p + guides(**{mapping: guide_legend(ncol=ncol, **spec)})
+    return _set_guide(p, mapping, None, {"ncol": ncol, **spec})
 
 
 @register_plot_component("step_guide_title", renamed_from="guide_title", ui_schema={
@@ -260,8 +296,7 @@ def handle_guide_title(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if title is None:
         raise CannotAct("guide_title needs 'title', the text it sets",
                         "write title: Resistance class (the key `value` is also read)")
-    # Try to detect guide type or default to legend if unknown mapping
-    return p + guides(**{mapping: guide_legend(title=title, **spec)})
+    return _set_guide(p, mapping, None, {"title": title, **spec})
 
 
 @register_plot_component("step_guide_label", renamed_from="guide_label", ui_schema={
@@ -314,7 +349,7 @@ def handle_guide_direction(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if not mapping:
         raise CannotAct("guide_direction needs 'mapping', the aesthetic the guide is for",
                         "write mapping: fill (or color, shape, size ...)")
-    return p + guides(**{mapping: guide_legend(direction=direction, **spec)})
+    return _set_guide(p, mapping, None, {"direction": direction, **spec})
 
 
 @register_plot_component("step_guide_reverse", renamed_from="guide_reverse", ui_schema={
@@ -339,4 +374,4 @@ def handle_guide_reverse(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     if not mapping:
         raise CannotAct("guide_reverse needs 'mapping', the aesthetic the guide is for",
                         "write mapping: fill (or color, shape, size ...)")
-    return p + guides(**{mapping: guide_legend(reverse=reverse, **spec)})
+    return _set_guide(p, mapping, None, {"reverse": reverse, **spec})

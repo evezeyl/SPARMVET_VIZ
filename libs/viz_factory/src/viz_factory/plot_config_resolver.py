@@ -324,7 +324,20 @@ def _dedupe_layers(layers: list[dict]) -> list[dict]:
     first_setting = next((i for i, layer in enumerate(kept) if _is_theme_setting(layer.get("name", ""))), None)
     if complete is not None and first_setting is not None and complete > first_setting:
         kept.insert(first_setting, kept.pop(complete))
+    # `plotnine_guides` replaces the guide of an aesthetic, so one that only names kinds goes before the layers that set one
+    # guide: their settings are then added to the kind it names, whatever the written order.
+    named = [layer for layer in kept if _names_guide_kinds_only(layer)]
+    if named:
+        rest = [layer for layer in kept if not _names_guide_kinds_only(layer)]
+        first = next((i for i, layer in enumerate(rest) if is_family(layer.get("name", ""), "guide")), len(rest))
+        kept = rest[:first] + named + rest[first:]
     return kept
+
+
+def _names_guide_kinds_only(layer: dict) -> bool:
+    params = layer.get("params") or {}
+    return layer.get("name") == "plotnine_guides" and bool(params) and all(
+        value in ("legend", "colorbar", "colourbar") for value in params.values())
 
 
 def _is_theme_setting(name: str) -> bool:

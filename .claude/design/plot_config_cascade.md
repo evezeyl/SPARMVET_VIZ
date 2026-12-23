@@ -97,6 +97,8 @@ Layers of all tiers are appended in the order L1, L2, L3, L4, L5; `_dedupe_layer
 | `modif_element_text`, `modif_element_blank` | per target, shared by the two | higher tier wins | all stay: a later blank removes an earlier text of the target, a later text comes back after a blank |
 | anything else (`labs`, `annotate`, guides, positions, ...) | its exact name | higher tier wins | all stay |
 
+plotnine keeps one guide per aesthetic, so the guide components keep what was written: a setting of one layer (`title`, `reverse`, `ncol`, ...) is added to the guide of the earlier layers, whatever their order; a later value of the same setting wins, and a setting the resulting guide does not have (`nrow` on a colour bar) is refused (`guides/core.py`, `_set_guide`). A `plotnine_guides` that only names kinds is applied before the layers that set one guide.
+
 A complete theme is moved before the first partial one, so a partial setting is never lost. Rule A (D-0244): a plot that writes its own complete theme loses the font and legend settings of a default theme; the docs and BLUEPRINT tell the author, the checker gives a one-line note when a complete plot theme replaces a default that has settings (not silent), and a copy-and-edit custom theme template is part of the design (D-0244, D-0256; the template page is not verified as built).
 
 Built differs: none found for these rules; `libs/viz_factory/tests/test_plot_config_resolver.py` pins them (the truth table: a tier and its winner for each theme, axis-text, palette and dedup case).

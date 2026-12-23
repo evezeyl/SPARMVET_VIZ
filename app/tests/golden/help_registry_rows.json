@@ -1751,7 +1751,7 @@
  },
  {
   "Category": "guide",
-  "Description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is passed on to plotnine as it is.",
+  "Description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is refused. Settings written by other guide layers for the same aesthetic are kept.",
   "Name": "`modif_guides`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_guides\n    params:\n      color: legend\n      fill: colorbar"
