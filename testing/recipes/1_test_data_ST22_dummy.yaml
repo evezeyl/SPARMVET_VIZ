@@ -439,7 +439,7 @@ joins:
     tier1: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier1.yaml'
     tier2:
       gene_share_by_st: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier2.yaml'
-    labels: {"sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene"}
+    labels: {"sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene)"}
 
   AR1_MLST_Serotype_Virulence:
     ui_label: "AR1 MLST Serotype Virulence"

@@ -2620,7 +2620,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "virulence_by_sequence_type": {
-     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"none of the 11 genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.",
+     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.",
      "from": "gene_share_by_st",
      "layers": [
       {
@@ -2658,9 +2658,38 @@
        }
       },
       {
+       "name": "modif_facet_grid",
+       "params": {
+        "cols": [
+         "after_the_genes"
+        ],
+        "scales": "free_x",
+        "space": "free_x"
+       }
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "strip_background": {
+         "name": "element_blank"
+        },
+        "strip_text_x": {
+         "name": "element_blank"
+        }
+       }
+      },
+      {
+       "name": "plotnine_scale_x_discrete",
+       "params": {
+        "labels": {
+         "None of the 11 preselected genes": "None of the 11\npreselected\ngenes"
+        }
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
-        "subtitle": "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"none of the 11 genes\" is not a gene: no listed gene was found,\nor the sample has no VirulenceFinder result.",
+        "subtitle": "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result.",
         "title": "Virulence genes by sequence type",
         "x": "Virulence gene",
         "y": "Sequence type"

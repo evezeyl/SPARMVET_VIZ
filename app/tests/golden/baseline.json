@@ -218,12 +218,13 @@
       "sequence_type_label:Categorical",
       "samples_in_sequence_type:UInt32",
       "Selected_Virulence_Genes:String",
+      "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
       "tile_count_label:String"
      ],
      "rows": 174,
-     "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e"
+     "sha256": "bfa576eed72e74bbe574de9f4ec407f1404b6b5bb1765078d553c127098bbbc2"
     },
     "year_distribution": {
      "columns": [
@@ -493,13 +494,14 @@
       "sequence_type_label:Categorical",
       "samples_in_sequence_type:UInt32",
       "Selected_Virulence_Genes:String",
+      "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
       "tile_count_label:String"
      ],
      "place": "T2",
      "rows": 174,
-     "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e",
+     "sha256": "bfa576eed72e74bbe574de9f4ec407f1404b6b5bb1765078d553c127098bbbc2",
      "table": "gene_share_by_st"
     },
     "year_distribution": {
@@ -804,12 +806,13 @@
       "sequence_type_label:Categorical",
       "samples_in_sequence_type:UInt32",
       "Selected_Virulence_Genes:String",
+      "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
       "tile_count_label:String"
      ],
      "rows": 174,
-     "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e"
+     "sha256": "bfa576eed72e74bbe574de9f4ec407f1404b6b5bb1765078d553c127098bbbc2"
     },
     "hits_by_gene_count": {
      "columns": [

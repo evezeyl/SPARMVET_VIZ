@@ -39,7 +39,7 @@ PLOT = "virulence_by_sequence_type"
 DATA = "1_test_data_ST22_dummy"
 VF_FILE = "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
 APEC_GENES = {"astA", "cvaC", "hlyF", "iroN", "irp2", "iss", "iucC", "iutA", "ompT", "papC", "tsh"}
-NO_GENE = "none of the 11 genes"       # the column of the samples with no listed gene (item 355; words PROVISIONAL)
+NO_GENE = "None of the 11 preselected genes"       # the column of the samples with no listed gene (item 380; words PROVISIONAL)
 LONE_ST_SAMPLE = "99275906"           # the only sample of ST 101 in the demo data
 
 
@@ -63,8 +63,9 @@ def table(tmp_path_factory):
     clear_data_analysis_recipe_cache()
 
 
-def _edited(name: str, absent: bool):
-    """The demo with the virulence rows of the lone ST 101 sample changed (absent False: to a gene that is not on the list) or removed (absent True: no row at all)."""
+def _edited(name: str, absent: bool, added_gene: str = ""):
+    """The demo with the virulence rows of the lone ST 101 sample changed (absent False: to a gene that is not on the list) or removed (absent True: no row at all).
+    `added_gene`: a made-up gene added to the lookup table and to the virulence results of another sample."""
     # inside the project: the app refuses a data file that ends outside the project folder (D-1225), and a temporary folder is outside
     base = own_run_folder(name)
     shutil.rmtree(base, ignore_errors=True)
@@ -78,6 +79,12 @@ def _edited(name: str, absent: bool):
         frame = frame.filter(pl.col("sample_id") != LONE_ST_SAMPLE)
     else:
         frame = frame.with_columns(pl.when(pl.col("sample_id") == LONE_ST_SAMPLE).then(pl.lit("zzz:  not on the list")).otherwise(pl.col(gene_column)).alias(gene_column))
+    if added_gene:
+        carrier = frame.filter(pl.col("sample_id") != LONE_ST_SAMPLE)["sample_id"][0]
+        frame = frame.with_columns(pl.when(pl.col("sample_id") == carrier).then(pl.col(gene_column) + pl.lit(f", {added_gene}:  made up")).otherwise(pl.col(gene_column)).alias(gene_column))
+        lookup = base / "data" / DATA / "Virulence_genes_APEC" / "Virulence_genes_APEC.tsv"
+        genes = pl.read_csv(lookup, separator="\t", infer_schema=False)
+        pl.concat([genes, genes.head(1).with_columns(pl.lit(added_gene).alias("Gene_name"))]).write_csv(lookup, separator="\t")
     frame.write_csv(path, separator="\t")
     result = _build(base / "work", base / "data")
     clear_data_analysis_recipe_cache()
@@ -89,6 +96,12 @@ def _edited(name: str, absent: bool):
 def table_no_listed_gene():
     """The lone ST 101 sample has virulence rows, none of a gene on the list."""
     return _edited("test_virulence_by_st_unlisted", absent=False)
+
+
+@pytest.fixture(scope="module")
+def table_added_gene():
+    """As `table_no_listed_gene`, and a gene that sorts after every other one is added to the lookup table and found in one sample."""
+    return _edited("test_virulence_by_st_added", absent=False, added_gene="zzzZ")
 
 
 @pytest.fixture(scope="module")
@@ -188,12 +201,12 @@ def test_the_demo_recipe_has_no_old_virulence_variants_plot():
     assert not (ROOT / "testing/recipes/1_test_data_ST22_dummy/plots/integration_plot.yaml").exists()
 
 
-# -- the words of the column (item 355) ---------------------------------------------------------------------------
+# -- the words of the column (items 355, 380) ---------------------------------------------------------------------------
 
 def test_the_column_name_says_the_length_of_the_gene_list_and_every_text_that_names_it_agrees():
     """The name holds a number: it must be the number of genes of the list the recipe reads, in the step that writes it and in every text that repeats it."""
     genes = pl.read_csv(ROOT / "testing/data" / DATA / "Virulence_genes_APEC/Virulence_genes_APEC.tsv", separator="\t")["Gene_name"].drop_nulls().unique()
-    name = f"none of the {genes.len()} genes"
+    name = f"None of the {genes.len()} preselected genes"
     folder = ROOT / "testing/recipes" / RECIPE_ID
     steps = yaml.safe_load((folder / "wrangling/Virulence_by_ST_tier2.yaml").read_text(encoding="utf-8"))["steps"]
     assert [s["value"] for s in steps if s["action"] == "polars_fill_null"] == [name]
@@ -227,3 +240,24 @@ def test_no_line_of_the_title_or_subtitle_is_cut(table, size):
     for text in texts:
         box = text.get_window_extent(renderer)
         assert box.x0 >= 0 and box.x1 <= figure.bbox.width, f"cut: {text.get_text()!r} ends at {box.x1:.0f} of {figure.bbox.width:.0f}"
+
+
+def _columns_drawn(frame: pl.DataFrame) -> list:
+    """The gene axis of the figure, one list of labels per panel, the panels from left to right."""
+    raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
+    recipe = plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT])
+    figure = (VizFactory().render(frame.lazy(), recipe, PLOT) + theme(figure_size=(8, 5), dpi=100)).draw()
+    figure.canvas.draw()
+    panels = sorted((a for a in figure.axes if a.get_xticklabels()), key=lambda a: a.get_position().x0)
+    return [[t.get_text() for t in a.get_xticklabels()] for a in panels]
+
+
+def test_the_column_of_no_listed_gene_is_right_of_every_gene_and_a_gene_added_to_the_list_appears(table_added_gene):
+    """Item 380. The added gene sorts after every other name, so an order by alphabet cannot put the column last by chance."""
+    genes, last = _columns_drawn(table_added_gene)
+    assert genes == sorted(APEC_GENES, key=str) + ["zzzZ"]
+    assert [" ".join(label.split()) for label in last] == [NO_GENE]
+
+
+def test_without_that_column_the_figure_has_the_genes_alone(table):
+    assert _columns_drawn(table) == [sorted(APEC_GENES, key=str)]
