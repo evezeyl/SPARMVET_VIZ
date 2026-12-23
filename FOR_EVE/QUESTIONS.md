@@ -1163,6 +1163,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **419 (follows 409, 417, 418; BLUEPRINT and HOME) Where the reading rules are enforced:** Her instruction (Eve, 2026-12-23): these rules are enforced in BLUEPRINT, and the check of a recipe before it is used in HOME enforces them too.
 
+**420 (recipes; ResFinder lines with NaN, the coordinator's question) :** Her answer (Eve, 2026-12-23): ResFinder never writes NaN; because its results are not complete for all the ids of the data, a processing step adds the missing ids to the ResFinder results and says how to fill the fields. So the solution is in how the recipe is used: it adds the missing results so that all ids are in all results. READING, flagged (mine): such lines are added lines ("ran, no hit" or what the recipe says), not lost values; whether the step she means is the app's completion of the ids or a step before the app is to be confirmed.
+
 
 
 
