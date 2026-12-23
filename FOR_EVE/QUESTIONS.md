@@ -1009,6 +1009,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **342 (TEST_LAB, question 4 of the page: very large files; PROVISIONAL) The total size is shown and a warning comes above a limit; the limit is set after measuring:** Her answer (Eve, 2026-12-23): a. Show the total size of the added files; above a size, warn that this can be slow or use much memory; the user decides whether to go on; nothing is refused. She asked for the possible consequences; they are listed in the chat as NOT measured: memory (the whole file is read; the machine can run out of memory), time (the page looks frozen), a shared server (one large file slows everyone, the reason for a fixed maximum a deployment could set later), disk (copies and the record double the space). READING, flagged: the warning limit is not chosen; the coordinator measures the tool on made-up files of about 100 MB, 500 MB and 1 GB (memory and time) and proposes a number, which she confirms.
 
+**343 (TEST_LAB, the Dummy data tool, the banner at the top of the central panel; PROVISIONAL) The grey text goes on a new line:** Her feedback (Eve, 2026-12-23): on the Dummy data tool, the grey text of the central top banner is put on a new line; otherwise the banner is fine. Question 5 of the page (her layout and its two details) is NOT answered by this; I ask it again.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
