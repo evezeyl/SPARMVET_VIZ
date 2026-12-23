@@ -1149,7 +1149,7 @@ Questions 1 to 5 of the coordinator's page:
 
 **412 (HOME Audit; follows 322, 366) When the incomplete-removal note goes away:** Her answer (Eve, 2026-12-23): option c, the note never just disappears: it stays while a figure holds matching rows and ends as a short line saying what was checked and what cannot be checked; it informs and blocks nothing. With it, the rule to keep: an observation removed by its id is removed as early as possible (the lowest level possible), so that the removal carries forward; the use case is a poor sample that stays in the quality control and is removed from the results. It must be clear to the user that a removal at the wrong place can be hard to check; the lineage and the steps that come after are what shows it. READING, flagged (mine): the note and the guide say "remove as early as possible"; the user still chooses the place.
 
-**413 (TEST_LAB) How similar two spellings must be:** Her answer (Eve, 2026-12-23): option B, the new tool gets the slider and its value is recorded with the choices.
+**413 (TEST_LAB) How similar two spellings must be:** Her answer (Eve, 2026-12-23): option B, the new tool gets the slider and its value is recorded with the choices. Added by her: the slider needs a decent default. READING, flagged (mine): she means this slider; the value is being asked.
 
 
 
