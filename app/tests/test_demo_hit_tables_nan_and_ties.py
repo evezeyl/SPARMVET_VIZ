@@ -99,8 +99,10 @@ def test_identity_and_overlap_come_before_the_accession(schemas, tmp_path, tool)
 
 
 @pytest.mark.parametrize("tool", list(TOOLS))
-def test_an_empty_accession_does_not_win_a_tie(schemas, tmp_path, tool):
-    table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", ""), ("s", "g", "95", "90", "Z1")])
+@pytest.mark.parametrize("missing", ["", "   ", "-", " - "])
+def test_a_missing_accession_does_not_win_a_tie(schemas, tmp_path, tool, missing):
+    """Empty, only spaces and "-" all count as no accession."""
+    table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", missing), ("s", "g", "95", "90", "Z1")])
     assert table["accession"].to_list() == ["Z1"]
 
 

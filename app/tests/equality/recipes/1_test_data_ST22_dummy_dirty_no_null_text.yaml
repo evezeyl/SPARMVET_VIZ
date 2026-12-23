@@ -95,6 +95,10 @@ data_schemas:
         - _first_line_of_sample
         - _keep
         - _line_number
+      - action: polars_with_columns
+        comment: 'An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results.'
+        named_exprs:
+          accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
       - action: polars_sort
         comment: 'Best hit first: identity, then overlap, both from the highest; among equal hits the lowest accession in text order (an empty accession comes last); if that is equal too, the first row of the file.'
         by:
@@ -245,6 +249,10 @@ data_schemas:
         - _first_line_of_sample
         - _keep
         - _line_number
+      - action: polars_with_columns
+        comment: 'An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results.'
+        named_exprs:
+          accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
       - action: polars_sort
         comment: 'Best hit first: identity, then overlap, both from the highest; among equal hits the lowest accession in text order (an empty accession comes last); if that is equal too, the first row of the file.'
         by:

@@ -113,6 +113,8 @@ def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> 
     kept = table.filter(pl.Series(keep, dtype=pl.Boolean))
     # recipe: polars_sort by [identity, overlap, accession], maintain_order: true; then polars_unique subset [sample_id, gene], keep first, maintain_order: true.
     #   Meaning: Polars puts (default) a missing identity or overlap first.
+    # recipe: before the sort, an accession of only spaces or "-" is no accession.
+    kept = kept.with_columns(pl.Series("accession", [None if a is None or a.strip() in ("", "-") else a for a in kept["accession"].to_list()], dtype=pl.String))
     kept = kept.sort(["identity", "overlap", "accession"], descending=[True, True, False], nulls_last=[False, False, True], maintain_order=True)
     kept = kept.unique(subset=["sample_id", gene], keep="first", maintain_order=True)
     is_failing = pl.col("sample_id").is_in(failing, nulls_equal=True)
