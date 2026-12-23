@@ -1033,6 +1033,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **354 (K3, demo recipe, Exploration and Audit; a sample with no listed virulence gene must not disappear) Fix the table ST22_Anchor now:** Her answer (Eve, 2026-12-23): option A, fix it now and do not wait for 319. A sample with none of the listed virulence genes stays in the table with an empty gene name (a 0 in the plot "virulence genes per sample"); only the listed genes are counted, as before (D-0905). Condition of the recommendation she accepted: on the demo data the table and the plot are identical before and after, and a test with a sample that has no listed gene shows it with 0. READING, flagged: a plain change of the inner join to a left join is not enough, because that join also removes the genes that are not on the list (642 of the 984 gene hits of the demo data). The table AR1_MLST_Serotype_Virulence has the same kind of join and is not decided here. Question 319 (the shape of the table) stays open.
 
+**355 (follows 320; virulence heatmap of the demo, Exploration and Audit; PROVISIONAL words) The words of the column "(no listed gene)":** Her answer (Eve, 2026-12-23): option A, change the words. The column is named "none of the 11 genes"; the subtitle gets one more line: "\"none of the 11 genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result." READING, flagged: the two cases (no listed gene found, no VirulenceFinder result) stay together in one column; telling them apart is not built (the demo data never produces the column). The texts that name the column (the recipe guide, comments) change with it.
+
 
 
 
