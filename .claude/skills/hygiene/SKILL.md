@@ -9,6 +9,12 @@ Purpose: an agent that reads the wrong copy builds the wrong thing, and the cont
 
 Every level presents its findings first. Nothing is edited or deleted before the findings were shown.
 
+**Never read, at any level** (by the script, a reviewer, or a search for a name): `tmp.md`, `USER_DIRECTORY/`,
+`EVE_WORK`, `.claude/outdated/` as current text, `.claude/worktrees/`, `tmp/`, `tmpAI/`.
+
+**Untracked files are not read, at any level:** in a git repository only tracked files count, so a new page that is not
+added yet is invisible. Add it first (`git add`), then run.
+
 **In a coordinator session the coordinator does not run the script:** the `reviewer` runs the check and reports; a `scribe`
 or a builder makes the edits.
 
@@ -26,8 +32,11 @@ test in `app/tests/test_hygiene_check.py` that shows the real case is still foun
 
 What level 1 cannot see:
 - "Written twice" finds only the same words (a paragraph, or a long heading). A rule said again in other words is not found.
-- A broken reference on a line that says removed, retired, planned or the like is not reported.
-- Built and not built are compared only where a task ID stands close to the words. A task closed as "will not build"
+- A broken reference on a line that says removed, retired, planned or the like is not reported, also when the word
+  is about something else.
+- A second tombstone without a date within a few lines of a dated one is not reported.
+- The findings listed as exemptions at the top of `check.py` are not reported.
+- Built and not built are compared only where a task ID stands close to the words, or in the first cell of the table row. A task closed as "will not build"
   looks the same as a built one.
 - A file named only in a record (log, study, archive) counts as named by nothing.
 - Contradictions of meaning. That is level 2.
@@ -40,9 +49,10 @@ What level 1 cannot see:
    - the HOME design pages;
    - the BLUEPRINT, TEST_LAB and GALLERY design pages;
    - the shared design pages;
+   - the knowledge pages (`.claude/knowledge/`, without the ledger and the ADR log);
    - user documentation (`docs/`) and READMEs.
    The decision ledger and the ADR log are sources to check against, not text to review.
-3. Brief of each reviewer: find contradictions, statements that are no longer true, a rule written in two places, "decided"
+3. Brief of each reviewer: give it the "never read" list above and the tracked files of its cluster; find contradictions, statements that are no longer true, a rule written in two places, "decided"
    said of something that no ledger line decides, "built" said of something that is not. **Every finding quotes both
    places** (file and line). No quote, no finding.
 4. For a contradiction, trace its history first (ledger, `FOR_EVE/QUESTIONS.md`, git) and give the chain of changes:
@@ -60,4 +70,4 @@ What level 1 cannot see:
 ## After a run
 
 A new rule found in a finding is written in one place only, the narrowest one. A finding that is not fixed now becomes a
-task in `.claude/tasks/tasks.md`.
+task in `.claude/tasks/tasks.md` (PROVISIONAL).

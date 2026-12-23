@@ -48,6 +48,11 @@ RETIRED = "per" + "sona"  # written in two parts: the audit of retired words rea
 
 FAULTS = [
     ("design page outside spaces/", {".claude/design/new_page.md": "# A page\n", "CLAUDE.md": "new_page.md HOME.md\n"}, ".claude/design/new_page.md"),
+    ("design page outside spaces/", {".claude/design/newfolder/page.md": "# A page\n", "CLAUDE.md": "page.md HOME.md\n"},
+     ".claude/design/newfolder/page.md"),
+    ("built / not built against the task",
+     {"CLAUDE.md": "HOME.md\n| AUDIT-ONE, OTHER-TWO (12) | a long description of the thing and why it is wanted; decided long ago, "
+                   "page 4 of the information that the space gives to its user; not built; open |\n"}, "AUDIT-ONE is closed"),
     ("broken reference", {"CLAUDE.md": "Read `.claude/design/spaces/GONE.md`.\n"}, "CLAUDE.md:1"),
     ("broken reference", {"docs/page.md": "[x](missing.md)\n", "CLAUDE.md": "docs/page.md\n"}, "docs/page.md:1"),
     ("retired word", {"docs/page.md": f"Choose a {RETIRED}.\n", "CLAUDE.md": "docs/page.md\n"}, "docs/page.md:1"),
@@ -129,3 +134,17 @@ def test_git_repository_ignored_target_and_growth(tmp_path):
     found, info = hygiene.run(root, TODAY)
     assert not found["broken reference"]
     assert any("+2 lines in 30 days" in line for line in info["sizes"])
+
+
+def test_an_exemption_covers_its_exact_files_only(tmp_path):
+    rule = "- a. " + LONG + "\n"
+    pair = {".claude/agents/coordinator.md": rule, ".claude/workflows/decision_compliance.md": rule,
+            "CLAUDE.md": "HOME.md coordinator.md decision_compliance.md\n"}
+    assert findings(build(tmp_path, pair)) == {}
+    third = findings(build(tmp_path, {"docs/copy.md": rule, "CLAUDE.md": "HOME.md coordinator.md decision_compliance.md copy.md\n"}))
+    assert any("docs/copy.md:1" in item for item in third["same paragraph in two files"])
+
+
+def test_every_exemption_of_this_repository_is_still_used():
+    _found, info = hygiene.run(ROOT, TODAY)
+    assert info["exemptions that match nothing"] == []

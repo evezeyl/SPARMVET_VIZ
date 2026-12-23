@@ -56,6 +56,47 @@ KNOWN_DESIGN = {
                        "viz_rename_impact_2026-11-15"],
 }
 
+# The folders under .claude/design/ that the plan counts as records (its step 3). A page in any other folder is reported.
+KNOWN_DESIGN_FOLDERS = {"blueprint_revision", "consolidation", "decisions_2026-11-14", "exploration", "feature_extension",
+                        "home_evidence", "lab_revision", "outdated", "studies"}
+
+# Findings that were read and are not faults. Each names one exact place; a copy in another file is reported again.
+# An entry that no longer matches anything is listed as information, to be removed.
+_DESIGN = ".claude/design/"
+_MOVED = [_DESIGN + n for n in ("app_features_scoping_guide.md", "data_engine.md", "data_matching.md", "export_specification.md",
+                                "plot_config_cascade.md", "session_register.md", "spaces/GALLERY.md", "spaces/HOME.md")]
+_MOVED_ALL = _MOVED + [_DESIGN + "recipe_format_spec.md", _DESIGN + "spaces/BLUEPRINT.md"]
+_COORDINATOR = (".claude/agents/coordinator.md", ".claude/workflows/decision_compliance.md")  # kept equal on purpose (a test requires it)
+EXEMPT_TWICE = [(frozenset(files), start) for files, start in [
+    *((_COORDINATOR, f"- {letter}. ") for letter in "abcde"),
+    # the same introduction over different content, in the pages the old rules files were moved to
+    (_MOVED, "from uiimplementationcontract.md (moved"),
+    ([_DESIGN + n for n in ("app_features_scoping_guide.md", "recipe_format_spec.md", "spaces/BLUEPRINT.md", "spaces/HOME.md")],
+     "from rulesuidashboard.md (moved"),
+    ([_DESIGN + "data_engine.md", _DESIGN + "recipe_format_spec.md"], "from rulesdataanalysisrecipestructure.md (moved"),
+    (_MOVED_ALL, "code names and carried statements from the rules files"),
+    # different content under one heading
+    ([_DESIGN + "feature_extension/bioinformatics_viz.md", _DESIGN + "feature_extension/r_backend.md"], "what a spike would test"),
+    ([_DESIGN + "home_audit_steps.md", _DESIGN + "home_preview_filters.md"], "the rule, in one sentence"),
+    ([_DESIGN + "home_audit_steps.md", _DESIGN + "home_preview_filters.md"], "edge cases (each needs a test)"),
+    ([".claude/rules/rules_app_features_flags.md", "docs/workflows/ui_app_features.qmd"], "group a — viewing"),
+    ([".claude/rules/rules_app_features_flags.md", "docs/workflows/ui_app_features.qmd"], "group d — developer features"),
+    (["libs/transformer/tests/README.md", "libs/viz_factory/tests/README.md"], "pytest — fast component contract check"),
+    (["libs/viz_factory/README.md", "libs/viz_factory/tests/README.md"], "the example of each component is its test"),
+]]
+EXEMPT_REFERENCE = {  # a table of removed files, under its tombstone
+    (_DESIGN + "spaces/BLUEPRINT.md", "app/handlers/blueprint_handlers.py"),
+    (_DESIGN + "spaces/BLUEPRINT.md", "app/modules/blueprint_plot_view.py"),
+}
+EXEMPT_NAMES = {"libs/utils/tests/test_formula_refusals_2026_11_18.py"}  # the day is part of the name of one test file, not a copy
+EXEMPT_BUILT = {  # (page, task): read, the words are true
+    (_DESIGN + "current_limits.md", "BP-S19"),
+    (_DESIGN + "export_specification.md", "EXPORT-2"),
+    (_DESIGN + "spaces/HOME.md", "LINEAGE-NAMING-SPACING-1"),
+    (_DESIGN + "spaces/TEST_LAB.md", "TB-D"),
+    (".claude/rules/rules_css_style_spec.md", "LINEAGE-NAMING-SPACING-1"),
+}
+
 # A line with one of these words names a file that is expected to be missing (history or a plan).
 # Its cost: a stale pointer on such a line is not seen.
 MISSING_ON_PURPOSE = re.compile(r"\b(removed|deleted|retired|is gone|are gone|no longer|absent|planned|not yet|not built)\b", re.I)
@@ -151,7 +192,10 @@ def design_pages(repo: Repo) -> tuple[list[str], list[str]]:
             continue
         parts = f.split("/")
         if len(parts) > 3:
-            folders["/".join(parts[:3])] += 1
+            if parts[2] in KNOWN_DESIGN_FOLDERS:
+                folders["/".join(parts[:3])] += 1
+            else:
+                new.append(f)
         elif Path(f).stem in known_of:
             known.append(f"{f}  ({known_of[Path(f).stem]})")
         else:
@@ -160,7 +204,7 @@ def design_pages(repo: Repo) -> tuple[list[str], list[str]]:
     return new, known
 
 
-def broken_references(repo: Repo) -> list[str]:
+def broken_references(repo: Repo, used: set) -> list[str]:
     links = load_script(OWN_ROOT, "check_doc_links")
     found = links.find_problems(repo.root, repo.live_docs())
     targets = sorted({t for _f, _n, _k, t in found})
@@ -168,7 +212,9 @@ def broken_references(repo: Repo) -> list[str]:
     if targets:  # a git-ignored path (a local or generated file) is missing in a clean checkout on purpose
         run = subprocess.run(["git", "-C", str(repo.root), "check-ignore", "--stdin"], input="\n".join(targets), capture_output=True, text=True)
         ignored = set(run.stdout.split("\n")) - {""}
-    return [f"{f}:{n}  {t}" for f, n, _kind, t in found if t not in ignored and not MISSING_ON_PURPOSE.search(repo.lines(f)[n - 1])]
+    used.update(("reference", f, t) for f, _n, _k, t in found if (f, t) in EXEMPT_REFERENCE)
+    return [f"{f}:{n}  {t}" for f, n, _kind, t in found
+            if t not in ignored and (f, t) not in EXEMPT_REFERENCE and not MISSING_ON_PURPOSE.search(repo.lines(f)[n - 1])]
 
 
 def old_words(repo: Repo) -> list[str]:
@@ -205,10 +251,12 @@ def orphans(repo: Repo) -> list[str]:
     return out
 
 
-def versioned_names(repo: Repo) -> list[str]:
-    return [f for f in repo.files
-            if not RECORDS.search(f) and not DATED_OK.search(f) and VERSIONED_NAME.search(Path(f).name.split(".")[0])
-            and Path(f).name.split(".")[0].removeprefix("test_") not in DOMAIN_NAMES]
+def versioned_names(repo: Repo, used: set) -> list[str]:
+    found = [f for f in repo.files
+             if not RECORDS.search(f) and not DATED_OK.search(f) and VERSIONED_NAME.search(Path(f).name.split(".")[0])
+             and Path(f).name.split(".")[0].removeprefix("test_") not in DOMAIN_NAMES]
+    used.update(("name", f) for f in found if f in EXEMPT_NAMES)
+    return [f for f in found if f not in EXEMPT_NAMES]
 
 
 def task_states(repo: Repo) -> tuple[set[str], set[str]]:
@@ -275,7 +323,7 @@ def paragraphs(lines: list[str]):
             parts.append(stripped)
 
 
-def written_twice(repo: Repo) -> tuple[list[str], list[str]]:
+def written_twice(repo: Repo, used: set) -> tuple[list[str], list[str]]:
     """(headings, paragraphs) that stand word for word in two or more live documents."""
     headings, texts = defaultdict(dict), defaultdict(dict)
     for f in repo.live_docs():
@@ -295,7 +343,12 @@ def written_twice(repo: Repo) -> tuple[list[str], list[str]]:
     def show(found):
         rows = []
         for text, places in found.items():
-            if len(places) > 1:
+            if len(places) < 2:
+                continue
+            exempt = [e for e in EXEMPT_TWICE if e[0] == frozenset(places) and text.startswith(e[1])]
+            if exempt:
+                used.update(("twice", e[0], e[1]) for e in exempt)
+            else:
                 rows.append(" = ".join(f"{f}:{n}" for f, n in sorted(places.items())) + f'  "{text[:60]}"')
         return sorted(rows)
     return show(headings), show(texts)
@@ -304,7 +357,7 @@ def written_twice(repo: Repo) -> tuple[list[str], list[str]]:
 CLAUSE_END = re.compile(r";|\. ")
 
 
-def built_against_tasks(repo: Repo) -> list[str]:
+def built_against_tasks(repo: Repo, used: set) -> list[str]:
     open_ids, closed_ids = task_states(repo)
     phrase = re.compile(r"\b(not (?:yet )?)?built\b(?! differs)", re.I)
     hedge = re.compile(r"\b(partly|part|will|to be|being|branch|when|before|after|then|as|until|should|must|once|if)\W*(?:\w+\W+){0,2}$", re.I)
@@ -319,8 +372,13 @@ def built_against_tasks(repo: Repo) -> list[str]:
                 # only the clause of the phrase: a ";" or the end of a sentence starts another subject
                 before = CLAUSE_END.split(line[max(0, m.start() - NEAR):m.start()])[-1]
                 near = before + m.group(0) + CLAUSE_END.split(line[m.end():m.end() + NEAR])[0]
+                if line.startswith("|"):  # in a table row the first cell names what the row speaks of
+                    near += " | " + line.split("|")[1]
                 found.update((task, says_not) for task in ids_in(near) & (closed_ids if says_not else open_ids))
             for task, says_not in sorted(found):
+                if (f, task) in EXEMPT_BUILT:
+                    used.add(("built", f, task))
+                    continue
                 out.append(f"{f}:{n}  says {'not built' if says_not else 'built'}, task {task} is {'closed' if says_not else 'open'}")
     return out
 
@@ -348,22 +406,27 @@ def sizes(repo: Repo, today: dt.date) -> list[str]:
 def run(root: Path, today: dt.date) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """(findings by kind, information by kind)."""
     repo = Repo(root)
+    used: set = set()
     new_pages, known_pages = design_pages(repo)
     tombstones, deprecated = marks(repo, today)
-    headings, paragraphs_twice = written_twice(repo)
+    headings, paragraphs_twice = written_twice(repo, used)
     findings = {
         "design page outside spaces/": new_pages,
-        "broken reference": broken_references(repo),
+        "broken reference": broken_references(repo, used),
         "retired word": old_words(repo),
         "no other file names it": orphans(repo),
-        "dated or versioned name": versioned_names(repo),
+        "dated or versioned name": versioned_names(repo, used),
         "tombstone past its date": tombstones,
         "DEPRECATED with no open task": deprecated,
         "same paragraph in two files": paragraphs_twice,
         "same heading in two files": headings,
-        "built / not built against the task": built_against_tasks(repo),
+        "built / not built against the task": built_against_tasks(repo, used),
     }
-    info = {"design outside spaces/, known": known_pages, "sizes": sizes(repo, today)}
+    entries = [("twice", files, start) for files, start in EXEMPT_TWICE] + [("reference", *e) for e in EXEMPT_REFERENCE] \
+        + [("name", e) for e in EXEMPT_NAMES] + [("built", *e) for e in EXEMPT_BUILT]
+    unused = sorted("  ".join(", ".join(sorted(part)) if isinstance(part, frozenset) else part for part in e)
+                    for e in entries if e not in used and repo.root == OWN_ROOT)
+    info = {"design outside spaces/, known": known_pages, "exemptions that match nothing": unused, "sizes": sizes(repo, today)}
     return findings, info
 
 
