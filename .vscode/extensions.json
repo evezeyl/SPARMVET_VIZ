@@ -21,6 +21,7 @@
         "anthropic.claude-code",
         "growthjack.claude-code-usage",
         "digitarald.paste-as-markdown",
-        "daanrosendal.pinboard"
+        "daanrosendal.pinboard",
+        "daucloud.vscode-json-viewer"
     ]
 }
