@@ -1069,6 +1069,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **372 (K10 part 1; follows 317; Exploration and Audit; PROVISIONAL words) A session label typed by the user that another session already has:** Her answer (Eve, 2026-12-23): option B. The app adds " (2)" (the next free number) and says so: "Name saved as 'My run (2)': another session has this name." Labels stay unique, typed ones too.
 
+**373 (K10 part 2; no mode) The unused "reuse" option of the plan composer:** Her answer (Eve, 2026-12-23): option A, remove it with its 5 tests, after the builder confirms that no app code calls it.
+
 
 
 
