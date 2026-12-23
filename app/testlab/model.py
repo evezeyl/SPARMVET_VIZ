@@ -30,6 +30,7 @@ import shutil
 import tempfile
 import uuid
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional, Sequence
@@ -925,22 +926,37 @@ class PrepareModel:
     @staticmethod
     def _merge_rows(run: Run, own, value: str) -> tuple:
         """What the user must know before she makes samples ONE (item 341): for each table, are the rows of the samples she is changing (`own`) and the rows of the sample that already has
-        `value` identical, or do they differ (in which columns); and what a repeated id means in that kind of table. Read from the cells as the copies would hold them now; nothing is changed."""
+        `value` identical, or do they differ (in which columns when each sample has one row, else how many rows are not in all of them); and what a repeated id means in that kind of table.
+        The rows are compared as rows, whatever their order, a row held twice counting twice. Read from the cells as the copies would hold them now; nothing is changed."""
         lines, kinds = [], set()
+        samples = [value] + sorted(set(own) - {value})
         for tab in run._state().tabs:
             if tab.idcol < 0:
                 kinds.add("lookup")
                 continue
-            old = [row for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row) and row[tab.idcol] in own]
-            new = [row for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row) and row[tab.idcol] == value]
-            if not old or not new:
-                if old or new:
+            held = {s: [] for s in samples}
+            for row, alive in zip(tab.rows, tab.alive):
+                if alive and tab.idcol < len(row) and row[tab.idcol] in held:
+                    held[row[tab.idcol]].append(row)
+            present = [rows for rows in held.values() if rows]
+            if len(present) < 2:
+                if present:
                     lines.append(words.merge_rows_one_side(tab.label))
                 continue
-            width = max(len(r) for r in old + new)
-            differing = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.idcol
-                         and len({r[c] if c < len(r) else "" for r in old + new}) > 1]
-            lines.append(words.merge_rows_differ(tab.label, [vv.spelled(h) for h in differing]) if differing else words.merge_rows_same(tab.label))
+            width = max(len(r) for rows in present for r in rows)
+            cells = [[tuple(r[c] if c < len(r) else "" for c in range(width) if c != tab.idcol) for r in rows] for rows in present]
+            bags = [Counter(rows) for rows in cells]
+            if all(bag == bags[0] for bag in bags):
+                lines.append(words.merge_rows_same(tab.label, len(present)))
+            elif all(len(rows) == 1 for rows in cells):
+                names = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.idcol]
+                differing = [vv.spelled(name) for k, name in enumerate(names) if len({rows[0][k] for rows in cells}) > 1]
+                lines.append(words.merge_rows_differ(tab.label, differing, len(present)))
+            else:
+                shared = bags[0]
+                for bag in bags[1:]:
+                    shared = shared & bag
+                lines.append(words.merge_rows_apart(tab.label, sum(sum((bag - shared).values()) for bag in bags), len(present)))
             kinds.add("metadata" if tab.source.table.is_metadata else "data")
         notes = [words.MERGE_WARNING]
         if "metadata" in kinds:

@@ -851,3 +851,31 @@ def test_a_decision_that_would_be_undone_by_a_fix_choice_is_named_before_it_happ
     assert len(m.decisions()) == 1
     said = m.confirm_question()
     assert m.decisions() == () and "decision 1" in said.lower()
+
+
+# ---- round 2, step 4: the rows of the samples are compared as rows, not column by column -----------------------------------------
+
+LONG = b"id\tgene\tcov\nS001\tblaTEM\t99\nS001\tsul1\t80\ns001\tsul1\t80\ns001\tblaTEM\t99\nT001\ttetA\t5\n"
+
+
+def test_a_long_table_where_both_samples_have_the_same_several_rows_is_identical(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", LONG.replace(b"s001", b"z001"))
+    lines = m._merge_rows(m.run, {"z001"}, "S001")
+    assert "b.tsv: the rows of the two samples are identical." in lines, lines
+
+
+def test_a_long_table_that_differs_says_how_many_rows_are_only_in_one_sample(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\nS001\ta\nS001\tb\nz001\ta\nz001\tc\nT001\ta\n")
+    assert "b.tsv: the rows of the two samples differ: 2 rows are only in one of them." in m._merge_rows(m.run, {"z001"}, "S001")
+
+
+def test_a_row_that_one_sample_holds_twice_and_the_other_once_is_not_called_identical(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\nS001\ta\nS001\ta\nz001\ta\nT001\ta\n")
+    assert "b.tsv: the rows of the two samples differ: 1 row is only in one of them." in m._merge_rows(m.run, {"z001"}, "S001")
+
+
+def test_three_samples_that_meet_are_counted_and_compared_together(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\nS001\ta\ny001\ta\nz001\ta\nT001\tb\n")
+    assert "b.tsv: the rows of the 3 samples are identical." in m._merge_rows(m.run, {"y001", "z001"}, "S001")
+    m2 = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\ny001\ta\nz001\tb\n")
+    assert "b.tsv: the rows of the two samples differ in gene." in m2._merge_rows(m2.run, {"y001", "z001"}, "S001"), "the sample with no row in this file is not counted"

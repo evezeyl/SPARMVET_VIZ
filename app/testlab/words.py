@@ -734,12 +734,22 @@ def merge_problem(value: str, files: Sequence[str]) -> str:
             f"Make them one sample, or go back and nothing is decided.")
 
 
-def merge_rows_same(table: str) -> str:
-    return f"{table}: the rows of the two samples are identical."
+def _the_samples(count: int) -> str:
+    return "the two samples" if count == 2 else f"the {count} samples"
 
 
-def merge_rows_differ(table: str, columns: Sequence[str]) -> str:
-    return f"{table}: the rows of the two samples differ in {', '.join(columns)}."
+def merge_rows_same(table: str, count: int = 2) -> str:
+    return f"{table}: the rows of {_the_samples(count)} are identical."
+
+
+def merge_rows_differ(table: str, columns: Sequence[str], count: int = 2) -> str:
+    return f"{table}: the rows of {_the_samples(count)} differ in {', '.join(columns)}."
+
+
+def merge_rows_apart(table: str, rows: int, count: int = 2) -> str:
+    """Several rows for a sample: no column is named (which row goes with which is not known), the rows that are not held by every sample are counted."""
+    only = "only in one of them" if count == 2 else "not in all of them"
+    return f"{table}: the rows of {_the_samples(count)} differ: {_n(rows, 'row')} {'is' if rows == 1 else 'are'} {only}."
 
 
 def merge_rows_one_side(table: str) -> str:
