@@ -1125,6 +1125,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **400 (Exploration and Audit page, B2; who keeps the chain) :** Her answer (Eve, 2026-12-23): OK to B2 (the four places that name ADR-099 as source name "Eve, 2026-11-12"; the rules keep every word). And: the coordinator finds the best timing for the hygiene; the coordinator is responsible for keeping the chain of changes, so that there is one source of truth about the decisions when builders build and when questions are reviewed; this also finds contradictions better; without it errors come in that cost time and money.
 
+**401 (Exploration and Audit page, B3; priority) :** Her answer (Eve, 2026-12-23): yes to B3 ("A control that is shown does something, or says why it cannot."); tests of this are wished, because without control of what the app does it cannot be checked that it does what it should. And: priority is hygiene and closing tasks; nothing new is started before everything is cleaned and done correctly; she is to be pinged when her answers are needed.
+
 
 
 
