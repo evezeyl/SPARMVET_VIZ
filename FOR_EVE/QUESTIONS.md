@@ -1143,6 +1143,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **409 (HOME and recipes) Date forms:** Her answer (Eve, 2026-12-23): yes, the format is required on every date, date-time and time column and the recipe is refused without it; the format is written in our recipes where needed, after finding the correct one from the data (European order is usual, the American one unlikely, but it is verified).
 
+**410 (BLUEPRINT and HOME) A join that multiplies lines:** Her answer (Eve, 2026-12-23): the app cannot judge whether the join is right, that depends on the recipe (the data may belong in wide form), it is the recipe maker's matter; option D: a line with the numbers at the join in BLUEPRINT only, nothing in HOME, no statement added to recipes.
+
 
 
 
