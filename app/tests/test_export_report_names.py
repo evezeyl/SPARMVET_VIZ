@@ -35,20 +35,34 @@ def test_a_title_written_in_the_plot_content_is_not_a_report_name():
     assert plot_report_name({"title": "Old way", "ui_label": "Short"}, "p") == "Short"
 
 
-def test_the_methods_text_names_the_place_a_step_is_written_at_by_its_id_when_the_recipe_gives_no_label():
+def _namer():
+    from utils.recipe_graph import build_graph
+    from app.modules.audit_places import place_namer
+    raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw
+    return place_namer(build_graph(raw), raw)
+
+
+def test_the_methods_text_names_a_place_as_home_does_with_its_label():
+    """D-1704: "T3: <label>", the words of HOME's screen (`place_path.place_text_with_table`), not "Place <id> (tier 3)"."""
+    from utils.recipe_graph import build_graph
+    from app.modules import place_path
+    raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw
+    place = "T3:hits_no_hit_labelled"
     methods = _build_methods_section(
         all_plots=[("p", {"ui_label": "Short name"})],
-        audit_steps=[{"node_type": "drop_column", "params": {"column": "c"}, "reason": "r", "place": "T3:p"}],
-        ds_to_plots={}, tiers_exported=["T1"])
+        audit_steps=[{"node_type": "drop_column", "params": {"column": "c"}, "reason": "r", "place": place}],
+        ds_to_plots={}, tiers_exported=["T1"], place_name=_namer())
     joined = "\n".join(methods)
-    assert "written at Place p (tier 3)" in joined and "Short name" not in joined, "a place is named by its own label or id, never by a plot (D-1426)"
+    home_words = place_path.place_text_with_table(build_graph(raw), raw, place)
+    assert home_words.startswith("T3: ") and f"written at {home_words}" in joined, "the report holds exactly the words HOME shows"
+    assert "(tier" not in joined and "Place hits" not in joined and "Short name" not in joined, "a place is named by its own label, never by a plot (D-1426)"
 
 
 def test_the_methods_text_names_a_place_the_recipe_no_longer_has_by_its_id():
     methods = _build_methods_section(
         all_plots=[], audit_steps=[{"node_type": "drop_column", "params": {"column": "c"}, "reason": "r", "place": "T3:gone_plot"}],
-        ds_to_plots={}, tiers_exported=["T1"])
-    assert "written at Place gone_plot (tier 3)" in "\n".join(methods) and "Gone Plot" not in "\n".join(methods)
+        ds_to_plots={}, tiers_exported=["T1"], place_name=_namer())
+    assert "written at T3:gone_plot" in "\n".join(methods) and "Gone Plot" not in "\n".join(methods) and "(tier" not in "\n".join(methods)
 
 
 def _plots_of(recipe_rel: str):

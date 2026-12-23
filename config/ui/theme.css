@@ -43,6 +43,7 @@
  *  42. HOME Exploration: the Tables section of the left panel (D-1397 to D-1400)
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
  *  45. HOME: the guide of the recipe: the button above Info, the accordion panel in the right panel, the pop-up (D-1655, D-1658; item 302)
+ *  46. HOME: the fold "Internal names" of the notice of a changed template (D-1705)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1535,3 +1536,9 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-guide-accordion .accordion-button { font-size: 0.85rem; font-weight: 700; color: #345beb; background: #f8f9fa; }
 .spv-guide-accordion .accordion-button:not(.collapsed) { background: #ffffff; box-shadow: none; }
 .spv-guide-accordion .accordion-body { padding: 8px; }
+
+/* ── 46. HOME: the fold "Internal names" of the notice of a changed template (D-1705; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1d, 2) ──── */
+.spv-notice-detail { margin-top: 4px; }
+.spv-notice-detail > summary { cursor: pointer; font-size: 0.75rem; font-weight: 600; color: #345beb; }
+.spv-notice-detail > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
+.spv-notice-detail > ul { margin: 4px 0 0 0; padding-left: 18px; font-size: 0.75rem; color: #1a1a1a; }

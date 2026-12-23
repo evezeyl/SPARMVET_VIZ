@@ -147,7 +147,7 @@ def export_texts(world, nodes):
     """What the export writes of the steps: the audit recipe and the `steps_by_place` of `audit_steps.yaml`, as the YAML text the files hold."""
     raw = world.original_raw()
     recipe = audit_copy_for(raw, nodes, None).recipe
-    records = place_step_records(build_graph(raw), nodes)
+    records = place_step_records(build_graph(raw), nodes, raw)
     return recipe, steps_by_place_yaml(records)
 
 

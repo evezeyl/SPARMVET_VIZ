@@ -64,7 +64,7 @@ def _step(reason):
 
 
 class Live:
-    def __init__(self, tmp_path, monkeypatch):
+    def __init__(self, tmp_path, monkeypatch, restore_gate=None):
         self.notes, self.effects = [], []
         real_effect = reactive.Effect
 
@@ -99,7 +99,7 @@ class Live:
         session_handlers.define_session_server(
             self.input, lambda fn: fn, self.session, session_manager=self.manager, current_app_features=None,
             home_state=self.home_state, notification_log=self.log, session_processing_issues=self.issues,
-            safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d)
+            safe_input=lambda i, k, d: "tiny" if k == "data_analysis_recipe_id" else d, restore_gate=restore_gate)
 
     _confirms = 0
 

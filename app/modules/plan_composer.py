@@ -30,8 +30,8 @@ Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/sr
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
-# provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
+# provides: function:compose, function:compose_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -47,7 +47,7 @@ from utils.build_failure import step_failure_error
 from app.modules.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
-from utils import audit_copy, recipe_tiers
+from utils import recipe_tiers
 from app.shared.failure_kind import RECIPE, failure_kind
 from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, Plan, PlanBook, PlanFailure
 from utils.errors import RecipeLoadError
@@ -375,17 +375,3 @@ def composition_order(raw: dict, graph: RecipeGraph) -> List[str]:
         if graph.has_node(nid) and nid not in order:
             order.append(nid)
     return order + [nid for nid in graph.nodes() if nid not in order]
-
-
-def compose_candidate_plan_book(orchestrator: DataOrchestrator, recipe_id: str, original: Any, audit: audit_copy.AuditCopy, place: str, step: dict,
-                                plans: Optional[PlanBook] = None, base: Optional[Composition] = None, comment: str = "candidate") -> PlanBook:
-    """The plan book of the recipe `audit` has with ONE more audit step, `step`, written at the end of `place` (the walk's `candidates={place: book}`, D-0358).
-
-    The audit copy given is not changed (a deep copy takes the step); `add_step` is the one gate, so a step it refuses raises `audit_copy.AuditCopyError` (no candidate is made
-    for a refused drop). `original` is the `LoadedDataAnalysisRecipe` the audit was made from; `plans` is the plan book of that original (the gate of a key drop reads it).
-    `base`: the `Composition` of the audit as it is now (`compose`): only the place and what is read from it are planned again; the rest, sources included, is taken from it
-    (measured on the demo recipe: `tmpAI/lbfb_0b/out_ST22.json`). Without it the whole recipe is composed again, with the same result."""
-    from utils.table_keys import loaded_from_resolved
-    trial = audit_copy.AuditCopy(copy.deepcopy(audit.original), copy.deepcopy(audit.recipe), audit.audit_id, audit.created)
-    audit_copy.add_step(trial, place, copy.deepcopy(step), comment, plans=plans)
-    return compose(orchestrator, recipe_id, loaded_from_resolved(original, trial.recipe, plans), reuse=base).book

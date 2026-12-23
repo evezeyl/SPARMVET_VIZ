@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/session_import.py (imported_line: the one line after an import; the ONE reader runs inside SessionManager.import_session_zip), app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/session_import.py (imported_line: the one line after an import; the ONE reader runs inside SessionManager.import_session_zip), app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -95,7 +95,7 @@ def define_session_server(input, output, session, *,
                           session_processing_issues=None,
                           recipe_raw=None, recipe_plans=None,
                           orchestrator=None, data_refresh_trigger=None, recipe_run_version=None, session_list_version=None,
-                          home_visits=None, drop_steps_set_aside=None):
+                          home_visits=None, drop_steps_set_aside=None, restore_gate=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
     Parameters
@@ -118,6 +118,9 @@ def define_session_server(input, output, session, *,
     orchestrator : DataOrchestrator | None
         S5: the orchestrator of this view; a Restore makes it read the session's own data (its per-session mapping, the copies the app kept), and a deletion makes it
         forget the copies that were deleted. None: the data this view reads is never changed here (as before S5).
+    restore_gate : RestoreGate | None
+        D-1706: asked before a Restore from the list or from a card; when a trial is written at some places and pending at others it shows the question "N places have no step. Leave them out?"
+        and the Restore waits for the answer (Keep going: nothing is restored). None: no question.
     data_refresh_trigger : reactive.Value[int] | None
         Raised when a Restore or a deletion changed which files this view reads, so that HOME looks at the data again.
     """
@@ -581,6 +584,19 @@ def define_session_server(input, output, session, *,
     # its template, its audit. One click is one input with the template id, the session id and a time stamp (priority event): a click bound to a template that is no longer chosen is refused.
     _list_handled = {"at": None}
 
+    def _restore_asking(session_id: str, on_error) -> None:
+        """A Restore of the user's click (the list or a card): first the question of a half-written trial (D-1706), then `_restore_session`; `on_error(exc)` tells a failure. The Restore that
+        goes on by itself after a move to the session's own copy (`_continue_own_copy_restore`) is the same Restore and does not ask again."""
+        def go() -> None:
+            with reactive.isolate():
+                try:
+                    _restore_session(session_id)
+                except Exception as exc:      # noqa: BLE001 - told to the user by the caller's sentence
+                    on_error(exc)
+        if restore_gate is not None and restore_gate.ask(go):
+            return
+        go()
+
     @reactive.Effect
     @reactive.event(lambda: safe_input(input, "session_list_choice", None) if safe_input is not None else None, ignore_none=True)
     def _continue_from_list():
@@ -592,11 +608,8 @@ def define_session_server(input, output, session, *,
             if session_manager is None or answer.get("recipe") != _open_recipe_id() or not answer.get("session"):
                 _notify("That list was for another template; nothing was restored.", type="warning", duration=8)
                 return
-            try:
-                _restore_session(str(answer["session"]))
-            except Exception as exc:
-                _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
-                               "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10)
+            _restore_asking(str(answer["session"]), lambda exc: _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
+                            "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10))
 
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use
@@ -620,13 +633,10 @@ def define_session_server(input, output, session, *,
             clicks = _read_input(restore_id, "restore", sk)
             if clicks is not _NOT_READ and _is_new_click("restore", sk, clicks):
                 with reactive.isolate():
-                    try:
-                        _restore_session(sk)
-                    except Exception as exc:
-                        _notify(notice(
-                            f"The session {sk[:24]} could not be restored",
-                            "check that the session folder can be read and try Restore again; if it keeps failing, "
-                            "delete the session and record the steps again", exc), type="error", duration=10)
+                    _restore_asking(sk, lambda exc, sk=sk: _notify(notice(
+                        f"The session {sk[:24]} could not be restored",
+                        "check that the session folder can be read and try Restore again; if it keeps failing, "
+                        "delete the session and record the steps again", exc), type="error", duration=10))
 
             # Delete: D-0378, asks first. The click only opens the confirmation; `_handle_delete_one_confirmed` deletes.
             delete_id = f"session_delete_{safe_sk}"
