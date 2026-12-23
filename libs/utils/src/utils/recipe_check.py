@@ -5,7 +5,7 @@ Pure: it reads the recipe (a dictionary) and the data of the specification file 
 files, the registries or the disk. What it cannot know it is given:
 - `catalogs`: the registries as plain data (`actions`: name -> ui_schema, `components`: name -> allowed argument names or
   None for free-form, `themes`: a set of names, `component_kinds`: component name -> exact, modified or own, what it is to
-  plotnine, named in the messages about its arguments). Without them the checks of actions and components are not run, and
+  plotnine, named in the messages about its arguments; `component_refused`: name -> {parameter: (why, fix)}, never writable). Without them the checks of actions and components are not run, and
   `coverage` says so. `action_engines` and `component_engines` (name -> engine, the `engine` field of every registry entry,
   D-0238) let it refuse a step or a layer written in a block of another engine (EN02); without them `coverage` lacks `engines`;
 - `graph`: an object with `columns_of(dataset_id)` (the columns of a table after its tier 1), for the checks of columns
@@ -1684,6 +1684,7 @@ class _Check:
         arguments = (self.catalogs or {}).get("component_arguments", {})
         kinds = (self.catalogs or {}).get("component_kinds", {})
         list_only = (self.catalogs or {}).get("component_list_only", {})
+        refused = (self.catalogs or {}).get("component_refused", {})     # offered by plotnine, never writable: (why, how to get the effect)
         has_geom = False
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
@@ -1729,6 +1730,10 @@ class _Check:
                         if not is_seed_value(value) and not unseeded:
                             self.add("PS04", f"{where}.params.{key}", f"random_state is {value!r}, but a seed is {SEED_WORDS}",
                                      "write random_state: 0 (any whole number from 0 to 4294967295)")
+                        continue
+                    if key in refused.get(name, {}):
+                        why, instead = refused[name][key]
+                        self.add("PS04", f"{where}.params.{key}", f"'{key}' cannot be written for {name}: {why}", f"remove {key}; {instead}")
                         continue
                     if key not in allowed:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)
