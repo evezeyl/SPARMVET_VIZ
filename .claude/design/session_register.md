@@ -223,7 +223,7 @@ Decided in D-0713 to D-0715, D-0985 to D-0987, D-1017 to D-1021, with D-0763 (a 
 
 ## 8. Restore and its refusals
 
-Restore reads the register and its newest save. The user always presses Restore (D-0950). A refusal applies nothing and is recorded as the event `restore` with its plain reason.
+Restore reads the register and its newest save. The user always presses Restore (D-0950). A refusal applies nothing and is recorded as the event `restore` with its plain reason. Every check below is made before anything of the view is switched, also for a session of another recipe, so a refused Restore leaves HOME as it was: the same recipe, mode, audit steps and table (RESTORE-REFUSAL-LEAVES-VIEW, as the imports of ADR-108; PROVISIONAL). One case is outside this: an error of the app in composing the plans of the session's recipe (`PlanComposerBug`), which can only be found once the recipe is open.
 
 | Case | Result | Source |
 |---|---|---|

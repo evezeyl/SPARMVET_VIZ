@@ -204,6 +204,10 @@ class DataOrchestrator:
             self.recipe_file(data_analysis_recipe_id)
         return self._recipe_runs.get(data_analysis_recipe_id or "")
 
+    def held_run(self, data_analysis_recipe_id: str):
+        """The `RecipeRun` this view holds for a recipe, or None; it never opens one (`recipe_run` does, and so imports a template). For a reading that must put back what was there."""
+        return self._recipe_runs.get(data_analysis_recipe_id)
+
     def run_path(self, data_analysis_recipe_id: str | None) -> str | None:
         """The run file this view runs for a recipe as a string (what `Bootloader.data_status(recipe_path=)` takes), or None in a context with no sessions. Raises what `recipe_run` raises."""
         run = self.recipe_run(data_analysis_recipe_id)
