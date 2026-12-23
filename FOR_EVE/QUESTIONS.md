@@ -1167,6 +1167,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **421 (recipes; tie between two equally good hits) :** Her answer (Eve, 2026-12-23): (1) yes, PlasmidFinder follows the same tie rule as ResFinder. (2) Hits are compared on identity and overlap; a missing accession number would be strange, since a hit is a comparison with an existing allele that should have one. READING, flagged (mine): a hit without an accession is not expected; the accession step of the tie rule (D-0111, her decision of 16 November) stays; whether such a hit should also be reported is being asked.
 
+**422 (recipes; a hit without an accession) :** Her answer (Eve, 2026-12-23): option A, left as built (it loses a tie); the recipe guide says that an empty accession is not expected. No warning.
+
 
 
 
