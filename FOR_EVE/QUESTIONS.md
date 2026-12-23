@@ -1107,6 +1107,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **391 (BLUEPRINT) What the two exports hold:** Her answer (Eve, 2026-12-23): option B, the session export always holds the whole conversation; what matters must also be written into the recipe. The conversation is a temporary record, kept until the work is finished. Exporting and importing a session is kept separate from exporting the finished product: recipe template, recipe guide and demo data with its yaml, usable in HOME, where the demo data becomes the default data. READING, flagged (mine, code read, not run): "Export for HOME" already writes that finished product (recipe, included files, guide, data yaml with copies of the data files); missing: the conversation in the session and its export, and the Import session button.
 
+**392 (BLUEPRINT) Choosing the demo data at Export for HOME:** Her answer (Eve, 2026-12-23): option A, the user chooses at export: keep the files of the session, pick other files (for example dummy data) or export with no data; the screen lists the files that will be copied.
+
 
 
 
