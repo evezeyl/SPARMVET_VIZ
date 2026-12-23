@@ -117,7 +117,7 @@ It does not read any other step. For such a step, the app knows only what the en
 
 A line the app cannot trace is shown as a place it cannot follow. The line cannot be ticked, and the app gives the reason. The step is never guessed.
 
-When a user drops a column in HOME, the app checks the drop. If the column crosses a join the app cannot follow, the message begins: "The app cannot YET follow this column through this kind of join". The word YET is written in capitals on purpose, to say that this is a limit of today. The rest of the wording may change. HOME writes the drop at the plot's own table, after every join, so this message is rare today. The list of places with such lines is not built yet. A table behind such a join is not written by "remove from all the data"; it is in that option's list of tables not reached.
+When a user drops a column in HOME, the app checks the drop. If the column crosses a join the app cannot follow, the message begins: "The app cannot YET follow this column through this kind of join". The word YET is written in capitals on purpose, to say that this is a limit of today. The rest of the wording may change. The list of places with such lines is not built yet. A table behind such a join is not written by "remove from all the data"; it is in that option's list of tables not reached.
 
 ## Joins the app cannot follow yet
 
