@@ -1115,6 +1115,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **395 (Exploration and Audit page, Q6; HOME and BLUEPRINT) Say what a session export holds:** Her answer (Eve, 2026-12-23): option A, "Export session (.zip)" says beside its button that the data files go into the zip; with it, BLUEPRINT's "Export session" says that the conversation is included.
 
+**396 (Exploration and Audit page, B1) One source of truth:** Her answer (Eve, 2026-12-23): there is only one source of truth: the old design is retired and agents are sent to the new design; the chain of changes is kept complete, because a missing link causes problems (it explains why agents were sometimes hard to make understand). The exact line for CLAUDE.md is being reworded and is not yet accepted.
+
 
 
 
