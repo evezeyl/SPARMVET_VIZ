@@ -612,6 +612,32 @@ def affix_line(table: str, side: str, text: str, count: int, total: int, example
             f"Removing it makes {gain} more of these ids appear in the other files.")
 
 
+def _stripped(value: str, p) -> str:
+    return value[: len(value) - len(p.text)] if p.side == "suffix" else value[len(p.text):]
+
+
+def _and_list(values: Sequence[str]) -> str:
+    shown = [f"`{v}`" for v in values]
+    return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+
+
+def affix_blocked(p) -> str:
+    """An ending or beginning the other files do not have that cannot be removed: which ids stop it (item 340; PROVISIONAL words)."""
+    where = "end with" if p.side == "suffix" else "start with"
+    kind = "ending" if p.side == "suffix" else "beginning"
+    why = []
+    for group in p.clashes[:3]:
+        has = (lambda v: v.endswith(p.text)) if p.side == "suffix" else (lambda v: v.startswith(p.text))
+        same = next(_stripped(v, p) for v in group if has(v))          # at least one of them carries the text, else they would be equal already
+        why.append(f"{_and_list(group)} would {'all' if len(group) > 2 else 'both'} become `{same}`")
+    if len(p.clashes) > 3:
+        why.append(f"and {_n(len(p.clashes) - 3, 'other case')} like these")
+    if p.empty:
+        why.append(f"{_and_list(p.empty[:3])} would be left empty")
+    return (f"In {p.table}, {p.count} of {p.total} ids {where} `{p.text}`, which the other files do not have. It is not proposed, because {'; '.join(why)}. "
+            f"The ids stay as written. If the {kind} should go, correct these ids in your file first and add it again.")
+
+
 def affix_taken(table: str, side: str, text: str, count: int) -> str:
     where = "end" if side == "suffix" else "start"
     return (f"When you press \"{CHECK_BUTTON}\", `{text}` is removed from the {where} of {count} ids of {table}, as your first decision. Your file is not changed. "

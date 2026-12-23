@@ -879,3 +879,22 @@ def test_three_samples_that_meet_are_counted_and_compared_together(tmp_path):
     assert "b.tsv: the rows of the 3 samples are identical." in m._merge_rows(m.run, {"y001", "z001"}, "S001")
     m2 = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\ny001\ta\nz001\tb\n")
     assert "b.tsv: the rows of the two samples differ in gene." in m2._merge_rows(m2.run, {"y001", "z001"}, "S001"), "the sample with no row in this file is not counted"
+
+
+# ---- round 2, step 5: an ending that cannot be removed is said, with the ids -------------------------------------------------------
+def test_an_ending_that_would_make_two_ids_equal_is_said_with_the_ids_and_cannot_be_taken(tmp_path):
+    ids = [f"S{i:03d}" for i in range(1, 7)]
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("files.tsv", ("id\tv\n" + "".join(f"{i}.fasta\tx\n" for i in ids) + "S001\tx\n").encode())
+    m.add("meta.tsv", ("id\tw\n" + "".join(f"{i}\ty\n" for i in ids)).encode())
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    m.set_id("files.tsv", "id")
+    m.set_id("meta.tsv", "id")
+    view = m.affix_proposals()
+    assert len(view) == 1 and view[0].proposal.blocked
+    said = words.affix_blocked(view[0].proposal)
+    assert "`S001.fasta` and `S001`" in said and "files.tsv" in said and ".fasta" in said
+    with pytest.raises(FileRefused):
+        m.take_affix("files.tsv", "suffix", ".fasta")

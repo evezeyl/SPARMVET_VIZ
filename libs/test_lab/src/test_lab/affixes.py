@@ -9,6 +9,8 @@ The rule is deliberately narrow, so that a proposal is almost always right and a
 - the other tables do not have it: at most one tenth of the ids of any other table have it;
 - removing it leaves every id non-empty and no two ids equal, and makes MORE ids of the table appear in the other tables than before.
 With one table only, nothing is proposed (there is nothing to compare with).
+An ending or beginning that meets the other rules but would leave an id empty or make two ids equal is not proposed; it is returned as BLOCKED, with the ids, when it would
+make more ids meet than the one proposed (or when none is proposed), so that the user is told and nothing is skipped in silence.
 
 PROVISIONAL (an agent's choices, listed in the report): the three limits above (half, one tenth, at least two).
 
@@ -36,7 +38,8 @@ EXAMPLES = 3
 @dataclass(frozen=True)
 class AffixProposal:
     """`table`: the label of the table; `side`: "suffix" or "prefix"; `text`: what is removed; `count`: ids that change; `total`: ids of the table; `examples`: up to three
-    (before, after); `gain`: ids of the table found in the other tables after the change minus before."""
+    (before, after); `gain`: ids of the table found in the other tables after the change minus before. `clashes`: groups of ids that would all become the same id;
+    `empty`: ids that would be left empty. With either, the proposal is BLOCKED: it is told to the user and cannot be taken."""
     table: str
     side: str
     text: str
@@ -44,6 +47,21 @@ class AffixProposal:
     total: int
     examples: tuple[tuple[str, str], ...]
     gain: int
+    clashes: tuple[tuple[str, ...], ...] = ()
+    empty: tuple[str, ...] = ()
+
+    @property
+    def blocked(self) -> bool:
+        return bool(self.clashes or self.empty)
+
+
+def _clashes(ids: Sequence[str], after: Sequence[str]) -> tuple[tuple[str, ...], ...]:
+    """The groups of ids that are different now and would be one id (`after`, in the order of `ids`)."""
+    held: dict[str, list[str]] = {}
+    for before, new in zip(ids, after):
+        if new:
+            held.setdefault(new, []).append(before)
+    return tuple(tuple(group) for group in held.values() if len(group) > 1)
 
 
 def strip(value: str, side: str, text: str) -> str:
@@ -73,7 +91,8 @@ def _has(v: str, side: str, text: str) -> bool:
 
 
 def find(ids_by_table: Mapping[str, Sequence[str]]) -> tuple[AffixProposal, ...]:
-    """The proposals for the tables given (label -> its ids, in the file's order). At most one per table and side; ordered by table, suffix first."""
+    """The proposals for the tables given (label -> its ids, in the file's order). Per table and side at most one that can be taken and one that is blocked; ordered by table,
+    suffix first."""
     tables = {k: list(dict.fromkeys(v)) for k, v in ids_by_table.items()}      # distinct ids, in order
     out: list[AffixProposal] = []
     for label in sorted(tables):
@@ -85,6 +104,7 @@ def find(ids_by_table: Mapping[str, Sequence[str]]) -> tuple[AffixProposal, ...]
         before_found = sum(1 for v in ids if v in universe)
         for side in (SUFFIX, PREFIX):
             best: Optional[AffixProposal] = None
+            refused: Optional[AffixProposal] = None
             for text in sorted(_candidates(ids, side)):
                 having = [v for v in ids if _has(v, side, text)]
                 if len(having) < max(MIN_IDS, ceil(HALF * len(ids))):
@@ -92,15 +112,18 @@ def find(ids_by_table: Mapping[str, Sequence[str]]) -> tuple[AffixProposal, ...]
                 if any(sum(1 for v in o if _has(v, side, text)) > OTHER_TABLES_AT_MOST * len(o) for o in others if o):
                     continue
                 after = [strip(v, side, text) for v in ids]
-                if any(a == "" for a in after) or len(set(after)) != len(after):
-                    continue
+                clashes = _clashes(ids, after)
+                empty = tuple(v for v, a in zip(ids, after) if a == "")
                 gain = sum(1 for a in after if a in universe) - before_found
                 if gain <= 0:
                     continue
                 examples = tuple((v, strip(v, side, text)) for v in having[:EXAMPLES])
-                cand = AffixProposal(label, side, text, len(having), len(ids), examples, gain)
-                if best is None or (cand.gain, len(cand.text)) > (best.gain, len(best.text)):
-                    best = cand
+                cand = AffixProposal(label, side, text, len(having), len(ids), examples, gain, clashes, empty)
+                held = refused if cand.blocked else best
+                if held is None or (cand.gain, len(cand.text)) > (held.gain, len(held.text)):
+                    best, refused = (best, cand) if cand.blocked else (cand, refused)
             if best is not None:
                 out.append(best)
+            if refused is not None and (best is None or refused.gain > best.gain):
+                out.append(refused)
     return tuple(out)

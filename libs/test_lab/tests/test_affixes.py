@@ -143,3 +143,32 @@ def test_a_second_entry_with_the_same_text_is_refused_after_the_first(tmp_path):
     run.remove_affix("files.tsv", "suffix", ".fasta")
     with pytest.raises(AssistantError):
         run.remove_affix("files.tsv", "suffix", ".fasta")
+
+
+# ------------------------------------------------------------------------------------------- an ending that cannot be removed is said (item 340)
+def test_two_ids_that_would_become_equal_are_named_and_not_proposed():
+    ids = [f"S{i}" for i in range(1, 7)]
+    found = affixes.find({"a": [i + ".fasta" for i in ids] + ["S1"], "b": ids})
+    assert len(found) == 1
+    p = found[0]
+    assert (p.table, p.side, p.text) == ("a", "suffix", ".fasta")
+    assert p.blocked and p.clashes == (("S1.fasta", "S1"),) and p.empty == ()
+
+
+def test_an_id_that_would_be_left_empty_is_named_too():
+    ids = [f"S{i}" for i in range(1, 7)]
+    found = affixes.find({"a": [i + ".fasta" for i in ids] + [".fasta"], "b": ids})
+    assert [p.empty for p in found] == [(".fasta",)] and found[0].blocked
+
+
+def test_an_ending_that_can_be_removed_is_not_blocked():
+    ids = [f"S{i}" for i in range(1, 7)]
+    p = affixes.find({"a": [i + ".fasta" for i in ids], "b": ids})[0]
+    assert not p.blocked and p.clashes == () and p.empty == ()
+
+
+def test_an_ending_that_would_help_more_but_clashes_is_said_beside_the_one_that_is_proposed():
+    ids = [f"S{i}" for i in range(1, 9)]
+    a = ["S1.x.fasta", "S2.x.fasta", "S3.x.fasta", "S4.x.fasta", "S5.x.fasta", "S1", "S6.fasta", "S7.fasta"]
+    found = affixes.find({"a": a, "b": ids})
+    assert [(p.text, p.blocked) for p in found] == [(".fasta", False), (".x.fasta", True)]

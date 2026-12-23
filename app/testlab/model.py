@@ -533,7 +533,7 @@ class PrepareModel:
     def take_affix(self, table: str, side: str, text: str, taken: bool = True) -> str:
         """Take a proposal (it is applied as the first decision when the files are checked) or drop it. A proposal that is not there any more is refused in one line."""
         self._open()
-        found = [v for v in self.affix_proposals() if (v.proposal.table, v.proposal.side, v.proposal.text) == (table, side, text)]
+        found = [v for v in self.affix_proposals() if not v.proposal.blocked and (v.proposal.table, v.proposal.side, v.proposal.text) == (table, side, text)]
         if not found:
             raise FileRefused(words.STALE)
         key = (table, side, text)

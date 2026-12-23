@@ -452,6 +452,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
 
     def _affix_card(v):
         p = v.proposal
+        if p.blocked:
+            return ui.div(ui.div(ui.HTML(_md(words.affix_blocked(p))), class_="spv-tl-note"))
         key = f"table: {json.dumps(p.table)}, side: {json.dumps(p.side)}, text: {json.dumps(p.text)}"
         button = (ui.tags.button(words.AFFIX_DROP, type="button", class_="spv-tl-btn", onclick=_send(ns("affix"), f"{{{key}, taken: false}}")) if v.taken else
                   ui.tags.button(words.AFFIX_TAKE, type="button", class_="spv-tl-btn", onclick=_send(ns("affix"), f"{{{key}, taken: true}}")))
