@@ -54,7 +54,8 @@ def test_a_decision_written_at_some_places_only_is_flagged_partial_with_the_plac
     nodes = [_written("T1:T", ["T1:T", "T1:U"])]                       # tried at T and U, written at T only
     members, _ = export(tmp_path, monkeypatch, nodes)
     readme = members["README.txt"].decode()
-    assert "written at 1 of 2 places" in readme and "40 rows before, 12 after" in readme and "NOT written at: Table U (tier 1)" in readme and "PARTIAL DECISION" in readme
+    assert "written at 1 of 2 places" in readme and "40 rows before, 12 after" in readme and "places: T1: T (" in readme and "NOT written at: T1:U." in readme   # U is linked to nothing: it is no node of the graph, so HOME's namer gives its id
+    assert "(tier" not in readme and "PARTIAL DECISION" in readme
     report = members["report.qmd"].decode()
     assert "PARTIAL DECISION" in report and "NOT written at" in report
     record = yaml.safe_load(members["audit_steps.yaml"])

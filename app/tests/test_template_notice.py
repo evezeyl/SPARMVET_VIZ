@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from dataclasses import replace
 import re
 import shutil
 from datetime import datetime, timedelta
@@ -158,6 +159,13 @@ def test_the_notice_names_the_template_the_day_and_the_parts_that_differ(world):
     assert notice.label in lines[0] and notice.changed_on in lines[0]
     assert any(line.startswith("Parts that differ: ") for line in lines)
     assert any("Keep my copy" in line and "Start a new session" in line for line in lines)
+    # D-1705: the sentence holds the words only; the internal keys are in the fold ("Internal names")
+    parts_line = next(line for line in lines if line.startswith("Parts that differ: "))
+    assert all(f"({k})" not in parts_line and k not in parts_line.replace(w, "") for k, w in notice.parts if k != w), parts_line
+    internal = tn.internal_names(notice)
+    assert internal and all(f"{w}: {k}" in internal for k, w in notice.parts if k != w), internal
+    assert tn.internal_names(replace(notice, parts=(("same", "same"),))) == [], "a part whose words are its key has nothing to fold"
+    assert tn.internal_names(replace(notice, parts=())) == []
     assert tn.differing_parts({"a": 1, "b": 2}, {"a": 1, "b": 3, "c": 4}) == [("b", "b"), ("c", "c")]
     assert tn.differing_parts({"a": 1, "z": 1}, {"a": 1}) == [("z", "z")], "a part only the copy has also differs"
 

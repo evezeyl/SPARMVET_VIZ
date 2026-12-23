@@ -2,7 +2,7 @@
 
 @deps
 provides: function:define_server, output:template_notice_ui
-consumes: app/modules/template_notice.py (check, notice_lines, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through recipe_copy.template_file, app/modules/recipe_start.py (recipe_choice), app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
+consumes: app/modules/template_notice.py (check, notice_lines, internal_names, keep_my_copy), app/modules/orchestrator.py (recipe_run); the template path through recipe_copy.template_file, app/modules/recipe_start.py (recipe_choice), app/modules/session_manager.py (read_register, add_event), app/src/bootloader.py (copy_gate); recipe_run_version (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
 doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061))
 @end_deps
@@ -64,8 +64,11 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         buttons = [ui.input_action_button(KEEP_ID, "Keep my copy", class_="btn btn-primary btn-sm")]
         if notice.can_start_new:
             buttons.append(ui.input_action_button(NEW_SESSION_ID, "Start a new session on the new template", class_="btn btn-outline-secondary btn-sm"))
+        internal = tn.internal_names(notice)
+        fold = ui.tags.details(ui.tags.summary("Internal names"), ui.tags.ul(*[ui.tags.li(line) for line in internal]), class_="spv-notice-detail", id="home_template_notice_internal") if internal else None
         return ui.div(
             ui.tags.div(lines[0], ui.tags.span(" " + " ".join(lines[1:]), class_="spv-text-sm"), id="home_template_notice_words"),
+            fold,
             ui.div(*buttons, class_="d-flex gap-2 mt-2"),
             id="home_template_notice", class_="alert alert-warning m-2 p-2", role="status", style="font-size: 0.8rem;")
 

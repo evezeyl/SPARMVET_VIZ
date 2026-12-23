@@ -125,11 +125,11 @@ def test_the_readme_the_report_and_the_steps_file_name_every_step_with_its_count
     kept = _written("T1:T", "keep group A")
     members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})])
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
-    assert "Table T (tier 1)" in readme and "why: keep group A" in readme and "rows removed: 28" in readme and "samples removed: 0 (by the column sample_id)" in readme
+    assert "T1: T" in readme and "why: keep group A" in readme and "rows removed: 28" in readme and "samples removed: 0 (by the column sample_id)" in readme
     assert "plots affected: p" in readme and "date: 2026-12-14" in readme, "MUTATION S2: a README line without the counts fails here"
     assert "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |" in report, "MUTATION S3"
     row = next(line for line in report.splitlines() if line.startswith("| 1 |"))
-    assert "Table T (tier 1)" in row and "keep group A" in row and "| 28 |" in row and "0 (by the column sample_id)" in row and "| p |" in row and "2026-12-14" in row
+    assert "T1: T" in row and "keep group A" in row and "| 28 |" in row and "0 (by the column sample_id)" in row and "| p |" in row and "2026-12-14" in row
     [entry] = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
     assert entry["written_at"] == "T1:T" and entry["reason"] == "keep group A" and entry["rows_removed"] == 28 and entry["samples_removed"] == 0
     assert entry["plots_built_from_it"] == ["p"] and entry["date"] == "2026-12-14" and entry["what"]
