@@ -194,3 +194,11 @@ def test_the_advice_for_a_cast_inside_arr_eval_can_be_followed():
     assert "pl.col('x').arr.to_list().list.eval(...)" in str(told.value) + (told.value.tip or "")
     advised = "pl.col('a').arr.to_list().list.eval(pl.element().cast(pl.Date))"
     assert run("polars_with_columns", {"named_exprs": {"made": advised}}, table).collect()["made"].to_list() == [[datetime.date(1970, 1, 2), datetime.date(1970, 1, 3)]]
+
+
+def test_the_refusal_names_the_value_when_the_first_column_is_empty():
+    table = pl.DataFrame({"a": [None], "b": ["03/04/24"]}, schema={"a": pl.String, "b": pl.String}).lazy()
+    formula = "pl.coalesce(pl.col('a').str.to_date('%d/%m/%Y'), pl.col('b').str.to_date('%d/%m/%Y'))"
+    with pytest.raises(TransformationError, match="read as the year 24") as told:
+        run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
+    assert "'03/04/24' (read as the year 24)" in str(told.value) and "None" not in str(told.value)
