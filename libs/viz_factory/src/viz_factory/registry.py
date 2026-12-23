@@ -1,8 +1,6 @@
 # engine: python-plotnine (the registry of plot components and their plotnine field, with names of plotnine objects)
 import functools
 import logging
-import re
-from string import Formatter
 from typing import Callable, Dict, Any, Optional, Tuple, Union
 
 from utils.component_names import PREFIX_OF_FIELD, plotnine_name_of
@@ -60,24 +58,6 @@ REFUSED_PARAMETERS: Dict[str, Dict[str, Tuple[str, str]]] = {
     "modif_guide_colourbar": {"barwidth": _NO_BAR_SIZE, "barheight": _NO_BAR_SIZE},
     "modif_guide_legend": {"label_position": _NO_LABEL_POSITION},
 }
-# A number format of `str.format`: [[fill]align][sign][z][#][0][width][grouping][.precision][type]
-_NUMBER_SPEC = re.compile(r"(?:[^{}]?[<>=^])?[+\- ]?z?#?0?\d*[_,]?(?:\.\d+)?[bcdeEfFgGnoxX%]?")
-NUMBER_FORMAT_ADVICE = "write a number format such as \"{:.1f}\" or \"n = {:d}\""
-
-
-def _is_number_format(text: Any) -> bool:
-    """True when `text` only formats the value as a number. `str.format` follows attributes and items (`{.__class__}`, `{0[0]}`),
-    so each field must be the value itself (empty or 0), without conversion, with a format of the number mini-language."""
-    if not isinstance(text, str):
-        return False
-    try:
-        fields = list(Formatter().parse(text))
-    except ValueError:
-        return False
-    return all(field is None or (field in ("", "0") and conversion is None and _NUMBER_SPEC.fullmatch(spec))
-               for _literal, field, spec, conversion in fields)
-
-
 def _refuse_arguments(name: str, spec: Any) -> None:
     """Refuse what plotnine would take and a recipe may not write (D-0280)."""
     from viz_factory.errors import CannotAct
@@ -87,8 +67,6 @@ def _refuse_arguments(name: str, spec: Any) -> None:
     for parameter, (why, instead) in REFUSED_PARAMETERS.get(name, {}).items():
         if parameter in spec:
             raise CannotAct(f"'{parameter}' cannot be written for {name}: {why}", f"remove {parameter}; {instead}")
-    if spec.get("format_string") is not None and not _is_number_format(spec["format_string"]):
-        raise CannotAct(f"format_string {spec['format_string']!r} is refused: only a number format is allowed", NUMBER_FORMAT_ADVICE)
 
 
 def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:

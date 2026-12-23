@@ -90,11 +90,8 @@ def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
             continue
         if guide_type == "none" or guide_type is False:
             p = p + guides(**{mapping: False})
-        elif isinstance(guide_type, str) and guide_type in _KIND_NAMES:
+        else:                       # any other name was refused before the handler (utils.plot_text_check.layer_text_problems)
             p = _set_guide(p, mapping, _KIND_NAMES[guide_type], {})
-        else:
-            raise CannotAct(f"{guide_type!r} is not a guide (given for {mapping})",
-                            "write one of legend, colorbar, colourbar, none")
     return p
 
 

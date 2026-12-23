@@ -32,3 +32,37 @@ def test_the_check_says_why_a_parameter_is_refused_and_how_to_get_the_effect(nam
 def test_the_label_position_advice_does_not_send_the_user_to_position():
     found = problems_of(_recipe({"name": "modif_guide_legend", "params": {"mapping": "fill", "label_position": "left"}}), "label_position")
     assert found[0].fix != "write position" and "legend_text_position" in found[0].fix
+
+
+def _with_guides_block(block):
+    recipe = _recipe({"name": "plotnine_geom_point"})
+    plots = [plot for group in recipe["analysis_groups"].values() for plot in group["plots"].values()]
+    plots[0]["guides"] = block
+    return recipe
+
+
+@pytest.mark.parametrize("layer", [
+    {"name": "plotnine_geom_text", "params": {"format_string": "{.__class__}"}},
+    {"name": "plotnine_geom_label", "params": {"format_string": "{:%Y}"}},
+    {"name": "modif_guides", "params": {"fill": "legnd"}},
+    {"name": "plotnine_guides", "params": {"fill": "legnd"}},
+])
+def test_the_check_refuses_a_text_the_drawing_would_refuse(layer):
+    found = problems_of(_recipe(layer), ".params.")
+    assert len(found) == 1 and found[0].fix, [p.message for p in found]
+
+
+@pytest.mark.parametrize("block", [{"fill": "legnd"}, {"fill": {"name": "guide_bar"}}, {"fill": True}, ["fill"]])
+def test_the_check_refuses_an_unknown_guides_block(block):
+    found = problems_of(_with_guides_block(block), ".guides")
+    assert len(found) == 1 and "guide" in found[0].message and "guide_colorbar" in found[0].fix
+
+
+@pytest.mark.parametrize("recipe", [
+    _recipe({"name": "plotnine_geom_text", "params": {"format_string": "{:.1f}"}}),
+    _recipe({"name": "modif_guides", "params": {"fill": "colourbar", "color": False, "size": None}}),
+    _recipe({"name": "plotnine_guides", "params": {"fill": "legend", "color": "none"}}),
+    _with_guides_block({"fill": "none", "color": False, "size": {"title": "t"}, "alpha": {"name": "guide_colorbar"}}),
+])
+def test_what_the_drawing_accepts_passes_the_check(recipe):
+    assert [p.message for p in check_recipe(recipe, "run", catalogs=CATALOGS, file_stem="r").errors if ".layers" in p.path or ".guides" in p.path] == []

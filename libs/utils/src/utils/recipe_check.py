@@ -49,7 +49,7 @@ from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
 from utils.formula_check import exponent_columns, formula_problems
-from utils.plot_text_check import facet_variable_problems, layer_text_problems
+from utils.plot_text_check import facet_variable_problems, guides_block_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, dtype_with_parameters, format_problem, text_dtype_names
@@ -1675,6 +1675,8 @@ class _Check:
         if theme is not None and themes is not None and (not isinstance(theme, str) or theme not in themes):
             self.add("PS05", f"{path}.theme", f"{theme!r} is not a registered theme" + ("" if isinstance(theme, str) else " (the theme is a name, text)"),
                      "write one of " + ", ".join(sorted(themes)))
+        for what, suggestion in guides_block_problems(plot.get("guides")):
+            self.add("PS06", f"{path}.guides", what, suggestion)
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws (D-1426)",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")

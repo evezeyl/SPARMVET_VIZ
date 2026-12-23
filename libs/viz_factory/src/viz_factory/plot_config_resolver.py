@@ -41,6 +41,7 @@ from typing import Any, NamedTuple
 
 from utils.component_names import component_family, is_family, scale_aesthetic
 from utils.errors import VisualizationError
+from utils.plot_text_check import guides_block_problems
 from utils.random_layers import is_random_layer
 from utils.recipe_check import plot_defaults_keys, plot_keys
 
@@ -338,29 +339,6 @@ def _names_guide_kinds_only(layer: dict) -> bool:
     params = layer.get("params") or {}
     return layer.get("name") == "plotnine_guides" and bool(params) and all(
         value in ("legend", "colorbar", "colourbar") for value in params.values())
-
-
-_BLOCK_GUIDE_NAMES = ("guide_legend", "guide_colorbar")
-
-
-def _refuse_unknown_guides(block) -> None:
-    """Refuse what the flat `guides:` block of a plot cannot say: it was read as a legend or ignored without a word.
-
-    An entry is `none` or false (hide) or the settings of a guide, with `name` one of `_BLOCK_GUIDE_NAMES` (a legend without it).
-    """
-    if block is None:
-        return
-    tip = ("Write guides: {fill: {name: guide_legend or guide_colorbar, ...settings}}, or {fill: none} (or false) to hide the "
-           "legend of an aesthetic.")
-    if not isinstance(block, dict):
-        raise VisualizationError(f"guides: {block!r} is not a mapping of aesthetics to guides.", tip=tip)
-    for aesthetic, guide in block.items():
-        if isinstance(guide, dict):
-            name = guide.get("name", "guide_legend")
-            if name not in _BLOCK_GUIDE_NAMES:
-                raise VisualizationError(f"guides.{aesthetic}: {name!r} is not a guide.", tip=tip)
-        elif guide is not False and guide != "none" and guide is not None:
-            raise VisualizationError(f"guides.{aesthetic}: {guide!r} is not a guide.", tip=tip)
 
 
 def _is_theme_setting(name: str) -> bool:
@@ -792,7 +770,8 @@ def resolve_plot_config(
         provenance["labels"] = "L4"
 
     # guides
-    _refuse_unknown_guides(raw_spec.get("guides"))
+    for what, suggestion in guides_block_problems(raw_spec.get("guides")):
+        raise VisualizationError(what, tip=suggestion)
     if spec.get("guides"):
         seed["guides"] = dict(spec["guides"])
         provenance["guides"] = "L4"
