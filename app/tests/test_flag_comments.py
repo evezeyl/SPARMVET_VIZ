@@ -1,7 +1,6 @@
 """The comments beside each flag in config/app_features/*.yaml and config/deployment/templates/deployment_template.yaml say what the flag requires
 (question 331). They are generated from the tables of AppFeaturesValidator (`flag_comment_lines`, `deployment_comment_block`) and these tests check that the
 files equal the generated text, that every rule of the validator is enforced as the table says, and that a comment never changes a value."""
-import ast
 import contextlib
 import importlib.util
 import io
@@ -218,11 +217,25 @@ def test_the_session_zip_control_is_not_created_without_the_session_panel(monkey
     assert ("session_zip_import_enabled", "session_management_enabled") in [(f, n) for f, n, _ in av._NO_EFFECT_WITHOUT]
 
 
-def test_the_bundle_control_is_created_only_after_the_export_flag_check():
-    tree = ast.parse((ROOT / "app/handlers/export_handlers.py").read_text(encoding="utf-8"))
-    func = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "system_tools_ui")
-    first = func.body[0]
-    assert isinstance(first, ast.If) and "export_enabled" in ast.unparse(first.test) and isinstance(first.body[0], ast.Return), "the panel must return nothing without export_enabled first"
-    assert not any(isinstance(n, ast.Constant) and n.value == "import_bundle_upload" for n in ast.walk(first))
-    assert any(isinstance(n, ast.Constant) and n.value == "import_bundle_upload" for n in ast.walk(func))
+@pytest.mark.parametrize("flags, present", [(("export_enabled", "bundle_import_enabled"), True), (("bundle_import_enabled",), False), (("export_enabled",), False)])
+def test_the_bundle_control_is_not_created_without_the_export_panel(tmp_path, monkeypatch, flags, present):
+    from types import SimpleNamespace
+    from shiny import render
+    from app.handlers import export_handlers
+    from app.tests.test_cache_chain import World
+    from app.tests.test_export_download_path import _Bootloader
+    shown = {}
+    monkeypatch.setattr(render, "ui", lambda fn: shown.setdefault(fn.__name__, fn) and fn)
+    monkeypatch.setattr(render, "download", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(reactive, "effect", lambda fn=None, **k: fn if fn is not None else (lambda f: f))
+    world = World(tmp_path)
+    export_handlers.define_export_server(
+        SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, None,
+        bootloader=_Bootloader(world, flags), orchestrator=world.orch, viz_factory=None,
+        current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: None, tier1_anchor=None,
+        home_state=None, safe_input=lambda _i, key, default: default, view_keys=lambda: None)
+    html = str(shown["system_tools_ui"]())
+    assert ('id="import_bundle_upload"' in html) is present, flags
     assert ("bundle_import_enabled", "export_enabled") in [(f, n) for f, n, _ in av._NO_EFFECT_WITHOUT]
