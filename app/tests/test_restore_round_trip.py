@@ -42,7 +42,7 @@ from app.modules.recipe_copy import CopyOpener
 from app.modules.renamed_keys import KNOWN_AUDIT_STEP_TYPES
 from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionImportLimits, SessionManager, data_source_of, extract_primary_keys, files_now
-from app.modules.t3_audit_engine import OP_WORDS, dialog_value, staged_filter_row, value_choices
+from app.modules.t3_audit_engine import CLOSED_CHOICES, OP_WORDS, dialog_value, staged_filter_row, value_choices
 from app.shared.engines import PlotEngines
 from app.shared.gate import validate_data_analysis_recipe
 from app.tests.home_harness import Home
@@ -194,6 +194,8 @@ CASES = {
     "number_above_2_53": [T(T1, F("n", "eq", operand=9007199254740993))],
     "number_le_remove_missing": [T(T1, F("amount", "le", keep_na=False, operand=1.0))],
     "number_between_left": [T(T1, F("amount", "between", closed="left", keep_na=True, low=0.0, high=1.5))],
+    "number_between_right": [T(T1, F("amount", "between", closed="right", low=0.0, high=1.5))],
+    "number_between_none": [T(T1, F("amount", "between", closed="none", low=0.0, high=1.5))],
     "number_ge_lt_ne": [T(T1, F("n", "ge", operand=1)), T(T1, F("n", "lt", operand=100)), T(T1, F("n", "ne", operand=2))],
     # by a date, a date and time (with and without a time zone), a time of day, a duration
     "date_ge": [T(T1, F("day", "ge", operand="2024-01-31"))],
@@ -399,8 +401,8 @@ class Page:
             if "pick" in given:
                 labels = list(value_choices(lf, c["column"]))
                 given["picked"] = [x if isinstance(x, str) else labels[x] for x in given.pop("pick")]
-            op, value, closed = dialog_value(lf, c["column"], dtype, False, c["op"], **given)
-            rows.append(staged_filter_row(c["column"], op, value, str(dtype), c["keep_na"], closed=c["closed"] if closed is None else closed, view=view))
+            op, value, closed = dialog_value(lf, c["column"], dtype, False, c["op"], closed=c["closed"], **given)
+            rows.append(staged_filter_row(c["column"], op, value, str(dtype), c["keep_na"], closed=closed, view=view))
         return rows
 
     def step(self, shown, conditions, drop, chosen, plot, add):
@@ -438,6 +440,9 @@ class Page:
             self.settle()
             added += 1
         assert added, f"nothing was added: {self.home.notes[notes_before:]}"
+        stored = [(n["params"]["column"], n["params"]["op"], n["params"].get("closed")) for n in self.state()["audit_pipeline"]]
+        for c in conditions:            # the ends the user chose are the ends the step holds
+            assert c["op"] != "between" or (c["column"], "between", c["closed"]) in stored, stored
         if record is not None:                  # written at some places only: Discard, then "Leave them out", as the user does
             self._click("trial_discard")
             self.effect("_discard")
@@ -623,6 +628,7 @@ def test_every_kind_the_app_has_is_tried():
     assert set(KNOWN_AUDIT_STEP_TYPES) == {k for k, v in made.items() if v} | set(other)
     assert {v for k, v in vars(audit_try).items() if k.startswith("KIND_")} == {"filter", "drop"}
     assert set(OP_WORDS) == {c["op"] for c in _conditions()}
+    assert set(CLOSED_CHOICES) == {c["closed"] for c in _conditions() if c["op"] == "between"}, "every choice of the ends of 'between' is stored with the step, so each is tried"
     family = {"sample_id": "text", "name": "text", "code": "text", "spare": "text", "site": "text", "kind": "category", "day": "date", "seen": "datetime", "zoned": "datetime",
               "at": "time", "lag": "duration", "amount": "float", "price": "float", "n": "int", "ok": "bool"}
     assert set(filter_values._WORDS) == {family[c["column"]] for c in _conditions()}
