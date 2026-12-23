@@ -112,6 +112,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "font_check.py", _G, ENGINE_LIBRARY, "asks matplotlib which font families are installed"),
     (_V + "group_order.py", _G, ENGINE_LIBRARY, "replaces the private plotnine function that orders the groups of a plot, so that the order is the same in every process"),
     (_V + "own_defaults.py", _G, ENGINE_LIBRARY, "gives every geom, stat and position of plotnine its own copy of the dict and list defaults, so that a draw of one plot cannot change the next"),
+    (_V + "rows_not_drawn.py", _G, ENGINE_LIBRARY, "counts the rows of the table that a plotnine plot does not draw, by watching the build of a copy"),
     (_V + "geoms/core.py", _G, ENGINE_LIBRARY, "the plot components of the geom family, wrapping plotnine"),
     (_V + "guides/core.py", _G, ENGINE_LIBRARY, "the plot components of the guide family, wrapping plotnine"),
     (_V + "plotnine_parity.py", _G, ENGINE_LIBRARY, "the plot components, one for each plotnine object that needs no extra package"),
