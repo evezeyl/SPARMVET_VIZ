@@ -272,9 +272,7 @@ def test_the_anonymise_pattern_shapes_the_codes(page: Page, shiny_app: ShinyAppP
     _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
     page.set_input_files("#tl_anon_file", str(source))
     expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
-    before = page.wait_for_selector("#tl_anon_prefix")
     page.select_option("#tl_anon_pattern", pattern)
-    page.wait_for_function("el => !el.isConnected", arg=before, timeout=60_000)      # the boxes under the pattern are drawn again
     if pattern == "hash":
         page.fill("#tl_anon_prefix", "HX")
     else:
@@ -287,6 +285,26 @@ def test_the_anonymise_pattern_shapes_the_codes(page: Page, shiny_app: ShinyAppP
     else:
         assert codes == [f"K{i:03d}x" for i in range(1, 9)]
     assert not [n for n, d in files.items() if n.startswith("to_share/") and any(s.encode() in d for s in REAL_IDS)]
+
+
+def test_changing_the_anonymise_pattern_keeps_what_was_typed(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    source = tmp_path / "lab.tsv"
+    source.write_text(_anon_text(), encoding="utf-8")
+    _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
+    page.set_input_files("#tl_anon_file", str(source))
+    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    page.fill("#tl_anon_prefix", "BEAST")
+    page.select_option("#tl_anon_pattern", "custom")
+    page.fill("#tl_anon_custom_fmt", "K{:03d}x")
+    expect(page.locator("#tl_anon_prefix")).to_be_hidden()
+    for pattern in ("hash", "custom", "sequential"):
+        page.select_option("#tl_anon_pattern", pattern)
+        _wait_shiny(page)
+        page.wait_for_timeout(700)                                        # a box that is drawn again would be drawn by now
+        _wait_shiny(page)
+    expect(page.locator("#tl_anon_prefix")).to_have_value("BEAST")
+    expect(page.locator("#tl_anon_custom_fmt")).to_have_value("K{:03d}x")
+    expect(page.locator("#tl_anon_custom_fmt")).to_be_hidden()
 
 
 def test_anonymise_refuses_when_the_chosen_personal_columns_cannot_be_read(page: Page, shiny_app: ShinyAppProc, tmp_path):

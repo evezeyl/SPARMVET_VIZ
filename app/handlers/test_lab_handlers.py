@@ -680,8 +680,15 @@ def define_server(
                 },
                 selected="sequential",
             ),
-            ui.output_ui("tl_anon_prefix_ui"),
-            ui.output_ui("tl_anon_custom_ui"),
+            # shown and hidden by the page, never drawn again: what was typed stays when the pattern changes
+            ui.panel_conditional(
+                "input.tl_anon_pattern !== 'custom'",
+                ui.input_text("tl_anon_prefix", "Prefix", value="ANON", placeholder="e.g. SUBJ"),
+            ),
+            ui.panel_conditional(
+                "input.tl_anon_pattern === 'custom'",
+                ui.input_text("tl_anon_custom_fmt", "Custom format string", value="SUBJ_{:05d}", placeholder="e.g. SUBJ_{:05d} or P{i:03d}"),
+            ),
             ui.input_action_button(
                 "tl_anon_run", "Anonymise",
                 class_="btn btn-primary btn-sm mt-2",
@@ -737,27 +744,6 @@ def define_server(
                 choices=cols,
                 selected=[],
             ),
-        )
-
-    @output
-    @render.ui
-    def tl_anon_prefix_ui():
-        if input.tl_anon_pattern() == "custom":
-            return ui.div()
-        return ui.input_text(
-            "tl_anon_prefix", "Prefix", value="ANON",
-            placeholder="e.g. SUBJ",
-        )
-
-    @output
-    @render.ui
-    def tl_anon_custom_ui():
-        if input.tl_anon_pattern() != "custom":
-            return ui.div()
-        return ui.input_text(
-            "tl_anon_custom_fmt", "Custom format string",
-            value="SUBJ_{:05d}",
-            placeholder="e.g. SUBJ_{:05d} or P{i:03d}",
         )
 
     @reactive.Calc
