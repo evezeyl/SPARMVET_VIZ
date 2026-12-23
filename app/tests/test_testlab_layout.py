@@ -114,3 +114,10 @@ def test_the_banner_of_every_tool_is_test_lab_alone_then_one_grey_line():
     assert words.PREPARE_LINE == "Prepare and check files for HOME"
     source = (ROOT / "app/testlab/screen.py").read_text(encoding="utf-8")
     assert "return tool_banner(words.PREPARE_LINE, below=" in source, "Prepare and check files uses the same form"
+
+
+def test_the_help_page_describes_only_tools_that_are_in_the_menu():
+    """Item 385 (1): a tool removed from the lab must leave the help too. Every section of the help page is a tool of the menu, except "Access"."""
+    text = (ROOT / "app/src/help/test_lab.md").read_text(encoding="utf-8")
+    described = set(re.findall(r"^### (.+)$", text, re.M)) - {"Access"}
+    assert described == {words.ENTRY, *(name for _key, name, _note, _out in words.EARLIER_TOOLS)}

@@ -5,9 +5,6 @@
 ### ID Reconciliation
 Match two ID sets from different files (exact + fuzzy matching, pattern-based transformation suggestions), then save the result as a named ID transformation. One key column per run — composite keys belong in Blueprint's Joint Designer.
 
-### Data analysis recipe Scaffolding
-Generate a boilerplate data analysis recipe from uploaded files: inferred field types, primary-key candidate hints, and empty wrangling/plot stubs for you to fill in. Optionally bakes in ID Reconciliation steps produced above.
-
 ### Dummy data
 Generate synthetic test data matching a schema (AquaSynthesizer), including named error scenarios, for testing data analysis recipes without real data.
 
