@@ -84,9 +84,11 @@ def test_no_shipped_join_brings_the_metadata_in_with_an_inner_join(path):
 
 
 def test_the_look_up_list_may_still_be_an_inner_join():
-    """Her words: the look-up filter is intended. The APEC/STEC list is joined with `how: inner` in ST22_Anchor and in AR1."""
-    steps = raw_of(PIPELINES / f"{DEMO}.yaml")["joins"]["ST22_Anchor"]["tier1"]["steps"]
-    assert [s["how"] for s in steps if s.get("right_ingredient") == "APEC_STEC_virulence_genes"] == ["inner"]
+    """Her words: the look-up filter is intended. AR1 joins the APEC/STEC list with `how: inner`; ST22_Anchor marks the listed genes with a left join, so that
+    a sample with none of them stays (item 354, `test_virulence_genes_shape.py`)."""
+    for table, how in (("AR1_MLST_Serotype_Virulence", "inner"), ("ST22_Anchor", "left")):
+        steps = raw_of(PIPELINES / f"{DEMO}.yaml")["joins"][table]["tier1"]["steps"]
+        assert [s["how"] for s in steps if s.get("right_ingredient") == "APEC_STEC_virulence_genes"] == [how]
 
 
 # -- the check can fail ---------------------------------------------------------------------------------

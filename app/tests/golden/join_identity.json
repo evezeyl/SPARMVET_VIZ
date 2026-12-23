@@ -611,7 +611,7 @@
       },
       {
        "action": "polars_join",
-       "how": "inner",
+       "how": "left",
        "left_on": [
         "VF_gene"
        ],

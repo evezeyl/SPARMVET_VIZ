@@ -7,8 +7,8 @@ the plot `virulence_bar` (the table `ST22_Anchor` has one row per sample, virule
 
 What is checked: the data file has no identity or coverage column (the reason for the rule); the table of `virulence_bar` has one row per sample; its count and its text equal an
 independent reading of the data file (strip, split, whitelist); the sample with the most table rows is not the sample with the most genes; `virulence_count` of the anchor is the same
-number on every row of a sample; and, on a copy of the recipe with edited data, the edges: a gene written twice for one sample counts once, a sample with no gene of the list is not in the
-table behind the figure while every other sample is, the genes are in alphabetical order.
+number on every row of a sample; and, on a copy of the recipe with edited data, the edges: a gene written twice for one sample counts once, a sample with no gene of the list (only unlisted genes, no line in the
+file, an empty text, an empty gene name) stays with an empty gene name and counts 0, the genes are in alphabetical order.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_virulence_genes_shape.py -q
 """
@@ -133,11 +133,54 @@ def test_a_gene_written_twice_for_a_sample_counts_once(tmp_path):
     assert row["virulence_gene_count"] == len(expected) and row["virulence_genes"] == ", ".join(expected)
 
 
-def test_a_sample_with_no_gene_of_the_list_is_not_in_the_table_behind_the_figure_and_the_others_are(tmp_path):
-    victim = "16632098"
+# -- a sample with no listed gene stays (item 354; only the listed genes are counted, D-0905) -----------------------
 
-    def edit(frame):
-        return frame.with_columns(pl.when(pl.col("sample_id") == victim).then(pl.lit("sitA:  Iron transport protein")).otherwise(pl.col(RAW)).alias(RAW))
+ONLY_UNLISTED, NOT_IN_FILE, LISTED_AND_UNLISTED, EMPTY_TEXT, EMPTY_NAME = "16632098", "70113871", "93342950", "58753373", "51573804"
+NO_LISTED_GENE = (ONLY_UNLISTED, NOT_IN_FILE, EMPTY_TEXT, EMPTY_NAME)     # each of them has more than one AMR hit
 
-    bar = build(edited_copy(tmp_path, edit))["virulence_bar"]
-    assert victim not in bar["sample_id"].to_list() and bar.height == 41
+
+def made_up_virulence(frame):
+    """ONLY_UNLISTED holds genes that are not on the list; NOT_IN_FILE has no line; LISTED_AND_UNLISTED gets an unlisted gene and an entry with no gene name
+    beside its own; EMPTY_TEXT has an empty cell; EMPTY_NAME has an entry with a protein and no gene name."""
+    sid = pl.col("sample_id")
+    extra = frame.filter(sid == LISTED_AND_UNLISTED).head(1).with_columns(pl.lit("sitA:  Iron transport protein, :  A protein with no gene name").alias(RAW))
+    changed = frame.filter(sid != NOT_IN_FILE).with_columns(
+        pl.when(sid == ONLY_UNLISTED).then(pl.lit("sitA:  Iron transport protein, gad:  Glutamate decarboxylase"))
+        .when(sid == EMPTY_TEXT).then(pl.lit(None, dtype=pl.String))
+        .when(sid == EMPTY_NAME).then(pl.lit(":  A protein with no gene name"))
+        .otherwise(pl.col(RAW)).alias(RAW))
+    return pl.concat([changed, extra])
+
+
+def amr_lines(anchor, sample) -> list:
+    """The AMR hits of a sample as the anchor holds them, one entry per hit (the first virulence gene's lines, or the lines with no gene)."""
+    rows = anchor.filter(pl.col("sample_id") == sample)
+    first = rows["Selected_Virulence_Genes"][0]
+    rows = rows.filter(pl.col("Selected_Virulence_Genes").eq_missing(first))
+    return rows.select("gene", "identity", "overlap", "status", "phenotype").rows()
+
+
+def test_a_sample_with_no_gene_of_the_list_stays_with_an_empty_gene_name_and_counts_0(tmp_path):
+    shipped = build(PIPELINES, tables=("ST22_Anchor",))["ST22_Anchor"]
+    made = build(edited_copy(tmp_path, made_up_virulence), tables=("ST22_Anchor",))
+    bar, anchor = made["virulence_bar"], made["ST22_Anchor"]
+    counts = {r["sample_id"]: (r["virulence_gene_count"], r["virulence_genes"]) for r in bar.to_dicts()}
+    assert bar.height == 42
+    for sample in NO_LISTED_GENE:
+        rows = anchor.filter(pl.col("sample_id") == sample)
+        hits = amr_lines(shipped, sample)
+        assert len(hits) > 1, "the case needs a sample with several AMR hits"
+        assert rows.height == len(hits), f"{sample}: one line for each AMR hit"
+        assert rows.select("gene", "identity", "overlap", "status", "phenotype").rows() == hits
+        assert rows["Selected_Virulence_Genes"].to_list() == [None] * len(hits)
+        assert rows["VF_protein"].to_list() == [None] * len(hits)
+        assert rows["virulence_count"].to_list() == [0] * len(hits)
+        assert counts[sample] == (0, ""), sample
+    # listed and unlisted genes: only the listed ones, as before
+    mixed = anchor.filter(pl.col("sample_id") == LISTED_AND_UNLISTED)
+    assert mixed.equals(shipped.filter(pl.col("sample_id") == LISTED_AND_UNLISTED))
+    expected = genes_by_sample(VF_FILE)[LISTED_AND_UNLISTED]
+    assert counts[LISTED_AND_UNLISTED] == (len(expected), ", ".join(expected))
+    # no other sample changes
+    others = ~pl.col("sample_id").is_in([*NO_LISTED_GENE, LISTED_AND_UNLISTED])
+    assert anchor.filter(others).sort("sample_id", maintain_order=True).equals(shipped.filter(others).sort("sample_id", maintain_order=True))
