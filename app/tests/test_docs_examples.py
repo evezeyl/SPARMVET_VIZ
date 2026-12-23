@@ -22,6 +22,10 @@ and sorts every block into one of three kinds:
 A block that cannot be sorted fails with its page, its line and what to do. The check runs in profile `run` with the registries
 of the actions and of the plot components (`checker_catalogs`): no browser, no network, a few rows of invented data.
 
+The marks (rule of `rules_documentation_aesthetics.md`, section 2, item 328): `not a recipe` is for a block that is a deployment file, an
+app features file or a tutorial on YAML, never for a recipe; `refused <code>` is for an old form shown on purpose as refused. A mark is
+never added only to make the test pass: when the app refuses an example, correct the page, never silence the test.
+
 Not seen by this test: a column name written in a fragment (the data check does it), a step that fails only when it runs on data,
 the text around a block.
 
