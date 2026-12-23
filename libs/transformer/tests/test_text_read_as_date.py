@@ -185,3 +185,12 @@ def test_a_reading_that_gives_the_year_24_is_refused_whatever_stands_beside_it(f
     table = pl.DataFrame({"a": ["03/04/24"], "b": [None]}, schema={"a": pl.String, "b": pl.String}).lazy()
     with pytest.raises(TransformationError, match="read as the year 24"):
         run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
+
+
+def test_the_advice_for_a_cast_inside_arr_eval_can_be_followed():
+    table = pl.DataFrame({"a": [[1, 2]]}, schema={"a": pl.Array(pl.Int64, 2)}).lazy()
+    with pytest.raises(TransformationError, match="inside arr.eval") as told:
+        run("polars_with_columns", {"named_exprs": {"made": "pl.col('a').arr.eval(pl.element().cast(pl.Date))"}}, table)
+    assert "pl.col('x').arr.to_list().list.eval(...)" in str(told.value) + (told.value.tip or "")
+    advised = "pl.col('a').arr.to_list().list.eval(pl.element().cast(pl.Date))"
+    assert run("polars_with_columns", {"named_exprs": {"made": advised}}, table).collect()["made"].to_list() == [[datetime.date(1970, 1, 2), datetime.date(1970, 1, 3)]]

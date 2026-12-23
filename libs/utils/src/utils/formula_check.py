@@ -793,10 +793,17 @@ def _calls_in_their_scope(node: ast.AST, schema):
         yield from _calls_in_their_scope(rewrite.visit(copy.deepcopy(argument)), inside)
 
 
+def _is_array_eval(call: ast.Call) -> bool:
+    """`<value>.arr.eval(...)`."""
+    func = call.func
+    return isinstance(func, ast.Attribute) and func.attr == "eval" and isinstance(func.value, ast.Attribute) and func.value.attr == "arr"
+
+
 def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]:
     """`cast(<date type>)` of a value that is text (and `return_dtype=<date type>` with a text written in the call). `complete` says that `schema` is the whole
     table (the run): a type that still cannot be told is then refused; with a part of the table (the recipe check) it is left to the run."""
     found = []
+    in_array = {id(node) for call in ast.walk(tree) if isinstance(call, ast.Call) and _is_array_eval(call) for argument in call.args for node in ast.walk(argument)}
     for call, schema in _calls_in_their_scope(tree, schema):
         given = _argument(call, "return_dtype", 2)
         if call.func.attr in ("replace_strict", "replace") and given is not None and _date_types_in(given):
@@ -812,7 +819,11 @@ def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]
             continue
         types, missing = _resolved_types(call.func.value, schema)
         if types is None:
-            if complete and not missing:
+            if complete and not missing and id(call) in in_array:
+                found.append(f"cast to {named[0]} inside arr.eval: the app cannot tell the type of the elements of a fixed-size array, so they could be text read "
+                             f"without a format. The app {NOT_GUESSED}." + _fix("turn the array into a list first, and write list.eval in place of arr.eval: "
+                                                                                 "pl.col('x').arr.to_list().list.eval(...)"))
+            elif complete and not missing:
                 found.append(f"cast to {named[0]}: the type of the value before it cannot be told, so it could be text read without a format. "
                              f"The app {NOT_GUESSED}." + _fix("read text with its format (str.to_date('%d/%m/%Y')), or declare the column with its format"))
         elif any(_holds_text(t) for t in types):
