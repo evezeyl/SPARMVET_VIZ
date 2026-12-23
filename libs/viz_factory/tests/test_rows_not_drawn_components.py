@@ -84,6 +84,20 @@ def test_the_watched_build_is_the_build_of_plotnine(name, monkeypatch):
         assert any(loss.cause == counting.OTHER for loss in one.losses) == (name in SPOILED_BY_ANOTHER_ROW), one.losses
 
 
+def test_the_short_way_agrees_with_the_watched_build_for_every_component():
+    """On a table with no empty value: where the short way says that nothing is lost, the watched build finds nothing."""
+    answered, wrong = 0, []
+    for name in sorted(set(COMPONENT_SCHEMAS) - set(KNOWN_DEFECTS)):
+        plot = VizFactory().render(TABLE.lazy(), recipe_of(name), "p")
+        if nothing_can_be_lost(plot):
+            answered += 1
+            count = rows_not_drawn(plot)
+            if not count.known or any(one.losses or one.marks_lost or one.at_edge or one.hidden_by_zoom for one in count.layers):
+                wrong.append((name, count))
+    assert wrong == []
+    assert answered > 100, "the short way answers for most plots, else it spares nothing"
+
+
 # --- every geom and statistic: the picture is the judge ---------------------------------------------------------------
 N, HOLE = 12, 4
 _rng = np.random.RandomState(3)
