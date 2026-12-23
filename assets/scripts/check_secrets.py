@@ -202,7 +202,7 @@ def run_gitleaks(root: Path, revisions: List[str]) -> bool:
         return True
     allowed = root / ".gitleaks.toml"
     config = [f"--config={allowed}"] if allowed.is_file() else []
-    done = subprocess.run([program, "git", "--redact", "--no-banner", "--verbose", *config, f"--log-opts={' '.join(revisions)}", str(root)], capture_output=True, text=True, errors="replace")
+    done = subprocess.run([program, "git", "--redact", "--no-banner", "--verbose", *config, f"--log-opts={' '.join(revisions)}", str(root)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
         print(done.stdout + done.stderr, file=sys.stderr)
     return done.returncode == 0
