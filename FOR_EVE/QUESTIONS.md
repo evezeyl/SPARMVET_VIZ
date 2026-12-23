@@ -1161,6 +1161,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **418 (BLUEPRINT and recipes; follows 409) A date converted inside a formula or a type step:** Her answer (Eve, 2026-12-23): option a, the same rule everywhere, refused without a stated format.
 
+**419 (follows 409, 417, 418; BLUEPRINT and HOME) Where the reading rules are enforced:** Her instruction (Eve, 2026-12-23): these rules are enforced in BLUEPRINT, and the check of a recipe before it is used in HOME enforces them too.
+
 
 
 
