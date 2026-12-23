@@ -87,7 +87,7 @@ def test_a_recipe_that_is_not_available_has_no_data_warning_and_is_listed_with_i
 def test_a_very_long_recipe_id_is_in_a_box_that_wraps_inside_the_side_panel():
     """R5: a recipe id of 80 characters has no place to break and widened the box beyond the side panel; the box carries the class whose rule wraps anywhere."""
     long_id = "a_very_long_recipe_identifier_" * 3
-    html = str(handlers.gate_notes({long_id: {"problems": ["[ST02] unknown action"], "contact": None}}, {}, None, {long_id: ["a table has no rows"]}))
+    html = str(handlers.gate_notes({long_id: {"problems": ["[ST02] unknown action"], "contact": None}}, None, {long_id: ["a table has no rows"]}))
     assert html.count("spv-gate-box") >= 2 and long_id in html
     css = (Path(__file__).resolve().parents[2] / "config" / "ui" / "theme.css").read_text(encoding="utf-8")
     assert ".spv-gate-box { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }" in css

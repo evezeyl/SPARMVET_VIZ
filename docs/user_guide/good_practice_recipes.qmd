@@ -184,6 +184,8 @@ This guide describes the recipe as its author wrote it. It does not describe the
 - **Test it:** with the guide and the map only, can another person say what the recipe does and where to put a filter?
 - Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
 
+**Advices of the recipe check.** BLUEPRINT shows you advices about your recipe; users of HOME do not see them. Correct what an advice names, or explain it in the guide, so that the reader of your figures knows it too.
+
 The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
 
 A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line and of the headings may still change.

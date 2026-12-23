@@ -237,3 +237,5 @@ A recipe cannot have a metadata table unless it has at least two tables. When a 
 ## 15. The version of the recipe and of its guide (Eve, 2026-12-23, item 332; D-1695, D-1663)
 
 The version of the recipe (`info.version`) and the version named in the first line of its guide must match. When you correct the guide, raise the version and update that line; when you change the version, update that line too. Purpose: a reader trusts a guide only when it describes the recipe as it is. The app only compares the two and says when they differ; it never writes either (D-1663).
+
+**Advices of the recipe check (Eve, 2026-12-23).** Purpose: a reader of a figure must not be surprised by something the recipe maker was told and the reader was not. Context: the recipe check gives advices (for example S12, J13); BLUEPRINT shows them, HOME shows none. Rule: correct what an advice names, or explain it in the guide of the recipe.
