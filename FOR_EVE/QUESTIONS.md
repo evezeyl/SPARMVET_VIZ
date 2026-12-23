@@ -1067,6 +1067,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **371 (K9; follows 303 and 284.6.0; REOPENS the file name of D-1634, closes the open point of D-1694) The guide is named <recipe id>_guide.md:** Her answer (Eve, 2026-12-23): rename, and call the guide <recipe id>_guide.md, also beside the recipe templates, which is more homogeneous than a different name in the export. So the guide is <recipe id>_guide.md beside the template, in the session and in the export bundle. It is not named recipe_guide.md. READING, flagged (mine): a Gallery example keeps example_meta.md as its guide (D-1662); old `_readme.md` guides are renamed, not read as a second name.
 
+**372 (K10 part 1; follows 317; Exploration and Audit; PROVISIONAL words) A session label typed by the user that another session already has:** Her answer (Eve, 2026-12-23): option B. The app adds " (2)" (the next free number) and says so: "Name saved as 'My run (2)': another session has this name." Labels stay unique, typed ones too.
+
 
 
 
