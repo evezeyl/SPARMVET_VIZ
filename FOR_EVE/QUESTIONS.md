@@ -1153,6 +1153,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **414 (records, at the usage limit):** Her answers (Eve, 2026-12-23): the slider of 413 starts at 0.7; the old task "check a recipe when you choose it" (CHECK-ON-SELECT) is closed. The coordinator ensures no work is lost when the usage limit is reached; she uses the free reset when work is blocked and asks for a resume by hand.
 
+**415 (repository hygiene) A hygiene skill for the current app:** Her answer (Eve, 2026-12-23): yes; the coordinator uses the draft hygiene skill and the research of the refactoring folder as a model and adapts them to the needs of this app; the original in the refactoring folder is not modified.
+
 
 
 
