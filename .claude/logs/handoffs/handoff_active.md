@@ -4,7 +4,7 @@
 
 The blocks below this one are history. The LIVE state is the coordinator's progress file `tmpAI/coordinator/progress_2026-12-23.md` (main checkout): read it first.
 
-**Merged:** merges 9b2117aae and cd9039ed1; the records of the answers 308 to 380 (ledger D-1699 to D-1772; D-1689 retired, replaced by D-1745). Item 381 (the AR1 table keeps a sample with no listed gene) has no ledger line yet.
+**Merged:** merges 9b2117aae and cd9039ed1; the records of the answers 308 to 380 (ledger D-1699 to D-1772; D-1689 retired, replaced by D-1745). Items 381 to 383 (AR1 table, new demo data files, ResFinder genes with their category) have no ledger line yet.
 
 **Eve, 2026-12-23: finish and merge first.**
 

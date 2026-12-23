@@ -3,7 +3,7 @@
 **Workspace ID:** SPARMVET_VIZ  
 **Last sorted:** 2026-11-13. Only open and current tasks are here. Done tasks are in `.claude/tasks/tasks_archive_<unit>.md` (rule: `rules_verification_testing.md` section 4); superseded tasks, session notes and the old completed-phases table are in `outdated/tasks_before_sort_2026-11-13.md`; the original text of the backlog tasks that were shortened or merged on 2026-11-13 is in `outdated/tasks_backlog_details_2026-11-13.md`. The map of the whole `.claude` folder is `.claude/INDEX.md`.
 
-## Added 2026-12-23 (Eve's answers 308 to 378; ledger D-1699 to D-1772; item 381 has no ledger line yet)
+## Added 2026-12-23 (Eve's answers 308 to 378; ledger D-1699 to D-1772; items 381 to 383 have no ledger line yet)
 
 Order (Eve): TEST_LAB first, then BLUEPRINT 350, then the rest; nothing of TEST_LAB goes to dev before she has looked. All words on screen are PROVISIONAL.
 
