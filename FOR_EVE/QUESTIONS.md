@@ -1087,6 +1087,10 @@ Questions 1 to 5 of the coordinator's page:
 
 **381 (follows 354; demo recipe) The table AR1_MLST_Serotype_Virulence keeps every sample too:** Her answer (Eve, 2026-12-23): option A, the same fix as 354: a sample with none of the listed virulence genes stays, with an empty gene name; only listed genes are counted.
 
+**382 (demo recipe; follows 359) The demo data files are made again so that the tables agree:** Her answer (Eve, 2026-12-23): option B, make new demo files. READING, flagged (mine): the new files are invented data (no real data), made by a script with a fixed seed, in which one sample says the same in every table (sequence type, genes, predicted resistance), and keeping the odd cases the app must show (a sample missing from a table, a sample with no listed gene); the plan is shown to her before the files are replaced; the demo figures and the expected numbers of the tests are updated. She chose B and not C: no sentence about random data is added meanwhile.
+
+**383 (follows 359; demo resistance heatmap) qacE and sitABCD:** Her answer (Eve, 2026-12-23): option A, keep all the genes: they are found with ResFinder, so they go with the resistance results; and each should have its category if it can. READING, flagged (mine): the figure is titled "Genes reported by ResFinder by sequence type"; the category of each gene is taken from the recipe's lookup table of categories (which holds "Biocides / Disinfectants" and "Oxidative Stress Agents / Biocides"), by the predicted phenotype, never typed into the plot; it depends on the new demo data (382), because the phenotypes of the present files are random. How the category is shown is asked next.
+
 
 
 
