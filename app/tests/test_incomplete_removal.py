@@ -20,7 +20,8 @@ import polars as pl
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from app.modules.incomplete_removal import (
-    MAX_PLACES_CHECKED, PLACES_LISTED, candidate_places, condition_elsewhere, elsewhere_sentence, lookalike_sentence, lookalikes_remaining)
+    ACTION_SENTENCE, LIMIT_SENTENCE, MAX_PLACES_CHECKED, MAX_STEPS_CHECKED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_PLACES, OVER_STEPS, PLACES_LISTED, ConditionElsewhere, NotChecked,
+    StillThere, candidate_places, condition_elsewhere, elsewhere_sentence, lookalike_sentence, lookalikes_remaining, note_of)
 
 
 def _schema(columns, keys=("sample_id",)):
@@ -86,14 +87,14 @@ def test_the_metadata_table_is_never_named_it_is_not_an_audit_place():
     recipe["joins"]["J"]["from"] = ["S", "E", "metadata_schema"]
     recipe["joins"]["J"]["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": "metadata_schema", "how": "left", "on": "sample_id"})
     graph = build_graph(recipe)
-    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), ["T1:J"], "sample_id")]
+    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), ["T1:J"], "sample_id")[0]]
     assert "T1:metadata_schema" not in names and "T1:S" in names
 
 
 def test_candidate_places_need_the_column():
     graph = build_graph(_recipe(e_columns=("isolate", "gene")))     # E has no sample_id: the join cannot be on it, the recipe has no link to E
     plans = declared_plan_book(graph)
-    names = [p for p, _ in candidate_places(graph, plans, ["T1:S"], "sample_id")]
+    names = [p for p, _ in candidate_places(graph, plans, ["T1:S"], "sample_id")[0]]
     assert "T1:E" not in names
 
 
@@ -123,20 +124,113 @@ def test_place_without_entity_id_column_gives_rows_without_samples():
     assert "T1:S (1 row)" in elsewhere_sentence(got[0], lambda p: p)
 
 
-def test_a_place_where_the_condition_does_not_fit_the_column_is_said_not_judged_and_never_clean():
+# ---------------------------------------------------------------------------------------------------------------- not checked: silence is never "complete"
+
+def _wide(n):
+    """S joined with n other tables E0.., each read by its own plot: a removal written at T1:J leaves n+1 places to read."""
+    names = [f"E{i}" for i in range(n)]
+    schemas = {"S": _schema(["sample_id", "val"]), **{e: _schema(["sample_id", f"g_{e}"]) for e in names}}
+    steps = [{"action": "polars_join", "right_ingredient": e, "how": "left", "on": "sample_id"} for e in names]
+    plots = {"Pj": "J", "Ps": "S", **{f"P{e}": e for e in names}}
+    return {"data_schemas": schemas, "joins": {"J": {"from": ["S", *names], "tier1": {"steps": steps}}},
+            "analysis_groups": {"g": {"ui_label": "G", "plots": {p: {"ui_label": p, "from": t, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}]} for p, t in plots.items()}}}}
+
+
+def _judge(tables, nodes=None, recipe=None, written=("T1:J",), **kw):
+    graph = build_graph(recipe or _recipe())
+    return condition_elsewhere(graph, declared_plan_book(graph), nodes or [_step()], lambda g: list(written), lambda p: tables[p], ["sample_id"], **kw)
+
+
+def test_a_place_where_the_condition_does_not_fit_the_column_is_said_not_checked_and_never_clean():
     tables = _tables()
     tables["T1:E"] = pl.DataFrame({"sample_id": [1, 2, 3], "gene": ["g"] * 3}).lazy()      # a number there: "S2" cannot be read as one
+    got = _judge(tables)
+    assert [p.place for p in got[0].places] == ["T1:S"] and got[0].not_checked == (NotChecked("T1:E", NOT_FIT),)
+
+
+def test_only_unchecked_places_and_nothing_found_still_says_so():
+    tables = _tables(["S1", "S3"], ["S1", "S3"])
+    tables["T1:E"] = pl.DataFrame({"sample_id": [1, 2, 3], "gene": ["g"] * 3}).lazy()
+    note = note_of(_judge(tables), None, lambda p: p)
+    assert note.sentences == ("1 place was not checked for the same condition, so rows may remain there.",)
+    assert [items for _, items in note.listed] == [(f"T1:E: {NOT_FIT}",)]
+    assert note.advice == (LIMIT_SENTENCE,)      # nothing was found: no instruction to act
+
+
+class _Broken(RuntimeError):
+    pass
+
+
+def test_a_table_that_cannot_be_read_is_named_and_the_other_places_are_still_checked():
+    tables = _tables()
+
+    def table_of(place):
+        if place == "T1:E":
+            raise _Broken("cannot build")
+        return tables[place]
+
     graph = build_graph(_recipe())
-    got = condition_elsewhere(graph, declared_plan_book(graph), [_step()], lambda g: ["T1:J"], lambda p: tables[p], ["sample_id"])
-    assert [p.place for p in got[0].places] == ["T1:S"] and got[0].unjudged == ("T1:E",)
-    assert "Not judged" in elsewhere_sentence(got[0], lambda p: p)
+    got = condition_elsewhere(graph, declared_plan_book(graph), [_step()], lambda g: ["T1:J"], table_of, ["sample_id"], faults=(_Broken,))
+    assert [p.place for p in got[0].places] == ["T1:S"] and got[0].not_checked == (NotChecked("T1:E", NOT_READ),)
+    try:
+        condition_elsewhere(graph, declared_plan_book(graph), [_step()], lambda g: ["T1:J"], table_of, ["sample_id"])
+    except _Broken:
+        pass
+    else:
+        raise AssertionError("a fault that is not expected must reach the caller")
 
 
-def test_long_list_is_cut_after_a_few_places():
-    from app.modules.incomplete_removal import ConditionElsewhere, StillThere
-    item = ConditionElsewhere("d", "sample_id none of S2", tuple(StillThere(f"T1:X{i}", "sample_id", 1, 1) for i in range(PLACES_LISTED + 4)), True)
-    text = elsewhere_sentence(item, lambda p: p)
-    assert f"T1:X{PLACES_LISTED - 1}" in text and f"T1:X{PLACES_LISTED}" not in text and "and 4 more places" in text and f"Only the first {MAX_PLACES_CHECKED}" in text
+def test_places_over_the_bound_are_named_as_not_checked():
+    n = MAX_PLACES_CHECKED + 3
+    recipe = _wide(n)
+    frame = pl.DataFrame({"sample_id": IDS}).lazy()
+    tables = {f"T1:{t}": frame for t in ["S", *[f"E{i}" for i in range(n)]]}
+    got = _judge(tables, recipe=recipe)
+    assert len(got[0].places) == MAX_PLACES_CHECKED
+    assert [c.why for c in got[0].not_checked] == [OVER_PLACES] * 4
+    note = note_of(got, None, lambda p: p)
+    assert "4 places were not checked" in note.sentences[-1]
+    assert [len(items) for _, items in note.listed] == [MAX_PLACES_CHECKED, 4]      # the full list: every place found and every place not checked
+
+
+def test_decisions_over_the_bound_have_their_places_named_as_not_checked():
+    nodes = [_step(node_id=f"d{i}") for i in range(MAX_STEPS_CHECKED + 1)]
+    got = _judge(_tables(), nodes=nodes)
+    assert len(got) == MAX_STEPS_CHECKED + 1
+    assert got[-1].places == () and {c.why for c in got[-1].not_checked} == {OVER_STEPS} and {c.place for c in got[-1].not_checked} == {"T1:S", "T1:E"}
+
+
+def test_a_walk_that_cannot_run_is_said():
+    got = _judge(_tables(), written=("T1:nowhere",))
+    assert got[0].not_followed and not got[0].places
+    assert "could not be checked" in note_of(got, None, lambda p: p).sentences[0]
+
+
+def test_places_are_read_from_every_written_place_not_only_the_first():
+    recipe = _recipe(extra_plots={"Pz": "Z", "Pz2": "Z2"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id", "z"])          # a second independent graph
+    recipe["data_schemas"]["Z2"] = _schema(["sample_id", "z2"])
+    recipe["joins"]["K"] = {"from": ["Z", "Z2"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "Z2", "how": "left", "on": "sample_id"}]}}
+    graph = build_graph(recipe)
+    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), ["T1:J", "T1:Z"], "sample_id")[0]]
+    assert "T1:Z2" in names and "T1:S" in names
+
+
+# ---------------------------------------------------------------------------------------------------------------- the note
+
+def test_three_places_named_full_list_only_when_it_adds_something():
+    few = ConditionElsewhere("d", "c", tuple(StillThere(f"T1:X{i}", "sample_id", 1, 1) for i in range(PLACES_LISTED)), column="sample_id")
+    assert note_of([few], None, lambda p: p).listed == ()
+    many = ConditionElsewhere("d", "c", tuple(StillThere(f"T1:X{i}", "sample_id" if i else "isolate", 2, 1) for i in range(PLACES_LISTED + 4)), column="sample_id")
+    note = note_of([many], None, lambda p: p)
+    assert "and 4 more places" in note.sentences[0] and f"T1:X{PLACES_LISTED}" not in note.sentences[0]
+    assert len(note.listed[0][1]) == PLACES_LISTED + 4 and "T1:X0 (2 rows, 1 sample), column isolate there" == note.listed[0][1][0] and "column" not in note.listed[0][1][1]
+    assert note.advice == (ACTION_SENTENCE, LIMIT_SENTENCE)
+    assert "remove from all" not in " ".join(note.sentences + note.advice).lower()
+
+
+def test_an_empty_note_is_false():
+    assert not note_of([], None, lambda p: p)
 
 
 # ---------------------------------------------------------------------------------------------------------------- (b)

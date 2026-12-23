@@ -491,4 +491,4 @@ Existing tokens only. A BLUEPRINT line of the Alerts panel that opens its place 
 
 ## 23. HOME Audit mode: the sentences "incomplete removal" (question 322, D-1650, 2026-12-23; PROVISIONAL, `theme.css` after `.spv-audit-samples`)
 
-Existing tokens only. The one or two sentences under the counts line of the right panel (`.spv-audit-incomplete`) are the information line of section 20: the amber tint `#fff3cd` with the text `#856404` (section 1e) and a 3px `#ffc107` left bar, 0.75rem / 400. They are information, not an error: no error red. No new colour, no new size.
+Existing tokens only. The one or two sentences under the counts line of the right panel (`.spv-audit-incomplete`) are the information line of section 20: the amber tint `#fff3cd` with the text `#856404` (section 1e) and a 3px `#ffc107` left bar, 0.75rem / 400. They are information, not an error: no error red. The full list of places (`.spv-audit-places`, a native `details` element, 2026-12-23, questions 366 to 368) is 0.75rem `#1a1a1a` under them, its summary `#345beb` / 600 with the 2px `#345beb` focus outline. No new colour, no new size.

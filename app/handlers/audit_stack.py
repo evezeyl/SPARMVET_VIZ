@@ -222,6 +222,14 @@ def define_server(input, output, session, *,
     _graph_memo: dict = {}
     _tiers_drawn: dict = {"existing": None}     # the tier panels of the last draw (plain memory of the render, nothing reads it reactively)
 
+    _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe and table place
+
+    @reactive.effect
+    @reactive.event(input.audit_incomplete_open)
+    def _remember_open_place_list():
+        told = input.audit_incomplete_open()
+        (_open_place_lists.add if told.get("open") else _open_place_lists.discard)(told.get("key"))
+
     def _user_open_tiers():
         """The tier panels the page says are open, or None when it has not said yet. Read isolated: the answer is only kept, so a click on a tier must not draw the panel again (R4). An empty
         selection is an answer (the user folded every tier)."""
@@ -365,16 +373,29 @@ def define_server(input, output, session, *,
             return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
         def _incomplete_div():
-            """The sentences "incomplete removal" under the counts line (question 322, D-1650): the same condition would still remove rows at another place; ids that look like a removed one remain. Each only
-            when true; they inform and block nothing. The fault of a reader is told and no sentence is made up."""
+            """The note "incomplete removal" under the counts line (questions 322 and 366 to 368, D-1650): the same condition would still remove rows at another place, or places were not checked; ids that
+            look like a removed one remain. Each sentence only when true; the note informs and blocks nothing. The full list of places is a native `details` element (keyboard reachable); whether the user has it
+            open is told by the page (`audit_incomplete_open`) and read isolated, so it stays as the user left it when the panel is drawn again. The fault of a reader is told and no sentence is made up."""
             if not table_place or not open_recipe or not open_recipe.get("incomplete"):
                 return ui.span()
             try:
-                sentences = open_recipe["incomplete"](table_place)
+                note = open_recipe["incomplete"](table_place)
             except Exception as exc:
                 _reader_fault(exc, "audit_stack.incomplete", "the check for an incomplete removal is not given", TOLD_BY_THE_TABLE)
                 return ui.span()
-            return ui.div(*[ui.div(text, class_="spv-text-sm spv-audit-incomplete", role="status") for text in sentences], class_="spv-audit-incomplete-block") if sentences else ui.span()
+            if not note:
+                return ui.span()
+            line = lambda text: ui.div(text, class_="spv-text-sm spv-audit-incomplete", role="status")
+            full = ui.span()
+            if note.listed:
+                key = f"{str(active_cfg().raw_config.get('id') or '')}|{table_place}"
+                full = ui.tags.details(
+                    ui.tags.summary("All places"),
+                    *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(item) for item in items])) for head, items in note.listed],
+                    class_="spv-audit-places", open="" if key in _open_place_lists else None,
+                    **{"data-key": key, "ontoggle": "Shiny.setInputValue('audit_incomplete_open', {key: this.dataset.key, open: this.open, at: Date.now()}, {priority: 'event'})"})
+            return ui.div(*[line(t) for t in note.sentences], full, *[line(t) for t in note.advice], line(note.lookalikes) if note.lookalikes else ui.span(),
+                          class_="spv-audit-incomplete-block")
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
