@@ -39,7 +39,7 @@ def refusal(*layers):
 @pytest.mark.parametrize("name, value", [("rc", {"lines.linewidth": 3}), ("fname", "/etc/hostname")])
 def test_rc_and_fname_of_the_matplotlib_theme_are_refused_and_not_offered(name, value):
     said = refusal(layer("plotnine_theme_matplotlib", **{name: value}))
-    assert name in said and "not allowed in a recipe" in said
+    assert name in said and "cannot be written" in said
     assert name not in COMPONENT_SCHEMAS["plotnine_theme_matplotlib"]["params"]
     assert name not in argument_catalog()["plotnine_theme_matplotlib"]
 

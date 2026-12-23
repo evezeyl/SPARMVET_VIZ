@@ -1151,7 +1151,7 @@ def plotnine_theme_linedraw(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "plotnine": "exact",
     "allow_extra_params": True,
     "overlay": {},
-    "not_exposed": REFUSED_PARAMETERS["plotnine_theme_matplotlib"],
+    "not_exposed": {name: f"{why}; {instead}" for name, (why, instead) in REFUSED_PARAMETERS["plotnine_theme_matplotlib"].items()},
     "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed.",
     "yaml_example": "layers:\n  - name: plotnine_theme_matplotlib",
 })

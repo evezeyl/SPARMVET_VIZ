@@ -74,8 +74,6 @@ _VIRIDIS_PARAMS = {
     "option": {"widget": "enum", "label": "Viridis palette variant", "required": False,
                "default": "viridis",
                "options": ["viridis", "magma", "inferno", "plasma", "cividis"]},
-    "direction": {"widget": "enum", "label": "Palette direction (1=normal, -1=reversed)",
-                  "required": False, "default": "1", "options": ["1", "-1"]},
     "name": {"widget": "string", "label": "Scale title", "required": False},
     "guide": {"widget": "enum", "label": "Guide type", "required": False,
               "options": ["legend", "colorbar", "none"]},
@@ -349,11 +347,7 @@ def handle_fill_viridis_d(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["scale_color_cmap"]}],
     "plotnine": "own",
     "allow_extra_params": False,
-    "params": {
-        **_VIRIDIS_PARAMS,
-        "begin": {"widget": "number", "label": "Start of palette range (0–1)", "required": False, "default": 0},
-        "end": {"widget": "number", "label": "End of palette range (0–1)", "required": False, "default": 1},
-    },
+    "params": _VIRIDIS_PARAMS,
     "description": "Map a continuous colour variable to the perceptually-uniform viridis palette; the recommended default for sequential continuous colour scales. Not in plotnine: calls scale_color_cmap and takes the colour map from `option` (viridis when absent), written as `cmap_name`; give `option` or `cmap_name`, not both (the pair is refused).",
     "yaml_example": "layers:\n  - name: step_scale_color_viridis_c\n    params:\n      option: viridis",
 })
@@ -370,11 +364,7 @@ def handle_color_viridis_c(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["scale_fill_cmap"]}],
     "plotnine": "own",
     "allow_extra_params": False,
-    "params": {
-        **_VIRIDIS_PARAMS,
-        "begin": {"widget": "number", "label": "Start of palette range (0–1)", "required": False, "default": 0},
-        "end": {"widget": "number", "label": "End of palette range (0–1)", "required": False, "default": 1},
-    },
+    "params": _VIRIDIS_PARAMS,
     "description": "Map a continuous fill variable to the viridis palette; use for tile/raster heatmaps where perceptual uniformity is required. Not in plotnine: calls scale_fill_cmap and takes the colour map from `option` (viridis when absent), written as `cmap_name`; give `option` or `cmap_name`, not both (the pair is refused).",
     "yaml_example": "layers:\n  - name: step_scale_fill_viridis_c\n    params:\n      option: viridis",
 })

@@ -112,10 +112,8 @@ def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "nrow": {"widget": "number", "label": "Number of rows in key", "required": False},
         "ncol": {"widget": "number", "label": "Number of columns in key", "required": False},
         "reverse": {"widget": "bool", "label": "Reverse key order", "required": False, "default": False},
-        "label_position": {"widget": "enum", "label": "Key label position", "required": False,
-                           "default": "right", "options": ["top", "bottom", "left", "right"]},
     },
-    "description": "Render a discrete guide as a key-legend; the default for categorical fill/colour \u2014 configure nrow, ncol, or key size here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
+    "description": "Render a discrete guide as a key-legend; the default for categorical fill/colour \u2014 configure nrow or ncol here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
     "yaml_example": "layers:\n  - name: modif_guide_legend\n    params:\n      mapping: fill\n      nrow: 2",
 })
 def handle_guide_legend(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -141,8 +139,6 @@ def handle_guide_legend(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "params": {
         "mapping": {"widget": "string", "label": "Aesthetic to apply guide to (e.g. color, fill)", "required": True},
         "title": {"widget": "string", "label": "Colorbar title", "required": False},
-        "barwidth": {"widget": "number", "label": "Bar width (grid units)", "required": False},
-        "barheight": {"widget": "number", "label": "Bar height (grid units)", "required": False},
         "nbin": {"widget": "number", "label": "Number of color bins", "required": False, "default": 300},
         "reverse": {"widget": "bool", "label": "Reverse colorbar direction", "required": False, "default": False},
     },
@@ -172,8 +168,6 @@ def handle_guide_colorbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "params": {
         "mapping": {"widget": "string", "label": "Aesthetic to apply guide to", "required": True},
         "title": {"widget": "string", "label": "Colourbar title", "required": False},
-        "barwidth": {"widget": "number", "label": "Bar width (grid units)", "required": False},
-        "barheight": {"widget": "number", "label": "Bar height (grid units)", "required": False},
     },
     "description": "British spelling alias for guide_colorbar; identical behaviour \u2014 use whichever spelling is consistent with the rest of your data analysis recipe. Differs from plotnine: the same call as guide_colorbar of this registry, written with the other spelling.",
     "yaml_example": "layers:\n  - name: modif_guide_colourbar\n    params:\n      mapping: fill",

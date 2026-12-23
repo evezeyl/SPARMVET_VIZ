@@ -1016,14 +1016,14 @@
  },
  {
   "Category": "theme",
-  "Description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
   "Name": "`modif_theme_matplotlib`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_theme_matplotlib"
  },
  {
   "Category": "theme",
-  "Description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
   "Name": "`modif_theme_seaborn`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_theme_seaborn"
@@ -1037,7 +1037,7 @@
  },
  {
   "Category": "theme",
-  "Description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only — not for scientific publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only — not for scientific publications. Differs from plotnine: `base_size` goes to the theme (it takes no `base_family`); every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
   "Name": "`modif_theme_xkcd`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_theme_xkcd"
@@ -1758,7 +1758,7 @@
  },
  {
   "Category": "guide",
-  "Description": "Render a discrete guide as a key-legend; the default for categorical fill/colour — configure nrow, ncol, or key size here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
+  "Description": "Render a discrete guide as a key-legend; the default for categorical fill/colour — configure nrow or ncol here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
   "Name": "`modif_guide_legend`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_guide_legend\n    params:\n      mapping: fill\n      nrow: 2"
