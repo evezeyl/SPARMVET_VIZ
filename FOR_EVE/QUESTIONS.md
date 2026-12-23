@@ -945,6 +945,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **310 (small choices from the builds, point 11, Exploration and Audit) Decision numbers (D-....) in what a user reads:** Your answer (Eve, 2026-12-23): a. Remove them from every message and page a user reads (51 strings in 18 code files, and the 15 documentation pages that cite them). They stay in code comments and in the "Where:" lines. Her reason (READING, flagged): a user cannot look a number up; plain words were asked for.
 
+**311 (small choices from the builds, point 12, no mode; also the coordinator question about retiring old code) Retire two pieces of dead code:** Your answer (Eve, 2026-12-23): a. Retire the script `assets/scripts/debug_bootstrap_viz_yamls.py` and the function `compose_candidate_plan_book` now. Keep `engine_keys_migration` (old recipes and three user messages need it) and look at it again at the next release. Her reason (READING, flagged): nothing in the app uses the first two; the third still helps users.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
