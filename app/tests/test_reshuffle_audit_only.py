@@ -36,11 +36,12 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter", input_=None, session_id=None):
+def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter", input_=None, session_id=None, session_manager=None):
     state = {"plot_overrides": dict(PIN)} if pinned else {}
     if session_id:
         state["session_id"] = session_id
-    return Home(ViewWorld(tmp_path), monkeypatch, flags=AUDIT, mode=mode, subtab=f"subtab_{plot}", home_state=state, input_=input_)
+    return Home(ViewWorld(tmp_path), monkeypatch, flags=AUDIT, mode=mode, subtab=f"subtab_{plot}", home_state=state, input_=input_,
+                session_manager=session_manager)
 
 
 def clicks(name, recipe="tiny", session=""):
@@ -119,16 +120,17 @@ def test_a_click_that_overtakes_the_change_of_recipe_writes_nothing(tmp_path, mo
     """The selector already holds another recipe, but the audit steps in the state are still those of the recipe before (the sync has not run): a click drawn for the new recipe
     must not write into them. MUTATION R3: the `_steps_recipe` half of `_click_is_for_what_is_open` removed."""
     fake = mock.MagicMock()
-    h = home(tmp_path, monkeypatch, "audit", pinned=False, plot="p_table", input_=fake)
+    sessions = mock.MagicMock()
+    sessions.location_4 = tmp_path / "user"      # where the sync writes its log: not a folder named after the mock, in the project
+    h = home(tmp_path, monkeypatch, "audit", pinned=False, plot="p_table", input_=fake, session_manager=sessions)
     with reactive.isolate():
         h.effects["_sync_session_provenance"]()      # the steps in the state are now those of the recipe `tiny`
         h.inputs["data_analysis_recipe_id"] = "other_recipe"
-        session = str(h.home_state.get().get("session_id") or "")
         fake.plot_reshuffle_click_p_table.return_value = ["other_recipe", h.home_state.get().get("session_id") or ""]
         before = h.home_state.get()
         h.notes.clear()
         h.effects["_handle_reshuffle"]()
-        assert h.home_state.get() == before, session
+        assert h.home_state.get() == before
     assert len(h.notes) == 1 and "was not done for the plot 'p_table'" in h.notes[0][1], h.notes
 
 
