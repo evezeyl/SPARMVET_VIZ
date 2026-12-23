@@ -1127,6 +1127,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **401 (Exploration and Audit page, B3; priority) :** Her answer (Eve, 2026-12-23): yes to B3 ("A control that is shown does something, or says why it cannot."); tests of this are wished, because without control of what the app does it cannot be checked that it does what it should. And: priority is hygiene and closing tasks; nothing new is started before everything is cleaned and done correctly; she is to be pinged when her answers are needed.
 
+**402 (Hygiene work) Overview of tested controls:** Her answer (Eve, 2026-12-23): yes, the overview is needed and is part of the hygiene work: each control of the app is listed with the test that proves its effect, so the gaps show.
+
 
 
 
