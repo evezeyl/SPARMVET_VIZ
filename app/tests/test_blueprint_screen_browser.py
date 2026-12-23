@@ -168,7 +168,7 @@ def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_sess
     _wait(page)
     expect(page.locator("#bp-export_box")).to_contain_text("The recipe id stays 1_test_data_ST22_dummy")
     out = tmp_path / "for_home"
-    page.fill("#bp-export_target", str(out))
+    page.fill("#bp-export_home_target", str(out))
     page.click("#bp-export_home_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("HOME would open this recipe", timeout=60000)
@@ -181,7 +181,8 @@ def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_sess
     page.click("#bp-export_session_open")
     _wait(page)
     zips = tmp_path / "zips"
-    page.fill("#bp-export_target", str(zips))
+    expect(page.locator("#bp-export_session_target")).not_to_have_value(str(out))          # its own box: never pre-filled with HOME's folder
+    page.fill("#bp-export_session_target", str(zips))
     page.click("#bp-export_session_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("Session exported to", timeout=30000)

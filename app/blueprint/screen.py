@@ -253,25 +253,35 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     # ------------------------------------------------------------------ export for HOME and export of the session (design 6.2, 6.4, 8.1, 8.2)
     @render.ui
-    def export_panel():
+    def export_home_note():
+        """The words of the Export for HOME box, apart from it: they follow the recipe, and the box (with the folder the user types) is not drawn again for that."""
         rev.get()
+        m = model.get()
+        if m is None:
+            return ui.div()
+        return ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
+                      "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note")
+
+    @render.ui
+    def export_panel():
+        # Not `rev`: a redraw of the box can overwrite what is being typed. Each box has its own folder input, so one never takes the other's folder.
         kind = export_kind.get()
         m = model.get()
         if not kind or m is None:
             return ui.div()
+        target_id = "export_home_target" if kind == "home" else "export_session_target"
         with reactive.isolate():                       # a click must not draw the box again (R4); the folder the user wrote is kept
-            folder = val("export_target", "") or str(m.default_export_folder())
+            folder = val(target_id, "") or str(m.default_export_folder())
         if kind == "home":
             return ui.div(
-                ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
-                       "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note"),
-                ui.input_text("export_target", "Write the folder into", value=folder, width="100%"),
+                ui.output_ui("export_home_note"),
+                ui.input_text("export_home_target", "Write the folder into", value=folder, width="100%"),
                 ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
                 ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
         return ui.div(
             ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
                    "It keeps unfinished work too.", class_="spv-bp-note"),
-            ui.input_text("export_target", "Write the zip file into", value=folder, width="100%"),
+            ui.input_text("export_session_target", "Write the zip file into", value=folder, width="100%"),
             ui.input_checkbox("export_with_data", "Include the copies of the data files", value=False),
             ui.input_action_button("export_session_do", "Export session", class_="spv-bp-btn spv-bp-primary"),
             ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
@@ -298,7 +308,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.export_home_do)
     def _export_home_do():
         m = model.get()
-        target = (val("export_target", "") or "").strip()
+        target = (val("export_home_target", "") or "").strip()
         if m is None or not target:
             say("Write the folder to export into.")
             changed()
@@ -314,7 +324,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.export_session_do)
     def _export_session_do():
         m = model.get()
-        target = (val("export_target", "") or "").strip()
+        target = (val("export_session_target", "") or "").strip()
         if m is None or not target:
             say("Write the folder to export into.")
             changed()
