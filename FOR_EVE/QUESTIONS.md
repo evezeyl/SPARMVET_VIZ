@@ -1093,6 +1093,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **384 (follows 383; demo resistance heatmap) How the category is shown:** Her answer (Eve, 2026-12-23): option A, one panel per category, with the category as the heading of the group of genes (short forms where the names are long; a gene with two categories appears in both panels, and the figure says so).
 
+**385 (TEST_LAB, after her look at the lab; follows 347 and 356) The lab is fine, with three changes; an intermediate merge is allowed:** Her answer (Eve, 2026-12-23): the lab is fine. (1) Recipe Scaffolding is removed from the lab, as decided before (347). (2) The top banner of the central panel: "TEST LAB" in blue stays, with nothing to its right; "Prepare and check files" is merged with the grey line under it. (3) After Undo the screen does not take her back to the step where a choice is needed; she had reached the export step and had to find her way back. Not critical, but unclear: at least the help says it. (4) The rest waits until the lab is finished as she asked and tested again, by the automatic tests and in the browser. (5) The coordinator may make an intermediate commit or merge to dev if it helps, so that work does not wait too long; it then says in the commit what is done. READING, flagged (mine): for (4), the further lab items and the later builds wait; an intermediate merge needs the usual review and tests and also names what is NOT done and the known faults; for (3), help text is the minimum, and saying after Undo which step needs a choice is better if it is small; ID Reconciliation is still open (347).
+
 
 
 
