@@ -93,7 +93,7 @@ def _greater(value, threshold) -> bool:
 def best_hits(table: pl.DataFrame, name: str, gene: str, emptied: list[str]) -> pl.DataFrame:
     """The tier 1 of ResFinder and PlasmidFinder (wrangling/ResFinder_wrangling_tier1.yaml, PlasmidFinder_wrangling_tier1.yaml), step by step in plain Python and Polars.
 
-    recipe: an identity or overlap that is NaN (not measured, not calculated) is made empty first, so it is never a hit (D-0113).
+    recipe: an identity or overlap that is NaN is made empty first, so it is never a hit (D-0113).
     recipe: status is "no hit" on a line the app added (the marker is true), else "Detected"; a line passes when it is an added line or has identity above 90 AND overlap above 80
     (strictly greater; a missing value does not pass, `na: remove`); a sample whose lines ALL fail keeps ONE line, its first in the file, and that line is emptied
     (gene, phenotype, identity, overlap, accession) with the status "no hit" (D-0776, D-0777); the kept lines are sorted best first (identity, then overlap, both from the highest, then accession from the lowest, an empty one last, D-0111;

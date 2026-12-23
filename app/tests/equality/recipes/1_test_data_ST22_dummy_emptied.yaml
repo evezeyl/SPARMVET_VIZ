@@ -17,7 +17,7 @@ plot_defaults:
 data_schemas:
   ResFinder:
     ui_label: ResFinder
-    description: AMR gene detection (Gene detection). The best hit of each gene in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A hit whose identity or overlap is empty or not a number (NaN) is never kept.
+    description: 'AMR gene detection (Gene detection). The best hit of each gene in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. ResFinder never writes NaN: a sample added without a result is ''no hit''; a line that names a gene without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie.'
     source:
       type: local_tsv
     null_values:
@@ -58,11 +58,11 @@ data_schemas:
         named_exprs:
           status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
-        comment: 'A NaN identity (not measured or not calculated) is made empty, so such a hit is never the best hit. Shipped example data: 0 rows.'
+        comment: 'A NaN identity is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
         named_exprs:
           identity: pl.col('identity').fill_nan(None)
       - action: polars_with_columns
-        comment: 'A NaN overlap (not measured or not calculated) is made empty, so such a hit is never the best hit. Shipped example data: 0 rows.'
+        comment: 'A NaN overlap is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
         named_exprs:
           overlap: pl.col('overlap').fill_nan(None)
       - action: polars_with_columns
@@ -176,7 +176,7 @@ data_schemas:
           value: no hit
   PlasmidFinder:
     ui_label: PlasmidFinder
-    description: Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A hit whose identity or overlap is empty or not a number (NaN) is never kept.
+    description: 'Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result is ''no hit''; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie.'
     source:
       type: local_tsv
     null_values:
@@ -213,11 +213,11 @@ data_schemas:
         named_exprs:
           status: pl.when(pl.col('PlasmidFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
-        comment: 'A NaN identity (not measured or not calculated) is made empty, so such a hit is never the best hit. Shipped example data: 0 rows.'
+        comment: 'A NaN identity is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
         named_exprs:
           identity: pl.col('identity').fill_nan(None)
       - action: polars_with_columns
-        comment: 'A NaN overlap (not measured or not calculated) is made empty, so such a hit is never the best hit. Shipped example data: 0 rows.'
+        comment: 'A NaN overlap is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
         named_exprs:
           overlap: pl.col('overlap').fill_nan(None)
       - action: polars_with_columns
