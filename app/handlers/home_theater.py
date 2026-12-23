@@ -1814,6 +1814,7 @@ def define_server(input, output, session, *,
         # again (a return from another user space, a recipe change) does not put them back: "All rows" and the folded data panel (HOME-RETURN-STATE).
         with reactive.isolate():
             _all_rows_now = bool(safe_input(input, "preview_all_rows", False))
+            _all_rows_seen = safe_input(input, "preview_all_rows_click", 0)
             # `open=None` of an accordion opens its FIRST panel; an empty list closes all (the folded state must be written as the empty list)
             _data_panel_open = ["data_panel"] if accordion_open(input, "acc_home_data", "data_panel", True) else []
         data_preview_section = ui.div(
@@ -1829,7 +1830,8 @@ def define_server(input, output, session, *,
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
                         # the switch sits inside the panel's header button; app/src/www/preview_switch.js keeps its click from folding the panel
-                        ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
+                        ui.div(ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
+                               data_click_of="preview_all_rows", data_seen_click=str(_all_rows_seen)),
                         class_="d-flex align-items-center justify-content-between w-100 pe-3",
                     ),
                     # Phase 21-F-3: Column selector above the DataGrid
@@ -2217,13 +2219,14 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
         with reactive.isolate():
             _cur_data_view = _exploration_view()        # the choice in force: what the rows, the label and the filters read
+            seen = _clicks_seen.get("data_view", 0)
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
             selected=_cur_data_view if _cur_data_view in data_choices else None, inline=True)
         return ui.div(
             ui.div(
                 ui.tags.span("Table to view:", class_="fw-semibold me-3 spv-strip-label"),
-                radios,
+                ui.div(radios, data_click_of="data_view", data_seen_click=str(seen)),
                 class_="d-flex align-items-center",
             ),
             ui.output_ui("source_table_ui"),
@@ -2244,9 +2247,13 @@ def define_server(input, output, session, *,
             if mode in ("exploration", "audit") and (mode == "exploration" or _audit_available()) and home_mode.get() != mode:
                 home_mode.set(mode)
 
+    # STRIP-CLICK-1: the count of the last click the app has taken from each control; each draw of the control carries it, and the page (keep_click.js) puts back a later click
+    _clicks_seen: dict[str, int] = {}
+
     @reactive.Effect
     def _track_data_view_input():
         view = safe_input(input, "data_view", None)
+        _clicks_seen["data_view"] = safe_input(input, "data_view_click", 0)
         with reactive.isolate():
             if (view == "SRC" or place_path.is_choice(view)) and data_view.get() != view:
                 data_view.set(view)
@@ -2254,6 +2261,7 @@ def define_server(input, output, session, *,
     @reactive.Effect
     def _track_source_table_input():
         pick = safe_input(input, "source_table", None)
+        _clicks_seen["source_table"] = safe_input(input, "source_table_click", 0)
         with reactive.isolate():
             if pick and source_table.get() != pick:
                 source_table.set(pick)
@@ -2435,10 +2443,11 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.small("No source table feeds this plot.", class_="text-muted"), class_="d-flex align-items-center")
         with reactive.isolate():
             picked = source_table.get()
+            seen = _clicks_seen.get("source_table", 0)
         return ui.div(
             ui.tags.span("Source table:", class_="fw-semibold me-3 spv-strip-label"),
             ui.input_select("source_table", label=None, choices=tables, selected=picked if picked in tables else tables[0]),
-            class_="d-flex align-items-center",
+            class_="d-flex align-items-center", data_click_of="source_table", data_seen_click=str(seen),
         )
 
     @output
