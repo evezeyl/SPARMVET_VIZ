@@ -1059,6 +1059,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **367 (follows 322, part 2; Audit) The note shows the full list on request:** Her answer (Eve, 2026-12-23): option C. The note on the step card names three places and the count, as built, and the full list of places can be opened. It does not point to "remove from all the data", which has no screen.
 
+**368 (follows 367; Audit; PROVISIONAL words) The note says where to act:** Her answer (Eve, 2026-12-23): yes. The note of an incomplete removal adds: "To remove it there too, choose those places in Path of the data and try the same condition."
+
 
 
 
