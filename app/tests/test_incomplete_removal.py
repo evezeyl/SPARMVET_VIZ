@@ -20,7 +20,7 @@ import polars as pl
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from app.modules.incomplete_removal import (
-    ACTION_SENTENCE, LIMIT_SENTENCE, MAX_PLACES_CHECKED, MAX_STEPS_CHECKED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_PLACES, OVER_STEPS, PLACES_LISTED, ConditionElsewhere, NotChecked,
+    ACTION_SENTENCE, LIMIT_SENTENCE, MAX_PLACES_CHECKED, MAX_CONDITIONS_CHECKED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_CONDITIONS, OVER_PLACES, PLACES_LISTED, ConditionElsewhere, NotChecked,
     StillThere, candidate_places, condition_elsewhere, elsewhere_sentence, lookalike_sentence, lookalikes_remaining, note_of)
 
 
@@ -62,7 +62,7 @@ def test_same_condition_still_matches_at_places_the_step_does_not_reach():
     assert len(got) == 1
     assert {p.place: (p.rows, p.samples) for p in got[0].places} == {"T1:S": (1, 1), "T1:E": (1, 1)}
     text = elsewhere_sentence(got[0], lambda p: p)
-    assert "sample_id" in text and "T1:S (1 row, 1 sample)" in text and "where no audit step is written" in text
+    assert "sample_id" in text and "T1:S (1 row, 1 sample)" in text and "no audit step" not in text
 
 
 def test_nothing_when_the_other_places_no_longer_hold_the_value():
@@ -87,14 +87,14 @@ def test_the_metadata_table_is_never_named_it_is_not_an_audit_place():
     recipe["joins"]["J"]["from"] = ["S", "E", "metadata_schema"]
     recipe["joins"]["J"]["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": "metadata_schema", "how": "left", "on": "sample_id"})
     graph = build_graph(recipe)
-    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), ["T1:J"], "sample_id")[0]]
+    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), [("T1:J", "sample_id")])[0]]
     assert "T1:metadata_schema" not in names and "T1:S" in names
 
 
 def test_candidate_places_need_the_column():
     graph = build_graph(_recipe(e_columns=("isolate", "gene")))     # E has no sample_id: the join cannot be on it, the recipe has no link to E
     plans = declared_plan_book(graph)
-    names = [p for p, _ in candidate_places(graph, plans, ["T1:S"], "sample_id")[0]]
+    names = [p for p, _ in candidate_places(graph, plans, [("T1:S", "sample_id")])[0]]
     assert "T1:E" not in names
 
 
@@ -193,11 +193,87 @@ def test_places_over_the_bound_are_named_as_not_checked():
     assert [len(items) for _, items in note.listed] == [MAX_PLACES_CHECKED, 4]      # the full list: every place found and every place not checked
 
 
-def test_decisions_over_the_bound_have_their_places_named_as_not_checked():
-    nodes = [_step(node_id=f"d{i}") for i in range(MAX_STEPS_CHECKED + 1)]
+def test_conditions_over_the_bound_have_their_places_named_as_not_checked():
+    nodes = [_step(node_id=f"d{i}", value=("S2", f"X{i}")) for i in range(MAX_CONDITIONS_CHECKED + 1)]
     got = _judge(_tables(), nodes=nodes)
-    assert len(got) == MAX_STEPS_CHECKED + 1
-    assert got[-1].places == () and {c.why for c in got[-1].not_checked} == {OVER_STEPS} and {c.place for c in got[-1].not_checked} == {"T1:S", "T1:E"}
+    assert len(got) == MAX_CONDITIONS_CHECKED + 1
+    assert got[-1].places == () and {c.why for c in got[-1].not_checked} == {OVER_CONDITIONS} and {c.place for c in got[-1].not_checked} == {"T1:S", "T1:E"}
+    assert all(i.places for i in got[:-1])
+
+
+def test_more_steps_than_the_bound_with_one_condition_are_one_condition_and_all_judged():
+    got = _judge(_tables(), nodes=[_step(node_id=f"d{i}") for i in range(MAX_CONDITIONS_CHECKED + 3)])
+    assert len(got) == 1 and not got[0].not_checked and {p.place for p in got[0].places} == {"T1:S", "T1:E"}
+
+
+def _follow(recipe, tables, order, column_at=None):
+    """The user writes the condition at T1:J and then at each place of `order`, one step each. A step removes the rows from the table of its place and of every table built from it (the audited
+    tables). Returns the items of the note of the table T1:J after each step."""
+    graph = build_graph(recipe)
+    plans = declared_plan_book(graph)
+    built_from = {"T1:J": [], "T1:S": ["T1:J"], **{p: ["T1:J"] for p in tables if p.startswith("T1:E")}}
+    nodes, shown, out = [], dict(tables), []
+    for number, place in enumerate(["T1:J", *order]):
+        column = (column_at or {}).get(place, "sample_id")
+        nodes.append(_step(node_id=f"d{number}", place=place, column=column))
+        for table in [place, *built_from[place]]:
+            names = shown[table].collect_schema().names()
+            shown[table] = shown[table].filter(pl.col(column if column in names else "sample_id") != "S2")
+        where = {n["id"]: [n["place"]] for n in nodes}
+        reaching = [n for n in nodes if "T1:J" in [n["place"], *built_from[n["place"]]]]
+        out.append(condition_elsewhere(graph, plans, reaching, where.__getitem__, shown.__getitem__, ["sample_id"], committed=nodes))
+    return out
+
+
+def test_following_the_advice_place_by_place_shrinks_the_note_until_it_is_gone():
+    n = MAX_PLACES_CHECKED + 3
+    names = [f"T1:E{i}" for i in range(n)]
+    frame = pl.DataFrame({"sample_id": IDS}).lazy()
+    tables = {p: frame for p in ["T1:J", "T1:S", *names]}
+    states = _follow(_wide(n), tables, ["T1:S", *names])
+    total = n + 1                                                 # T1:S and every T1:E
+    for written, items in enumerate(states[:-1]):
+        (item,) = items                                           # one condition, however many steps: one sentence, one list
+        found = [p.place for p in item.places]
+        unchecked = [p.place for p in item.not_checked]
+        assert not set(found) & set(unchecked)
+        assert len(found) + len(unchecked) == total - written     # every written place is done
+        assert len(unchecked) == max(0, total - written - MAX_PLACES_CHECKED)
+    assert states[-1] == []
+
+
+def test_a_written_place_is_done_also_when_its_step_does_not_reach_the_table_shown():
+    graph = build_graph(_wide(MAX_PLACES_CHECKED + 3))
+    plans = declared_plan_book(graph)
+    frame = pl.DataFrame({"sample_id": IDS}).lazy()
+    last = f"T1:E{MAX_PLACES_CHECKED + 2}"
+    nodes = [_step(node_id="a"), _step(node_id="b", place=last)]
+    got = condition_elsewhere(graph, plans, nodes[:1], lambda g: [{"a": "T1:J", "b": last}[g]], lambda p: frame, ["sample_id"], committed=nodes)
+    assert last not in [c.place for c in got[0].not_checked] + [p.place for p in got[0].places]
+
+
+def test_two_conditions_count_each_unchecked_place_once():
+    tables = _tables()
+    tables["T1:E"] = pl.DataFrame({"sample_id": [1, 2, 3], "gene": ["g"] * 3}).lazy()
+    got = _judge(tables, nodes=[_step(node_id="a"), _step(node_id="b", value=("S3",))])
+    assert len(got) == 2 and [i.not_checked for i in got] == [(NotChecked("T1:E", NOT_FIT),)] * 2
+    note = note_of(got, None, lambda p: p)
+    assert "1 place was not checked" in note.sentences[-1] and len(set(note.sentences)) == len(note.sentences)
+
+
+def test_a_place_the_walk_cannot_follow_the_column_to_is_named_not_checked():
+    recipe = _recipe(extra_plots={"Pz": "Z", "Pk": "K"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id", "z"])
+    recipe["joins"]["K"] = {"from": ["S", "Z"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "Z", "how": "full", "on": "sample_id"}]}}
+    tables = {**_tables(), "T1:K": _ids(*IDS)}
+    got = _judge(tables, recipe=recipe)
+    assert got[0].not_checked == (NotChecked("T1:K", NOT_FOLLOWED),)
+    assert "not checked" in " ".join(note_of(got, None, lambda p: p).sentences)
+
+
+def test_a_place_where_the_column_has_another_name_is_said_in_the_sentence():
+    item = ConditionElsewhere("d", "c", (StillThere("T1:X", "isolate", 1, 1),), column="sample_id")
+    assert "T1:X (1 row, 1 sample, column isolate there)" in note_of([item], None, lambda p: p).sentences[0]
 
 
 def test_a_walk_that_cannot_run_is_said():
@@ -212,7 +288,7 @@ def test_places_are_read_from_every_written_place_not_only_the_first():
     recipe["data_schemas"]["Z2"] = _schema(["sample_id", "z2"])
     recipe["joins"]["K"] = {"from": ["Z", "Z2"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "Z2", "how": "left", "on": "sample_id"}]}}
     graph = build_graph(recipe)
-    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), ["T1:J", "T1:Z"], "sample_id")[0]]
+    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), [("T1:J", "sample_id"), ("T1:Z", "sample_id")])[0]]
     assert "T1:Z2" in names and "T1:S" in names
 
 
@@ -224,7 +300,7 @@ def test_three_places_named_full_list_only_when_it_adds_something():
     many = ConditionElsewhere("d", "c", tuple(StillThere(f"T1:X{i}", "sample_id" if i else "isolate", 2, 1) for i in range(PLACES_LISTED + 4)), column="sample_id")
     note = note_of([many], None, lambda p: p)
     assert "and 4 more places" in note.sentences[0] and f"T1:X{PLACES_LISTED}" not in note.sentences[0]
-    assert len(note.listed[0][1]) == PLACES_LISTED + 4 and "T1:X0 (2 rows, 1 sample), column isolate there" == note.listed[0][1][0] and "column" not in note.listed[0][1][1]
+    assert len(note.listed[0][1]) == PLACES_LISTED + 4 and "T1:X0 (2 rows, 1 sample, column isolate there)" == note.listed[0][1][0] and "column" not in note.listed[0][1][1]
     assert note.advice == (ACTION_SENTENCE, LIMIT_SENTENCE)
     assert "remove from all" not in " ".join(note.sentences + note.advice).lower()
 

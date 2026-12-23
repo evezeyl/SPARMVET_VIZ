@@ -7,7 +7,7 @@ look-alike id, so sentence (b) is absent: the two sentences are separate. After 
 Run (qa app features: every flag on, ghost save off):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_incomplete_removal_browser.py -q
 
-The note also says what to do and which places it does not name, counts the places not checked, and holds the full list in a fold that opens from the keyboard and keeps its state when the panel is drawn again.\n\nMutation index (each seen failing): MUTATION IB1 `audit_stack._incomplete_div` returns an empty span (no sentence on screen); IB2 the `details` is drawn closed at every draw (the open state is not kept).
+The note also says what to do and which places it does not name, and holds the full list in a fold that opens from the keyboard and keeps its state when the panel is drawn again.\n\nMutation index (each seen failing): MUTATION IB1 `audit_stack._incomplete_div` returns an empty span (no sentence on screen); IB2 the `details` is drawn closed at every draw (the open state is not kept).
 """
 import pytest
 from playwright.sync_api import Page, expect
@@ -41,10 +41,9 @@ def test_sentence_a_shows_beside_the_counts_after_a_step_and_not_the_look_alike_
     sentence = panel.locator(".spv-audit-incomplete")
     expect(sentence.first).to_contain_text("The same condition", timeout=30_000)
     expect(sentence.first).to_contain_text("would still remove rows at")
-    expect(sentence.first).to_contain_text("where no audit step is written")
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)      # the demo data hold no look-alike id: sentence (b) is absent
-    # 366, 368 and the open point: the action, the limit and the places not checked are said (15 places of the demo, the first 12 read)
-    expect(panel.locator(".spv-audit-incomplete", has_text="3 places were not checked")).to_have_count(1)
+    # 366, 368: the action and the limit are said; every place of the demo is within the bound, so none is "not checked"
+    expect(panel.locator(".spv-audit-incomplete", has_text="not checked")).to_have_count(0)
     expect(panel.locator(".spv-audit-incomplete", has_text="one of those places at a time")).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="exported as they are")).to_have_count(1)
     # 367: the full list opens from the keyboard and stays open when the panel is drawn again

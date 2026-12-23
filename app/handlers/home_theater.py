@@ -785,10 +785,13 @@ def define_server(input, output, session, *,
             def table_of(place):
                 audited_here = _audited_place_lf(place)
                 return audited_here if audited_here is not None else _original_place_lf(place)
-            items = incomplete_removal.condition_elsewhere(graph, _recipe_plans(), reaching, lambda gid: written.get(gid, []), table_of, ids, faults=TOLD_BY_THE_TABLE)
+            items = incomplete_removal.condition_elsewhere(graph, _recipe_plans(), reaching, lambda gid: written.get(gid, []), table_of, ids, faults=TOLD_BY_THE_TABLE, committed=nodes)
             audited = _audited_place_lf(node)
             found = incomplete_removal.lookalikes_remaining(_original_place_lf(node), audited, ids) if audited is not None else None
-        note = incomplete_removal.note_of(items, found, lambda p: place_line(p, raw))
+        def name_of(place):      # as "Path of the data" writes it; the audit panel's form for a place the lineage does not draw
+            name = _place_name(place)
+            return name if name != place else place_line(place, raw)
+        note = incomplete_removal.note_of(items, found, name_of)
         if any(n.why == incomplete_removal.NOT_READ for i in items for n in i.not_checked):
             return note
         if len(_incomplete_memo) >= 8:

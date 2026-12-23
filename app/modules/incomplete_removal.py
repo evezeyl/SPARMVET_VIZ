@@ -10,11 +10,15 @@ app never changes an id and never writes a step for the user.
 The places are the ticked lines of the lineage walk (`utils.lineage_walk.walk`, the same walk the audit dialog uses: the column is the same one, proved by the plan and the readings) and no second walker.
 Only a place from which a plot is read that no written place feeds is looked at (the figure that would keep the sample: a place above or beside the written one that feeds only plots the step already reaches
 cannot keep it in any figure). For each such place the step is applied to the table the place shows now (the audited one, else the original) and the rows (and samples) it would still remove are counted. The places are read from
-every place the decision is written at (each independent graph has its own).
+every place the condition is written at (each independent graph has its own).
+
+ONE CONDITION, ONCE, AND DONE IS DONE. The unit is the CONDITION, not the audit step: the steps that write the same condition (the same operator and values on the same column, or on the column the
+walk links to it under another name) are one. Every place that any committed step wrote it at, whether or not that step reaches the table shown, is done: it is neither named nor "not checked", and its
+plots count as reached. So a place is never both "would still remove rows" and "not checked" for a condition, a sentence is never repeated, and a user who follows the advice sees the note shrink.
 
 A PLACE THAT WAS NOT CHECKED IS SAID (answers 366 to 368 and the open point of the gate; D-0050): the note must never let silence read as "complete". A place is not checked when the condition cannot take
-its column (another type there), when its table cannot be read, when the walk cannot follow the column to it, when more places than the bound are candidates, or when more audit steps than the bound reach
-the table. The bounds protect the right panel from a wait: every place is one table read, again at every change of the steps (measured on the demo: 15 places 0.35 s, 25 places 0.7 s).
+its column (another type there), when its table cannot be read, when the walk cannot follow the column to it, when more places than the bound are candidates, or when more different conditions than the bound
+reach the table. The bounds protect the right panel from a wait: every place is one table read for each condition, again at every change of the steps.
 
 The words of the note (`note_of`): sentence (a) as built (three places and the count); one line "N places were not checked"; the full list of places, opened by the user (367); what the user can do (368) and
 the limit (366). No sentence points to "remove from all the data", which has no screen.
@@ -28,7 +32,7 @@ Pure: no Shiny, no file. The tables are handed in by the caller (`table_of`, a p
 Consumed by: app/handlers/home_theater.py (`_incomplete_at`); app/handlers/audit_stack.py draws the note it returns under the counts line. If deleted: the panel loses the note.
 
 # @deps
-# provides: function:note_of, class:Note, class:NotChecked, function:condition_elsewhere, function:lookalikes_remaining, function:elsewhere_sentence, function:lookalike_sentence, class:StillThere, class:ConditionElsewhere, class:LookAlikes
+# provides: function:note_of, function:candidate_places, class:Note, class:NotChecked, function:condition_elsewhere, function:lookalikes_remaining, function:elsewhere_sentence, function:lookalike_sentence, class:StillThere, class:ConditionElsewhere, class:LookAlikes
 # consumes: libs/utils/src/utils/filter_values.py (FilterValueError), libs/utils/src/utils/lineage_walk.py (walk), libs/utils/src/utils/value_variants.py (variant_groups, KINDS, spelled), app/modules/place_samples.py (sample_counts), app/modules/t3_audit_engine.py (_apply_filter_rows, describe_filter), app/modules/audit_places.py (plots_below)
 # consumed_by: app/handlers/home_theater.py (the Note it returns is drawn by app/handlers/audit_stack.py), app/tests/test_incomplete_removal.py
 # doc: .claude/design/home_audit_steps.md (C3), .claude/design/home_guardrails.md
@@ -52,20 +56,20 @@ from app.modules.t3_audit_engine import _apply_filter_rows, describe_filter
 
 ROW_STEP_TYPES = ("filter_row", "exclusion_row")     # the committed steps that remove rows by a condition
 PLACES_LISTED = 3          # places or ids named in a sentence before "and N more" (the same few as `value_variants.LINE_LIMIT`)
-MAX_PLACES_CHECKED = 12    # the most places whose table is read for one step: a bound on the cost; the places beyond it are named as not checked
-MAX_STEPS_CHECKED = 8      # the most decisions whose places are read for one table shown; the places of the others are named as not checked
+MAX_PLACES_CHECKED = 40    # PROVISIONAL: the most places whose table is read for one condition, a bound on the wait of the right panel; the places beyond it are named as not checked
+MAX_CONDITIONS_CHECKED = 8 # the most different conditions whose places are read for one table shown; the places of the others are named as not checked
 
 # why a place was not checked (PROVISIONAL words)
 NOT_FIT = "the condition does not fit the column there"
 NOT_READ = "its table could not be read"
 NOT_FOLLOWED = "the app cannot follow the column to it"
-OVER_PLACES = f"only the first {MAX_PLACES_CHECKED} places are read for one step"
-OVER_STEPS = f"only the first {MAX_STEPS_CHECKED} audit steps of a table are checked"
+OVER_PLACES = f"only the first {MAX_PLACES_CHECKED} places are read for one condition"
+OVER_CONDITIONS = f"only the first {MAX_CONDITIONS_CHECKED} different conditions are checked"
 
 # what the user can do (answer 368), and what the note does not name (answer 366); PROVISIONAL words.
 # NOT "choose those places ... and try": two places of one independent graph cannot always be chosen together (the lineage view gives one place per graph, or all its first places; `RecipeGraph.chosen_places_problem`).
-ACTION_SENTENCE = "To remove it there too, choose one of those places at a time in Path of the data, show it, build the same condition and try it."
-LIMIT_SENTENCE = "Only places that feed a plot this step does not reach are named. Other tables may still hold it, and they are exported as they are."
+ACTION_SENTENCE = "To remove them there too, take one of those places at a time: choose it in Path of the data, Show, and try the same condition."
+LIMIT_SENTENCE = "Only places that feed a plot this removal does not reach are named. Other tables may still hold these rows, and are exported as they are."
 
 
 @dataclass(frozen=True)
@@ -86,7 +90,7 @@ class NotChecked:
 
 @dataclass(frozen=True)
 class ConditionElsewhere:
-    """One decision: the words of its condition, the places where it would still remove rows and the places that were not checked (both empty only when `not_followed`: the walk of the lineage
+    """One condition (`decision`: the id of the first step that writes it): its words, the places where it would still remove rows and the places that were not checked (both empty only when `not_followed`: the walk of the lineage
     could not run, so no place is known)."""
     decision: str
     condition: str
@@ -119,26 +123,32 @@ def is_row_step(node: Dict[str, Any]) -> bool:
     return node.get("node_type") in ROW_STEP_TYPES and bool((node.get("params") or {}).get("column"))
 
 
-def candidate_places(graph: RecipeGraph, plans: Any, written: Sequence[str], column: str) -> Tuple[List[Tuple[str, str]], List[str], bool]:
-    """(candidates, not followed, walk failed): the places of the lineage that hold `column`, are not written, and feed a plot that no written place feeds. `candidates` are (place, column name there)
-    for the ticked lines of the walk from each written place; `not followed` are the places the walk cannot follow the column to (a grey line, or two columns of that name); `walk failed` is True when the
-    walk could not run from a written place (`LineageError`), so that the places it would have given are unknown."""
-    written_set = set(written)
-    covered = set(plots_below(graph, [p for p in written if graph.has_node(p)]))
+def _lines(graph: RecipeGraph, plans: Any, place: str, column: str) -> Optional[Sequence[Any]]:
+    """The lines of the walk from the column `column` of the written place, or None when the walk cannot run from there."""
+    if not graph.has_node(place):
+        return None
+    try:
+        return walk(graph, plans, Start(place, column), levels=(T1, T2, T3), kind="filter").lines
+    except LineageError:
+        return None
+
+
+def candidate_places(graph: RecipeGraph, plans: Any, written: Sequence[Tuple[str, str]]) -> Tuple[List[Tuple[str, str]], List[str], bool]:
+    """(candidates, not followed, walk failed): the places of the lineage that hold the column, do not hold the condition yet, and feed a plot that no written place feeds. `written` are
+    (place, column name there) of every place the condition is written at; `candidates` are (place, column name there) for the ticked lines of the walk from each of them; `not followed` are the places the
+    walk cannot follow the column to (a grey line, or two columns of that name); `walk failed` is True when the walk could not run from a written place, so that the places it would have given are unknown."""
+    done = {place for place, _ in written}
+    covered = set(plots_below(graph, [p for p in done if graph.has_node(p)]))
     found: Dict[str, str] = {}
     unsure: List[str] = []
     failed = not written
-    for start in written:
-        if not graph.has_node(start):
-            failed = True
-            continue
-        try:
-            lines = walk(graph, plans, Start(start, column), levels=(T1, T2, T3), kind="filter").lines
-        except LineageError:
+    for start, column in dict.fromkeys(written):
+        lines = _lines(graph, plans, start, column)
+        if lines is None:
             failed = True
             continue
         for line in lines:
-            if line.kind == "plot" or line.place in written_set or line.is_start or not graph.has_node(line.place) or graph.is_metadata_node(line.place):    # a figure is never a place (D-1456), nor is the metadata table (D-0632)
+            if line.kind == "plot" or line.place in done or line.is_start or not graph.has_node(line.place) or graph.is_metadata_node(line.place):    # a figure is never a place (D-1456), nor is the metadata table (D-0632)
                 continue
             if not (set(line.reach.plots) - covered):
                 continue
@@ -150,24 +160,61 @@ def candidate_places(graph: RecipeGraph, plans: Any, written: Sequence[str], col
     return list(found.items()), [p for p in dict.fromkeys(unsure) if p not in found], failed
 
 
-def condition_elsewhere(graph: RecipeGraph, plans: Any, nodes: Sequence[Dict[str, Any]], written_of: Callable[[str], Sequence[str]], table_of: Callable[[str], Any],
-                        id_columns: Sequence[str], max_steps: int = MAX_STEPS_CHECKED, faults: Tuple[type, ...] = ()) -> List[ConditionElsewhere]:
-    """For each decision among the committed row steps `nodes` (each decision once), the places where its condition would still remove rows and the places that were not checked. A decision with neither is
-    left out. `written_of(decision id)` gives the places the decision is written at. `table_of(place)` gives the table the place shows now (audited, else original); an exception of `faults` from reading it
-    makes that place "not checked" (the table itself tells the fault where it is shown); any other is not caught here (the caller tells it)."""
-    out: List[ConditionElsewhere] = []
-    seen = set()
-    for node in nodes:
+@dataclass
+class _Condition:
+    """One condition of the committed row steps: the id and parameters of the first step that writes it, and every (place, column there) it is written at."""
+    decision: str
+    params: Dict[str, Any]
+    written: List[Tuple[str, str]]
+
+
+def _same_values(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    return all(a.get(k) == b.get(k) for k in ("op", "value", "na", "closed"))
+
+
+def _conditions(graph: RecipeGraph, plans: Any, reaching: Sequence[Dict[str, Any]], committed: Sequence[Dict[str, Any]], written_of: Callable[[str], Sequence[str]]) -> List[_Condition]:
+    """The different conditions of the steps `reaching` the table shown, in the order committed, each with the places ANY step of `committed` wrote it at. Two steps write the same condition when operator
+    and values are equal and the column is the same: the same name, or the name the walk gives that column at the other step's place."""
+    out: List[_Condition] = []
+    linked: Dict[int, set] = {}      # the (place, column) the walk of a condition leads to, by the condition
+
+    def holds(index: int, condition: _Condition, params: Dict[str, Any], places: Sequence[str]) -> bool:
+        if not _same_values(condition.params, params):
+            return False
+        if params["column"] == condition.params["column"]:
+            return True
+        if index not in linked:
+            linked[index] = {(line.place, o.name) for place, column in condition.written for line in (_lines(graph, plans, place, column) or ()) for o in line.occurrences}
+        return any((place, params["column"]) in linked[index] for place in places)
+
+    for node, shown in [(n, True) for n in reaching] + [(n, False) for n in committed]:
         if not is_row_step(node):
             continue
-        gid = str(node.get("id"))
-        if gid in seen:
-            continue
-        seen.add(gid)
         params = dict(node.get("params") or {})
-        candidates, unsure, failed = candidate_places(graph, plans, list(written_of(gid)), params["column"])
-        read = candidates[:MAX_PLACES_CHECKED] if len(seen) <= max_steps else []
-        skipped_why = OVER_PLACES if len(seen) <= max_steps else OVER_STEPS
+        places = list(written_of(str(node.get("id"))))
+        at = [(place, params["column"]) for place in places]
+        for index, condition in enumerate(out):
+            if holds(index, condition, params, places):
+                condition.written += [w for w in at if w not in condition.written]
+                break
+        else:
+            if shown:
+                out.append(_Condition(str(node.get("id")), params, at))
+    return out
+
+
+def condition_elsewhere(graph: RecipeGraph, plans: Any, nodes: Sequence[Dict[str, Any]], written_of: Callable[[str], Sequence[str]], table_of: Callable[[str], Any],
+                        id_columns: Sequence[str], max_conditions: int = MAX_CONDITIONS_CHECKED, faults: Tuple[type, ...] = (), committed: Optional[Sequence[Dict[str, Any]]] = None) -> List[ConditionElsewhere]:
+    """For each condition of the committed row steps `nodes` (the steps that reach the table shown), the places where it would still remove rows and the places that were not checked. A condition with
+    neither is left out. `committed` are all the committed steps (`nodes` when not given): a place where one of them wrote the condition is done. `written_of(decision id)` gives the places the decision is
+    written at. `table_of(place)` gives the table the place shows now (audited, else original); an exception of `faults` from reading it makes that place "not checked" (the table itself tells the fault
+    where it is shown); any other is not caught here (the caller tells it)."""
+    out: List[ConditionElsewhere] = []
+    for number, condition in enumerate(_conditions(graph, plans, nodes, nodes if committed is None else committed, written_of), start=1):
+        params = condition.params
+        candidates, unsure, failed = candidate_places(graph, plans, condition.written)
+        read = candidates[:MAX_PLACES_CHECKED] if number <= max_conditions else []
+        skipped_why = OVER_PLACES if number <= max_conditions else OVER_CONDITIONS
         found: List[StillThere] = []
         not_checked: List[NotChecked] = [NotChecked(p, NOT_FOLLOWED) for p in unsure]
         for place, column in read:
@@ -188,26 +235,27 @@ def condition_elsewhere(graph: RecipeGraph, plans: Any, nodes: Sequence[Dict[str
                 found.append(StillThere(place, column, rows, (counts.before - counts.after) if counts is not None else None))
         not_checked += [NotChecked(p, skipped_why) for p, _ in candidates[len(read):]]
         if found or not_checked or failed:
-            condition = describe_filter(params["column"], params.get("op", "eq"), params.get("value"), params.get("na"), params.get("closed"))
-            out.append(ConditionElsewhere(gid, condition, tuple(found), tuple(not_checked), failed, params["column"]))
+            words = describe_filter(params["column"], params.get("op", "eq"), params.get("value"), params.get("na"), params.get("closed"))
+            out.append(ConditionElsewhere(condition.decision, words, tuple(found), tuple(not_checked), failed, params["column"]))
     return out
 
 
-def _still_words(p: StillThere, name_of: Callable[[str], str]) -> str:
+def _still_words(p: StillThere, name_of: Callable[[str], str], column: str = "") -> str:
     what = f"{p.rows} row{'s' if p.rows != 1 else ''}" + (f", {p.samples} sample{'s' if p.samples != 1 else ''}" if p.samples is not None else "")
-    return f"{name_of(p.place)} ({what})"
+    other = f", column {p.column} there" if column and p.column != column else ""
+    return f"{name_of(p.place)} ({what}{other})"
 
 
 def elsewhere_sentence(item: ConditionElsewhere, name_of: Callable[[str], str]) -> str:
-    """(a): "The same condition (identity < 99) would still remove rows at ResFinder: Table, T1 (12 rows, 3 samples) and 2 more places, where no audit step is written. ..." (PROVISIONAL words)."""
-    shown = ", ".join(_still_words(p, name_of) for p in item.places[:PLACES_LISTED])
+    """(a): "The same condition (identity < 99) would still remove rows at ResFinder: Table, T1 (12 rows, 3 samples) and 2 more places." (PROVISIONAL words)."""
+    shown = ", ".join(_still_words(p, name_of, item.column) for p in item.places[:PLACES_LISTED])
     more = len(item.places) - PLACES_LISTED
     tail = f" and {more} more place{'s' if more > 1 else ''}" if more > 0 else ""
-    return f"The same condition ({item.condition}) would still remove rows at {shown}{tail}, where no audit step is written. They feed a plot that the step does not reach."
+    return f"The same condition ({item.condition}) would still remove rows at {shown}{tail}."
 
 
 def note_of(items: Sequence[ConditionElsewhere], lookalikes: Optional["LookAlikes"], name_of: Callable[[str], str]) -> Note:
-    """The note of one table shown: sentence (a) of each decision, one line for the places that were not checked, the full list when a sentence does not name them all, what the user can do and the limit,
+    """The note of one table shown: sentence (a) of each condition, one line for the places that were not checked, the full list when a sentence does not name them all, what the user can do and the limit,
     and sentence (b). An empty note is false."""
     with_places = [i for i in items if i.places]
     sentences = [elsewhere_sentence(i, name_of) for i in with_places]
@@ -222,7 +270,7 @@ def note_of(items: Sequence[ConditionElsewhere], lookalikes: Optional["LookAlike
     if unchecked or any(len(i.places) > PLACES_LISTED for i in with_places):
         for item in with_places:
             listed.append((f"Would still remove rows ({item.condition})",
-                           tuple(_still_words(p, name_of) + (f", column {p.column} there" if item.column and p.column != item.column else "") for p in item.places)))
+                           tuple(_still_words(p, name_of, item.column) for p in item.places)))
         for item in items:
             if item.not_checked:
                 listed.append((f"Not checked ({item.condition})", tuple(f"{name_of(n.place)}: {n.why}" for n in item.not_checked)))
