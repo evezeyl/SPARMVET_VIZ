@@ -1099,6 +1099,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **387 (tonight only; an exception to D-0935) Two heavy test runs at the same time:** Her answer (Eve, 2026-12-23): yes, the coordinator may try; it depends on the load: it monitors the load and, if it gets too high, stops the run that is too much; the point is to avoid a crash of the computer or of the kernel. She does not need the laptop for anything else than this work today. StarUML is closed. When the coordinator needs her (for example to open StarUML again) and she is not at the computer, it sends her a ping.
 
+**388 (Exploration and Audit page, Q1; BLUEPRINT) The Claude helper waits for the click:** Her answer (Eve, 2026-12-23): option A. The helper never changes a recipe without the user's Apply: it shows its proposal with the difference, and the user applies or discards it. This is her decision, no longer only the text of an old ADR.
+
 
 
 
