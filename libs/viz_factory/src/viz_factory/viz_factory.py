@@ -5,10 +5,12 @@ from plotnine import ggplot, aes
 from typing import Dict, Any, List
 # Explicit imports to ensure registration occurs
 from viz_factory.old_names import OLD_COMPONENT_NAMES, old_name_refusal
+from viz_factory.arguments import list_only_arguments
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.component_names import plotnine_name_of
+from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
@@ -92,17 +94,31 @@ def _seed_random_components(layer_name: str, params: dict, random_state) -> dict
     return params
 
 
-def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str) -> None:
+def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: str, recipe_seed_written: bool = False) -> None:
     """Raise when a random layer writes a `random_state` that is not a number: null, the word random, other text
-    (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"). A layer that writes nothing
-    takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
+    (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"), and when an exact random layer writes no seed at all
+    (D-1603). A `modif_` layer that writes nothing takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
     not a layer and is not refused. `where` is how an error names the layer (`layer 2 (geom_point)`)."""
-    unseeded = unseeded_exact(layer_name, params)
-    if unseeded:   # D-1603: an exact random component writes its seed; no factory default is given to it
+    unseeded = unseeded_exact(layer_name, params, recipe_seed_written)
+    if unseeded:   # D-1603: an exact random component writes its seed (on the layer, or once in plot_defaults); no factory default is given to it
         raise plot_failure(plot_id, unseeded[0], unseeded[1], layer=where,
                            evidence={"random_state": params.get("random_state")}, reference="rules_viz_factory.md section 8")
     if "random_state" in params and is_random_layer(layer_name, params):
         _refuse_non_number(where, params["random_state"], plot_id)
+
+
+def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: str) -> None:
+    """Raise when a layer writes a text where plotnine takes a list (`limits: abc`): plotnine would read it letter by letter and draw another picture
+    without a word. The same rule as the recipe check (`utils.list_params`; the parameters are read from plotnine, `arguments.list_only_arguments`)."""
+    try:
+        list_only = list_only_arguments(layer_name)
+    except KeyError:
+        return      # an unknown component is refused by its own message below
+    for key, value in params.items():
+        text = text_for_list(layer_name, key, value, list_only)
+        if text:
+            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
+                               evidence={key: value}, reference="ADR-106 V4")
 
 
 def _refuse_non_number(where: str, written, plot_id: str) -> None:
@@ -358,8 +374,9 @@ class VizFactory:
             if not layer_name:
                 raise plot_failure(plot_id, "a layer has no name", "write name: plotnine_geom_point (or another component) for every layer",
                                    layer=where)
+            _refuse_text_for_list(layer_name, layer_params, plot_id, where)
             if layer_name not in BATCHED_COMPONENTS:
-                _refuse_unseeded_layer(layer_name, layer_params, plot_id, where)
+                _refuse_unseeded_layer(layer_name, layer_params, plot_id, where, "random_state" in plot_defaults)
                 layer_params = _seed_random_components(layer_name, layer_params, recipe_seed)
             try:
                 component_func = get_component(layer_name)

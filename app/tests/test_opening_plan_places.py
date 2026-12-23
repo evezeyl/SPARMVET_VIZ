@@ -29,3 +29,11 @@ def test_the_composition_order_names_a_plot_by_its_figure_node():
     r = raw()
     order = composition_order(r, build_graph(r))
     assert "P:p_3" in order and not any(n.startswith("T3:p_") for n in order)
+
+
+def test_the_plan_builds_the_tables_first_then_the_named_places_then_the_plots():
+    """The plan is ordered by kind: every table (tier1) before any named T2, every named T2 before any named T3, every named T3 before any plot (the first test above names the kinds, not their order).
+    MUTATION O1: `plan_places` lists the plots or the named places before the tables."""
+    rank = {"tier1": 0, "tier2": 1, "tier3": 2, "plot": 3}
+    kinds = [rank[kind] for kind, _, _ in plan_places(raw())]
+    assert kinds == sorted(kinds) and set(kinds) == {0, 1, 2, 3}

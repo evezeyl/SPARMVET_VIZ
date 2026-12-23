@@ -20,6 +20,7 @@ This FAQ captures the strategic "Whys" and "How-To" patterns discovered during t
 
 ### Why do we use "Tiered" Wrangling (T1, named T2, named T3)?
 **Answer**: Efficiency at scale. 
+
 - **Tier 1 (Anchor)** is your "Single Source of Truth"—a clean, wide Parquet file shared by all analysts. 
 - **A named T2 (Branch)** is a table made from a T1 with steps of its own, for example where we unpivot or aggregate data for a visualization; a named T3 is made from a named T2 in the same way. A plot only draws: it reads one of these places with `from:` and holds no steps. 
 - **Strategy**: By splitting them, we ensure that adding a new plot doesn't require re-cleaning the entire raw dataset.
@@ -37,22 +38,26 @@ This FAQ captures the strategic "Whys" and "How-To" patterns discovered during t
 
 ### What is the "Backbone Rule" in Assembly?
 **Strategy**: The `DataAssembler (data_assembler.py)` uses **Position-Based Initialization**. It always treats the very first entry in the `from:` list of a joined table as the "Backbone" of the assembly.
+
 - Any action in your step list that isn't a `polars_join` (like `modif_filter` or `polars_rename`) is automatically applied to this evolving Backbone.
 - **Tip**: You can control the base of your assembly simply by changing the order of the `from:` list.
 
 ### What is the "Mirror Strategy" for splitting data?
 **Strategy**: In SPARMVET, data flows linearly. To "split" a dataset and rejoin it later (e.g., to handle both Genotypes and Plasmids from the same source), you define the source **twice** in your data analysis recipe under different IDs.
+
 1. Define **Mirror A** (Focus on Genotypes) and **Mirror B** (Focus on Plasmids).
-2. Use a `join` in the `joins` to bring them back together.
+2. Use a `polars_join` in the `joins` to bring them back together.
 - **Why**: This avoids "Row Explosion" (Cartesian products) and keeps your processing memory-safe and lazy.
 
 ### When should I use "Pruning Before Expansion"?
-**Strategy**: Always drop unnecessary columns *before* performing an `explode` or `unpivot`. 
+**Strategy**: Always drop unnecessary columns *before* performing a `polars_explode` or `polars_unpivot`. 
+
 - **The Math**: If you have 50 extra columns and you explode a row into 10 parts, you just created 500 cells of redundant data.
 - **The Fix**: Use `polars_drop` (or a `polars_select` of the columns you need) as the first step in your `tier1` wrangling to keep the data stream lightweight before the explosion.
 
 ### How do I audit for "Row Explosion" (Cartesian Products) in complex joins?
 **Answer**: Write what you expect in the join step: `validate: m:1` (or `1:1`) on `polars_join` makes Polars stop when the right table has repeated keys, so a Cartesian product cannot happen silently.
+
 - **Reasoning**: In complex genomic assemblies (like the ST22 data analysis recipe), joining metadata (1:1) with Gene finds (1:Many) causes a controlled explosion. However, joining two 1:Many sets without grouping can cause a Cartesian Product (thousands of unwanted rows).
 - **The Audit**: Run `libs/transformer/tests/debug_assembler.py` and compare the row count of the result with the number of unique sample IDs; a ratio far above the known genomic density (usually <50 rows per sample) flags a relational integrity issue.
 
@@ -80,7 +85,7 @@ Use the column selector (selectize multi-select) above the **Data Preview** tabl
 
 ### How do I make an audit step that reaches only one plot?
 
-In Audit mode, show the table the plot reads, build the condition and press **Try**. When two or more plots are built from that table, the bar has the control **This step reaches**: "Every plot that reads this table (N)" (the default) or "Only <plot>". A line under it says where the step will be written and which plots it reaches, before you add it. Details: [The Audit Pipeline](../user_guide/audit_pipeline.qmd).
+In Audit mode, show the table the plot reads, build the condition and press **Try**. When two or more plots are built from that table, the bar has the control **This step reaches**: "Every plot that reads this table (N)" (the default) or "Only `<plot>`". A line under it says where the step will be written and which plots it reaches, before you add it. Details: [The Audit Pipeline](../user_guide/audit_pipeline.qmd).
 
 ### How do I export my results?
 
@@ -127,14 +132,17 @@ layers:
 
 ### Do I need to redefine types after a step?
 **Strategy**: No. The `type` of each field in `input_fields` is a Polars type name and is handed to the reader, so the column has that type when the first step runs.
+
 - You only need a `polars_cast` step if a wrangling step changed the type (e.g., a calculation turning a category into a float). A cast that would lose decimals stops and names the value.
 
 ### What happens if I omit a column from `input_fields`?
 **Strategy**: Only the columns written in `input_fields` are read. A column of the file that is not declared is not imported (the import reports how many were left out), and a declared column that is missing from the file stops the load.
+
 - To remove a column later in the pipeline, use `polars_drop`, or end the join's tier 1 with a `polars_select` of the columns to publish.
 
 ### Why do I need quotes around `"on":` in my joins?
 **Hazard (ADR-012b)**: YAML parsers interpret unquoted `on:` as the boolean `True`. 
+
 - **The Hack**: Always write `'on': [sample_id]` (with quotes) to ensure the engine receives a string key rather than a boolean.
 
 ---

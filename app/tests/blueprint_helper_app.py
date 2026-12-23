@@ -29,7 +29,7 @@ from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 
 REPO = Path(__file__).resolve().parents[2]
-FOLDER = Path(os.environ.get("SPARMVET_TEST_BLUEPRINT_FOLDER") or REPO / "tmpAI" / "browser_state" / "blueprint_helper_app")
+FOLDER = Path(os.environ["SPARMVET_TEST_BLUEPRINT_FOLDER"])
 LOG = Path(os.environ.get("SPARMVET_TEST_HELPER_LOG") or FOLDER / "requests.jsonl")
 MODE = os.environ.get("SPARMVET_TEST_HELPER_MODE", "both")
 

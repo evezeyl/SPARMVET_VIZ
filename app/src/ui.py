@@ -3,8 +3,9 @@
 # consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20), app/testlab/screen.py (testlab_ui: the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
-# consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/step_bar.js (the switch of the step bar), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
+# consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
 # consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
+# consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
 # @end_deps
@@ -157,12 +158,12 @@ app_ui = ui.page_fillable(
         # the "All rows" switch of the data preview sits in a panel header: its click must not fold the panel
         ui.tags.script(src=_versioned("/preview_switch.js")),
         ui.tags.script(src=_versioned("/tab_reclick.js")),
+        ui.tags.script(src=_versioned("/guide_fold.js")),      # the fold of the recipe guide panel tells the app (item 302)
         # the places of the audit dialog as the path of the lineage; the places that follow from a ticked place are derived (greyed)
         # the lineage panel of HOME in Audit mode: the list and the map of dots to choose the place of an audit step (D-0629, D-0634)
         ui.tags.script(src=_versioned("/lineage_view.js")),
         # the line "Counting the rows each place loses..." at the click on Try (FLOW-1): the server cannot show a line while it works
         ui.tags.script(src=_versioned("/trial_counting.js")),
-        ui.tags.script(src=_versioned("/step_bar.js")),
         # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
         ui.tags.script(home_return.data_script(frame_widths.HOME)),
         ui.tags.script(src=_versioned("/return_state.js")),
@@ -234,6 +235,7 @@ app_ui = ui.page_fillable(
             if not bootloader.get_sidebar_config("home", "right").visible
             else ui.layout_sidebar(
                 ui.sidebar(
+                    ui.output_ui("recipe_guide_panel_ui"),     # the guide of the recipe, in both modes, above the audit panel (recipe_guide_handlers.py; D-1655)
                     ui.output_ui("right_sidebar_content_ui"),
                     id="audit_sidebar",
                     bg="#c0c0c0",

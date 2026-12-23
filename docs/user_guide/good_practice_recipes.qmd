@@ -56,6 +56,7 @@ completion:
 ```
 
   The sentence is yours: it says what an added line means for that table (a result that was not produced, an entity that was not sent to the tool, a tool that ran and found nothing). The metadata gets its own sentence. The checker refuses a table that declares an entity id and has no such block (E04), a block with a wrong key or a missing or empty sentence (E05), and a block where nothing is completed (E07); it does not judge what your sentence says. The generators write a starting sentence that claims nothing ("Not yet stated by the recipe maker: ..."): replace it. The recipe never records how many lines were added.
+
 - **Keep the marker column.** A `polars_select` that lists a fixed set of columns drops the marker: add it to the list if the results need it (the shipped tables MLST and VirulenceFinder do, in their first step), or treat the added lines before that step (the shipped table ResFinder gives them the status `Not Found` and counts them as 0 genes) and drop the marker on purpose (the shipped joined tables do). The count of rows of a table that was completed includes the added lines.
 - **A line with no usable id** (an id that is missing, empty or only spaces) is not an id. It stays where it is, it is not completed and it is listed in the log. The app does not remove or repair it: you remove it with a visible step of the recipe.
 - **Nothing blocks.** The app compares the ids and tells you: which ids of a result table are not in the metadata, which ids of the metadata are not in a result table, and, after the completion, that every table holds the same ids (a difference there is a bug of the app). These are warnings. They never refuse or hide a recipe.
@@ -108,7 +109,7 @@ The app removes by the key. Three ways of writing a recipe make the key hard to 
 
 ## What the app follows, and what it does not
 
-The app follows a column through the steps it can read. It reads the names the step writes, never the formula. There is one exception: when you drop a column in HOME, the app also reads which columns the formulas of the later steps use, and refuses the drop when one of them uses the column.
+The app follows a column through the steps it can read. It reads the names the step writes, never the formula.
 
 It follows these steps: `polars_rename`, `polars_join`, `polars_drop`, `polars_select`, `polars_with_columns` (the names it writes), `polars_cast` and `polars_group_by` (the group columns and the names of the aggregates). It also follows steps that only remove, reorder or pick rows and cannot change the columns: `modif_filter`, `polars_sort`, `polars_unique`, `polars_drop_nulls`, `polars_sample`, `polars_head`, `polars_tail`, `polars_slice`, `polars_limit`, `polars_gather_every`, `polars_remove`, `polars_top_k` and `polars_bottom_k`.
 
@@ -158,6 +159,34 @@ Where a user removes samples, the rule for the user, which the author should kno
 
 - A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
 - To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
+
+## Write a guide for the reader
+
+The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe**. A recipe without a guide works; HOME then says that you wrote none.
+
+<!-- example: not a recipe -->
+```markdown
+Written for recipe version: 1.8
+
+This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
+
+## The question this recipe answers
+## The data it expects
+## The steps and places, and what happens there
+## What each figure shows and does not show
+```
+
+- **The first line** names the version of the recipe, exactly as `info.version` writes it. Change it when you have read the guide again after a change of the recipe. HOME tells the reader when the two differ; it does not compare the steps.
+- **The second paragraph** is the same in every guide. Copy it as it is.
+- **The four headings.** The fourth is optional. HOME tells the reader which one is missing or empty.
+- **Say where a filter belongs.** Name the places as the map "Path of the data" names them, and say what a filter there reaches.
+- **Give your reasons, and only real ones.** When a limit has no reason you can give, write "no justification given". Do not make one up.
+- **Test it:** with the guide and the map only, can another person say what the recipe does and where to put a filter?
+- Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
+
+The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
+
+A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line and of the headings may still change.
 
 ## Not decided yet
 

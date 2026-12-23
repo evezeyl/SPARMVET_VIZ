@@ -84,3 +84,15 @@ def test_the_type_the_user_changed_is_kept(files, tmp_path):
     model = ScreenModel(created.session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
     rows = {r["name"]: r["type"] for r in model.fields_of(model.selection("fields:isolates"))}
     assert rows["weight"] == "String"
+
+
+def test_a_new_plot_with_an_old_component_name_is_refused_with_the_new_name(files, tmp_path):
+    """screen_model.branch() hands the real catalogue of old names to the factory: `geom_point` is refused, `plotnine_geom_point` works."""
+    store = DraftStore(tmp_path / "bp")
+    created = create_session(store, "iso", "Isolates", [TableChoice(files.folder / "isolates.tsv", "isolate")], [])
+    model = ScreenModel(created.session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+    sel = model.selection("tier:schema:isolates:tier1")
+    old = model.branch(sel, "new_plot", new_id="p_old", group="g", group_label="G", layers=[{"name": "geom_point"}])
+    assert old.__class__.__name__ == "Refused" and "plotnine_geom_point" in old.text
+    new = model.branch(sel, "new_plot", new_id="p_new", group="g", group_label="G", layers=[{"name": "plotnine_geom_point"}])
+    assert new.__class__.__name__ == "Done"

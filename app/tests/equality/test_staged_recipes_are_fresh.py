@@ -66,3 +66,26 @@ def test_the_freshness_check_can_fail():
     assert _without_location(edited) == _without_location(SHIPPED["data_schemas"]["ResFinder"]), "precondition: the staged copy is fresh"
     edited["tier1"]["steps"].append({"action": "polars_head", "n": 1})
     assert _without_location(edited) != _without_location(SHIPPED["data_schemas"]["ResFinder"])
+
+
+def _generate_into(tmp_path: Path):
+    """Run the generator into `tmp_path`, laid out like the project (`app/tests/equality` inside it): the example-data paths are relative to the recipe, so the depth must match."""
+    import subprocess
+    import sys
+    out = tmp_path / "app/tests/equality"
+    subprocess.run([sys.executable, str(Path(m.__file__)), "--out-dir", str(out), "--layout-root", str(tmp_path)], check=True, cwd=REPO, capture_output=True, text=True)
+    return {p.relative_to(out).as_posix(): p.read_bytes() for p in sorted(out.rglob("*")) if p.is_file()}
+
+
+def test_the_generator_writes_exactly_the_staged_files_in_git(tmp_path):
+    """Every staged recipe, example-data file, data file and EDITS.md equals what `make_dirty_data.py` writes now (EQUALITY-DIRTY-DATA-GENERATOR).
+
+    A hand edit of a staged file, or a change of the shipped recipe (its info, its steps) that the staged files do not follow, fails here and names the file.
+    MUTATION (seen failing, 2026-12-22): a hand edit of `join_type: left` in a staged recipe, and the stale `version: '1.8'` of the staged info."""
+    here = Path(__file__).parent
+    generated = _generate_into(tmp_path)
+    assert generated, "the generator wrote nothing"
+    tracked = {p.relative_to(here).as_posix(): p.read_bytes() for sub in ("data", "recipes") for p in sorted((here / sub).rglob("*")) if p.is_file()}
+    assert sorted(generated) == sorted(tracked), f"files differ: only generated {sorted(set(generated) - set(tracked))}, only tracked {sorted(set(tracked) - set(generated))}"
+    differ = [name for name in generated if generated[name] != tracked[name]]
+    assert differ == [], f"stale, run app/tests/equality/make_dirty_data.py again: {differ}"

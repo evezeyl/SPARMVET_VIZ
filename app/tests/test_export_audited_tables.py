@@ -271,3 +271,43 @@ def test_a_column_drop_for_one_plot_of_the_column_that_plot_draws_is_refused_by_
     members, _ = export(tmp_path, monkeypatch, nodes, shared_t3=True, refused=True)
     said = members["EXPORT_NOT_CREATED.txt"].decode()
     assert "sample_id" in said and "p_steps" in said, said
+
+
+def _export_recording_the_drawn_tables(root, monkeypatch, nodes, *, world=None, notes=None):
+    """The real export, with the rows each plot is drawn from recorded: `(members, drawn)`, `drawn[plot_id]` the sorted `sample_id` of the table handed to the plot engine."""
+    from app.shared.engines import PlotEngines
+
+    world = world or world_of(root)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    drawn: dict = {}
+    real_render = PlotEngines.render
+    monkeypatch.setattr(PlotEngines, "render", lambda self, df, recipe, plot_id, **kw: (
+        drawn.__setitem__(plot_id, sorted(df.collect()["sample_id"].to_list())), real_render(self, df, recipe, plot_id, **kw))[1])
+    archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, notes if notes is not None else [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
+    return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, drawn
+
+
+def test_each_plot_of_the_export_is_drawn_from_the_table_of_the_place_it_reads_the_audited_one_when_a_step_reaches_it(tmp_path, monkeypatch):
+    """The picture and the table file agree (D-1516, D-1614): with no step each plot is drawn from the table of its place (the file of that place); with an audit step at the named T3 of
+    `p_steps` that plot is drawn from the audited table (the audited file) and `p_plain`, beside it, from the original. It was held by a per-plot T3 file test removed with the `from:`
+    change. MUTATION P1: the export draws every plot from the original table of its place."""
+    members, drawn = _export_recording_the_drawn_tables(tmp_path / "plain", monkeypatch, [])
+    assert drawn["p_plain"] == sorted(tsv(members, "C/T2_c_t2.tsv")["sample_id"].to_list())
+    assert drawn["p_steps"] == sorted(tsv(members, "C/T3_p_steps_t3.tsv")["sample_id"].to_list())
+    members, drawn = _export_recording_the_drawn_tables(tmp_path / "audit", monkeypatch, [step("T3:p_steps_t3", op="ne", value=4, reason="s4 failed")])
+    original, audited = tsv(members, "C/T3_p_steps_t3.tsv")["sample_id"].to_list(), tsv(members, "C/T3_p_steps_t3_audited.tsv")["sample_id"].to_list()
+    assert "s4" in original and "s4" not in audited
+    assert drawn["p_steps"] == sorted(audited) and "s4" not in drawn["p_steps"]
+    assert drawn["p_plain"] == sorted(tsv(members, "C/T2_c_t2.tsv")["sample_id"].to_list()), "the plot beside the audited place keeps the original"
+
+
+def test_a_plot_whose_named_t3_cannot_be_built_is_not_drawn_the_bundle_says_so_and_the_other_plot_is_exported(tmp_path, monkeypatch):
+    """Nothing is lost silently: the named T3 drops a column that is not there; its table file is an `_ERROR.txt`, `p_steps` has no picture, a note names it, and `p_plain` is drawn and
+    written. MUTATION F1: `_lost` in `export_handlers.py` keeps nothing (no note names the plot)."""
+    world = Tier3World(tmp_path, tier2=(KEEP_FROM_2,), tier3=[{"action": "polars_drop", "columns": ["nope"]}])
+    notes: list = []
+    members, drawn = _export_recording_the_drawn_tables(tmp_path, monkeypatch, [], world=world, notes=notes)
+    assert "C/T3_p_steps_t3_ERROR.txt" in members and "C/T3_p_steps_t3.tsv" not in members
+    assert "p_steps" not in drawn and not any(n.endswith("plots/p_steps.png") for n in members)
+    assert "p_plain" in drawn and any(n.endswith("plots/p_plain.png") for n in members)
+    assert [m for kind, m in notes if kind in ("error", "warning") and "p_steps" in m], notes

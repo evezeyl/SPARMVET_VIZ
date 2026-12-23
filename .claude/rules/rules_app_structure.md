@@ -44,6 +44,7 @@ app/
 │   ├── orchestrator.py         # DataOrchestrator — HOME's build: the session's files (locator), the keys and cache (utils.table_keys), the audit copies, the tier 3;
 │   │                           # it runs the parts, the store and the explanations of app/shared/build.py (BP-S8a, BP-S8b, BP-S8c).
 │   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
+│   ├── page_connection.py      # keeps the page of the user connected while the app works for a long time (opening a large recipe). Without it the web server closes the page after 20 seconds without an answer, and the user sees a grey page that never comes back. (No Shiny.)
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
 │   ├── test_lab_studio.py      # TestLabStudio — TEST_LAB tools (renamed from dev_studio.py).
 │   ├── session_manager.py      # SessionManager — session ghost files, legacy format refusal.
@@ -60,6 +61,14 @@ app/
 │   ├── audit_add.py            # The audit entry, one place at a time: "Confirm and add", the pending places, the coverage of a decision (no Shiny).
 │   ├── audit_log.py            # The audit log of a session: records, hash chain, human view, size warning (no Shiny).
 │   ├── audit_log_use.py        # Where the log is and the writes the entry, the bin, the restore and the export make; never stops a step (no Shiny).
+│   ├── audit_readers.py        # Who reads a place, said before an audit step is added there: the lines "who reads this place" of the trial panel; informs, refuses nothing (no Shiny).
+│   ├── step_reach.py           # Which plots an audit step reaches and which place holds it: the choice "every plot that reads this table" or "only one plot", with the plain sentence (no Shiny).
+│   ├── place_path.py           # The places of a plot and HOME's data choice in the `from:` form: plot_path, choices, table_choices, resolve (no Shiny).
+│   ├── recipe_open.py          # The one tuple RECIPE_CANNOT_OPEN: what "the open recipe cannot be opened now" means for a reader that runs inside a reactive effect or calc (no Shiny).
+│   ├── export_places.py        # The places an export writes as table files (T1, named T2 and T3, `_audited` copies) and the one reader of their tables (no Shiny).
+│   ├── export_lineage.py       # The nodes and edges of `lineage/lineage_graph.json` and of the Data Lineage diagram, taken from the recipe graph (no Shiny).
+│   ├── export_audit_check.py   # The check of the audit steps before an export writes anything: a failed step is told by name, a fault of the machine is raised as it is (no Shiny).
+│   ├── export_fault.py         # The one plain line when an export ends in a fault that no refusal names (no Shiny).
 │   ├── audit_tiers.py          # The right panel of Audit mode per tier: which tiers the item shown has, the recipe's own steps (no Shiny).
 │   ├── view_badge.py           # What a data/plot panel shows (e.g. "T2 identical to T1").
 │   ├── renamed_keys.py         # Old configuration key/flag/name refusal (ADR-091/092).
@@ -174,7 +183,10 @@ def define_server(input, output, session, *,
 | The step bar (the entry that creates an audit step: what it acts on, the kind switch, the step in words, the button Try) | `app/handlers/step_bar_handlers.py` (words: `app/modules/step_bar.py`) |
 | What Try, the marks, the reason and Add to audit pipeline do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`) |
 | Data preview column selector | `app/handlers/home_theater.py` |
-| Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` |
+| Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` (the places it writes: `app/modules/export_places.py`; the lineage graph: `export_lineage.py`; the check of the steps before it writes: `export_audit_check.py`; a fault no refusal names: `export_fault.py`) |
+| Whether the open recipe can be opened (the one tuple a reader inside an effect catches) | `app/modules/recipe_open.py` |
+| The places a plot reads and HOME's data choice (`from:` form) | `app/modules/place_path.py` |
+| Which plots an audit step reaches, and who reads a place | `app/modules/step_reach.py`, `app/modules/audit_readers.py` |
 | Import an export bundle or a session zip (one reader, all checks before anything is written, ADR-108) | `app/modules/session_import.py` (pure logic) / `app/handlers/session_handlers.py` (both Import controls hand it the file) |
 | The session part of an export bundle and of a session zip (one writer), the steps check of an export | `app/modules/session_part.py` (the writer itself: `SessionManager.write_session_part`) |
 | Session save / restore / import / delete | `app/handlers/session_handlers.py` |

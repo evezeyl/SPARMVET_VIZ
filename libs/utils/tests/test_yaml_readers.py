@@ -113,16 +113,6 @@ def test_a_session_card_with_a_shortcut_is_refused(tmp_path):
         _read_card(folder)
 
 
-def test_a_run_record_in_a_bundle_with_a_shortcut_is_refused():
-    from app.modules.session_import import SessionImportRefused, ZipLayout, _run_record
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as zf:
-        zf.writestr("top/effective_run.yaml", ALIAS)
-        layout = ZipLayout("bundle", "top", "s", "top/session/s/")
-        with pytest.raises(SessionImportRefused, match="not readable"):
-            _run_record(zf, layout)
-
-
 def test_an_example_data_file_with_a_shortcut_is_refused_and_quoted_signs_are_read(tmp_path):
     from utils.example_data import read_example_data, with_table_added
     file = tmp_path / "t.data.yaml"

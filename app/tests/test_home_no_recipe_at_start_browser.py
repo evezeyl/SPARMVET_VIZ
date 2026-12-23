@@ -20,6 +20,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from app.tests.conftest import own_run_folder
 import pytest
 import yaml
 from playwright.sync_api import Page, expect
@@ -42,12 +43,16 @@ def _free_port() -> int:
 def _deployment(tmp_path: Path, recipes_dir: str, **extra) -> tuple[Path, Path]:
     user = tmp_path / "user"
     user.mkdir(exist_ok=True)
+    # a copy of the gallery folder (the app rewrites its index at start; a test must not change a tracked file); the folder keeps its name
+    gallery = tmp_path / "gallery_data"
+    if not gallery.exists():
+        shutil.copytree(REPO / "assets" / "gallery_data", gallery)
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",
         # Rule 8 (D-1157): a missing `users` line counts as many, and the developer app features allow the Claude login, so the app is refused at start
         "users": "one",
-        "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
+        "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": str(gallery)},
         **extra,
     }
     path = tmp_path / "dep.yaml"
@@ -134,7 +139,7 @@ def test_a_recipe_named_by_the_run_opens_first_and_the_empty_choice_is_still_in_
 
 
 def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_the_user_chooses_it_again(page: Page, tmp_path):
-    data_dir = REPO / "tmpAI" / "d1_browser" / tmp_path.name
+    data_dir = own_run_folder("d1_browser") / tmp_path.name
     data_dir.mkdir(parents=True)
     data = data_dir / "A.tsv"
     recipes = tmp_path / "recipes"
@@ -169,7 +174,7 @@ def test_a_recipe_without_its_data_names_the_missing_file_and_opens_only_when_th
 
 
 def test_a_wrong_file_is_reported_as_a_problem_of_the_file_and_the_recipe_stays_listed(page: Page, tmp_path):
-    data_dir = REPO / "tmpAI" / "d1_browser" / tmp_path.name
+    data_dir = own_run_folder("d1_browser") / tmp_path.name
     data_dir.mkdir(parents=True)
     data = data_dir / "A.tsv"
     data.write_text("not_the_column\nx\n")

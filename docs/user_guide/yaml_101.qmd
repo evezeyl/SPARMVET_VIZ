@@ -15,6 +15,7 @@ You **do not** need a programming IDE (like VSCode or PyCharm) to edit YAML file
 
 ### Recommended Text Editors
 Use the default plain-text editors already installed on your operating system:
+
 - **Windows**: Use **Notepad**. (Do not use Wordpad).
 - **Mac / OSX**: Use **TextEdit**. (Ensure it is in "Plain Text" mode, `Format > Make Plain Text`).
 - **Linux**: Use **Gedit**, **Nano**, or **Kate**.
@@ -46,6 +47,7 @@ countries:
 
 ## The Golden Rule: Spacing is Everything
 YAML is **strictly sensitive to spaces** (indentation). This is how it knows which items belong together.
+
 - You must use **spaces** (usually 2 spaces per level).
 - **NEVER use the `Tab` key.** SPARMVET's parser will fail if it detects tabs.
 - YAML is **case-sensitive**. `True` is not the same as `true`. `Country` is not the same as `country`.

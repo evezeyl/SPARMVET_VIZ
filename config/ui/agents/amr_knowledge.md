@@ -14,8 +14,8 @@ deployment yet: the key that names an addition changes its meaning in slice S16,
 - Multi-resistance: presence of >= 3 distinct resistance classes
 
 **Common visualisations:**
-- Distribution of phenotypes by year or country: `geom_bar` with `fill: phenotype`, `x: Year`, `facet_by: Country`
-- Sequence type frequencies: `geom_bar` with `x: sequence_type`; cast the sequence type to text first
-- AMR heatmap: `geom_tile` with `x: gene`, `y: sample_id`, `fill: identity`
+- Distribution of phenotypes by year or country: `plotnine_geom_bar` with `fill: phenotype`, `x: Year`, `facet_by: Country`
+- Sequence type frequencies: `plotnine_geom_bar` with `x: sequence_type`; cast the sequence type to text first
+- AMR heatmap: `plotnine_geom_tile` with `x: gene`, `y: sample_id`, `fill: identity`
 
-**Traceability:** never suggest dropping `sample_id`: it is required for traceability.
+**Traceability:** advise keeping `sample_id` (and the other identity columns the recipe carries) in the tables: it lets every row be traced back to its sample. This is advice; the user decides which columns are imported or dropped, and a drop of a column that a join needs is refused by the checker.

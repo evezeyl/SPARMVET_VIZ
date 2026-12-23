@@ -1479,9 +1479,9 @@
        "rgba_sha256": "b3ff050a1c35cbd9798f2d4daced671ac22490a5346158dbeb4cd7d8c164da24",
        "width": 960
       },
-      "virulence_variants": {
+      "virulence_by_sequence_type": {
        "height": 600,
-       "rgba_sha256": "c5abaed55caf37aad389f9a2c20401d91f323ec026405b523ec2357d637bc1be",
+       "rgba_sha256": "50960aff6fc8c6ad3b14e0168bde9420b3acd19fda0b3fd4538611fb7df2727b",
        "width": 960
       },
       "year_distribution": {

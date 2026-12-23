@@ -27,12 +27,12 @@ PROVISIONAL: the names and fields of the result; the words of `source` (`origina
 `integrity_errors` (which also refuses an action that is not one of `AUDIT_ACTIONS`) and not with the checker's audit profile (it needs the registries; the
 engine refuses what it cannot apply).
 
-Consumed by: app/tests/test_audit_run.py. If deleted: nothing runs a copy yet; the slices that put the audit on the screen need it.
+Consumed by: app/tests/test_audit_run_places.py. If deleted: nothing runs a copy yet; the slices that put the audit on the screen need it.
 
 # @deps
 # provides: function:run_audit, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, function:changed_besides, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
 # consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
-# consumed_by: app/tests/test_audit_run.py, app/tests/test_audit_shared_folder.py, app/modules/audit_trial.py
+# consumed_by: app/tests/test_audit_run_places.py, app/tests/test_audit_shared_folder.py, app/modules/audit_trial.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md (section 7.1)
 # @end_deps
 """

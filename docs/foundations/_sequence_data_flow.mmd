@@ -2,9 +2,9 @@
 sequenceDiagram
     participant User
     participant Shiny UI
-    participant Server (Orchestrator)
-    participant Polars (Wrangler)
-    participant Plotnine (Viz Factory)
+    participant Server as Server (Orchestrator)
+    participant Polars as Polars (Wrangler)
+    participant Plotnine as Plotnine (Viz Factory)
     User->>Shiny UI: Filters the table in Exploration (e.g. Year > 2002)
     Shiny UI->>Server: Sends the filter
     Server->>Polars: Filters a copy of the table

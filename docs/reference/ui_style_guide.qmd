@@ -258,7 +258,7 @@ RIGHT SIDEBAR (#audit_sidebar)
 |---|---|---|
 | Primary blue (buttons, active pills, headings) | `#345beb` | §6, §3, §5, §9, §14, §16, §17, §18 |
 | Primary blue hover | `#2a4bc4` | §6 |
-| Export / teal | `#10a395` | §6 — `#export_*`, `#btn_export`, `#filter_add_row` |
+| Export / teal | `#10a395` | §6 — `#export_*`, `#filter_add_row` |
 | Reset / amber | `#ffc107` | §6 — `#filter_reset`, session delete buttons (the audit pending badge is removed, FLOW-3) |
 | Sidebar accordion header | `#a0a0a0` | §3 |
 | Sidebar accordion body | `#c0c0c0` | §3 (`--bslib-sidebar-bg`) |
@@ -346,12 +346,3 @@ RIGHT SIDEBAR (#audit_sidebar)
    corners on a single-item accordion. If you add more items to this accordion remove
    the direct `border-radius` rule and let Bootstrap handle corner rounding naturally.
 :::
-
----
-
-## Known dead CSS rules (safe to delete)
-
-| Selector | Location | Why dead |
-|---|---|---|
-| `#central_theater_tabs.card.navset-card-tab` | §2 line 76, §9 lines 285–286 | ID removed from Python; never rendered |
-| `#central_theater_tabs > .card-header .nav-tabs` | §5 line 137 | Same |

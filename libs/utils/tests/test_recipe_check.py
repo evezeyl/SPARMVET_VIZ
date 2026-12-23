@@ -801,6 +801,7 @@ def test_p07_names_the_id_and_both_groups_in_one_line():
     assert len(found) == 1
     text = found[0].message
     assert "'p'" in text and "'g'" in text and "'h'" in text
+    assert "'g' and 'h'" in text, "the group written first in the recipe is named first"
     assert found[0].path == "analysis_groups.h.plots.p" and found[0].fix
 
 
@@ -810,7 +811,20 @@ def test_p07_three_groups_give_one_line_per_extra_entry_each_naming_the_first_gr
         _second_group(raw, "k")
     found = [p for p in check(mutated(change), file_stem="r").problems if p.code == "P07"]
     assert [p.path for p in found] == ["analysis_groups.h.plots.p", "analysis_groups.k.plots.p"]
-    assert all("'g'" in p.message for p in found)
+    assert "'g' and 'h'" in found[0].message and "'g' and 'k'" in found[1].message, [p.message for p in found]
+
+
+def _h_written_before_g(raw):
+    # 'h' is written first in the recipe and sorts after 'g': a sorted message would name 'g' first
+    g = raw["analysis_groups"]["g"]
+    raw["analysis_groups"] = {"h": copy.deepcopy(g), "g": g}
+
+
+def test_p07_names_the_group_written_first_even_when_it_sorts_later():
+    found = [p for p in check(mutated(_h_written_before_g), file_stem="r").problems if p.code == "P07"]
+    assert len(found) == 1, [p.message for p in found]
+    assert "'h' and 'g'" in found[0].message, found[0].message
+    assert found[0].path == "analysis_groups.g.plots.p"
 
 
 def test_p07_does_not_fire_when_the_ids_differ_and_the_recipe_is_unchanged():
@@ -1034,3 +1048,57 @@ def test_an_exact_random_component_with_a_seed_number_passes(name, seed):
 
 def test_the_modified_component_needs_no_written_seed():
     assert _exact_problems("modif_geom_jitter", {}) == []
+
+
+# -- an exact random layer needs a written seed: on the layer, or once in plot_defaults (D-1603, 2026-12-20) ------------------
+
+EXACT_SEED_CATALOGS = {**RANDOM_CATALOGS, "components": RANDOM_CATALOGS["components"] | {"plotnine_stat_summary", "plotnine_geom_jitter", "modif_geom_jitter"},
+                  "component_arguments": {**RANDOM_CATALOGS["component_arguments"], "plotnine_stat_summary": {"fun_data", "fun_y"},
+                                          "plotnine_geom_jitter": {"width", "height"}, "modif_geom_jitter": {"width", "random_state"}}}
+
+
+def _exact_seed_problems(name, params, plot_defaults=None):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"][0].update(name=name, params=params)
+        if plot_defaults is not None:
+            r["plot_defaults"] = plot_defaults
+    result = check(mutated(put), catalogs=EXACT_SEED_CATALOGS, file_stem="r")
+    return [p for p in result.problems if "random_state" in p.message or p.code == "PD01"]
+
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_stat_summary", {}),
+    ("plotnine_stat_summary", {"fun_data": "mean_cl_boot"}),
+    ("plotnine_geom_point", {"position": "jitter"}),
+    ("plotnine_geom_point", {"position": "position_jitterdodge"}),
+    ("plotnine_geom_jitter", {}),
+])
+def test_an_exact_random_layer_without_a_seed_is_refused_naming_both_ways(name, params):
+    found = _exact_seed_problems(name, params)
+    assert len(found) == 1 and found[0].code == "PS04" and "plot_defaults" in found[0].fix and "random_state" in found[0].fix
+
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_stat_summary", {"fun_data": "mean_se"}),      # no resampling: no seed
+    ("plotnine_geom_point", {"position": "dodge"}),
+    ("modif_geom_jitter", {}),
+])
+def test_what_draws_no_random_number_or_brings_its_seed_needs_none(name, params):
+    assert _exact_seed_problems(name, params) == []
+
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_stat_summary", {}), ("plotnine_geom_point", {"position": "jitter"}), ("plotnine_geom_jitter", {}),
+])
+@pytest.mark.parametrize("layer_seed", [None, 0, 4])
+def test_a_seed_in_plot_defaults_or_on_the_layer_is_enough(name, params, layer_seed):
+    layer = params if layer_seed is None else {**params, "random_state": layer_seed}
+    assert _exact_seed_problems(name, layer, {"random_state": 0}) == []   # 0 is a seed
+    if layer_seed is not None:
+        assert _exact_seed_problems(name, layer) == []
+
+
+@pytest.mark.parametrize("written", [None, "random", "abc", True])
+def test_a_wrong_seed_in_plot_defaults_is_told_once_not_for_each_layer(written):
+    found = _exact_seed_problems("plotnine_geom_jitter", {}, {"random_state": written})
+    assert [p.code for p in found] == ["PD01"]

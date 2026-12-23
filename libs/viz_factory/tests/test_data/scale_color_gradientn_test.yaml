@@ -1,9 +1,0 @@
-
-data_path: "geom_point_test.tsv"
-plots:
-  plot1:
-    mapping: {x: x, y: y, color: y}
-    layers:
-      - name: plotnine_geom_point
-      - name: plotnine_scale_color_gradientn
-        params: {colors: ["blue", "red"]}

@@ -18,14 +18,14 @@ libs/utils/src/utils/recipe_check.py, app/handlers/filter_and_audit_handlers.py.
 If deleted: the table, the plot and the action do not filter, and the export cannot type an old value.
 """
 # @deps
-# provides: function:kind_of, function:type_words, function:read_filter_value, function:check_filter_value, function:filter_condition, function:check_filter, function:unit_and_zone, function:duration_ns, constant:UNIT_NS, class:FilterValueError
+# provides: function:kind_of, function:is_decimal, function:type_words, function:read_filter_value, function:check_filter_value, function:filter_condition, function:check_filter, function:unit_and_zone, function:duration_ns, constant:UNIT_NS, class:FilterValueError
 # consumes: polars
 # consumed_by: app/modules/t3_audit_engine.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/transformer/src/transformer/actions/modified.py, libs/utils/src/utils/t3_translator.py, libs/utils/src/utils/recipe_check.py, app/handlers/filter_and_audit_handlers.py, libs/utils/tests/test_filter_values.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-104
 # @end_deps
 import datetime
 import re
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, localcontext
 from typing import Any
 
 import polars as pl
@@ -130,7 +130,7 @@ def _given(value: Any) -> str:
         return "empty"
     if isinstance(value, bool):
         return "true or false"
-    if isinstance(value, (int, float)):
+    if isinstance(value, (int, float, Decimal)):
         return "a number"
     if isinstance(value, str):
         return "text"
@@ -148,8 +148,129 @@ def _wrong(value: Any, dtype: Any, fix: str) -> FilterValueError:
     return FilterValueError(f"The value {shown} is {_given(value)}, but this column holds {type_words(dtype)} ({dtype})", fix)
 
 
+# A Decimal column also takes a number written as text: a YAML number loses the digits after about 16, a text keeps every one.
+_DECIMAL_FIX = "write the value as a number, for example 90; to keep every digit of a long one, write it as text in quotes, for example \"0.100000000000000001\""
+
+
 def _number_fix(kind: str) -> str:
     return "write the value as a number without quotes, for example 90" if kind in ("int", "float") else "write a value of that type"
+
+
+# ---- Decimal columns: the value is compared exactly, as a Decimal, never through a float -------------------------------
+# A number as text: sign, digits with an optional point, optional power of ten (no "nan", no "inf", no underscores).
+_DECIMAL_NUMBER = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
+_DECIMAL_POWER_LIMIT = 1000   # a value written with a power of ten beyond this is refused (a Decimal column holds 38 digits at most)
+
+
+def is_decimal(dtype: Any) -> bool:
+    return dtype is not None and str(dtype).startswith("Decimal")
+
+
+def _decimal_shape(dtype: Any) -> tuple:
+    """(precision, scale) of a Decimal dtype read from its name, as Polars writes it: Decimal(precision=20, scale=18)."""
+    text = str(dtype)
+    precision, scale = re.search(r"precision=(\d+)", text), re.search(r"scale=(\d+)", text)
+    return (int(precision.group(1)) if precision else 38), (int(scale.group(1)) if scale else 0)
+
+
+def _decimal_of(value: Any, dtype: Any) -> Decimal:
+    """The exact Decimal of a filter value: a whole number, a decimal number or a number written as text.
+
+    A float (a YAML number such as 0.1) is taken by its shortest written form (`repr`), never by its binary value: the user wrote
+    0.1, not 0.1000000000000000055. Text that is no number, true or false, a list and an empty value are refused in the plain words
+    of every number column.
+    """
+    if isinstance(value, bool) or value is None or isinstance(value, (list, tuple, dict)):
+        raise _wrong(value, dtype, _DECIMAL_FIX)
+    if isinstance(value, Decimal):
+        number = value
+    elif isinstance(value, int):
+        number = Decimal(value)
+    elif isinstance(value, float):
+        number = Decimal(repr(value))
+    elif isinstance(value, str) and _DECIMAL_NUMBER.match(value.strip()):
+        number = Decimal(value.strip())
+    else:
+        raise _wrong(value, dtype, _DECIMAL_FIX)
+    if not number.is_finite():
+        raise _wrong(value, dtype, _DECIMAL_FIX)
+    if number != 0 and abs(number.adjusted()) > _DECIMAL_POWER_LIMIT:
+        raise FilterValueError(f"The value {str(value)[:40]!r} is written with a power of ten beyond {_DECIMAL_POWER_LIMIT}, but this column holds "
+                               f"{type_words(dtype)} ({dtype})", "write a number this column can hold")
+    return number
+
+
+def _decimal_value(value: Any, dtype: Any) -> Any:
+    """A value for a Decimal column, read exactly. A number stays as it is; a text (or a Decimal) becomes a float when the float holds
+    every digit and the exact text when it does not ("0.100000000000000001" would lose digits as a float). Text, not a Decimal
+    object: a session file and a recipe hold text and numbers only, and the comparison reads the text exactly."""
+    number = _decimal_of(value, dtype)
+    if isinstance(value, (int, float)) and not isinstance(value, Decimal):
+        return value
+    with localcontext() as ctx:
+        ctx.prec = 4 * _DECIMAL_POWER_LIMIT
+        as_float = float(number)
+        if as_float - as_float == 0 and Decimal(repr(as_float)) == number:
+            return as_float
+        return format(number, "f")
+
+
+def _decimal_condition(column: str, op: str, value: Any, dtype: Any, closed: str) -> pl.Expr:
+    """The condition on a Decimal column: every operator compares exactly, as Decimals (eq, ne, gt, ge, lt, le, in, not_in, between).
+
+    A value finer than the scale of the column lies between two values the column can hold: it equals no row, and greater than
+    and less than stay right. A value beyond the largest value the column can hold is greater (or less, when negative) than
+    every row. Nothing is cut, nothing is turned into a float. A row with no value stays without a value (`keep_missing`).
+    """
+    with localcontext() as ctx:
+        ctx.prec = 4 * _DECIMAL_POWER_LIMIT   # Decimal arithmetic rounds to the context: none of the digits may be lost here
+        return _decimal_expr(column, op, value, dtype, closed)
+
+
+def _decimal_expr(column: str, op: str, value: Any, dtype: Any, closed: str) -> pl.Expr:
+    col = pl.col(column)
+    precision, scale = _decimal_shape(dtype)
+    column_dtype = pl.Decimal(precision, scale)
+    unit = Decimal(1).scaleb(-scale)
+    top = Decimal(10) ** (precision - scale) - unit   # the largest value the column can hold
+
+    def grid(number: Decimal) -> tuple:
+        return number.quantize(unit, rounding=ROUND_FLOOR), number.quantize(unit, rounding=ROUND_CEILING)
+
+    def literal(number: Decimal) -> pl.Expr:
+        return pl.lit(pl.Series([number], dtype=column_dtype))
+
+    def constant(flag: bool) -> pl.Expr:
+        return pl.when(col.is_null()).then(pl.lit(None, dtype=pl.Boolean)).otherwise(pl.lit(flag))
+
+    def compare(operator: str, number: Decimal) -> pl.Expr:
+        if number > top:
+            return constant(operator in ("ne", "lt", "le"))
+        if number < -top:
+            return constant(operator in ("ne", "gt", "ge"))
+        below, above = grid(number)
+        if below == above:
+            right = literal(below)
+            return {"eq": col == right, "ne": col != right, "gt": col > right, "ge": col >= right, "lt": col < right, "le": col <= right}[operator]
+        if operator in ("eq", "ne"):
+            return constant(operator == "ne")
+        return col >= literal(above) if operator in ("gt", "ge") else col <= literal(below)
+
+    if op == "between":
+        if closed not in ("both", "left", "right", "none"):
+            raise FilterValueError(f"The ends to include ({closed!r}) are not one of both, left, right, none", "write one of both, left, right, none")
+        low, high = (_decimal_of(v, dtype) for v in value)
+        return compare("ge" if closed in ("both", "left") else "gt", low) & compare("le" if closed in ("both", "right") else "lt", high)
+    if op in ("in", "not_in"):
+        raw = list(value) if isinstance(value, (list, tuple)) else [value]
+        numbers = [_decimal_of(v, dtype) for v in raw]
+        # a value the column cannot hold (finer than its scale, or too large) equals no row: it is left out of the list
+        # every kept value is brought to the scale of the column first, as `compare` does: Polars reads the scale of a list from its first
+        # item, so "1.0" before a value that uses all the digits would turn that value into a missing one
+        holdable = [grid(n)[0] for n in numbers if abs(n) <= top and len(set(grid(n))) == 1]
+        expr = col.is_in(pl.Series(holdable, dtype=column_dtype).implode()) if holdable else constant(False)
+        return expr if op == "in" else ~expr
+    return compare(op, _decimal_of(value, dtype))
 
 
 def read_filter_value(value: Any, dtype: Any) -> Any:
@@ -158,9 +279,12 @@ def read_filter_value(value: Any, dtype: Any) -> Any:
     Number columns: a float column gets a float; an integer column gets an int when the value is integer-valued ("90", 90.0),
     else a float ("90.5"), never truncated. True or false columns: True, False, "true", "false" in any case. Date columns:
     a date or "YYYY-MM-DD". Date and time columns: the exact text "YYYY-MM-DD HH:MM:SS[.fraction][offset]" (a datetime gives its text; a date alone is refused). Category columns: text.
-    Text and other columns: the value as it is.
+    Text and other columns: the value as it is. A Decimal column is read exactly: a number as it is (a float by the digits written),
+    a number written as text as a float when the float keeps every digit and as its exact text when it does not.
     """
     kind = kind_of(dtype)
+    if kind == "float" and is_decimal(dtype):
+        return _decimal_value(value, dtype)
     if kind in ("int", "float"):
         if isinstance(value, bool) or value is None or isinstance(value, (list, tuple, dict)):
             raise _wrong(value, dtype, _number_fix(kind))
@@ -216,13 +340,20 @@ def read_filter_value(value: Any, dtype: Any) -> Any:
 def check_filter_value(value: Any, dtype: Any) -> None:
     """Strict mode: raise FilterValueError unless `value` already has the type of a column of `dtype`. Nothing is converted.
 
-    Number columns take a number (not text, not true/false); text and category columns take text; true/false columns take True or
+    Number columns take a number (not text, not true/false; a Decimal column also takes a number written as text, which keeps every digit); text and category columns take text; true/false columns take True or
     False; date columns take a date, date and time columns a datetime (written without quotes in a recipe, which reads them as
     such). Time, duration and unknown columns are not judged here.
     """
     kind = kind_of(dtype)
     is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    if kind == "float" and is_decimal(dtype) and (is_number or isinstance(value, (Decimal, str))):
+        # A Decimal column takes a number, a Decimal and a number written as text (the only way to write a digit a float cannot hold);
+        # text that is no number, nan and infinity are refused here in the plain words of every number column.
+        _decimal_of(value, dtype)
+        is_number = True
     if kind in ("int", "float") and not is_number:
+        if is_decimal(dtype):
+            raise _wrong(value, dtype, _DECIMAL_FIX)
         raise _wrong(value, dtype, _number_fix(kind))
     if kind in ("text", "category") and not isinstance(value, str):
         raise _wrong(value, dtype, "write the value as text, in quotes")
@@ -385,6 +516,14 @@ def filter_condition(column: str, op: str, value: Any, dtype: Any, closed: str =
     if isinstance(value, (list, tuple)) and op in ("eq", "ne"):
         op = "in" if op == "eq" else "not_in"
     _refuse_operator(op, value, dtype)
+    if kind == "float" and is_decimal(dtype):
+        # exact: a Decimal column is compared as Decimals, never through a float
+        if op == "between":
+            return _decimal_condition(column, op, [_operand(v, dtype, strict) for v in value], dtype, closed)
+        if op in ("in", "not_in"):
+            raw = list(value) if isinstance(value, (list, tuple)) else [value]
+            return _decimal_condition(column, op, [_operand(v, dtype, strict) for v in raw], dtype, closed)
+        return _decimal_condition(column, op, _operand(value, dtype, strict), dtype, closed)
     if op == "between":
         operands = [_operand(v, dtype, strict) for v in value]
         if kind in _AS_SERIES:

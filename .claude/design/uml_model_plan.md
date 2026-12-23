@@ -410,13 +410,15 @@ checked against each other and against the code and the ST22 recipe; corrections
 file name), "audit mode" instead of "audit workspace", "recomputed" instead of "rebuilt", four reach options, value
 filters never early, the mode switch at the left of the group-tabs row (`UI-HOME-EXPLORATION`, `UI-HOME-AUDIT`),
 planned use cases added to `UC-HOME`, ADR numbering fixed (`ADR-098` = what is built, `ADR-099` = the target). The
-`SEQ-AUDIT` diagram keeps its name because `docs/appendix/data_lifecycle_theater.qmd` embeds its picture.
+`SEQ-AUDIT` diagram keeps its name. The page docs/appendix/data_lifecycle_theater.qmd that embedded its picture is deleted (2026-12-20), and so is the picture `SEQ-AUDIT_Exploration_and_audit.png`.
 Remember: `audit_uml_model.py` checks tags against the repository only, not whether diagrams agree with each other.
 
 **Pending after Eve confirms section 18 of `home_audit_steps.md` (stage and reach):** redraw `HOME-AUDIT-LINEAGE` and
 `HOME-AUDIT-EFFECT` (levels 0-3 become stage x reach), add the review safeguards to `HOME-AUDIT-FLOW` (post-condition
 check, "no effect" status, warnings), and show the entity counts in the project overview. Until then those two diagrams
 show the levels of section 5 as agreed earlier.
+
+**The `from:` change (2026-12-20, task UML-AFTER-FROM):** `HOME-AUDIT-LINEAGE` and `HOME-AUDIT-EFFECT` still show a T2 per table and a T3 per plot. Their first box says "OLD FORM, TO REDRAW" until they are redrawn with named T2 and named T3 places, a plot that reads one place with `from:`, and the place the audit makes for one plot (D-1426, D-1452, D-1456, D-1514, D-1612). The three HOME wireframes show the button "?Recipe" above the Info panel (D-1635, D-1658); add its `code` tag (`app/handlers/recipe_guide_handlers.py:guide_button_ui`) when the branch is merged.
 
 **Added 2026-11-11 (guard rails, issue #64):** `HOME-AUDIT-GUARDRAILS` (info, warning, confirm with a reason, block, with
 the check ids of `home_audit_steps.md` section 19); `HOME-AUDIT-FLOW` now shows the guard rails, the reason category, the

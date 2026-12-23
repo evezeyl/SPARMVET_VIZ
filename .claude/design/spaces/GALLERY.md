@@ -27,6 +27,7 @@ The one design document of the user space GALLERY (D-1257, D-1260). It replaces 
 GALLERY is a browsable, static reference of plot examples: the user sees a rendered picture, a sample of the data, the recipe, a guidance text and the information about the example (who to contact, the method source). It answers "what could I draw, and how is it written" before a person builds a recipe (D-0048: the other spaces serve HOME and GALLERY gives examples).
 
 - **Static reference browser (DECIDED ADR-093, D-0008).** GALLERY runs no analysis, builds and edits no recipe, stores no user data, and has no interactive handoff into HOME, BLUEPRINT or any other space. The "Clone to Sandbox" button that wrote an example into HOME's tier 3 was removed on 2026-11-08 because tier 3 is the audit of a user's own analysis and never a place to import recipe content from anywhere, and because Eve chose to keep the user spaces independent with no special case. To reuse an example a person copies the YAML by hand from the YAML tab (`developer_workflow.md` section 7). If a machine-assisted "start a recipe from this example" is ever wanted, it is a new BLUEPRINT feature decided on its own, not a revival of this path.
+- **A picture named by a web address in a guidance text is shown as a link the user can click; nothing is loaded when a text is opened (D-1668; BUILT: `app/shared/safe_markdown.py`, tested in `app/tests/test_safe_markdown.py`).**
 - **No computation at browse time (`rules_ui_dashboard.md` section 5, ADR-037).** The screen serves the stored pictures, the YAML text and the JSON index of `assets/gallery_data/`; it does not draw or materialise anything when the user browses (a test of the picture's key at start is not a draw, section 7). The one exception is the check at start, which reads every recipe once (section 2.3, DECIDED D-0039 DEC48).
 - **Positive inclusion (ADR-071 record, CONFIRM: no ledger line of its own; the rule is built and tested).** The Gallery panels are mounted and the check at start runs only when `gallery_enabled` is on (section 9).
 - **The demo scope (DECIDED D-0796):** for the demo the Gallery as built (plots and taxonomy) was enough; the search and the submission form were not needed. The demo is past (D-1166); search and contribution are in section 12.
@@ -40,6 +41,8 @@ GALLERY is a browsable, static reference of plot examples: the user sees a rende
 Beside the 34 examples `assets/gallery_data/` holds three files that are not examples: `gallery_index.json`, `TAXONOMY_CHEATSHEET.md` and `example_template.md` (37 entries in all, read 2026-12-12).
 
 ### 2.2 `example_meta.md` (ADR-061 and ADR-063 records, kept, CONFIRM; D-0397, D-0901)
+
+**It is the guide of the example** (D-1662; built 2026-12-20): `utils.recipe_guide.find_guide` gives it for an example, so no example is said to have no guide, and an example imported into BLUEPRINT takes it along as `<id>_readme.md`. Its form stays the one below; the first line, the fixed sentence and the headings of a recipe's guide (`HOME.md` section 3) are not asked of it. `app/tests/test_gallery_guides.py`.
 
 The format is fixed: `##` the heading (see section 4: a description of the example), then a `>` line, the **tag strip** (six icons with the six values: family, data pattern, difficulty, geom, what it shows, sample size), then `###` sections: Suitability, Data Schema (Tier 1), Transformation Logic (Tier 2), Interpretations, About the data, Inspiration & Resources (read in `bar_simple`). Each guidance text says in "About the data" that the data are invented and names the script that made them when one did (section 6). The pane is styled by `config/ui/theme.css` section 17 (`.gallery-md-pane`).
 
@@ -192,7 +195,7 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 | 5 | A mapped column is in the data file and its declared type fits, checked at start and not only by the script | no decision (finding F6); not built |
 | 6 | The hover mark of each filter term exists and works by click (D-0404) | not built with the mark |
 | 7 | A stale picture is reported when a recipe or a data file is edited (exists for the key: `test_gallery_picture_key.py`) | built; an edit of the plotnine version is the redraw's job |
-| 8 | `libs/viz_gallery/tests/debug_gallery_ui_logic.py` asserts nothing (1 test; no `assert` in the file) | weak |
+| 8 | `app/tests/debug_gallery_ui_logic.py` asserts nothing (1 test; no `assert` in the file) | weak |
 
 ## 11. Settled by Eve
 
@@ -299,7 +302,7 @@ Where the earlier open points stand (each is settled by a later decision, or is 
 | 21 | `docs/UML/risks_and_technical_debt.md:48` | the modal is gone (D-0046) | the row on `submission_modal_ui` stays (named by the check of 2026-11-18) |
 | 22 | The strip of `example_meta.md` | "built from `taxonomy`" (DEC48) | stored in each file, written at submission and checked by test (section 2.2): CONFIRM that "generated" means written by the tool, not by hand |
 | 23 | `current_limits.md:114` (HOME's) | a typed value in the add-row form is kept after a visit (D-0993) | the line says it is not kept: reported to HOME's page, not Gallery's |
-| 24 | `libs/viz_gallery/tests/debug_gallery_ui_logic.py` | a test that can fail | asserts nothing (1 test). (An assertion in `test_gallery_texts_and_links.py` that could not fail was fixed by `1868565f`, 2026-11-18: not a finding) |
+| 24 | `app/tests/debug_gallery_ui_logic.py` | a test that can fail | asserts nothing (1 test). (An assertion in `test_gallery_texts_and_links.py` that could not fail was fixed by `1868565f`, 2026-11-18: not a finding) |
 
 ## 15. Proposed ledger marks (not made here)
 

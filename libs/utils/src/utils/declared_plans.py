@@ -10,13 +10,13 @@ It is the same function whatever the caller: a caller that HAS the engine's plan
 
 Pure: a graph in, a plan book out. No Polars, no file, no engine.
 
-Consumed by: libs/utils/src/utils/key_drop.py, libs/utils/tests/test_declared_plans.py.
+Consumed by: libs/utils/src/utils/key_drop.py.
 If deleted: a drop cannot be judged by place without the engine's plan.
 
 # @deps
 # provides: function:declared_plan_book
 # consumes: libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/step_effects.py, libs/utils/src/utils/plan_book.py
-# consumed_by: libs/utils/src/utils/key_drop.py, libs/utils/tests/test_declared_plans.py
+# consumed_by: libs/utils/src/utils/key_drop.py
 # doc: .claude/knowledge/decision_ledger.md (D-0358, D-0351, D-0325)
 # @end_deps
 """

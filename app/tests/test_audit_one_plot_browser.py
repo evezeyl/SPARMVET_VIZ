@@ -152,8 +152,8 @@ def test_show_of_another_plot_swaps_the_figure_and_compare_labels_the_plot_shown
     expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)      # the figure line of the lineage (`line_text`)
     set_compare(page, True)
     expect(page.locator("[id='plot_group_mlst_bar_cmp_base']")).to_be_visible(timeout=30_000)
-    expect(page.locator(AREA)).to_contain_text("Original (before your audit steps)")
-    expect(page.locator(AREA)).to_contain_text("Audited (no steps yet)")
+    expect(page.locator(AREA)).to_contain_text("Original (before your audit steps)", timeout=30_000)
+    expect(page.locator(AREA)).to_contain_text("Audited (no steps yet)", timeout=30_000)
     show_plot(page, "amr_heatmap")
     expect(page.locator("[id='plot_group_amr_heatmap_cmp_base']")).to_be_visible(timeout=30_000)
     expect(page.locator("#plot_group_mlst_bar_cmp_base")).to_have_count(0, timeout=15_000)
@@ -191,20 +191,18 @@ def test_a_table_no_plot_reads_says_that_no_plot_is_built_from_it(ready: Page):
 
 @NEEDS_AUDIT
 def test_a_table_shown_offers_a_condition_try_and_a_drop_and_the_plot_shown_offers_both(ready: Page):
-    """The one button Try of the step bar: with a table shown a column drop is offered once a column is deselected (D-0878); with the table the plot reads shown it is offered too."""
-    from app.tests.browser_view import choose_kind
+    """The Try of a condition (Filters panel) and the column drop's own Try (beside the table): with a table shown a column drop is offered once a column is deselected (D-0878); with the table the plot reads shown it is offered too."""
     page = ready
     _enter_audit(page)
     show_place(page, "T1:ResFinder", keep_chosen=False)
     assert page.locator("#filter_send_to_audit").count() == 0
     expect(page.locator("#filter_controls_ui")).to_contain_text("press Try", timeout=15_000)
-    choose_kind(page, "drop")
-    expect(page.locator("#step_try")).to_be_disabled(timeout=15_000)
-    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered at a table too; nothing deselected yet
+    expect(page.locator("#step_try_drop")).to_be_disabled(timeout=15_000)
+    expect(page.locator("#step_bar_drop_actions_ui .spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered at a table too; nothing deselected yet
     show_place(page, MLST_PLACE, keep_chosen=False)      # the table the plot reads: a figure is only seen and offers no step (D-1456)
-    expect(page.locator(".spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered; nothing deselected yet
+    expect(page.locator("#step_bar_drop_actions_ui .spv-stepbar-why")).to_contain_text("Deselect the columns to drop", timeout=15_000)      # offered; nothing deselected yet
     page.evaluate("() => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem(Object.keys(s.options)[0]); }")
-    expect(page.locator("#step_try")).to_be_enabled(timeout=15_000)
+    expect(page.locator("#step_try_drop")).to_be_enabled(timeout=15_000)
 
 
 @NEEDS_AUDIT

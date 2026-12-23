@@ -28,6 +28,7 @@ from unittest import mock
 
 import matplotlib
 matplotlib.use("Agg")
+from app.tests.conftest import own_run_folder
 import pytest
 import yaml
 from shiny import reactive
@@ -35,6 +36,7 @@ from shiny import reactive
 import app.handlers.opening_handlers as handlers
 import app.modules.opening_build as opening_build
 from app.handlers.opening_handlers import ProvenDrawings, define_server, opening_waits
+from app.modules.reader_fault import make_reader_fault_teller
 from app.modules.app_root import app_folder
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import rejected_recipe_text
@@ -78,6 +80,7 @@ class Opening:
     def __init__(self, world, monkeypatch, *, available=("tiny",), workspace="Home", proven=None, state=None, bootloader=None, drawn=None, id_run_state=None, home_state=None):
         FakeProgress.instances = []
         self.world, self.notes, self.drawn = world, [], drawn if drawn is not None else []
+        self.faults = []      # what HOME's teller of a fault of the app's own code reports (server wiring: `make_reader_fault_teller`)
         monkeypatch.setattr(handlers.ui, "Progress", FakeProgress)
         # the cover (HOME-WALK A): the calls are recorded, in order, with the progress line's opening among them
         self.ui_calls = []
@@ -110,7 +113,7 @@ class Opening:
         define_server(mock.MagicMock(), mock.MagicMock(), self.session, bootloader=self.bootloader, orchestrator=world.orch, viz_factory=self.factory,
                       safe_input=lambda i, k, d: self.inputs.get(k, d), view_keys=view_keys, recipe_gate_version=self.gate_version,
                       opening_state=self.state, notify=lambda text, type="message", duration=5: self.notes.append((type, text)), proven=self.proven,
-                      id_run_state=id_run_state, home_state=home_state)
+                      id_run_state=id_run_state, home_state=home_state, reader_fault=make_reader_fault_teller(lambda entry, message, kind: self.faults.append((kind, message))))
 
     def run(self):
         with reactive.isolate():
@@ -247,7 +250,7 @@ def gate(tmp_path, monkeypatch):
     from app.tests.tiny_recipe import tiny_recipe, write_tiny
     # W5: the recipe names no data file; its example-data file names this one, inside the project (an example-data path is relative to the recipe
     # folder, D-1148); tmpAI is git-ignored scratch, removed after the test
-    scratch = REPO / "tmpAI" / "opening_handler_tests" / tmp_path.name
+    scratch = own_run_folder("opening_handler_tests") / tmp_path.name
     scratch.mkdir(parents=True, exist_ok=True)
     data = scratch / "A.tsv"
     data.write_text("a\nx\ny\nx\n")
@@ -280,7 +283,8 @@ def real_opening(gate_world, tmp_path, monkeypatch):
     define_server(mock.MagicMock(), mock.MagicMock(), mock.MagicMock(), bootloader=gate_world.boot, orchestrator=orchestrator, viz_factory=PlotEngines(),
                   safe_input=lambda i, k, d: {"sidebar_nav": "Home", "data_analysis_recipe_id": "tiny"}.get(k, d),
                   view_keys=lambda: orchestrator.compute_data_analysis_recipe_keys("tiny"), recipe_gate_version=version, opening_state=state,
-                  notify=lambda text, type="message", duration=5: notes.append((type, text)), proven=ProvenDrawings(), shown_recipe=shown)
+                  notify=lambda text, type="message", duration=5: notes.append((type, text)), proven=ProvenDrawings(), shown_recipe=shown,
+                  reader_fault=make_reader_fault_teller(lambda entry, message, kind: None))
 
     def run():
         clear_data_analysis_recipe_cache()

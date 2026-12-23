@@ -267,10 +267,11 @@ class DataStatus:
     wrong: tuple = ()
     other: tuple = ()
     warnings: tuple = ()
+    faults: tuple = ()      # D-1687: a table that could not be read because of the machine or of the app, never because of its file (told as such, with a suggestion)
 
     @property
     def usable(self) -> bool:
-        return not (self.missing or self.wrong or self.other)
+        return not (self.missing or self.wrong or self.other or self.faults)
 
 
 NO_SESSION_FILE_WORDS = "has no data file in this session yet"      # W4b (PROVISIONAL words)
@@ -296,17 +297,26 @@ def wrong_file_text(problem: "DataAnalysisRecipeProblem") -> str:
             "If the file is right, the recipe may need a change: ask the contact below.")
 
 
+def machine_fault_text(problem: "DataAnalysisRecipeProblem") -> str:
+    """The sentence for a table that could not be read because of the machine or of the app, not its file (D-1687; the words are `reader_fault.fault_sentence`, PROVISIONAL)."""
+    from app.modules.reader_fault import fault_sentence      # local: reader_fault reads Shiny and the audit modules, which this module must not import at load
+    detail = problem.problem.removeprefix("dataset cannot be loaded: ")
+    return fault_sentence(problem.kind == "machine_fault", f"the table '{problem.table}' could not be read", detail)
+
+
 def data_status_of(check: "DataCheck") -> DataStatus:
     """Sort the problems of a data check into missing files, wrong files and the rest; the warnings come along."""
-    missing, wrong, other = [], [], []
+    missing, wrong, other, faults = [], [], [], []
     for problem in check.problems:
         if problem.kind == "missing_file":
             missing.append(missing_file_text(problem))
         elif problem.kind == "wrong_file":
             wrong.append(wrong_file_text(problem))
+        elif problem.kind in ("machine_fault", "app_fault"):
+            faults.append(machine_fault_text(problem))
         else:
             other.append(str(problem))
-    return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings))
+    return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings), tuple(faults))
 
 
 def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None, has_example_data: bool = True) -> str:
@@ -314,7 +324,7 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
 
     It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
     from app.modules.template_notice import CHANGED_WAITING      # local: the notice module reads sessions, which this module must not import at load
-    if status.other and all(o.startswith(CHANGED_WAITING) for o in status.other) and not status.missing and not status.wrong:
+    if status.other and all(o.startswith(CHANGED_WAITING) for o in status.other) and not status.missing and not status.wrong and not status.faults:
         return f"The data analysis recipe '{name}' is chosen, but " + " ".join(status.other)
     parts = []
     if status.missing:
@@ -329,6 +339,8 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
             parts.append("Missing: " + " ".join(status.missing) + " Provide the file (upload it in Data Import, or put it where the recipe expects it), then choose the recipe again.")
     if status.wrong:
         parts.append("Refused: " + " ".join(status.wrong))
+    if status.faults:
+        parts.append("Not read: " + " ".join(status.faults))
     if status.other:
         parts.append("Not usable: " + "; ".join(status.other))
     contact = contact or "not configured for this deployment"

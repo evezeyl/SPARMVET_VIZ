@@ -93,6 +93,19 @@ def _tracked_recipes() -> dict[str, str]:
     return found
 
 
+def _changed_after_s0() -> dict:
+    """The deliberate changes of a recipe made after S0 was recorded (plots removed or added, named T2 added), named once in the gate script `assets/scripts/golden_vs_s0.py`.
+    The S0 mapping is a frozen record of the old form: it is not edited for them; what they add is taken from the recipe, what they remove is left out of the comparison."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("golden_vs_s0_gate", ROOT / "assets" / "scripts" / "golden_vs_s0.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.CHANGED_AFTER_S0
+
+
+CHANGED_AFTER_S0 = _changed_after_s0()          # read once at import: a test may point ROOT elsewhere
+
+
 def problems(mapping: dict) -> list[str]:
     """Every way in which the migrated recipes disagree with the mapping of the study (empty list: they agree).
 
@@ -110,10 +123,13 @@ def problems(mapping: dict) -> list[str]:
         graph = _graph(path)
         entry = entries[key]
         places, plots = entry["places"], entry["plots"]
-        if set(plots) != set(graph.plots()):
+        changed = CHANGED_AFTER_S0.get(key.replace("::", " "), {})
+        left_out = set(changed.get("removed_plots", ())) | set(changed.get("new_plots", ()))
+        if set(plots) - left_out != set(graph.plots()) - left_out:
             out.append(f"{key}: plots differ: mapping {sorted(plots)} recipe {sorted(graph.plots())}")
         wanted = sorted((v["kind"], _merged(mapping, key, v["table"])) for v in places.values())
-        have = sorted(({"T2": "named_t2", "T3": "named_t3"}[graph.node(n).kind], graph.node(n).table) for n in graph.nodes() if graph.node(n).kind in ("T2", "T3"))
+        have = sorted(({"T2": "named_t2", "T3": "named_t3"}[graph.node(n).kind], graph.node(n).table) for n in graph.nodes()
+                      if graph.node(n).kind in ("T2", "T3") and n.split(":", 1)[1] not in changed.get("new_t2", ()))
         if wanted != have:
             out.append(f"{key}: named places differ: mapping {wanted}, recipe {have}")
         for plot_id, row in plots.items():

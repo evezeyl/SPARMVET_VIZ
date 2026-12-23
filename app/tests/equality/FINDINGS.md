@@ -8,7 +8,7 @@ failing test in `test_findings_open.py` (not collected by default; `README.md` s
 
 The first version (2026-11-15) compared the recipe `2_test_data_ST22_dummy`. That recipe was dropped on 2026-11-29 and its steps folded into the demo recipe; the findings
 F1 (a missing phenotype counted as a class; corrected in 2026-11-16, the formula itself replaced on 2026-11-29 by "at least 3 antimicrobial categories") and the facts that were
-specific to recipe 2 (an inner join that dropped rows silently; bars that counted hits; a Year cast that refused 2023.5) are no longer true of the shipped tables and are not repeated;
+specific to recipe 2 (an inner join that dropped rows silently; the shipped joins start from the data table and join the metadata with a left join, which keeps every row of the data table: join rule J16, D-0586, D-0633; bars that counted hits; a Year cast that refused 2023.5) are no longer true of the shipped tables and are not repeated;
 the old text is in the git history of this file.
 
 Result in one line (2026-11-29): on the clean data and on the two dirty scenarios all 78 comparisons are equal; the dirty recipe with the recipe's own `null_values: []` still

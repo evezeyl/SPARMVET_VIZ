@@ -118,9 +118,9 @@ def test_no_preview_note_in_audit_mode():
 
 # -- the plot badge --------------------------------------------------------------------
 
-def test_exploration_plot_is_the_result():
+def test_exploration_plot_without_a_place_told_is_plain():
     badge = plot_badge("exploration")
-    assert badge.label == "Plot: Result" and badge.tone == "plain" and badge.notes == ()
+    assert badge.label == "Plot" and badge.tone == "plain" and badge.notes == ()   # no place told: no invented word
 
 
 def test_exploration_plot_says_preview_filters_do_not_change_it():
@@ -134,10 +134,10 @@ def test_a_plot_badge_never_says_the_plot_has_steps_of_its_own():
         assert not any("own steps" in n for n in plot_badge(mode, audited_steps=1).notes)
 
 
-def test_audit_plot_without_steps_says_it_equals_the_result():
-    badge = plot_badge("audit", audited_steps=0)
+def test_audit_plot_without_steps_says_it_equals_the_place_it_reads():
+    badge = plot_badge("audit", audited_steps=0, reads="T2: One row per sample")
     assert badge.label == "Plot: Audited" and badge.tone == "plain"
-    assert badge.notes == ("no audited step for this plot yet: identical to the Result",)
+    assert badge.notes == ("no audited step for this plot yet: identical to T2: One row per sample",)
 
 
 def test_audit_plot_with_steps_is_amber_and_counts_the_steps():
@@ -203,3 +203,12 @@ def test_view_badge_carries_the_two_facts_after_the_other_notes():
 def test_view_badge_without_the_facts_is_unchanged():
     assert view_badge("T1").notes == ()
     assert view_badge("T1", total_rows=0).notes == ("0 rows",)
+
+
+def test_the_plot_badge_names_the_place_the_plot_reads_not_the_word_result():
+    """Walk W2: "Plot: Result" named a word no recipe has. The plot reads a place (its `from:`); the badge says which."""
+    badge = plot_badge("exploration", reads="T3: First three of A")
+    assert badge.label == "Plot reads T3: First three of A"
+    assert "Result" not in badge.label
+    audit = plot_badge("audit", reads="T3: First three of A")
+    assert "Result" not in " ".join(audit.notes) and "T3: First three of A" in " ".join(audit.notes)

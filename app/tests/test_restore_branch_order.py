@@ -1,12 +1,15 @@
-"""The order of the checks at the start of a Restore (D-0317, D-1252; Eve's lines, combined as the ledger says: the first half of D-0317 stands).
+"""The checks at the start of a Restore of a session whose recipe is not the open one (D-1252; Eve 2026-12-21 retired D-0317; its first half is replaced by D-1696).
 
-- a session of ANOTHER recipe that IS in the deployment is refused with "belongs to another recipe" (D-0317), nothing is moved;
+- a session of ANOTHER recipe that IS in the deployment runs on its own copy: the selector moves to its recipe, the session's copy runs, not the template;
 - a session whose template is NOT in the deployment, with its copy usable, runs on its own copy (D-1252): the view is moved to the copy;
 - a session whose template is NOT in the deployment, with no usable copy, is refused once with the D-1252 line ("This session cannot run"), nothing is moved.
 
 Mutation index (each made once, the named test failed):
-  O1 the own-copy branch is placed after the D-0317 refusal                        -> test_an_absent_template_with_its_copy_runs_on_the_copy
-  O2 the own-copy branch takes every other recipe, listed or not                  -> test_another_recipe_in_the_deployment_is_refused_by_d0317
+  O1 a refusal of another recipe is put back before the own-copy branch            -> test_an_absent_template_with_its_copy_runs_on_the_copy
+  O2 the own-copy branch takes only recipes that are not listed                   -> test_another_listed_recipe_runs_on_its_own_copy_not_the_template
+  O4 the own-copy branch does not set the session's run for a listed recipe       -> test_another_listed_recipe_runs_on_its_own_copy_not_the_template
+  O5 the version check is skipped on the own-copy path                           -> test_another_listed_recipe_with_another_software_version_is_still_refused
+  O6 the recipe check of the copy is skipped on the own-copy path                 -> test_another_listed_recipe_whose_copy_fails_the_recipe_check_is_still_refused
   O3 the own-copy branch does not refuse a copy that is gone                      -> test_an_absent_template_without_its_copy_is_refused_once
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_branch_order.py -q
@@ -63,11 +66,36 @@ def _scene(tmp_path, monkeypatch, *, listed: bool, copy_gone: bool = False):
     return screen, view, updates
 
 
-def test_another_recipe_in_the_deployment_is_refused_by_d0317(tmp_path, monkeypatch):
+def test_another_listed_recipe_runs_on_its_own_copy_not_the_template(tmp_path, monkeypatch):
+    """Eve 2026-12-21: a session of another recipe that IS listed runs on its own copy; the selector moves to it; the recipe is not marked as copy-only (a template exists)."""
     screen, view, updates = _scene(tmp_path, monkeypatch, listed=True)
     screen.run("_handle_session_actions")
-    [text] = screen.texts("error")                                                      # MUTATION O2 fails here
-    assert f"belongs to another recipe ({DEMO})" in text and "Open that recipe first" in text
+    assert not screen.texts("error"), screen.notes                                      # MUTATION O2 fails here
+    assert view.copy_only == [], "a listed recipe is not copy-only"
+    [(rid, run)] = view.runs                                                            # MUTATION O4 fails here (the template would run, not the session's copy)
+    assert rid == DEMO and run.session_id == KEY
+    assert len(updates) == 1 and updates[0][1]["selected"] == DEMO
+
+
+def test_another_listed_recipe_with_another_software_version_is_still_refused(tmp_path, monkeypatch):
+    """The checks that decide whether a session may run stay: another app, polars or plotnine version refuses, nothing moves (MUTATION O5: the version check skipped on this path fails here)."""
+    from app.modules import session_manager as sm_module
+    screen, view, updates = _scene(tmp_path, monkeypatch, listed=True)
+    monkeypatch.setattr(sm_module.av, "versions_problem", lambda recorded: {"polars": ("1.0", "2.0")})
+    screen.run("_handle_session_actions")
+    [text] = screen.texts("error")
+    assert "polars version 1.0 (session) against 2.0 (this app)" in text
+    assert view.copy_only == [] and view.runs == [] and updates == []
+    assert screen.manager.read_register(KEY)["events"][-1]["outcome"] == "refused"
+
+
+def test_another_listed_recipe_whose_copy_fails_the_recipe_check_is_still_refused(tmp_path, monkeypatch):
+    """A copy that does not pass the recipe check refuses the Restore of a session of another listed recipe, nothing moves (MUTATION O6)."""
+    screen, view, updates = _scene(tmp_path, monkeypatch, listed=True)
+    monkeypatch.setattr(rc, "copy_check_refusal", lambda path, opening: "The session's copy of its template does not pass the recipe check, so nothing was changed.")
+    screen.run("_handle_session_actions")
+    [text] = screen.texts("error")
+    assert "does not pass the recipe check" in text
     assert view.copy_only == [] and view.runs == [] and updates == []
 
 

@@ -52,9 +52,9 @@ def test_the_demo_counts_against_the_study():
     named_t2 = sum(len(b.get("tier2") or {}) for b in bodies)
     named_t3 = sum(len(b.get("tier3") or {}) for b in bodies)
     plots = sum(len(g["plots"]) for g in raw["analysis_groups"].values())
-    assert (tables, joins, named_t2, named_t3, plots) == (15, 15, 9, 4, 20)
+    assert (tables, joins, named_t2, named_t3, plots) == (15, 16, 10, 4, 20)
     graph = build_graph(raw)
     # a source node and a tier 1 per table and per join, the named T2 and T3, a node per plot
-    assert len(graph.nodes()) == tables + (tables + joins) + named_t2 + named_t3 + plots == 78
+    assert len(graph.nodes()) == tables + (tables + joins) + named_t2 + named_t3 + plots == 80
     # the places: a tier 1 per table and join but the metadata (D-0632: it is not an audit place), the named T2 and T3; a source and a plot are no place
-    assert len(graph.places()) == (tables + joins - 1) + named_t2 + named_t3 == 42
+    assert len(graph.places()) == (tables + joins - 1) + named_t2 + named_t3 == 44

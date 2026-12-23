@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:default_label (one builder of the label, LABEL_LONG_FORM_CHARS), function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
 # consumes: libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/session_import.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0312)
@@ -228,17 +228,49 @@ def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] 
     return out
 
 
-LABEL_MAX = 120      # PROVISIONAL: the longest default label
+LABEL_MAX = 120      # PROVISIONAL: the longest default label (the hard cap of every form)
+LABEL_LONG_FORM_CHARS = 80      # PROVISIONAL (Eve 2026-12-21, small choice 7): the ONE threshold of the long form: two or more files AND a normal-form label longer than this many characters
+
+
+def _file_text(rec: Mapping, table: str) -> str:
+    return f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})"
+
+
+def _cut(text: str, room: int) -> str:
+    return text if len(text) <= room else text[:max(room - 3, 0)] + "..."
 
 
 def default_label(recipe_name: str, main_files: Mapping) -> str:
-    """The default label of a new session, built from what the user knows: the recipe's name as shown and the names and dates of the main data files (small point 4; PROVISIONAL form).
+    """The default label of a new session, built from what the user knows: the recipe's name as shown and the names and dates of the main data files (PROVISIONAL form; Eve 2026-12-21).
 
-    `main_files` is the register's `main_data.files` (`{table: {"original_name", "date", ...}}`). Nothing else is added: no species or dataset information is invented (the recipe may show it
-    in its name). Cut to `LABEL_MAX` characters with "..." The user edits it in the session panel."""
-    names = ", ".join(f"{rec.get('original_name') or table} ({rec.get('date') or 'no date'})" for table, rec in sorted(main_files.items()))
-    text = f"{recipe_name}: {names}" if names else str(recipe_name)
-    return text if len(text) <= LABEL_MAX else text[:LABEL_MAX - 3] + "..."
+    `main_files` is the register's `main_data.files` (`{table: {"original_name", "date", ...}}`). THE one builder of the label. Normal form: "recipe name: file name (date)", the files joined by ", ".
+    When two or more files make that form longer than `LABEL_LONG_FORM_CHARS` characters the label is the long form "recipe name, date, N files" (the date of the newest file), so the date is always
+    visible; the files are in the tooltip of the label in the session panel (`label_tooltip`). A label that is still over `LABEL_MAX` is cut in its file name (or recipe name), never in its date.
+    Nothing else is added: no species or dataset information is invented. The user edits the label in the session panel."""
+    name = str(recipe_name)
+    items = [_file_text(rec, table) for table, rec in sorted(main_files.items())]
+    if not items:
+        return _cut(name, LABEL_MAX)
+    normal = f"{name}: {', '.join(items)}"
+    if len(items) >= 2 and len(normal) > LABEL_LONG_FORM_CHARS:
+        dates = [str(rec.get("date")) for rec in main_files.values() if rec.get("date")]
+        when = max(dates) if dates else "no date"
+        return _cut(f"{name}, {when}, {len(items)} files", LABEL_MAX)
+    if len(normal) <= LABEL_MAX:
+        return normal
+    if len(items) == 1:
+        [(table, rec)] = list(main_files.items())
+        date = f" ({rec.get('date') or 'no date'})"
+        fixed = len(name) + len(": ") + len(date)
+        file_name = str(rec.get("original_name") or table)
+        if fixed + 4 <= LABEL_MAX:
+            return f"{name}: {_cut(file_name, LABEL_MAX - fixed)}{date}"
+    return _cut(normal, LABEL_MAX)
+
+
+def label_tooltip(data_names) -> str:
+    """The tooltip of a session label: every main data file with its date, one per line (the long form of the label names only their number)."""
+    return "\n".join(str(n) for n in data_names)
 
 
 def audit_display_name(register: dict, audit: dict) -> str:

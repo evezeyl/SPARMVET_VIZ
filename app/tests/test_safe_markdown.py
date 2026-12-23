@@ -108,3 +108,68 @@ def test_the_gallery_and_home_handlers_use_the_shared_function():
 
 def test_plain_markdown_returns_markup_for_the_page():
     assert isinstance(plain_markdown("x"), ui.HTML)
+
+
+# A picture in a text is never loaded: one named by a web address is shown as a link (Eve, 2026-12-20, N4).
+
+
+@pytest.mark.parametrize("address", ["https://example.org/p.png", "http://example.org/p.png", "//example.org/p.png", "HTTPS://example.org/p.png", "HtTp://example.org/p.png"])
+def test_a_picture_named_by_a_web_address_is_a_link_not_an_image(address):
+    out = plain_markdown_html(f"![the plot]({address})")
+    assert "<img" not in out and "src=" not in out
+    assert f'<a href="{address}">the plot</a>' in out
+
+
+def test_a_picture_with_no_alt_text_shows_its_address_as_the_link_text():
+    out = plain_markdown_html("![](https://example.org/p.png)")
+    assert '<a href="https://example.org/p.png">https://example.org/p.png</a>' in out and "<img" not in out
+
+
+def test_a_picture_with_a_title_keeps_the_title_on_the_link():
+    out = plain_markdown_html('![alt](https://example.org/p.png "the title")')
+    assert "<img" not in out and 'href="https://example.org/p.png"' in out and 'title="the title"' in out and ">alt</a>" in out
+
+
+def test_a_reference_style_picture_is_a_link():
+    out = plain_markdown_html("![alt][1]\n\n[1]: https://example.org/p.png\n")
+    assert "<img" not in out and '<a href="https://example.org/p.png">alt</a>' in out
+
+
+def test_a_picture_inside_a_link_gives_one_link_to_the_outer_address():
+    out = plain_markdown_html("[![alt](https://a.example.org/p.png)](https://b.example.org/page)")
+    assert out.count("<a ") == 1 and "<img" not in out
+    assert 'href="https://b.example.org/page"' in out and "a.example.org" not in out and ">alt</a>" in out
+
+
+def test_a_picture_in_a_table_cell_is_a_link():
+    out = plain_markdown_html("| h |\n|---|\n| ![c](https://example.org/p.png) |\n")
+    assert "<td><a href=\"https://example.org/p.png\">c</a></td>" in out and "<img" not in out
+
+
+def test_a_picture_in_code_stays_code():
+    out = plain_markdown_html("`![a](https://example.org/p.png)`\n\n```\n![a](https://example.org/p.png)\n```\n")
+    assert "<a " not in out and "<img" not in out and out.count("![a](https://example.org/p.png)") == 2
+
+
+@pytest.mark.parametrize("address", ["preview.png", "../x/preview.png", "/abs/preview.png", "data:image/png;base64,AAAA"])
+def test_a_picture_with_a_local_or_other_address_shows_its_alt_text_only(address):
+    out = plain_markdown_html(f"before ![the alt]({address}) after")
+    assert "<img" not in out and "<a " not in out and "src=" not in out and "href=" not in out
+    assert "before the alt after" in out
+
+
+@pytest.mark.parametrize("address", ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "vbscript:x", "file:///etc/x.png"])
+def test_a_picture_with_a_refused_address_is_no_link_and_no_image(address):
+    out = plain_markdown_html(f"![alt]({address})")
+    assert "<img" not in out and "<a " not in out and "href=" not in out and "src=" not in out
+
+
+def test_empty_text_and_text_without_pictures_are_unchanged():
+    assert plain_markdown_html("").strip() == ""
+    assert plain_markdown_html("plain *text*").strip() == "<p>plain <em>text</em></p>"
+
+
+def test_a_picture_link_of_a_gallery_note_opens_in_a_new_tab():
+    html = external_links_new_tab(plain_markdown_html("![fig](https://example.org/p.png)"))
+    assert "<img" not in html
+    assert 'href="https://example.org/p.png"' in html and 'target="_blank"' in html and 'rel="noopener noreferrer"' in html

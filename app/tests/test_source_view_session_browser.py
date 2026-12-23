@@ -79,6 +79,8 @@ def _exploration_source(page: Page) -> None:
     set_mode(page, "exploration")
     page.locator("#data_view input[value=SRC]").check(force=True)
     wait_shiny(page, 30_000)
+    # a state, not a time: the list is drawn after the choice reaches the server (measured 2026-12-20: Source checked, the list empty at first, drawn seconds later)
+    page.wait_for_function("() => document.querySelectorAll('#source_table option').length >= 2", timeout=60_000)
     tables = page.evaluate("() => Array.from(document.querySelectorAll('#source_table option')).map(o => o.value)")
     assert set(tables) >= {"hamming", "additional_information"}, tables
     for t in ("hamming", "additional_information"):

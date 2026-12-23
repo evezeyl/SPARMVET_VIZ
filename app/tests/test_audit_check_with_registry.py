@@ -290,3 +290,13 @@ def test_the_join_keys_of_a_join_step_in_a_named_t3_are_found_and_a_step_that_is
     assert set(join_keys.recipe_join_keys(raw)) >= {"g", "v", "w"}
     raw["joins"]["J"]["tier3"]["p_t3"]["steps"] = [KEEP_W]
     assert join_keys.recipe_join_keys(raw) == ["sample_id"]
+
+
+def test_the_join_keys_are_read_from_a_join_step_that_carries_an_audit_id():
+    """HOME reads the keys of the steps a join runs, an audit step of an audit copy included (an `audit_` id and its comment, D-1280): the key of a join written as an audit step is a join key too.
+    It was held by a test of the deleted schema tier 2. MUTATION E2: `recipe_join_keys` skips a step that has an `id`."""
+    raw = recipe()
+    audit_join = {"action": "polars_join", "right_ingredient": "B", "on": ["audit_key"], "how": "left", "id": "audit_1a2b3c4d_2", "comment": "why"}
+    raw["joins"]["J"]["tier1"]["steps"].append(audit_join)
+    assert "audit_key" in join_keys.recipe_join_keys(raw)
+    assert join_keys.recipe_join_keys(raw) == extract_primary_keys(raw)

@@ -20,7 +20,9 @@ the app process it started executed, and the data files they opened. The selecti
     or named nowhere else gives every test that ran the file); a NEW undecorated function, plain constant or import selects nothing (it does nothing until a changed line uses it,
     and that line is its own change); any other change at module level, in a class body, at a decorator, or a deleted file selects every test that ran the file. A change that
     leaves the syntax tree unchanged (comments, blank lines, formatting) selects nothing. A file that has also changed since the map was made is placed at file level, because
-    its line numbers are not the map's. What happens at import time (a name error, a registration) is the smoke set's and the headless suite's to catch.
+    its line numbers are not the map's. A change that lies wholly inside module, class or function docstrings (the tree without them is the same) selects nothing, like a
+    comment change, unless code in the same folder or below reads docstrings at run time (`__doc__`, `getdoc`, `cleandoc`: help text built from them): then it is placed as code. A change
+    of code and a docstring together is placed as before. What happens at import time (a name error, a registration) is the smoke set's and the headless suite's to catch.
   - a Python file the map does not know (a new file, or one no browser test ran): the tests that ran a file in the same folder (a file under a `tests` folder that no browser test ran cannot affect one).
   - a data file (recipe, app features, deployment, an asset): the tests that opened it, and the tests that opened a file that names it, and the tests whose source names it; when nothing
     is known about it, the WHOLE list. Documents (docs, .claude, README, .qmd, ...) affect no browser test and select nothing.
@@ -144,6 +146,41 @@ def same_syntax(old: Optional[str], new: Optional[str]) -> bool:
         return ast.dump(ast.parse(old)) == ast.dump(ast.parse(new))
     except SyntaxError:
         return False
+
+
+def _without_docstrings(source: str) -> Optional[str]:
+    """The syntax tree of a file as text with the module, class and function docstrings removed (None when it does not parse)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                node.body = node.body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
+def only_docstrings_changed(old: Optional[str], new: Optional[str]) -> bool:
+    """True when both parse and differ only in module, class or function docstrings (the code, with the docstrings removed, is the same tree)."""
+    if old is None or new is None:
+        return False
+    a, b = _without_docstrings(old), _without_docstrings(new)
+    return a is not None and a == b
+
+
+DOC_READERS = r"__doc__|getdoc|cleandoc"
+
+
+def docstrings_are_read(root: Path, base: str, path: str) -> bool:
+    """True when code in the folder of `path` (or below) reads docstrings at run time (`__doc__`, `inspect.getdoc`, `cleandoc`): a docstring there may be help text, so a
+    change to it is code. A git failure counts as True (when in doubt, select more)."""
+    folder = str(PurePosixPath(path).parent)
+    done = subprocess.run(["git", "-C", str(root), "grep", "-l", "-E", DOC_READERS, base, "--", folder + "/"], capture_output=True, text=True, encoding="utf-8")
+    if done.returncode == 1 and not done.stderr.strip():
+        return False                # no match
+    return True                     # a match, or an error
 
 
 class Func(NamedTuple):
@@ -423,6 +460,11 @@ def _select_python(root: Path, base: str, head: Optional[str], mp: Map, res: Res
     if status != "D" and same_syntax(old, new):
         res.notes.append(f"{path}: only comments or layout changed: nothing selected")
         return
+    if status != "D" and only_docstrings_changed(old, new):
+        if not docstrings_are_read(root, base, path):
+            res.notes.append(f"{path}: only docstrings changed and no code of its folder reads docstrings: nothing selected")
+            return
+        res.notes.append(f"{path}: only docstrings changed, but code of its folder reads docstrings (__doc__, getdoc, cleandoc): placed as code")
     funcs = functions(old) if old is not None and status != "D" and path not in drifted else None
     if funcs is None:
         why = "deleted" if status == "D" else ("it also changed since the map was made, so its line numbers are not the map's" if path in drifted else "its old text does not parse")

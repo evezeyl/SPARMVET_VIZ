@@ -19,6 +19,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.fresh_user_data import ONE_USER
@@ -26,7 +27,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_whole_numbers"
+WORK = own_run_folder("browser_whole_numbers")
 LINE = "This column holds whole numbers (Int64); type a whole number."
 
 

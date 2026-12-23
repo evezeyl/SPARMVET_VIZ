@@ -10,7 +10,10 @@ accumulation on resource-constrained machines where 10+ concurrent sessions
 cause T1 materialization timeouts.
 """
 
+import atexit
 import os
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -23,6 +26,89 @@ from shiny.pytest import create_app_fixture
 APP_PATH = Path(__file__).parent.parent / "src" / "main.py"
 REPO = Path(__file__).resolve().parents[2]
 GENERATED_MARK = "SPARMVET_TEST_GENERATED_DEPLOYMENT"
+STATE_ROOT_ENV = "SPARMVET_TEST_BROWSER_STATE"       # a test that starts a nested pytest run gives it a root of its own, so the inner workers (gw0 ...) never touch the outer ones
+BROWSER_STATE = Path(os.environ[STATE_ROOT_ENV]) if os.environ.get(STATE_ROOT_ENV) else REPO / "tmpAI" / "browser_state"
+BLUEPRINT_ENV = "SPARMVET_TEST_BLUEPRINT_FOLDER"
+
+
+_OWN_FOLDER = re.compile(r"^main-(\d+)$")
+
+
+def _state_folder_name(environ=None, pid: int | None = None) -> str:
+    """The name of this process's state folder: the xdist worker id, or `main-<pid>` without xdist.
+
+    Why the pid: two pytest runs in one checkout (a browser file and another, or two agents) both got `main`, and one run emptied the sessions of the other (the app then said "the session's
+    copy of its template is no longer in the session's folder"). The name holds the pid so that a left-over folder of a dead process can be told from the folder of a living one."""
+    environ = os.environ if environ is None else environ
+    worker = environ.get("PYTEST_XDIST_WORKER")
+    return worker if worker else f"main-{os.getpid() if pid is None else pid}"
+
+
+def _process_is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _remove_dead_state_folders(base: Path, own_pid: int | None = None) -> list[str]:
+    """Remove the `main-<pid>` folders of `base` whose process no longer lives (a run that was killed); never the folder of a living process, never one of another name."""
+    own_pid = os.getpid() if own_pid is None else own_pid
+    removed = []
+    if not base.is_dir():
+        return removed
+    for child in sorted(base.iterdir()):
+        match = _OWN_FOLDER.match(child.name)
+        if not match or not child.is_dir() or child.is_symlink():
+            continue
+        pid = int(match.group(1))
+        if pid == own_pid or _process_is_alive(pid):
+            continue
+        shutil.rmtree(child, ignore_errors=True)
+        removed.append(child.name)
+    return removed
+
+
+_RUN_FOLDER = re.compile(r"^.+-p(\d+)$")
+
+
+def _remove_dead_run_folders(base: Path, own_pid: int | None = None) -> list[str]:
+    """Remove the `<name>-p<pid>` folders of `own_run_folder` that sit inside the other state folders of `base` (the xdist workers `gw0` ...) when their process no longer lives (a killed worker); the folders of `main-<pid>` go with their parent."""
+    own_pid = os.getpid() if own_pid is None else own_pid
+    removed = []
+    if not base.is_dir():
+        return removed
+    for state in sorted(base.iterdir()):
+        if not state.is_dir() or state.is_symlink() or _OWN_FOLDER.match(state.name):
+            continue
+        for child in sorted(state.iterdir()):
+            match = _RUN_FOLDER.match(child.name)
+            if not match or not child.is_dir() or child.is_symlink():
+                continue
+            pid = int(match.group(1))
+            if pid == own_pid or _process_is_alive(pid):
+                continue
+            shutil.rmtree(child, ignore_errors=True)
+            removed.append(f"{state.name}/{child.name}")
+    return removed
+
+
+def _remove_own_state_folder(folder: Path, base: Path | None = None) -> bool:
+    """Remove the state folder of this process at its end, only when it lies inside `tmpAI/browser_state` (links resolved) and is no link; returns whether it was removed.
+
+    Why: an xdist worker folder is named by the worker (`gw0` ...), not by the pid, so the sweep of dead `main-<pid>` folders never saw it and it stayed after the run.
+    Two runs at once would share `gw0`, but the one heavy lock allows one run at a time."""
+    base = (BROWSER_STATE if base is None else base).resolve()
+    if folder.is_symlink() or not folder.is_dir():
+        return False
+    resolved = folder.resolve()
+    if resolved.parent != base:
+        return False
+    shutil.rmtree(resolved, ignore_errors=True)
+    return True
 
 
 def _own_state_deployment() -> None:
@@ -30,7 +116,7 @@ def _own_state_deployment() -> None:
     seeded and deleted sessions in the one `tmp/UI_TEST/user/` of the local deployment, so a delete-all of one file emptied
     the sessions of another).
 
-    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/`; the in-process
+    The local deployment is copied with `user_data` under `tmpAI/browser_state/<worker>/` (`main-<pid>` without xdist); the in-process
     bootloader of the tests and the app they start (it inherits the variable) read the same file, so a test that seeds
     sessions through `bootloader.get_location("user_data")` still seeds what its app reads. Runs at import, before any
     test module imports the bootloader. A caller that sets SPARMVET_DEPLOYMENT keeps its own; one inherited from the xdist controller (marked by
@@ -41,11 +127,22 @@ def _own_state_deployment() -> None:
     # pytest-xdist the workers inherit both from the controller, and a worker must not keep the controller's folder
     if inherited and os.environ.get(GENERATED_MARK) != inherited:
         return
-    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
-    folder = REPO / "tmpAI" / "browser_state" / worker
+    worker = _state_folder_name()
+    base = BROWSER_STATE
+    _remove_dead_state_folders(base)
+    _remove_dead_run_folders(base)
+    folder = base / worker
     (folder / "user").mkdir(parents=True, exist_ok=True)
+    atexit.register(_remove_own_state_folder, folder)   # the process (main or xdist worker) takes its folder with it; the app it started has ended by then
     config = yaml.safe_load((REPO / "testing" / "deployments" / "local.yaml").read_text(encoding="utf-8"))
     config["locations"]["user_data"] = str(folder / "user")
+    # The app rewrites `gallery_index.json` at start when it differs from what the examples give (DEC48). A test run must not change a tracked file, so the
+    # deployment points at a copy of the gallery folder. The copy keeps the folder NAME `gallery_data` (the stored paths of the index start with it) and is made
+    # again at every start of a process, so that a changed example is never hidden by an old copy.
+    gallery_copy = folder / "gallery_data"
+    shutil.rmtree(gallery_copy, ignore_errors=True)
+    shutil.copytree(REPO / "assets" / "gallery_data", gallery_copy)
+    config["locations"]["gallery"] = str(gallery_copy)
     # D2 (D-0741): with the recipe selector visible and no recipe named, HOME opens with NONE chosen. The browser tests were written for an app that opens a
     # recipe by itself (they took the first one, in an unspecified file order, and assume this one: its groups and plots), so the deployment generated for
     # them NAMES it. It is the recipe that opened in practice on 2026-11-28 (read by running the bootloader on `dev` 95e1451a with this deployment:
@@ -58,7 +155,37 @@ def _own_state_deployment() -> None:
     os.environ[GENERATED_MARK] = str(deployment)
 
 
+_own_run_folders: set = set()
+
+
+def own_run_folder(name: str) -> Path:
+    """The scratch folder `name` of THIS test process: `tmpAI/browser_state/<worker>/<name>-p<pid>` (not created, removed when the process ends).
+
+    Why: a fixed folder under `tmpAI/` (`browser_typed_values`, `blueprint_map_app` ...) is shared by two runs at the same time and a leftover of an
+    earlier run changes the next one (a session kept from an older run blocked the page). The pid is unique on the machine, also for the workers of
+    pytest-xdist, so two runs never meet. A test that starts an app process hands the folder to it (a deployment file or an environment variable)."""
+    folder = BROWSER_STATE / _state_folder_name() / f"{name}-p{os.getpid()}"
+    if folder not in _own_run_folders:
+        _own_run_folders.add(folder)
+        atexit.register(shutil.rmtree, folder, True)
+    return folder
+
+
 _own_state_deployment()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _blueprint_folder_env(request):
+    """A test module that starts a BLUEPRINT test app names the folder in its attribute `BLUEPRINT_FOLDER`; the variable the app reads is set for that module only and put back at its end (a module that set it for good made the apps of other modules start on its folder). `None` = the module sets the variable itself."""
+    if not hasattr(request.module, "BLUEPRINT_FOLDER"):
+        yield
+        return
+    mp = pytest.MonkeyPatch()
+    mp.delenv(BLUEPRINT_ENV, raising=False)
+    if request.module.BLUEPRINT_FOLDER is not None:
+        mp.setenv(BLUEPRINT_ENV, str(request.module.BLUEPRINT_FOLDER))
+    yield
+    mp.undo()
 
 
 @pytest.fixture(autouse=True)

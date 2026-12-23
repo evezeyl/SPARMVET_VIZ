@@ -13,7 +13,7 @@ themselves (a filter or a column drop written at a tier) are not applied here: t
 from __future__ import annotations
 
 # @deps
-# provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:range_line_text, function:number_widget_limits, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:inapplicable_filter_rows, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
+# provides: function:refuse_decimal_for_whole_numbers, function:dialog_value, function:not_offered_line, function:column_types, function:value_choices, function:pick_values, function:number_range, function:range_line_text, function:number_widget_limits, function:typed_operand, function:trim_typed, function:compose_date, function:compose_time, function:compose_datetime, function:compose_duration, function:column_bounds, function:control_hint, function:readable_duration, function:list_note, constant:LIST_ON_DEMAND_FROM, function:ops_for_column, function:value_widget_for, function:column_type_line, function:closed_phrase, function:between_prose, constant:CLOSED_CHOICES, function:_apply_filter_rows, function:staged_filter_row, function:rows_built_on, function:rows_built_elsewhere, constant:BUILT_ELSEWHERE_LINE, function:audit_params_from_row, function:stale_filter_rows, function:stale_filters_notice, function:describe_filter, function:op_choice_label, function:dialog_schema_signature, function:stored_key, function:stored_table_identity, function:source_table_identity, function:dialog_rows_signature, function:filters_cleared_notice, function:viewed_table, function:view_key, function:view_change_notice, function:column_is_in_frame, function:value_box_kind, function:between_ends, class:EmptyBox, class:BetweenIncomplete, constant:BETWEEN_INCOMPLETE_LINE
 # consumes: polars, app/shared/build.py (TIER1_KEY_META), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/filter_words.py, libs/utils/src/utils/na_choice.py
 # consumed_by: app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/tests/test_filter_dialog_values.py, app/tests/test_filter_four_way_pickers.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_filter_value_kept.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-051
@@ -30,7 +30,7 @@ import polars as pl
 from utils import action_names
 from app.shared.build import TIER1_KEY_META
 from utils.filter_values import (
-    UNIT_NS, FilterValueError, duration_ns, filter_condition, kind_of, read_filter_value, type_words, unit_and_zone,
+    UNIT_NS, FilterValueError, duration_ns, filter_condition, is_decimal, kind_of, read_filter_value, type_words, unit_and_zone,
 )
 from utils.missing_values import keep_missing
 from utils.filter_words import no_value_words, value_text
@@ -237,7 +237,10 @@ def all_whole_decimals(values) -> bool:
 def whole_column_range_text(lf, column: str, lo, hi) -> tuple:
     """The two ends of "The column runs from .. to .." as text. Whole numbers only when EVERY value of the column is a whole decimal
     (the rule of `value_choices`, so the line and the list agree); else as Python writes them. Display only (D-0812)."""
-    kind = kind_of(column_types(lf).get(column))
+    dtype = column_types(lf).get(column)
+    kind = kind_of(dtype)
+    if kind == "float" and is_decimal(dtype):
+        return format(lo, "f"), format(hi, "f")   # a Decimal column: the exact ends, every digit of the scale, never a float of them
     if kind == "float":
         values = lf.select(pl.col(column).drop_nulls().unique()).collect()[column].to_list()
         if all_whole_decimals(float(v) for v in values if not math.isnan(v)):
@@ -259,6 +262,11 @@ def value_choices(lf, column: str) -> dict:
         texts = lf.select(pl.col(column).drop_nulls().unique().sort().cast(pl.String)).collect()[column].to_list()
         return {t: t for t in texts}
     values = lf.select(pl.col(column).drop_nulls().unique()).collect()[column].to_list()
+    if kind == "float" and is_decimal(column_types(lf).get(column)):
+        # A Decimal column: label and value are the exact value as text (every digit of the scale, never a float); the order is that of
+        # the numbers, not of the texts. The filter reads the text back exactly (`filter_condition`).
+        texts = [format(v, "f") for v in sorted(values)]
+        return {t: t for t in texts}
     if kind == "float":
         values = [float(v) for v in values if not (isinstance(v, float) and math.isnan(v))]
     if kind in ("int", "float", "bool", "date"):
@@ -306,8 +314,8 @@ def range_line_text(lf, column: str) -> str:
     No number (no rows, all missing, all NaN): "No number in this column (all missing)."; one distinct number: "All values are X.";
     else "The column runs from X to Y."; missing values and NaN that exist are counted after it. It never reads a widget setting.
     """
-    kind = kind_of(column_types(lf).get(column))
-    is_float = kind == "float"
+    dtype = column_types(lf).get(column)
+    is_float = kind_of(dtype) == "float" and not is_decimal(dtype)   # a Decimal column holds no NaN, and `is_nan` is not defined on it
     counts = lf.select(
         pl.col(column).null_count().alias("nulls"),
         (pl.col(column).is_nan().sum() if is_float else pl.lit(0)).alias("nans"),
@@ -330,7 +338,10 @@ def range_line_text(lf, column: str) -> str:
 
 def number_widget_limits(lf, column: str):
     """(min, max, step) for a Shiny number box of this column; only for the widget, never printed. min and max are None when the
-    column has no number; otherwise they are the real smallest and largest value (never narrower than the data)."""
+    column has no number; otherwise they are the real smallest and largest value (never narrower than the data). A Decimal column has
+    no number box (its form uses text boxes, `value_widget_for`): it gets no limits, and never a Decimal object a widget cannot take."""
+    if is_decimal(column_types(lf).get(column)):
+        return None, None, 0.01   # a Decimal column is typed in a text box (a number box would cut digits); no Decimal object goes to a widget
     rng = number_range(lf, column)
     is_int_col = "Int" in str(column_types(lf).get(column))
     if rng is None:
@@ -342,8 +353,8 @@ def number_widget_limits(lf, column: str):
 
 def number_range(lf, column: str):
     """(smallest, largest) of the whole column for the number box, or None when it has no number."""
-    kind = kind_of(column_types(lf).get(column))
-    expr = pl.col(column).drop_nans() if kind == "float" else pl.col(column)
+    dtype = column_types(lf).get(column)
+    expr = pl.col(column).drop_nans() if kind_of(dtype) == "float" and not is_decimal(dtype) else pl.col(column)
     row = lf.select(expr.min().alias("lo"), expr.max().alias("hi")).collect().row(0)
     return None if row[0] is None else (row[0], row[1])
 
@@ -445,16 +456,18 @@ def not_offered_line(column: str, dtype) -> str:
 def value_widget_for(dtype, discrete_axis: bool, op: str) -> str:
     """The widget of the value, by type and operator.
 
-    "list" (pick values), "number" and "range" (number boxes, `between`), "bool" (two choices), and per type "date",
+    "list" (pick values), "number" and "range" (number boxes, `between`), "decimal" and "decimal_range" (text boxes of a Decimal column), "bool" (two choices), and per type "date",
     "datetime", "time", "duration" (one control) with the suffix "_range" for `between` (two controls).
     """
     kind = kind_of(dtype)
     if kind in ("int", "float"):
+        # A Decimal column is typed in a text box ("decimal", "decimal_range"): a number box delivers a float and loses the digits after about 15.
+        exact = "decimal" if is_decimal(dtype) else None
         if op == "between":
-            return "range"
+            return "decimal_range" if exact else "range"
         if op in ("in", "not_in") or (op in ("eq", "ne") and discrete_axis):
             return "list"
-        return "number"
+        return exact or "number"
     if kind == "bool":
         return "bool"
     if kind in ("date", "datetime", "time", "duration"):
@@ -589,10 +602,13 @@ def compose_duration(number, unit) -> str:
     return f"{_plain_number(number)} {unit}"
 
 
-def _order_key(kind: str, value):
-    """What puts two bounds of `between` in order: texts of one layout compare as written, a duration by its length."""
+def _order_key(kind: str, value, dtype=None):
+    """What puts two bounds of `between` in order: texts of one layout compare as written, a duration by its length, the ends of a
+    Decimal column by their exact value (one end may be a float and the other the exact text; a float is taken by the digits written)."""
     if kind == "duration":
         return duration_ns(value)
+    if is_decimal(dtype):
+        return Decimal(repr(value)) if isinstance(value, float) else Decimal(value)
     return value
 
 
@@ -686,12 +702,12 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
     widget = value_widget_for(dtype, discrete_axis, op) if dtype is not None else "text"
     kind = kind_of(dtype)
     ends = closed if closed in CLOSED_CHOICES else "both"
-    if widget == "range" or widget.endswith("_range"):
+    if widget in ("range", "decimal_range") or widget.endswith("_range"):
         if kind == "date":
             between_ends(lambda: compose_date(low), lambda: compose_date(high))   # validates only; the values stay as given
         low, high = between_ends(lambda: low, lambda: high)   # D-0504: both ends given by the user, never a default; no silent "nothing chosen"
         low, high = typed_operand(low, dtype), typed_operand(high, dtype)
-        swap = _order_key(kind, low) > _order_key(kind, high)
+        swap = _order_key(kind, low, dtype) > _order_key(kind, high, dtype)
         value = [high, low] if swap else [low, high]
         filter_condition(column, op, value, dtype, ends)   # the rule judges the whole value now: a time that does not exist is refused here, not at Apply
         return op, value, ends
@@ -700,11 +716,11 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
         if not labels:
             return None
         return {"eq": "in", "ne": "not_in"}.get(op, op), pick_values(value_choices(lf, column), labels), "both"
-    if widget in ("number", "bool", "date", "datetime", "time", "duration"):
+    if widget in ("number", "decimal", "bool", "date", "datetime", "time", "duration"):
         if kind == "date":
             compose_date(operand)
         if operand is None:
-            if widget == "number":
+            if widget in ("number", "decimal"):
                 return None
             raise FilterValueError(f"No value is chosen for {type_words(dtype)}, so no filter is added", "choose it in the box")
         value = typed_operand(operand, dtype)
@@ -714,13 +730,45 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
     return (op, text, "both") if text else None
 
 
-def inapplicable_filter_rows(lf, filter_rows: list) -> list:
-    """Filter rows whose column is absent from lf; they are skipped, not applied (issue #56)."""
-    try:
-        names = set(lf.collect_schema().names())
-    except Exception:
+def stale_filter_rows(rows: list, types: dict) -> list:
+    """The filter rows the table `types` (column name -> dtype, `column_types`) can no longer take, each with the plain reason: [(row, reason)].
+
+    A row is stale when its column is not in the table, or when its condition cannot be built or run against the type the column has now: the ONE shared
+    typing of filter values (`utils.filter_values.filter_condition`, the rule of the HOME table and `modif_filter`, ADR-104 point 7) judges it, no second
+    rule of types lives here. A change of how a type is spelled that still fits (an Enum with another set of categories, a Datetime of another unit) keeps the
+    filter. A value that no longer exists in the data is NOT stale: the table with no row left is a valid answer (D-0050, ADR-104 point 1). An empty `types`
+    says nothing (the table could not be read): nothing is stale then. PROVISIONAL words (the owner reads them).
+    """
+    if not types:
         return []
-    return [f for f in filter_rows if f.get("column") is not None and f.get("column") not in names]
+    stale = []
+    for row in rows:
+        col = row.get("column")
+        if col is None:
+            continue
+        if col not in types:
+            stale.append((row, f"the table no longer has the column {col}"))
+            continue
+        now = types[col]
+        try:
+            condition = filter_condition(col, row.get("op", "eq"), row.get("value"), now, row.get("closed", "both"))
+            pl.DataFrame(schema={col: now}).filter(keep_missing(condition, col, na_of(row)))   # the condition is run once on no rows: a type clash is raised at run time too
+        except (FilterValueError, pl.exceptions.PolarsError) as err:   # the two errors a type clash gives (probed over many types and values); any other error is a fault, never told as the user's filter
+            built = row.get("dtype")
+            was = f", it was {built} when the filter was built" if built and str(built) != str(now) else ""
+            stale.append((row, f"the column {col} is now of another type ({now}{was}) and the filter no longer fits it: {err}"))
+    return stale
+
+
+# PROVISIONAL words (the builder's; the owner reads them): told when filters were removed because the table behind the same view changed.
+def stale_filters_notice(removed: list) -> str | None:
+    """The one plain notice when exploration filters were removed because the table behind the view no longer fits them; None when nothing was removed.
+    `removed` is the list of (row, reason) of `stale_filter_rows`. Each filter is named with `describe_filter`, so the user can find it again."""
+    if not removed:
+        return None
+    lines = "; ".join(f"{describe_filter(r.get('column', ''), r.get('op', 'eq'), r.get('value', ''), na_of(r), r.get('closed'))}: {why}" for r, why in removed)
+    return ("These filters were removed because the data of the table you view changed, so they cannot be applied any more: "
+            f"{lines}. A filter is built on the columns of the table. Audited steps are kept.")
 
 
 def staged_filter_row(column: str, op: str, value, dtype: str, na_tick: bool | None, closed: str = "both", view: tuple | None = None) -> dict:
@@ -789,10 +837,12 @@ def _apply_filter_rows(lf, filter_rows: list) -> "pl.LazyFrame":
         col = f.get("column")
         if col is None:
             continue
-        # Issue #56: T1 is wide and T2 may be long, so a filter built on one view can name a
-        # column the active view does not have. Skip it (see inapplicable_filter_rows) rather than crash.
+        # Never skipped (D-0050; ADR-104 point 1; issue #56 first skipped it): a filter on a column the table does not have stops with a plain error that names
+        # the column. The handlers remove such a filter, with a notice, as soon as the table changes (`stale_filter_rows`); this is the last net, so that no filter
+        # that does not act is ever counted as acting. PROVISIONAL words.
         if actual_dtypes and col not in actual_dtypes:
-            continue
+            raise FilterValueError(f"The filter on the column {col} cannot be applied: the table you view has no column {col}",
+                                   "remove the filter, or show the table it was built on")
         dtype = actual_dtypes.get(col) or f.get("dtype")
         condition = filter_condition(col, f.get("op", "eq"), f.get("value"), dtype, f.get("closed", "both"))
         # NA-RULE-63: "keep" adds the rows with no value; a row without `na` removes them

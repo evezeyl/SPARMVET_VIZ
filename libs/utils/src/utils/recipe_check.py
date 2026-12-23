@@ -24,9 +24,9 @@ D-1470), and a plot reads one place by its `from:` and holds no steps (D-1425, D
 refused with F02 (old keys) and F06 (a plot that holds steps). F10 is built (D-1515: a source table writes no `from:`); F11 is a proposal and is not built.
 
 # @deps
-# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:AU05_TEXT, constant:AU05_FIX
+# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:NAME_RULE_CODES, constant:AU05_TEXT, constant:AU05_FIX
 # consumes: libs/utils/src/utils/portable_names.py (id_problem, is_snake, collision_groups, IdForm: N01, N02, P03, I04), libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: the key-drop rule of an audit step, ST08)
-# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14; S12), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 6: the codes F01 to F09)
 # @end_deps
 """
@@ -42,12 +42,13 @@ import yaml
 
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
-from utils.component_names import is_family, plotnine_name_of
+from utils.component_names import is_family, old_name_sentence, plotnine_name_of
+from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import formula_problems
+from utils.formula_check import exponent_columns, formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -63,6 +64,9 @@ JOIN_KEEPS_COLUMNS = join_keys.JOIN_KEEPS_COLUMNS
 # Steps whose `maintain_order` says whether the order of the rows is fixed (ST13).
 _ORDER_STEPS = frozenset({action_names.SORT, action_names.UNIQUE, action_names.GROUP_BY, action_names.JOIN})
 
+# The declared types that hold whole numbers (ST17).
+WHOLE_NUMBER_TYPES = frozenset({"Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64"})
+
 _SUM_OF_COLUMN = re.compile(r"pl\.col\(\s*['\"]([^'\"]+)['\"]\s*\)\.sum\(\)")
 
 PROFILES = ("run", "build", "gallery", "audit")
@@ -73,8 +77,25 @@ AU05_FIX = "remove it: the app writes audit steps and info.audit_of, in the sess
 # What an id may be (D-1279, D-1286): the portable set, Latin letters with or without accents (the Nordic ones included), digits, underscore, hyphen; `utils.portable_names` is the one place.
 # A recipe id starts with a letter or a digit and is the file name; a plot id starts with a letter and holds small letters, digits, underscores and hyphens (D-1344).
 _RECIPE_ID = portable_names.IdForm()
+NAME_RULE_CODES = ("F09", "AU05", "N01", "N02")      # the checks of the name rules for an id: told here, read by BLUEPRINT's rename (`recipe_branch`) through this name, so that a code is written in one file
 RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (Latin letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
+
+
+def _formula_texts(step: dict, schema: dict) -> List[Tuple[str, List[str]]]:
+    """(parameter, its formula texts) of a step: a parameter whose schema says `widget: expression` (one text) or `value_widget: expression` (the values of a mapping, the items of a list)."""
+    found: List[Tuple[str, List[str]]] = []
+    for name, definition in schema.get("params", {}).items():
+        value = step.get(name)
+        if value is None:
+            continue
+        if definition.get("widget") == "expression" and isinstance(value, str):
+            found.append((name, [value]))
+        elif definition.get("value_widget") == "expression" and definition.get("widget") == "mapping" and isinstance(value, dict):
+            found.append((name, [v for v in value.values() if isinstance(v, str)]))
+        elif definition.get("value_widget") == "expression" and definition.get("widget") == "list" and isinstance(value, list):
+            found.append((name, [v for v in value if isinstance(v, str)]))
+    return found
 
 
 def _declared_dtype(field: Any) -> Optional[Any]:
@@ -226,6 +247,9 @@ class Result:
 class _Check:
     def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, plans=None, home_gate=False) -> None:
         self.raw = raw
+        # `plot_defaults: random_state` written (any value: a wrong one is told once, PD01) counts as the seed of the exact random layers
+        defaults = raw.get("plot_defaults") if isinstance(raw, dict) else None
+        self.recipe_seed_written = isinstance(defaults, dict) and "random_state" in defaults
         self.plans = plans   # the engine's plan book of the recipe without its audit steps, for the rule of a key drop of an audit step (None: the names the recipe declares)
         self._drop_gate: Optional[key_drop.DropGate] = None   # built on the first audit drop
         self.home_gate = home_gate   # the rules of HOME's gate only (S11); the generic check, BLUEPRINT and the writers leave it off
@@ -559,6 +583,7 @@ class _Check:
         tiers = self.tiers(schema, path, "S06", "schema", table_id)
         if isinstance(fields_, dict):
             self.sum_advices(tiers, fields_)
+            self.exponent_advices(tiers, fields_)
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(tiers, [(table_id, fields_)], joins=False)
 
@@ -893,6 +918,56 @@ class _Check:
                 return False  # the columns after this step are not known from the declarations
         return True
 
+    def exponent_advices(self, tiers: "_Tiers", fields: dict) -> None:
+        """ST17 (advice, never blocks): a formula that uses a column as exponent (`2 ** -pl.col('dCt')`) where the column is KNOWN to hold whole numbers.
+
+        With whole numbers a very large result can wrap around to a wrong number with no error; with decimal numbers it becomes infinite (decided 2026-12-20, item 284.1).
+        The type is known only as in ST15: the declared type of a column of this schema's `input_fields`, along each chain of places, a `polars_cast` followed, and
+        `polars_with_columns` making its own columns unknown; any other step that may change the columns ends the walk. When the type is not known, nothing is said.
+        """
+        actions = (self.catalogs or {}).get("actions") or {}
+        declared = {name: definition.get("type") for name, definition in fields.items() if isinstance(definition, dict)}
+        for chain, first in tiers.chains():
+            types = dict(declared)
+            for position, (_place, steps_path, steps) in enumerate(chain):
+                if not self._exponent_segment(steps, steps_path, types, position >= first, actions):
+                    break
+
+    def _exponent_segment(self, steps: list, steps_path: str, types: Dict[str, Any], report: bool, actions: dict) -> bool:
+        """One place of a chain for ST17; False when the columns after a step are not known (the walk of the chain stops)."""
+        for index, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                return False
+            name = step.get("action")
+            where = f"{steps_path}[{index}]"
+            if name == action_names.CAST:
+                columns, dtype = step.get("columns"), step.get("dtype")
+                if not isinstance(columns, list) or not isinstance(dtype, str):
+                    return False
+                for column in columns:
+                    if not isinstance(column, str):
+                        return False
+                    types[column] = dtype
+                continue
+            schema = actions.get(name) if isinstance(name, str) else None
+            if isinstance(schema, dict):
+                for param, texts in _formula_texts(step, schema):
+                    for text in texts:
+                        for column in exponent_columns(text):
+                            if report and types.get(column) in WHOLE_NUMBER_TYPES:
+                                self.add("ST17", f"{where}.{param}",
+                                         f"the exponent column {column!r} is declared {types[column]} (whole numbers): a very large result can wrap around to a wrong number with no error, "
+                                         "where decimal numbers give infinite.",
+                                         f"Suggestion: write a polars_cast step to Float64 (decimal numbers) for {column!r} before this step.",
+                                         "A")
+            if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
+                for made in step["named_exprs"]:
+                    types.pop(made, None)   # the type of a column made here is not known
+                continue
+            if not isinstance(name, str) or name not in JOIN_KEEPS_COLUMNS:
+                return False  # the columns after this step are not known from the declarations
+        return True
+
     def tie_advices(self, segment: Tuple[str, str, list]) -> None:
         """ST14 (advice, never blocks): every top_k or bottom_k step of one place. The checker cannot know whether ties exist in the data."""
         _place, steps_path, steps = segment
@@ -1022,18 +1097,7 @@ class _Check:
         test `app/tests/test_checker_reads_every_formula_place.py` fails for an action that evaluates a formula in
         a parameter the schema does not mark (D-0030).
         """
-        for name, definition in schema.get("params", {}).items():
-            value = step.get(name)
-            if value is None:
-                continue
-            if definition.get("widget") == "expression" and isinstance(value, str):
-                values = [value]
-            elif definition.get("value_widget") == "expression" and definition.get("widget") == "mapping" and isinstance(value, dict):
-                values = [v for v in value.values() if isinstance(v, str)]
-            elif definition.get("value_widget") == "expression" and definition.get("widget") == "list" and isinstance(value, list):
-                values = [v for v in value if isinstance(v, str)]
-            else:
-                continue
+        for name, values in _formula_texts(step, schema):
             for text in values:
                 for message in formula_problems(text):
                     what, fix = split_fix(message)
@@ -1603,6 +1667,7 @@ class _Check:
         components = (self.catalogs or {}).get("components")
         arguments = (self.catalogs or {}).get("component_arguments", {})
         kinds = (self.catalogs or {}).get("component_kinds", {})
+        list_only = (self.catalogs or {}).get("component_list_only", {})
         has_geom = False
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
@@ -1628,13 +1693,13 @@ class _Check:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
                 renamed = (self.catalogs or {}).get("old_components", {}).get(name)
                 if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
-                    self.add("PS04", f"{where}.name", f"{name!r} is the old name of the plot component {renamed!r}: every plot component now starts with plotnine_, modif_ or step_", f"write {renamed}")
+                    self.add("PS04", f"{where}.name", old_name_sentence(name, renamed), f"write {renamed}")
                     continue
                 self.add("PS04", f"{where}.name", f"{name!r} is not a registered plot component", f"write {close[0]}" if close else "choose a registered component")
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
-            unseeded = unseeded_exact(name, params if isinstance(params, dict) else {})
+            unseeded = unseeded_exact(name, params if isinstance(params, dict) else {}, self.recipe_seed_written)
             if unseeded:   # D-1603: an exact random component writes its seed; the modified one brings its own
                 self.add("PS04", f"{where}.params.random_state", unseeded[0], unseeded[1])
             if allowed is not None and isinstance(params, dict):
@@ -1653,6 +1718,10 @@ class _Check:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
+                        continue
+                    text = text_for_list(name, key, params[key], list_only.get(name, ()))      # a text where plotnine takes a list (same rule as the plot factory)
+                    if text:
+                        self.add("PS04", f"{where}.params.{key}", *text)
         if needs_geom and not has_geom:
             self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
 

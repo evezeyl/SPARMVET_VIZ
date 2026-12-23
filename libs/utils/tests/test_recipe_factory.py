@@ -300,3 +300,38 @@ def test_a_schema_names_no_data_file_and_the_writer_lists_the_files_in_the_examp
     assert not (tmp_path / "other.data.yaml").exists()
     write_recipe(tmp_path / "other.yaml", minimal_recipe("other", schemas={"A": schema}))
     assert not (tmp_path / "other.data.yaml").exists()      # no data given: no example-data file
+
+
+OLD_COMPONENTS = {"geom_point": "plotnine_geom_point", "theme_bw": "plotnine_theme_bw"}
+
+
+def test_minimal_plot_refuses_an_old_component_name_with_the_new_one():
+    with pytest.raises(ValueError) as err:
+        minimal_plot("table", {"x": "a"}, [{"name": "geom_point"}], old_components=OLD_COMPONENTS)
+    text = str(err.value)
+    assert "'geom_point' is the old name of the plot component 'plotnine_geom_point'" in text
+    assert "write plotnine_geom_point" in text and "layers[0].name" in text
+
+
+def test_minimal_plot_refusal_is_the_wording_of_the_check():
+    from utils.component_names import old_name_sentence
+    with pytest.raises(ValueError) as err:
+        minimal_plot("table", {"x": "a"}, [{"name": "plotnine_geom_bar"}, {"name": "theme_bw"}], old_components=OLD_COMPONENTS)
+    assert old_name_sentence("theme_bw", "plotnine_theme_bw") in str(err.value) and "layers[1]" in str(err.value)
+
+
+def test_minimal_plot_new_and_unknown_names_behave_as_before():
+    layers = [{"name": "plotnine_geom_point"}, {"name": "not_a_component"}]
+    assert minimal_plot("table", {"x": "a"}, layers, old_components=OLD_COMPONENTS)["layers"] == layers
+    assert minimal_plot("table", {"x": "a"}, [{"name": "geom_point"}])["layers"] == [{"name": "geom_point"}]   # no table, nothing known
+    assert minimal_plot("table", {"x": "a"}, old_components=OLD_COMPONENTS)["layers"] == [{"name": "plotnine_geom_bar"}]
+
+
+def test_new_plot_branch_refuses_an_old_component_name():
+    from utils.recipe_branch import new_plot
+    from utils.recipe_edit import EditRefused
+    raw = minimal_recipe()
+    place = "T1:" + next(iter(raw["data_schemas"]))
+    with pytest.raises(EditRefused) as err:
+        new_plot(raw, place, "p2", "main", layers=[{"name": "geom_point"}], old_components=OLD_COMPONENTS)
+    assert "plotnine_geom_point" in err.value.reason

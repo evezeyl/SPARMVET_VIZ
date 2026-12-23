@@ -1,14 +1,51 @@
-# Handoff: active state (last update 2026-12-20)
+# Handoff: active state (last update 2026-12-23)
 
-## OPEN STATE 2026-12-20 (scribe, after the merge of combined-10; read first)
+## 2026-12-23, merges 9b2117aae and cd9039ed1 (records pass; read first)
 
-- **dev is de9682497**: combined-10 merged and pushed. Headless suite 18946 passed; 23 browser files green on this head; the whole browser list was run on 8f412080c.
-- **Next, in order:** the new recipe format (`from:`) is on task/from-finish, being finished; then task/from-keyword; then ONE full retest; then dev.
-- **Then:** the next Cline pieces, on task/combined-11.
-- **Details:** `tmpAI/coordinator/progress_2026-12-18.md` (the coordinator's note; not in git).
-- **Open small tasks from this merge** (`tasks.md`): FLAKY-EXPORT-READY-BUSY (page-state capture; reviewer check of the changed assertion); EXAMPLE-DATA-PATH-LIMIT (the D-1225 row of `workspace_standard.md` waits for Eve's yes to the exact sentences); PLACE-RENAME-DELETE-BLUEPRINT, RESHUFFLE-AFTER-RECIPE-SWITCH, PAGE-CONNECTION-OTHER-SERVERS, BROWSER-MAP-TOO-COARSE (new).
-- **Closed by this merge:** RECIPE-TEXT-AND-LIMITS-BUILD.
-- **Eve's open questions** are in `FOR_EVE/QUESTIONS.md`; nothing is waiting on an agent.
+- Merged 9b2117aae (each test process removes its own browser state folder) and cd9039ed1 (docstring-only changes select no browser tests; docs use the current action names). All gates clean.
+
+## 2026-12-22 (evening), merge 8ea573ee2 (records pass; read first)
+
+- Merged 8511c23e7 (docs on followed joins and the entity key, two comment fixes): headless 23771 passed, 0 failed; smoke set 63 passed. xdist-folders-swept is in its gate (merge-1222k, whole browser list).
+- **Merged 8ea573ee2 into dev (the four tasks: BROWSER-TESTS-SHARED-FOLDERS, PLOT-BUILD-ERROR-RAW-TEXT, EQUALITY-DIRTY-DATA-GENERATOR, P07-SMALL-POINTS; TRIAL-END-NOTICE-WAIT was in 286a373f3):** headless 23771 passed, 0 failed; browser 679 passed, 1 flake. The docs and comments branch merge-1222j is in its gate. New open tasks: XDIST-STATE-FOLDERS-NOT-SWEPT, FLAKY-RECIPE-GUIDE-ACCORDION.
+
+## 2026-12-22 (afternoon), merges after 8266b9f77 (records pass; read first)
+
+- **Merged today after 8266b9f77 into dev:** 3fe594f71, 58ad0e9aa, e057118fb (small tests and docs), 2693f1004 (trial sentences, library tests without app imports, identical-file tests).
+- **Full gate:** headless 23762 passed, 0 failed; browser 678 passed, 1 flaky.
+- **Waiting for Eve** (questions in `tmpAI/agent_channel.md`): M-coord-c3-incomplete-removal (INCOMPLETE-REMOVAL-LINE); M-coord-engine-keys-retire; M-coord-d0820-detection; M-coord-join-of-joins-map (GRAPH-REFUSES-JOIN-OF-JOINS); and issue #67 ST22_Anchor (M-coord-67-st22-anchor, a/b/c).
+- **Closed in `tasks.md` this pass:** HOME-TRIAL-SENTENCES-1, LIB-TESTS-APP-IMPORTS, AFTER-DEMO: IDENTICAL-FILES-EXACT-CHECK, LEDGER-ADD-COMMAND and INGEST-HANDLER-DELETE (found built); HELP-MODAL-SIZE-AND-TITLE-1 and AUDIT-PANEL-UNTESTED (stale).
+- **New open task:** TRIAL-END-NOTICE-WAIT, being fixed on task/trial-end-notice-wait (flaky wait in app/tests/test_audit_try_browser.py; `tmpAI/reports/trial_end_flake.md`).
+- **Not committed:** the coordinator commits the records worktree (task/records-1222h).
+
+## 2026-12-22, merge 8266b9f77 (records pass; read first)
+
+- **Merged 8266b9f77 into dev:** the sample counts line at the place shown (app/modules/place_samples.py, app/handlers/audit_stack.py; the line on an incomplete removal is NOT built); the coalesce reading of a join (utils/step_effects.py; full joins stay unread); the template notice test fixed: it held the fixed version 1.8, the demo is 1.9 (the test reads info.version now).
+- **Final gate:** headless 23732 passed, 0 failed; browser 677 passed, 1 flaky (FLAKY-SMOKE-MODE-AFTER-SWITCH, act only if it recurs).
+- **Open question to Eve (C3):** what the line on an incomplete removal checks: (a) the same condition still matches rows at another place not chosen, (b) look-alike ids remain, (c) both, (d) nothing for now. Task INCOMPLETE-REMOVAL-LINE waits for it (channel M-coord-c3-incomplete-removal).
+- **Tasks closed in tasks.md:** JOIN-COALESCE-READING, FORMULA-OLD-TEXT-754, DOCS-DEV-TWO-EDITS, DROP-NAMES-ONLY. SAMPLE-COUNTS-RIGHT-PANEL is PARTLY DONE and stays open.
+- Not committed: the coordinator commits the records worktree (task/records-1222d).
+
+## OPEN STATE 2026-12-22 (records pass after the merge of the combined batch; read first)
+
+- **dev is 5f40d5494.** Merged 2026-12-21/22 (dc503dbc0, 99e9d3018, af8346271, ffd671c6a, f9942cc60, 5f40d5494): records D-1683 to D-1698 (D-0317 retired, live citations updated); spec 7.6 labels corrected (301); a version-change test (304); the combined batch f9942cc60: HOME-AUDIT-ENTRY-MOVE finished (the switch above the data removed, D-1690), BLUEPRINT-PLACE-RENAME-DELETE-WARN (D-1688), HOME-DATA-CHECK-FILE-PROBLEM-KIND (D-1687), Restore of any session on its own copy (D-1696, 305), the session label (D-1697, 306), the jump line (D-1698, 307), the recipe guide as an accordion panel (D-1693 part 1, 302), VIRULENCE-HEATMAP (D-1691, 299; the demo recipe is now version 1.9). Gates: headless 23675 passed, 0 failed; recipe-edit gate 193; browser 114 files, 678 passed, 0 failed.
+- **Issue #67 is NOT closed.** A status comment was posted; ST22_Anchor still fans out (476 rows for 42 samples). Task ST22-ANCHOR-PURPOSE-67 waits for her a/b/c.
+- **Waiting for Eve** (questions in `tmpAI/agent_channel.md`): 293 (rule 6c sentence, RULE-6C-WAITS-FOR-EVE); 298 Q1 to Q4 (SESSION-DATA-COPY-CHANGED); 300 A/B (RESTORE-DROP-SHIM-300); 301 A/B/C (LABELS-DISPLAY-301); 302 (how the guide window is made, RECIPE-GUIDE-WINDOW); 303 (the name of the guide file, GUIDE-FILE-NAME-303); 304 (the sentence); 305 and 306 (three points); #67 a/b/c; the column "(no listed gene)" of the heatmap. Older waits stay: `tmpAI/reports/small_choices_2026-12-21.md`, `exploration_audit_for_eve.md`, `decisions_shortened_final.md`, TEST_LAB first screen, RULE-SENTENCES-WAIT-FOR-YES, `FOR_EVE/QUESTIONS.md`.
+- **Open tasks (new or follow-up):** ST22-ANCHOR-PURPOSE-67, VIRULENCE-TILE-PINS, JOIN-COALESCE-READING, RESTORE-REFUSAL-LEAVES-VIEW, SESSION-DATA-COPY-CHANGED, UML-AFTER-FROM-REDRAW (needs StarUML), COMMENT-KEY-ENTERS-THE-TABLE-KEY, FLAKY-FILTER-PICKERS-BETWEEN, FLAKY-GALLERY-TICK-AFTER-SELECT-ALL (the last two are edited by another worker).
+- **Running:** nothing known to this record; check `tmpAI/agent_channel.md`.
+- **Also to do (coordinator):** the browser coverage map must be in the main checkout `tmpAI/test_selection/` (still open from 2026-12-21).
+- The block of 2026-12-21 below is history; where it says HOME-AUDIT-ENTRY-MOVE runs, this block wins.
+
+## OPEN STATE 2026-12-21 (superseded by the block above; records pass after the merge of task/next-merge; read first; detail: `tmpAI/coordinator/progress_2026-12-18.md`, not in git)
+
+- **dev is 23e6b0d0b.** Merged since 2026-12-20 (143d854b3, a14301bb1): the walk polish and the from-plot node fixes (897e6ccf8); the recipe guide and its button ?Recipe (ab3765b92); hidden faults of HOME readers told once (296ef0fa1); an Exploration filter that no longer fits its column is removed with a notice, and a start with the audit on and no audit panel is refused (1c2bbc4c5); rename and delete of a named place in BLUEPRINT (b6e98c379); the UML model after `from:` (c508b2a1c); the review of every limit (c9e50a926); dead links and viz test recipes; the viz and ingestion small fixes (old plot component name refused by the factory, text for a list refused, blank line inside a data file refused). Gates: headless 23638 passed, 0 failed (`tmpAI/reports/next_merge_gates2.md`); browser 666 of 669 passed, the three reds were flaky tests (rename and delete, gallery), rerun reports in the same file.
+- **Running:** a builder works on HOME-AUDIT-ENTRY-MOVE (the scroll position part is not in the code yet).
+- **Waiting for Eve:** `tmpAI/reports/small_choices_2026-12-21.md` (small choices; items 1, 5 and 7 are tasks COMMENT-KEY-ENTERS-THE-TABLE-KEY, HOME-DATA-CHECK-FILE-PROBLEM-KIND, SOURCE-VIEW-TWO-ALERTS-LINES), `tmpAI/reports/exploration_audit_for_eve.md`, `tmpAI/reports/decisions_shortened_final.md`, the example guide, and the open choice of `tmpAI/reports/small_fixes_c.md` (a caller of the recipe factory that passes no table of old names). Earlier waits stay: TEST_LAB first screen (`testlab_first_screen_for_eve.md`), her yes for the rule sentences (RULE-SENTENCES-WAIT-FOR-YES). Her questions: `FOR_EVE/QUESTIONS.md`.
+- **New open tasks:** UML-AFTER-FROM-REDRAW (needs StarUML), FLAKY-FILTER-PICKERS-BETWEEN, FLAKY-GALLERY-TICK-AFTER-SELECT-ALL, COMMENT-KEY-ENTERS-THE-TABLE-KEY, HOME-DATA-CHECK-FILE-PROBLEM-KIND, SOURCE-VIEW-TWO-ALERTS-LINES.
+- **Closed in `tasks.md` this pass:** CURRENT-LIMITS-REVIEW-AFTER-FROM, DEAD-LINKS-LIVE-DESIGN-PAGES, OLD-FORM-VIZ-TEST-YAMLS, UML-AFTER-FROM, BROAD-EXCEPT-IN-READERS, RECIPE-GUIDE-BUILD, PLACE-RENAME-DELETE-BLUEPRINT, RECIPE-FACTORY-REFUSES-OLD-COMPONENT-NAME, MODIF-FILTER-DESCRIPTION. Not found as a task by name: the filter on a missing column (built, a3b47a2a7, 666f7fa3f).
+- **Also to do (coordinator):** the browser coverage map `nightly/tmpAI/test_selection/browser_map.json` must be in the main checkout `tmpAI/test_selection/` (the selector said WHOLE list because the map commit was not an ancestor).
+- The open state of 2026-12-20 afternoon moved to `.claude/logs/handoffs/handoff_archive_2026-12-20.md`.
+
 
 ## OPEN STATE 2026-12-18 (coordinator c610056c; superseded by the block above)
 

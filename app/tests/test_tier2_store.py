@@ -187,3 +187,23 @@ def test_the_stored_tier2_with_categorical_columns_and_nulls_reads_back(tmp_path
     assert second == first and not w.rewritten(w.t2)
     import polars as pl
     assert pl.read_parquet(w.t2).height == 4               # and readable outside the orchestrator
+
+
+# -- a join reads the tier 1 of its ingredient, never the named T2 of it (D-1365; lost with test_schema_tier2.py) ----------------------------------------------------
+
+def test_a_join_reads_the_tier_1_of_a_table_that_has_a_named_t2_and_the_named_t2_is_a_result_of_its_own(tmp_path):
+    """The table T has a named T2 that keeps group A; the join J reads T. J holds every row of T's tier 1, the named T2 holds the two rows of group A.
+    MUTATION J1: the join reads the named T2 of its ingredient (J loses the rows of group B)."""
+    import yaml
+    from app.tests.from_s5_world import FromWorld
+    world = FromWorld(tmp_path)
+    path = world.data_analysis_recipes_dir / "tiny.yaml"
+    recipe = yaml.safe_load(path.read_text())
+    recipe["data_schemas"]["T"]["tier2"] = {"t_a": {"ui_label": "Group A", "from": "T", "steps": [FILTER_A]}}
+    path.write_text(yaml.safe_dump(recipe))
+    clear_data_analysis_recipe_cache()
+    keys = world.orch.compute_data_analysis_recipe_keys("tiny")
+    joined = world.orch.materialize_tier1("tiny", "J", world.anchors / "tiny@J.parquet", keys=keys).collect()
+    assert sorted(joined["sample_id"].to_list()) == ["s1", "s2", "s3", "s4"], "T's tier 1 (score at most 4), whatever T's named T2 keeps"
+    own = world.orch.materialize_tier2("tiny", "t_a", world.anchors / "tiny@T.parquet", keys=keys).collect()
+    assert sorted(own["sample_id"].to_list()) == ["s1", "s2"], "the named T2 of T is T's result, built from T's tier 1"

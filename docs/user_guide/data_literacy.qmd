@@ -25,9 +25,10 @@ The most common mistake is cramming multiple pieces of information into a single
 
 ## Spelling and Homogeneity
 Because SPARMVET processes hundreds of thousands of rows simultaneously, it relies on exact matches.
+
 - `E. coli` is entirely different from `e. coli` or `E-coli`.
 - Ensure your categorical data uses exactly uniform spelling before uploading.
-- If you have spelling inconsistencies, use the `regex_replace`, `label_if`, or `mutate` (with a `pl.when()` expression) actions in your data analysis recipe's wrangling steps, but fixing it upstream in your data is always safer.
+- If you have spelling inconsistencies, use the `polars_str_replace_all` or `polars_with_columns` (with a `pl.when()` expression) actions in your data analysis recipe's wrangling steps, but fixing it upstream in your data is always safer.
 
 ## Golden Rules of the Assembly Line (Wrangling)
 
@@ -40,15 +41,16 @@ it has no action-picker; it only lets you filter rows, exclude rows or drop colu
 in BLUEPRINT, follow these rules:
 
 ### 1. Drop Columns Early
-As soon as you begin your Tier 1 wrangling steps, use the `polars_drop` or `polars_select` action to shed everything you don't need for your final plot. Less data means faster rendering.
+As soon as you begin your Tier 1 wrangling steps, use the `polars_drop` or `polars_select` action to shed everything you don't need for your final plot. Less data means faster rendering. Two cautions: if a column is not needed from the start, do not declare it in `input_fields` instead of reading it and dropping it later; and a drop is refused where a later join still reads the column. See [Good Practice for Writing Recipes](good_practice_recipes.qmd), "Import only the columns you need".
 
 ### 2. Avoid "Cartesian Explosions" (Duplicate Rows)
-When you use a `join` action to merge two datasets (e.g., adding MetaData to RawData), ensure you are joining on a strictly unique ID in the MetaData (like a `Sample_ID`). 
+When you use a `polars_join` action to merge two datasets (e.g., adding MetaData to RawData), ensure you are joining on a strictly unique ID in the MetaData (like a `Sample_ID`). 
 
 If you join on a column where values repeat (like `City`), the engine will match every row from dataset A to *every* matching row in dataset B, exponentially inflating your data ("exploding" it) and likely causing a memory crash.
 
 ### 3. Special Characters
 Avoid using spaces, slashes (`/`, `\`), or parentheses in your **Column Names**. 
+
 - **Bad:** `Weight (kg)`
 - **Good:** `Weight_kg`
 Stick to standard letters, numbers, and underscores (`_`).

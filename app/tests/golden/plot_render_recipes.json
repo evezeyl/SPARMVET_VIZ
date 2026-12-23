@@ -2613,15 +2613,15 @@
     }
    }
   },
-  "virulence_variants": {
+  "virulence_by_sequence_type": {
    "plot_defaults": {
     "theme": "modif_theme_minimal"
    },
    "plot_engine": "python-plotnine",
    "plots": {
-    "virulence_variants": {
-     "description": "Heatmap with one tile per sample and selected virulence gene, coloured by whether the gene was detected.",
-     "from": "hits_by_virulence_count",
+    "virulence_by_sequence_type": {
+     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST.",
+     "from": "gene_share_by_st",
      "layers": [
       {
        "name": "plotnine_geom_tile",
@@ -2631,23 +2631,54 @@
        }
       },
       {
+       "name": "plotnine_geom_text",
+       "params": {
+        "color": "white",
+        "size": 7
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_gradient",
+       "params": {
+        "high": "#08306b",
+        "limits": [
+         0,
+         100
+        ],
+        "low": "#4292c6",
+        "name": "% of the samples of the ST"
+       }
+      },
+      {
+       "name": "modif_element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 0.5,
+        "target": "axis_text_x"
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
-        "title": "Integrated Virulence & MLST Typing"
+        "subtitle": "Colour: share of the samples of the ST that carry the gene. Number: how many samples.\nn = samples of the ST. No tile: the gene was not found in that ST.",
+        "title": "Virulence genes by sequence type",
+        "x": "Virulence gene",
+        "y": "Sequence type"
        }
       }
      ],
      "mapping": {
-      "fill": "status",
+      "fill": "share_of_samples_pct",
+      "label": "tile_count_label",
       "x": "Selected_Virulence_Genes",
-      "y": "sample_id"
+      "y": "sequence_type_label"
      },
      "taxonomy": {
-      "difficulty": "Advanced",
-      "family": "Correlation",
+      "difficulty": "Intermediate",
+      "family": "Distribution",
       "pattern": "2 Categorical"
      },
-     "ui_label": "Virulence Variants"
+     "ui_label": "Virulence genes by sequence type"
     }
    }
   },

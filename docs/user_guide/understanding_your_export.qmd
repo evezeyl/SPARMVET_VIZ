@@ -28,6 +28,7 @@ The zip holds one folder, named with the date, the time and your user name. In i
 | `README.txt` | What was exported, with which settings, and what each table file is. |
 | `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. |
 | `audit_steps.yaml` | Your audit steps, each at its place, with the reason (when the session holds an audit step). |
+| `<recipe id>_readme.md` | The guide of the recipe, as its author wrote it (when the recipe has one). It describes the recipe, not your audit steps. The README and the report say when there is none, or when it names another version than the recipe. |
 | `audit_log.jsonl`, `audit_log.md` | The audit log and its readable view. |
 | `id_log.yaml` | The log of the ids (see below). |
 | `effective_run.yaml` | The verification record (this page). |
@@ -179,7 +180,7 @@ The Reproducibility bundle panel has **Import bundle** and the Session panel has
 
 An import is refused when the zip is not a readable zip within the size limits, holds no session or one made by an older version of the app (an old bundle with `data_analysis_recipes_reproducibility/` is not read), was made with other versions of the app, Polars or plotnine, when a save of the audit steps does not match its checksum (or has none), when the copy of the template does not pass the recipe checks, or when any file differs from the fingerprint recorded in the export (`effective_run.yaml`). A carried audit log whose chain is broken is refused too. Files of an export are not to be edited by hand.
 
-A session with the same recipe, the same data **and** the same audit steps as one you already hold is refused, and the app names the stored session. The same session id with other content asks you: replace the stored session, keep both, or cancel. An imported session never opens by itself: the app says "Imported as a session of '<template>'. Find it in the Session panel and press Restore." It writes nothing into the folder of your recipe templates. The audit log of the session comes with it and goes on with one record, "imported", that names where it came from.
+A session with the same recipe, the same data **and** the same audit steps as one you already hold is refused, and the app names the stored session. The same session id with other content asks you: replace the stored session, keep both, or cancel. An imported session never opens by itself: the app says "Imported as a session of '&lt;template&gt;'. Find it in the Session panel and press Restore." It writes nothing into the folder of your recipe templates. The audit log of the session comes with it and goes on with one record, "imported", that names where it came from.
 
 ---
 

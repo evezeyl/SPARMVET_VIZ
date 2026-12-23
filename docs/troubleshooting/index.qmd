@@ -696,7 +696,7 @@ When a new `DeploymentError` is authored anywhere in the codebase:
 
 1. Choose a slug: `<component>-<trigger>` in kebab-case.
 2. Add a row to the quick-reference table above.
-3. Add a `### \`<slug>\` {#<slug>}` section under the appropriate group.
+3. Add a ``### `<slug>` {#<slug>}`` section under the appropriate group.
 4. Optionally point the `reference:` field in the Python `DeploymentError(...)` call
    at the catalog anchor: `"docs/troubleshooting/index.qmd#<slug>"`.
 

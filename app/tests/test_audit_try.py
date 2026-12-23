@@ -194,6 +194,39 @@ def test_a_condition_is_never_used_on_a_table_other_than_the_one_it_was_built_on
     assert "built on another table" in BUILT_ELSEWHERE_LINE and "Nothing was" in BUILT_ELSEWHERE_LINE
 
 
+def test_the_try_handler_refuses_a_condition_built_on_another_table_and_tries_nothing(monkeypatch):
+    """The guard of the REAL handler (`trial_handlers._try`, the line `rows_built_elsewhere`): no path of a user in the browser reaches it any more (a figure is refused first, D-1456, and showing
+    another table clears the staged condition), so it is tested here, where the staged row and the view on screen can be set apart. MUTATION: remove the guard and the engine is asked."""
+    from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, staged_filter_row
+    from app.tests.test_trial_panel_dependencies import _TrialThatCounts, _flush, _peek, _world
+    from shiny import reactive
+    key_a, key_b = ("r", "audit", "T1", None, "A"), ("r", "audit", "T1", None, "B")
+    trial = _TrialThatCounts()
+    world = _world(monkeypatch, trial=trial, current_view_key=lambda: key_b)
+    with reactive.isolate():
+        world.pending.set([staged_filter_row("x", "eq", 1, "Int64", None, view=key_a)])
+    _flush()
+    world.live.set("step_try", 1)
+    _flush()
+    assert world.notes[-1] == BUILT_ELSEWHERE_LINE.format(done="tried")
+    assert trial.tried == [] and _peek(world.trial_state) is None, "nothing was tried and no trial exists"
+
+
+def test_the_try_handler_does_not_refuse_a_condition_built_on_the_table_shown(monkeypatch):
+    """The control of the test above: with the same row and the view it was built on, the guard stays quiet (the handler goes on to the other checks)."""
+    from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, staged_filter_row
+    from app.tests.test_trial_panel_dependencies import _TrialThatCounts, _flush, _world
+    from shiny import reactive
+    key_a = ("r", "audit", "T1", None, "A")
+    world = _world(monkeypatch, trial=_TrialThatCounts(), current_view_key=lambda: key_a)
+    with reactive.isolate():
+        world.pending.set([staged_filter_row("x", "eq", 1, "Int64", None, view=key_a)])
+    _flush()
+    world.live.set("step_try", 1)
+    _flush()
+    assert BUILT_ELSEWHERE_LINE.format(done="tried") not in world.notes
+
+
 # -- FLOW-3: a column drop is tried like a condition ---------------------------------------------------------------------
 def test_the_columns_to_drop_are_the_ones_the_chooser_does_not_select_in_the_order_of_the_table():
     names = ["a", "b", "c", "d"]
@@ -252,4 +285,4 @@ def test_a_drop_of_a_column_that_is_not_there_is_the_engines_plain_error(world, 
 
 def test_the_try_sentence_is_decided_words():
     from app.modules.audit_try import TRY_SENTENCE
-    assert TRY_SENTENCE == "Try is a test. To apply, press Add."      # D-0837
+    assert TRY_SENTENCE == "Try is a test. To apply, press Confirm and add."      # D-0837; the word of the button is the button's (walk W4)

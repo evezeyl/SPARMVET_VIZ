@@ -277,6 +277,14 @@ For any deployment context, an admin must:
 
 The app will validate the deployment at startup and log errors if required fields are missing or paths do not exist.
 
+## 7.1 Starting the server
+
+Start the app with `shiny run`, which runs it under uvicorn. The commands are in [Environment variables](../reference/environment_variables.qmd). Under uvicorn, the `PageStaysConnected` component (`page_connection.py`) keeps each open page connected during a long step, such as opening a recipe.
+
+On a server whose connection has no `ping_timeout` setting (gunicorn and hypercorn were not tested), the component cannot switch off the server's time limit for a page's connection, so it writes one warning line to the log and the app runs on. A page can then lose its connection during a step that takes longer than that limit (20 seconds by default in uvicorn). The page stops responding and must be reloaded.
+
+To avoid this, run the app under uvicorn, as `shiny run` does, for example `./.venv/bin/python -m shiny run app/src/main.py --port 8001`.
+
 ---
 
 # 8. Security Notes
@@ -285,6 +293,7 @@ The app will validate the deployment at startup and log errors if required field
 - The deployment file may be version-controlled (it contains no secrets when correctly configured).
 - `user_data` (Location 4) contains user-generated artifacts. Ensure this directory is writable by the app process and accessible only to authorized users if running in a multi-user environment.
 - For IRIDA, the `local_cache` directory holds downloaded patient/sample data. Apply the same access controls as your IRIDA project.
+- For what the app protects itself and what the operator must protect (who may add recipes, the folders, the options), read [Security: the two layers](security.qmd).
 
 ---
 

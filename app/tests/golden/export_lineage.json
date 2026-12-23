@@ -1840,7 +1840,7 @@
    "P:qa_year_label",
    "P:qc_reads_horizontal_barplot",
    "P:virulence_bar",
-   "P:virulence_variants",
+   "P:virulence_by_sequence_type",
    "P:year_distribution",
    "T1:AMR_phenotype_reference",
    "T1:APEC_STEC_virulence_genes",
@@ -1871,9 +1871,11 @@
    "T1:Summary_phenotype_length_fragmentation",
    "T1:Summary_quality",
    "T1:VirulenceFinder",
+   "T1:Virulence_by_ST",
    "T1:metadata_schema",
    "T2:amr_genes_per_sample",
    "T2:country_year_counts",
+   "T2:gene_share_by_st",
    "T2:hits_by_gene_count",
    "T2:hits_by_virulence_count",
    "T2:joined_rows_per_sample",
@@ -2791,110 +2793,68 @@
      "type": "plot_spec"
     }
    ],
-   "virulence_variants": [
-    {
-     "label": "FastP",
-     "rel": "",
-     "schema_id": "FastP",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "FastP / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
-     "schema_id": "FastP",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
-     "schema_id": "ResFinder",
-     "step": 6,
-     "type": "wrangling"
-    },
+   "virulence_by_sequence_type": [
     {
      "label": "MLST",
      "rel": "",
      "schema_id": "MLST",
-     "step": 7,
+     "step": 1,
      "type": "data_source"
     },
     {
      "label": "MLST / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
      "schema_id": "MLST",
-     "step": 8,
+     "step": 2,
      "type": "wrangling"
     },
     {
      "label": "VirulenceFinder",
      "rel": "",
      "schema_id": "VirulenceFinder",
-     "step": 9,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "VirulenceFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
      "schema_id": "VirulenceFinder",
-     "step": 10,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "APEC_STEC_virulence_genes",
      "rel": "",
      "schema_id": "APEC_STEC_virulence_genes",
-     "step": 11,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "APEC_STEC_virulence_genes / wrangling",
      "rel": "APEC_STEC_virulence_genes",
      "schema_id": "APEC_STEC_virulence_genes",
-     "step": 12,
+     "step": 6,
      "type": "wrangling"
     },
     {
-     "label": "ST22_Anchor",
-     "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml",
-     "schema_id": "ST22_Anchor",
-     "step": 13,
+     "label": "Virulence_by_ST",
+     "rel": "1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier1.yaml",
+     "schema_id": "Virulence_by_ST",
+     "step": 7,
      "type": "join"
     },
     {
-     "label": "hits_by_virulence_count / T2: Gene hits per sample, most virulence genes first",
-     "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml",
-     "schema_id": "hits_by_virulence_count",
-     "step": 14,
+     "label": "gene_share_by_st / T2: Share of the samples of each sequence type that carry each virulence gene",
+     "rel": "1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier2.yaml",
+     "schema_id": "gene_share_by_st",
+     "step": 8,
      "type": "wrangling"
     },
     {
-     "label": "Virulence Variants",
+     "label": "Virulence genes by sequence type",
      "rel": "",
-     "schema_id": "virulence_variants",
-     "step": 15,
+     "schema_id": "virulence_by_sequence_type",
+     "step": 9,
      "type": "plot_spec"
     }
    ],

@@ -15,6 +15,7 @@ The folder of a session (design of BLUEPRINT round 2, 1.3; the root is handed in
       session.yaml               the card: id, name, created, recipe id, where the recipe was imported from, the formats
       recipe/<id>.yaml           the recipe file
       recipe/<included files>    its fragments, at the same paths relative to the recipe as in the original
+      recipe/<id>_readme.md      the guide of the recipe, when it has one (D-1634); a recipe without a guide is as good in BLUEPRINT (D-1656)
       recipe/<id>.data.yaml      the example-data file of the draft (D-1022), its paths start at the recipe's folder (D-1148)
       recipe/data/               the copies of the data files it lists
       journal/                   the edit journal of `utils.recipe_edit.Journal` (one line per change, the texts before and after)
@@ -30,7 +31,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 
 # @deps
 # provides: class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
-# consumes: libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
+# consumes: libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py, app/blueprint/preview_service.py, app/blueprint/helper_proposal.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
 # @end_deps
@@ -61,6 +62,7 @@ from utils.recipe_check import RECIPE_ID_FORM, spec
 from utils import recipe_branch
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
+from utils.recipe_guide import find_guide, guide_name, read_guide
 from utils.recipe_loader import RecipeReadCache, load_recipe
 from utils.strict_yaml import dump_plain, load_no_shortcuts
 from utils.timestamps import now_iso
@@ -431,7 +433,7 @@ class DraftStore:
 
     def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False, data_folders: Sequence[Path] = ()) -> ImportResult:
         """A new session with a copy of the recipe file `source` and of every file it includes, at the same relative paths, and
-        of its example-data file and the data files it lists (design 6.3). Nothing is ever written next to `source`.
+        of its guide, its example-data file and the data files it lists (design 6.3). Nothing is ever written next to `source`.
 
         An include that leaves the recipe's folder is refused (`OutsideIncludes`, nothing written) unless `copy_outside`: the file
         is then copied into `imported/` of the draft and the include line reads the copy (each such line is told in the notes;
@@ -479,6 +481,7 @@ class DraftStore:
             for rel, target in inside.items():
                 _write_atomic(recipe_folder / rel, target.read_bytes())
             notes += self._copy_outside(main, outside)
+            notes += self._copy_guide(source, recipe_id, recipe_folder)
             notes += self._copy_example_data(source, recipe_id, recipe_folder, data_folders)
             card = self._card(sid, (name or recipe_id).strip() or recipe_id, recipe_id)
             card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
@@ -516,6 +519,18 @@ class DraftStore:
                     _write_atomic(fc.file, fc.after)
             notes.append(f"The include at {_words(place)} read {target.name} outside the recipe's folder; it now reads the copy {copies[target]}.")
         return notes
+
+    @staticmethod
+    def _copy_guide(source: Path, recipe_id: str, recipe_folder: Path) -> List[str]:
+        """Copy the guide of the original (`utils.recipe_guide`; the guidance page of a Gallery example counts, D-1662) into the draft as `<id>_readme.md`. A recipe without a guide says nothing here
+        (D-1656: HOME says it); a guide that cannot be used as a text is told and not copied."""
+        guide = read_guide(find_guide(source))
+        if guide is None:
+            return []
+        if guide.problem:
+            return [f"The guide of the recipe was not copied: {guide.problem}"]
+        _write_atomic(recipe_folder / guide_name(recipe_id), guide.data)
+        return []
 
     def _copy_example_data(self, source: Path, recipe_id: str, recipe_folder: Path, extra: Sequence[Path] = ()) -> List[str]:
         """Copy the example-data file of the original and the data files it lists into the draft (`data/`, paths from the recipe's

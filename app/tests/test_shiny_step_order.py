@@ -39,6 +39,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
+from app.tests.conftest import own_run_folder
 from app.tests.browser_view import set_mode, set_view, show_place, show_plot, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
@@ -47,7 +48,7 @@ from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 REPO = Path(__file__).resolve().parents[2]
-WORK = REPO / "tmpAI" / "browser_step_order"
+WORK = own_run_folder("browser_step_order")
 PLOT = "per_year"
 OTHER_PLOT = "per_score"
 PLOT_LABEL = "per year"                    # the `ui_label` of PLOT, as the control "This step reaches" names it
@@ -119,7 +120,7 @@ def _expect_rows(page: Page, n: int) -> None:
 
 def _plot_image(page: Page) -> Image.Image:
     """The picture the plot shows now: the image itself (a notification can lie over a screenshot), after Shiny is idle."""
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
     expect(page.locator(f"#plot_group_{PLOT} img")).to_be_visible(timeout=20_000)
     data = page.evaluate("(sel) => document.querySelector(sel + ' img').src", f"#plot_group_{PLOT}")
     return Image.open(io.BytesIO(base64.b64decode(data.split(",", 1)[1]))).convert("RGB")
@@ -160,7 +161,7 @@ def _confirm_and_apply(page: Page, reason: str, nodes: int) -> None:
     from app.tests.browser_view import add_to_pipeline, try_staged
     try_staged(page)
     add_to_pipeline(page, reason, expected_places=1)
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
 
 
 def _start(page: Page, url: str) -> None:
@@ -206,19 +207,18 @@ def _filter_step(page: Page, nodes: int) -> None:
 
 def _drop_step(page: Page, nodes: int) -> None:
     """Deselect `score`, try the drop, write the reason and add it (FLOW-3: the drop goes the one way, like a condition)."""
-    from app.tests.browser_view import add_to_pipeline, choose_kind
+    from app.tests.browser_view import add_to_pipeline
     page.evaluate("() => $('#preview_col_selector')[0].selectize.removeItem('score')")
     _wait_shiny(page)
-    choose_kind(page, "drop")
     # Two plots read the table and the second one uses `score`: a drop of it is written for this plot only (the choice "Only <plot>" of the control "This step reaches")
     expect(page.locator("#step_reach")).to_be_visible(timeout=15_000)
     page.locator("#step_reach").select_option(label=f"Only {PLOT_LABEL}")
     _wait_shiny(page)
-    _press(page, "#step_try")
+    _press(page, "#step_try_drop")
     _wait_shiny(page, 60_000)
     add_to_pipeline(page, "score is not needed", expected_places=1)
-    _wait_shiny(page, 30_000)
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
+    _wait_shiny(page)
 
 
 def _alerts(page: Page) -> list:
@@ -239,7 +239,7 @@ def _export_bundle(page: Page) -> zipfile.ZipFile:
     page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button
     # the Export button is grey (class export-not-ready, a press on it is swallowed by design, D-0270) from each change of a field of the panel until the
     # server has echoed the values it holds: click only on the settled button, a real condition of the page, not a time
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
     page.wait_for_function("() => { const b = document.getElementById('export_bundle_download'); return !!b && !b.classList.contains('export-not-ready') && !b.hasAttribute('aria-disabled'); }", timeout=30_000)
     with page.expect_download(timeout=240_000) as info:
         page.locator("#export_bundle_download").click()
@@ -353,7 +353,7 @@ def test_the_dialog_of_another_plot_is_not_emptied_by_a_drop_on_this_one(page: P
     }""")
     show_plot(page, OTHER_PLOT)                                       # Audit mode has no plot tabs (slice 3b): the plot is shown from "Path of the data"
     page.wait_for_function("() => [...document.querySelectorAll('#fb_col option')].some(o => o.value === 'score')", timeout=20_000)
-    _wait_shiny(page, 30_000)
+    _wait_shiny(page)
     states = page.evaluate("() => window.__dialogStates")
     assert states and states[-1] == f"sample_id,year,score,{MARKER}", states
     assert "" not in states, f"the dialog was empty for a moment: {states}"

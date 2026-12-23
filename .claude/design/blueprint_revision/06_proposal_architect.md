@@ -114,7 +114,7 @@ What it shares with HOME's audit (read only): `plan_composer`'s `*_parts` functi
 - Tests that need no browser and that can fail [MINE]:
   1. Round trip: `plan(draft) == plan(load(save(draft)))` and `check(draft) == check(load(save(draft)))`, and `save(load(file)) == file` byte for byte for an untouched file (guards D-0174 and the silent change; fails today, `H:1188`).
   2. Parity: the picker's offer at a place equals the set the checker accepts at that place (F11); the picker's enum for `how` equals the action's enum (would fail today: F10).
-  3. Plan equals build: exists (`app/tests/test_plan_composer.py`); extend it to a draft built by the new function.
+  3. Plan equals build: exists (`app/tests/test_plan_composer_places.py`; the old test_plan_composer.py was replaced on the from: change); extend it to a draft built by the new function.
   4. A step stored by the forms always passes `step_problems` (S5 returns problems; the test feeds each of the 68 actions' `ui_schema` defaults).
   5. A failed step in a list is an error value, never a skipped step (replaces `apply_logic`'s print, F7).
 - What a test would not catch: how the words read to a beginner (a grey "cannot follow"), the speed of a plan on a big recipe, and what the user does with a preview of N rows.

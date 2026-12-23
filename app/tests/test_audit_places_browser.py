@@ -110,6 +110,8 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     show_place(page, "T1:ResFinder")      # slice 3a: in Audit mode the table shown is the place chosen in Path of the data and shown
     wait_preview_rows(page, rows_after, timeout=30_000)
     expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, audited", timeout=20_000)
+    # D-1650: the right panel says the samples before and after at the table shown (different ids, not rows)
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-samples")).to_have_text("samples: 42 before, 23 after", timeout=20_000)      # counted in test_place_samples.py from the raw files and the tables
     show_plot(page, "amr_heatmap")      # a table was shown: the table the plot reads is shown from the lineage (no plot tabs in Audit mode)
     wait_preview_rows(page, rows_after, timeout=30_000)
     # Compare: the Original and the Audited pane
@@ -227,9 +229,9 @@ def test_the_added_lines_of_resfinder_are_removed_by_a_filter_on_its_marker_at_t
         show_plot(page, "qa_amr_genes_per_sample")
         wait_preview_rows(page, expected["qa_no_added"], timeout=60_000)
         expect(page.locator("#plot_badge_qa_amr_genes_per_sample")).to_contain_text("its table changed", timeout=20_000)
-        # a plot that is built from ResFinder through a join whose rows are the same count but whose ResFinder columns lose the added lines: its table changed too
-        show_plot(page, "virulence_variants")
-        expect(page.locator("#plot_badge_virulence_variants")).to_contain_text("its table changed", timeout=20_000)
+        # the figure of the virulence genes per sequence type is built from MLST and VirulenceFinder, not from ResFinder: the removed ResFinder lines do not reach it
+        show_plot(page, "virulence_by_sequence_type")
+        expect(page.locator("#plot_badge_virulence_by_sequence_type")).to_contain_text("no audited step for this plot yet", timeout=20_000)
         # virulence_bar is built through the same join but counts virulence genes per sample (one row per sample): the removed ResFinder lines do not change its table
         show_plot(page, "virulence_bar")
         expect(page.locator("#plot_badge_virulence_bar")).to_contain_text("its table is the same as the original", timeout=20_000)

@@ -21,7 +21,7 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/session_part.py (write_session_part), app/modules/audit_log.py (log_path: the audit log is carried in the session part, D-1318), app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/session_import.py (LegacySessionError)
@@ -259,27 +259,6 @@ class SessionDeleteError(Exception):
         self.deleted, self.failed_key, self.not_attempted, self.cause = deleted, failed_key, not_attempted, cause
         super().__init__(f"{len(deleted)} session(s) deleted; {failed_key} could not be deleted ({type(cause).__name__}: {cause})")
 
-
-
-def session_recipe_refusal(ghost: dict, open_recipe_id: str, session_id: str) -> str | None:
-    """The plain line that refuses a Restore of a session that belongs to another recipe (D-0317), or None when it may go on.
-
-    Compares the recipe id of the session record with the id of the open recipe. Same id: None (a different content hash or data
-    batch is the business of the warnings, not of this refusal). PROVISIONAL wording. A record without a recipe id, or no open
-    recipe, cannot be compared, and nothing is applied then either.
-    """
-    name = ghost.get("label") or session_id
-    saved_id = ghost.get("data_analysis_recipe_id") or ""
-    if not saved_id:
-        return (f"Session {name} does not say which recipe it belongs to, so it cannot be restored. "
-                "Delete it and start a new session.")
-    if not open_recipe_id:
-        return (f"Session {name} belongs to the recipe {saved_id}, and no recipe is open. "
-                "Open that recipe first, then restore the session.")
-    if saved_id != open_recipe_id:
-        return (f"Session {name} belongs to another recipe ({saved_id}). "
-                "Open that recipe first, then restore the session.")
-    return None
 
 
 def session_data_refusal(register: dict, current_files: dict | None) -> str | None:
@@ -702,7 +681,7 @@ class SessionManager:
                 record = None
                 if copy is not None:
                     from app.modules import recipe_copy as rc
-                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text), timestamps.now_iso(), getattr(copy, "label", None))
+                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text, guide=getattr(copy, "guide", None)), timestamps.now_iso(), getattr(copy, "label", None))
                 held = session_data.take_into_session(folder, intake, files)
                 register = sr.new_register(recipe_id, (record or {}).get("sha256", ""), files, session_id=session_id, recipe_name=recipe_name, source=source, intake=held,
                                            recipe_copy=record)

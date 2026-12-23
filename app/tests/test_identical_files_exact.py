@@ -30,3 +30,22 @@ def test_a_copy_under_another_name_is_the_same_file(tmp_path):
     a, _, c = _pair(tmp_path)
     assert dataset_file_hashes({"a": a})["a"] == dataset_file_hashes({"c": c})["c"]
     assert _sha_of_file(a) == _sha_of_file(c)
+
+
+def test_same_name_in_different_folders_different_content_stay_two_files(tmp_path):
+    from app.modules import session_data
+    (tmp_path / "x").mkdir()
+    (tmp_path / "y").mkdir()
+    a, b = tmp_path / "x" / "data.tsv", tmp_path / "y" / "data.tsv"
+    a.write_bytes(b"id\tv\ns1\t1\n")
+    b.write_bytes(b"id\tv\ns1\t2\n")
+    assert dataset_file_hashes({"a": a})["a"] != dataset_file_hashes({"b": b})["b"]
+    assert _sha_of_file(a) != _sha_of_file(b)
+    assert session_data.sha256_of(a) != session_data.sha256_of(b)      # the hash the session keeps a file under
+
+
+def test_session_data_hash_covers_the_whole_file(tmp_path):
+    from app.modules import session_data
+    a, b, c = _pair(tmp_path)
+    assert session_data.sha256_of(a) != session_data.sha256_of(b)
+    assert session_data.sha256_of(a) == session_data.sha256_of(c)

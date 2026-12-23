@@ -11,7 +11,7 @@ missing-value words; missing values do not vote. Then, in this order:
 1. `String` when any value would not be written back the same by a number type: a value that matches `^[+-]?0[0-9]` ("001", "007", "-01", "+05"; "0", "0.5",
    "-0.25" do not), a value that starts with a plus sign ("+47"), or a whole-number part of more than 15 digits (an 18-digit id; the digits after a decimal point are not counted). One such value makes the whole column `String`,
    and the reason says which value and why;
-2. `Int64` when every value is a whole number written the plain way (and fits);
+2. `Int64` when every value is a whole number written the plain way (at most 15 digits, so it always fits);
 3. `Float64` when every value is a decimal number written the plain way (and is finite);
 4. `Boolean` when every value is `true` or `false`; `Date` when every value is `YYYY-MM-DD` and a real date;
 5. otherwise `String`; when the column holds plain numbers and something else ("NaN", "n/a"), the reason names the first such value. A column with no value at all is `String` (nothing to vote), and says so.
@@ -105,7 +105,7 @@ def suggest_type(values: pl.Series, null_values: Iterable[str] = (), strip: bool
     hit = vote.filter(vote.str.contains(_LONG_DIGITS))
     if hit.len():
         return TypeSuggestion("String", f"'{hit[0]}' has more than 15 digits before any decimal point, which a number does not keep exactly")
-    if vote.str.contains(_WHOLE).all() and vote.cast(pl.Int64, strict=False).is_not_null().all():
+    if vote.str.contains(_WHOLE).all():
         return TypeSuggestion("Int64")
     if vote.str.contains(_DECIMAL).all() and vote.cast(pl.Float64, strict=False).is_finite().all():
         return TypeSuggestion("Float64")

@@ -31,6 +31,7 @@ Think of the `DataWrangler` as a professional chef preparing a complex meal.
 
 ### Tier 1: Preparation (Mise en Place)
 Before any cooking starts, the chef must prepare the ingredients:
+
 *   Wash the vegetables (**Drop Nulls**)
 *   Peel and chop them into standard sizes (**Rename/Sanitize**)
 *   Put matched ingredients together on the same tray (**Join**)
@@ -38,6 +39,7 @@ Before any cooking starts, the chef must prepare the ingredients:
 
 ### Tier 2: Cooking for the Order (The Branch)
 Now an order comes in for a specific dish (a Plot):
+
 *   For the **AMR Heatmap**: The chef takes the chopped veggies and grills them together (**Summarize/Pivoting**).
 *   For the **QC Bar Chart**: The chef takes the same veggies but puts them in a blender (**Reshaping/Filtering**).
 *   **Result**: The specific "dish" ready to be served to the `VizFactory` (The Artist).
