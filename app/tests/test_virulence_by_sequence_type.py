@@ -172,9 +172,22 @@ def test_the_resistance_status_is_not_in_the_figure(table):
     assert "status" not in table.columns and "phenotype" not in table.columns
 
 
-def test_the_largest_st_is_at_the_top_of_the_list(table):
-    sizes = table.select("sequence_type_label", "samples_in_sequence_type").unique(maintain_order=True)["samples_in_sequence_type"].to_list()
-    assert sizes == sorted(sizes), "ascending n, so that the largest ST is drawn at the top"
+def test_the_row_of_the_unknown_st_is_first_and_the_types_above_it_go_by_size(table):
+    """Item 408. The first row is drawn at the bottom. 'Non Determined' is a value written by the MLST table: if the example data
+    no longer holds it, this test fails, so that the row cannot silently move back among the sequence types."""
+    rows = table.select("sequence_type", "samples_in_sequence_type").unique(maintain_order=True).rows()
+    assert rows[0][0] == "Non Determined"
+    known = [(n, st) for st, n in rows[1:]]
+    assert known == sorted(known), "ascending n, then the name, so that the largest ST is drawn at the top"
+    assert rows[0][1] > known[0][0], "the unknown row is at the bottom although it is not the smallest"
+    assert "sequence_type_is_known" not in table.columns
+
+
+def test_the_unknown_st_is_the_bottom_row_of_the_drawn_figure(table):
+    figure = _draw(table)
+    panel = min((a for a in figure.axes if a.get_xticklabels()), key=lambda a: a.get_position().x0)
+    lowest = min(panel.get_yticklabels(), key=lambda t: t.get_window_extent().y0)
+    assert lowest.get_text().startswith("Non Determined (n=")
 
 
 def test_a_sample_with_no_gene_of_the_list_stays_in_the_denominator(table_no_listed_gene, table):
@@ -242,13 +255,17 @@ def test_no_line_of_the_title_or_subtitle_is_cut(table, size):
         assert box.x0 >= 0 and box.x1 <= figure.bbox.width, f"cut: {text.get_text()!r} ends at {box.x1:.0f} of {figure.bbox.width:.0f}"
 
 
-def _columns_drawn(frame: pl.DataFrame) -> list:
-    """The gene axis of the figure, one list of labels per panel, the panels from left to right."""
+def _draw(frame: pl.DataFrame):
     raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
     recipe = plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT])
     figure = (VizFactory().render(frame.lazy(), recipe, PLOT) + theme(figure_size=(8, 5), dpi=100)).draw()
     figure.canvas.draw()
-    panels = sorted((a for a in figure.axes if a.get_xticklabels()), key=lambda a: a.get_position().x0)
+    return figure
+
+
+def _columns_drawn(frame: pl.DataFrame) -> list:
+    """The gene axis of the figure, one list of labels per panel, the panels from left to right."""
+    panels = sorted((a for a in _draw(frame).axes if a.get_xticklabels()), key=lambda a: a.get_position().x0)
     return [[t.get_text() for t in a.get_xticklabels()] for a in panels]
 
 

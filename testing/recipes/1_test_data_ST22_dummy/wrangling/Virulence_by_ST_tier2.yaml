@@ -47,11 +47,20 @@ steps:
     named_exprs:
       tile_count_label: pl.col('samples_with_gene').cast(pl.String)
 
+  - action: polars_with_columns
+    comment: "Puts the samples of an unknown sequence type apart, so that their row can be drawn under all the types. 'Non Determined' is not a sequence type: it is the value the MLST table writes for an unknown or empty one (MLST_wrangling.yaml); change it here too if it changes there."
+    named_exprs:
+      sequence_type_is_known: (pl.col('sequence_type') != 'Non Determined').cast(pl.Int8)
+
   - action: polars_sort
-    comment: "Sequence types with most samples at the top of the figure (the first row is drawn at the bottom); the genes in alphabetical order."
-    by: [samples_in_sequence_type, sequence_type, Selected_Virulence_Genes]
-    descending: [false, false, false]
+    comment: "The row 'Non Determined' at the bottom of the figure whatever its number of samples; above it the sequence types with most samples at the top (the first row is drawn at the bottom); the genes in alphabetical order."
+    by: [sequence_type_is_known, samples_in_sequence_type, sequence_type, Selected_Virulence_Genes]
+    descending: [false, false, false, false]
     maintain_order: true
+
+  - action: polars_drop
+    comment: "The mark was only for the order of the rows."
+    columns: [sequence_type_is_known]
 
   - action: polars_cast
     comment: "Keeps this order of the rows on the axis."
