@@ -1129,6 +1129,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **402 (Hygiene work) Overview of tested controls:** Her answer (Eve, 2026-12-23): yes, the overview is needed and is part of the hygiene work: each control of the app is listed with the test that proves its effect, so the gaps show.
 
+**403 (Exploration and Audit page, B4) Values never pasted into formulas:** Her answer (Eve, 2026-12-23): yes to the reworded line for rules_data_engine.md: "When the app builds a step from a value that you chose or typed, it stores it as a typed value of a named action, never pasted into a formula. A formula that you write as a formula is checked as formula text."
+
 
 
 
