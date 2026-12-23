@@ -1047,6 +1047,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **361 (follows 344, feature 3 of the comparison; TEST_LAB, Dummy data; REOPENS D-1187 for this function and the "Deliberate errors" of TEST_LAB.md section 8, and narrows D-1159) Errors added on purpose are not a feature of the lab:** Her answer (Eve, 2026-12-23): adding deliberate errors serves to test the app; such tests of the app should exist, but they do not belong in the lab. So neither the six kinds of the old generator, nor the list of kinds in the design, nor the list of planted errors (errors.tsv) is built in TEST_LAB; the app is tested for bad data by its own tests. READING, flagged (mine): (a) this also settles feature 4 (the demo/stress-test switch) and feature 10 (the old command line options), which only serve errors or data without a file (360): dropped; feature 11 (the cap on rows without a file) has no object left; (b) before the old generator is removed, the coordinator checks which kinds of bad data the app tests already cover and adds the missing ones.
 
+**362 (follows 344, feature 5 of the comparison; TEST_LAB, Dummy data; REOPENS D-1187 for this function) Invented true/false columns:** Her answer (Eve, 2026-12-23): option B, drop it. An invented true/false column is not made as true/false in the new tool (it is made as text such as `<column>_001`, so a recipe that expects true/false refuses that dummy file; the default, picking real values of the file, keeps true/false).
+
 
 
 
