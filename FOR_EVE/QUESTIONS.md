@@ -1039,6 +1039,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **357 (follows 356 and 340; TEST_LAB; a wish for the design, the form is NOT decided; PARTLY REOPENS D-1175) Find more common patterns in ids, and let the user choose which parts to keep:** Her answer (Eve, 2026-12-23): the check of 340 is what she meant, and it would be good if it found all common patterns, so that what the id really is can be kept; perhaps by showing the parts of an id as separate blocks, where the user says which blocks to keep (for example a date can be part of the sample name). READING, flagged (mine): today only a shared ending or beginning after a separator is found. Not decided: the screen, which patterns, and what happens when removing a block makes two ids equal (today such a proposal is not made). Older code that looks for patterns exists (libs/id_reconciliation, libs/utils id_patterns) and is compared first. Nothing is built before she has seen a page.
 
+**358 (follows 357; TEST_LAB) When to work out more id patterns:** Her answer (Eve, 2026-12-23): keep the check as it is for now; finding more patterns is possibly for the refactor, NOT decided, and would be a study first. Nothing is built.
+
 
 
 
