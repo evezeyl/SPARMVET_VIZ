@@ -15,6 +15,8 @@ Mutation index (each made once, the named test failed):
 
   O8 the data files are not put back after the data check of a refused Restore     -> test_a_refused_restore_puts_the_views_own_data_files_back
 
+  O11 a fault of the app in the drop rules leaves the session's data in the view   -> test_a_fault_of_the_app_in_the_drop_rules_*
+  O10 the drops are judged before the session's data is switched in            -> test_continue_on_a_view_that_has_no_data_yet_*
   O9 the gate is asked before the checks                                          -> test_a_restore_that_will_be_refused_does_not_ask_*
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_branch_order.py -q
@@ -32,6 +34,8 @@ from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules.session_data import SessionFile
 from app.tests.register_seed import a_step, data_files
+from app.tests.test_one_plot_drop_gate import recipe
+from app.tests.test_restore_later_use_drop import node as drop_node
 from app.tests.test_session_copy_restore import DEMO, _template
 from app.tests.test_session_data import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
@@ -57,10 +61,10 @@ class RecordingView(TinyView):
         super().set_recipe_run(recipe_id, run)
 
 
-def _scene(tmp_path, monkeypatch, *, listed: bool, copy_gone: bool = False, gate=None):
+def _scene(tmp_path, monkeypatch, *, listed: bool, copy_gone: bool = False, gate=None, open_recipe: str = "other_open", extra: dict | None = None):
     """A session of the demo template with its copy and one save, restored from a view whose open recipe is `other_open`; the deployment lists the demo template or not."""
     view = RecordingView(data_files(tmp_path / "data"), tmp_path / "recipes")
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe="other_open", extra={"orchestrator": view, "restore_gate": gate})
+    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe=open_recipe, extra={"orchestrator": view, "restore_gate": gate, **(extra or {})})
     discovered = {"other_open": "x.yaml", **({DEMO: "y.yaml"} if listed else {})}
     updates = []
     monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(
@@ -75,6 +79,17 @@ def _scene(tmp_path, monkeypatch, *, listed: bool, copy_gone: bool = False, gate
     if copy_gone:
         (screen.manager.folder_of(KEY) / record["copy_path"]).unlink()
     return screen, view, updates
+
+
+def _keep_upload(screen) -> Path:
+    """The session holds its own copy of the table `amr` (an upload), as a session made through Data Import does; returns the copy."""
+    register = screen.manager.read_register(KEY)
+    kept = screen.manager.folder_of(KEY) / "data" / "kept.tsv"
+    kept.parent.mkdir(exist_ok=True)
+    shutil.copy(screen.files["amr"]["path"], kept)
+    register["main_data"]["files"]["amr"].update(stored=True, copy_path="data/kept.tsv", original_name="upload.tsv")
+    sr.write_register(screen.manager.root / KEY, register)
+    return kept
 
 
 def _edit_save(screen, key, value):
@@ -124,13 +139,7 @@ def test_a_late_refusal_of_a_session_of_another_recipe_leaves_the_view_as_it_was
 def test_a_refused_restore_puts_the_views_own_data_files_back(tmp_path, monkeypatch, listed):
     """The data check reads the session's kept upload (the view is switched to it for that reading only); a Restore refused after it leaves the view on the files it had."""
     screen, view, _ = _scene(tmp_path, monkeypatch, listed=listed)
-    register = screen.manager.read_register(KEY)
-    record = register["main_data"]["files"]["amr"]
-    kept = screen.manager.folder_of(KEY) / "data" / "kept.tsv"
-    kept.parent.mkdir(exist_ok=True)
-    shutil.copy(screen.files["amr"]["path"], kept)
-    record.update(stored=True, copy_path="data/kept.tsv", original_name="upload.tsv")
-    sr.write_register(screen.manager.root / KEY, register)
+    kept = _keep_upload(screen)
     own = tmp_path / "other_upload.tsv"
     own.write_text("sample_id\tgene\nS2\tmecA\n", encoding="utf-8")
     mine = {"amr": SessionFile(path=own, rel=own.name, sha256="b" * 64, original_name=own.name)}
@@ -224,3 +233,43 @@ def test_an_absent_template_without_its_copy_is_refused_once(tmp_path, monkeypat
     assert "This session cannot run" in text and "Nothing was restored" in text and "belongs to another recipe" not in text
     assert view.copy_only == frozenset() and view._recipe_runs == {} and updates == []
     assert screen.manager.read_register(KEY)["events"][-1]["outcome"] == "refused"
+
+
+def test_continue_on_a_view_that_has_no_data_yet_still_judges_the_column_drops(tmp_path, monkeypatch):
+    """"Continue" in the list of sessions restores into a view that has not read the session's data: its recipe is the empty stand-in until then. The drops are judged once the data
+    is there: a stored drop the rule refuses is left out and told, as by any Restore. MUTATION O10: the steps judged before the data is switched."""
+    view = RecordingView(data_files(tmp_path / "data"), tmp_path / "recipes")
+    states = {"recipe_raw": lambda: recipe() if view.session_files(DEMO) else {}, "recipe_plans": lambda: None}
+    at = {"action": "continue", "session": KEY, "recipe": DEMO, "at": 1}
+    screen = Screen(tmp_path, monkeypatch, open_recipe=DEMO, extra={"orchestrator": view, **states}, answers={"session_list_choice": at})
+    monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True, discovered_data_analysis_recipes={DEMO: "y.yaml"},
+                                                                        available_data_analysis_recipes={DEMO: "y.yaml"}, recipe_selector_choices=lambda listed, copy_only=None: dict(listed)))
+    copy = rc.import_template(_template(tmp_path / "recipes"))
+    shutil.rmtree(screen.manager.root / KEY)
+    record = rc.keep(screen.manager.root / KEY, copy, "2026-12-01T10:00:00", "ST22 Dummy Dataset")
+    sr.write_register(screen.manager.root / KEY, sr.new_register(DEMO, "", screen.files, session_id=KEY, recipe_copy=record))
+    _keep_upload(screen)
+    keep = drop_node("f1", {"column": "score", "op": "ge", "value": 2, "dtype": "Int64", "na": "remove"}, node_type="filter_row", reason="kept")
+    screen.manager.write_t3_ghost(KEY, [keep, drop_node("d1", {"column": "group"})], {}, recipe_sha256=copy.sha256)
+    screen.run("_continue_from_list")
+    assert not screen.texts("error"), screen.notes
+    with reactive.isolate():
+        assert [n["id"] for n in screen.home_state.get()["audit_pipeline"]] == ["f1"]
+    assert any("group" in m and "old drop" in m for m in screen.texts("warning")), screen.notes
+
+
+
+def test_a_fault_of_the_app_in_the_drop_rules_leaves_the_views_data_as_it_was(tmp_path, monkeypatch):
+    """The data is switched in before the drops are judged, so a fault of the app there puts it back: nothing is restored. MUTATION O11: the files not put back."""
+    def broken():
+        raise session_handlers.PlanComposerBug("boom")
+
+    screen, view, _ = _scene(tmp_path, monkeypatch, listed=True, open_recipe=DEMO, extra={"recipe_raw": recipe, "recipe_plans": broken})
+    _keep_upload(screen)
+    with reactive.isolate():
+        before = dict(screen.home_state.get())
+    screen.run("_handle_session_actions")
+    assert any("amr" in files for files in view.used), "the data was switched in, so the line below can fail"
+    assert view.session_files(DEMO) == {}
+    with reactive.isolate():
+        assert dict(screen.home_state.get()) == before

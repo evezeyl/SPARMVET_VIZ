@@ -1196,7 +1196,11 @@ def define_session_server(input, output, session, *,
             # NA-RULE-63: steps made before the choice `na` existed are carried as "remove", what they always
             # did.
             steps = normalise_audit_steps(steps)
-            _switch_recipe_run()      # W2: the key-drop rule below reads the recipe the steps are applied to (the session's copy)
+            # W2: the drop rules below read the recipe the steps are applied to (the session's copy), and that recipe is there only once the session's data is: a view that has
+            # read none yet (Continue in the list of sessions) holds an empty stand-in, on which nothing would be judged. So both are switched in first.
+            files_before = orchestrator.session_files(recipe_id) if (wanted is not None) else None
+            _switch_recipe_run()
+            _switch_data()
             # D-0297, by place (D-0358): a stored step that drops a column a join still needs is not restored (a file saved before the rule, or written by hand); the rest
             # is, and the user is told which step and why. The recipe is the open one.
             try:
@@ -1206,6 +1210,11 @@ def define_session_server(input, output, session, *,
                     orchestrator.set_recipe_run(recipe_id, run_before)      # W2: nothing is restored, so the view keeps the copy it ran
                     if recipe_run_version is not None:
                         recipe_run_version.set(recipe_run_version.get() + 1)
+                if wanted is not None:
+                    orchestrator.set_session_files(recipe_id, files_before)      # and the data it read
+                    for changed in (recipe_run_version, data_refresh_trigger):
+                        if changed is not None:
+                            changed.set(changed.get() + 1)
                 return      # the plain notice was shown by `recipe_plans` (an error of the app): nothing is restored
             if refused_key_drops:
                 _kept_ids = {n.get("id") for n in steps}
@@ -1219,7 +1228,6 @@ def define_session_server(input, output, session, *,
                 "t3_ghost_saved_at": latest.get("saved_at", ""),
             }
             home_state.set(new_state)
-            _switch_data()
             saved_log = latest.get("notification_log", [])
             if saved_log and notification_log is not None:
                 from app.shared.notices import restore_home_lines
