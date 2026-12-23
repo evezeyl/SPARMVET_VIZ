@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Optional, Sequence
 
 TITLE = "TEST LAB"
-SUBTITLE = "Prepare files for HOME"          # PROVISIONAL (design 4.1, 3.5)
+PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of the banner of "Prepare and check files" (item 385; PROVISIONAL)
 ENTRY = "Prepare and check files"
 
 # The explanation at the top of the central panel: the two opening sentences and the closing promise of item 333, the steps of item 356 (2026-12-23; PROVISIONAL words, word for word).
@@ -905,6 +905,13 @@ EARLIER_TOOLS = (
     ("dummy", "Dummy data", "Make demo or stress-test datasets: dummy data from your own files with the same fake ids in every file, and the older generator for one file.", "tl_synth_ui"),
     ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
 )
+
+
+def banner_line(name: str, note: str) -> str:
+    """The grey line of the banner of an earlier tool: its name and what it does, in one line (item 385; PROVISIONAL)."""
+    return f"{name}: {note[:1].lower()}{note[1:]}"
+
+
 STEP_NONE = " (none)"
 STEP_READY = " (ready)"
 

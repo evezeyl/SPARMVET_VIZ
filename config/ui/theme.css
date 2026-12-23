@@ -1551,7 +1551,6 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-tl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
 .spv-tl-title { font-size: 1.0rem; font-weight: 700; color: #345beb; }
 .spv-tl-sub { font-size: 0.75rem; color: #6c757d; }
-.spv-tl-entry { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; }
 .spv-tl-check { font-size: 0.8rem; font-weight: 700; color: #1a1a1a; }
 .spv-tl-message { font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #d5efec; border-left: 3px solid #0b6358; border-radius: 4px; padding: 6px 10px; }
 .spv-tl-message.spv-tl-bad, .spv-tl-bad { background: #ffe0e0; color: #d62828; border-radius: 4px; padding: 4px 8px; margin: 4px 0; font-weight: 600; }

@@ -74,10 +74,10 @@ def _rows(rows, columns) -> str:
     return f'<div class="spv-tl-tablewrap"><table class="spv-tl-table"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>{more}'
 
 
-def tool_banner(title: str, grey: str, *beside_title, below=()):
-    """The top banner of the central panel of EVERY tool, in two lines (Eve, items 343 and 347): the title line (the name, then what sits beside it), then the grey line under it.
+def tool_banner(grey: str, *, below=()):
+    """The top banner of the central panel of EVERY tool (items 343, 347 and 385): line 1 is "TEST LAB" alone, line 2 is grey and names the tool and what it does.
     `below`: more lines of the same banner (the summary of "Prepare and check files"). One shape for all tools, so one test reads it."""
-    return ui.div(ui.div(ui.span(title, class_="spv-tl-title"), *beside_title, class_="spv-tl-row spv-tl-titleline"),
+    return ui.div(ui.div(ui.span(words.TITLE, class_="spv-tl-title"), class_="spv-tl-row spv-tl-titleline"),
                   ui.div(ui.span(grey, class_="spv-tl-sub"), class_="spv-tl-row spv-tl-greyline"), *below, class_="spv-tl-bar")
 
 
@@ -135,7 +135,7 @@ def earlier_tools_ui() -> list:
     """The CENTRE of the frame for the earlier tools (D-1187: they stay until their successors are tested): one conditional panel each, shown while that tool is open in the menu. The outputs are the
     ones the earlier handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
     return [ui.panel_conditional(f"input['tl-tool'] == '{key}'",
-                                 ui.div(tool_banner(name, note), ui.output_ui(output_id), class_="spv-tl-centre"))
+                                 ui.div(tool_banner(words.banner_line(name, note)), ui.output_ui(output_id), class_="spv-tl-centre"))
             for key, name, note, output_id in words.EARLIER_TOOLS]
 
 
@@ -355,9 +355,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     def top_bar():
         rev.get()
         locked = model.locked
-        return tool_banner(words.TITLE, words.SUBTITLE, ui.span(words.ENTRY, class_="spv-tl-entry"),
-                           ui.tags.button(words.CHANGE_FILES, type="button", class_="spv-tl-btn", onclick=_send(ns("change_files"), "Date.now()")) if locked else ui.span(),
-                           below=(ui.div(ui.span(model.summary(), class_="spv-tl-check", id=ns("summary_line")), class_="spv-tl-row"),))
+        change = ui.tags.button(words.CHANGE_FILES, type="button", class_="spv-tl-btn", onclick=_send(ns("change_files"), "Date.now()")) if locked else ui.span()
+        return tool_banner(words.PREPARE_LINE, below=(ui.div(ui.span(model.summary(), class_="spv-tl-check", id=ns("summary_line")), change, class_="spv-tl-row"),))
 
     @render.ui
     def message_line():

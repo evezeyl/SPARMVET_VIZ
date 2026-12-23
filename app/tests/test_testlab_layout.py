@@ -101,13 +101,15 @@ def _banner_lines(tag) -> tuple:
     return re.sub(r"<[^>]+>", " ", title.group(1)).split(), re.sub(r"<[^>]+>", " ", grey.group(1)).strip()
 
 
-def test_the_banner_of_every_tool_is_two_lines_title_then_the_grey_text():
-    """Items 343 and 347: the grey text of the first banner of the central panel is on the line under the title, for ALL tools (one shared form, `tool_banner`)."""
-    banner = screen.tool_banner("Some tool", "a grey sentence", below=("x",))
-    title, grey = _banner_lines(banner)
-    assert title == ["Some", "tool"] and grey == "a grey sentence", "the grey text is not in the title row"
+def test_the_banner_of_every_tool_is_test_lab_alone_then_one_grey_line():
+    """Items 343, 347 and 385: line 1 is "TEST LAB" with nothing beside it, line 2 is the grey line that names the tool, for ALL tools (one shared form, `tool_banner`)."""
+    banner = screen.tool_banner("a grey sentence", below=("x",))
+    assert _banner_lines(banner) == (["TEST", "LAB"], "a grey sentence")
+    assert len(re.findall(r"<span", re.search(r'spv-tl-titleline">(.*?)</div>', _html(banner), re.S).group(1))) == 1, "nothing beside the title"
     for panel, (key, name, note, _out) in zip(screen.earlier_tools_ui(), words.EARLIER_TOOLS):
         title, grey = _banner_lines(panel)
-        assert " ".join(title) == name and grey == note, name
+        assert title == ["TEST", "LAB"], name
+        assert html.unescape(grey) == f"{name}: {note[0].lower()}{note[1:]}", name
+    assert words.PREPARE_LINE == "Prepare and check files for HOME"
     source = (ROOT / "app/testlab/screen.py").read_text(encoding="utf-8")
-    assert "return tool_banner(words.TITLE, words.SUBTITLE" in source, "Prepare and check files uses the same form"
+    assert "return tool_banner(words.PREPARE_LINE, below=" in source, "Prepare and check files uses the same form"

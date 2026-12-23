@@ -33,7 +33,7 @@ OPENING_WAIT_MS = 120_000
 SKIP = pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")
 TOOLS = ("Prepare and check files", "ID Reconciliation", "Dummy data", "Anonymise")
 EARLIER = TOOLS[1:]
-PREPARE_TITLE = "TEST LAB"          # the title bar of Prepare (its entry line says "Prepare and check files"); the earlier tools show their own name
+PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of the banner of Prepare; the earlier tools: "<name>: <what it does>"
 
 
 def _wait(page: Page) -> None:
@@ -54,9 +54,11 @@ def _choose(page: Page, tool: str) -> None:
     _wait(page)
 
 
-def _titles(page: Page) -> list:
-    """The titles of the tools that are visible in the centre (every tool has one title bar)."""
-    return [t.strip() for t in page.locator(".theater-container-main .spv-tl-title:visible").all_inner_texts()]
+def _lines(page: Page) -> list:
+    """The grey lines of the banners that are visible in the centre (every tool has one banner; its line says which tool it is). Each banner's first line is "TEST LAB" alone."""
+    titles = [t.strip() for t in page.locator(".theater-container-main .spv-tl-titleline:visible").all_inner_texts()]
+    assert set(titles) == {"TEST LAB"}, titles
+    return [t.strip() for t in page.locator(".theater-container-main .spv-tl-sub:visible").all_inner_texts()]
 
 
 @SKIP
@@ -76,8 +78,7 @@ def test_the_menu_the_centre_and_the_right_panel(page: Page, shiny_app: ShinyApp
     expect(right).to_contain_text("Decisions appear here after the files are checked")
     for tool in EARLIER:
         expect(right.get_by_text(tool, exact=True)).to_have_count(0)
-    assert _titles(page) == [PREPARE_TITLE]
-    expect(page.locator(".theater-container-main .spv-tl-entry:visible")).to_have_text("Prepare and check files")
+    assert _lines(page) == [PREPARE_LINE]
 
 
 @SKIP
@@ -90,7 +91,7 @@ def test_each_tool_opens_alone_and_changing_tool_loses_nothing(page: Page, shiny
     # each earlier tool alone: its own title only, the right panel says no choice was made yet, Prepare's work is out of sight
     for tool in EARLIER:
         _choose(page, tool)
-        assert _titles(page) == [tool], (tool, _titles(page))
+        assert [t.split(":")[0] for t in _lines(page)] == [tool], (tool, _lines(page))
         expect(page.locator("#audit_sidebar")).to_contain_text("No choice made yet.")
         expect(page.locator("#nav_sidebar #tl-menu .accordion-button:not(.collapsed)")).to_have_text(tool)
         expect(page.locator(".spv-tl-filecard:visible")).to_have_count(0)    # hidden, not removed
@@ -105,7 +106,7 @@ def test_each_tool_opens_alone_and_changing_tool_loses_nothing(page: Page, shiny
     expect(page.locator("#audit_sidebar")).to_contain_text("The id map with the real ids is not given.")
     _choose(page, "Anonymise")
     _choose(page, "Prepare and check files")
-    assert _titles(page) == [PREPARE_TITLE]
+    assert _lines(page) == [PREPARE_LINE]
     expect(page.locator(".spv-tl-filecard:visible")).to_have_count(3)         # the files she added are still there
     _choose(page, "Dummy data")
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("mine.tsv")        # and so is what she gave the other tool
@@ -229,9 +230,6 @@ def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_b
     _wait(page)
     expect(centre).to_contain_text("16 items to decide. Decisions made: 0.")                       # Undo brings the 6 and the 1 back
     expect(right.locator(".spv-tl-decision")).to_have_count(0)
-    # the entry line is plain text, not a control
-    assert page.locator(".theater-container-main .spv-tl-entry:visible").evaluate("e => e.tagName") == "SPAN"
-    assert page.locator(".theater-container-main .spv-tl-entry:visible").evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(0, 0, 0, 0)"
 
 
 @SKIP
