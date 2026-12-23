@@ -1097,6 +1097,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **386 (follows 385 and 347; TEST_LAB and all open work) ID Reconciliation, and closing open work:** Her words reformulated (Eve, 2026-12-23): she thinks ID Reconciliation was already studied or decided; the coordinator finishes as much as possible so that the work can be closed soon. READING, flagged (mine), checked in the records: it is decided (D-1175, D-1187; TEST_LAB.md section 12; data_matching.md section 8): the functions of libs/id_reconciliation have named successors in TEST_LAB and the old tool and library are removed after the successors' tests pass (TL10), nothing dropped; so no new question to her unless a function turns out to have no built successor.
 
+**387 (tonight only; an exception to D-0935) Two heavy test runs at the same time:** Her answer (Eve, 2026-12-23): yes, the coordinator may try; it depends on the load: it monitors the load and, if it gets too high, stops the run that is too much; the point is to avoid a crash of the computer or of the kernel. She does not need the laptop for anything else than this work today. StarUML is closed. When the coordinator needs her (for example to open StarUML again) and she is not at the computer, it sends her a ping.
+
 
 
 
