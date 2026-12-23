@@ -1071,6 +1071,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **373 (K10 part 2; no mode) The unused "reuse" option of the plan composer:** Her answer (Eve, 2026-12-23): option A, remove it with its 5 tests, after the builder confirms that no app code calls it.
 
+**374 (K11; follows 313; Audit) Every message names a place the way HOME does:** Her answer (Eve, 2026-12-23): option A. The trial panel, the refusal of an audit step, the Restore notice, the new-session question and any other message use "T2: <label>", not "Table X (tier 1)" or "Place X (tier 2)".
+
 
 
 
