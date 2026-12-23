@@ -70,13 +70,10 @@ def test_anonymise_lists_the_file_the_id_column_and_what_is_taken_out(tmp_path):
     assert "No personal column is taken out." in none_out and "Format of the new ids: S{:03d}." in none_out
 
 
-def test_recipe_ids_and_scaffold_list_their_choices():
+def test_recipe_ids_lists_its_choices():
     r = choices.choices_of("recon", _reader({"tl_recon_file1": [{"name": "x.tsv"}], "tl_recon_file2": [{"name": "y.tsv"}], "tl_recon_ref_col": "a", "tl_recon_target_col": "b",
                                              "tl_recon_threshold": 0.7}))
     assert r == ("Reference file: x.tsv.", "Target file: y.tsv.", "Reference id column: a.", "Target id column: b.", "Certainty from which a match is kept: 0.7.")
-    s = choices.choices_of("scaffold", _reader({"tl_scaffold_data_analysis_recipe_id": "my_recipe", "tl_scaffold_files": [{"name": "d.tsv"}], "tl_scaffold_join_key": "sample_id",
-                                                "tl_scaffold_use_recon": False}))
-    assert s == ("Recipe id: my_recipe.", "Data files: d.tsv.", "Join key column: sample_id.", "The id cleaning steps of the reconciliation are not used.")
 
 
 def test_the_screen_reads_the_choices_and_the_old_sentence_is_gone():

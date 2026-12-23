@@ -355,7 +355,7 @@
 ## `app/handlers/test_lab_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (test_lab_handlers)`
-- **consumes:** `app/modules/test_lab_studio.py (scaffold_from_uploads)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
@@ -955,9 +955,8 @@
 
 ## `app/modules/test_lab_studio.py`
 - **Role:** `ref`
-- **provides:** `class:TestLabStudio (a handle`, `no UI)`, `function:scaffold_from_uploads`
-- **consumes:** `shiny.ui`, `libs/test_lab/src/test_lab/scaffolder.py`
-- **consumed_by:** `app/handlers/home_theater.py`, `app/src/server.py`, `app/handlers/test_lab_handlers.py`
+- **provides:** `class:TestLabStudio (a handle`, `no UI)`
+- **consumed_by:** `app/handlers/home_theater.py`, `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
 ## `app/modules/testlab_work.py`
@@ -1956,6 +1955,11 @@
 - **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/tests/testlab_samples.py`, `libs/test_lab (through the model)`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (sections 4`, `5`, `16)`
 
+## `app/tests/test_testlab_random.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `libs/test_lab/src/test_lab/assistant.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 16.3)`
+
 ## `app/tests/test_testlab_screen_browser.py`
 - **Role:** `info`
 - **consumes:** `app/tests/testlab_screen_app.py`, `app/tests/testlab_samples.py`, `app/testlab/screen.py`
@@ -2197,7 +2201,7 @@
 - **Role:** `info`
 - **provides:** `IDReconciliationEngine`, `IDPair`, `MatchResult`, `PatternSuggestion`
 - **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `app/handlers/test_lab_handlers.py`, `app/modules/test_lab_studio.py`
+- **consumed_by:** `app/handlers/test_lab_handlers.py`
 
 ## `libs/id_reconciliation/src/id_reconciliation/core.py`
 - **Role:** `info`
@@ -2234,7 +2238,7 @@
 - **provides:** `recipe_steps`
 - **consumes:** `libs/utils/src/utils/action_names.py`
 - **mirrors:** `libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions`, `same result)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`, `app/modules/test_lab_studio.py`
+- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.5`, `7.5.1)`
 
 ## `libs/ingestion/src/ingestion/declared.py`
@@ -2285,12 +2289,6 @@
 - **consumed_by:** `libs/test_lab/tests/test_batches.py`, `libs/test_lab/tests/test_batches_ids.py`, `libs/test_lab/tests/test_batches_patterns.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#10`, `D-1211`, `D-1254`
 
-## `libs/test_lab/src/test_lab/bootstrapper.py`
-- **Role:** `info`
-- **provides:** `DataAnalysisRecipeBootstrapper class (bootstrap`, `id_cleaning_steps) — infers TSV schemas`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py (infer_fields`, `read_text_table`, `sanitize_name)`, `libs/utils/src/utils/read_note.py (require_columns)`
-- **consumed_by:** `libs/test_lab/tests/test_bootstrapper.py`
-
 ## `libs/test_lab/src/test_lab/change_tables.py`
 - **Role:** `info`
 - **provides:** `constant:CHANGE_COLUMNS`, `constant:ID_CHANGE_COLUMNS`, `function:tsv_line`, `function:tsv_bytes`, `function:change_row`, `function:id_change_row`
@@ -2324,12 +2322,6 @@
 - **consumes:** `utils.text_encoding (the one detector)`, `hashlib (the SHA-256 of the bytes parsed)`, `polars (the trim)`, `openpyxl (.xlsx)`, `fastexcel (.xls)`, `standard library`
 - **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_reading.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
-
-## `libs/test_lab/src/test_lab/scaffolder.py`
-- **Role:** `info`
-- **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/read_note.py`
-- **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
 
 ## `libs/test_lab/tests/test_affixes.py`
 - **Role:** `info`
@@ -2597,7 +2589,7 @@
 - **Role:** `ref`
 - **provides:** `function:sanitize_name`, `function:read_text_table`, `function:suggest_type`, `function:suggest_columns`, `function:infer_fields`, `function:suggest_input_fields`, `function:columns_not_imported`, `function:not_imported_sentence`, `class:TypeSuggestion`, `class:ColumnSuggestion`
 - **consumes:** `polars (the engine)`
-- **consumed_by:** `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/utils/src/utils/recipe_edit.py`, `app/blueprint/scaffold.py`, `libs/utils/tests/test_field_suggest.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_edit.py`, `app/blueprint/scaffold.py`, `libs/utils/tests/test_field_suggest.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13`, `the rule of the type suggestion)`, `.claude/design/spaces/BLUEPRINT.md (sections 2.5`, `14.2)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163`, `D-1181`, `D-1188)`
 
 ## `libs/utils/src/utils/filter_values.py`
@@ -2787,7 +2779,7 @@
 - **Role:** `ref`
 - **provides:** `function:read_note`, `function:note_of_file`, `function:require_columns`, `class:ReadNote`, `class:SeparatorMisread`, `constant:SEPARATOR_NAMES`
 - **consumes:** `-`
-- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/utils/tests/test_read_note.py`
+- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/utils/tests/test_read_note.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/knowledge/decision_ledger.md (D-0050`, `D-1000)`
 
 ## `libs/utils/src/utils/recipe_branch.py`

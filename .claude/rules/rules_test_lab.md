@@ -12,7 +12,7 @@
 1. **NEVER import Shiny in `libs/test_lab/` or `libs/id_reconciliation/`.** Headless libs only. Shiny wiring belongs in `app/handlers/` (Two-Category Law, ADR-045).
 2. **NEVER load `synthetic_data_config.yaml` via `ConfigManager.load()`.** Synthetic configs use `AquaSynthesizer` reader only. Root key `synthetic_data_config:` is NOT a pipeline data analysis recipe.
 3. **NEVER generate composite-key join logic from TEST_LAB.** Single-key only (`on: sample_id`). Composite keys (`on: [col1, col2]`) belong in BLUEPRINT Join Designer.
-4. **NEVER generate `analysis_groups:`, plot specs, or analysis wrangling from DataAnalysisRecipeBootstrapper.** Boilerplate scope only: structure + inferred types + PK hints + single-key cleaning id transformations.
+4. (Removed 2026-12-23 with the recipe scaffolding of TEST_LAB.)
 5. **NEVER import a peer domain lib inside `libs/id_reconciliation/`.** Only stdlib + polars + utils (Tier 1) + rapidfuzz. No transformer, blueprint_arch, viz_factory, ingestion, connector.
 6. **NEVER persist T3-style ghost state in TEST_LAB.** Tools are stateless. Only named YAML files (id transformations, scenarios) explicitly saved by the user persist. No ghost saves, no `_autosave_*.json`.
 7. **NEVER mount TEST_LAB UI without `test_lab_enabled: true`.** Positive inclusion (ADR-071) — TEST_LAB panel must not exist in the DOM unless the flag is active.
@@ -24,7 +24,7 @@
 
 TEST_LAB is a **toolbox**, not a workspace with session continuity.
 
-- Each tool (ID Reconciliation, Data Analysis Recipe Scaffolding, AquaSynthesizer, Anonymisation) runs to completion and returns a downloadable artifact.
+- Each tool (ID Reconciliation, AquaSynthesizer, Anonymisation) runs to completion and returns a downloadable artifact.
 - Between runs, tools hold no state. Closing a tool panel resets it to empty state.
 - **Named files only persist** — id transformation and named scenario YAMLs saved explicitly by the user.
 - Unsaved results (match tables, preview rows, progress messages) are in-memory and lost on panel close or browser refresh.
@@ -127,40 +127,9 @@ Replacement: `dummy_data.yaml`, a file the user holds (D-1187): `.claude/design/
 
 ---
 
-## 4. Data analysis recipe Bootstrapper Output Scope (ADR-084 §6)
+## 4. (Removed 2026-12-23)
 
-The Data analysis recipe Bootstrapper generates **boilerplate only**.
-
-*Until D-1187's retirement is built (TL10) this part is live: the code exists. Successors: `.claude/design/spaces/TEST_LAB.md` sections 3 and 12.*
-
-### 4a. What the Bootstrapper generates
-
-| Output element | Generated? | Notes |
-|---|---|---|
-| `id:` / `info:` block | Yes | `id:` equals the file name (ADR-092); no `type:` key |
-| `data_schemas:` entries | Yes | One per uploaded file |
-| `source: type:` | Yes | The recipe names no data file (W5, D-0967): the uploaded files are listed in the example-data file `<id>.data.yaml` next to the recipe (D-1022) |
-| `input_fields:` with inferred types | Yes | From TSV headers + sampling |
-| `tier1:` (an `!include` of a file that holds `steps`; a tier is its own key) | Yes | Empty `steps` stub only; no `tier2` (an absent tier 2 means T2 equals T1) (D-0250; built, `bootstrapper.py:93, 115`) |
-| `output_fields` | No | Removed from the format (D-0034); the published columns are a last `polars_select` step |
-| PK candidate hints as YAML comments | Yes | e.g. `# Candidate PK: sample_id (100% unique)` |
-| Single-key cleaning steps | Yes | Only if `id_cleaning_steps` param provided |
-| `joins: {}` stub | Yes | Empty stub |
-| `metadata_schema:` stub | Conditional | Only if a metadata file was actually uploaded |
-| `analysis_groups:` | No | User's responsibility |
-| Analysis wrangling | No | User's responsibility |
-| Plot specs | No | User's responsibility |
-| `final_contract:` | No | Removed from the format (D-0034) |
-
-### 4b. Early bugs
-
-The three early bugs (a `plotting` key instead of `analysis_groups`, a fixed `metadata_schema`, no `joins: {}` stub) are fixed: `libs/test_lab/src/test_lab/bootstrapper.py` writes `metadata_schema` only when a metadata file is given and always writes `joins: {}`. The scaffold moves to BLUEPRINT (D-1163, D-1181, D-1188).
-
-### 4c. ID cleaning id transformation injection
-
-When called with `id_cleaning_steps` param, the Bootstrapper may inject steps into `tier1:` wrangling. Valid actions (written by `id_reconciliation.recipe_steps`, with the prefixed names of D-0036): `polars_str_strip_chars`, `polars_cast` (String only), `polars_str_replace_all`, and `polars_with_columns` for lower case. No other wrangling is injected by the Bootstrapper.
-
-The scaffold moves to BLUEPRINT (D-1163, D-1181, D-1188): `.claude/design/spaces/TEST_LAB.md` section 12.4, `.claude/design/spaces/BLUEPRINT.md` section 14.2.
+TEST_LAB has no recipe scaffolding. A recipe from data files is made in BLUEPRINT: `.claude/design/spaces/TEST_LAB.md` section 12.4.
 
 ---
 
@@ -183,7 +152,7 @@ Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a
 
 `test_lab_studio.py` (under `app/modules/`) is a module-level orchestrator class. It may hold Python state but MUST NOT import `shiny.reactive` or register `@render.*` functions. Those belong in `test_lab_handlers.py`.
 
-`libs/test_lab/` classes (`DataAnalysisRecipeBootstrapper`, `AquaSynthesizer`, `Anonymiser`, `DataAnalysisRecipeScaffolder`, `XlsxExtractor`) must not reference Shiny types, including in `TYPE_CHECKING` blocks. There is no `TestLabSession` class in the library — `TestLabStudio` (`app/modules/test_lab_studio.py`, Tier 3) plays that per-interaction coordinator role, outside the library and outside the Two-Category Law boundary by design.
+`libs/test_lab/` classes (`AquaSynthesizer`, `Anonymiser`, `XlsxExtractor`) must not reference Shiny types, including in `TYPE_CHECKING` blocks. There is no `TestLabSession` class in the library — `TestLabStudio` (`app/modules/test_lab_studio.py`, Tier 3) plays that per-interaction coordinator role, outside the library and outside the Two-Category Law boundary by design.
 
 ---
 
@@ -221,7 +190,6 @@ TEST_LAB libraries follow the standard protocol (rules_verification_testing.md �
 - Synthetic data test outputs go to `tmpAI/test_lab/` (agent scratch), never `tmp/test_lab/` (reserved for @verify).
 - Id transformation persistence tests use system `/tmp/` for intermediate files — not project tmp directories.
 - **Named scenario roundtrip test** is mandatory before TL-SYNTH-1 is marked done: save a scenario YAML, reload it, assert all fields match. Until D-1187's retirement is built (TL10) it is still required for the live code (section 3d; `AquaSynthesizer.save_config` and `load_config` exist, and `libs/test_lab/tests/test_synthesizer.py:165-181` tests the save, load and list workflow); with TL10 it goes: the same round trip is then asked of `dummy_data.yaml` (`.claude/design/spaces/TEST_LAB.md` section 15, dummy data row).
-- **Bootstrapper correctness gate:** generated boilerplate MUST pass `ConfigManager.load()` without errors. Required for TL-SCAFFOLD-1 to be done.
 
 ---
 

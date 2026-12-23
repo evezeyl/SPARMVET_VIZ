@@ -64,8 +64,7 @@ ALLOWED_TESTLAB_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "app.modules.test_lab_studio", "TL10"),
     ("app/src/server.py", "app.handlers.test_lab_handlers", "TL10"),
     ("app/handlers/test_lab_handlers.py", "test_lab", "TL10"),
-    ("app/handlers/test_lab_handlers.py", "app.modules.test_lab_studio", "TL10"),
-    ("app/modules/test_lab_studio.py", "test_lab", "TL10"),
+    ("app/handlers/test_lab_handlers.py", "app.testlab", "TL10"),
 )
 
 

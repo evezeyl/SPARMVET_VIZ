@@ -902,7 +902,6 @@ ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mappi
 
 EARLIER_TOOLS = (
     ("recon", "ID Reconciliation", "Match and align ID columns across related files before assembling a pipeline.", "tl_reconcile_ui"),
-    ("scaffold", "Data analysis recipe Scaffolding", "Generate boilerplate pipeline data analysis recipe from uploaded files.", "tl_scaffold_ui"),
     ("dummy", "Dummy data", "Make demo or stress-test datasets: dummy data from your own files with the same fake ids in every file, and the older generator for one file.", "tl_synth_ui"),
     ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
 )

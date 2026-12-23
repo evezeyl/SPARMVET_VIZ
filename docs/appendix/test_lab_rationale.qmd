@@ -25,12 +25,8 @@ blockers, each with its own tool, each independent of the others:
 1. **AquaSynthesizer** — reads a real TSV and emits a structurally identical *synthetic* TSV: same column
    names, same value distributions and levels, different values. Safe to share, and also used to generate
    controlled-error datasets for exercising pipeline edge cases without ever touching real data.
-2. **Data Analysis Recipe Bootstrapper/Scaffolder** — infers column types and cardinalities from a TSV and
-   writes a boilerplate `input_fields` YAML fragment (Bootstrapper), or turns a batch of prepared TSVs
-   into a boilerplate data analysis recipe ZIP with structure, inferred types, and PK hints
-   (Scaffolder) — eliminating manual schema typing when onboarding a new data source. Neither one writes
-   `analysis_groups`, plots, or join strategy; that remains BLUEPRINT's job
-   (`.claude/rules/rules_test_lab.md §4`).
+2. **A first recipe from data files** is not a tool of TEST_LAB: BLUEPRINT makes it ("New recipe from
+   data files").
 3. **ID Reconciliation** (`libs/id_reconciliation/`) — matches a single primary-key column between two
    files (exact, pattern-based, then fuzzy matching) when two collaborators' sample IDs don't line up, and
    produces a reusable id-transformation YAML. Scoped to one key column per pairwise run; composite or

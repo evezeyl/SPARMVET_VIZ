@@ -1,4 +1,2 @@
 from test_lab.anonymiser import Anonymiser
 from test_lab.aqua_synthesizer import AquaSynthesizer
-from test_lab.bootstrapper import DataAnalysisRecipeBootstrapper
-from test_lab.scaffolder import DataAnalysisRecipeScaffolder

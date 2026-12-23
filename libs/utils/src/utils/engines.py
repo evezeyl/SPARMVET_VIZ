@@ -21,7 +21,7 @@ If deleted: no recipe can name an engine and the checker refuses every recipe.
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/recipe_migration.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/registry.py,
 #              libs/transformer/src/transformer/actions/base.py, app/shared/engines.py, app/modules/engine_record.py (tier_engine, effective_engine, engine_versions), libs/utils/src/utils/table_keys.py (tier_engine),
 #              app/handlers/export_handlers.py, app/handlers/home_theater.py,
-#              libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/tests/test_engines.py, libs/utils/tests/test_engine_table.py
+#              libs/utils/tests/test_engines.py, libs/utils/tests/test_engine_table.py
 # doc: .claude/knowledge/architecture_decisions.md (ADR-106 V8, ADR-100), .claude/knowledge/decision_ledger.md (D-0219, D-0238, D-0239, D-0247)
 # @end_deps
 """

@@ -1,6 +1,6 @@
 """The choices a user made in a tool of TEST_LAB, in plain words, for the right panel (item 345; PROVISIONAL words in `words.py`). Pure: no Shiny.
 
-The earlier tools (Dummy data, Anonymise, Recipe ids, the recipe scaffolding) keep their own controls in the page (`app/handlers/test_lab_handlers.py`, one root input per control). The right panel
+The earlier tools (Dummy data, Anonymise, Recipe ids) keep their own controls in the page (`app/handlers/test_lab_handlers.py`, one root input per control). The right panel
 needs to say what the user chose in the open tool, so this module is given a reader `read(name)` (the value of a control by its id, `None` when it has no value) and returns the sentences. It
 decides nothing and changes nothing; a control that holds only its starting value and that no file makes meaningful is not a choice yet. "Prepare and check files" keeps its own list of
 settled items (`PrepareModel.decisions`).
@@ -135,26 +135,7 @@ def _recon(read: Reader) -> list:
     return out
 
 
-def _scaffold(read: Reader) -> list:
-    out = []
-    files = _files(read, "tl_scaffold_files")
-    recipe = _text(read, "tl_scaffold_data_analysis_recipe_id")
-    if recipe:
-        out.append(words.choice_value("Recipe id", recipe))
-    if files:
-        out.append(words.choice_files("Data files", [f["name"] for f in files]))
-    meta = _files(read, "tl_scaffold_meta_file")
-    if meta:
-        out.append(words.choice_files("Metadata file", [meta[0]["name"]]))
-    if files and _text(read, "tl_scaffold_join_key"):
-        out.append(words.choice_value("Join key column", _text(read, "tl_scaffold_join_key")))
-    if files and read("tl_scaffold_use_recon") is not None:
-        out.append(words.choice_yes_no("The id cleaning steps of the reconciliation are used.", "The id cleaning steps of the reconciliation are not used.",
-                                       bool(read("tl_scaffold_use_recon"))))
-    return out
-
-
-_BY_TOOL = {"dummy": lambda r: _dummy(r) + _older_generator(r), "anonymise": _anonymise, "recon": _recon, "scaffold": _scaffold}
+_BY_TOOL = {"dummy": lambda r: _dummy(r) + _older_generator(r), "anonymise": _anonymise, "recon": _recon}
 TOOLS_WITH_CHOICES = tuple(_BY_TOOL)
 
 

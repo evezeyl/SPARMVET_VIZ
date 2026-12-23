@@ -71,7 +71,7 @@ create the peer coupling the rule above forbids. It MUST NOT depend on `transfor
 `test_lab/pyproject.toml` the same as any other dependency (§ below) — an undeclared
 import, even inside a `try/except ImportError`, is still a violation. As of 2026-11-07
 `test_lab` has no actual runtime import of either library (a stale, unused
-`id_reconciliation` import was removed from `scaffolder.py`, finding F-17) — the
+`id_reconciliation` import was removed, finding F-17) — the
 permission exists for when a tool genuinely needs it.
 
 ### Tier 3 — Orchestration layer: `app/` and `assets/scripts/`

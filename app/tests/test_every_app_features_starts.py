@@ -154,7 +154,7 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
                 expect(page.locator("#tl-menu"), "the menu of TEST_LAB").to_have_count(1)
             else:
                 assert page.locator("[id^='tl-']").count() == 0 and page.get_by_text("Prepare files for HOME").count() == 0
-                assert page.locator("#tl_reconcile_ui, #tl_synth_ui, #tl_anon_ui, #tl_scaffold_ui").count() == 0, "an earlier tool of TEST_LAB exists with the flag off"
+                assert page.locator("#tl_reconcile_ui, #tl_synth_ui, #tl_anon_ui").count() == 0, "an earlier tool of TEST_LAB exists with the flag off"
         finally:
             proc.terminate()
             try:

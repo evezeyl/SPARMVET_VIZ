@@ -52,24 +52,23 @@ top of** this principle without violating it (see §6).
 
 ## 3. The End-to-End Arc
 
-Four stages. **Each is optional and independently usable.** A developer enters at whichever
+Three stages. **Each is optional and independently usable.** A developer enters at whichever
 stage their data and goal require.
 
 ```
-   STAGE 1                STAGE 2              STAGE 3                  STAGE 4
-   Prepare data           Scaffold             Build pipeline           Run
-   (TEST_LAB)             (TEST_LAB)           (BLUEPRINT)              (HOME)
-   ─────────────          ────────────         ──────────────           ──────────
-   Check files            Data Analysis Recipe             Open boilerplate         Load data analysis recipe
-   Reconcile IDs    ───►  Scaffolding    ───►  Add wrangling/joins ───► Run analysis
-   Anonymise              (boilerplate         Add plots/groups         Filter + audit
-   Synthesise             data analysis recipe ZIP)        Preview / validate       Export (provenance)
-                                               Save data analysis recipe
-                                                    ▲
-                                                    │ inspiration (copy YAML)
-                                               ┌────┴─────┐
-                                               │ GALLERY  │
-                                               └──────────┘
+   STAGE 1                STAGE 2                  STAGE 3
+   Prepare data           Build pipeline           Run
+   (TEST_LAB)             (BLUEPRINT)              (HOME)
+   ─────────────          ──────────────           ──────────
+   Check files            New recipe from          Load data analysis recipe
+   Reconcile IDs    ───►  data files          ───► Run analysis
+   Anonymise              Add joins and plots      Filter + audit
+   Synthesise             Preview / validate       Export (provenance)
+                               ▲
+                               │ inspiration (copy YAML)
+                          ┌────┴─────┐
+                          │ GALLERY  │
+                          └──────────┘
 ```
 
 ### Stage 1 — Prepare data (TEST_LAB)
@@ -81,20 +80,13 @@ stage their data and goal require.
 | **Anonymiser** | Anonymised TSV(s) + mapping TSV | "Make this safe to share" |
 | **AquaSynthesizer** | Synthetic TSV + config (demo or stress-test) | "Give me test/edge-case data" |
 
-### Stage 2 — Scaffold (TEST_LAB)
+### Stage 2 — Build pipeline (BLUEPRINT)
 
-**Data analysis recipe Scaffolding** turns prepared files + id transformation into a **boilerplate
-data analysis recipe ZIP** (basename-mirroring structure). It generates *boilerplate only* — structure,
-inferred types, PK hints, and ID-cleaning step lists baked into `tier1`. Analysis groups, plots,
-joins-strategy, and `final_contract` are **the developer's job in BLUEPRINT** (`rules_test_lab.md §4`).
+The developer starts with "New recipe from data files" (one scaffolder, D-1163) and builds the real
+pipeline with no code: add wrangling/join/plot nodes via forms, organise groups, preview on Apply,
+validate, save. GALLERY feeds this stage as **inspiration** — browse an example, copy its YAML, adapt it.
 
-### Stage 3 — Build pipeline (BLUEPRINT)
-
-The developer opens the boilerplate and builds the real pipeline with no code: add
-wrangling/join/plot nodes via forms, organise groups, preview on Apply, validate, save.
-GALLERY feeds this stage as **inspiration** — browse an example, copy its YAML, adapt it.
-
-### Stage 4 — Run (HOME)
+### Stage 3 — Run (HOME)
 
 The finished data analysis recipe is selected in HOME and run for publication-ready, audit-tracked output.
 This is the consumer end — out of scope for the producer workflow except as the destination.
@@ -110,7 +102,6 @@ them (and own the consequences).
 | If you want to… | Recommended precursor | Why (the logical dependency) |
 |---|---|---|
 | **Anonymise multiple related files** | Reconcile IDs first | Anonymisation must map the *same original ID to the same anon ID across files* so joins stay valid. Reconciliation verifies the IDs actually align before they are replaced. (Single-file anonymisation needs no precursor.) |
-| **Scaffold a data analysis recipe with joins** | Reconcile IDs first | The scaffolder bakes verified join keys + ID-cleaning step lists into `tier1`. Without reconciliation it has no step list to bake and no verified key. |
 | **Reconcile messy-format files** | Prepare and check files first | Reconciliation needs clean tabular TSVs; an XLSX or odd-delimiter CSV is converted and checked first. |
 | **Test a data analysis recipe you are building** | Synthesise data | Stress-test data exercises the pipeline's error handling before real data is loaded. |
 
@@ -124,7 +115,7 @@ and a developer with already-clean, already-aligned data skips it entirely.
 There is **no in-app "Send to" handoff and no automated injection between tools.** Modules link
 the simple, independent way:
 
-1. A tool runs and **exports** its result (download — TSV, step list YAML, data analysis recipe ZIP, etc.).
+1. A tool runs and **exports** its result (download — TSV, step list YAML, etc.).
 2. The user **chooses** that file as the input to the next tool, exactly as any standalone
    module accepts a file.
 
@@ -132,14 +123,6 @@ This is deliberate. It keeps every tool a true independent module: each chooses 
 files and produces its own exports, and works identically whether or not any other tool was
 used. The "edit gap" is automatic — the exported file is a concrete artifact the user can
 inspect or edit before feeding it onward; nothing auto-runs.
-
-**One in-space convenience exists (optional, within TEST_LAB only):** if ID Reconciliation has
-been run in the current session, the Data analysis recipe Scaffolding tool offers a checkbox to bake those
-reconciliation steps into the generated `tier1:` wrangling. Scaffolding still works fully
-standalone — you choose its data files yourself — so the reconciliation carry-over is pure
-opt-in. This is the *only* cross-tool wiring, it lives entirely within one space (one
-`test_lab_enabled` gate, so app features independence is unaffected), and it accumulates no state: it
-reads a reactive calc that recomputes from inputs.
 
 ---
 
@@ -177,7 +160,7 @@ app features combination.
 
 | Handoff | How it works |
 |---|---|
-| TEST_LAB Scaffolding → BLUEPRINT | Export the boilerplate data analysis recipe ZIP; open it in BLUEPRINT (if enabled) via BLUEPRINT's normal data analysis recipe load. |
+| TEST_LAB → BLUEPRINT | Choose the files TEST_LAB wrote in BLUEPRINT's "New recipe from data files" (if BLUEPRINT is enabled). |
 | BLUEPRINT → HOME | Save the data analysis recipe to disk; HOME's data analysis recipe selector picks it up. |
 | TEST_LAB Anonymiser → BLUEPRINT (de-anonymise) | Join the anonymised data with the mapping TSV in BLUEPRINT (step list printed in the Anonymiser output). |
 | GALLERY → anywhere | Copy the YAML text by hand (`gallery_yaml_preview` output) into a separate file or into BLUEPRINT's editor. GALLERY has no runtime coupling to any other space (ADR-093). |
@@ -191,19 +174,16 @@ Every row above is "export here, choose there" or "copy by hand." No control rea
 ```
                           ┌─────────────────────────── TEST_LAB ───────────────────────────┐
                           │                                                                 │
-  raw files ──► Check    ─┼─► clean TSVs                                                     │
-   (xlsx/csv)             │       │                                                          │
-                          │       ├──────────────► AquaSynthesizer ──► synthetic TSV ──────┐ │
-                          │       │                 (demo / stress)    + config/scenario   │ │
-                          │       ▼                                                        │ │
-                          │   ID Reconciliation ──► verified matches + step list(YAML)        │ │
-                          │       │       │                                                │ │
-                          │       │       └────────► Anonymiser ──► anon TSV + mapping ───┐│ │
-                          │       ▼                                                       ││ │
-                          │   Data analysis recipe Scaffolding ──► boilerplate data analysis recipe ZIP ────────┐ ││ │
-                          │                                                             │ ││ │
-                          └─────────────────────────────────────────────────────────── │ ││ ┘
-                                                                                        │ ││
+  raw files ──► Check    ─┼─► clean TSVs ─────────────────────────────────────────────┐ │
+   (xlsx/csv)             │       │                                                  │ │
+                          │       ├──────────────► AquaSynthesizer ──► synthetic TSV │ │
+                          │       ▼                                                  │ │
+                          │   ID Reconciliation ──► verified matches + step list     │ │
+                          │       │                                                  │ │
+                          │       └────────► Anonymiser ──► anon TSV + mapping ──────┤ │
+                          │                                                          │ │
+                          └───────────────────────────────────────────────────────── │ ┘
+                                                                                     │
    GALLERY ──► browse example ──► copy YAML ─────────────────────────────────────┐      │ ││
                                                                                  ▼      ▼ ▼▼
                                                                           ┌──────────────────┐

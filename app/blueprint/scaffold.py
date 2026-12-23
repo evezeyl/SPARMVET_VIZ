@@ -12,7 +12,7 @@ the user states (`id_column=None`); a missing choice is refused. The id column a
 a number loses the zeros of "007"), every other column starts with the type the rule proposes; a type the user changed is kept as written. What the scaffold decided by a
 rule of the format and not by the user (the metadata is joined `left`, J16) is told in the notes.
 
-Not here: the old TEST_LAB scaffold (`test_lab.scaffolder`) stays until TL10; BLUEPRINT's export (BP-S15); the screen (BP-S18); a reading of `decisions.yaml` (BLUEPRINT does
+Not here: BLUEPRINT's export (BP-S15); the screen (BP-S18); a reading of `decisions.yaml` (BLUEPRINT does
 not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (BP-S1 boundary test).
 
 # @deps

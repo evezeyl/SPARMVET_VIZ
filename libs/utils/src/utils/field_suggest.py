@@ -1,8 +1,7 @@
 # engine: python-polars (suggests the input fields of a table from the whole text of its data file)
 """The suggestion of the `input_fields` of a table from its data file: one field per column, a type, the original name.
 
-This is the one place of the suggestion. It was in TEST_LAB (`bootstrapper._map_dtype`, `_sanitize_name`, `scaffolder._infer_fields`) and moved
-here so that BLUEPRINT and TEST_LAB use the same code without importing each other (D-1153, D-1163; BP-S11c). Nothing here decides for the
+This is the one place of the suggestion. It is in `utils` so that a user space can use it without importing another one (D-1153, D-1163; BP-S11c). Nothing here decides for the
 recipe maker: it is a proposal, shown before it is applied, and every field can be corrected or deleted (D-1153, D-1188).
 
 The rule of the type (BP-S12d; D-1188, D-1181; the exact rule is PROVISIONAL, `spaces/TEST_LAB.md` section 13): EVERY row of a column is read as text, no
@@ -24,7 +23,7 @@ the lower-case `true` and `false`.
 # @deps
 # provides: function:sanitize_name, function:read_text_table, function:suggest_type, function:suggest_columns, function:infer_fields, function:suggest_input_fields, function:columns_not_imported, function:not_imported_sentence, class:TypeSuggestion, class:ColumnSuggestion
 # consumes: polars (the engine)
-# consumed_by: libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/src/utils/recipe_edit.py, app/blueprint/scaffold.py, libs/utils/tests/test_field_suggest.py
+# consumed_by: libs/utils/src/utils/recipe_edit.py, app/blueprint/scaffold.py, libs/utils/tests/test_field_suggest.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 13, the rule of the type suggestion), .claude/design/spaces/BLUEPRINT.md (sections 2.5, 14.2), .claude/knowledge/decision_ledger.md (D-1153, D-1163, D-1181, D-1188)
 # @end_deps
 """
