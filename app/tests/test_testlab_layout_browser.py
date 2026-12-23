@@ -62,7 +62,7 @@ def _titles(page: Page) -> list:
 def test_the_menu_the_centre_and_the_right_panel(page: Page, shiny_app: ShinyAppProc):
     _open_test_lab(page, shiny_app)
     menu = page.locator("#nav_sidebar #tl-menu")
-    expect(menu.locator(".accordion-button")).to_have_count(6)
+    expect(menu.locator(".accordion-button")).to_have_count(len(TOOLS))
     assert [t.strip() for t in menu.locator(".accordion-button").all_inner_texts()] == list(TOOLS)
     expect(menu.locator(".accordion-button:not(.collapsed)")).to_have_count(1)                      # one section open: Prepare and check files
     expect(menu.locator(".accordion-button:not(.collapsed)")).to_have_text("Prepare and check files")
