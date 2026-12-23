@@ -37,6 +37,11 @@ PLACE_MAY_CHANGE = {"plasmid_by_country": ("T3 own", "T2")}
 # 2026-12-21, decision 299 (question 299 of FOR_EVE/QUESTIONS.md, Eve): the demo figure `virulence_variants` was replaced by the frequency heatmap
 # `virulence_by_sequence_type`, which reads a new table `Virulence_by_ST` and its named T2 `gene_share_by_st`. S0 has no record of them, and nothing of
 # the old plot can be compared: the tables ST22_Anchor, hits_by_virulence_count and every other plot are still compared with S0.
+# Component pictures that moved on purpose after S0 (new name -> why); `test_golden_s0b_pictures.py` still checks their pixels.
+CHANGED_COMPONENTS_AFTER_S0 = {
+    "modif_theme_void": "the app's computed axis text drew y tick labels over a written theme_void; what the recipe writes wins (plot_config_cascade.md 6.1)",
+    "plotnine_theme_void": "as modif_theme_void",
+}
 CHANGED_AFTER_S0 = {
     "testing/recipes 1_test_data_ST22_dummy": {
         "removed_plots": {"virulence_variants"},
@@ -168,6 +173,8 @@ def compare_pictures(old: dict, new: dict, old_names: dict) -> list[str]:
                     out.append(f"{set_name} {rid} plot {plot}: picture differs, was dropped or is new")
     for name, rec in old.get("components", {}).items():
         new_name = old_names.get(name, name)
+        if new_name in CHANGED_COMPONENTS_AFTER_S0:
+            continue
         found = new.get("components", {}).get(new_name)
         if found is None:
             out.append(f"component {name}: not recorded under {new_name}")

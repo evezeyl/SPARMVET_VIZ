@@ -27,9 +27,12 @@ Tier order (highest wins per key):
   L1 — VizFactory built-in defaults  (developer)
 
 The `layers` list uses append-then-deduplicate rather than winner-takes-all.
-geom_* and stat_* layers are never deduplicated; all others deduplicate by
-(kind, target) keeping the LAST occurrence (so higher tiers win on theme,
-coord, facet, scale, and element_text overrides).
+Inside ONE tier (one list) only a complete theme, a coord, a facet and a scale of
+one aesthetic replace an earlier one; every other layer accumulates in the written
+order and plotnine combines it (nothing written is lost without a word, D-0050).
+Between tiers a higher tier still replaces the layers of the same key of a lower
+one (geom_* and stat_* never). The computed axis text (L3) yields to anything the
+recipe writes about the axis text.
 """
 from __future__ import annotations
 
@@ -123,14 +126,16 @@ def is_partial_theme(name: str) -> bool:
     return bool(wraps) and wraps[0].get("lib") == "plotnine" and list(wraps[0].get("attr_path") or []) == ["theme"]
 
 
+_TEXT_ELEMENTS = ("modif_element_text", "modif_element_blank")
+
 FACET_SETTINGS = ("step_facet_scales", "step_facet_space", "step_facet_margins", "step_facet_labeller")
 
 
 def _layer_dedup_key(layer: dict) -> tuple | None:
-    """Return a (kind, target) dedup key for a layer, or None for geom/stat.
+    """Return the (kind, target) key of a layer, or None for a layer that no other layer can replace (geom, stat, partial theme).
 
-    Layers with the same key deduplicate — the last occurrence wins.
-    Geom and stat layers return None and are never deduplicated (they accumulate).
+    A higher tier of the cascade replaces the layers of the same key of a lower tier. Inside one tier only the keys of
+    `_replaces_within_a_tier` replace; the other layers all stay.
     """
     name = layer.get("name", "")
     if not name:
@@ -139,8 +144,8 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
     # Geoms and stats accumulate
     if family in ("geom", "stat"):
         return None
-    # element_text deduplicates per target axis
-    if name == "modif_element_text":
+    # element_text and element_blank are the two states of the text of one target, so they share the key
+    if name in _TEXT_ELEMENTS:
         target = layer.get("params", {}).get("target", "")
         return ("element_text", target)
     # Named layer families (single instance per plot)
@@ -158,18 +163,24 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
     if family == "scale":
         # one scale per aesthetic: the later one replaces the earlier (`color` and `colour` are one aesthetic)
         return ("scale_" + scale_aesthetic(name), None)
-    # Everything else deduplicates by exact name
+    # Everything else: the exact name
     return (name, None)
+
+
+def _replaces_within_a_tier(layer: dict) -> bool:
+    """True when a later layer of this key replaces an earlier one of the SAME list: a complete theme, a coord, a facet and a
+    scale of one aesthetic (plotnine keeps one of each). Every other layer accumulates."""
+    return (_layer_dedup_key(layer) or (None,))[0] in ("theme", "coord", "facet") or is_family(layer.get("name", ""), "scale")
 
 
 # ---------------------------------------------------------------------------
 # _dedupe_layers
 # ---------------------------------------------------------------------------
 
-# Components the factory treats by NAME, outside their own handler: it seeds the random ones and batches element_text
-# into one theme() call. The registry field `plotnine` of these is therefore never `exact`
-# (libs/viz_factory/tests/test_component_plotnine_field.py derives it from this set).
-BATCHED_COMPONENTS = ("modif_element_text",)
+# Components the factory treats by NAME, outside their own handler: it seeds the random ones. The registry field `plotnine`
+# of these is therefore never `exact` (libs/viz_factory/tests/test_component_plotnine_field.py derives it from this set).
+# No component is held back and applied at the end: every layer is applied in the written order.
+BATCHED_COMPONENTS = ()
 # the components the factory handles by name outside their handler (they are `modified`; a test proves each is registered and is not `exact`)
 FACTORY_NAMED_COMPONENTS = frozenset(("modif_geom_jitter", "modif_position_jitter", "modif_position_jitterdodge",
                                       "modif_geom_sina", "modif_stat_sina") + BATCHED_COMPONENTS)
@@ -289,33 +300,107 @@ def resolve_layer_seeds(layers: list[dict], audit_pin=None, *, default, recipe_d
 
 
 def _dedupe_layers(layers: list[dict]) -> list[dict]:
-    """Deduplicate layers by (kind, target) keeping LAST occurrence.
+    """The layers that are drawn, in order.
 
-    geom_* and stat_* return None from _layer_dedup_key and are never removed.
-    All other layer kinds: if the same key appears multiple times, only the
-    last instance is kept.  This ensures higher tiers (appended later) win.
+    `layers` is in tier order (L1 to L5), each with `_tier` (a list without it counts as one tier). For each key the highest
+    tier that writes it wins over the lower ones. Inside that tier the LAST layer wins only for the keys of
+    `_replaces_within_a_tier`; all other layers stay. Layers without a key (geom, stat, partial theme) all stay.
     """
-    # Pass 1: record the index of the LAST occurrence for each dedup key.
-    key_to_last_idx: dict[tuple, int] = {}
+    last: dict[tuple, int] = {}
     for i, layer in enumerate(layers):
         key = _layer_dedup_key(layer)
         if key is not None:
-            key_to_last_idx[key] = i
+            last[key] = i
 
-    # Pass 2: keep layers that have no dedup key OR are the last for their key.
-    kept = [
-        layer for i, layer in enumerate(layers)
-        if _layer_dedup_key(layer) is None
-        or key_to_last_idx[_layer_dedup_key(layer)] == i
-    ]
-    # plotnine drops what was set before when a complete theme is added, so a partial theme setting that came first would be lost:
-    # the complete theme goes before the first partial one.
+    kept = []
+    for i, layer in enumerate(layers):
+        key = _layer_dedup_key(layer)
+        if key is None or (layer.get("_tier") == layers[last[key]].get("_tier")
+                           and (not _replaces_within_a_tier(layer) or i == last[key])):
+            kept.append(layer)
+    # plotnine drops what was set before when a complete theme is added, so a theme setting written first (a partial theme or an
+    # element_*) would be lost: the complete theme goes before the first of them.
     complete = next((i for i, layer in enumerate(kept) if _layer_dedup_key(layer) == ("theme", None)), None)
-    first_partial = next((i for i, layer in enumerate(kept)
-                          if is_family(layer.get("name", ""), "theme") and is_partial_theme(layer["name"])), None)
-    if complete is not None and first_partial is not None and complete > first_partial:
-        kept.insert(first_partial, kept.pop(complete))
+    first_setting = next((i for i, layer in enumerate(kept) if _is_theme_setting(layer.get("name", ""))), None)
+    if complete is not None and first_setting is not None and complete > first_setting:
+        kept.insert(first_setting, kept.pop(complete))
     return kept
+
+
+def _is_theme_setting(name: str) -> bool:
+    """True for a layer that changes properties of the theme: a partial theme or an element_*."""
+    return bool(name) and (is_family(name, "element") or (is_family(name, "theme") and is_partial_theme(name)))
+
+
+# ---------------------------------------------------------------------------
+# The computed axis text (L3) yields to the recipe
+# ---------------------------------------------------------------------------
+
+# The theme targets that address the tick text of one axis; `axis_text` addresses both.
+_AXIS_TEXT_TARGETS = {
+    "axis_text_x": ("axis_text_x", "axis_text_x_bottom", "axis_text_x_top", "axis_text"),
+    "axis_text_y": ("axis_text_y", "axis_text_y_left", "axis_text_y_right", "axis_text"),
+}
+# The two spellings of one property of a text element.
+_TEXT_PROPERTY_SPELLINGS = (("angle", "rotation"), ("hjust", "ha"), ("vjust", "va"))
+# The complete themes that draw no axis text (proved for every registered theme by test_no_layer_lost.py).
+_THEMES_WITHOUT_AXIS_TEXT = ("modif_theme_void", "plotnine_theme_void")
+
+
+def _written_theme_text(layer: dict):
+    """(target, element name, parameters) for every theme text setting one layer writes. `base_size` is reported as the size
+    of the target `text`."""
+    name = layer.get("name") or ""
+    params = layer.get("params") or {}
+    if name in _TEXT_ELEMENTS:
+        element = "element_blank" if name == "modif_element_blank" else "element_text"
+        yield params.get("target"), element, {k: v for k, v in params.items() if k != "target"}
+    elif name and is_family(name, "theme"):
+        for key, value in params.items():
+            if key == "base_size":
+                yield "text", "element_text", {"size": value}
+            elif isinstance(value, dict) and "name" in value:
+                yield key, value["name"], value.get("params") or {}
+            else:
+                yield key, None, {}
+
+
+def _computed_text_yields(layers: list[dict]) -> list[dict]:
+    """The layers with the computed axis text (L3) reduced to what the recipe does not write.
+
+    A recipe that writes anything for the tick text of an axis (its own target or `axis_text`, in any tier) gets no computed
+    text for that axis. A general setting (`text`, `base_size`) takes away only the properties it writes, and a blank `text`
+    all of them. A theme that draws no axis text gets none."""
+    theme_name = next((l["name"] for l in reversed(layers)
+                       if _layer_dedup_key(l) == ("theme", None)), None)
+    targets: set = set()
+    general: set = set()
+    all_blank = theme_name in _THEMES_WITHOUT_AXIS_TEXT
+    for layer in layers:
+        if layer.get("_tier") == "L3":
+            continue
+        for target, element, params in _written_theme_text(layer):
+            if target == "text":
+                all_blank = all_blank or element == "element_blank"
+                general.update(params)
+            else:
+                targets.add(target)
+    for spellings in _TEXT_PROPERTY_SPELLINGS:
+        if general.intersection(spellings):
+            general.update(spellings)
+
+    result = []
+    for layer in layers:
+        if layer.get("_tier") == "L3":
+            target = layer["params"]["target"]
+            if all_blank or targets.intersection(_AXIS_TEXT_TARGETS[target]):
+                continue
+            params = {k: v for k, v in layer["params"].items() if k not in general}
+            if set(params) == {"target"}:
+                continue
+            layer = {**layer, "params": params}
+        result.append(layer)
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -470,8 +555,8 @@ def compute_optimisation_layer(
 
     Currently implements the axis text auto-adjustment (size, rotation and alignment of the tick text; never a title).
 
-    Returns a list of element_text layer dicts.  These are positioned at L3
-    and will be overridden by any matching L4/L5 element_text layers via dedup.
+    Returns a list of element_text layer dicts.  These are positioned at L3; `_computed_text_yields` removes
+    from them whatever the recipe writes about the axis text, in any tier.
     """
     if df_collected is None:
         return []
@@ -707,7 +792,7 @@ def resolve_plot_config(
         provenance["random_state"] = "L5"
 
     # ── Deduplicate layers ───────────────────────────────────────────────────
-    seed["layers"] = _dedupe_layers(all_layers)
+    seed["layers"] = _dedupe_layers(_computed_text_yields(all_layers))
 
     # ── Derive convenience fields from resolved layers ───────────────────────
     # theme: name of the surviving complete theme_* layer, or plotnine's own default when the recipe writes none
@@ -742,12 +827,13 @@ def resolve_plot_config(
     # need the values directly without walking the layers list)
     element_text_map: dict = {}
     for layer in seed["layers"]:
-        if layer.get("name") == "modif_element_text":
-            target = layer.get("params", {}).get("target")
-            if target:
-                element_text_map[target] = {
-                    k: v for k, v in layer["params"].items() if k != "target"
-                }
+        if layer.get("name") in _TEXT_ELEMENTS:
+            target = (layer.get("params") or {}).get("target")
+            if layer["name"] == "modif_element_blank":
+                element_text_map.pop(target, None)
+            elif target:
+                element_text_map.setdefault(target, {}).update(
+                    {k: v for k, v in layer["params"].items() if k != "target"})
     seed["element_text"] = element_text_map
 
     # ── Metadata ─────────────────────────────────────────────────────────────

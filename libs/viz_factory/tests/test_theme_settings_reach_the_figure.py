@@ -243,10 +243,6 @@ def test_an_element_text_layer_of_the_author_overrides_the_adjustment_for_that_a
     assert (x_rotation, y_rotation) == (45, 30), "overriding y leaves the automatic adjustment of x in place"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "GAP, not decided: the adjustment is an element_text layer applied last, so a theme_custom written for the same axis is applied "
-    "before it and loses, with no message. D-0242 names only the element_text layer as the way to override; whether theme_custom "
-    "should also override, or say that it does not, is open"))
 def test_a_theme_custom_axis_text_overrides_the_adjustment():
     custom_x = custom(axis_text_x=element("element_text", angle=0))
     x_rotation, _ = tick_rotations(axis_plot(LONG, custom_x))
