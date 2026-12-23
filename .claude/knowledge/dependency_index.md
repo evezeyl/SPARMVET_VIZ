@@ -115,6 +115,12 @@
 - **consumed_by:** `app/tests/test_blueprint_export_service.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
 
+## `app/blueprint/form_text.py`
+- **Role:** `info`
+- **provides:** `const:NOT_IN_LIST`, `class:Control`, `function:element_control`, `function:param_control`, `function:untouched`, `function:format_list`, `function:parse_list`, `function:parse_text`
+- **consumes:** `libs/utils/src/utils/recipe_forms.py (Field)`, `libs/utils/src/utils/strict_yaml.py (dump_plain)`
+- **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/tests/test_blueprint_form_round_trip.py`
+
 ## `app/blueprint/helper_access.py`
 - **Role:** `info`
 - **provides:** `class:DeploymentHelper`, `class:HelperPreferences`, `class:HelperStatus`, `class:ApiKeyHolder`, `class:KeyStoreError`, `class:KeyringNotOffered`, `class:HelperOff`, `function:deployment_helper`, `function:key_holder`, `function:status`, `function:load_preferences`, `function:save_preferences`, `function:make_adapter`, `constant:BACKEND_CLI`, `constant:BACKEND_API`
@@ -1292,6 +1298,11 @@
 - **consumes:** `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/gate.py`, `app/modules/name_budget.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
 
+## `app/tests/test_blueprint_form_round_trip.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/form_text.py`, `app/blueprint/screen_model.py`, `app/tests/test_every_recipe_follows_the_spec.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
 ## `app/tests/test_blueprint_helper_access.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/helper_access.py`, `app/blueprint/helper_adapters.py`, `app/blueprint/helper_request.py`, `app/tests/test_blueprint_helper.py (FakeClaude`, `FakeClient)`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
@@ -1365,6 +1376,10 @@
 - **Role:** `info`
 - **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`
+
+## `app/tests/test_blueprint_screen_edits_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_recipe_fixture.py`, `app/blueprint/screen.py`
 
 ## `app/tests/test_blueprint_screen_model.py`
 - **Role:** `info`
@@ -2780,8 +2795,8 @@
 
 ## `libs/utils/src/utils/polars_types.py`
 - **Role:** `ref`
-- **provides:** `function:text_dtype_names`, `function:dtype_with_parameters`, `function:columns_taken`, `constant:PARAMETER_KEYS`
-- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/step_effects.py (columns_taken)`, `libs/utils/tests/test_polars_types.py`
+- **provides:** `function:text_dtype_names`, `function:dtype_with_parameters`, `function:format_problem`, `constant:FORMAT_EXAMPLES`, `function:columns_taken`, `constant:PARAMETER_KEYS`
+- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/utils/src/utils/step_effects.py (columns_taken)`, `libs/utils/tests/test_polars_types.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.4; check FD02; R9)`
 
 ## `libs/utils/src/utils/portable_names.py`
@@ -2819,7 +2834,7 @@
 
 ## `libs/utils/src/utils/recipe_edit.py`
 - **Role:** `ref`
-- **provides:** `function:apply_in_memory`, `class:Compound`, `function:prefill_input_fields`, `function:set_field_type`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:rename_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:RenameKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
+- **provides:** `function:apply_in_memory`, `class:Compound`, `function:prefill_input_fields`, `function:set_field_type`, `function:set_field_format`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:rename_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:RenameKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
 - **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/polars_types.py`
 - **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4)`, `.claude/design/recipe_format_spec.md (6.2)`

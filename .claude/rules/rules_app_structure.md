@@ -78,6 +78,7 @@ app/
 ├── blueprint/             # BLUEPRINT's new code (design round 2; slice BP-S14). Imports the libraries and `app/shared` only, never `app.modules`, `app.handlers` or `app.src` (test_import_boundary rule 1).
 │   ├── check_service.py        # CheckService: the build check after each change, "What HOME would say" (the shared gate and data check), the Gallery check, the data check of Validate.
 │   ├── problem_form.py         # From a problem path of the checker to the form node that fixes it.
+│   ├── form_text.py            # What a form box shows for a value of the recipe and how a changed box is read; an untouched box is not read, so Save keeps the recipe as written (no Shiny).
 │   ├── draft_reader.py         # The tables of a draft recipe read from its own example data, for the shared data check (app/shared/gate.py TableReader).
 │   ├── screen.py               # The BLUEPRINT screen as a Shiny module (blueprint_ui, blueprint_server): top bar, left tree and map panel, centre work tabs with Claude last, right forms (BP-S18); draws and routes clicks only, no rule of its own.
 │   ├── screen_model.py         # ScreenModel: the headless controller of one open draft session (tree, steps, forms, check line, each change as ONE undoable edit; no Shiny).

@@ -23,8 +23,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from utils.strict_yaml import dump_plain
 
-EMPTY_TOKEN = "(empty cell)"
-NOT_SET = "(not set)"
+EMPTY_TOKEN = "(empty cell)"              # words PROVISIONAL
+NOT_SET = "(not set)"                     # words PROVISIONAL
 NOT_IN_LIST = "(not in the list)"      # words PROVISIONAL
 LIST_HELP = (f"Values are separated by commas. {EMPTY_TOKEN} stands for an empty cell. "
              "Put a value with a comma, or with spaces at its ends, between double quotes.")
