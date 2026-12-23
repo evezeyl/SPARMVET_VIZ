@@ -139,6 +139,28 @@ def _add_rounded(lf: pl.LazyFrame, fields: Dict[str, Any], decimals: Dict[str, p
                     "or correct the data.")
 
 
+def _outside_nanoseconds(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
+    """True where nanoseconds give another day than microseconds for the same text: the engine wraps a date outside about 1677 to 2262 to a wrong one."""
+    with_ns = _parse(column, name, dtype, field).dt.date()
+    with_us = _parse(column, name, pl.Datetime("us", field.get("time_zone")), {**field, "time_unit": "us"}).dt.date()
+    return with_ns != with_us
+
+
+def _add_outside_nanoseconds(lf: pl.LazyFrame, fields: Dict[str, Any], outside: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each column in nanoseconds that holds a date the unit cannot hold."""
+    if not outside:
+        return
+    found = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in outside.items()]).collect()
+    for slug in outside:
+        values = found[slug][0].to_list()
+        if not values:
+            continue
+        shown = ", ".join(repr(v) for v in values)
+        problems.append(f"The column '{slug}' is declared as Datetime with time_unit ns, which holds only the years 1677 to 2262. "
+                        f"The data holds {_what_is_held(shown, len(values))}, outside that range: it would be read as another date.")
+        tips.append(f"Suggestion: remove `time_unit` of '{slug}' (microseconds hold these dates), or correct the data.")
+
+
 def _add_too_large(lf: pl.LazyFrame, fields: Dict[str, Any], too_large: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
     """One sentence and one suggestion for each Float column that holds a number its type would turn into infinity."""
     if not too_large:
@@ -185,6 +207,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     short_years: Dict[str, pl.Expr] = {}
     decimals: Dict[str, pl.Expr] = {}
     too_large: Dict[str, pl.Expr] = {}
+    outside_ns: Dict[str, pl.Expr] = {}
     for slug, field in fields.items():
         field = field or {}
         name, dtype = field_dtype(dataset_name, slug, field)
@@ -208,6 +231,8 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
         checks[slug] = pl.col(slug).is_not_null() & _parse(pl.col(slug), name, dtype, field).is_null()
         if name in ("Date", "Datetime"):
             short_years[slug] = _year_not_written(pl.col(slug), name, dtype, field)
+        if name == "Datetime" and field.get("time_unit") == "ns":
+            outside_ns[slug] = _outside_nanoseconds(pl.col(slug), name, dtype, field)
         if name.startswith("Float"):
             # "inf" and "Infinity" written on purpose hold the letters "inf"; a number that is only too large does not
             too_large[slug] = _parse(pl.col(slug), name, dtype, field).is_infinite() & pl.col(slug).str.to_lowercase().str.contains("inf", literal=True).not_()
@@ -237,6 +262,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     _add_short_years(lf, fields, short_years, problems, tips)
     _add_rounded(lf, fields, decimals, problems, tips)
     _add_too_large(lf, fields, too_large, problems, tips)
+    _add_outside_nanoseconds(lf, fields, outside_ns, problems, tips)
     if problems:
         raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
     return lf.with_columns(parsed)

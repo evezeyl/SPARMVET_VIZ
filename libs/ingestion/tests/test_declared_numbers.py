@@ -61,3 +61,20 @@ def test_an_infinity_written_on_purpose_is_read_as_before(tmp_path, value):
 
 def test_the_largest_number_that_fits_is_read(tmp_path):
     assert read(tmp_path, {"type": "Float32"}, "3e38")["v"].is_finite().all()
+
+
+NS = {"type": "Datetime", "format": "%d/%m/%Y", "time_unit": "ns"}
+
+
+@pytest.mark.parametrize("value", ["03/04/1500", "03/04/2500", "31/12/9999"])
+def test_a_date_outside_the_nanosecond_range_is_refused_by_name(tmp_path, value):
+    with pytest.raises(IngestionError) as info:
+        read(tmp_path, NS, "03/04/2024", value)
+    message = str(info.value)
+    assert "'v'" in message and f"'{value}'" in message and "1677 to 2262" in message and "'03/04/2024'" not in message
+
+
+def test_the_same_dates_are_read_in_microseconds_and_the_range_in_nanoseconds(tmp_path):
+    df = read(tmp_path, {**NS, "time_unit": "us"}, "03/04/1500", "03/04/2500")
+    assert df["v"].dt.year().to_list() == [1500, 2500]
+    assert read(tmp_path, NS, "03/04/1700", "03/04/2262")["v"].dt.year().to_list() == [1700, 2262]
