@@ -10,7 +10,10 @@ Every file is invented in this test.
 # doc: .claude/design/spaces/TEST_LAB.md (section 16.3)
 # @end_deps
 """
+from functools import partial
+
 import pytest
+from test_lab import assistant
 from test_lab.assistant import AssistantError
 
 from app.testlab import words
@@ -965,3 +968,94 @@ def test_a_repeated_id_made_by_a_merge_names_the_decision_as_its_cause(tmp_path)
     text = " ".join(m.item_view(repeat.id).lines)
     assert text.startswith("After decision 1, `S001` appears twice in a.tsv"), text
     assert "end spaces" not in text
+
+
+# ---------------------------------------------------------------------------------------------------- an id had a partner: also when it was matched only after a
+# shared ending or beginning was taken out, before the check
+def _three_affixed(tmp_path, side: str, meta: bytes, data: bytes, other: bytes) -> PrepareModel:
+    """Three files; the one shared ending (or beginning) proposed for `data.tsv` is taken before the files are checked."""
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    for name, body in (("meta.tsv", meta), ("data.tsv", data), ("other.tsv", other)):
+        m.add(name, body)
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    for name in ("meta.tsv", "data.tsv", "other.tsv"):
+        m.set_id(name, "id")
+    (p,) = [v.proposal for v in m.affix_proposals() if v.proposal.table == "data.tsv" and v.proposal.side == side and not v.proposal.blocked]
+    m.take_affix(p.table, p.side, p.text)
+    m.check()
+    return m
+
+
+def test_a_partner_matched_after_an_ending_was_taken_out_is_not_forgotten(tmp_path):
+    m = _three_affixed(tmp_path, "suffix", b"id\tv\nSAMPLE_008\t1\n", b"id\tw\nSAMPLE_003_assembly_contigs_final\t2\nSAMPLE_008_assembly_contigs_final\t2\n",
+                 b"id\tx\nSAMPLE_003_R1_trimmed\t3\n")
+    assert not _open(m, "lost_partner")
+    _press_label(m, "Use SAMPLE_008 for SAMPLE_003", "similar")
+    lost = _open(m, "lost_partner")
+    assert [(i.table, i.payload.value) for i in lost] == [("other.tsv", "SAMPLE_003_R1_trimmed")]
+    assert "asked together with `SAMPLE_003` of data.tsv" in m.item_view(lost[0].id).lines[0]
+    assert m.refusal() is not None
+
+
+def test_a_partner_matched_after_a_beginning_was_taken_out_is_not_forgotten_after_an_undo(tmp_path):
+    m = _three_affixed(tmp_path, "prefix", b"id\tv\nSAMPLE_008\t1\nSAMPLE_011\t1\n", b"id\tw\nbatch2024run_sample_008\t2\nbatch2024run_SAMPLE_011\t2\n",
+                 b"id\tx\nSAMPLE_003\t3\nSAMPLE_011\t3\n")
+    _press_label(m, "Use SAMPLE_008 for all", "group_strong")
+    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    assert not _open(m, "lost_partner") and m.refusal() is None
+    first_pressed = [d for d in m.decisions() if "SAMPLE_008" in d.text and "sample_008" in d.text][0]
+    m.undo(first_pressed.number)
+    assert [(i.table, i.payload.value) for i in _open(m, "lost_partner")] == [("data.tsv", "sample_008")]
+    assert m.refusal() is not None
+
+
+def test_ids_the_screens_proposal_made_equal_stay_partners_when_the_character_is_kept_as_written(tmp_path):
+    m = _three(tmp_path, "id\tv\nA\u00a0001\t1\nB002\t1\n".encode(), b"id\tw\nA 001\t2\nB002\t1\n", b"id\tx\nA 001\t3\nB002\t1\n")
+    assert not _open(m, "lost_partner")
+    m.accept_fixes([])                                          # kept as written: the screen's proposal would have made them one
+    assert [i.payload.value for i in _open(m, "lost_partner")] == ["A\u00a0001"]
+
+
+# ---------------------------------------------------------------------------------------------------- the work of a press grows with the files, not with their square
+def test_a_press_and_an_undo_do_not_repeat_the_work_for_every_item_or_every_pair_of_steps(tmp_path, monkeypatch):
+    """Numbered ids look alike, so there are many items (here more than 100). Counted: how often the files are checked, the decisions are matched with the items
+    and the members of an item are read."""
+    ids = [f"SAMPLE_{n:03d}" for n in range(1, 31)]
+    low = [i.lower() if n < 6 else i for n, i in enumerate(ids)]
+    body = lambda values: ("id\tv\n" + "".join(f"{v}\t1\n" for v in values)).encode()
+    m = _three(tmp_path, body(ids), body(low), body(ids))
+    items = len(m.run.open_items())
+    assert items > 100
+    made = {}
+
+    def counted(owner, name):
+        real = getattr(owner, name)
+
+        def call(*a, **k):
+            made[name] = made.get(name, 0) + 1
+            return real(*a, **k)
+        monkeypatch.setattr(owner, name, call)
+
+    counted(assistant.Run, "_evaluate")
+    counted(assistant, "_answered")
+    counted(assistant, "_asks_ids")
+
+    def work(press) -> tuple:
+        made.clear()
+        press()
+        m.decisions()
+        return made.get("_evaluate", 0), made.get("_answered", 0), made.get("_asks_ids", 0)
+
+    decided = 0
+    for _ in range(5):
+        item = next(i for i in m.run.open_items() if i.category.startswith("group"))
+        button = next(b for b in m.item_view(item.id).buttons if b.key.startswith("use:"))
+        checks, matched, members = work(partial(m.press, item.id, button.key))
+        decided += 1
+        assert checks <= 1, f"press {decided} checked the files {checks} times"
+        assert matched <= 2 and members <= 2 * items, f"press {decided}: {matched} matchings, {members} items read for {items} items"
+    checks, matched, members = work(partial(m.undo, m.decisions()[0].number))
+    assert checks <= decided + 1, f"the Undo checked the files {checks} times"
+    assert matched <= 2 * checks and members <= 2 * items * checks, f"the Undo: {matched} matchings, {members} items read"

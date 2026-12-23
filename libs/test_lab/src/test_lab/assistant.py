@@ -483,11 +483,16 @@ def _tool_version() -> str:
 
 
 # ---- the ids that are left alone (item 338) ----------------------------------------------------------------------------------------------
-# THE RULE, which looks at the first check of the files and at the present state, never at the way from the one to the other (so no order of decisions and Undo can
-# leave an id alone silently). An id place is (table, original line). At the first check it is LINKED to the places of the other files that hold the same id, and to the
-# places it was asked together with (a look-alike or a similar spelling). A place that is in no other file now is an item of its own ("leave it" or undo), unless every
-# place it was linked to is answered: the user said "Keep separate" or "Not the same" about the two while the place was written as it is now, or (for a link that was
-# only a question, never for the same id) an open item is asking about their present ids.
+# THE RULE, which looks at the files and at the choices in force, never at the way from one state to the other (so no order of decisions and Undo can leave an id
+# alone silently, and the same choices give the same items). An id place is (table, original line).
+# It HAD A PARTNER when, before any decision on an item, it held the same id as a place of another file, or one item asked about the two. "Before any decision on an
+# item" is what each of these makes, all of them built from the files and the choices in force, and they count together:
+#   1. with her choices about the characters and the shared endings and beginnings she takes out;
+#   2. the same with the characters as the screen proposes them (the first screen she saw);
+#   3. the files as read, with no ending or beginning taken out: the same id only (a question about ids that she has since shortened does not count).
+# A place that had a partner and is in no other file now is an item of its own ("leave it" or undo), unless every place it was linked to is answered: the user said
+# "Keep separate" or "Not the same" about the id the place has now and the other's id (now, or before the decisions), or (for a link that was only a question, never
+# for the same id) an open item is asking about their present ids.
 
 def _id_places(tabs: list) -> dict:
     """{(table, line): id} of the rows that are in the copies now, for the tables with an id column."""
@@ -510,77 +515,82 @@ def _asks_ids(item) -> Optional[tuple]:
     return None
 
 
+def _link(links: dict, ids: dict, a: tuple, b: tuple, same: bool) -> None:
+    """Note both ways that two places of two files are partners, with the id each had then."""
+    if a[0] == b[0] or a not in ids or b not in ids:
+        return
+    for x, y in ((a, b), (b, a)):
+        of_x = links.setdefault(x, {})
+        if y not in of_x or (same and not of_x[y][0]):
+            of_x[y] = (same, ids[x], ids[y])
+
+
 @dataclass(frozen=True)
-class _First:
-    """The first check of the files (no decision; the fixes as the screen proposes them): the id of each place and what each place was linked to."""
-    ids: dict                                     # place -> id
-    links: dict                                   # place -> {place of another file: True when the same id, False when asked together}
+class _Before:
+    """What each id place had before any decision on an item (the rule above)."""
+    links: dict                                   # place -> {place of another file: (True when the same id, this place's id then, the other's id then)}
 
     @classmethod
-    def of(cls, st: "_State") -> "_First":
-        ids = _id_places(st.tabs)
+    def of(cls, states: Sequence[tuple]) -> "_Before":
+        """`states`: (state, whether its questions count), the nearest to what is on the screen first: its ids are the ones an item names. A state in which the two held
+        the same id goes before one that only asked."""
         links: dict = {}
+        for st, questions in states:
+            ids = _id_places(st.tabs)
 
-        def link(a, b, same):
-            if a[0] == b[0] or a not in ids or b not in ids:
-                return
-            for x, y in ((a, b), (b, a)):
-                of_x = links.setdefault(x, {})
-                of_x[y] = same or of_x.get(y, False)
+            by_id: dict = {}
+            for place, value in ids.items():
+                if value:
+                    by_id.setdefault(value, []).append(place)
+            for places in by_id.values():
+                for n, a in enumerate(places):
+                    for b in places[n + 1:]:
+                        _link(links, ids, a, b, True)
+            for item in st.findings.items if questions else ():
+                members = _asks_ids(item)
+                for n, (_value, places) in enumerate(members or ()):
+                    for _other, others in members[n + 1:]:
+                        for a in places:
+                            for b in others:
+                                _link(links, ids, tuple(a), tuple(b), False)
+        return cls(links)
 
-        by_id: dict = {}
-        for place, value in ids.items():
-            if value:
-                by_id.setdefault(value, []).append(place)
-        for places in by_id.values():
-            for n, a in enumerate(places):
-                for b in places[n + 1:]:
-                    link(a, b, True)
-        for item in st.findings.items:
-            members = _asks_ids(item)
-            for n, (_value, places) in enumerate(members or ()):
-                for _other, others in members[n + 1:]:
-                    for a in places:
-                        for b in others:
-                            link(tuple(a), tuple(b), False)
-        return cls(ids, links)
+
+def _answered(said: Sequence[tuple], sig_of: dict) -> dict:
+    """{item id: decision number} of the decisions (`said`: item id, signature, number) whose item asks now what it asked when it was decided."""
+    return {item_id: number for item_id, sig, number in said if sig_of.get(item_id) == sig}
 
 
 def _said_apart(entries: Iterable[LogEntry]) -> set:
-    """What the user answered with every "Keep separate" and "Not the same" of the decisions given, as (place, the id it had then, another place): that place, written so, is
-    not the same sample as the other one."""
+    """The pairs of ids the user said are two samples, with every "Keep separate" and "Not the same" of the decisions given. It is about the ids as written, not about
+    the lines that held them then: a line may have held that id only because of a decision since undone."""
     out = set()
     for e in entries:
         for _item_id, eff in e.effects:
-            if eff.target != "ids" or eff.mapping or len(eff.names) < 2:
-                continue
-            places = {value: at for value, _spelled, at in e.names}
-            for n, one in enumerate(eff.names):
-                for m, other in enumerate(eff.names):
-                    if n != m:
-                        out |= {(tuple(a), one, tuple(b)) for a in places.get(one, ()) for b in places.get(other, ())}
+            if eff.target == "ids" and not eff.mapping:
+                out |= {frozenset((one, other)) for n, one in enumerate(eff.names) for other in eff.names[n + 1:] if one != other}
     return out
 
 
-def _lost_partners(first: _First, tabs: list, open_items: Sequence, apart: set, changes: Sequence, decisions: set) -> tuple:
+def _lost_partners(before: _Before, tabs: list, open_items: Sequence, apart: set, changes: Sequence, decisions: set) -> tuple:
     """The items of the rule above, for the state `tabs`. `open_items`: the items the user has not answered; `decisions`: the log numbers of the decisions in force."""
     now = _id_places(tabs)
     holders: dict = {}
     for place, value in now.items():
         holders.setdefault(value, set()).add(place[0])
-    asked = []
-    for item in open_items:
-        members = _asks_ids(item)
-        if members:
-            asked.append({value for value, _places in members})
+    asked: dict = {}                              # id -> the open items that ask about it
+    for number, item in enumerate(open_items):
+        for value, _places in _asks_ids(item) or ():
+            asked.setdefault(value, set()).add(number)
     found: dict = {}
-    for place, partners in first.links.items():
+    for place, partners in before.links.items():
         value = now.get(place)
         if not value or holders[value] - {place[0]}:
             continue
-        unanswered = [q for q in partners if (place, value, q) not in apart]
+        unanswered = [q for q in partners if not apart & {frozenset((value, now.get(q))), frozenset((value, partners[q][2]))}]
         # a link that was only a question (asked together) may still be asked, with the new spelling; a link that was the same id is always said on its own
-        if unanswered and not all(not partners[q] and q in now and any(value in values and now[q] in values for values in asked) for q in unanswered):
+        of_value = asked.get(value, set())
+        if unanswered and not all(not partners[q][0] and q in now and not of_value.isdisjoint(asked.get(now[q], ())) for q in unanswered):
             found.setdefault((place[0], value), []).append((place, unanswered))
     changed: dict = {}                            # place -> the decisions that changed its id
     idcol = {t.label: t.idcol for t in tabs}
@@ -589,12 +599,12 @@ def _lost_partners(first: _First, tabs: list, open_items: Sequence, apart: set, 
             changed.setdefault((c.table, c.line), set()).update(n for n in decisions if str(n) == c.decision)
     out = []
     for (label, value), rows in found.items():
-        linked = tuple(sorted({(q[0], first.ids[q], now.get(q, ""), first.links[place][q]) for place, partners in rows for q in partners}))
+        linked = tuple(sorted({(q[0], before.links[place][q][2], now.get(q, ""), before.links[place][q][0]) for place, partners in rows for q in partners}))
         numbers = set()
         for place, partners in rows:
             for x in (place, *partners):
                 numbers |= changed.get(x, set())
-        was = tuple(sorted({first.ids[place] for place, _p in rows}))
+        was = tuple(sorted({before.links[place][q][1] for place, partners in rows for q in partners}))
         lines = tuple(sorted(place[1] for place, _p in rows))
         payload = LostPartner(_h("lost", label, value), label, value, was, lines, tuple(Linked(*x) for x in linked), tuple(sorted(numbers)))
         out.append(cleaning.Item(payload.id, "lost_partner", label, payload))
@@ -623,7 +633,7 @@ class Run:
         self._panel = base.inside_values
         self._sha: dict[str, str] = {}
         self._cache: Optional[tuple[int, _State]] = None
-        self._first: Optional[_First] = None     # made at the first use
+        self._befores: dict = {}                 # (the choices about characters, the endings taken out) -> `_Before`; shared with the forks
         self._seen: dict = {}                    # (the fixes, the decisions) -> what there was after them (`steps`); shared with the forks
 
     # -- forks (the reuse plan works on a copy) --
@@ -635,12 +645,36 @@ class Run:
         other._seen = {}                       # a fork numbers its own entries: what it sees is its own
         return other
 
-    def _first_check(self) -> _First:
-        if self._first is None:
-            other = self._fork()
-            other._log, other._cache = [], None
-            self._first = _First.of(other._state())
-        return self._first
+    def _before_decisions(self) -> _Before:
+        """What each id place had before any decision on an item, with the choices about the characters and the endings and beginnings taken out as they are NOW."""
+        undone = {e.undoes for e in self._log if e.action == "undo"}
+        affix = [e for e in self._log if e.action == "affix" and e.number not in undone]
+        key = self._before_key(affix)
+        if key not in self._befores:
+            chosen = [e for e in self._log if e.action in ("fixes", "undo_fix")]
+            logs = [(chosen + affix, True)]
+            if chosen:
+                logs.append((affix, True))
+            if affix:
+                logs.append(([], False))
+            states = []
+            for log, questions in logs:
+                other = self._fork()
+                other._log, other._cache = list(log), None
+                states.append((other._evaluate(lost=False), questions))
+            self._befores[key] = _Before.of(states)
+        return self._befores[key]
+
+    def _before_key(self, affix: Sequence[LogEntry]) -> tuple:
+        return (tuple(sorted(self.kind_states().items())), tuple((e.item, e.scope, e.value) for e in affix))
+
+    def _remember(self, st: _State) -> None:
+        """Keep what the state on the screen already says, just before a decision is added to it, so that neither `steps` nor the first press makes it a second time."""
+        if not self._log:                     # the files with no entry at all: the state before any decision
+            self._befores.setdefault(self._before_key(()), _Before.of([(st, True)]))
+        key = (self._before_key(())[0], tuple(e.number for e in self.active_decisions()))
+        if key not in self._seen:
+            self._seen[key] = Glance(st.findings.items, frozenset(i.id for i in st.findings.items if i.id not in st.decided))
 
     # -- the run after some of its decisions --
     def before(self, number: int) -> "Run":
@@ -808,6 +842,7 @@ class Run:
 
     def _decide(self, item_id, choice, *, value, values, line, reused_from) -> LogEntry:
         st = self._state()
+        self._remember(st)
         item = self.item(item_id)
         if item_id in st.decided:
             raise AssistantError(f"Item {st.numbers[item_id]} is decided (decision {st.decided[item_id]}): undo that decision first.")
@@ -876,6 +911,7 @@ class Run:
         """Bulk (design 5.2): every OPEN group of `kind` (a kind of `utils.value_variants`) in `scope` ("ids", or "field": the other columns) gets its first suggestion
         (USE) or is kept separate (KEEP); one entry names every item. Never for similar spellings. Refused when two of the groups share a value."""
         st = self._state()
+        self._remember(st)
         bulk, effects, groups = self._bulk_effects(st, kind, scope, choice)
         names = tuple(n for g in groups for n in self._names(g))
         entry = self._append(action="bulk", kind=kind, scope=scope, choice=choice, bulk=tuple(bulk), names=names, effects=tuple(effects))
@@ -1066,7 +1102,8 @@ class Run:
         self._cache = (len(self._log), st)
         return st
 
-    def _evaluate(self) -> _State:
+    def _evaluate(self, lost: bool = True) -> _State:
+        """The state the log makes of the files. `lost` False: without the items of the ids left alone (the states of `_before_decisions`, which those items are judged against)."""
         seq = iter(range(1 << 62))
         tabs: list[_Tab] = []
         changes: list[_Change] = []
@@ -1140,27 +1177,24 @@ class Run:
         failed_numbers = {n for n, _ in failed}
         in_force = [e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone and e.number not in failed_numbers]
 
-        def answered(items) -> dict:
-            sig_of_item = {it.id: _signature(it.payload) for it in items}
-            out: dict = {}
-            for e in in_force:
-                if e.action == "affix":
-                    continue
-                pairs = [(e.item, e.signature)] if e.action == "decide" else [(i, s) for i, s, _v in e.bulk]
-                for item_id, sig in pairs:
-                    if sig_of_item.get(item_id) == sig:
-                        out[item_id] = e.number
-            return out
+        said = [(e.item, e.signature, e.number) for e in in_force if e.action == "decide"]
+        said += [(item_id, sig, e.number) for e in in_force if e.action == "bulk" for item_id, sig, _value in e.bulk]
+        asked_about = {item_id for item_id, _sig, _number in said}
 
-        if self._log:                      # with no entry this IS the first check: nothing can be left alone
-            open_now = [it for it in findings.items if it.id not in answered(findings.items)]
-            lost = _lost_partners(self._first_check(), tabs, open_now, _said_apart(in_force), changes, {e.number for e in in_force})
-            findings = replace(findings, items=findings.items + lost)
-        decided = answered(findings.items)
-        sig_of = {it.id: _signature(it.payload) for it in findings.items}
+        def signatures(items) -> dict:       # only of the items a decision names: a signature is costly and there can be thousands of items
+            return {it.id: _signature(it.payload) for it in items if it.id in asked_about}
+
+        sig_of = signatures(findings.items)
+        if lost and self._log:                  # with no entry this IS the state before any decision: nothing can be left alone
+            done = _answered(said, sig_of)      # once: inside the comprehension it was made again for every item
+            open_now = [it for it in findings.items if it.id not in done]
+            alone = _lost_partners(self._before_decisions(), tabs, open_now, _said_apart(in_force), changes, {e.number for e in in_force})
+            findings = replace(findings, items=findings.items + alone)
+            sig_of.update(signatures(alone))
+        decided = _answered(said, sig_of)
         numbers = {it.id: n for n, it in enumerate(findings.items, 1)}
         for e in self._log:                # "Leave it" on an id that was left alone has no meaning once that item is gone or asks something else: it is reverted, with its entry
-            if e.action == "decide" and e.kind == "LostPartner" and e.number not in undone and e.number not in failed_numbers and sig_of.get(e.item) != e.signature:
+            if lost and e.action == "decide" and e.kind == "LostPartner" and e.number not in undone and e.number not in failed_numbers and sig_of.get(e.item) != e.signature:
                 failed.append((e.number, "the id it was about is not left alone any more, or its question changed"))
         return _State(tabs, changes, findings, failed, decided, numbers)
 

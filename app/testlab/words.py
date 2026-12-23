@@ -294,12 +294,13 @@ BTN_LEAVE_LOST = "Leave it as it is"
 
 
 def lost_partner(value: str, table: str, lines: Sequence[int], was: Sequence[str], linked: Sequence[tuple], decisions: Sequence[int]) -> str:
-    """An id that is in no other file now (item 338; PROVISIONAL words). `was`: its ids when the files were first checked; `linked`: (file, id then, id now, same id) of the
+    """An id that is in no other file now (item 338; PROVISIONAL words). `was`: its ids before the decisions on the items; `linked`: (file, id then, id now, same id) of the
     places it was linked to; `decisions`: the numbers the user reads of the decisions that changed one of these ids."""
     where = f"line {lines[0]}" if len(lines) == 1 else f"lines {', '.join(str(n) for n in lines)}"
     text = [f"`{value}` ({table}, {where}) is in no other file now."]
-    if list(was) != [value]:
-        text.append(f"Before any decision it was {_and_list(was)}.")
+    earlier = [v for v in was if v != value]
+    if earlier:
+        text.append(f"Before the decisions on the items it was {_and_list(earlier)}.")
     same: dict = {}                               # id -> the files that held it too
     asked: dict = {}                              # file -> the ids it was asked together with
     moved: dict = {}                              # (file, id then) -> the ids now
@@ -311,10 +312,10 @@ def lost_partner(value: str, table: str, lines: Sequence[int], was: Sequence[str
         if now != then:
             moved.setdefault((other, then), {})[now] = None
     for then, files in same.items():
-        text.append(f"Before any decision, `{then}` was also in {' and '.join(files)}.")
+        text.append(f"Before the decisions on the items, `{then}` was also in {' and '.join(files)}.")
     if asked:
         who = "; ".join(f"{_and_list(list(ids))} of {other}" for other, ids in asked.items())
-        text.append(f"Before any decision it was asked together with {who} (a guess that they are the same sample).")
+        text.append(f"Before the decisions on the items it was asked together with {who} (a guess that they are the same sample).")
     for (other, then), now in moved.items():
         there = [v for v in now if v]
         text.append(f"`{then}` of {other} is now written {_and_list(there)}." if there else f"The line of `{then}` in {other} is removed.")

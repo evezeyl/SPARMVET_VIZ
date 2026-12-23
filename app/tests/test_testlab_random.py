@@ -2,14 +2,16 @@
 in this test, with fixed seeds, so a failing seed gives the same run again.
 
 After each action:
-(a) no id place is silently left without its partner: a place (table, line) that had the same id in another file when the files were first checked, or was asked together
-    with ids of another file (a look-alike or a similar spelling), and has no partner now, is in an open item that names what it was linked to, or the user herself said
-    that it is another sample ("Keep separate", "Not the same", "Leave it as it is"); and nothing can be written while such an item is open.
-(b) the state (cells, rows, open items) is the state of a fresh run that takes exactly the decisions in force, and the written copies are the same bytes.
+(a) no id place is silently left without its partner: a place (table, line) that had the same id in another file, or was asked together with ids of another file (a
+    look-alike or a similar spelling), before any decision on an item, and has no partner now, is in an open item that names what it was linked to, or the user herself
+    said that it is another sample ("Keep separate", "Not the same", "Leave it as it is"); and nothing can be written while such an item is open. And nothing is said
+    that is not so: a place in such an item had a partner and is in no other file now.
+(b) the cells are what the decisions in force make of the files, the written copies are the same bytes, and the open items are those of a new run that takes only the
+    shared endings and beginnings, the choices about characters and the decisions that are left.
 (c) the sentence on the button that is pressed says the change that is made.
 (d) no note on the screen, in the decision record or in report.txt is false for the present state, and report.txt numbers the decisions as the screen does.
 
-The oracle of (a) is written here, from the cells and the items of the first check; it uses nothing of the library's own rule.
+The oracle of (a) is written here, from runs that take no decision on an item; it uses nothing of the library's own code of the rule.
 
 `SPARMVET_RANDOM_SEEDS` sets how many seeds are run (default 40); `SPARMVET_RANDOM_FIRST` the first one.
 
@@ -24,7 +26,7 @@ import re
 
 import pytest
 from test_lab import affixes
-from test_lab.assistant import Run
+from test_lab.assistant import AssistantError, Run, _signature
 from test_lab.change_tables import tsv_bytes
 from test_lab.cleaning import GroupItem, LostPartner, SimilarPair
 from utils import value_variants as vv
@@ -36,11 +38,22 @@ CLOCK = lambda: "2026-01-01T00:00:00"
 FIRST = int(os.environ.get("SPARMVET_RANDOM_FIRST", "0"))
 SEEDS = int(os.environ.get("SPARMVET_RANDOM_SEEDS", "40"))
 ACTIONS = 14
+FOUND = (296, 560)        # seeds that found a fault once, run with every set of seeds: a partner known only after a shared ending was taken out
 
 NBSP = chr(0xA0)
 BASES = ("SAMPLE_008", "SAMPLE_003", "SAMPLE_011", "T 1")
+NUMBERED = ("SAMPLE_001", "SAMPLE_002", "SAMPLE_003", "SAMPLE_010", "SAMPLE_011", "SAMPLE_101")   # ids that look alike
+ENDINGS = ("_assembly_contigs_final", ".fasta", "_R1_trimmed")
+BEGINNINGS = ("batch2024run_", "lab7_")
 TYPED = ("SAMPLE_008", "sample_008", "SAMPLE_003", "SAMPLE_900", "ZZZ", "T1", "SAMPLE_011")
 FILES = ("meta.tsv", "data.tsv", "e.tsv")
+
+
+CASES = (                                              # (meta, data, e): the ids of the cases a review found
+    (("SAMPLE_008",), ("sample_008",), ("SAMPLE_003",)),
+    (("SAMPLE_008",), ("SAMPLE_003_assembly_contigs_final", "SAMPLE_008_assembly_contigs_final"), ("SAMPLE_003_R1_trimmed",)),
+    (("SAMPLE_008", "SAMPLE_011"), ("batch2024run_sample_008", "batch2024run_SAMPLE_011"), ("SAMPLE_003", "SAMPLE_011")),
+)
 
 
 def _spelling(rng: random.Random, base: str) -> str:
@@ -49,13 +62,26 @@ def _spelling(rng: random.Random, base: str) -> str:
 
 
 def _file_set(seed: int) -> dict[str, bytes]:
-    """Every eighth seed is the reviewer's own case (other actions each time); the others are made at random: three files, a few ids each, spelled in several ways."""
+    """By the seed: one of the reviewers' own cases (seed % 8 == 0; other actions each time), three files of a few ids spelled in several ways, numbered ids that look alike, or ids of which one file
+    or two carry a shared ending or beginning."""
     if seed % 8 == 0:
-        return {"meta.tsv": b"id\tv\nSAMPLE_008\t1\n", "data.tsv": b"id\tw\nsample_008\t2\n", "e.tsv": b"id\tx\nSAMPLE_003\t3\n"}
+        meta, data, other = CASES[seed // 8 % len(CASES)]
+        return {name: ("id\tv\n" + "".join(f"{i}\t1\n" for i in ids)).encode("utf-8") for name, ids in zip(FILES, (meta, data, other))}
     rng = random.Random(seed)
+    bases = NUMBERED if seed % 4 == 1 else BASES
+    carried: dict = {}                                  # file -> (what goes before, what goes after) every id of it
+    if seed % 4 >= 2:
+        bases = NUMBERED if seed % 8 in (3, 6) else BASES
+        for name in rng.sample(FILES, rng.choice((1, 1, 2))):
+            carried[name] = ("", rng.choice(ENDINGS)) if rng.random() < 0.6 else (rng.choice(BEGINNINGS), "")
     out = {}
     for name in FILES:
-        rows = [f"{_spelling(rng, rng.choice(BASES))}\t{rng.choice(('a', 'b', 'a b', 'A', '1,5'))}" for _ in range(rng.randint(1, 4))]
+        before, after = carried.get(name, ("", ""))
+        count = rng.randint(2 if name in carried else 1, 4) if not carried else rng.randint(2, 4)
+        ids = [b if carried and rng.random() < 0.7 else _spelling(rng, b) for b in rng.sample(bases, count)]     # enough ids match for a removal to be proposed
+        if name not in carried and rng.random() < 0.3:
+            ids.append(rng.choice(bases) + rng.choice(ENDINGS))           # one id that keeps what another file's removal takes off
+        rows = [f"{before}{i}{after}\t{rng.choice(('a', 'b', 'a b', 'A', '1,5'))}" for i in ids]
         out[name] = ("id\tv\n" + "".join(r + "\n" for r in rows)).encode("utf-8")
     return out
 
@@ -107,62 +133,71 @@ def _really_changed(before: dict, after: dict) -> dict:
 
 
 # ---- (a) the oracle --------------------------------------------------------------------------------------------------------------------
-def _first_links(first: Run) -> dict:
-    """{place: set of places of another file it was linked to when the files were first checked}: the same id, or asked together."""
-    ids = _ids(first)
+def _clean_run(sources, run: Run, affix: bool, chosen: bool) -> Run:
+    """A new run with no decision on an item: with the endings and beginnings in force taken out (`affix`), and the choices about characters in force (`chosen`)."""
+    new = _fixed(sources, run) if chosen else Run(sources, clock=CLOCK)
+    for e in run.active_decisions() if affix else ():
+        if e.action == "affix":
+            try:
+                new.remove_affix(e.item, e.scope, e.value)
+            except AssistantError:                      # with these characters no id has it
+                pass
+    return new
+
+
+def _partners(sources, run: Run) -> dict:
+    """{place: {place of another file: the ids that one had then}}: they held the same id, or one item asked about them, before any decision on an item."""
     links: dict = {}
+    for new, asked in ((_clean_run(sources, run, True, True), True), (_clean_run(sources, run, True, False), True), (_clean_run(sources, run, False, False), False)):
+        ids = _ids(new)
 
-    def link(a, b):
-        if a[0] != b[0] and a in ids and b in ids:
-            links.setdefault(a, set()).add(b)
-            links.setdefault(b, set()).add(a)
+        def link(a, b, ids=ids):
+            if a[0] != b[0] and a in ids and b in ids:
+                links.setdefault(a, {}).setdefault(b, set()).add(ids[b])
+                links.setdefault(b, {}).setdefault(a, set()).add(ids[a])
 
-    by_id: dict = {}
-    for place, value in ids.items():
-        if value:
-            by_id.setdefault(value, []).append(place)
-    for places in by_id.values():
-        for a in places:
-            for b in places:
-                link(a, b)
-    for item in first.items:
-        p = item.payload
-        if isinstance(p, GroupItem) and p.scope == "ids":
-            members = [m.places for m in p.group.members]
-        elif isinstance(p, SimilarPair):
-            members = [p.first.places, p.second.places]
-        else:
-            continue
-        for n, one in enumerate(members):
-            for other in members[n + 1:]:
-                for a in one:
-                    for b in other:
-                        link(tuple(a), tuple(b))
+        by_id: dict = {}
+        for place, value in ids.items():
+            if value:
+                by_id.setdefault(value, []).append(place)
+        for places in by_id.values():
+            for a in places:
+                for b in places:
+                    link(a, b)
+        for item in new.items if asked else ():
+            p = item.payload
+            if isinstance(p, GroupItem) and p.scope == "ids":
+                members = [m.places for m in p.group.members]
+            elif isinstance(p, SimilarPair):
+                members = [p.first.places, p.second.places]
+            else:
+                continue
+            for n, one in enumerate(members):
+                for other in members[n + 1:]:
+                    for a in one:
+                        for b in other:
+                            link(tuple(a), tuple(b))
     return links
 
 
 def _said_apart(run: Run) -> set:
-    """(place, the id it was written then, another place) for every "Keep separate" and "Not the same" in force: the user said that it is another sample."""
-    out = set()
-    for e in run.active_decisions():
-        for _item, effect in e.effects:
-            if effect.target != "ids" or effect.mapping or len(effect.names) < 2:
-                continue
-            places = {v: p for v, _s, p in e.names}
-            for n, one in enumerate(effect.names):
-                for m, other in enumerate(effect.names):
-                    if n != m:
-                        out |= {(tuple(a), one, tuple(b)) for a in places.get(one, ()) for b in places.get(other, ())}
-    return out
+    """The pairs of ids that "Keep separate" and "Not the same" in force named: the user said that the two are not one sample."""
+    return {frozenset((one, other)) for e in run.active_decisions() for _item, effect in e.effects if effect.target == "ids" and not effect.mapping
+            for n, one in enumerate(effect.names) for other in effect.names[n + 1:]}
 
 
-def _check_partners(model: PrepareModel, links: dict, first_ids: dict, where: str) -> None:
+def _check_partners(model: PrepareModel, sources, where: str) -> None:
     run = model.run
+    links = _partners(sources, run)
     ids = _ids(run)
     holders: dict = {}
     for place, value in ids.items():
         holders.setdefault(value, set()).add(place[0])
     apart = _said_apart(run)
+
+    def said(value, q, partners):
+        return bool(apart & {frozenset((value, ids.get(q))), *(frozenset((value, then)) for then in partners[q])})
+
     left = {(i.table, line) for i in run.items if isinstance(i.payload, LostPartner) and run.is_decided(i.id) for line in i.payload.lines}
     open_items = run.open_items()
     lost_lines = {(i.table, line): i for i in open_items if isinstance(i.payload, LostPartner) for line in i.payload.lines}
@@ -170,12 +205,13 @@ def _check_partners(model: PrepareModel, links: dict, first_ids: dict, where: st
         value = ids.get(place)
         if not value or holders[value] - {place[0]} or place in left:
             continue
-        unanswered = [q for q in partners if q in ids and (place, value, q) not in apart]
+        unanswered = [q for q in partners if q in ids and not said(value, q, partners)]
         if not unanswered:
             continue
         if place in lost_lines:
             text = model.item_view(lost_lines[place].id).lines[0]
-            assert any(f"`{vv.spelled(first_ids[q])}`" in text and q[0] in text for q in partners), f"{where}: (a) the item of {place} {value!r} does not name what it was linked to: {text}"
+            assert any(f"`{vv.spelled(then)}`" in text and q[0] in text for q in partners for then in partners[q]), \
+                f"{where}: (a) the item of {place} {value!r} does not name what it was linked to: {text}"
             continue
         asked = []
         for item in open_items:
@@ -185,10 +221,12 @@ def _check_partners(model: PrepareModel, links: dict, first_ids: dict, where: st
             elif isinstance(p, SimilarPair):
                 asked.append({p.first.value, p.second.value})
         silent = [q for q in unanswered if not any(value in values and ids[q] in values for values in asked)]
-        assert not silent, (f"{where}: (a) {place} is now {value!r}, in no other file; it was linked to {[(q, first_ids[q], ids[q]) for q in silent]}; no open item says it. "
-                            f"Open: {[type(i.payload).__name__ for i in open_items]}")
+        assert not silent, (f"{where}: (a) {place} is now {value!r}, in no other file; it was linked to {[(q, partners[q], ids[q]) for q in silent]}; no open item says "
+                            f"it. Open: {[type(i.payload).__name__ for i in open_items]}")
     for place, item in lost_lines.items():
         assert not holders[ids[place]] - {place[0]}, f"{where}: (a) {place} {ids[place]!r} is said to be in no other file, and it is"
+        assert links.get(place), f"{where}: (a) {place} {ids[place]!r} is said to be alone now, and it never had a partner"
+        assert any(not said(ids[place], q, links[place]) for q in links[place]), f"{where}: (a) {place} {ids[place]!r}: the user answered every partner it had"
 
 
 # ---- (b) the replay --------------------------------------------------------------------------------------------------------------------
@@ -244,14 +282,43 @@ def _check_replay(model: PrepareModel, sources, tmp_path, where: str) -> None:
     run = model.run
     by_hand = _by_hand(sources, run)
     assert _cells(run) == by_hand, f"{where}: (b) the cells are not what the listed decisions make of the files"
-    only = run.before(10 ** 9)                     # the same decisions, without what was undone on the way
-    assert sorted(i.id for i in run.open_items()) == sorted(i.id for i in only.open_items()), f"{where}: (b) the open items depend on what was undone on the way"
+    only = _taken_again(sources, run)
+    if only is not None:                           # None: a decision left can no longer be taken on its own (its question came from one that was undone)
+        # A decision answers an item only while the item asks what it asked when decided. The history and the new run take the decisions at different moments, so an
+        # item whose question moved under a decision in one of the two is left out of both.
+        again = _asked_again(run) | _asked_again(only)
+        said = sorted((i.id, i.category) for i in run.open_items() if i.id not in again)
+        assert said == sorted((i.id, i.category) for i in only.open_items() if i.id not in again), \
+            f"{where}: (b) the open items are not those of a new run with the decisions that are left"
     if model.refusal() is None:
         folder = tmp_path / f"w-{where.replace(' ', '')}"
         run.write(folder)
         for t in run._state().tabs:
             heads, rows = by_hand[t.label]
             assert (folder / (t.read.name + ".tsv")).read_bytes() == tsv_bytes(heads, [r for r in rows if r is not None]), f"{where}: (b) the written copy of {t.label} differs"
+
+
+def _taken_again(sources, run: Run):
+    """A new run of the same files that takes only what is in force, in its order; None when a decision cannot be taken again as it was."""
+    new = _fixed(sources, run)
+    try:
+        for e in run.active_decisions():
+            if e.action == "affix":
+                new.remove_affix(e.item, e.scope, e.value)
+                continue
+            parts = [(e.item, e.value)] if e.action == "decide" else [(item_id, value) for item_id, _signature, value in e.bulk]
+            for item_id, value in parts:
+                new.decide(item_id, e.choice, value=value, values=dict(e.typed) if e.typed else None, line=e.line)
+    except (AssistantError, KeyError, StopIteration):
+        return None
+    return new
+
+
+def _asked_again(run: Run) -> set:
+    """The ids of the items whose decision no longer fits what they ask now."""
+    asked = {i.id: _signature(i.payload) for i in run.items}
+    return {item_id for e in run.active_decisions() if e.action in ("decide", "bulk")
+            for item_id, sig in ([(e.item, e.signature)] if e.action == "decide" else [(i, s) for i, s, _v in e.bulk]) if asked.get(item_id, sig) != sig}
 
 
 # ---- (d) the notes ---------------------------------------------------------------------------------------------------------------------
@@ -377,28 +444,29 @@ def _act(model: PrepareModel, rng: random.Random, where: str) -> str:
         return f"refused: {error}"
 
 
-@pytest.mark.parametrize("seed", range(FIRST, FIRST + SEEDS))
+@pytest.mark.parametrize("seed", sorted({*range(FIRST, FIRST + SEEDS), *FOUND}))
 def test_no_sequence_of_actions_leaves_an_id_alone_silently_or_says_what_is_false(tmp_path, seed):
     rng = random.Random(f"actions-{seed}")
     files = _file_set(seed)
     model = _model(tmp_path / "scratch", files, metadata=seed % 2 == 1)
-    proposals = [v for v in model.affix_proposals() if not v.proposal.blocked] if rng.random() < 0.7 else []
-    if proposals:
-        pick = rng.choice(proposals)
-        model.take_affix(pick.proposal.table, pick.proposal.side, pick.proposal.text)
+    taken: dict = {}                                    # (file, side) -> the proposal taken
+    for view in model.affix_proposals():
+        p = view.proposal
+        if not p.blocked and (p.table, p.side) not in taken and rng.random() < 0.85:
+            taken[(p.table, p.side)] = p
+    for p in taken.values():
+        model.take_affix(p.table, p.side, p.text)
     try:
         model.check()
-    except FileRefused:
+    except (FileRefused, AssistantError):
         pytest.skip("the files cannot be checked")
     sources = model.run.sources
-    first = Run(sources, clock=CLOCK)
-    links, first_ids = _first_links(first), _ids(first)
-    trail = [f"seed {seed}", f"affix {pick.proposal.table} {pick.proposal.text}" if proposals else "no affix"]
+    trail = [f"seed {seed}", f"affix {[(p.table, p.side, p.text) for p in taken.values()]}"]
     for step in range(ACTIONS):
         where = f"seed {seed} step {step}"
         try:
             trail.append(_act(model, rng, where))
-            _check_partners(model, links, first_ids, where)
+            _check_partners(model, sources, where)
             _check_replay(model, sources, tmp_path, where)
             _check_notes(model, sources, tmp_path, where)
         except AssertionError:
