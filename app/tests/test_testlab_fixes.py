@@ -898,3 +898,14 @@ def test_an_ending_that_would_make_two_ids_equal_is_said_with_the_ids_and_cannot
     assert "`S001.fasta` and `S001`" in said and "files.tsv" in said and ".fasta" in said
     with pytest.raises(FileRefused):
         m.take_affix("files.tsv", "suffix", ".fasta")
+
+
+# ---- round 2, step 6: a repeated id made by a merge names the merge ----------------------------------------------------------------
+def test_a_repeated_id_made_by_a_merge_names_the_decision_as_its_cause(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS001\t1\ns001\t2\nT001\t5\n", b"id\tw\nS001\t7\nT001\t5\n", metadata="a.tsv")
+    first = m.item_view()
+    m.press(first.item_id, next(b.key for b in m.item_view(first.item_id).buttons if b.label == "Use S001 for all"))
+    repeat = next(i for i in m.run.open_items() if i.category == "repeat")
+    text = " ".join(m.item_view(repeat.id).lines)
+    assert text.startswith("After decision 1, `S001` appears twice in a.tsv"), text
+    assert "end spaces" not in text

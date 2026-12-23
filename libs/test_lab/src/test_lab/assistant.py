@@ -1099,7 +1099,7 @@ class Run:
                     self._apply(tabs, eff, e.number, record, check_only=False)
                 partners.after(e, changes[made:])
         findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap)
-        findings = replace(findings, items=findings.items + partners.lost(findings.items))
+        findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items) + partners.lost(findings.items))
         decided: dict = {}
         sig_of = {it.id: _signature(it.payload) for it in findings.items}
         failed_numbers = {n for n, _ in failed}
@@ -1115,6 +1115,30 @@ class Run:
             if e.action == "decide" and e.kind == "LostPartner" and e.number not in undone and e.number not in failed_numbers and sig_of.get(e.item) != e.signature:
                 failed.append((e.number, "the id it was about is not left alone any more, or its question changed"))
         return _State(tabs, changes, findings, failed, decided, numbers)
+
+    def _repeat_causes(self, item, tabs: list, changes: list):
+        """A repeated id says what made its rows one: the trim, a fix of characters or the user's own decisions. The findings see the cells as they are now, so only the
+        changes tell: the ids of the lines are followed through them, in the order they are made."""
+        p = item.payload
+        if not isinstance(p, Repeat):
+            return item
+        tab = next(t for t in tabs if t.label == p.table)
+        decisions = {str(e.number) for e in self._log if e.action in ("decide", "bulk", "affix")}
+        original = dict(zip(tab.read.lines, tab.read.rows))
+        values = {line: original[line][tab.idcol] for line in p.lines}
+        made = [c for c in changes if c.table == tab.label and c.col == tab.idcol and c.line in values]
+        causes, numbers = [], set()
+        for cause, belongs in (("trim", lambda c: c.rule == reading.RULE_TRIM), ("fix", lambda c: c.by == "user" and c.decision not in decisions),
+                               ("decision", lambda c: c.decision in decisions)):
+            before = len(set(values.values()))
+            step = [c for c in made if belongs(c)]
+            for c in step:
+                values[c.line] = c.after
+            if len(set(values.values())) < before:
+                causes.append(cause)
+                if cause == "decision":
+                    numbers = {int(c.decision) for c in step}
+        return replace(item, payload=replace(p, created_by=tuple(causes), decisions=tuple(sorted(numbers))))
 
     def _apply(self, tabs, eff: _Effect, number: int, record, *, check_only: bool) -> Optional[str]:
         """Check (and, when `check_only` is False, apply) one effect. Returns why it does not apply, or None."""

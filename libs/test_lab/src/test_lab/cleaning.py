@@ -306,8 +306,8 @@ class ColumnItem:
 
 @dataclass(frozen=True)
 class Repeat:
-    """An id that is written on more than one row of a table. `created_by` says what made the rows repeat: "trim" (the ends of the cells), "fix" (a ticked fix of 5.8), both
-    or nothing (a repeat in the file). `item` is true for the metadata (HOME refuses a repeated id there, D-0775); for another table it is information. `lines` are the lines
+    """An id that is written on more than one row of a table. `created_by` says what made the rows repeat: "trim" (the ends of the cells), "fix" (a ticked fix of 5.8),
+    "decision" (the user's own, made by `Run`, which holds their log numbers in `decisions`), several of them, or nothing (a repeat in the file). `item` is true for the metadata (HOME refuses a repeated id there, D-0775); for another table it is information. `lines` are the lines
     of the ORIGINAL file; `raw_ids` are the written forms, exactly as the file has them (a screen spells them)."""
     id: str
     table: str
@@ -318,6 +318,7 @@ class Repeat:
     identical: bool
     differing_columns: tuple[str, ...]
     item: bool
+    decisions: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

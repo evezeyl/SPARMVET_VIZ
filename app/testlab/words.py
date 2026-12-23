@@ -165,6 +165,19 @@ def repeat_after_trim(value: str, table: str, lines: Sequence[int], identical: b
             f"HOME refuses a metadata file with a repeated id.")
 
 
+def repeat_after(value: str, table: str, lines: Sequence[int], identical: bool, *, trimmed: bool, fixed: bool, decisions: Sequence[int]) -> str:
+    """PROVISIONAL: a repeated id that a fix of characters or the user's decisions made (with or without the trim); `decisions` are the numbers as she reads them."""
+    rows = "identical rows" if identical else "rows that differ"
+    listed = " and ".join(str(n) for n in lines) if len(lines) <= 2 else ", ".join(str(n) for n in lines[:-1]) + " and " + str(lines[-1])
+    causes = (["the removal of end spaces"] if trimmed else []) + (["the fix of characters inside values"] if fixed else [])
+    if decisions:
+        numbers = [str(n) for n in decisions]
+        causes.append(f"decision {numbers[0]}" if len(numbers) == 1 else f"decisions {', '.join(numbers[:-1])} and {numbers[-1]}")
+    named = causes[0] if len(causes) == 1 else ", ".join(causes[:-1]) + " and " + causes[-1]
+    return (f"After {named}, `{value}` appears {'twice' if len(lines) == 2 else str(len(lines)) + ' times'} in {table} (lines {listed}, {rows}). "
+            f"HOME refuses a metadata file with a repeated id.")
+
+
 def repeat_in_file(value: str, table: str, lines: Sequence[int], identical: bool) -> str:
     """PROVISIONAL: a repeated id in the metadata that is in the file as it is."""
     rows = "identical rows" if identical else "rows that differ"

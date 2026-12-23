@@ -845,8 +845,14 @@ class PrepareModel:
             buttons = ([Button("convert", label)] if p.convertible else []) + [Button("leave", words.BTN_LEAVE)]
             return words.TITLE_COLUMN, [text], buttons, "", ""
         if isinstance(p, Repeat):
-            maker = "trim" in p.created_by
-            text = (words.repeat_after_trim if maker else words.repeat_in_file)(p.value, p.table, p.lines, p.identical)
+            if not p.created_by:
+                text = words.repeat_in_file(p.value, p.table, p.lines, p.identical)
+            elif p.created_by == ("trim",):
+                text = words.repeat_after_trim(p.value, p.table, p.lines, p.identical)
+            else:
+                ordinals = self._ordinals(run)
+                text = words.repeat_after(p.value, p.table, p.lines, p.identical, trimmed="trim" in p.created_by, fixed="fix" in p.created_by,
+                                          decisions=[ordinals[n] for n in p.decisions])
             buttons = [Button(f"line:{ln}", words.keep_line(ln), "line") for ln in p.lines] + [Button("keep_all", words.BTN_KEEP_ALL_TWO if len(p.lines) == 2 else words.BTN_KEEP_ALL)]
             diff = words.rows_differ(p.differing_columns) if p.differing_columns else ""
             return words.TITLE_REPEAT, [text + diff], buttons, "", ""

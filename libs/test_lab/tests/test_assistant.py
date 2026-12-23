@@ -810,3 +810,27 @@ def test_a_set_with_too_many_ids_to_compare_stops_the_run_and_nothing_is_written
     assert not (tmp_path / "out").exists()
     again = Run([src(a, is_metadata=True), src(b)], clock=TICK, similar_cap=100_000)
     assert again.similar_stop() is None
+
+
+# --- the cause of a repeated id -------------------------------------------------------------------------------------------------------
+def test_a_repeat_made_by_a_merge_names_the_decision_and_not_the_end_spaces(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", "id\tc\nS001\ta\ns001\tb\nS2\tc\n")
+    run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
+    (group,) = [i for i in run.open_items() if i.category.startswith("group")]
+    entry = run.decide(group.id, assistant.USE, value="S001")
+    (rep,) = [i for i in run.open_items() if i.category == "repeat"]
+    assert rep.payload.created_by == ("decision",) and rep.payload.decisions == (entry.number,)
+
+
+def test_a_repeat_made_by_the_end_spaces_and_then_a_merge_names_both(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", "id\tc\nS001\ta\nS001 \tb\ns001\tc\nS2\tc\n")
+    run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
+    (group,) = [i for i in run.open_items() if i.category.startswith("group")]
+    entry = run.decide(group.id, assistant.USE, value="S001")
+    (rep,) = [i for i in run.open_items() if i.category == "repeat"]
+    assert rep.payload.lines == (2, 3, 4)
+    assert rep.payload.created_by == ("trim", "decision") and rep.payload.decisions == (entry.number,)
