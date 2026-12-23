@@ -13,6 +13,9 @@ Mutation index (each made once, the named test failed):
   O3 the own-copy branch does not refuse a copy that is gone                      -> test_an_absent_template_without_its_copy_is_refused_once
   O7 the data, save and checksum checks are made only after the view has moved    -> test_a_late_refusal_of_a_session_of_another_recipe_leaves_the_view_as_it_was
 
+  O8 the data files are not put back after the data check of a refused Restore     -> test_a_refused_restore_puts_the_views_own_data_files_back
+
+
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_branch_order.py -q
 """
 import json
@@ -26,6 +29,7 @@ from shiny import reactive, ui
 import app.handlers.session_handlers as session_handlers
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
+from app.modules.session_data import SessionFile
 from app.tests.register_seed import a_step, data_files
 from app.tests.test_session_copy_restore import DEMO, _template
 from app.tests.test_session_data import TinyView
@@ -37,7 +41,11 @@ class RecordingView(TinyView):
 
     def __init__(self, files, folder):
         super().__init__(files, folder)
-        self.copy_only_calls, self.runs = [], []
+        self.copy_only_calls, self.runs, self.used = [], [], [{}]
+
+    def set_session_files(self, recipe_id, files):
+        self.used.append(dict(files or {}))
+        super().set_session_files(recipe_id, files)
 
     def add_copy_only(self, recipe_id):
         self.copy_only_calls.append(recipe_id)
@@ -109,6 +117,29 @@ def test_a_late_refusal_of_a_session_of_another_recipe_leaves_the_view_as_it_was
         assert dict(screen.home_state.get()) == before
     assert not screen.texts("message"), screen.notes
     assert screen.manager.read_register(KEY)["events"][-1]["outcome"] == "refused"
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_a_refused_restore_puts_the_views_own_data_files_back(tmp_path, monkeypatch, listed):
+    """The data check reads the session's kept upload (the view is switched to it for that reading only); a Restore refused after it leaves the view on the files it had."""
+    screen, view, _ = _scene(tmp_path, monkeypatch, listed=listed)
+    register = screen.manager.read_register(KEY)
+    record = register["main_data"]["files"]["amr"]
+    kept = screen.manager.folder_of(KEY) / "data" / "kept.tsv"
+    kept.parent.mkdir(exist_ok=True)
+    shutil.copy(screen.files["amr"]["path"], kept)
+    record.update(stored=True, copy_path="data/kept.tsv", original_name="upload.tsv")
+    sr.write_register(screen.manager.root / KEY, register)
+    own = tmp_path / "other_upload.tsv"
+    own.write_text("sample_id\tgene\nS2\tmecA\n", encoding="utf-8")
+    mine = {"amr": SessionFile(path=own, rel=own.name, sha256="b" * 64, original_name=own.name)}
+    view.set_session_files(DEMO, mine)
+    LATE_REFUSALS["steps_changed"][0](screen)
+    screen.run("_handle_session_actions")
+    [text] = screen.texts("error")
+    assert LATE_REFUSALS["steps_changed"][1] in text
+    assert view.session_files(DEMO) == mine
+    assert any("amr" in f and f["amr"].path == kept for f in view.used), "the reading did switch the view to the kept upload, so the line above can fail"
 
 
 def test_another_listed_recipe_runs_on_its_own_copy_not_the_template(tmp_path, monkeypatch):
