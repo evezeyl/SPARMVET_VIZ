@@ -20,12 +20,12 @@ import yaml
 
 from app.modules import recipe_copy, session_data, session_register
 from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
-from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import named_place_path_for, tier1_path_for
 from app.modules.session_manager import INTAKE_TOKEN_HEX
 from utils import path_length
 from utils.recipe_guide import guide_name
 from utils.recipe_loader import load_recipe
-from utils.recipe_tiers import collection_body, plot_entries, schema_bodies, tier2_steps, tier3_steps
+from utils.recipe_tiers import named_place_index, place_kind, schema_bodies
 
 ROOT = Path(__file__).resolve().parents[2]
 USER = Path("/U")                     # a user data folder of no length: every path below is measured after it
@@ -68,14 +68,12 @@ def _table_paths(recipe_file: Path) -> list[tuple[str, str]]:
         for collection in collections:
             t1 = tier1_path_for(folder, rid, collection)
             found.append((f"{folder_key} T1 of {rid}@{collection}", _after_user(t1)))
-            if tier2_steps(raw, collection):
-                found.append((f"{folder_key} T2 of {rid}@{collection}", _after_user(tier2_path_for(t1))))
-        if folder_key != "tables":
-            continue                                        # the table the plot reads of an audit copy and of a trial is stored nowhere (`orchestrator.materialize_tier3`: `store = handed is None`)
-        for plot_id, entry in plot_entries(raw).items():
-            target = entry.get("target_dataset")
-            if isinstance(target, str) and tier3_steps(raw, plot_id):
-                found.append((f"{folder_key} T3 of {rid}@{target} for {plot_id}", _after_user(tier3_path_for(folder, rid, target, plot_id))))
+        for place_id, (_tier, table, _place) in named_place_index(raw).items():
+            kind = place_kind(raw, place_id)
+            if kind != "T2" and folder_key != "tables":
+                continue                                    # the table the plot reads of an audit copy and of a trial is stored nowhere (`orchestrator.materialize_tier3`: `store = handed is None`)
+            path = named_place_path_for(raw, folder, rid, place_id)
+            found.append((f"{folder_key} {kind} of {rid}@{table}: {place_id}", _after_user(path)))
     return found
 
 
@@ -126,6 +124,38 @@ def test_the_longest_path_the_app_writes_for_the_recipes_of_the_release_is_withi
         f"{len(longest)} characters: {longest_what}: {longest} (budget {path_length.USER_DATA_RELATIVE_BUDGET}); shorten the name or raise the budget with its consequence for the folder length of the guide"
     assert all(item[1].startswith(APP_ROOT_NAME + "/") for item in found), "everything the app writes is below its own folder"
     assert len(longest) >= 100, "the demo recipe has a table path of 116 characters: if this fell far, the measurement stopped reading the recipes"
+
+
+def test_every_named_place_of_every_recipe_gets_its_path_and_stays_within_the_budget():
+    """The measurement reads the recipes as they are written: every named T2 and named T3 of `testing/recipes` gives a path (a test that reads
+    nothing passes anything), and none is too long for Windows."""
+    written = {"T2": 0, "T3": 0}
+    measured = {"T2": 0, "T3": 0}
+    too_long = []
+    for recipe in sorted((ROOT / "testing" / "recipes").glob("*.yaml")):
+        if recipe.name.endswith(".data.yaml"):
+            continue
+        raw, _problems = load_recipe(recipe)
+        if raw is None:
+            continue
+        for tier, _table, _place in named_place_index(raw).values():
+            written["T2" if tier == "tier2" else "T3"] += 1
+        for what, path in _table_paths(recipe):
+            if what.startswith(("tables T2 ", "tables T3 ")):
+                measured[what.split()[1]] += 1
+            if len(path) > path_length.USER_DATA_RELATIVE_BUDGET:
+                too_long.append((len(path), what, path))
+    assert measured == written and written["T2"] >= 13 and written["T3"] >= 7, (written, measured)
+    assert not too_long, sorted(too_long, reverse=True)[:5]
+
+
+def test_a_long_named_place_id_is_over_the_budget(tmp_path):
+    """The T2 and T3 paths are really built from the id of the place."""
+    long_id = "a_very_long_named_place_id_" * 8
+    recipe = tmp_path / "r.yaml"
+    recipe.write_text(f"data_schemas:\n  t:\n    tier1: {{steps: []}}\n    tier2:\n      {long_id}2: {{steps: []}}\n    tier3:\n      {long_id}3: {{from: {long_id}2, steps: []}}\n")
+    lengths = {what.split()[1]: len(path) for what, path in _table_paths(recipe) if what.startswith("tables ")}
+    assert lengths["T2"] > path_length.USER_DATA_RELATIVE_BUDGET and lengths["T3"] > path_length.USER_DATA_RELATIVE_BUDGET, lengths
 
 
 def test_the_names_of_what_is_copied_into_a_session_are_short_and_never_the_whole_hash(tmp_path):
