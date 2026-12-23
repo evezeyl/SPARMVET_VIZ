@@ -642,6 +642,10 @@ _TEXT_PARSERS = {"to_date": ("Date", 0), "to_datetime": ("Datetime", 0), "to_tim
 _DATE_FIX = "write format, as the text is written, for example str.to_date('%d/%m/%Y'), str.to_datetime('%Y-%m-%d %H:%M') or str.to_time('%H:%M')"
 
 
+# The words that every refusal of a text read as a date without a written format holds (item 418): the data check of a recipe finds these refusals by them.
+NOT_GUESSED = "does not guess how it is written"
+
+
 def _date_types_in(node: ast.AST) -> List[str]:
     """The date, date-time and time types that the text of `node` names (`pl.Date`, `pl.List(pl.Datetime('ms'))`, ...)."""
     return [n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute) and _is_pl(n.value) and n.attr in _DATE_TYPE_NAMES]
@@ -670,7 +674,7 @@ def _text_parsing_problems(tree: ast.Expression) -> List[str]:
         else:
             problem = format_problem(type_name, text) if type_name else None
         if problem is not None:
-            found.append(f"str.{func.attr} reads a {(type_name or 'date').lower()} from text, and {problem}. The app does not guess how it is written."
+            found.append(f"str.{func.attr} reads a {(type_name or 'date').lower()} from text, and {problem}. The app {NOT_GUESSED}."
                          + _fix(_DATE_FIX))
     return found
 
@@ -689,7 +693,7 @@ def _holds_text(dtype) -> bool:
 def text_cast_message(what: str, type_name: str) -> str:
     """The words of a cast that would read a date from text: `what` names the cast."""
     first, second = FORMAT_EXAMPLES[type_name]
-    return (f"{what} reads a {type_name} from text, and no format is written. The app does not guess how it is written."
+    return (f"{what} reads a {type_name} from text, and no format is written. The app {NOT_GUESSED}."
             + _fix(f"declare the column as {type_name} with its format in input_fields, or read it in a polars_with_columns step with its format, "
                    f"for example pl.col('x').str.{'to_date' if type_name == 'Date' else 'to_datetime' if type_name == 'Datetime' else 'to_time'}('{second}')"))
 
@@ -730,7 +734,7 @@ def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]
         if types is None:
             if complete and not missing:
                 found.append(f"cast to {named[0]}: the type of the value before it cannot be told, so it could be text read without a format. "
-                             "The app does not guess how it is written." + _fix("read text with its format (str.to_date('%d/%m/%Y')), or declare the column with its format"))
+                             f"The app {NOT_GUESSED}." + _fix("read text with its format (str.to_date('%d/%m/%Y')), or declare the column with its format"))
         elif any(_holds_text(t) for t in types):
             found.append(text_cast_message(f"cast to {named[0]}", named[0]))
     return found

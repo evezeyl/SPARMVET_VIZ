@@ -61,6 +61,7 @@ from transformer.anchor import write_anchor
 from app.shared.engines import data_entry
 from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
+from utils.formula_check import NOT_GUESSED
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
 from utils import portable_names
@@ -428,6 +429,62 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
                 f"The tier 3 '{place_id}' cannot be applied: step {number} ('{action}') failed: {why}",
                 tip=f"Correct or remove step {number} of the tier 3 '{place_id}' in the data analysis recipe '{recipe_id}'.") from exc
         yield number, lf
+
+
+def date_from_text_refusals(recipe_id: str, recipe: dict, tables: dict) -> list:
+    """(place, error) for every join and every named place whose steps would read a date from text without a written format (item 418), found by planning the
+    steps on the tier-1 tables (`tables`): nothing is collected by the plan. Where the types of a recipe are not declared, only running the step can tell, so
+    the data check plans them. Any other failure of a plan is left to the build, which explains it."""
+    all_schemas = schemas_of(recipe)
+    built: dict = dict(tables)
+    told: list = []
+
+    def run(where: str, make: Callable[[], pl.LazyFrame]) -> Optional[pl.LazyFrame]:
+        try:
+            lf = make()
+            lf.collect_schema()
+            return lf
+        except Exception as exc:  # noqa: BLE001 - only the refusal of this rule is told here
+            if NOT_GUESSED in f"{exc} {getattr(exc, 'tip', '')}":
+                told.append((where, exc))
+            return None
+
+    for join_id, spec in (recipe.get("joins") or {}).items():
+        def assemble(join_id=join_id, spec=spec):
+            parts = join_parts(recipe_id, recipe, join_id, spec, built, all_schemas)
+            return parts.assembler.assemble(copy.deepcopy(parts.steps))
+        lf = run(f"joins.{join_id}", assemble)
+        if lf is not None:
+            built[join_id] = lf
+
+    places = named_place_index(recipe)
+    done: dict = {}
+
+    def place(place_id: str) -> Optional[pl.LazyFrame]:
+        if place_id in done:
+            return done[place_id]
+        done[place_id] = None       # also what a place that reads itself gets
+        tier, owner, _body = places[place_id]
+
+        def make() -> pl.LazyFrame:
+            if tier == "tier2":
+                engine, steps = tier2_parts(recipe, place_id)
+                return engine.wrangler().run(built[owner], copy.deepcopy(steps))
+            _entry, source, engine, steps = tier3_parts(recipe_id, recipe, place_id)
+            lf = place(source)
+            if lf is None:
+                raise KeyError(source)
+            for _number, lf in tier3_frames(engine.wrangler(), lf, steps, recipe_id, place_id):
+                pass
+            return lf
+
+        if owner in built:
+            done[place_id] = run(place_id, make)
+        return done[place_id]
+
+    for place_id in places:
+        place(place_id)
+    return told
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------

@@ -11,6 +11,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_reading_rules_both
 # doc: .claude/design/recipe_format_spec.md (FD07, FD08, ST06, ST18)
 # @end_deps
 """
+import copy
 from datetime import date
 from types import SimpleNamespace
 
@@ -24,15 +25,15 @@ from app.modules.name_budget import name_problem
 from app.shared import gate
 from app.src.bootloader import Bootloader
 from app.tests.test_session_import_one_reader import assert_refused, copy_changed, empty_app, made
-from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
+from utils.recipe_factory import minimal_join, minimal_named_place, minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_loader import load_recipe
 
 GOOD_DATE = {"type": "Date", "format": "%d/%m/%Y"}
 GOOD_AMOUNT = {"type": "Decimal", "precision": 6, "scale": 2}
 
 
-def recipe(*, when=GOOD_DATE, amount=GOOD_AMOUNT, steps=()):
-    columns = {"sample_id": "String", "when": dict(when), "amount": dict(amount), "word": "String"}
+def recipe(*, when=GOOD_DATE, amount=GOOD_AMOUNT, steps=(), word="String"):
+    columns = {"sample_id": "String", "when": dict(when), "amount": dict(amount), "word": word}
     return minimal_recipe("d", schemas={"table": minimal_schema(columns, entity_key="sample_id", table_id="table", tier1=list(steps))})
 
 
@@ -58,6 +59,31 @@ def steps_of_table(*steps, table_field=None):
     return change
 
 
+def joined(*steps):
+    """A table and a second table with a text column, joined, and then `steps` written in the join."""
+    base = recipe()["data_schemas"]["table"]
+    other = minimal_schema({"sample_id": "String", "other_word": "String"}, entity_key="sample_id", table_id="other")
+    join = minimal_join(["table", "other"], [{"action": "polars_join", "right_ingredient": "other", "on": ["sample_id"], "how": "left", "maintain_order": "left"}, *steps])
+    return minimal_recipe("d", schemas={"table": base, "other": other}, joins={"both": join})
+
+
+def joined_copy(*steps):
+    def change(doc):
+        other = copy.deepcopy(doc["data_schemas"]["T"])
+        other["input_fields"]["group"] = {"original_name": "group", "ui_label": "Group", "type": "String"}
+        doc["data_schemas"]["U"] = other
+        doc["joins"] = {"J": {"ui_label": "J", "from": ["T", "U"], "tier1": {"steps": [
+            {"action": "polars_join", "right_ingredient": "U", "on": ["sample_id"], "how": "left", "maintain_order": "left", "suffix": "_u"}, *steps]}}}
+    return change
+
+
+def named_place(*steps):
+    """`steps` written in a named T2 of the table."""
+    schema = recipe()["data_schemas"]["table"]
+    schema["tier2"] = {"later": minimal_named_place("T2", "table", list(steps), "Later")}
+    return minimal_recipe("d", schemas={"table": schema})
+
+
 #   name: (the recipe, the code of the check, (the kind of element the click opens, its marked key, the column or the step it is),
 #          how the recipe copy of a session is changed to hold the same fault; its table is T with a text column `group`)
 CASES = {
@@ -65,6 +91,8 @@ CASES = {
     "decimals":     (recipe(amount={"type": "Decimal", "precision": 6}), "FD08", ("field", "scale", "amount"), field({"type": "Decimal", "precision": 6})),
     "formula":      (recipe(steps=[formula("pl.col('word').str.to_date()")]), "ST06", ("step", "named_exprs", 0), steps_of_table(formula("pl.col('group').str.to_date()"))),
     "type step":    (recipe(steps=[pattern(["word"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["group"], "Date"))),
+    "type step in a join": (joined(pattern(["other_word"], "Date")), "ST18", ("step", "dtype", 1), joined_copy(pattern(["group"], "Date"))),
+    "formula in a join": (joined(formula("pl.col('other_word').str.to_date()")), "ST06", ("step", "named_exprs", 1), joined_copy(formula("pl.col('group').str.to_date()"))),
     "type step, column pattern": (recipe(steps=[pattern(["^wo.*$"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["^gr.*$"], "Date"))),
 }
 ROWS = "sample_id\twhen\tamount\tword\ns1\t03/04/2024\t1.50\ta\n"
@@ -75,12 +103,17 @@ def check(tmp_path):
     return CheckService(name_check=name_problem, data_folders=(tmp_path,))
 
 
-def write(tmp_path, made_recipe, rows=ROWS, data_name="x.tsv"):
+def write(tmp_path, made_recipe, rows=ROWS, data_name="x.tsv", other_rows="sample_id\tother_word\ns1\t03/04/2024\n"):
     folder = tmp_path / "draft"
     folder.mkdir()
+    files = {"table": data_name}
     if rows is not None:
         (folder / data_name).write_text(rows, encoding="utf-8")
-    return write_recipe(folder / "d.yaml", made_recipe, data={"table": data_name})
+    if "other" in made_recipe["data_schemas"]:
+        files["other"] = "other.tsv"
+        if rows is not None:
+            (folder / "other.tsv").write_text(other_rows, encoding="utf-8")
+    return write_recipe(folder / "d.yaml", made_recipe, data=files)
 
 
 def of_code(problems, code):
@@ -151,3 +184,20 @@ def test_a_value_that_does_not_fit_is_said_by_both_data_checks_in_the_same_words
     assert [p.text() for p in blueprint] == [p.text() for p in home] and len(home) == 1
     assert all(word in home[0].text() for word in words)
     assert check.home_would_say(path).data_problems == tuple(blueprint)
+
+
+# Item 418: where the types are not declared, only running the step can tell. The data checks must reach that refusal, not only the build.
+RUN_ONLY = {
+    "a computed column in a join": lambda: joined(formula("pl.col('other_word').str.strip_chars()"), pattern(["made"], "Date")),
+    "a computed column in a named place": lambda: named_place(formula("pl.col('word').str.strip_chars()"), pattern(["made"], "Date")),
+}
+
+
+@pytest.mark.parametrize("name", RUN_ONLY)
+def test_what_only_the_run_can_tell_is_said_by_both_data_checks(tmp_path, check, name):
+    path = write(tmp_path, RUN_ONLY[name]())
+    assert gate.validate_data_analysis_recipe(path, "run", True, name_check=name_problem) == []     # the check of the recipe cannot know the type
+    blueprint = check.data_check(path).problems
+    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,)).problems
+    assert [p.text() for p in blueprint] == [p.text() for p in home] and len(home) == 1
+    assert "made" in home[0].text() and "does not guess how it is written" in home[0].text()

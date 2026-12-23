@@ -584,7 +584,7 @@ class _Check:
         if isinstance(fields_, dict):
             self.sum_advices(tiers, fields_)
             self.exponent_advices(tiers, fields_)
-            self.text_date_casts(tiers, fields_)
+            self.text_date_casts(tiers, self._declared_types(fields_), list(fields_))
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(tiers, [(table_id, fields_)], joins=False)
 
@@ -948,25 +948,40 @@ class _Check:
                 return False  # the columns after this step are not known from the declarations
         return True
 
-    def text_date_casts(self, tiers: "_Tiers", fields: dict) -> None:
-        """ST18 and ST06 (item 418): a type step or a formula that turns a text into a date without a written format.
+    @staticmethod
+    def _declared_types(fields: dict) -> Dict[str, Any]:
+        found = {name: _declared_dtype(definition) for name, definition in fields.items()}
+        return {name: dtype for name, dtype in found.items() if dtype is not None}
 
-        The type of a column is known as in ST17: its declared type along each chain of places, a `polars_cast` and a formula that makes a column followed; any
-        other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
+    def _types_after_tier1(self, table_id: Any) -> Optional[Tuple[Dict[str, Any], list]]:
+        """({column: type}, [columns]) of a source table as a join reads it, after its tier 1; None when its declaration or its steps do not say."""
+        schema = self.schema_bodies.get(table_id) if isinstance(table_id, str) else None
+        fields = schema.get("input_fields") if isinstance(schema, dict) else None
+        tier1 = schema.get("tier1") if isinstance(schema, dict) else None
+        steps = tier1.get("steps") or [] if isinstance(tier1, dict) else []
+        if not isinstance(fields, dict) or not fields or not isinstance(steps, list):
+            return None
+        types, known = self._declared_types(fields), list(fields)
         actions = (self.catalogs or {}).get("actions") or {}
-        declared = {name: _declared_dtype(definition) for name, definition in fields.items()}
-        declared = {name: dtype for name, dtype in declared.items() if dtype is not None}
-        said = set()
+        return (types, known) if self._text_date_segment(steps, "", types, known, actions, None) else None
+
+    def text_date_casts(self, tiers: "_Tiers", types_at_start: Dict[str, Any], columns_at_start: list) -> None:
+        """ST18 and ST06 (item 418): a type step or a formula that turns a text into a date without a written format, in a table or a join.
+
+        The type of a column is known as in ST17: its declared type along each chain of places, a `polars_cast` and a formula that makes a column followed, a join
+        adds the columns of its right table; any other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
+        actions = (self.catalogs or {}).get("actions") or {}
+        said: set = set()
         for chain, _first in tiers.chains():
-            types = dict(declared)
+            types, known = dict(types_at_start), list(columns_at_start)
             for _place, steps_path, steps in chain:
-                if not self._text_date_segment(steps, steps_path, types, list(fields), actions, said):
+                if not self._text_date_segment(steps, steps_path, types, known, actions, said):
                     break
 
-    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], known: list, actions: dict, said: set) -> bool:
-        """One place of a chain; False when the columns after a step are not known."""
+    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], known: list, actions: dict, said: Optional[set]) -> bool:
+        """One place of a chain; False when the columns after a step are not known. `types` and `known` are changed as the steps change them; `said` None: nothing is reported."""
         def say(code: str, where: str, message: str) -> None:
-            if (where, message) not in said:
+            if said is not None and (where, message) not in said:
                 said.add((where, message))
                 what, fix = split_fix(message)
                 self.add(code, where, what, fix)
@@ -976,6 +991,19 @@ class _Check:
                 return False
             name = step.get("action")
             where = f"{steps_path}[{index}]"
+            if "right_ingredient" in step:      # a join: the columns of its right table are added (a column the left table already has keeps its type)
+                right = self._types_after_tier1(step["right_ingredient"])
+                if right is None:
+                    return False
+                if step.get("how") not in ("semi", "anti"):
+                    suffix = step.get("suffix", "_right")
+                    for column in right[1]:
+                        named = column if column not in known else f"{column}{suffix}"
+                        if named not in known:
+                            known.append(named)
+                            if column in right[0]:
+                                types[named] = right[0][column]
+                continue
             if name == action_names.CAST:
                 columns, dtype = step.get("columns"), step.get("dtype")
                 if not isinstance(columns, list) or not isinstance(dtype, str) or not all(isinstance(c, str) for c in columns):
@@ -1273,6 +1301,9 @@ class _Check:
             ingredient_ids = self.join_from(join, path, jid)
             tiers = self.tiers(join, path, "J07", "join", jid)
             self.join_steps(tiers, path, ingredient_ids)
+            base = self._types_after_tier1(ingredient_ids[0]) if ingredient_ids else None
+            if base is not None:
+                self.text_date_casts(tiers, *base)
             self.metadata_join_rule(tiers, path, ingredient_ids)
             self.metadata_listed_not_joined_rule(tiers, path, ingredient_ids)
             first = self.declared_fields(ingredient_ids[0]) if ingredient_ids else None
