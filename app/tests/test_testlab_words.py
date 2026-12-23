@@ -107,3 +107,8 @@ def test_the_texts_do_not_use_technical_names_in_brackets():
 
 def test_no_id_sentence():
     assert words.NO_ID_OPTION == "This table has no id column (for example a look-up table). No ids will be checked for this table."
+
+
+def test_the_anonymise_notes_say_not_to_send_the_mapping_file_before_and_after_the_run():
+    assert "Do not send the mapping file. Keep it safely." in words.ANON_NOTE_BEFORE
+    assert "Do not send the mapping file. Keep it safely" in words.ANON_NOTE_AFTER

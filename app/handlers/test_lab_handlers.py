@@ -26,6 +26,7 @@ from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
 from shiny.types import SilentException
 
+from app.testlab import words
 from utils.error_notice import notice
 
 
@@ -903,11 +904,12 @@ def define_server(
                 "tl_anon_run", "Anonymise",
                 class_="btn btn-primary btn-sm mt-2",
             ),
+            ui.p(words.ANON_NOTE_BEFORE, class_="text-muted small mt-1"),
             ui.output_ui("tl_anon_status_ui"),
             ui.output_data_frame("tl_anon_preview_table"),
             ui.download_button(
                 "tl_anon_download",
-                "Download ZIP (anonymised + mapping + config)",
+                "Download ZIP (files to share + private mapping)",
                 class_="btn btn-primary btn-sm mt-1",
             ),
             class_="p-2",
@@ -1014,12 +1016,14 @@ def define_server(
                 prefix=prefix,
                 out_dir=tmp_path,
             )
-            # Collect all written files into a zip in-memory
+            from test_lab.anonymiser import separate_outputs
+            separate_outputs(tmp_path)                       # two folders and a readme.md (item 347 (4))
             import zipfile
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for f in sorted(tmp_path.iterdir()):
-                    zf.write(f, f.name)
+                for f in sorted(tmp_path.rglob("*")):
+                    if f.is_file():
+                        zf.write(f, f.relative_to(tmp_path).as_posix())
             return {
                 "anon_df": anon_df,
                 "mapping_df": mapping_df,
@@ -1039,7 +1043,7 @@ def define_server(
         mapping = result["mapping_df"]
         return ui.p(
             f"Anonymised {df.height} rows x {df.width} columns. "
-            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows).",
+            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). " + words.ANON_NOTE_AFTER,
             class_="text-muted small mt-1",
         )
 

@@ -646,3 +646,36 @@ class TestMergedPersonalColumns:
         Anonymiser().anonymise_batch([a], id_column="sample_id", personal_columns=["name"], out_dir=out)
         assert a.read_bytes() == before
         assert (out / "anonymised_a.tsv").exists()
+
+
+class TestTwoFolders:
+    """Item 347 (4): the anonymised files in one folder (to share), the mapping and the record of the run in another (to keep), a readme.md that says what is what."""
+
+    def test_the_files_to_share_and_the_private_ones_are_apart_and_the_readme_says_so(self, metadata_tsv, tmp_path):
+        out = tmp_path / "out"
+        Anonymiser().anonymise(metadata_tsv, id_column="sample_id", personal_columns=["name"], out_dir=out)
+        share, private = anonymiser_mod.separate_outputs(out)
+        assert sorted(p.name for p in share.iterdir()) == ["anonymised_metadata.tsv"]
+        assert sorted(p.name for p in private.iterdir()) == ["anonymisation_config.yaml", "mapping_sample_id.tsv"]
+        assert [p.name for p in out.iterdir() if p.is_file()] == ["readme.md"]
+        text = (out / "readme.md").read_text(encoding="utf-8")
+        assert "Do not send the mapping file. Keep it safely." in text and "to_share" in text and "keep_private" in text
+
+    def test_no_real_id_is_left_in_the_folder_to_share(self, metadata_tsv, tmp_path):
+        out = tmp_path / "out"
+        Anonymiser().anonymise(metadata_tsv, id_column="sample_id", personal_columns=["name"], out_dir=out)
+        share, _private = anonymiser_mod.separate_outputs(out)
+        shared = "".join(p.read_text(encoding="utf-8") for p in share.iterdir())
+        assert "S001" not in shared and "Jane" not in shared
+        mapping = (out / anonymiser_mod.PRIVATE_FOLDER / "mapping_sample_id.tsv").read_text(encoding="utf-8")
+        assert "S001" in mapping
+
+    def test_a_batch_of_files_goes_the_same_way(self, metadata_tsv, tmp_path):
+        second = tmp_path / "second.tsv"
+        second.write_text("sample_id\tv\nS001\t1\nS002\t2\n", encoding="utf-8")
+        out = tmp_path / "out"
+        Anonymiser().anonymise_batch([metadata_tsv, second], id_column="sample_id", personal_columns=["name"], out_dir=out)
+        share, private = anonymiser_mod.separate_outputs(out)
+        assert sorted(p.name for p in share.iterdir()) == ["anonymised_metadata.tsv", "anonymised_second.tsv"]
+        assert any(p.name.startswith("mapping_") for p in private.iterdir())
+        assert not any(p.name.startswith("mapping_") for p in share.iterdir())

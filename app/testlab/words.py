@@ -778,6 +778,11 @@ def choice_older_generator(n_rows: str, mode: str) -> str:
 
 # The earlier tools (D-1187: they stay until their successors are tested): (key, name, one line, the output the earlier handlers fill). Names of the later tools where an earlier tool IS that tool
 # (PROVISIONAL): the panel "Synthetic Data" holds the dummy data tool, "Anonymisation" is Anonymise.
+ANON_NOTE_BEFORE = ("The result is two folders in one zip: the anonymised files (to share) and the mapping file with the record of the run (to keep). "
+                    "Do not send the mapping file. Keep it safely.")
+ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mapping file. Keep it safely: it is in the folder `keep_private`."
+
+
 EARLIER_TOOLS = (
     ("recon", "ID Reconciliation", "Match and align ID columns across related files before assembling a pipeline.", "tl_reconcile_ui"),
     ("scaffold", "Data analysis recipe Scaffolding", "Generate boilerplate pipeline data analysis recipe from uploaded files.", "tl_scaffold_ui"),
