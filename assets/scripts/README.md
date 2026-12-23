@@ -35,7 +35,6 @@ python assets/scripts/<script>.py --help
 | Script | Purpose |
 |---|---|
 | `build_dep_graph.py` | Scan `@deps` blocks across all project files and write `assets/dep_graph.html` + `dependency_index.md`. Run after adding or changing `@deps` annotations. |
-| `debug_bootstrap_viz_yamls.py` | Bootstrap test data analysis recipes from scratch into `libs/viz_factory/tests/test_data/`. |
 
 
 ## Notes

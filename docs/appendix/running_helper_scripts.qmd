@@ -92,19 +92,7 @@ The output folder defaults to `tmp/demo_data_generated`; files that exist are no
 
 ---
 
-## 5. Data analysis recipe Debugging Scripts
-
-### `debug_bootstrap_viz_yamls.py`
-
-Bootstraps VizFactory YAML test stubs from existing TSV test data in `libs/viz_factory/tests/test_data/`.
-
-```bash
-./.venv/bin/python assets/scripts/debug_bootstrap_viz_yamls.py
-```
-
----
-
-## 6. Figshare Integration Scripts
+## 5. Figshare Integration Scripts
 
 These scripts are for the multi-stage Figshare AMR dataset integration pipeline. Run them in order:
 
