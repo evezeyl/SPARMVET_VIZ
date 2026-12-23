@@ -78,9 +78,10 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     _open_app(page, dev_app.url)
     _choose_recipe(page, RECIPE)
     page.locator("#session_list_continue_0").click()
-    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=180_000)
+    page.wait_for_selector(".nav-link:has-text('Quality Control'), #home_groups_nav .nav-link, .spv-lin-staged, #audit_nodes_tier3", state="attached", timeout=180_000)
     wait_shiny(page, 120_000)
-    enter_audit(page)
+    set_mode(page, "audit")          # the session comes back in the mode it was saved in
+    wait_shiny(page, 120_000)
     the_steps_are_back("Continue in the list of sessions")
 
     # A new page, a new session first, then Restore on the card of the saved one

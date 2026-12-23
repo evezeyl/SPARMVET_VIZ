@@ -456,9 +456,6 @@ class Page:
         self.input.values[key] = 1
         self.effect("_handle_session_actions")
         assert self.state().get("session_id") == session_id, self.home.notes
-        for kind, m in self.home.notes:
-            if kind in ("error", "warning"):
-                print("NOTE", kind, m)
         assert not [m for kind, m in self.home.notes if kind in ("error", "warning")], self.home.notes
         self.settle()
         return self
@@ -548,11 +545,11 @@ def test_a_step_comes_back_exactly_after_restore_and_after_export_and_import(nam
     assert changed, "a step that changes no table proves nothing"
     (tmp_path / "session.zip").write_bytes(zipped)
 
-    again = pages("live").restore(session_id)
+    again = pages("live").open_session().restore(session_id)          # as in the app: a new session on the data, then Restore on the card of the saved one
     assert steps_of(again.state()) == saved
     assert_same(tables, again.snapshot())
 
-    elsewhere = pages("other_computer")
+    elsewhere = pages("other_computer").open_session()
     elsewhere.import_zip(tmp_path / "session.zip")
     elsewhere.restore(session_id)
     assert steps_of(elsewhere.state()) == saved
@@ -569,7 +566,7 @@ def test_a_results_bundle_imported_elsewhere_gives_the_same_steps_and_tables(nam
     assert "EXPORT_NOT_CREATED.txt" not in zipfile.ZipFile(io.BytesIO(data)).namelist(), live.home.notes
     (tmp_path / "bundle.zip").write_bytes(data)
 
-    elsewhere = pages("other_computer")
+    elsewhere = pages("other_computer").open_session()
     elsewhere.import_zip(tmp_path / "bundle.zip", bundle=True)
     elsewhere.restore(session_id)
     assert steps_of(elsewhere.state()) == saved
@@ -599,11 +596,11 @@ def test_a_reshuffled_plot_is_drawn_as_the_same_picture_after_restore_and_import
     session_id = live.state()["session_id"]
     (tmp_path / "session.zip").write_bytes(live.session_zip())
 
-    again = pages("live", real_figures=True).restore(session_id)
+    again = pages("live", real_figures=True).open_session().restore(session_id)
     assert again.state()["plot_overrides"] == pins
     assert picture(again) == shuffled
 
-    elsewhere = pages("other_computer", real_figures=True)
+    elsewhere = pages("other_computer", real_figures=True).open_session()
     elsewhere.import_zip(tmp_path / "session.zip")
     elsewhere.restore(session_id)
     assert elsewhere.state()["plot_overrides"] == pins
