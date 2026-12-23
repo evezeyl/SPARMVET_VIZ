@@ -26,7 +26,7 @@ import pytest
 
 from app.modules.audit_add import (ADD_LABEL, NOT_MARKED, REASON_NEEDED_LINE, added_notice, can_add, counter_line, coverage_sentences, decision_ids, decisions, leave_question, pending_places,
                                    removal_notice, several_places_line, stamp_added, verified_card_line, written_places)
-from app.modules.audit_places import nodes_signature, place_step_records, place_words, steps_by_place_yaml
+from app.modules.audit_places import nodes_signature, place_namer, place_step_records, steps_by_place_yaml
 from app.modules.session_manager import make_audit_step
 from utils.recipe_graph import build_graph
 
@@ -125,17 +125,21 @@ def test_the_leaving_question_counts_the_pending_places():
 
 
 # -- the records and the coverage ------------------------------------------------------------------------------------------------------------------
-@pytest.fixture(scope="module")
-def graph():
+def _raw():
     from pathlib import Path
     from utils.table_keys import load_data_analysis_recipe
-    return build_graph(load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw)
+    return load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw
+
+
+@pytest.fixture(scope="module")
+def graph():
+    return build_graph(_raw())
 
 
 def test_the_export_records_carry_the_mark_the_places_and_the_counts_only_for_a_step_that_has_them(graph):
     added = stamp_added([node("T1:ResFinder", "d1")], "2026-12-01T09:00:00", "AB", PLACES, {"T1:ResFinder": EFFECT})
     old = node("T1:ResFinder", "old1")
-    records = place_step_records(graph, added + [old])
+    records = place_step_records(graph, added + [old], _raw())
     assert records[0]["user_verified"] is True and records[0]["verified_at"] == "2026-12-01T09:00:00" and records[0]["verified_by"] == "AB"
     assert records[0]["decision_places"] == PLACES and records[0]["rows_before"] == 100 and records[0]["rows_after"] == 60
     assert "user_verified" not in records[1] and "decision_places" not in records[1] and "rows_before" not in records[1]
@@ -146,33 +150,33 @@ def test_the_export_records_carry_the_mark_the_places_and_the_counts_only_for_a_
 
 def test_a_decision_written_at_some_places_is_partial_and_the_sentence_says_which_are_not_written(graph):
     added = stamp_added([node("T1:ResFinder", "d1")], "t", "AB", PLACES, {"T1:ResFinder": EFFECT}) + stamp_added([node("T2:hits_by_gene_count", "d1")], "t", "AB", PLACES, {})
-    records = place_step_records(graph, added)
+    records = place_step_records(graph, added, _raw())
     [d] = decisions(records)
     assert d["written"] == ["T1:ResFinder", "T2:hits_by_gene_count"] and d["not_written"] == ["T3:hits_no_hit_labelled"] and d["partial"] is True
-    [sentence] = coverage_sentences(records, place_words)
-    assert "written at 2 of 3 places" in sentence and "100 rows before, 60 after" in sentence and "NOT written at: Place hits_no_hit_labelled (tier 3)" in sentence and "PARTIAL DECISION" in sentence
+    [sentence] = coverage_sentences(records, place_namer(graph, _raw()))
+    assert "written at 2 of 3 places" in sentence and "100 rows before, 60 after" in sentence and 'NOT written at: T3: Gene hits, an empty gene shown as "no hit" (for the heatmap)' in sentence and "Place hits" not in sentence and "(tier" not in sentence and "PARTIAL DECISION" in sentence
     assert "identity" in sentence
 
 
 def test_a_complete_decision_is_not_partial_and_an_old_step_is_never_called_partial(graph):
     every = stamp_added([node(p, "d1") for p in PLACES], "t", "", PLACES, {})
-    [sentence] = coverage_sentences(place_step_records(graph, every))
+    [sentence] = coverage_sentences(place_step_records(graph, every, _raw()))
     assert "written at 3 of 3 places" in sentence and "PARTIAL" not in sentence and "NOT written" not in sentence
-    [d] = decisions(place_step_records(graph, [node("T1:ResFinder", "old1")]))
+    [d] = decisions(place_step_records(graph, [node("T1:ResFinder", "old1")], _raw()))
     assert d["partial"] is False and d["intended"] == ["T1:ResFinder"]
     assert coverage_sentences([]) == [] and decisions([]) == []
 
 
 def test_removing_a_place_of_a_decision_makes_it_partial_without_a_word_from_the_user(graph):
     added = stamp_added([node(p, "d1") for p in PLACES], "t", "", PLACES, {})
-    [d] = decisions(place_step_records(graph, added[:2]))        # the bin removed the T3 place
+    [d] = decisions(place_step_records(graph, added[:2], _raw()))        # the bin removed the T3 place
     assert d["partial"] is True and d["not_written"] == ["T3:hits_no_hit_labelled"]
 
 
 def test_two_decisions_make_two_sentences_in_the_order_added(graph):
     a = stamp_added([node("T1:ResFinder", "d1", 90)], "t", "", ("T1:ResFinder",), {})
     b = stamp_added([node("T1:ResFinder", "d2", 50)], "t", "", ("T1:ResFinder",), {})
-    sentences = coverage_sentences(place_step_records(graph, a + b))
+    sentences = coverage_sentences(place_step_records(graph, a + b, _raw()))
     assert len(sentences) == 2 and "value=90" in sentences[0] and "value=50" in sentences[1]
 
 

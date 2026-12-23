@@ -87,8 +87,8 @@ def test_the_words_and_the_records_name_a_named_place(graph):
     assert place_line("T1:T", r) == "Table T: Table, T1"
     assert place_line("T3:t3a", r) == "First three of A: Place, T3"
     assert place_line("T2:gone", r) == "gone: Place, T2", "a place the recipe does not have keeps its readable id"
-    records = place_step_records(graph, [node("T3:t3a", "x1"), node("T1:J", "x2")])
-    assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "Place t3a (tier 3)", ["p_3", "p_3b"]), ("x2", "Table J (tier 1)", ["p_j"])]
+    records = place_step_records(graph, [node("T3:t3a", "x1"), node("T1:J", "x2")], r)
+    assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "T3: First three of A", ["p_3", "p_3b"]), ("x2", "T1: Join J", ["p_j"])]
 
 
 def test_a_step_at_a_named_t3_is_written_into_that_place_and_nowhere_else():

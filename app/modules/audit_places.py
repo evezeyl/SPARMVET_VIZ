@@ -16,7 +16,7 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:reaches_places, function:effective_place, function:audited_shape, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_words, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:reaches_places, function:effective_place, function:audited_shape, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_words, function:place_namer, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
 # consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
@@ -27,11 +27,12 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime
 import json
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from utils.t3_translator import UntranslatableNode, translate_t3_node
 from utils import display_names
 from utils.recipe_tiers import PLACE_KINDS, PLOT_STEPS, named_place_index, tier_number
+from app.modules import place_path
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
 from utils.audit_copy import AuditCopy, AuditCopyError, add_step, add_step_for_plot, require_reason, start_audit
@@ -226,8 +227,14 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
 # ---------------------------------------------------------------------------------------------------------------------
 
 
+def place_namer(graph: RecipeGraph, raw: Any) -> Callable[[str], str]:
+    """The function that names a place in the export report: the SAME function HOME uses on its screen (`place_path.place_text_with_table`: "T2: <ui_label>", "T1: <table>"), so the report and the
+    screen cannot drift (D-1704). A place the recipe does not have is named by its id, never by another place; an empty place by an empty text."""
+    return lambda place: place_path.place_text_with_table(graph, raw, place) if place else ""
+
+
 def place_words(place: str) -> str:
-    """A place in plain words: `T1:ResFinder` is "Table ResFinder (tier 1)", `T2:one_row` is "Place one_row (tier 2)", `T3:per_country` is "Place per_country (tier 3)". The words of
+    """A place in plain words for a message where no recipe is at hand (NOT the export report: that uses `place_namer`, D-1704): `T1:ResFinder` is "Table ResFinder (tier 1)", `T2:one_row` is "Place one_row (tier 2)", `T3:per_country` is "Place per_country (tier 3)". The words of
     a named place say its id (no recipe is at hand here); `place_line` says its `ui_label`. PROVISIONAL words."""
     tier, _, name = (place or "").partition(":")
     if tier == "T1" and name:
@@ -252,14 +259,15 @@ def place_line(place: str, raw: Any) -> str:
     return f"{label}: Place, T{tier_number(tier)}"
 
 
-def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[str, Any]]:
+def place_step_records(graph: RecipeGraph, nodes: Iterable[dict], raw: Any) -> List[Dict[str, Any]]:
     """One record per committed node written at a place, in commit order, for `audit_steps.yaml`, the README and the report: id, place (as a node id and in words), the plot it was
     started from, the action it is (`node_type`) with its parameters, the reason, the date it was APPLIED (`applied_at`; `created_at`, the staging time, for a step stored before that key existed) and the plots built from the place (`plots`), and, for a step added with "Confirm and add", `user_verified`, `verified_at`, `verified_by`, `decision_places` and the rows and columns before and after at the place (D-0782). A place the graph does not have lists no plot."""
     records: List[Dict[str, Any]] = []
+    name_of = place_namer(graph, raw)      # `raw`: the recipe the graph was built from; the place is named as HOME names it (D-1704)
     for node in nodes:
         place = node.get("place") or ""
         records.append({
-            "id": node.get("id"), "place": place, "place_words": place_words(place), "started_from": (node.get("started_from") or "").removeprefix("subtab_"),
+            "id": node.get("id"), "place": place, "place_words": name_of(place), "started_from": (node.get("started_from") or "").removeprefix("subtab_"),
             "action": node.get("node_type", "unknown"), "params": dict(node.get("params") or {}), "reason": node.get("reason", ""),
             "committed_at": node.get("applied_at") or node.get("created_at", ""),
             "plots": [node["for_plot"]] if node.get("for_plot") else (plots_below(graph, [place]) if graph.has_node(place) else []),
