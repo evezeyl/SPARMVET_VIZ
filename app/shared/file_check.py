@@ -19,7 +19,7 @@ Consumed by: `app/modules/data_import_check.py` (HOME's Data Import: `_check_one
 If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
-# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
+# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
 # consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py, app/blueprint/screen_model.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
@@ -50,6 +50,9 @@ TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy.
 UTF8_GUIDE_POINTER = (" The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" "
                       "(online: https://evezeyl.github.io/SPARMVET_VIZ/).")
 
+# PROVISIONAL wording (Eve, 2026-12-23, item 348): where TEST_LAB is offered, a screen that refuses a file by its name (BLUEPRINT) says which Test Lab tool converts it. One sentence, shared.
+TEST_LAB_CONVERT_POINTER = (" Test Lab, \"Prepare and check files\", converts a file to a UTF-8 tab-separated copy: use it, then upload the copy.")
+
 _COMMA = {".csv": "a comma-separated file"}
 _EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
 _KINDS = {"local_tsv": "tsv", "local_parquet": "parquet"}
@@ -67,7 +70,8 @@ def table_kind(schema: Any) -> str:
     return _KINDS.get(source.get("type"), "") if isinstance(source, dict) else ""
 
 
-def _format_refusal(name: str, kind: str) -> Optional[str]:
+def _format_refusal(name: str, kind: str, reader: str = "This dataset", converter: str = "Data Import does not convert files",
+                    cannot: str = "this dataset can be read from") -> Optional[str]:
     """The refusal of a file whose format is not the format the table is read from (`table_kind`), or None when it is.
     Converting a file for the user is not decided, so none is done: the user converts it and uploads it again."""
     suffix = Path(name).suffix.lower()
@@ -76,23 +80,25 @@ def _format_refusal(name: str, kind: str) -> Optional[str]:
     if suffix == ".parquet" and kind == "parquet":
         return None
     if kind == "parquet":
-        return say(f"This dataset is read from a Parquet file; '{name}' is not, and Data Import does not convert files.",
+        return say(f"{reader} is read from a Parquet file; '{name}' is not, and {converter}.",
                    "Upload a Parquet file for this dataset.")
     kinds = {**_COMMA, **_EXCEL}
     if suffix in kinds:
-        return say(f"'{name}' is {kinds[suffix]}. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
+        return say(f"'{name}' is {kinds[suffix]}. {reader} is read from a tab-separated file (.tsv), and {converter}.",
                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
     if suffix == ".parquet":
-        return say(f"'{name}' is a Parquet file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
+        return say(f"'{name}' is a Parquet file. {reader} is read from a tab-separated file (.tsv), and {converter}.",
                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
-    return say(f"'{name}' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv).",
+    return say(f"'{name}' is not a file type {cannot}. It is read from a tab-separated file (.tsv).",
                "Upload a tab-separated file (.tsv).")
 
 
-def name_refusal(name: str, kind: str = "tsv") -> Optional[str]:
+def name_refusal(name: str, kind: str = "tsv", test_lab_offered: bool = False) -> Optional[str]:
     """The one rule of the file NAME, public for the screens that take a data file without a table schema (BLUEPRINT, D-1000): None when `name` has the format `kind`
-    ("tsv" by default), else the refusal of `check_file`, word for word. The content is never looked at."""
-    return _format_refusal(name, kind)
+    ("tsv" by default), else the refusal of `check_file`, in the words of a screen that has no dataset and no Data Import panel (PROVISIONAL words). The content is never
+    looked at. `test_lab_offered` adds the one sentence that says where Test Lab converts the file (`TEST_LAB_CONVERT_POINTER`)."""
+    refusal = _format_refusal(name, kind, reader="A table", converter="the file is not converted here", cannot="a table can be read from")
+    return refusal + TEST_LAB_CONVERT_POINTER if refusal and test_lab_offered else refusal
 
 
 def reason(exc: BaseException, test_lab_offered: bool = False) -> str:

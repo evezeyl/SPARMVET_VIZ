@@ -55,9 +55,10 @@ def _new_recipe(browser, url: str, tmp_path_factory, name: str) -> Page:
     page.set_input_files("#bp-data_files", str(data))
     expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
     page.select_option("#bp-idcol_isolates_tsv", "isolate")
+    page.select_option("#bp-kind_isolates_tsv", "data")
     page.click("#bp-create_session")
     _wait(page)
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine
     return page
 
 
@@ -169,7 +170,7 @@ def test_discard_changes_nothing_and_a_proposal_that_fails_the_check_says_so(hel
     _wait(page)
     expect(page.locator("#bp-helper_proposal")).to_have_count(0)
     expect(page.locator("#bp-helper_note")).to_contain_text("Nothing was changed")
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine
     expect(page.locator("#bp-undo")).to_be_disabled()                        # nothing was written, so there is nothing of Claude's to undo
 
 

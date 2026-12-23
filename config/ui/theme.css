@@ -1414,6 +1414,10 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
 .spv-bp-title { font-size: 1.0rem; font-weight: 700; color: #345beb; }
 .spv-bp-sub { font-size: 0.75rem; color: #6c757d; }
+/* the grey text of the top banner is on a new line under the title, as in GALLERY and TEST_LAB (Eve, item 348) */
+.spv-bp-titles { display: flex; flex-direction: column; margin-right: 8px; }
+.spv-bp-titles .spv-bp-title { line-height: 1.3; }
+.spv-bp-titles .spv-bp-sub { display: block; line-height: 1.4; }
 .spv-bp-check { font-size: 0.8rem; font-weight: 700; color: #1a1a1a; }
 .spv-bp-h { font-size: 0.85rem; font-weight: 700; color: #1a1a1a; }
 .spv-bp-message { font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #d5efec; border-left: 3px solid #0b6358; border-radius: 4px; padding: 6px 10px; }

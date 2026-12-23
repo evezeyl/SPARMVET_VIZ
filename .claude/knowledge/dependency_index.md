@@ -159,9 +159,9 @@
 
 ## `app/blueprint/new_recipe_flow.py`
 - **Role:** `info`
-- **provides:** `class:UploadedFiles`, `function:create_session`, `class:Created`
+- **provides:** `function:card_key`, `class:CardChoice`, `function:id_clashes`, `class:UploadedFiles`, `function:create_session`, `class:Created`, `class:Preview`, `function:preview_of`, `constant:PREVIEW_ROWS`
 - **consumes:** `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
-- **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_new_recipe_flow.py`
+- **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_new_recipe_flow.py`, `app/tests/test_blueprint_new_recipe_steps.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
 
 ## `app/blueprint/preview_service.py`
@@ -180,16 +180,16 @@
 
 ## `app/blueprint/scaffold.py`
 - **Role:** `info`
-- **provides:** `function:read_tables`, `function:scaffold`, `function:table_schema`, `constant:TABLE_KINDS`, `constant:KIND_DATA`, `constant:KIND_ADDITIONAL`, `constant:KIND_METADATA`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
+- **provides:** `function:read_tables`, `function:read_file`, `function:column_note`, `function:check_readable`, `function:scaffold`, `function:scaffold_tables`, `function:table_schema`, `constant:TABLE_KINDS`, `constant:KIND_DATA`, `constant:KIND_ADDITIONAL`, `constant:KIND_METADATA`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
 - **consumes:** `app/shared/file_check.py (reason`, `name_refusal)`, `libs/ingestion/src/ingestion/ingestor.py (check_text_encoding)`, `libs/utils/src/utils/errors.py (NotUtf8Error)`, `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
-- **consumed_by:** `app/tests/test_blueprint_scaffold.py`, `app/blueprint/screen_model.py`, `app/tests/test_blueprint_add_table.py`
+- **consumed_by:** `app/tests/test_blueprint_new_recipe_steps.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_scaffold.py`, `app/blueprint/screen_model.py`, `app/tests/test_blueprint_add_table.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225`, `D-1135)`
 
 ## `app/blueprint/screen.py`
 - **Role:** `info`
 - **provides:** `function:blueprint_ui`, `function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place`, `D-1407)`
-- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
-- **consumed_by:** `app/tests/test_blueprint_add_table_browser.py`, `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
+- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumed_by:** `app/tests/test_blueprint_new_recipe_steps_browser.py`, `app/tests/test_blueprint_new_recipe_refused_then_right_browser.py`, `app/tests/test_blueprint_add_table_browser.py`, `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (sections 37`, `41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)`
 
 ## `app/blueprint/screen_model.py`
@@ -201,10 +201,16 @@
 
 ## `app/blueprint/settings.py`
 - **Role:** `info`
-- **provides:** `class:BlueprintSettings`, `class:ScreenHooks`
+- **provides:** `class:BlueprintSettings (test_lab_offered: the deployment offers Test Lab)`, `class:ScreenHooks`
 - **consumes:** `app/shared/gate.py (NameCheck)`, `app/shared/engines.py (PlotEngines)`
 - **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/blueprint/helper_tab.py`, `app/tests/test_blueprint_screen_model.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 1.6`, `6.1`, `13)`
+
+## `app/blueprint/words.py`
+- **Role:** `info`
+- **provides:** `constant:KIND_NOT_CHOSEN`, `constant:METADATA_JOIN_LINE`, `function:kind_not_chosen`, `constant:FILES_TAKEN`, `constant:NEXT_JOIN_LINE`, `constant:KIND_CHOICES`, `function:files_taken`, `function:created_line`, `function:preview_title`, `function:preview_line`
+- **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_new_recipe_steps.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
 
 ## `app/handlers/__init__.py`
 - **Role:** `ref`
@@ -1004,7 +1010,7 @@
 
 ## `app/shared/file_check.py`
 - **Role:** `info`
-- **provides:** `constant:SEPARATOR`, `constant:HEADERS_WAY_OUT`, `constant:TEST_LAB_WAY_OUT`, `constant:UTF8_GUIDE_POINTER`, `function:say`, `function:table_kind`, `function:name_refusal`, `function:reason`, `class:FileCheck`, `function:check_file`
+- **provides:** `constant:SEPARATOR`, `constant:HEADERS_WAY_OUT`, `constant:TEST_LAB_WAY_OUT`, `constant:TEST_LAB_CONVERT_POINTER`, `constant:UTF8_GUIDE_POINTER`, `function:say`, `function:table_kind`, `function:name_refusal`, `function:reason`, `class:FileCheck`, `function:check_file`
 - **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file`, `D-1687)`, `libs/utils/src/utils/errors.py (NotUtf8Error`, `SPARMVET_Error)`, `libs/utils/src/utils/id_completion.py (METADATA_ID`, `declared_id_columns`, `duplicate_ids`, `duplicate_ids_refusal)`
 - **consumed_by:** `app/modules/data_import_check.py`, `app/blueprint/scaffold.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`, `app/tests/test_file_check.py`, `app/tests/test_data_import_check.py`, `app/tests/test_data_import_not_utf8_hint.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-1162`, `D-1000`, `D-0775`, `D-0828`, `D-1190)`, `.claude/design/studies/testlab_2026-12/round4/design.md (2.2`, `7)`, `.claude/design/spaces/HOME.md section 16`
@@ -1268,6 +1274,21 @@
 ## `app/tests/test_blueprint_new_recipe_flow.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
+
+## `app/tests/test_blueprint_new_recipe_refused_then_right_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`, `app/blueprint/new_recipe_flow.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
+
+## `app/tests/test_blueprint_new_recipe_steps.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `app/shared/file_check.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
+
+## `app/tests/test_blueprint_new_recipe_steps_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/words.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
 
 ## `app/tests/test_blueprint_one_table_branch.py`

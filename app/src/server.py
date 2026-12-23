@@ -264,7 +264,7 @@ def server(input, output, session):
         from app.blueprint.settings import BlueprintSettings
         from app.modules.name_budget import name_problem
         blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), data_folders=bootloader.allowed_data_folders, edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
-                                                 name_check=name_problem, plot_engines=viz_factory, alerts=_blueprint_alert,
+                                                 name_check=name_problem, plot_engines=viz_factory, alerts=_blueprint_alert, test_lab_offered=bootloader.is_enabled("test_lab_enabled"),
                                                  helper=HelperPanel.from_bootloader(bootloader)))      # the Claude helper's tab, None when the deployment does not offer it (BP-S20)
 
     # Gallery: filtering and preview only — static reference browser (rules_ui_dashboard.md §5)
