@@ -1,5 +1,20 @@
 # Handoff: active state (last update 2026-12-23)
 
+## OPEN STATE 2026-12-23 (evening)
+
+The blocks below this one are history. The LIVE state is the coordinator's progress file `tmpAI/coordinator/progress_2026-12-23.md` (main checkout): read it first.
+
+**Merged:** merges 9b2117aae and cd9039ed1; the records of the answers 308 to 380 (ledger D-1699 to D-1772; D-1689 retired, replaced by D-1745). Items 381 to 383 (AR1 table, new demo data files, ResFinder genes with their category) have no ledger line yet.
+
+**Eve, 2026-12-23: finish and merge first.**
+
+- Batch E (`task/merge-1223e`): the flag comments, items 354, 355 and 380.
+- Batch F: the BLUEPRINT new recipe (`bp-new-recipe-steps`), the guide window (`guide-window`), the incomplete removal with items 366 to 368 (`merge-1223d`, `incomplete-removal`).
+- Then TEST_LAB (`testlab-screen-2`), after her look.
+- The design of the lab sessions (379) is paused.
+
+**Also open:** `exploration-audit-doc`, `release-anthropic-zip`; older TEST_LAB worktrees `testlab-screen` and `testlab-fix` are still there.
+
 ## 2026-12-23, merges 9b2117aae and cd9039ed1 (records pass; read first)
 
 - Merged 9b2117aae (each test process removes its own browser state folder) and cd9039ed1 (docstring-only changes select no browser tests; docs use the current action names). All gates clean.
