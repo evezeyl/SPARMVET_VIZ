@@ -1123,6 +1123,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **399 (Exploration and Audit page, B1; hygiene of the repository) The line and its urgency:** Her answer (Eve, 2026-12-23): yes to the CLAUDE.md line: "The design pages are in `.claude/design/spaces/`, one page per topic. For Exploration and Audit read `home_exploration.md` and `home_audit.md` first. If another page or the code says otherwise, stop and report it." (added with the move). And: the final design is to be clean, with no contradictions; agents are sent to find out what is what; this hygiene task of the repository is to be done as soon as possible.
 
+**400 (Exploration and Audit page, B2; who keeps the chain) :** Her answer (Eve, 2026-12-23): OK to B2 (the four places that name ADR-099 as source name "Eve, 2026-11-12"; the rules keep every word). And: the coordinator finds the best timing for the hygiene; the coordinator is responsible for keeping the chain of changes, so that there is one source of truth about the decisions when builders build and when questions are reviewed; this also finds contradictions better; without it errors come in that cost time and money.
+
 
 
 
