@@ -21,6 +21,8 @@
 - **G.** Ask plainly: say what was understood, the readings and an example; one numbered list; a default is never a decision.
 - **H.** A contradiction between records stops the work and is reported at once; nobody resolves it silently.
 
+**[ADDED]** Eve's decision (`D-1804`), in an agent's words, on rule H: before a contradiction goes to her, its history is traced (when each side was decided, what she was asked, whether it was reviewed since) and only what still contradicts reaches her, so that she is not asked again what she has already settled.
+
 ## 3. The workers
 
 Text of M150 point 3, in sentences:
@@ -76,6 +78,7 @@ Her text: the goal (section 1), rules A to H (section 2), the workers (section 3
 7. Added in the first round after her answers (2026-11-16, ledger `D-0153` to `D-0163`), builder's wording of her decisions: section 9; in section 6 the paragraph marked "CHANGED by Eve", the sentence on how the hook gates agents, and the text of what a scout report is saved by; in section 5 the exception line and the line on quoting only DECIDED lines.
 8. (Removed 2026-11-29, `D-0791`: the fix-round rules of the hook on `NONE-CHECKED` and numbers.)
 9. (Removed 2026-11-29, `D-0791`: the meaning of `NONE-CHECKED`, the definition of quoted words and `agent_dispatch_howto.md` section 8; old text in `.claude/outdated/`.)
+10. Added 2026-12-23: the paragraph on tracing the history of a contradiction, after rule H in section 2 (her decision `D-1804`, an agent's words).
 
 ## 9. Decided by Eve after the first version, 2026-11-16 (ledger `D-0153` to `D-0166`; channel M156 to M158)
 

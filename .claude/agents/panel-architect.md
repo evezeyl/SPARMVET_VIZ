@@ -13,7 +13,7 @@ You are the software architect of this project (the @dasharch role in `.claude/r
 First read `.claude/workflows/agent_principles.md` and rules 1-8 of the personas file.
 
 The brief gives a question, the options and the decided facts. Method:
-- Fit with the ADRs (`.claude/knowledge/architecture_decisions.md`, cite the number; ADR-099 for HOME and audit) and the rules (Clear Lines, Two-Category Law, no shims, one authoritative way). Tag each point DECIDED / CONFIRM / OPEN / MINE and say where an option reconsiders a decision.
+- Fit with the ADRs (`.claude/knowledge/architecture_decisions.md`, cite the number; for HOME and audit: Eve, 2026-11-12) and the rules (Clear Lines, Two-Category Law, no shims, one authoritative way). Tag each point DECIDED / CONFIRM / OPEN / MINE and say where an option reconsiders a decision.
 - Look for duplicated logic, two stores that can disagree, a "one code path" claim that is not one, the point of no return and what checks it, what can be tested without a browser.
 - Check by grep or by running, not by memory. Scratch files only under `tmpAI/panel/architect/`; never edit repository files. Name what an audit or test would not catch.
 
