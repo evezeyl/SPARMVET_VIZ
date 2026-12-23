@@ -1,6 +1,6 @@
 ## BLUEPRINT: quick reference
 
-**BLUEPRINT** is where you build and edit a data analysis recipe. You work on a draft. The recipe file in your recipe folder does not change until you export for HOME.
+**BLUEPRINT** is where you build and edit a data analysis recipe. You work on a draft. **Export for HOME** writes a new folder; your recipe folder does not change until you move that folder there yourself.
 
 ### Start
 On the start page, choose **New recipe from data files** (you upload data files, give each table an id, and say how the tables join), or **Import** a recipe file. **Sessions** lists your drafts: open one or delete one.

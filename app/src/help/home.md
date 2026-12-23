@@ -25,6 +25,7 @@ The badge next to the table says which table it is and when two tables are the s
 - In **Exploration**, a filter changes the **table only**. Use it to check "what is this data?". It does not change any plot, and it is never saved or exported. A badge says "N preview filter(s) on, not saved".
 - When you change what you view (the table to view, the source table, the plot tab, the mode or the recipe), the staged and applied filters are removed and a notice says so. Nothing is carried over silently.
 - In **Audit** mode the same form builds the condition of an audit step. There is no Apply.
+- Under each filter the box **Keep the rows with no value in this column** says what happens to rows that are empty in that column, with the number of such rows. It starts ticked for "not equal" and "none of" and unticked for the others. Check it before you add the step.
 
 ### Adding an audit step (Audit mode)
 A step is added in this order, one step at a time.
@@ -57,8 +58,8 @@ The button **?Recipe**, above Info, opens the guide the author of the recipe wro
 ### Data Preview
 Shows up to the first 100 rows of the table you chose to view for the active plot. Toggle **All rows** to remove the cap. In Exploration the column selector above the table hides columns from the preview only. In Audit mode, deselecting a column of a table is the start of a drop step.
 
-### Export
-Set a bundle label, pick a **Quality** preset (Web or Publication ≥600 DPI), a **Plot format** (PNG / SVG / PDF), a **Report format** (HTML / PDF / DOCX), and the plot size in inches, then click **Export Bundle**. Every export holds all plots of the loaded recipe. The bundle contains the plots, the underlying data, the data analysis recipe YAML, and a report with your audit trail. Only filters sent to audit are exported — exploration-only filters never are.
+### Reproducibility bundle
+Set a bundle label, pick a **Quality** preset (Web or Publication ≥600 DPI), a **Plot format** (PNG / SVG / PDF), a **Report format** (HTML / PDF / DOCX), and the plot size in inches, then click **Export Bundle**. Every export holds all plots of the loaded recipe. The bundle contains the plots, the underlying data, the data analysis recipe YAML, and a report with your audit trail. The bundle also holds your raw data files and your whole session. Check that they may be shared before you send it. Only filters sent to audit are exported — exploration-only filters never are.
 
 **Import bundle** (above the export fields) reads a reproducibility bundle made earlier and checks it (a session zip is refused there: use Import session in the Session panel); it stores a new session and never changes the app that is open. Nothing is opened by itself: find the session in the Session panel and press Restore.
 

@@ -9,7 +9,7 @@ Match two ID sets from different files (exact + fuzzy matching, pattern-based tr
 Generate a boilerplate data analysis recipe from uploaded files: inferred field types, primary-key candidate hints, and empty wrangling/plot stubs for you to fill in. Optionally bakes in ID Reconciliation steps produced above.
 
 ### Synthetic Data
-Generate synthetic test data matching a schema (AquaSynthesizer), including named error scenarios, for testing data analysis recipes without real data.
+**Dummy data from your files** makes test files with the same fake ids in every file. The other values are picked from your own files, so they are real values: this is not anonymisation. An older tool below it makes demo or stress-test data from column names.
 
 ### Anonymisation
 Anonymise a column in an uploaded file, producing an anonymised output plus a mapping file for later de-anonymisation (join the mapping back in Blueprint).
