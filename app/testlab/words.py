@@ -624,8 +624,27 @@ def merge_problem(value: str, files: Sequence[str]) -> str:
             f"Make them one sample, or go back and nothing is decided.")
 
 
-def merge_confirmed(number: int, value: str, files: Sequence[str]) -> str:
-    return f"decision {number}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one"
+def merge_rows_same(table: str) -> str:
+    return f"{table}: the rows of the two samples are identical."
+
+
+def merge_rows_differ(table: str, columns: Sequence[str]) -> str:
+    return f"{table}: the rows of the two samples differ in {', '.join(columns)}."
+
+
+def merge_rows_one_side(table: str) -> str:
+    return f"{table}: only one of the samples has rows in this file, so no row is doubled there."
+
+
+MERGE_WARNING = ("If the rows differ, the merge gives two rows for one id with values that disagree: nothing tells which row is right, so check them before you accept.")
+MERGE_METADATA = "In the metadata file a repeated id is refused by HOME: after the merge you will be asked which line to keep."
+MERGE_DATA = "In a data table several rows with one id are allowed: the copy will hold all of them."
+MERGE_LOOKUP = "In a table with no id column nothing is merged."
+
+
+def merge_confirmed(number: int, value: str, files: Sequence[str], rows: Sequence[str] = ()) -> str:
+    seen = (" Rows: " + " ".join(rows)) if rows else ""
+    return f"decision {number}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one.{seen}"
 
 STALE = "That is no longer open."
 QUESTION_MAKE_ONE = "Make them one sample"      # PROVISIONAL words

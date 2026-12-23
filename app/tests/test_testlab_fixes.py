@@ -19,7 +19,7 @@ from app.testlab.model import FileRefused, NeedsConfirm, PrepareModel, StaleItem
 CLOCK = lambda: "2026-01-01T00:00:00"
 
 
-def _two(tmp_path, a: bytes, b: bytes, similar_cap=None) -> PrepareModel:
+def _two(tmp_path, a: bytes, b: bytes, similar_cap=None, metadata: str = "") -> PrepareModel:
     m = PrepareModel(tmp_path / "scratch", clock=CLOCK, similar_cap=similar_cap)
     m.add("a.tsv", a)
     m.add("b.tsv", b)
@@ -28,6 +28,8 @@ def _two(tmp_path, a: bytes, b: bytes, similar_cap=None) -> PrepareModel:
     m.read_files()
     m.set_id("a.tsv", "id")
     m.set_id("b.tsv", "id")
+    if metadata:
+        m.set_metadata(metadata)
     m.check()
     return m
 
@@ -352,3 +354,54 @@ def test_no_sentence_is_typed_in_the_model_or_the_screen():
                             if isinstance(part, ast.Constant) and isinstance(part.value, str) and part.value.count(" ") >= 2:
                                 bad.append(f"{name}:{part.lineno}: {part.value[:50]}")
     assert not bad, "\n".join(bad)
+
+
+# ---------------------------------------------------------------------------------------------------- 5 the question tells whether the rows of the two samples are equal (item 341)
+def _typed_id_question(m: PrepareModel) -> object:
+    first = m.item_view()                                    # S001 / s001
+    with pytest.raises(NeedsConfirm):
+        m.press(first.item_id, "type", typed="S002")
+    return m.question()
+
+
+def test_the_question_says_when_the_rows_of_the_two_samples_are_identical_in_every_file(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t1\nT001\t5\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n")
+    q = _typed_id_question(m)
+    assert "a.tsv: the rows of the two samples are identical." in q.details
+    assert "b.tsv: the rows of the two samples are identical." in q.details
+    assert not any("differ in" in d for d in q.details)
+    assert any("two rows for one id with values that disagree" in d for d in q.details), "the risk is always said"
+
+
+def test_the_question_says_in_which_columns_the_rows_differ_and_warns_of_two_rows_for_one_id(tmp_path):
+    m = _two(tmp_path, b"id\tv\tx\nS001\t1\tp\nS002\t4\tp\nT001\t5\tq\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n")
+    q = _typed_id_question(m)
+    assert "a.tsv: the rows of the two samples differ in v." in q.details, "only the column that differs is named, not x"
+    assert "b.tsv: the rows of the two samples are identical." in q.details
+    assert "values that disagree" in " ".join(q.details)
+
+
+def test_a_file_that_has_only_one_of_the_samples_is_said_not_to_double_a_row(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t1\nT001\t5\n", b"id\tw\ns001\t7\nT001\t5\nU001\t2\n")
+    q = _typed_id_question(m)
+    assert "a.tsv: only one of the samples has rows in this file, so no row is doubled there." in q.details or any("b.tsv: only one" in d for d in q.details)
+
+
+def test_the_question_says_what_a_repeated_id_means_in_the_metadata_and_in_a_data_table(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t1\nT001\t5\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n", metadata="a.tsv")
+    q = _typed_id_question(m)
+    text = " ".join(q.details)
+    assert "In the metadata file a repeated id is refused by HOME" in text and "In a data table several rows with one id are allowed" in text
+    # and it is true: after the merge the metadata asks which line to keep, the data table does not
+    m.confirm_question()
+    titles = {m.item_view(i.id).title for i in m.run.open_items()}
+    repeats = [m.item_view(i.id) for i in m.run.open_items() if m.item_view(i.id).title == "A repeated id"]
+    assert len(repeats) == 1 and "a.tsv" in repeats[0].lines[0] and "b.tsv" not in repeats[0].lines[0], titles
+
+
+def test_the_record_carries_what_the_user_was_told_about_the_rows(tmp_path):
+    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t4\nT001\t5\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n")
+    _typed_id_question(m)
+    m.confirm_question()
+    record = m.record_bytes().decode("utf-8")
+    assert "confirmed that the samples become one" in record and "a.tsv: the rows of the two samples differ in v." in record

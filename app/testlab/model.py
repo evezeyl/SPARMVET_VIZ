@@ -75,6 +75,7 @@ class Question:
     confirm_label: str
     back_label: str
     item_id: str
+    details: tuple[str, ...] = ()      # per file: whether the rows of the two samples are identical or differ, and what happens to a repeated id there (item 341)
 
 
 LIBRARY_REFUSALS = (AssistantError, CleaningInputError, ReadRefused)      # what the libraries raise for a request they refuse; the screen shows each as one plain line
@@ -251,7 +252,7 @@ class PrepareModel:
         self._metadata = ""
         self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
         self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
-        self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files), ...) the user confirmed would join samples
+        self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, files, the sentences about the rows), ...) the user confirmed would join samples
         self._settled: dict[int, Settled] = {}                                 # decision number (the log's) -> the items it settled and the items it brought
 
     @property
@@ -757,7 +758,34 @@ class PrepareModel:
             new = [payload.suggestion] if key == "use" else ([typed] if key == "type" else [])
         else:
             return []
-        return merge_check(self._ids_now(run), own, new)
+        return [(v, f, frozenset(own)) for v, f in merge_check(self._ids_now(run), own, new)]
+
+    @staticmethod
+    def _merge_rows(run: Run, own, value: str) -> tuple:
+        """What the user must know before she makes samples ONE (item 341): for each table, are the rows of the samples she is changing (`own`) and the rows of the sample that already has
+        `value` identical, or do they differ (in which columns); and what a repeated id means in that kind of table. Read from the cells as the copies would hold them now; nothing is changed."""
+        lines, kinds = [], set()
+        for tab in run._state().tabs:
+            if tab.idcol < 0:
+                kinds.add("lookup")
+                continue
+            old = [row for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row) and row[tab.idcol] in own]
+            new = [row for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row) and row[tab.idcol] == value]
+            if not old or not new:
+                if old or new:
+                    lines.append(words.merge_rows_one_side(tab.label))
+                continue
+            width = max(len(r) for r in old + new)
+            differing = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.idcol
+                         and len({r[c] if c < len(r) else "" for r in old + new}) > 1]
+            lines.append(words.merge_rows_differ(tab.label, [vv.spelled(h) for h in differing]) if differing else words.merge_rows_same(tab.label))
+            kinds.add("metadata" if tab.source.table.is_metadata else "data")
+        notes = [words.MERGE_WARNING]
+        if "metadata" in kinds:
+            notes.append(words.MERGE_METADATA)
+        if "data" in kinds:
+            notes.append(words.MERGE_DATA)
+        return tuple(lines + notes)
 
     def _drop_question(self) -> None:
         self._question = None
@@ -768,8 +796,15 @@ class PrepareModel:
         return self._question[0] if self._question else None
 
     def _ask(self, item_id: str, hold: tuple, meets: list, typed: str = "") -> None:
-        text = " ".join(words.merge_problem(v, f) for v, f in meets)
-        self._question = (Question(text, words.QUESTION_MAKE_ONE, words.QUESTION_GO_BACK, item_id), hold, meets)
+        run = self._need_run()
+        text = " ".join(words.merge_problem(v, f) for v, f, _own in meets)
+        details = []
+        for v, f, own in meets:
+            for line in self._merge_rows(run, own, v):
+                if line not in details:
+                    details.append(line)
+        asked = [(v, f, tuple(self._merge_rows(run, own, v))) for v, f, own in meets]
+        self._question = (Question(text, words.QUESTION_MAKE_ONE, words.QUESTION_GO_BACK, item_id, tuple(details)), hold, asked)
         self._back = (item_id, typed)
         raise NeedsConfirm(text)
 
@@ -930,7 +965,8 @@ class PrepareModel:
             existing = self._ids_now(run)
             for g in groups:
                 if g.suggestions:
-                    meets += merge_check(existing, {m.value for m in g.group.members}, [g.suggestions[0].value])
+                    own = {m.value for m in g.group.members}
+                    meets += [(v, f, frozenset(own)) for v, f in merge_check(existing, own, [g.suggestions[0].value])]
         if meets:
             self._ask(self.current_item(), ("bulk", kind, scope, use), meets)
         return self._decide_bulk(run, kind, scope, use, meets)
@@ -1027,7 +1063,7 @@ class PrepareModel:
         """What the screen knows and the library's record does not: a value that the user confirmed would join samples (only decisions still in force), and what a decision settled. Written as comment lines at the end of `decisions.yaml` (a comment is not read back) and as lines of `report.txt`."""
         run = self._need_run()
         active = {e.number for e in run.active_decisions()}
-        lines = [words.merge_confirmed(n, vv.spelled(v), f) for n, meets in sorted(self._merges.items()) if n in active for v, f in meets]
+        lines = [words.merge_confirmed(n, vv.spelled(v), f, rows) for n, meets in sorted(self._merges.items()) if n in active for v, f, rows in meets]
         for d in self.decisions():
             if d.settled and (d.settled.gone or d.settled.new):
                 lines.append(words.record_settled(d.number, d.text, [f"{what} ({why})" for what, why in d.settled.gone], list(d.settled.new)))

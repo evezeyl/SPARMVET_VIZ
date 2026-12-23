@@ -562,7 +562,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 return ui.div(*similar, ui.div(words.NOTHING_TO_DECIDE, class_="spv-tl-note"), _goto_button(ns("go"), words.STEP_BUTTON_WRITE, "write"))
             return ui.div(*similar, ui.div(words.nothing_open(made), class_="spv-tl-note"), _goto_button(ns("go"), words.STEP_BUTTON_WRITE, "write"))
         asked = model.question()
-        ask = ([ui.div(ui.HTML(_md(asked.text)),
+        ask = ([ui.div(ui.HTML(_md(asked.text)), ui.tags.ul(*[ui.tags.li(ui.HTML(_md(d))) for d in asked.details]) if asked.details else ui.span(),
                        ui.div(ui.tags.button(asked.confirm_label, type="button", class_="spv-tl-btn spv-tl-danger", onclick=_send_once(ns("confirm_question"), "Date.now()")),
                               ui.tags.button(asked.back_label, type="button", class_="spv-tl-btn spv-tl-primary", onclick=_send_once(ns("cancel_question"), "Date.now()")), class_="spv-tl-row"),
                        class_="spv-tl-message spv-tl-ask", role="alertdialog")] if asked else [])
