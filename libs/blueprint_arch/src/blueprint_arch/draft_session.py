@@ -30,8 +30,8 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 `recipe/data/` for the data copies, the folder `imported/` for an include that left the recipe's folder, every sentence.
 
 # @deps
-# provides: class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
-# consumes: libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
+# provides: constant:IMPORT_LIMITS, class:ImportLimits, class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
+# consumes: libs/utils/src/utils/zip_check.py, libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py, app/blueprint/preview_service.py, app/blueprint/helper_proposal.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
 # @end_deps
@@ -39,16 +39,15 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 from __future__ import annotations
 
 import hashlib
-import json
 import os
+import posixpath
 import re
 import secrets
 import shutil
-import stat
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import yaml
@@ -59,12 +58,12 @@ from utils.durable_io import fsync_dir, fsync_file
 from utils.example_data import example_data_file_of, example_data_text, read_example_data
 from utils.path_length import path_problem
 from utils.recipe_check import RECIPE_ID_FORM, spec
-from utils import recipe_branch
+from utils import recipe_branch, zip_check
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
 from utils.recipe_guide import find_guide, guide_name, read_guide
 from utils.recipe_loader import RecipeReadCache, load_recipe
-from utils.strict_yaml import dump_plain, load_no_shortcuts
+from utils.strict_yaml import dump_plain, load_strict
 from utils.timestamps import now_iso
 
 SESSION_FORMAT = 1
@@ -75,7 +74,45 @@ PREVIEW_DIR = "preview"
 DATA_DIR = "data"                 # inside recipe/: the example-data file names `data/<file>` (D-1148)
 OUTSIDE_DIR = "imported"          # inside recipe/: a file the original included from outside its folder
 _SESSION_ID = re.compile(r"^s_\d{8}T\d{6}_[0-9a-f]{6}$")
-_TOP = (CARD, RECIPE_DIR, JOURNAL_DIR)    # what a session file (zip) may hold
+_KEPT_TEXT = re.compile(r"journal/texts/[0-9a-f]{64}")
+
+
+@dataclass(frozen=True)
+class ImportLimits:
+    """How large a session file may be before it is refused. The caller may hand in its own numbers."""
+    max_zip_bytes: int
+    max_unpacked_bytes: int
+    max_members: int
+
+
+# PROVISIONAL: the two sizes are the ones HOME's import starts with (D-0972, D-0973); the count is the builder's
+IMPORT_LIMITS = ImportLimits(max_zip_bytes=500 * 1024 * 1024, max_unpacked_bytes=2048 * 1024 * 1024, max_members=50_000)
+
+# PROVISIONAL words
+_MEMBER_WORDS = {
+    zip_check.EMPTY_NAME: "has an empty name",
+    zip_check.ABSOLUTE: "is an absolute path",
+    zip_check.PARENT_PART: "leaves the session folder",
+    zip_check.BACKSLASH: "holds a backslash",
+    zip_check.TOO_LONG: "has a name that is too long",
+    zip_check.SAME_NAME: "appears twice",
+    zip_check.NULL_CHARACTER: "holds a null character",
+    zip_check.SPECIAL_FILE: "is a link or a special file",
+    zip_check.ENCRYPTED: "is encrypted",
+    zip_check.COMPRESSION: "is compressed in a way the app does not read (only stored and deflate)",
+    zip_check.NOT_PLAIN: "has an empty or '.' part in its name",
+    zip_check.FORBIDDEN_CHARACTER: "holds a character that a file name cannot hold on every system",
+    zip_check.END_DOT_OR_SPACE: "has a part that ends with a dot or a space",
+    zip_check.DEVICE_NAME: "has a name that Windows reserves for a device",
+    zip_check.SAME_NAME_ELSEWHERE: "differs from another member only by capitals or the form of its letters",
+    zip_check.FILE_AND_FOLDER: "is a file and also a folder of other members",
+}
+
+
+def _size_words(code: str, limits: ImportLimits) -> str:
+    return {zip_check.ZIP_TOO_LARGE: f"the file is larger than {limits.max_zip_bytes} bytes",
+            zip_check.TOO_MANY_MEMBERS: f"it holds more than {limits.max_members} files",
+            zip_check.UNPACKED_TOO_LARGE: f"it would unpack to more than {limits.max_unpacked_bytes} bytes"}[code]
 
 
 class SessionRefused(Exception):
@@ -182,6 +219,10 @@ class DraftSession:
         if not self.recipe_file.is_file():
             raise SessionRefused(f"The recipe file {RECIPE_DIR}/{self.recipe_file.name} of the session '{self.name}' is missing; the session cannot be opened.")
         self.journal = Journal(self.recipe_folder, self.folder / JOURNAL_DIR, clock=clock)
+        try:
+            self.journal.check()
+        except EditRefused as error:
+            raise SessionRefused(f"The session '{self.name}' cannot be opened. {error.reason}")
         self._cache = RecipeReadCache()
         self._read: Optional[Tuple[Optional[dict], list]] = None
 
@@ -301,10 +342,10 @@ class DraftSession:
 
 def _read_card(folder: Path) -> dict:
     try:
-        card = load_no_shortcuts((folder / CARD).read_text(encoding="utf-8"))
+        card = load_strict((folder / CARD).read_text(encoding="utf-8"))
     except OSError:
         raise SessionRefused(f"The folder {folder.name} is not a BLUEPRINT session: it has no {CARD}.")
-    except (UnicodeDecodeError, yaml.YAMLError) as error:
+    except (ValueError, RecursionError, yaml.YAMLError) as error:
         raise SessionRefused(f"The card of the session {folder.name} cannot be read ({type(error).__name__}).")
     if not isinstance(card, dict):
         raise SessionRefused(f"The card of the session {folder.name} cannot be read (it is not a mapping).")
@@ -383,13 +424,14 @@ class DraftStore:
             except SessionRefused as error:
                 entries.append(SessionEntry(folder.name, folder.name, "", "", "", error.reason))
                 continue
-            last = str(card.get("created", ""))
-            log = folder / JOURNAL_DIR / "journal.jsonl"
-            if log.is_file():
-                lines = [line for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
-                if lines:
-                    last = str(json.loads(lines[-1]).get("time", last))
-            entries.append(SessionEntry(folder.name, str(card["name"]), str(card["recipe_id"]), str(card.get("created", "")), last))
+            created, problem = str(card.get("created", "")), None
+            last = created
+            try:
+                events = Journal(folder / RECIPE_DIR, folder / JOURNAL_DIR).check()
+                last = events[-1]["time"] if events else created
+            except EditRefused as error:
+                problem = error.reason
+            entries.append(SessionEntry(folder.name, str(card["name"]), str(card["recipe_id"]), created, last, problem))
         return sorted(entries, key=lambda e: (e.last_change, e.id), reverse=True)
 
     def open(self, session_id: str) -> DraftSession:
@@ -595,26 +637,58 @@ class DraftStore:
                 tmp.unlink()
         return target
 
-    def import_session(self, archive: Union[str, Path]) -> ImportResult:
+    def import_session(self, archive: Union[str, Path], *, limits: ImportLimits = IMPORT_LIMITS) -> ImportResult:
         """Unpack a session file (zip) into a NEW session (a new id; never merged into a session that exists). The SHA-256 of
-        every file the card lists is compared, and each difference is told (the files are imported as they are)."""
+        every file the card lists is compared, and each difference is told (the files are imported as they are).
+
+        The file is from somebody else: nothing becomes a session before its size, its members, its card, its edit history and
+        its include lines have passed; the first that does not refuses the whole file."""
         archive = Path(archive)
+        unreadable = f"{archive.name} cannot be read as a session file"
+
+        def refused(why: str) -> SessionRefused:
+            why = "".join(c if c.isprintable() else "?" for c in why)
+            return SessionRefused(f"{archive.name} is refused: {why.rstrip('.')}. Nothing was written.")
+
         try:
+            size = archive.stat().st_size
+            problem = zip_check.size_problem(size, None, max_zip_bytes=limits.max_zip_bytes, max_unpacked_bytes=limits.max_unpacked_bytes)
+            if problem:                     # before the zip is opened: opening reads its whole list of members
+                raise refused(_size_words(problem, limits))
             handle = zipfile.ZipFile(archive)
-        except (OSError, zipfile.BadZipFile) as error:
-            raise SessionRefused(f"{archive.name} cannot be read as a session file ({type(error).__name__}). Nothing was written.")
+        except (OSError, zipfile.BadZipFile, NotImplementedError, ValueError) as error:
+            raise SessionRefused(f"{unreadable} ({type(error).__name__}). Nothing was written.")
         with handle:
-            infos = [i for i in handle.infolist() if not i.is_dir()]
+            every = handle.infolist()
+            problem = zip_check.size_problem(size, every, max_zip_bytes=limits.max_zip_bytes, max_unpacked_bytes=limits.max_unpacked_bytes,
+                                             max_members=limits.max_members)
+            if problem:
+                raise refused(_size_words(problem, limits))
+            found = zip_check.names_problem(every, portable=True)
+            if found:
+                raise refused(f"the member {found[0].filename[:200]} {_MEMBER_WORDS[found[1]]}")
+            infos = [i for i in every if not i.is_dir()]
             for info in infos:
-                problem = _member_problem(info)
-                if problem:
-                    raise SessionRefused(f"{archive.name} is refused: {problem}. Nothing was written.")
-            names = {i.filename for i in infos}
+                if not _of_a_session(info.filename):
+                    raise refused(f"the member {info.filename[:200]} is not part of a session")
+            by_name = {i.filename: i for i in infos}
+            names = set(by_name)
             if CARD not in names:
                 raise SessionRefused(f"{archive.name} is not a BLUEPRINT session file (it has no {CARD}). Nothing was written.")
+            room = limits.max_unpacked_bytes
+
+            def unpack(info: zipfile.ZipInfo) -> bytes:
+                nonlocal room
+                try:
+                    data = zip_check.read_member(handle, info, room)
+                except zip_check.ZipUnreadable as error:
+                    raise refused(_size_words(error.code, limits) if error.code else f"the member {info.filename} is damaged")
+                room -= len(data)
+                return data
+
             try:
-                card = load_no_shortcuts(handle.read(CARD).decode("utf-8"))
-            except (UnicodeDecodeError, yaml.YAMLError) as error:
+                card = load_strict(unpack(by_name[CARD]).decode("utf-8"))
+            except (ValueError, RecursionError, yaml.YAMLError) as error:
                 raise SessionRefused(f"The card in {archive.name} cannot be read ({type(error).__name__}). Nothing was written.")
             if not isinstance(card, dict):
                 raise SessionRefused(f"The card in {archive.name} cannot be read. Nothing was written.")
@@ -634,8 +708,11 @@ class DraftStore:
                 for info in infos:
                     if info.filename == CARD:
                         continue
-                    data = handle.read(info)
-                    _write_atomic(tmp / info.filename, data)
+                    data = unpack(info)
+                    try:
+                        _write_atomic(tmp / info.filename, data)
+                    except OSError as error:
+                        raise refused(f"the member {info.filename} cannot be written ({error.strerror})")
                     if info.filename not in listed:
                         notes.append(f"The file {info.filename} is in the session file but not in its list of files.")
                     elif listed[info.filename] != _sha(data):
@@ -644,8 +721,15 @@ class DraftStore:
                     if rel not in names:
                         notes.append(f"The file {rel} is listed by the session but is not in the session file.")
                 recipe_folder = tmp / RECIPE_DIR
-                found = read_example_data(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), recipe_id, base=recipe_folder, allowed=(recipe_folder,))      # the session file's own copies
-                missing = [t for t, e in found.entries.items() if not e.usable]
+                try:
+                    Journal(recipe_folder, tmp / JOURNAL_DIR).check(texts=True)
+                except EditRefused as error:
+                    raise refused(f"its edit history cannot be used. {error.reason.replace(' Nothing was changed.', '')}")
+                outside = _outside_include(tmp)
+                if outside:
+                    raise refused(f"an include line in {outside[0]} reads {outside[1][:200]}, outside the recipe's folder")
+                found_data = read_example_data(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), recipe_id, base=recipe_folder, allowed=(recipe_folder,))      # the session file's own copies
+                missing = [t for t, e in found_data.entries.items() if not e.usable]
                 if missing:
                     notes.append(f"The example data of {', '.join(missing)} is not in the session file (it was exported without the data); give the data files again.")
                 old = {"id": card.get("id"), "name": card.get("name")}
@@ -658,17 +742,35 @@ class DraftStore:
                 shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _member_problem(info: zipfile.ZipInfo) -> Optional[str]:
-    """Why one member of a session file is refused, or None: an absolute path, a parent folder, a link, or a file outside the
-    parts of a session."""
-    name = info.filename
-    path = PurePosixPath(name)
-    if name.startswith(("/", "\\")) or "\\" in name or re.match(r"^[A-Za-z]:", name) or path.is_absolute():
-        return f"the member {name} is an absolute path"
-    if ".." in path.parts or "" in name.split("/"):
-        return f"the member {name} leaves the session folder"
-    if stat.S_ISLNK(info.external_attr >> 16):
-        return f"the member {name} is a link"
-    if path.parts[0] not in _TOP or (path.parts[0] == CARD and len(path.parts) > 1):
-        return f"the member {name} is not part of a session"
+def _of_a_session(name: str) -> bool:
+    """True for a file a session file may hold: the card, a file in `recipe/`, the edit journal and its kept texts."""
+    return name in (CARD, f"{JOURNAL_DIR}/journal.jsonl") or name.startswith(f"{RECIPE_DIR}/") or bool(_KEPT_TEXT.fullmatch(name))
+
+
+def _outside_include(session_folder: Path) -> Optional[Tuple[str, str]]:
+    """(the file, the include as written) of the first `!include` that leaves the recipe's folder, else None. Looked for in every
+    recipe file, in every file an include reads, and in the texts the history keeps (Undo would put one back). Only the text of
+    files inside the session is read; no include is followed outside."""
+    recipe_folder = session_folder / RECIPE_DIR
+    todo = [p for p in recipe_folder.rglob("*") if p.suffix in (".yaml", ".yml") and p.is_file()]
+    todo += [p for p in (session_folder / JOURNAL_DIR / "texts").glob("*") if p.is_file()]
+    seen = set(todo)
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    while todo:
+        file = todo.pop()
+        includes = []
+        try:
+            for event in yaml.parse(file.read_bytes().decode("utf-8", "replace"), Loader=loader):
+                if isinstance(event, yaml.ScalarEvent) and event.tag == "!include":
+                    includes.append(event.value)
+        except (yaml.YAMLError, ValueError):
+            pass                              # the recipe reader stops at the same place; what stands before it is judged
+        for written in includes:
+            flat = written.replace("\\", "/")
+            if "\x00" in flat or flat.startswith("/") or re.match(r"[A-Za-z]:", flat) or posixpath.normpath(flat).split("/")[0] == "..":
+                return file.relative_to(session_folder).as_posix(), written
+            target = recipe_folder / posixpath.normpath(flat)
+            if target not in seen and target.is_file():
+                seen.add(target)
+                todo.append(target)
     return None

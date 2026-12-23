@@ -23,7 +23,7 @@ from __future__ import annotations
 # @deps
 # provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/session_part.py (write_session_part), app/modules/audit_log.py (log_path: the audit log is carried in the session part, D-1318), app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
-# consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
+# consumes: libs/utils/src/utils/zip_check.py (size_problem), libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/session_import.py (LegacySessionError)
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -43,7 +43,7 @@ from typing import Any, TypedDict
 from app.modules import app_versions as av
 from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
-from utils import timestamps
+from utils import timestamps, zip_check
 from app.modules import session_register as sr
 from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
@@ -1214,17 +1214,17 @@ def export_size_warning(size_bytes: int, limits: SessionImportLimits) -> str | N
 
 def check_zip_limits(zip_bytes: bytes, infos, limits: SessionImportLimits, what: str) -> None:
     """Raise SessionImportRefused when the zip file or its declared unpacked size is over the limits (D-0972, D-0973); `what` names the kind of zip."""
-    if len(zip_bytes) > limits.max_zip_bytes:
+    problem = zip_check.size_problem(len(zip_bytes), infos, max_zip_bytes=limits.max_zip_bytes, max_unpacked_bytes=limits.max_unpacked_bytes)
+    if problem == zip_check.ZIP_TOO_LARGE:
         raise SessionImportRefused(
             f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported {what} zip is "
             f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
-    if infos is not None:
+    if problem == zip_check.UNPACKED_TOO_LARGE:
         declared = sum(i.file_size for i in infos)
-        if declared > limits.max_unpacked_bytes:
-            raise SessionImportRefused(
-                f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
-                f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
-                f"{limits.where}.")
+        raise SessionImportRefused(
+            f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
+            f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
+            f"{limits.where}.")
 
 
 def _human_bytes(n: int) -> str:
@@ -1233,9 +1233,6 @@ def _human_bytes(n: int) -> str:
     if n >= 1024:
         return f"{n / 1024:.1f} KB ({n} bytes)"
     return f"{n} bytes"
-
-
-S_IFMT, S_IFLNK, S_IFREG, S_IFDIR = 0o170000, 0o120000, 0o100000, 0o040000
 
 
 KEY_CHARS = re.compile(r"[A-Za-z0-9_:]+")
