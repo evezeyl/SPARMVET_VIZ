@@ -40,12 +40,32 @@ def formula(text):
     return {"action": "polars_with_columns", "named_exprs": {"made": text}}
 
 
-#   name: (the recipe, the code of the check, (the kind of element the click opens, its marked key, the column or the step it is))
+def pattern(columns, dtype):
+    return {"action": "polars_cast", "columns": columns, "dtype": dtype}
+
+
+def field(definition):
+    def change(doc):
+        doc["data_schemas"]["T"]["input_fields"]["group"] = {"original_name": "group", "ui_label": "Group", **definition}
+    return change
+
+
+def steps_of_table(*steps, table_field=None):
+    def change(doc):
+        doc["data_schemas"]["T"]["tier1"]["steps"] = list(steps)
+        if table_field:
+            field(table_field)(doc)
+    return change
+
+
+#   name: (the recipe, the code of the check, (the kind of element the click opens, its marked key, the column or the step it is),
+#          how the recipe copy of a session is changed to hold the same fault; its table is T with a text column `group`)
 CASES = {
-    "date format":  (recipe(when={"type": "Date"}), "FD07", ("field", "format", "when")),
-    "decimals":     (recipe(amount={"type": "Decimal", "precision": 6}), "FD08", ("field", "scale", "amount")),
-    "formula":      (recipe(steps=[formula("pl.col('word').str.to_date()")]), "ST06", ("step", "named_exprs", 0)),
-    "type step":    (recipe(steps=[{"action": "polars_cast", "columns": ["word"], "dtype": "Date"}]), "ST18", ("step", "dtype", 0)),
+    "date format":  (recipe(when={"type": "Date"}), "FD07", ("field", "format", "when"), field({"type": "Date"})),
+    "decimals":     (recipe(amount={"type": "Decimal", "precision": 6}), "FD08", ("field", "scale", "amount"), field({"type": "Decimal", "precision": 6})),
+    "formula":      (recipe(steps=[formula("pl.col('word').str.to_date()")]), "ST06", ("step", "named_exprs", 0), steps_of_table(formula("pl.col('group').str.to_date()"))),
+    "type step":    (recipe(steps=[pattern(["word"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["group"], "Date"))),
+    "type step, column pattern": (recipe(steps=[pattern(["^wo.*$"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["^gr.*$"], "Date"))),
 }
 ROWS = "sample_id\twhen\tamount\tword\ns1\t03/04/2024\t1.50\ta\n"
 
@@ -78,10 +98,10 @@ def test_the_recipe_of_these_tests_is_valid_in_both_places(tmp_path, check):
 
 @pytest.mark.parametrize("name", CASES)
 def test_blueprint_shows_it_at_its_place_and_will_not_hand_it_over(tmp_path, check, name):
-    made_recipe, code, (element, field, place) = CASES[name]
+    made_recipe, code, (element, key, place), _change = CASES[name]
     path = write(tmp_path, made_recipe)
     [finding] = [f for f in check.build_check(path).errors if f.code == code]
-    assert (finding.node.element, finding.node.field) == (element, field) and finding.node.path[-1] == place      # the column, or the step
+    assert (finding.node.element, finding.node.field) == (element, key) and finding.node.path[-1] == place      # the column, or the step
     raw, _ = load_recipe(path)
     held = raw
     for part in finding.node.path:          # the place the click opens is a place of the recipe
@@ -96,7 +116,7 @@ def test_blueprint_shows_it_at_its_place_and_will_not_hand_it_over(tmp_path, che
 
 @pytest.mark.parametrize("name", CASES)
 def test_home_refuses_a_hand_written_recipe_before_reading_any_data_in_the_same_words(tmp_path, check, name):
-    made_recipe, code, _where = CASES[name]
+    made_recipe, code, _where, _change = CASES[name]
     path = write(tmp_path, made_recipe, rows=None)                      # there is no data file: nothing can have been read
     problems, _advices, _contact = Bootloader._gate_one(SimpleNamespace(_contact_of=lambda p: None), str(path))
     [told] = of_code(problems, code)
@@ -109,18 +129,14 @@ def test_home_refuses_a_hand_written_recipe_before_reading_any_data_in_the_same_
 def test_the_import_of_a_session_refuses_a_recipe_copy_with_the_fault(tmp_path, monkeypatch, name):
     _bundle, session_zip, *_ = made(tmp_path, monkeypatch)
 
+    _recipe, code, _where, edit = CASES[name]
+
     def change(text):
         doc = yaml.safe_load(text)
-        table = doc["data_schemas"]["T"]
-        if name == "date format":
-            table["input_fields"]["group"] = {"original_name": "group", "type": "Date", "ui_label": "Group"}
-        elif name == "decimals":
-            table["input_fields"]["group"] = {"original_name": "group", "type": "Decimal", "precision": 6, "ui_label": "Group"}
-        else:
-            table["tier1"]["steps"] = [formula("pl.col('group').str.to_date()") if name == "formula" else {"action": "polars_cast", "columns": ["group"], "dtype": "Date"}]
+        edit(doc)
         return yaml.safe_dump(doc, sort_keys=False, allow_unicode=True)
 
-    assert_refused(empty_app(tmp_path), copy_changed(session_zip, change), CASES[name][1])
+    assert_refused(empty_app(tmp_path), copy_changed(session_zip, change), code)
 
 
 @pytest.mark.parametrize("name, rows, words", [

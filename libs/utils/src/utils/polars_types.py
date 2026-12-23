@@ -120,6 +120,15 @@ def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:
         return ()
 
 
+def columns_named(listed: Sequence[str], names: Sequence[str]) -> Tuple[str, ...]:
+    """The columns a step really takes from its list: each entry that is a pattern (`*`, `^a.*$`) replaced by the names it matches among `names`; any other
+    entry, and a pattern that matches none of them, stays as written."""
+    found: list = []
+    for entry in listed:
+        found.extend(columns_taken(entry, names) or (entry,))
+    return tuple(dict.fromkeys(found))
+
+
 def _reads_back(type_name: str, form: str, moment: datetime.datetime) -> bool:
     """True when the engine writes `moment` with `form` and reads the same date (for a Time: hour and minute) back from that text."""
     series = pl.Series([moment])

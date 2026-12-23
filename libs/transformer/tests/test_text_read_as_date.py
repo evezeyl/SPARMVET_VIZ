@@ -92,3 +92,14 @@ def test_a_join_on_conditions_reads_the_columns_of_both_tables():
 def test_a_written_format_is_read_as_written():
     got = run("polars_with_columns", {"named_exprs": {"x": "pl.col('s').str.to_date('%d/%m/%Y')"}}).collect()
     assert got["x"].to_list() == [datetime.date(2024, 4, 3)]
+
+
+@pytest.mark.parametrize("pattern", ["^s$", "^[sc]$", "*"])
+def test_a_column_pattern_is_resolved_before_the_rule_is_applied(pattern):
+    with pytest.raises(TransformationError, match="does not guess"):
+        run("polars_cast", {"columns": [pattern], "dtype": "Date", "strict": False}).collect()
+
+
+def test_a_column_pattern_cannot_cut_decimals_either():
+    with pytest.raises(TransformationError, match="would drop them"):
+        run("polars_cast", {"columns": ["^x.*$"], "dtype": "Int64"}, pl.LazyFrame({"x1": [1.9]})).collect()

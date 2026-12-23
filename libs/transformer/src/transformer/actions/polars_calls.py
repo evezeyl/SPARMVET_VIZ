@@ -31,7 +31,7 @@ from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
 from utils.fix_text import split_fix
 from utils.formula_check import FormulaError, evaluate_formula, text_cast_message
-from utils.polars_types import FORMAT_EXAMPLES
+from utils.polars_types import FORMAT_EXAMPLES, columns_named
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
 from utils.ui_schema import step_problems
@@ -361,7 +361,7 @@ def _refuse_silent_truncation(lf: pl.LazyFrame, columns, dtype) -> None:
     if not (isinstance(dtype, type) and issubclass(dtype, pl.DataType) and dtype.is_integer() or getattr(dtype, "is_integer", lambda: False)()):
         return
     schema = lf.collect_schema()
-    for column in columns:
+    for column in columns_named(columns, schema.names()):
         if column in schema and schema[column].is_float():
             lost = (lf.select(pl.col(column).filter(pl.col(column).is_finite() & (pl.col(column) != pl.col(column).floor())))
                     .head(3).collect()[column].to_list())
@@ -377,7 +377,7 @@ def _refuse_dates_from_text(lf: pl.LazyFrame, columns, dtype) -> None:
     if name not in FORMAT_EXAMPLES:
         return
     schema = lf.collect_schema()
-    for column in columns:
+    for column in columns_named(columns, schema.names()):
         if column in schema and schema[column] in (pl.String, pl.Categorical, pl.Enum):
             what, fix = split_fix(text_cast_message(f"polars_cast of the column {column!r}", name))
             raise TransformationError(f"step polars_cast: {what}", tip=fix)

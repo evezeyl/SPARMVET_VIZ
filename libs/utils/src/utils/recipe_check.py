@@ -52,7 +52,7 @@ from utils.formula_check import cast_problems, exponent_columns, formula_problem
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
@@ -960,10 +960,10 @@ class _Check:
         for chain, _first in tiers.chains():
             types = dict(declared)
             for _place, steps_path, steps in chain:
-                if not self._text_date_segment(steps, steps_path, types, actions, said):
+                if not self._text_date_segment(steps, steps_path, types, list(fields), actions, said):
                     break
 
-    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], actions: dict, said: set) -> bool:
+    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], known: list, actions: dict, said: set) -> bool:
         """One place of a chain; False when the columns after a step are not known."""
         def say(code: str, where: str, message: str) -> None:
             if (where, message) not in said:
@@ -980,7 +980,7 @@ class _Check:
                 columns, dtype = step.get("columns"), step.get("dtype")
                 if not isinstance(columns, list) or not isinstance(dtype, str) or not all(isinstance(c, str) for c in columns):
                     return False
-                for column in columns:
+                for column in columns_named(columns, list(known)):
                     if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical):
                         say("ST18", f"{where}.dtype", text_cast_message(f"polars_cast of the column {column!r}", dtype))
                     made = _declared_dtype({"type": dtype})
