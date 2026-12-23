@@ -1049,6 +1049,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **362 (follows 344, feature 5 of the comparison; TEST_LAB, Dummy data; REOPENS D-1187 for this function) Invented true/false columns:** Her answer (Eve, 2026-12-23): option B, drop it. An invented true/false column is not made as true/false in the new tool (it is made as text such as `<column>_001`, so a recipe that expects true/false refuses that dummy file; the default, picking real values of the file, keeps true/false).
 
+**363 (follows 344 and 360 to 362; TEST_LAB; NOT decided, her leaning) The whole Dummy data tool will likely be dropped:** Her remark (Eve, 2026-12-23): she thinks the whole tool Dummy data will likely be dropped, because those tests are for the maker of the app and of the recipes, not for the user. Feature 6 (reading the settings back) and the features 7 to 9 are not decided and are not asked while this is open.
+
 
 
 
