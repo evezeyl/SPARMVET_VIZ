@@ -1109,6 +1109,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **392 (BLUEPRINT) Choosing the demo data at Export for HOME:** Her answer (Eve, 2026-12-23): option A, the user chooses at export: keep the files of the session, pick other files (for example dummy data) or export with no data; the screen lists the files that will be copied.
 
+**393 (Exploration and Audit page, Q4; BLUEPRINT) What BLUEPRINT will not do:** Her answer (Eve, 2026-12-23): option A, all confirmed: no two people in one draft at the same time, no own history of versions, no changing of old recipes when an action is renamed, no statistics of every column, no other libraries than HOME uses.
+
 
 
 
