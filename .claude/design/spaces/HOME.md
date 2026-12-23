@@ -486,7 +486,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **Compare beside a trial** (D-0671; built). The left pane is "Before this step: your applied steps" (or "no earlier step, so the same as the original"), the right pane the trial. A switch "Show the original on the left" puts the original there.
 
-**Reshuffle** (D-0341, D-0052, D-0056; built). The button is offered only in Audit mode, for a plot with a random layer, and hidden when the recipe fixes the seed. A pinned seed is kept per plot (`t3_plot_overrides`) and listed in the export as a plot seed. How a reshuffle is written as an audit step is not decided (D-0341). The seed rules belong to the plot engine document.
+**Reshuffle** (D-0341, D-0052, D-0056; built). The button is offered only in Audit mode, for a plot with a random layer, and hidden when the recipe fixes the seed. A pinned seed is kept per plot (`t3_plot_overrides`) and listed in the export as a plot seed. How a reshuffle is written as an audit step is not decided (D-0341). The seed rules belong to the plot engine document. A click carries the recipe and session its button was drawn for: when another is open by the time the app processes it (the recipe was changed just before), nothing is written and one line says that the click was not applied (words PROVISIONAL).
 
 **Removed:** the Plot Style panel (colour, shape, fill) and its pop-up (D-0665). Small aesthetic changes are deferred (D-0145).
 

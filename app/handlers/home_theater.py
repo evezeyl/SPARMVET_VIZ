@@ -1141,6 +1141,26 @@ def define_server(input, output, session, *,
         if warning:
             _notify(warning, type="warning", duration=12)
 
+    def _drawn_for() -> list:
+        """The recipe and session a button of a plot cell is drawn for. It travels with the click (RESHUFFLE-AFTER-RECIPE-SWITCH): the click is judged against what is open when
+        it is processed, and the two can differ when the recipe was changed just before."""
+        return [_open_recipe_id(), (home_state.get() if home_state is not None else {}).get("session_id") or ""]
+
+    def _click_script(input_id: str) -> str:
+        return f"Shiny.setInputValue({json.dumps(input_id)}, {json.dumps(_drawn_for())}, {{priority: 'event'}})"
+
+    def _click_is_for_what_is_open(clicked, p_id: str, not_done: str) -> bool:
+        """True when the recipe and session of the click are the ones open now; else one line says that nothing was written."""
+        try:
+            now = _drawn_for()
+        except NoRecipeChosen:
+            now = None
+        if now is not None and list(clicked) == now and _steps_recipe["id"] in (None, now[0]):
+            return True
+        _notify(f"{not_done} was not applied to the plot '{p_id}': the recipe or its session changed between your click and its processing. Nothing was changed. "
+                f"Click again on the plot you see now.", type="warning", duration=12)
+        return False
+
     def _make_group_plot_handler(p_id: str):
         """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
         this_subtab = f"subtab_{p_id}"
@@ -1331,6 +1351,8 @@ def define_server(input, output, session, *,
         _reshuffle_output_id = f"plot_reshuffle_{_bid(p_id)}"
         _reshuffle_btn_id = f"plot_reshuffle_btn_{_bid(p_id)}"
         _unpin_btn_id = f"plot_unpin_btn_{_bid(p_id)}"
+        _reshuffle_click_id = f"plot_reshuffle_click_{_bid(p_id)}"      # what the button sends when clicked: the recipe and session it was drawn for
+        _unpin_click_id = f"plot_unpin_click_{_bid(p_id)}"
 
         def _seeds_in_use():
             """The seed of every random layer of this plot as it is drawn (plot_seeds.seed_in_use: the resolver's
@@ -1362,15 +1384,16 @@ def define_server(input, output, session, *,
                 class_="btn-outline-secondary btn-sm",
                 style="font-size:0.7em; padding:1px 6px;",
                 title=RESHUFFLE_TITLE,
+                onclick=_click_script(_reshuffle_click_id),
             )
 
         @reactive.Effect
-        @reactive.event(getattr(input, _reshuffle_btn_id, lambda: None))
+        @reactive.event(getattr(input, _reshuffle_click_id, lambda: None))
         def _handle_reshuffle():
             if home_state is None or not _in_audit():
                 return
             try:
-                clicks = getattr(input, _reshuffle_btn_id)()
+                clicked = getattr(input, _reshuffle_click_id)()
             except SilentException:
                 return          # the button is not drawn yet: nothing was clicked
             except Exception as exc:
@@ -1378,7 +1401,7 @@ def define_server(input, output, session, *,
                     f"The Reshuffle click of the plot '{p_id}' could not be read, so the arrangement was not changed",
                     "reload the page (F5) and click Reshuffle again", exc), type="error", duration=10)
                 return
-            if not clicks:
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "Reshuffle"):
                 return
             new_seed = secrets.randbits(31)
             hs = home_state.get()
@@ -1404,17 +1427,18 @@ def define_server(input, output, session, *,
                 parts.append(ui.input_action_button(
                     _unpin_btn_id, "Remove the pinned seed", class_="btn-link btn-sm spv-view-note",
                     style="padding:0 6px;",
-                    title="Remove this audit step: the plot goes back to the seed of the recipe."))
+                    title="Remove this audit step: the plot goes back to the seed of the recipe.",
+                    onclick=_click_script(_unpin_click_id)))
             return ui.div(*parts, class_="spv-view-badge-row")
 
         @reactive.Effect
-        @reactive.event(getattr(input, _unpin_btn_id, lambda: None))
+        @reactive.event(getattr(input, _unpin_click_id, lambda: None))
         def _handle_unpin():
             """The way back from Reshuffle: remove the pinned seed (the audit step) of this plot."""
             if home_state is None:
                 return
             try:
-                clicks = getattr(input, _unpin_btn_id)()
+                clicked = getattr(input, _unpin_click_id)()
             except SilentException:
                 return          # the button is not drawn yet: nothing was clicked
             except Exception as exc:
@@ -1422,7 +1446,7 @@ def define_server(input, output, session, *,
                     f"The click on 'Remove the pinned seed' of the plot '{p_id}' could not be read, so the seed stays pinned",
                     "reload the page (F5) and click again", exc), type="error", duration=10)
                 return
-            if not clicks:
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Remove the pinned seed'"):
                 return
             hs = home_state.get()
             overrides = dict(hs.get("plot_overrides", {}))

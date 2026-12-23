@@ -9,11 +9,16 @@ recipe's plot." The pin is an audit step (`home_state["plot_overrides"]`, passed
   announced in Exploration (the seed line shows the seed the plot is drawn with);
 - the click handler pins nothing in Exploration.
 
+A click carries the recipe and session its button was drawn for (RESHUFFLE-AFTER-RECIPE-SWITCH): when another is open, nothing is written and it is said
+(MUTATION R3, the check is left out: the last test fails).
+
 MUTATION R1 (the render passes the pin in every mode): the render tests fail. MUTATION R2 (the button is offered in every mode): the button test
 fails.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_reshuffle_audit_only.py -q
 """
+from unittest import mock
+
 import pytest
 from shiny import reactive
 
@@ -31,9 +36,18 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter"):
+def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter", input_=None, session_id=None):
     state = {"plot_overrides": dict(PIN)} if pinned else {}
-    return Home(ViewWorld(tmp_path), monkeypatch, flags=AUDIT, mode=mode, subtab=f"subtab_{plot}", home_state=state)
+    if session_id:
+        state["session_id"] = session_id
+    return Home(ViewWorld(tmp_path), monkeypatch, flags=AUDIT, mode=mode, subtab=f"subtab_{plot}", home_state=state, input_=input_)
+
+
+def clicks(name, recipe="tiny", session=""):
+    """The input of a page whose button of the plot `p_table` was drawn for `recipe` and `session` and has been clicked."""
+    fake = mock.MagicMock()
+    getattr(fake, name).return_value = [recipe, session]
+    return fake
 
 
 def test_with_a_pin_stored_the_exploration_plot_is_drawn_without_it_and_the_audited_plot_with_it(tmp_path, monkeypatch):
@@ -80,8 +94,29 @@ def test_a_stored_pin_is_neither_applied_nor_announced_in_exploration(tmp_path, 
 def test_the_click_pins_nothing_in_exploration_and_pins_in_audit_mode(tmp_path, monkeypatch):
     # the first plot of the recipe is p_table: its Reshuffle handler is the one captured by name
     for mode, pinned in (("exploration", False), ("audit", True)):
-        h = home(tmp_path / mode, monkeypatch, mode, pinned=False, plot="p_table")
+        h = home(tmp_path / mode, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table"))
         with reactive.isolate():
             h.effects["_handle_reshuffle"]()
             overrides = h.home_state.get().get("plot_overrides", {})
         assert (("subtab_p_table" in overrides) and "random_state" in overrides["subtab_p_table"]) is pinned, mode
+
+
+@pytest.mark.parametrize("recipe, session", [("another_recipe", ""), ("tiny", "another_session")])
+@pytest.mark.parametrize("handler, name", [("_handle_reshuffle", "plot_reshuffle_click_p_table"), ("_handle_unpin", "plot_unpin_click_p_table")])
+def test_a_click_drawn_for_another_recipe_or_session_writes_nothing_and_says_so(tmp_path, monkeypatch, handler, name, recipe, session):
+    pinned = handler == "_handle_unpin"
+    h = home(tmp_path, monkeypatch, "audit", pinned=False, plot="p_table", input_=clicks(name, recipe, session))
+    with reactive.isolate():
+        if pinned:
+            h.home_state.set({"plot_overrides": {"subtab_p_table": {"random_state": 7}}})
+        before = h.home_state.get()
+        h.effects[handler]()
+        assert h.home_state.get() == before
+    assert len(h.notes) == 1 and "was not applied to the plot 'p_table'" in h.notes[0][1], h.notes
+
+
+def test_the_button_carries_the_recipe_and_session_it_is_drawn_for(tmp_path, monkeypatch):
+    h = home(tmp_path, monkeypatch, "audit", pinned=False, session_id="s1")
+    with reactive.isolate():
+        html = str(h.outputs["plot_reshuffle_p_jitter"]())
+    assert "plot_reshuffle_click_p_jitter" in html and "tiny" in html and "s1" in html
