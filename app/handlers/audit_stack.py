@@ -222,7 +222,7 @@ def define_server(input, output, session, *,
     _graph_memo: dict = {}
     _tiers_drawn: dict = {"existing": None}     # the tier panels of the last draw (plain memory of the render, nothing reads it reactively)
 
-    _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe and table place
+    _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe
 
     @reactive.effect
     @reactive.event(input.audit_incomplete_open)
@@ -373,8 +373,8 @@ def define_server(input, output, session, *,
             return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
         def _incomplete_div():
-            """The note "incomplete removal" under the counts line (questions 322 and 366 to 368, D-1650): the same condition would still remove rows at another place, or places were not checked; ids that
-            look like a removed one remain. Each sentence only when true; the note informs and blocks nothing. The full list of places is a native `details` element (keyboard reachable); whether the user has it
+            """The note "incomplete removal" under the counts line (questions 322, 367, 368 and 412, D-1650): for each committed row condition, the figures that still hold rows it removes and where to
+            act, or that no checked figure does; ids that look like a removed one remain. The note informs and blocks nothing. The full list is a native `details` element (keyboard reachable); whether the user has it
             open is told by the page (`audit_incomplete_open`) and read isolated, so it stays as the user left it when the panel is drawn again. The fault of a reader is told and no sentence is made up."""
             if not table_place or not open_recipe or not open_recipe.get("incomplete"):
                 return ui.span()
@@ -388,13 +388,13 @@ def define_server(input, output, session, *,
             line = lambda text: ui.div(text, class_="spv-text-sm spv-audit-incomplete", role="status")
             full = ui.span()
             if note.listed:
-                key = f"{str(active_cfg().raw_config.get('id') or '')}|{table_place}"
+                key = str(active_cfg().raw_config.get("id") or "")      # the list is the same on every table of the recipe
                 full = ui.tags.details(
                     ui.tags.summary("All places"),
                     *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(item) for item in items])) for head, items in note.listed],
                     class_="spv-audit-places", open="" if key in _open_place_lists else None,
                     **{"data-key": key, "ontoggle": "Shiny.setInputValue('audit_incomplete_open', {key: this.dataset.key, open: this.open, at: Date.now()}, {priority: 'event'})"})
-            return ui.div(*[line(t) for t in note.sentences], full, *[line(t) for t in note.advice], line(note.lookalikes) if note.lookalikes else ui.span(),
+            return ui.div(*[line(t) for t in note.sentences], full, *[line(t) for t in note.caveat], line(note.lookalikes) if note.lookalikes else ui.span(),
                           class_="spv-audit-incomplete-block")
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
@@ -413,6 +413,7 @@ def define_server(input, output, session, *,
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
                 _samples_div(),
+                _incomplete_div(),      # also where no step reaches the table shown: the note does not vanish with the view (412)
                 _tier_accordion(raw_now, graph, shown_places, {}, _open_tiers, active_cfg().raw_config),
                 class_="spv-audit-mine",
             )

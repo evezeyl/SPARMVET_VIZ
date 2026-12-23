@@ -1,27 +1,37 @@
-"""The two sentences "incomplete removal" beside the sample counts (D-1650; question 322): `app.modules.incomplete_removal`.
+"""The note "incomplete removal" beside the sample counts (D-1650; questions 322, 367, 368 and 412): `app.modules.incomplete_removal`.
 
-Made-up recipe: tables S (sample_id, val) and E (sample_id, gene) joined into J (left on sample_id); plots Ps reads S, Pe reads E, Pj reads J. A removal of S2 written at T1:J only.
+Made-up recipe: tables S (sample_id, val) and E (sample_id, gene) joined into J (left on sample_id); plots Ps reads S, Pe reads E, Pj reads J. `Sim` computes every table itself from the committed
+steps (a step filters the table of its place and everything built from it), so that what the note says is compared with what the figures really hold.
 
 What is proved:
-- (a) the same condition would still remove rows at T1:S and T1:E (they feed Ps and Pe, which the step does not reach), named with rows and samples; absent when the places hold no match, when the
-  decision was written at them, when the place does not hold the column, and when the place feeds only plots the step already reaches;
-- (b) look-alike ids remain (" S2", "s2" after S2): listed, cut after a few; absent when nothing was removed, when nothing looks alike, when the id column is gone;
-- the two are separate: one without the other.
+- (a) per figure: holds (rows, samples, rows with no value apart), clean, or cannot be checked (no column, not followed, does not fit, not read, over the bound); never clean when it was not checked;
+- the earliest places to act; one condition once; the bounds are said and no end line is written for figures a bound left out;
+- the property that failed before: on the demo, in nine orders of following the advice, after every step the note says a figure holds rows if and only if its table holds them, and the end
+  line appears only when none does;
+- (c) look-alike ids remain.
 
-Mutation index (each seen failing): MUTATION A1 `candidate_places` ignores the plot coverage (a place feeding only plots the step reaches is named); MUTATION A2 the step is applied with the opposite
-condition (rows kept are counted as removed); MUTATION B1 `lookalikes_remaining` also counts ids that were never removed (any pair in a group); MUTATION B2 a removed id with a look-alike that was removed too is named.
+Mutations that a test must see (each was made once and seen failing): see the report of the round.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_incomplete_removal.py -q
 """
 from __future__ import annotations
 
+import random
+
 import polars as pl
+import pytest
 
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
+from utils.table_keys import clear_data_analysis_recipe_cache
+from app.modules.audit_places import effective_place
 from app.modules.incomplete_removal import (
-    ACTION_SENTENCE, LIMIT_SENTENCE, MAX_PLACES_CHECKED, MAX_CONDITIONS_CHECKED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_CONDITIONS, OVER_PLACES, PLACES_LISTED, ConditionElsewhere, NotChecked,
-    StillThere, candidate_places, condition_elsewhere, elsewhere_sentence, lookalike_sentence, lookalikes_remaining, note_of)
+    LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, RIGHT_SENTENCE, FigureRows, NotChecked,
+    check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of)
+from app.tests.test_audit_view import RECIPE_ID, World
+
+IDS = ["S1", "S2", "S3"]
+END = "No checked figure holds rows this step removes"
 
 
 def _schema(columns, keys=("sample_id",)):
@@ -29,284 +39,338 @@ def _schema(columns, keys=("sample_id",)):
     return {"source": {"type": "local_tsv"}, "input_fields": fields, "tier1": {"steps": []}}
 
 
-def _recipe(extra_plots=None, e_columns=("sample_id", "gene")):
-    plots = {"Ps": "S", "Pe": "E", "Pj": "J", **(extra_plots or {})}
-    return {"data_schemas": {"S": _schema(["sample_id", "val"]), "E": _schema(list(e_columns))},
-            "joins": {"J": {"from": ["S", "E"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "E", "how": "left", "on": "sample_id"}]}}},
-            "analysis_groups": {"g": {"ui_label": "G", "plots": {p: {"ui_label": p, "from": t, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}]} for p, t in plots.items()}}}}
+def _plot(table, p):
+    return {"ui_label": p, "from": table, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}]}
 
 
-IDS = ["S1", "S2", "S3"]
+def _recipe(plots=None, j_steps=()):
+    plots = plots or {"Ps": "S", "Pe": "E", "Pj": "J"}
+    join = {"action": "polars_join", "right_ingredient": "E", "how": "left", "on": "sample_id"}
+    return {"data_schemas": {"S": _schema(["sample_id", "val"]), "E": _schema(["sample_id", "gene"])},
+            "joins": {"J": {"from": ["S", "E"], "tier1": {"steps": [join, *j_steps]}}},
+            "analysis_groups": {"g": {"ui_label": "G", "plots": {p: _plot(t, p) for p, t in plots.items()}}}}
 
 
-def _tables(s_ids=IDS, e_ids=IDS):
-    return {"T1:S": pl.DataFrame({"sample_id": s_ids, "val": ["a"] * len(s_ids)}).lazy(),
-            "T1:E": pl.DataFrame({"sample_id": e_ids, "gene": ["g"] * len(e_ids)}).lazy(),
-            "T1:J": pl.DataFrame({"sample_id": [i for i in s_ids if i != "S2"], "val": "a", "gene": "g"}).lazy()}
+def _step(column="sample_id", op="not_in", value=("S2",), node_id="d1", place="T1:J", na="keep", node_type="filter_row"):
+    return {"id": node_id, "place": place, "node_type": node_type, "params": {"column": column, "op": op, "value": list(value), "na": na}}
 
 
-def _step(column="sample_id", op="not_in", value=("S2",), node_id="d1", place="T1:J"):
-    return {"id": node_id, "place": place, "node_type": "filter_row", "params": {"column": column, "op": op, "value": list(value), "na": "keep"}}
+class Sim:
+    """The tables of a recipe after the committed steps, computed here and not by the module under test."""
+
+    def __init__(self, recipe=None, s=None, e=None, rename=None):
+        self.recipe = recipe or _recipe()
+        self.graph = build_graph(self.recipe)
+        self.plans = declared_plan_book(self.graph)
+        self.s = s if s is not None else pl.DataFrame({"sample_id": IDS, "val": ["a"] * len(IDS)})
+        self.e = e if e is not None else pl.DataFrame({"sample_id": IDS, "gene": ["g"] * len(IDS)})
+        self.rename = rename or {}
+
+    def _cut(self, frame, place, nodes):
+        for n in nodes:
+            if n["place"] == place and n["node_type"] == "filter_row":
+                params = n["params"]
+                column = params["column"] if params["column"] in frame.columns else self.rename.get(params["column"], params["column"])
+                gone = pl.col(column).is_in(params["value"])
+                if params["op"] == "not_in":
+                    keep = ~gone
+                    keep = keep | pl.col(column).is_null() if params["na"] == "keep" else keep & pl.col(column).is_not_null()
+                else:
+                    raise AssertionError(params["op"])
+                frame = frame.filter(keep)
+        return frame
+
+    def table(self, place, nodes):
+        if place == "T1:S":
+            return self._cut(self.s, place, nodes)
+        if place == "T1:E":
+            return self._cut(self.e, place, nodes)
+        assert place == "T1:J", place
+        joined = self.table("T1:S", nodes).join(self.table("T1:E", nodes), on="sample_id", how="left")
+        if self.rename:
+            joined = joined.rename(self.rename)
+        return self._cut(joined, place, nodes)
+
+    def figure(self, plot, nodes):
+        return self.table(self.graph.plot_from(plot), nodes)
+
+    def check(self, nodes, figure=None, place=None, faults=(), **kw):
+        where = {n["id"]: [n["place"]] for n in nodes}
+        return check_conditions(self.graph, self.plans, nodes, lambda i: where.get(i, []), figure or (lambda p: self.figure(p, nodes).lazy()),
+                                place or (lambda n: self.table(n, nodes).lazy()), ["sample_id"], faults=faults, **kw)
 
 
-def _run(tables, nodes=None, written=("T1:J",), recipe=None):
-    graph = build_graph(recipe or _recipe())
-    plans = declared_plan_book(graph)
-    return condition_elsewhere(graph, plans, nodes or [_step()], lambda gid: list(written), lambda place: tables[place], ["sample_id"])
+def _note(conditions):
+    return note_of(conditions, None, lambda p: p, lambda p: p)
 
 
-# ---------------------------------------------------------------------------------------------------------------- (a)
-
-def test_same_condition_still_matches_at_places_the_step_does_not_reach():
-    got = _run(_tables())
-    assert len(got) == 1
-    assert {p.place: (p.rows, p.samples) for p in got[0].places} == {"T1:S": (1, 1), "T1:E": (1, 1)}
-    text = elsewhere_sentence(got[0], lambda p: p)
-    assert "sample_id" in text and "T1:S (1 row, 1 sample)" in text and "no audit step" not in text
+def _held(condition):
+    return {f.plot: (f.rows, f.samples, f.empty) for f in condition.holds}
 
 
-def test_nothing_when_the_other_places_no_longer_hold_the_value():
-    assert _run(_tables(["S1", "S3"], ["S1", "S3"])) == []
+# ---------------------------------------------------------------------------------------------------------------- (a) the figures
+
+def test_the_figures_that_still_hold_the_rows_are_named_and_the_earliest_places():
+    (got,) = Sim().check([_step()])
+    assert _held(got) == {"Ps": (1, 1, 0), "Pe": (1, 1, 0)} and got.clean == 1 and not got.not_checked
+    assert got.places == ("T1:S", "T1:E") and got.no_place == ()
+    text = " ".join(_note([got]).sentences)
+    assert "Ps (1 row of 1 sample)" in text and RIGHT_SENTENCE in text and "as early as possible: T1:S; T1:E." in text and END not in text
 
 
-def test_nothing_when_the_decision_is_written_at_those_places_too():
-    assert _run(_tables(), written=("T1:J", "T1:S", "T1:E")) == []
+def test_the_end_line_appears_when_every_figure_is_clean_and_the_note_does_not_disappear():
+    note = _note(Sim().check([_step(), _step(node_id="b", place="T1:S"), _step(node_id="c", place="T1:E")]))
+    assert note and len(note.sentences) == 1 and note.sentences[0].startswith(f"{END} (sample_id")
+    assert note.caveat == (LIMIT_SENTENCE,)
 
 
-def test_a_place_that_feeds_only_plots_the_step_already_reaches_is_not_named():
-    # written at T1:S and T1:J: T1:E feeds Pe (not reached): named; T1:S written. A recipe where E feeds only Pj: no plot reads E.
-    recipe = _recipe()
-    del recipe["analysis_groups"]["g"]["plots"]["Pe"]
-    got = _run(_tables(), recipe=recipe)
-    assert [p.place for p in got[0].places] == ["T1:S"]      # T1:E feeds only Pj, which the step reaches
+def test_following_the_advice_one_place_at_a_time_holds_exactly_what_the_tables_hold():
+    for first, second in (("T1:S", "T1:E"), ("T1:E", "T1:S")):
+        nodes = [_step(), _step(node_id="b", place=first)]
+        (got,) = Sim().check(nodes)
+        assert set(_held(got)) == {"Ps" if second == "T1:S" else "Pe"} and got.places == (second,)
 
 
-def test_the_metadata_table_is_never_named_it_is_not_an_audit_place():
-    recipe = _recipe(extra_plots={"Pm": "metadata_schema"})      # a plot reads the metadata, so only the rule "never a place" keeps it out
+def test_the_earliest_place_is_named_not_the_join_built_from_it():
+    sim = Sim(_recipe({"Pj": "J"}))
+    (got,) = sim.check([_step(place="T1:E")])          # S still holds S2: the join holds it through S alone
+    assert set(_held(got)) == {"Pj"} and got.places == ("T1:S",)
+
+
+def test_a_figure_fed_by_two_tables_of_which_one_is_cleaned_holds_what_the_other_gives():
+    sim = Sim(_recipe({"Pj": "J"}))
+    (got,) = sim.check([_step(place="T1:S")])          # the left join loses the line with the sample: the figure is clean
+    assert got.holds == () and got.clean == 1
+    (got,) = sim.check([_step(place="T1:E")])
+    assert _held(got) == {"Pj": (1, 1, 0)}
+
+
+def test_rows_with_no_value_are_counted_apart_and_said():
+    s = pl.DataFrame({"sample_id": IDS, "val": [None, "a", "zz"]})
+    (got,) = Sim(_recipe({"Ps": "S"}), s=s).check([_step(column="val", value=("zz",), na="remove")])
+    assert _held(got) == {"Ps": (2, 2, 1)}
+    assert "2 rows of 2 samples, 1 with no value in val" in _note([got]).sentences[0]
+    only = pl.DataFrame({"sample_id": IDS, "val": [None, "a", "a"]})
+    (got,) = Sim(_recipe({"Ps": "S"}), s=only).check([_step(column="val", value=("zz",), na="remove")])
+    assert _held(got) == {"Ps": (1, 1, 1)} and "all with no value in val" in _note([got]).sentences[0]
+    (got,) = Sim(_recipe({"Ps": "S"}), s=only).check([_step(column="val", value=("zz",), na="keep")])
+    assert got.holds == () and got.clean == 1
+
+
+def test_rows_of_a_sample_that_keeps_other_rows_still_count_that_sample():
+    s = pl.DataFrame({"sample_id": ["S1", "S2", "S2"], "val": ["a", "x", "a"]})
+    (got,) = Sim(_recipe({"Ps": "S"}), s=s).check([_step(column="val", value=("x",))])
+    assert _held(got) == {"Ps": (1, 1, 0)}
+
+
+def test_a_figure_without_the_column_cannot_be_checked_and_is_never_clean():
+    recipe = _recipe({"Pj": "J", "Pe": "E"}, j_steps=[{"action": "polars_drop", "columns": ["val"]}])
+    sim = Sim(recipe)
+    sim.table = lambda place, nodes, real=sim.table: real(place, nodes).drop("val") if place == "T1:J" else real(place, nodes)
+    (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")])
+    assert {n.plot: n.why for n in got.not_checked} == {"Pj": no_column("val"), "Pe": NOT_FOLLOWED}
+    assert got.clean == 0 and got.holds == ()
+    text = " ".join(_note([got]).sentences)
+    assert END not in text and "No figure could be checked" in text
+
+
+def test_a_column_that_an_audit_step_removed_from_the_figure_is_said():
+    sim = Sim()
+    (got,) = sim.check([_step()], figure=lambda p: sim.figure(p, []).drop("sample_id").lazy() if p == "Ps" else sim.figure(p, []).lazy())
+    assert NotChecked("Ps", no_column("sample_id")) in got.not_checked and "Ps" not in _held(got)
+
+
+def test_a_renamed_column_is_followed_by_the_lineage_and_said():
+    recipe = _recipe({"Ps": "S", "Pj": "J"}, j_steps=[{"action": "polars_rename", "mapping": {"val": "value2"}}])
+    sim = Sim(recipe, rename={"val": "value2"})
+    (got,) = sim.check([_step(column="value2", value=("a",), place="T1:J")])      # written after the rename: the figure of S holds it under its first name
+    assert got.holds == (FigureRows("Ps", "val", 3, 3, 0),) and got.places == ("T1:S",) and got.clean == 1
+    assert "column val there" in _note([got]).sentences[0]
+
+
+def test_a_column_of_the_same_name_that_is_not_linked_is_not_followed_by_name():
+    recipe = _recipe({"Ps": "S", "Pz": "Z"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id", "val"], keys=())
+    sim = Sim(recipe)
+    (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: sim.s.lazy())
+    assert NotChecked("Pz", NOT_FOLLOWED) in got.not_checked and "Pz" not in _held(got)
+
+
+def test_a_condition_that_does_not_fit_and_a_table_that_cannot_be_read_are_said():
+    sim = Sim()
+
+    class Broken(RuntimeError):
+        pass
+
+    def figure(plot):
+        if plot == "Pe":
+            raise Broken("cannot build")
+        if plot == "Ps":
+            return pl.DataFrame({"sample_id": [1, 2, 3]}).lazy()      # a number there: "S2" cannot be read as one
+        return sim.figure(plot, []).lazy()
+
+    (got,) = sim.check([_step()], figure=figure, faults=(Broken,))
+    assert {n.plot: n.why for n in got.not_checked} == {"Ps": NOT_FIT, "Pe": NOT_READ}
+    text = " ".join(_note([got]).sentences)
+    assert "2 figures cannot be checked." in text
+    with pytest.raises(Broken):
+        sim.check([_step()], figure=figure)
+
+
+def test_a_place_whose_table_cannot_be_read_is_not_offered_and_the_figure_says_it_has_none():
+    sim = Sim(_recipe({"Ps": "S"}))
+
+    class Broken(RuntimeError):
+        pass
+
+    def place(node):
+        raise Broken(node)
+
+    (got,) = sim.check([_step()], place=place, faults=(Broken,))
+    assert got.places == () and got.no_place == ("Ps",)
+    assert "No place where this condition can be added was found for: Ps." in _note([got]).sentences[0]
+
+
+def test_the_metadata_table_is_never_a_place_to_act():
+    recipe = _recipe({"Pm": "metadata_schema"})
     recipe["metadata_schema"] = _schema(["sample_id", "year"])
     recipe["joins"]["J"]["from"] = ["S", "E", "metadata_schema"]
     recipe["joins"]["J"]["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": "metadata_schema", "how": "left", "on": "sample_id"})
-    graph = build_graph(recipe)
-    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), [("T1:J", "sample_id")])[0]]
-    assert "T1:metadata_schema" not in names and "T1:S" in names
+    sim = Sim(recipe)
+    meta = pl.DataFrame({"sample_id": IDS}).lazy()
+    (got,) = sim.check([_step()], figure=lambda p: meta, place=lambda n: meta)
+    assert set(_held(got)) == {"Pm"} and got.places == () and got.no_place == ("Pm",)
 
 
-def test_candidate_places_need_the_column():
-    graph = build_graph(_recipe(e_columns=("isolate", "gene")))     # E has no sample_id: the join cannot be on it, the recipe has no link to E
-    plans = declared_plan_book(graph)
-    names = [p for p, _ in candidate_places(graph, plans, [("T1:S", "sample_id")])[0]]
-    assert "T1:E" not in names
-
-
-def test_opposite_direction_counts_only_removed_rows():
-    # a keep condition (val = a, kept) that matches every row at S: nothing would be removed there
-    nodes = [_step(column="val", op="eq", value=("a",))]
-    tables = _tables()
-    graph = build_graph(_recipe())
-    plans = declared_plan_book(graph)
-    got = condition_elsewhere(graph, plans, nodes, lambda g: ["T1:J"], lambda p: tables[p], ["sample_id"])
-    assert got == []
-
-
-def test_only_row_steps_and_each_decision_once():
+def test_only_row_steps_and_one_condition_once():
     drop = {"id": "d2", "place": "T1:J", "node_type": "drop_column", "params": {"column": "gene"}}
-    two_places = [_step(), _step(place="T1:J")]       # the same decision at two places: once
-    got = _run(_tables(), nodes=[drop] + two_places)
-    assert len(got) == 1
+    assert len(Sim().check([drop, _step(), _step(node_id="b", place="T1:S")])) == 1
+    assert Sim().check([drop]) == [] and not _note([])
 
 
-def test_place_without_entity_id_column_gives_rows_without_samples():
-    tables = _tables()
-    graph = build_graph(_recipe())
-    plans = declared_plan_book(graph)
-    got = condition_elsewhere(graph, plans, [_step()], lambda g: ["T1:J"], lambda p: tables[p], [])
-    assert all(p.samples is None for p in got[0].places) and all(p.rows == 1 for p in got[0].places)
-    assert "T1:S (1 row)" in elsewhere_sentence(got[0], lambda p: p)
+def test_two_conditions_each_have_their_block_and_clean_ones_share_one_line():
+    sim = Sim()
+    note = _note(sim.check([_step(), _step(node_id="b", value=("S3",))]))
+    assert sum("still hold rows" in t for t in note.sentences) == 2 and len(set(note.sentences)) == len(note.sentences)
+    clean = [_step(node_id=f"{v}{p}", value=(v,), place=p) for v in ("S2", "S3") for p in ("T1:J", "T1:S", "T1:E")]
+    assert _note(sim.check(clean)).sentences == ("For 2 conditions, no checked figure holds the rows they remove.",)
 
 
-# ---------------------------------------------------------------------------------------------------------------- not checked: silence is never "complete"
-
-def _wide(n):
-    """S joined with n other tables E0.., each read by its own plot: a removal written at T1:J leaves n+1 places to read."""
-    names = [f"E{i}" for i in range(n)]
-    schemas = {"S": _schema(["sample_id", "val"]), **{e: _schema(["sample_id", f"g_{e}"]) for e in names}}
-    steps = [{"action": "polars_join", "right_ingredient": e, "how": "left", "on": "sample_id"} for e in names]
-    plots = {"Pj": "J", "Ps": "S", **{f"P{e}": e for e in names}}
-    return {"data_schemas": schemas, "joins": {"J": {"from": ["S", *names], "tier1": {"steps": steps}}},
-            "analysis_groups": {"g": {"ui_label": "G", "plots": {p: {"ui_label": p, "from": t, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}]} for p, t in plots.items()}}}}
+def test_conditions_over_the_bound_are_said_and_have_no_end_line():
+    nodes = [_step(node_id=f"d{i}", value=(f"X{i}",)) for i in range(MAX_CONDITIONS_CHECKED + 2)]
+    got = Sim().check(nodes)
+    assert [c.skipped for c in got] == [False] * MAX_CONDITIONS_CHECKED + [True, True]
+    note = _note(got)
+    assert f"Only the first {MAX_CONDITIONS_CHECKED} conditions are checked; 2 more are not, so rows may remain." in note.sentences
+    assert f"For {MAX_CONDITIONS_CHECKED} conditions" in note.sentences[0]
+    assert len(dict(note.listed)["Conditions that are not checked"]) == 2
 
 
-def _judge(tables, nodes=None, recipe=None, written=("T1:J",), **kw):
-    graph = build_graph(recipe or _recipe())
-    return condition_elsewhere(graph, declared_plan_book(graph), nodes or [_step()], lambda g: list(written), lambda p: tables[p], ["sample_id"], **kw)
+def test_figures_over_the_bound_are_not_checked_and_no_end_line_is_written():
+    plots = {f"P{i}": "S" for i in range(MAX_FIGURES_CHECKED + 2)}
+    sim = Sim(_recipe(plots))
+    nodes = [_step(), _step(node_id="b", place="T1:S")]
+    (got,) = sim.check(nodes)
+    assert [n.why for n in got.not_checked] == [OVER_FIGURES] * 2 and got.clean == MAX_FIGURES_CHECKED
+    text = " ".join(_note([got]).sentences)
+    assert END not in text and f"Only the first {MAX_FIGURES_CHECKED} figures are checked" in text
 
 
-def test_a_place_where_the_condition_does_not_fit_the_column_is_said_not_checked_and_never_clean():
-    tables = _tables()
-    tables["T1:E"] = pl.DataFrame({"sample_id": [1, 2, 3], "gene": ["g"] * 3}).lazy()      # a number there: "S2" cannot be read as one
-    got = _judge(tables)
-    assert [p.place for p in got[0].places] == ["T1:S"] and got[0].not_checked == (NotChecked("T1:E", NOT_FIT),)
+def test_the_sentence_names_a_few_and_the_full_list_holds_all():
+    sim = Sim(_recipe({f"P{i}": "S" for i in range(NAMED + 4)}))
+    note = _note(sim.check([_step(place="T1:E")]))
+    assert "and 4 more" in note.sentences[0] and f"P{NAMED} " not in note.sentences[0]
+    assert len(note.listed[0][1]) == NAMED + 4
+    assert _note(sim.check([_step(place="T1:E")])).listed and not _note(Sim().check([_step()])).listed
 
 
-def test_only_unchecked_places_and_nothing_found_still_says_so():
-    tables = _tables(["S1", "S3"], ["S1", "S3"])
-    tables["T1:E"] = pl.DataFrame({"sample_id": [1, 2, 3], "gene": ["g"] * 3}).lazy()
-    note = note_of(_judge(tables), None, lambda p: p)
-    assert note.sentences == ("1 place was not checked for the same condition, so rows may remain there.",)
-    assert [items for _, items in note.listed] == [(f"T1:E: {NOT_FIT}",)]
-    assert note.advice == (LIMIT_SENTENCE,)      # nothing was found: no instruction to act
+def test_a_step_that_is_removed_again_gives_the_figures_back():
+    sim = Sim()
+    after = [_step(), _step(node_id="b", place="T1:S")]
+    (fewer,) = sim.check(after)
+    (back,) = sim.check(after[:1])          # the bin removed the second step
+    assert set(_held(fewer)) == {"Pe"} and set(_held(back)) == {"Ps", "Pe"}
 
 
-class _Broken(RuntimeError):
-    pass
+def test_a_step_at_a_tier_three_place_leaves_the_places_before_it_named():
+    recipe = _recipe({"Pt": "n", "Ps": "S"})
+    recipe["joins"]["J"]["tier2"] = {"m": {"ui_label": "m", "from": "J", "steps": [{"action": "polars_select", "exprs": ["sample_id", "val", "gene"]}]}}
+    recipe["joins"]["J"]["tier3"] = {"n": {"ui_label": "n", "from": "m", "steps": [{"action": "polars_select", "exprs": ["sample_id", "val"]}]}}
+    sim = Sim(recipe)
+    real = sim.table
+
+    def table(place, nodes):
+        if place == "T3:n":
+            return sim._cut(real("T1:J", nodes).select("sample_id", "val"), "T3:n", nodes)
+        return real(place, nodes)
+
+    sim.table = table
+    assert sim.graph.plot_from("Pt") == "T3:n"
+    (got,) = sim.check([_step(place="T3:n")])
+    assert set(_held(got)) == {"Ps"} and got.places == ("T1:S",) and got.clean == 1
 
 
-def test_a_table_that_cannot_be_read_is_named_and_the_other_places_are_still_checked():
-    tables = _tables()
+# ---------------------------------------------------------------------------------------------------------------- the property on the demo
 
-    def table_of(place):
-        if place == "T1:E":
-            raise _Broken("cannot build")
-        return tables[place]
+UNLINKED = {"phenotype_genome_length_fragmentation", "qa_sequence_type_missing", "qa_year_label", "qa_facet_by_mapping", "qa_aggregated_no_key"}   # their tables declare no link to the sample id the app can follow
 
-    graph = build_graph(_recipe())
-    got = condition_elsewhere(graph, declared_plan_book(graph), [_step()], lambda g: ["T1:J"], table_of, ["sample_id"], faults=(_Broken,))
-    assert [p.place for p in got[0].places] == ["T1:S"] and got[0].not_checked == (NotChecked("T1:E", NOT_READ),)
-    try:
-        condition_elsewhere(graph, declared_plan_book(graph), [_step()], lambda g: ["T1:J"], table_of, ["sample_id"])
-    except _Broken:
-        pass
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    world = World(tmp_path_factory.mktemp("removal"))
+    originals, places = {}, {}
+    yield world, originals, places
+    clear_data_analysis_recipe_cache()
+
+
+@pytest.mark.parametrize("order", [0, 1, 2])
+@pytest.mark.parametrize("start", ["T1:ResFinder", "T1:VirulenceFinder", "T1:Quast"])
+def test_on_the_demo_the_note_says_a_figure_holds_rows_exactly_when_it_does(demo, start, order):
+    world, originals, places = demo
+    graph, plans, audit = world.graph, world.plans, world.audit()
+    victim, rnd = "10668076", random.Random(order)
+    nodes = [world.node(start, value=victim)]
+
+    def original(cache, key, build):
+        if key not in cache:
+            cache[key] = build().collect().lazy()
+        return cache[key]
+
+    def figure(plot):
+        found = audit.plot_lazy(RECIPE_ID, plot, nodes, plans)
+        return found if found is not None else original(originals, plot, lambda: world.original_table(plot).lazy())
+
+    def place(node):
+        found = audit.place_lazy(RECIPE_ID, node, nodes, plans)
+        return found if found is not None else original(places, node, lambda: world.original_place(node))
+
+    for _step_number in range(30):
+        where = {}
+        for n in nodes:
+            where.setdefault(str(n["id"]), []).append(effective_place(graph, n))
+        (got,) = check_conditions(graph, plans, nodes, lambda i, at=where: at.get(i, []), figure, place, ["sample_id"])
+        really, without = {}, set()
+        for plot in graph.plots():
+            table = figure(plot).collect()
+            if "sample_id" not in table.columns:
+                without.add(plot)
+            elif plot not in UNLINKED:
+                rows = table.filter(pl.col("sample_id").cast(pl.String) == victim).height
+                if rows:
+                    really[plot] = rows
+        assert {f.plot: f.rows for f in got.holds} == really, (start, order, [n["place"] for n in nodes])
+        cannot = {n.plot for n in got.not_checked}
+        assert cannot == without | UNLINKED and got.clean == len(graph.plots()) - len(cannot) - len(really)
+        text = " ".join(note_of([got], None, str, str).sentences)
+        assert (END in text) == (not really)
+        if not really:
+            break
+        assert got.places, "a figure holds rows and no place is offered"
+        assert all(graph.chosen_places_problem([p]) is None for p in got.places)
+        pick = got.places[0] if order == 0 else rnd.choice(list(got.places))
+        nodes.append(world.node(pick, value=victim))
     else:
-        raise AssertionError("a fault that is not expected must reach the caller")
-
-
-def test_places_over_the_bound_are_named_as_not_checked():
-    n = MAX_PLACES_CHECKED + 3
-    recipe = _wide(n)
-    frame = pl.DataFrame({"sample_id": IDS}).lazy()
-    tables = {f"T1:{t}": frame for t in ["S", *[f"E{i}" for i in range(n)]]}
-    got = _judge(tables, recipe=recipe)
-    assert len(got[0].places) == MAX_PLACES_CHECKED
-    assert [c.why for c in got[0].not_checked] == [OVER_PLACES] * 4
-    note = note_of(got, None, lambda p: p)
-    assert "4 places were not checked" in note.sentences[-1]
-    assert [len(items) for _, items in note.listed] == [MAX_PLACES_CHECKED, 4]      # the full list: every place found and every place not checked
-
-
-def test_conditions_over_the_bound_have_their_places_named_as_not_checked():
-    nodes = [_step(node_id=f"d{i}", value=("S2", f"X{i}")) for i in range(MAX_CONDITIONS_CHECKED + 1)]
-    got = _judge(_tables(), nodes=nodes)
-    assert len(got) == MAX_CONDITIONS_CHECKED + 1
-    assert got[-1].places == () and {c.why for c in got[-1].not_checked} == {OVER_CONDITIONS} and {c.place for c in got[-1].not_checked} == {"T1:S", "T1:E"}
-    assert all(i.places for i in got[:-1])
-
-
-def test_more_steps_than_the_bound_with_one_condition_are_one_condition_and_all_judged():
-    got = _judge(_tables(), nodes=[_step(node_id=f"d{i}") for i in range(MAX_CONDITIONS_CHECKED + 3)])
-    assert len(got) == 1 and not got[0].not_checked and {p.place for p in got[0].places} == {"T1:S", "T1:E"}
-
-
-def _follow(recipe, tables, order, column_at=None):
-    """The user writes the condition at T1:J and then at each place of `order`, one step each. A step removes the rows from the table of its place and of every table built from it (the audited
-    tables). Returns the items of the note of the table T1:J after each step."""
-    graph = build_graph(recipe)
-    plans = declared_plan_book(graph)
-    built_from = {"T1:J": [], "T1:S": ["T1:J"], **{p: ["T1:J"] for p in tables if p.startswith("T1:E")}}
-    nodes, shown, out = [], dict(tables), []
-    for number, place in enumerate(["T1:J", *order]):
-        column = (column_at or {}).get(place, "sample_id")
-        nodes.append(_step(node_id=f"d{number}", place=place, column=column))
-        for table in [place, *built_from[place]]:
-            names = shown[table].collect_schema().names()
-            shown[table] = shown[table].filter(pl.col(column if column in names else "sample_id") != "S2")
-        where = {n["id"]: [n["place"]] for n in nodes}
-        reaching = [n for n in nodes if "T1:J" in [n["place"], *built_from[n["place"]]]]
-        out.append(condition_elsewhere(graph, plans, reaching, where.__getitem__, shown.__getitem__, ["sample_id"], committed=nodes))
-    return out
-
-
-def test_following_the_advice_place_by_place_shrinks_the_note_until_it_is_gone():
-    n = MAX_PLACES_CHECKED + 3
-    names = [f"T1:E{i}" for i in range(n)]
-    frame = pl.DataFrame({"sample_id": IDS}).lazy()
-    tables = {p: frame for p in ["T1:J", "T1:S", *names]}
-    states = _follow(_wide(n), tables, ["T1:S", *names])
-    total = n + 1                                                 # T1:S and every T1:E
-    for written, items in enumerate(states[:-1]):
-        (item,) = items                                           # one condition, however many steps: one sentence, one list
-        found = [p.place for p in item.places]
-        unchecked = [p.place for p in item.not_checked]
-        assert not set(found) & set(unchecked)
-        assert len(found) + len(unchecked) == total - written     # every written place is done
-        assert len(unchecked) == max(0, total - written - MAX_PLACES_CHECKED)
-    assert states[-1] == []
-
-
-def test_a_written_place_is_done_also_when_its_step_does_not_reach_the_table_shown():
-    graph = build_graph(_wide(MAX_PLACES_CHECKED + 3))
-    plans = declared_plan_book(graph)
-    frame = pl.DataFrame({"sample_id": IDS}).lazy()
-    last = f"T1:E{MAX_PLACES_CHECKED + 2}"
-    nodes = [_step(node_id="a"), _step(node_id="b", place=last)]
-    got = condition_elsewhere(graph, plans, nodes[:1], lambda g: [{"a": "T1:J", "b": last}[g]], lambda p: frame, ["sample_id"], committed=nodes)
-    assert last not in [c.place for c in got[0].not_checked] + [p.place for p in got[0].places]
-
-
-def test_two_conditions_count_each_unchecked_place_once():
-    tables = _tables()
-    tables["T1:E"] = pl.DataFrame({"sample_id": [1, 2, 3], "gene": ["g"] * 3}).lazy()
-    got = _judge(tables, nodes=[_step(node_id="a"), _step(node_id="b", value=("S3",))])
-    assert len(got) == 2 and [i.not_checked for i in got] == [(NotChecked("T1:E", NOT_FIT),)] * 2
-    note = note_of(got, None, lambda p: p)
-    assert "1 place was not checked" in note.sentences[-1] and len(set(note.sentences)) == len(note.sentences)
-
-
-def test_a_place_the_walk_cannot_follow_the_column_to_is_named_not_checked():
-    recipe = _recipe(extra_plots={"Pz": "Z", "Pk": "K"})
-    recipe["data_schemas"]["Z"] = _schema(["sample_id", "z"])
-    recipe["joins"]["K"] = {"from": ["S", "Z"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "Z", "how": "full", "on": "sample_id"}]}}
-    tables = {**_tables(), "T1:K": _ids(*IDS)}
-    got = _judge(tables, recipe=recipe)
-    assert got[0].not_checked == (NotChecked("T1:K", NOT_FOLLOWED),)
-    assert "not checked" in " ".join(note_of(got, None, lambda p: p).sentences)
-
-
-def test_a_place_where_the_column_has_another_name_is_said_in_the_sentence():
-    item = ConditionElsewhere("d", "c", (StillThere("T1:X", "isolate", 1, 1),), column="sample_id")
-    assert "T1:X (1 row, 1 sample, column isolate there)" in note_of([item], None, lambda p: p).sentences[0]
-
-
-def test_a_walk_that_cannot_run_is_said():
-    got = _judge(_tables(), written=("T1:nowhere",))
-    assert got[0].not_followed and not got[0].places
-    assert "could not be checked" in note_of(got, None, lambda p: p).sentences[0]
-
-
-def test_places_are_read_from_every_written_place_not_only_the_first():
-    recipe = _recipe(extra_plots={"Pz": "Z", "Pz2": "Z2"})
-    recipe["data_schemas"]["Z"] = _schema(["sample_id", "z"])          # a second independent graph
-    recipe["data_schemas"]["Z2"] = _schema(["sample_id", "z2"])
-    recipe["joins"]["K"] = {"from": ["Z", "Z2"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "Z2", "how": "left", "on": "sample_id"}]}}
-    graph = build_graph(recipe)
-    names = [p for p, _ in candidate_places(graph, declared_plan_book(graph), [("T1:J", "sample_id"), ("T1:Z", "sample_id")])[0]]
-    assert "T1:Z2" in names and "T1:S" in names
-
-
-# ---------------------------------------------------------------------------------------------------------------- the note
-
-def test_three_places_named_full_list_only_when_it_adds_something():
-    few = ConditionElsewhere("d", "c", tuple(StillThere(f"T1:X{i}", "sample_id", 1, 1) for i in range(PLACES_LISTED)), column="sample_id")
-    assert note_of([few], None, lambda p: p).listed == ()
-    many = ConditionElsewhere("d", "c", tuple(StillThere(f"T1:X{i}", "sample_id" if i else "isolate", 2, 1) for i in range(PLACES_LISTED + 4)), column="sample_id")
-    note = note_of([many], None, lambda p: p)
-    assert "and 4 more places" in note.sentences[0] and f"T1:X{PLACES_LISTED}" not in note.sentences[0]
-    assert len(note.listed[0][1]) == PLACES_LISTED + 4 and "T1:X0 (2 rows, 1 sample, column isolate there)" == note.listed[0][1][0] and "column" not in note.listed[0][1][1]
-    assert note.advice == (ACTION_SENTENCE, LIMIT_SENTENCE)
-    assert "remove from all" not in " ".join(note.sentences + note.advice).lower()
-
-
-def test_an_empty_note_is_false():
-    assert not note_of([], None, lambda p: p)
+        raise AssertionError("following the advice does not end")
 
 
 # ---------------------------------------------------------------------------------------------------------------- (b)
@@ -350,8 +414,8 @@ def test_lookalike_list_is_cut_after_a_few():
 
 
 def test_the_two_sentences_are_independent():
-    # (a) true, (b) false: removed S2, no look-alike
-    assert _run(_tables()) and lookalikes_remaining(_ids("S1", "S2", "S3"), _ids("S1", "S3"), ["sample_id"]) is None
-    # (a) false, (b) true
-    assert _run(_tables(["S1", "S3"], ["S1", "S3"])) == []
+    # (a) something left in a figure, no look-alike
+    assert Sim().check([_step()])[0].holds and lookalikes_remaining(_ids("S1", "S2", "S3"), _ids("S1", "S3"), ["sample_id"]) is None
+    # nothing left, a look-alike remains
+    assert Sim(s=pl.DataFrame({"sample_id": ["S1"], "val": ["a"]}), e=pl.DataFrame({"sample_id": ["S1"], "gene": ["g"]})).check([_step()])[0].holds == ()
     assert lookalikes_remaining(_ids("S2", "s2"), _ids("s2"), ["sample_id"]) is not None
