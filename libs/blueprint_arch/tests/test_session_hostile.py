@@ -334,5 +334,34 @@ def test_09_an_include_outside_kept_only_in_the_history_is_refused(store, tmp_pa
     _refused(store, archive, match="include")
 
 
+@pytest.mark.parametrize("kept", [False, True])
+def test_09_an_include_the_fast_parser_cannot_see_is_refused(store, tmp_path, kept):
+    """The readers of the app use the Python YAML loader, which reads a `%YAML 1.3` file; the C loader stops at its first line."""
+    hidden = "%YAML 1.3\n---\n" + MAIN.format(target="../../x.yaml")
+    if kept:
+        old, new = hidden.encode(), b"id: r1\ninfo: {ui_label: R}\n"
+        archive = _zip_of(store, tmp_path, replace={"recipe/r1.yaml": new},
+                          members=[("journal/journal.jsonl", _change({"r1.yaml": [_sha(old), _sha(new)]})),
+                                   (f"journal/texts/{_sha(old)}", old), (f"journal/texts/{_sha(new)}", new)])
+    else:
+        archive = _zip_of(store, tmp_path, replace={"recipe/r1.yaml": hidden})
+    _refused(store, archive, match="outside the recipe")
+
+
+@pytest.mark.parametrize("content", [b"a: [1\n", b"a: \xff\n"])
+@pytest.mark.parametrize("member", ["recipe/r1/part.yaml", "included", "kept"])
+def test_09_a_file_the_include_check_cannot_read_is_refused(store, tmp_path, content, member):
+    if member == "kept":
+        new = b"id: r1\ninfo: {ui_label: R}\n"
+        archive = _zip_of(store, tmp_path, replace={"recipe/r1.yaml": new},
+                          members=[("journal/journal.jsonl", _change({"r1.yaml": [_sha(content), _sha(new)]})),
+                                   (f"journal/texts/{_sha(content)}", content), (f"journal/texts/{_sha(new)}", new)])
+    elif member == "included":
+        archive = _zip_of(store, tmp_path, replace={"recipe/r1.yaml": MAIN.format(target="r1/fields.txt"), "recipe/r1/fields.txt": content})
+    else:
+        archive = _zip_of(store, tmp_path, members=[(member, content)])
+    _refused(store, archive, match="include lines")
+
+
 # -- 10 (the text sent to the Claude helper) is in app/tests/test_session_include_read_outside.py
 # -- 11 (HOME) is in app/tests and libs/utils/tests/test_zip_check.py

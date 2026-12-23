@@ -725,7 +725,10 @@ class DraftStore:
                     Journal(recipe_folder, tmp / JOURNAL_DIR).check(texts=True)
                 except EditRefused as error:
                     raise refused(f"its edit history cannot be used. {error.reason.replace(' Nothing was changed.', '')}")
-                outside = _outside_include(tmp)
+                try:
+                    outside = _outside_include(tmp)
+                except _Unchecked as unread:
+                    raise refused(f"the file {unread} cannot be read, so its include lines cannot be checked")
                 if outside:
                     raise refused(f"an include line in {outside[0]} reads {outside[1][:200]}, outside the recipe's folder")
                 found_data = read_example_data(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), recipe_id, base=recipe_folder, allowed=(recipe_folder,))      # the session file's own copies
@@ -747,24 +750,28 @@ def _of_a_session(name: str) -> bool:
     return name in (CARD, f"{JOURNAL_DIR}/journal.jsonl") or name.startswith(f"{RECIPE_DIR}/") or bool(_KEPT_TEXT.fullmatch(name))
 
 
+class _Unchecked(Exception):
+    """A file of the session that the include check cannot read: it is refused, never passed."""
+
+
 def _outside_include(session_folder: Path) -> Optional[Tuple[str, str]]:
     """(the file, the include as written) of the first `!include` that leaves the recipe's folder, else None. Looked for in every
     recipe file, in every file an include reads, and in the texts the history keeps (Undo would put one back). Only the text of
-    files inside the session is read; no include is followed outside."""
+    files inside the session is read; no include is followed outside. The parser is the one the readers of the app use (the
+    Python one: the C parser stops at a `%YAML 1.3` line that the readers accept). Raises `_Unchecked` for a file it cannot read."""
     recipe_folder = session_folder / RECIPE_DIR
     todo = [p for p in recipe_folder.rglob("*") if p.suffix in (".yaml", ".yml") and p.is_file()]
     todo += [p for p in (session_folder / JOURNAL_DIR / "texts").glob("*") if p.is_file()]
     seen = set(todo)
-    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     while todo:
         file = todo.pop()
         includes = []
         try:
-            for event in yaml.parse(file.read_bytes().decode("utf-8", "replace"), Loader=loader):
+            for event in yaml.parse(file.read_bytes().decode("utf-8"), Loader=yaml.SafeLoader):
                 if isinstance(event, yaml.ScalarEvent) and event.tag == "!include":
                     includes.append(event.value)
-        except (yaml.YAMLError, ValueError):
-            pass                              # the recipe reader stops at the same place; what stands before it is judged
+        except (OSError, yaml.YAMLError, ValueError, RecursionError):
+            raise _Unchecked(file.relative_to(session_folder).as_posix())
         for written in includes:
             flat = written.replace("\\", "/")
             if "\x00" in flat or flat.startswith("/") or re.match(r"[A-Za-z]:", flat) or posixpath.normpath(flat).split("/")[0] == "..":
