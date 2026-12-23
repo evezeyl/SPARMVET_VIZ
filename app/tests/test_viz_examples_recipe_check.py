@@ -29,6 +29,7 @@ LIB = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(LIB)
 TABLE, NOT_JUDGED, recipe_of = LIB.TABLE, LIB.NOT_JUDGED, LIB.recipe_of
 CATALOGS = checker_catalogs()
+DATE_FORMATS = {"Date": "%Y-%m-%d", "Datetime": "%Y-%m-%d %H:%M:%S"}
 
 
 def generated_recipe(name):
@@ -36,6 +37,9 @@ def generated_recipe(name):
     text file, so that column is left out), one plot that reads it. This is the form a user who copies the example gets."""
     plot = recipe_of(name)["plots"]["p"]
     fields = {column: {"type": str(dtype).split("(")[0]} for column, dtype in TABLE.schema.items() if not str(dtype).startswith("Duration")}
+    for definition in fields.values():      # a date column states how its text is written (FD07, item 409): the form TABLE writes to a text file
+        if definition["type"] in DATE_FORMATS:
+            definition["format"] = DATE_FORMATS[definition["type"]]
     return {"id": "generated", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine", "info": {"ui_label": "generated"},
             "data_schemas": {"d": {"ui_label": "d", "source": {"type": "local_tsv"}, "null_values": [], "strip": False, "input_fields": fields,
                                    "tier1": {"steps": []}}},
