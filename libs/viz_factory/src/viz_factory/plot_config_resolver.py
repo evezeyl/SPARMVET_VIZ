@@ -340,6 +340,29 @@ def _names_guide_kinds_only(layer: dict) -> bool:
         value in ("legend", "colorbar", "colourbar") for value in params.values())
 
 
+_BLOCK_GUIDE_NAMES = ("guide_legend", "guide_colorbar")
+
+
+def _refuse_unknown_guides(block) -> None:
+    """Refuse what the flat `guides:` block of a plot cannot say: it was read as a legend or ignored without a word.
+
+    An entry is `none` or false (hide) or the settings of a guide, with `name` one of `_BLOCK_GUIDE_NAMES` (a legend without it).
+    """
+    if block is None:
+        return
+    tip = ("Write guides: {fill: {name: guide_legend or guide_colorbar, ...settings}}, or {fill: none} (or false) to hide the "
+           "legend of an aesthetic.")
+    if not isinstance(block, dict):
+        raise VisualizationError(f"guides: {block!r} is not a mapping of aesthetics to guides.", tip=tip)
+    for aesthetic, guide in block.items():
+        if isinstance(guide, dict):
+            name = guide.get("name", "guide_legend")
+            if name not in _BLOCK_GUIDE_NAMES:
+                raise VisualizationError(f"guides.{aesthetic}: {name!r} is not a guide.", tip=tip)
+        elif guide is not False and guide != "none" and guide is not None:
+            raise VisualizationError(f"guides.{aesthetic}: {guide!r} is not a guide.", tip=tip)
+
+
 def _is_theme_setting(name: str) -> bool:
     """True for a layer that changes properties of the theme: a partial theme or an element_*."""
     return bool(name) and (is_family(name, "element") or (is_family(name, "theme") and is_partial_theme(name)))
@@ -769,6 +792,7 @@ def resolve_plot_config(
         provenance["labels"] = "L4"
 
     # guides
+    _refuse_unknown_guides(raw_spec.get("guides"))
     if spec.get("guides"):
         seed["guides"] = dict(spec["guides"])
         provenance["guides"] = "L4"
