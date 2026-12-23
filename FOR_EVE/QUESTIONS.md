@@ -1141,6 +1141,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **408 (follows 407; virulence heatmap) Final look:** Her answer (Eve, 2026-12-23): the counts in the tiles stay as they are; only "Non Determined" moves to the bottom, then the figure is good. READING, flagged (mine): the column name keeps "11" for now (accepted while the lookup table stays the same; this replaces point 3 of 407); point 2 of 407 is withdrawn, 299 holds.
 
+**409 (HOME and recipes) Date forms:** Her answer (Eve, 2026-12-23): yes, the format is required on every date, date-time and time column and the recipe is refused without it; the format is written in our recipes where needed, after finding the correct one from the data (European order is usual, the American one unlikely, but it is verified).
+
 
 
 
