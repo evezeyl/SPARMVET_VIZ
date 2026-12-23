@@ -1155,6 +1155,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **415 (repository hygiene) A hygiene skill for the current app:** Her answer (Eve, 2026-12-23): yes; the coordinator uses the draft hygiene skill and the research of the refactoring folder as a model and adapts them to the needs of this app; the original in the refactoring folder is not modified.
 
+**416 (release tests) The password of the Windows test machine is in the repository:** Found by her (Eve, 2026-12-23). Her instruction: a new sandbox is made whose password is hidden and kept on her computer, and it is said that a fix for this was applied.
+
 
 
 
