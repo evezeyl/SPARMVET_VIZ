@@ -983,6 +983,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **329 (rule sentence S7, three older sentences about random layers, `rules_viz_factory.md` section 8; Exploration and Audit) Yes:** Your answer (Eve, 2026-12-23): yes to the three corrections, so that the rule agrees with D-1603 (an exact random layer has its seed written in the recipe; a `modif_` component has its own default seed). The three new texts are those of `tmpAI/reports/rule_sentences_S3_S5_rewritten.md`, section S7. The app already does this; only the rule text was wrong.
 
+**330 (the sentence N3, the second-model check, `.claude/workflows/agent_dispatch_howto.md` section on reviews; D-1572; for agents) Yes, with the kind of document named:** Your answer (Eve, 2026-12-23): yes, but say precisely which documents: the ADR log and the build rules (the rule files, the design pages, the ledger), NOT the user documentation. The text: "Purpose: a document that replaces decisions or rules is what everybody works from afterwards, so a sentence in it that is wrong or that nobody decided becomes the rule without Eve seeing it. Which documents: the decision records and build rules (the ADR log, the rule files, the design pages and the ledger), not the user documentation. Rule: before Eve sees such a document, an agent on a different model than the writer checks every sentence against the code and the decision ledger, and adds a list of what it could not confirm. Eve gets the document together with that list."
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
