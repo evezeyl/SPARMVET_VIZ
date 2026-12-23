@@ -943,6 +943,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **309 (small choices from the builds, point 10, Exploration and Audit) Long names in the Compare titles and the table list:** Your answer (Eve, 2026-12-23): a. A long name is cut after two lines with "..."; the full name shows on hover. Her reason (READING, flagged): titles stay tidy and nothing is lost.
 
+**310 (small choices from the builds, point 11, Exploration and Audit) Decision numbers (D-....) in what a user reads:** Your answer (Eve, 2026-12-23): a. Remove them from every message and page a user reads (51 strings in 18 code files, and the 15 documentation pages that cite them). They stay in code comments and in the "Where:" lines. Her reason (READING, flagged): a user cannot look a number up; plain words were asked for.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
