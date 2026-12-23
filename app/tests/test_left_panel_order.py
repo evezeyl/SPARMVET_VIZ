@@ -23,13 +23,39 @@ def test_the_alerts_are_the_first_panel_of_the_left_sidebar_file(space):
     assert cfg["panels"][0]["type"] == "notification_log"
 
 
+_PROBE = (
+    "from app.src.ui import app_ui\n"
+    "page = str(app_ui)\n"
+    "print(page.find('id=\"sidebar_nav_ui\"'), page.find('id=\"sidebar_tools_ui\"'), page.find('id=\"tl-menu\"'))\n"
+)
+
+
+def _positions(features: str) -> tuple:
+    """The places of the chooser, the panels of the sidebar file and TEST_LAB's menu in the page of an app started with the given app features file (a fresh process: the page is built
+    at import time from the flags)."""
+    import subprocess
+    import sys
+
+    from app.tests.subprocess_env import app_env
+    done = subprocess.run([sys.executable, "-c", _PROBE], capture_output=True, text=True, cwd=ROOT, timeout=300,
+                          env=app_env(SPARMVET_APP_FEATURES=features))
+    assert done.returncode == 0, done.stderr[-2000:]
+    nav, tools, menu = (int(x) for x in done.stdout.split()[-3:])
+    return nav, tools, menu
+
+
 def test_in_the_page_nothing_comes_between_the_chooser_and_the_alerts_panels():
-    from app.src.ui import app_ui
-    page = str(app_ui)
-    nav, tools, menu = page.find('id="sidebar_nav_ui"'), page.find('id="sidebar_tools_ui"'), page.find('id="tl-menu"')
+    """With TEST_LAB on (qa) the page has the chooser, then the panels of the sidebar file (the Alerts), then TEST_LAB's menu; the test always reaches the menu check."""
+    nav, tools, menu = _positions("qa")
     assert 0 <= nav < tools, "the chooser, then the panels of the sidebar file"
-    if menu >= 0:      # TEST_LAB is mounted only with its flag
-        assert tools < menu, "TEST_LAB's menu of tools comes after the Alerts"
+    assert menu >= 0, "TEST_LAB is on in qa: its menu must be in the page (a test that finds no menu proves nothing)"
+    assert tools < menu, "TEST_LAB's menu of tools comes after the Alerts"
+
+
+def test_with_the_flag_off_the_menu_of_tools_is_not_in_the_page():
+    nav, tools, menu = _positions("pipeline-static")
+    assert 0 <= nav < tools
+    assert menu == -1, "positive inclusion: no TEST_LAB element when test_lab_enabled is off"
 
 
 def test_the_one_builder_of_the_left_sidebar_puts_the_alerts_before_the_accordion():

@@ -23,6 +23,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
+from app.testlab import words
 from app.tests.testlab_samples import write_example
 
 FOLDER = Path(__file__).resolve().parents[2] / "tmpAI" / "browser_state" / "testlab_screen_browser"
@@ -74,11 +75,11 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
     expect(page.locator("button:has-text('Read the files')")).to_be_disabled()
     # item 334/335: what was detected is told BEFORE the user chooses, in its own line, then why, then what the button proposes
     amr_card = page.locator(".spv-tl-filecard").nth(1)
-    expect(amr_card.locator(".spv-tl-detected")).to_have_text("Detected: encoding Windows-1252, separator semicolon. The detection may be wrong.")
+    expect(amr_card.locator(".spv-tl-detected")).to_have_text(words.detected_line("windows-1252", ";"))
     expect(amr_card.locator(".spv-tl-why")).to_contain_text("semicolon")
     expect(amr_card.locator(".spv-tl-proposed")).to_contain_text("Use what was detected")
     for i in range(3):
-        expect(page.locator(".spv-tl-filecard").nth(i).locator(".spv-tl-detected")).to_contain_text("The detection may be wrong.")
+        expect(page.locator(".spv-tl-filecard").nth(i).locator(".spv-tl-detected")).to_contain_text("This is a guess.")
     for i in range(3):
         page.locator("button:has-text('Use what was detected')").nth(i).click()
         _wait(page)

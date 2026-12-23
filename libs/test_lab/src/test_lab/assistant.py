@@ -1104,13 +1104,13 @@ class Run:
         for e in active:
             lines.append("")
             if e.action == "bulk":
-                lines.append(f"  Log number {e.number}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
+                lines.append(f"  Decision {e.number}: every item of the kind {e.kind} ({e.scope}): {e.choice}, {_n(len(e.bulk), 'item')}")
             else:
                 shown = ", ".join(f"`{s}`" for _v, s, _p in e.names[:6]) + (", ..." if len(e.names) > 6 else "")
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                lines.append(f"  Log number {e.number}: {e.category}: {e.choice}{extra} ({shown})")
+                lines.append(f"  Decision {e.number}: {e.category}: {e.choice}{extra} ({shown})")
         user = sum(1 for r in change_rows if r[10] == "user")
         lines += ["", f"Written: {', '.join(tab.read.name + '.tsv' for tab in st.tabs)}, changes.tsv ({_n(len(change_rows), 'change')}, {user} from your decisions), "
                       f"id_changes.tsv ({_n(len(id_rows), 'id')}), decisions.yaml.", "Your original files are not changed."]

@@ -83,20 +83,27 @@ def test_the_explanation_at_the_top_is_eves_text_word_for_word():
     assert " ".join([words.TOOL_TITLE, words.TOOL_INTRO, *words.TOOL_STEPS, words.TOOL_PROMISE]) == EVE_333_TEXT
 
 
-def test_detected_line_says_what_was_detected_and_that_it_may_be_wrong():
-    assert words.detected_line("windows-1252", ";") == "Detected: encoding Windows-1252, separator semicolon. The detection may be wrong."
-    assert words.detected_line("utf-8", "\t") == "Detected: encoding UTF-8, separator tab. The detection may be wrong."
+def test_detected_line_says_what_was_found_in_plain_words_and_that_it_is_a_guess():
+    assert words.detected_line("windows-1252", ";") == ("The app found: characters saved as Windows-1252; columns split by a semicolon. "
+                                                        "This is a guess. Check it against your file.")
+    assert words.detected_line("utf-8", "\t").startswith("The app found: characters saved as UTF-8; columns split by a tab.")
 
 
-def test_proposed_line_names_the_button_and_what_it_chooses():
+def test_proposed_line_says_what_the_button_does_to_the_copy():
     line = words.proposed_line("windows-1252", ";")
-    assert "Use what was detected" in line and "Windows-1252" in line and "semicolon" in line
+    assert line == ("Pressing \"Use what was detected\" reads this file as Windows-1252 with a semicolon. Your file is not changed. "
+                    "The copy is saved as UTF-8, tab-separated. To read it differently, change the two lists first.")
 
 
 def test_separator_why_gives_the_counts_and_the_no_separator_case():
-    assert words.separator_why({"\t": 0, ",": 1, ";": 4}, ";") == "Separator: the first line holds 4 semicolons, 1 comma; semicolon is the one used most."
-    assert "no tab, comma or semicolon" in words.separator_why({"\t": 0, ",": 0, ";": 0}, "\t")
+    assert words.separator_why({"\t": 0, ",": 0, ";": 4}, ";") == "Why a semicolon: the first line has 4 semicolons and no tabs or commas."
+    assert words.separator_why({"\t": 0, ",": 1, ";": 4}, ";") == "Why a semicolon: the first line has 4 semicolons and also 1 comma; the semicolon is the one used most."
+    assert words.separator_why({"\t": 0, ",": 0, ";": 0}, "\t") == "The first line has no tab, comma or semicolon. We guessed a tab."
+
+
+def test_the_texts_do_not_use_technical_names_in_brackets():
+    assert "(" not in words.detected_line("windows-1252", ";")
 
 
 def test_no_id_sentence():
-    assert words.NO_ID_OPTION == "This table has no id column (for example a look-up table)."
+    assert words.NO_ID_OPTION == "This table has no id column (for example a look-up table). No ids will be checked for this table."

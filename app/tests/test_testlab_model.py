@@ -375,7 +375,7 @@ def test_the_detected_encoding_and_separator_are_known_before_anything_is_chosen
     assert amr.encoding == "" and amr.separator == "", "nothing is applied before the user chooses"
     assert (amr.proposed_encoding, amr.proposed_separator) == ("windows-1252", ";")
     assert "semicolon" in amr.separator_why
-    assert words.detected_line(amr.proposed_encoding, amr.proposed_separator) == "Detected: encoding Windows-1252, separator semicolon. The detection may be wrong."
+    assert "Windows-1252" in words.detected_line(amr.proposed_encoding, amr.proposed_separator) and "semicolon" in words.detected_line(amr.proposed_encoding, amr.proposed_separator)
     m.use_proposal("amr.csv")
     assert (amr.encoding, amr.separator) == ("windows-1252", ";")
 
@@ -391,9 +391,9 @@ def test_the_record_has_a_blank_line_between_decisions_and_each_has_its_log_numb
     log = record.split("\nlog:\n", 1)[1].split("\nactive:", 1)[0]
     entries = [e for e in log.split("\n\n") if e.strip()]
     assert len(entries) >= 2 and all(e.lstrip().startswith("- number:") for e in entries), "one block per decision, a blank line between"
-    decisions = [l for l in report.splitlines() if l.startswith("  Log number ")]
+    decisions = [l for l in report.splitlines() if l.startswith("  Decision ")]
     assert decisions, "the report gives each decision its log number"
     lines = report.splitlines()
     for i, l in enumerate(lines):
-        if l.startswith("  Log number "):
+        if l.startswith("  Decision "):
             assert lines[i - 1] == "" or lines[i - 1].startswith("Your decisions"), "a blank line before each decision"

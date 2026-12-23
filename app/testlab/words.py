@@ -221,8 +221,8 @@ DROP_YES = "Yes, drop them and change the files"
 KEEP_WORKING = "Keep working"
 CHANGE_FILES = "Change the files"
 REMOVE = "Remove"
-WRITE_EXPLAIN = ("The new data are the corrected copies of your files, one .tsv file for each table. The record of the changes is the other files: changes.tsv and id_changes.tsv "
-                 "(every change, cell by cell), decisions.yaml (your decisions, each with its log number) and report.txt. Your own files are not changed.")      # PROVISIONAL (item 334)
+WRITE_EXPLAIN = ("New data: the corrected copies of your files, one .tsv file per table. These are what you upload to HOME. Record of changes: the other files. "
+                 "changes.tsv and id_changes.tsv list every change, cell by cell. decisions.yaml and report.txt list your decisions, numbered. Your own files are not changed.")      # PROVISIONAL (items 334, 335)
 USE_PROPOSAL = "Use what was detected"
 READ_BUTTON = "Read the files"
 CHECK_BUTTON = "Check the files"
@@ -231,7 +231,7 @@ FILE_BUTTON = "Add files"
 FILE_PLACEHOLDER = "No file added"
 SHEETS_TO_READ = "Sheets to read: "
 STEP5_NOTE = "5 Check that HOME accepts the copies: not in this version"
-NO_ID_OPTION = "This table has no id column (for example a look-up table)."
+NO_ID_OPTION = "This table has no id column (for example a look-up table). No ids will be checked for this table."
 CHOOSE_ID = "Choose the id column"
 CHOOSE_ENCODING = "Choose the encoding"
 CHOOSE_SEPARATOR = "Choose the separator"
@@ -393,22 +393,33 @@ def _sep_word(separator: str) -> str:
 
 
 def detected_line(encoding: str, separator: str) -> str:
-    """What the app detected, before the user chooses (item 334; PROVISIONAL words)."""
-    return f"Detected: encoding {encoding_label(encoding)}, separator {_sep_word(separator)}. The detection may be wrong."
+    """What the app found, before the user chooses (items 334, 335, user check of 2026-12-23; PROVISIONAL words): plain words, said to be a guess."""
+    return (f"The app found: characters saved as {encoding_label(encoding)}; columns split by {_sep_phrase(separator)}. "
+            f"This is a guess. Check it against your file.")
+
+
+def _sep_phrase(separator: str) -> str:
+    return {"\t": "a tab", ",": "a comma", ";": "a semicolon"}.get(separator, _sep_word(separator))
 
 
 def separator_why(counts: dict, separator: str) -> str:
-    """Why this separator was detected: what the first line holds (PROVISIONAL words)."""
+    """Why this separator was found: what the first line holds (PROVISIONAL words)."""
     if not any(counts.values()):
-        return "The first line holds no tab, comma or semicolon, so a tab was detected."
-    parts = ", ".join(f"{counts[s]} {_sep_word(s)}{'' if counts[s] == 1 else 's'}" for s in sorted(counts, key=lambda s: -counts[s]) if counts[s])
-    return f"Separator: the first line holds {parts}; {_sep_word(separator)} is the one used most."
+        return "The first line has no tab, comma or semicolon. We guessed a tab."
+    n = counts[separator]
+    others = [s for s in counts if s != separator and counts[s]]
+    word = _sep_word(separator)
+    if others:
+        rest = ", ".join(f"{counts[s]} {_sep_word(s)}{'' if counts[s] == 1 else 's'}" for s in sorted(others, key=lambda s: -counts[s]))
+        return f"Why a {word}: the first line has {n} {word}{'' if n == 1 else 's'} and also {rest}; the {word} is the one used most."
+    none_of = " or ".join(_sep_word(s) + "s" for s in counts if s != separator)
+    return f"Why a {word}: the first line has {n} {word}{'' if n == 1 else 's'} and no {none_of}."
 
 
 def proposed_line(encoding: str, separator: str) -> str:
-    """What the button proposes (item 334, 335; PROVISIONAL words)."""
-    return (f"Proposed: \"{USE_PROPOSAL}\" chooses encoding {encoding_label(encoding)} and separator {_sep_word(separator)} for this file. "
-            f"You can choose others in the two lists.")
+    """What the button does (items 334, 335 and the user check; PROVISIONAL words)."""
+    return (f"Pressing \"{USE_PROPOSAL}\" reads this file as {encoding_label(encoding)} with {_sep_phrase(separator)}. Your file is not changed. "
+            f"The copy is saved as UTF-8, tab-separated. To read it differently, change the two lists first.")
 
 
 def encoding_line(encoding: str, separator: str) -> str:
