@@ -83,3 +83,6 @@ D-1566 | done | 2026-12-20 | cited by 1 other line of the ledger file; read: his
 D-1567 | done | 2026-12-20 | cited by 1 other line of the ledger file; read: history only: the header paragraph counts the lines added on the day it was written; the task it recorded is finished
 D-1636 | D-1657 | 2026-12-20
 D-1697 | D-1708 | 2026-12-23
+D-1710 | D-1721 | 2026-12-23
+D-1713 | D-1722 | 2026-12-23
+D-1718 | D-1723 | 2026-12-23
