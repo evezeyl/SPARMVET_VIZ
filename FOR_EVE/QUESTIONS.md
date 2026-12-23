@@ -1079,6 +1079,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **377 (K12, first guide rule sentence) Keeping a recipe guide up to date:** Her answer (Eve, 2026-12-23): yes, add it. Words: "Why: people read the guide to understand the figures, so a guide that describes old steps misleads them. Rule: when you change what a step does, read the recipe's guide (<recipe id>_guide.md) and correct it. When info.version changes, change the version on the guide's first line. A reason the recipe does not give is written 'no justification given'. Example: you change a filter from identity above 90 to above 95, so the guide must say 95." It goes in rules_data_analysis_recipe_structure.md, with the pointer to the form of the guide (.claude/design/spaces/HOME.md section 3) and the sentence that the recipe never names the guide, as the builder proposed.
 
+**378 (K12, guide rule sentences 2 to 4; follows 377) Accepted:** Her answer (Eve, 2026-12-23): yes to all three: (2) the map of the files (rules_app_structure.md) names recipe_guide_handlers.py and recipe_guide_view.py and what each does; (3) the style rules say the guide uses only existing colours and sizes; (4) the Gallery rules say that example_meta.md is the guide of the example. These notes are for whoever changes the code, not for users.
+
 
 
 
