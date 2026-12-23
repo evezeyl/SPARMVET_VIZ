@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root, include_refusal: the same border as the loader for the scan of recipe files), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
+# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -20,7 +20,6 @@
 import yaml
 import os
 import sys
-import re
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,7 +32,8 @@ from app.shared.helper_deployment import helper_off_reason
 from app.shared.gate import checker_advices, validate_data_analysis_recipe
 from app.modules.name_budget import name_problem
 from app.modules.home_data_check import check_data_analysis_recipe_data, data_paths_of
-from utils.config_loader import include_refusal, inside_root, project_root_of
+from utils.config_loader import inside_root, project_root_of
+from utils.recipe_loader import load_recipe
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
 from utils import location_overrides, portable_names
@@ -716,23 +716,19 @@ class Bootloader:
         while only a `stat` of the recipe files and of the folders around them is unchanged (size, modification time, inode and change time:
         the kernel sets the last two, so a copy that keeps the size and the modification time is still seen); any difference scans again."""
         files = self._recipe_scan_cache.get(name)
-        if files is not None and files[0] == self._stat_key(files[1], self._recipe_dirs(path, files[1])):
+        if files is not None and files[0] == self._stat_key(files[1], self._recipe_dirs(files[1])):
             return files[1], files[2], files[3]
         recipe_files = self._recipe_files(path)
         recipe_signature = files_signature(recipe_files)
         data_files = [str(p) for p in data_paths_of(path, self.allowed_data_folders)] if data else []
-        key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
+        key = self._stat_key(recipe_files, self._recipe_dirs(recipe_files))
         self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
         return recipe_files, recipe_signature, data_files
 
     @staticmethod
-    def _recipe_dirs(path: str, recipe_files: list[str]) -> list[str]:
-        """The folders whose listing decides the recipe's files: those of the files, and every folder under the mirrored folder `<name>/`."""
-        dirs = {os.path.dirname(f) for f in recipe_files}
-        mirrored = Path(path).with_suffix("")
-        if mirrored.is_dir():
-            dirs.update(str(d) for d in [mirrored, *mirrored.rglob("*")] if d.is_dir())
-        return sorted(dirs)
+    def _recipe_dirs(recipe_files: list[str]) -> list[str]:
+        """The folders of the recipe's files: a file that appears or goes changes its folder."""
+        return sorted({os.path.dirname(f) for f in recipe_files})
 
     @staticmethod
     def _stat_key(files: list[str], dirs: list[str]) -> tuple:
@@ -750,36 +746,18 @@ class Bootloader:
             self._apply_gate(name, path, available, rejected, self.data_analysis_recipe_advices)
         return available, rejected
 
-    _INCLUDE_RE = re.compile(r"!include\s+['\"]?([^'\"\s#]+)")
-
-    @classmethod
-    def _recipe_files(cls, path: str) -> list[str]:
-        """The files a recipe is made of: the recipe, every file it includes (any depth, also outside its own folder but inside the
-        project, also one that does not exist yet) and everything under its mirrored folder `<name>/`
-        (rules_data_analysis_recipe_structure.md section 1). Read as text, never loaded: it must work on a recipe that
-        does not load. Only regular files inside the project root that the loader uses (`utils.config_loader.include_refusal`) are
-        opened and listed; a target the loader refuses (check T11) is left out here and the loader reports it."""
-        root = project_root_of(path)
-        files: dict[str, None] = {}
-        pending = [os.path.abspath(path)]
-        mirrored = Path(path).with_suffix("")
-        if mirrored.is_dir():
-            pending += [str(f) for f in sorted(mirrored.rglob("*"))
-                        if f.is_file() and inside_root(os.path.realpath(str(f)), root)]
-        while pending:
-            current = pending.pop()
-            if current in files:
-                continue
-            files[current] = None
-            try:
-                text = Path(current).read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            for rel in cls._INCLUDE_RE.findall(text):
-                _, refusal = include_refusal(os.path.dirname(current), rel, root)
-                if refusal is None:
-                    pending.append(os.path.abspath(os.path.join(os.path.dirname(current), rel)))
-        return sorted(files)
+    @staticmethod
+    def _recipe_files(path: str) -> list[str]:
+        """The files a recipe is made of: the recipe and every file the loader reads for it (every `!include` at any depth, resolved as the loader resolves it, also a
+        missing or broken one, so that its repair is seen). The list is the loader's own (`load_recipe(opened=...)`), never a text scan, so a recipe that does not load
+        is listed as far as it was read. A target the loader refuses (check T11) is not listed and the loader reports it."""
+        entry = os.path.abspath(path)
+        opened: list[str] = []
+        try:
+            load_recipe(entry, opened=opened)
+        except Exception:  # noqa: BLE001 - a recipe that cannot be read at all (not text, a file that includes itself) is judged by the gate; what was read stays watched
+            pass
+        return sorted({entry, *opened})
 
     def _watch(self, path: str) -> tuple[list[str], tuple]:
         files = self._recipe_files(path)
