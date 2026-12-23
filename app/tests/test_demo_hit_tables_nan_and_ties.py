@@ -1,7 +1,7 @@
 """The best hit per sample and gene of the demo recipe on made-up rows: a hit whose identity or overlap is NaN, and hits that are equal.
 
 Rules: a NaN is never the best hit (D-0113, D-0757); a sample whose hits all fail keeps one line "no hit" (D-0776); with equal identity and
-overlap (D-0111 for ResFinder, the same rule PROVISIONAL for PlasmidFinder): the lowest accession in text order, then the first row of the file (D-0111). The rows are written as a tab-separated file and read by the
+overlap (D-0111 for ResFinder, the same rule for PlasmidFinder, Eve's answer 421): the lowest accession in text order, then the first row of the file (D-0111). The rows are written as a tab-separated file and read by the
 ingestion with the table's own schema, then the shipped tier 1 steps run.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_demo_hit_tables_nan_and_ties.py -q
@@ -77,7 +77,7 @@ def test_a_nan_hit_beside_a_passing_hit_of_another_gene_adds_no_line(schemas, tm
     assert _rows(table, "s", TOOLS[tool][1]) == [("h", "Detected", 99.0, 99.0, "A2")]
 
 
-# -- the tie rule (D-0111; PROVISIONAL for PlasmidFinder) ------------------------------------------------------------------
+# -- the tie rule (D-0111; PlasmidFinder too, answer 421) ------------------------------------------------------------------
 
 @pytest.mark.parametrize("tool", list(TOOLS))
 def test_equal_identity_and_overlap_keep_the_lowest_accession_in_text_order(schemas, tmp_path, tool):
