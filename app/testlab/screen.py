@@ -135,7 +135,7 @@ def earlier_tools_ui() -> list:
     """The CENTRE of the frame for the earlier tools (D-1187: they stay until their successors are tested): one conditional panel each, shown while that tool is open in the menu. The outputs are the
     ones the earlier handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
     return [ui.panel_conditional(f"input['tl-tool'] == '{key}'",
-                                 ui.div(tool_banner(words.banner_line(name, note)), ui.output_ui(output_id), class_="spv-tl-centre"))
+                                 ui.div(tool_banner(words.banner_line(name, note)), ui.div(ui.output_ui(output_id), class_="spv-tl-centre"), class_="spv-tl-stack"))
             for key, name, note, output_id in words.EARLIER_TOOLS]
 
 

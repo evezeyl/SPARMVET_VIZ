@@ -109,6 +109,7 @@ def test_the_banner_of_every_tool_is_test_lab_alone_then_one_grey_line():
     for panel, (key, name, note, _out) in zip(screen.earlier_tools_ui(), words.EARLIER_TOOLS):
         title, grey = _banner_lines(panel)
         assert title == ["TEST", "LAB"], name
+        assert _html(panel).index("spv-tl-bar") < _html(panel).index("spv-tl-centre"), "the banner is its own card above the work, as in Prepare and check files"
         assert html.unescape(grey) == f"{name}: {note[0].lower()}{note[1:]}", name
     assert words.PREPARE_LINE == "Prepare and check files for HOME"
     source = (ROOT / "app/testlab/screen.py").read_text(encoding="utf-8")
