@@ -36,7 +36,7 @@ from app.testlab.model import ENCODINGS, SEPARATORS, EXCEL_SUFFIXES, TEXT_SUFFIX
 from app.testlab.settings import TestLabSettings
 
 LIST_SHOWN = 100          # the rows of a list that are shown; the rest is said, never silently cut
-STEP_NAMES = {"files": "1 Files", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items", "write": "6 Write"}
+STEP_NAMES = {"files": "1 Files: convert the format", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items: decide each problem", "write": "6 Write"}
 
 
 def _e(value: Any) -> str:
@@ -82,6 +82,9 @@ def testlab_ui():
                           class_="spv-tl-panelhead"),
                    ui.output_ui("steps_nav"), class_="spv-tl-left"),
             ui.div(
+                ui.div(ui.div(words.TOOL_TITLE, class_="spv-tl-intro-title"), ui.div(words.TOOL_INTRO, class_="spv-tl-note"),
+                       *[ui.div(t, class_="spv-tl-note spv-tl-intro-step") for t in words.TOOL_STEPS],
+                       ui.div(words.TOOL_PROMISE, class_="spv-tl-note"), class_="spv-tl-intro"),
                 ui.panel_conditional(when("files"), ui.div(
                     ui.input_file("files", "Add files (.tsv, .txt, .csv, .xlsx, .xlsm, .xls)", multiple=True, accept=accept, button_label="Add files", placeholder="No file added"),
                     ui.output_ui("files_view"))),
@@ -310,7 +313,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             rows.append(ui.tags.button(label, type="button", class_="spv-tl-node" + (" spv-tl-chosen" if key == here else ""), disabled=None if enabled else True,
                                        onclick=_send(ns("go"), json.dumps(key)), **{"aria-current": "true" if key == here else "false"}))
             if key == "items":
-                rows.append(ui.div("5 Check for HOME: not in this version", class_="spv-tl-nodenote"))      # PROVISIONAL: step 5 of the design is not built (TL9b)
+                rows.append(ui.div("5 Check that HOME accepts the copies: not in this version", class_="spv-tl-nodenote"))      # PROVISIONAL: step 5 of the design is not built (TL9b)
         return ui.div(*rows, class_="spv-tl-tree")
 
     # -- step 1

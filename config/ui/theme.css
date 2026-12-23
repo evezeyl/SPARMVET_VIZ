@@ -1569,6 +1569,9 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-tl-node:disabled { color: #6c757d; outline: none; cursor: not-allowed; }
 .spv-tl-node.spv-tl-chosen { background: #eef0fb; border-left-color: #345beb; font-weight: 700; }
 .spv-tl-nodenote { font-size: 0.75rem; color: #6c757d; margin: 2px 0; }
+.spv-tl-intro { border-bottom: 1px solid #e9ecef; padding-bottom: 6px; margin-bottom: 8px; }
+.spv-tl-intro-title { font-size: 0.85rem; font-weight: 700; color: #345beb; }
+.spv-tl-intro-step { margin-left: 8px; }
 .spv-tl-note { font-size: 0.8rem; color: #1a1a1a; margin: 4px 0; }
 .spv-tl-sentence { font-size: 0.8rem; }
 .spv-tl-sentence code, .spv-tl-note code { font-size: 0.8rem; color: #1a1a1a; background: #f1f5f9; border-radius: 3px; padding: 0 3px; }

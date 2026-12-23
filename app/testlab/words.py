@@ -19,6 +19,19 @@ TITLE = "TEST LAB"
 SUBTITLE = "Prepare files for HOME"          # PROVISIONAL (design 4.1, 3.5)
 ENTRY = "Prepare and check files"
 
+# The explanation at the top of the central panel (Eve's answer to item 333, 2026-12-23; PROVISIONAL words, word for word).
+TOOL_TITLE = "Prepare and check files."
+TOOL_INTRO = ("Check that your data files are clean and ready to use in HOME. Add one or more files, the metadata file too: it is often where the problems are. "
+              "The app looks at the ids and fields of all the files together, shows each problem as an item, and you decide what to do with it.")
+TOOL_STEPS = (
+    "(1) Check ids and fields: do the sample ids match across the files? Are the fields the recipe expects there?",
+    "(2) Decide each problem: for example \"S2\" and \" S2\" with a space; your decisions are written in a copy of the file.",
+    "(3) Similar spellings: \"S2\" and \"s2\" may be the same id; the app only suggests, and you decide.",
+    "(4) Convert the format: files such as .csv, .xlsx or .xls become the tab-separated UTF-8 file that HOME reads.",
+    "(5) Check that HOME accepts the copies: they go through HOME's own Data Import check.",
+)
+TOOL_PROMISE = "Your files are never changed. Nothing is written until every item is decided."
+
 ENCODING_NAMES = {"utf-8": "UTF-8", "windows-1252": "Windows-1252", "latin-1": "Latin-1", "utf-16": "UTF-16"}
 SEPARATOR_NAMES = {"\t": "Tab", ",": "Comma", ";": "Semicolon"}
 

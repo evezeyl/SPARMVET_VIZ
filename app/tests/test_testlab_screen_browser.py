@@ -155,3 +155,24 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
                    ["S004", "tetracycline", "0.25", "\u00c5lesund"], ["S005", "tetracycline", "0.5", "Bergen"], ["S006", "tetracycline", "1.0", "Bergen"],
                    ["S007", "ampicillin", "0.5", "Troms\u00f8"], ["S008", "ampicillin", "1.0", "A B"]]
     assert _sha(page.files.values()) == page.before, "her files are byte-identical afterwards"
+
+
+def test_the_explanation_is_at_the_top_of_the_central_panel_and_the_menu_uses_its_words(tl_page: Page):
+    """Item 333: the centre says what the tool does, word for word, and the step names of the menu use the words of that text."""
+    from app.testlab import words
+    page = tl_page
+    page.click(".spv-tl-node:has-text('1 Files')")
+    _wait(page)
+    intro = page.locator(".spv-tl-centre > .spv-tl-intro")
+    expect(intro).to_be_visible()
+    # the first child of the centre, above the step: it is the top
+    assert page.evaluate("() => document.querySelector('.spv-tl-centre').firstElementChild.classList.contains('spv-tl-intro')")
+    text = intro.inner_text()
+    for part in (words.TOOL_TITLE, words.TOOL_INTRO, *words.TOOL_STEPS, words.TOOL_PROMISE):
+        assert part in text
+    assert "pilot" not in text.lower() and "pipeline" not in text.lower()
+    assert "Add your files. Nothing is written until" not in page.locator(".spv-tl-screen").inner_text()
+    # the menu step names use the words of the text for the same step
+    assert "convert the format" in page.locator(".spv-tl-node:has-text('1 Files')").inner_text()
+    assert "decide each problem" in page.locator(".spv-tl-node:has-text('4 Items')").inner_text()
+    assert "Check that HOME accepts the copies" in page.locator(".spv-tl-nodenote:has-text(\"5 Check\")").inner_text()

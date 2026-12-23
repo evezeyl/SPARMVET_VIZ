@@ -494,7 +494,7 @@ class PrepareModel:
     def summary(self) -> str:
         """The second line of the top bar (design 4.1)."""
         if self._run is None:
-            return "Add your files. Nothing is written until every item is decided, and your files are never changed."
+            return ""      # the explanation of what the tool does is at the top of the central panel (words.TOOL_*, item 333)
         run = self._run
         n = len(run.sources)
         count = run.open_count()
