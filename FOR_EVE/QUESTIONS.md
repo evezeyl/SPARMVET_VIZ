@@ -1057,6 +1057,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **366 (follows 322, part 1; Audit; PROVISIONAL words) Which places the "incomplete removal" note names:** Her answer (Eve, 2026-12-23): option A, only the places that feed a plot the step does not change, with the limit clearly stated. READING, flagged (mine): the limit is said on screen with the note, proposed words "Only places that feed a plot this step does not change are named. Other tables may still hold it, and they are exported as they are.", and written in the limits page; she reads the words on screen before the merge.
 
+**367 (follows 322, part 2; Audit) The note shows the full list on request:** Her answer (Eve, 2026-12-23): option C. The note on the step card names three places and the count, as built, and the full list of places can be opened. It does not point to "remove from all the data", which has no screen.
+
 
 
 
