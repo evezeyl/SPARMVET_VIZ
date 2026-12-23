@@ -63,7 +63,7 @@ import yaml
 
 from test_lab import affixes, cleaning, reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
-from test_lab.cleaning import ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem
+from test_lab.cleaning import ColumnItem, GroupItem, LostPartner, Repeat, SimilarPair, SingleItem
 from test_lab.reading import Damage, HeaderItem, ShownStored, XlsWholeNumbers
 from utils import timestamps
 from utils.strict_yaml import load_no_shortcuts
@@ -88,6 +88,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "Damage": (TYPE, LEAVE),
     "XlsWholeNumbers": (AS_STORED,),
     "SimilarPair": (USE, NOT_SAME),
+    "LostPartner": (LEAVE,),
 }
 # the kinds of 5.8 in the change table (PROVISIONAL words)
 _FIX_RULE = {
@@ -275,6 +276,8 @@ def _signature(payload) -> str:
         return _h("xls", payload.column, payload.count)
     if isinstance(payload, SimilarPair):
         return _h("similar", payload.first.value, payload.second.value)
+    if isinstance(payload, LostPartner):
+        return _h("lost", payload.table, payload.value, payload.was, payload.had_in)
     raise AssistantError(f"An item of an unknown kind: {type(payload).__name__}.")
 
 
@@ -701,6 +704,8 @@ class Run:
             return (entry(payload.stored, [(payload.header, payload.line)]),)
         if isinstance(payload, SimilarPair):
             return (entry(payload.first.value, payload.first.places), entry(payload.second.value, payload.second.places))
+        if isinstance(payload, LostPartner):
+            return (entry(payload.value, [(payload.table, ln) for ln in payload.lines]),)
         return ()
 
     def _tab(self, st: _State, label: str) -> tuple[int, _Tab]:
@@ -760,6 +765,8 @@ class Run:
                 rule = "decision: decimal comma to a dot" if payload.kind == "decimal_comma" else "decision: text decoded twice, corrected"
                 return _Effect(rule=rule, names=names, mapping=tuple((v.value, v.suggestion) for v in payload.values), **where)
             return _Effect(rule="decision: left as written", names=names, **where)
+        if isinstance(payload, LostPartner):
+            return _Effect(rule="decision: id left without a partner", table=payload.table, names=(payload.value,), target="ids")
         if isinstance(payload, Repeat):
             ti, tab = self._tab(st, payload.table)
             if choice == KEEP_LINE:
@@ -885,6 +892,7 @@ class Run:
                             row[c] = new
                             number = ",".join(str(n) for n in sorted({set_by[k] for k in keys if k in set_by}))
                             record(tab, tab.lines[ri], c, v, new, _fix_rule(keys), "user", number)
+        before_ids = [[row[t.idcol] if t.idcol >= 0 and t.idcol < len(row) else None for row in t.rows] for t in tabs]
         # the decisions, in the order of the log
         failed: list = []
         undone = {e.undoes for e in self._log if e.action == "undo"}
@@ -900,6 +908,7 @@ class Run:
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
         findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap)
+        findings = replace(findings, items=findings.items + self._lost_partners(tabs, before_ids))
         decided: dict = {}
         sig_of = {it.id: _signature(it.payload) for it in findings.items}
         failed_numbers = {n for n, _ in failed}
@@ -912,6 +921,32 @@ class Run:
                     decided[item_id] = e.number
         numbers = {it.id: n for n, it in enumerate(findings.items, 1)}
         return _State(tabs, changes, findings, failed, decided, numbers)
+
+    @staticmethod
+    def _lost_partners(tabs, before_ids) -> tuple:
+        """The ids that had a partner before the decisions and have none after them (item 338): one item for each (table, id now)."""
+        with_ids = [i for i, t in enumerate(tabs) if t.idcol >= 0]
+        if len(with_ids) < 2:
+            return ()
+        before_sets = {i: {v for v in before_ids[i] if v is not None} for i in with_ids}
+        now_sets = {i: {t_row[tabs[i].idcol] for ri, t_row in enumerate(tabs[i].rows) if tabs[i].alive[ri] and tabs[i].idcol < len(t_row)} for i in with_ids}
+        found: dict = {}
+        for i in with_ids:
+            tab = tabs[i]
+            others = [j for j in with_ids if j != i]
+            for ri, row in enumerate(tab.rows):
+                if not tab.alive[ri] or tab.idcol >= len(row):
+                    continue
+                was, now = before_ids[i][ri], row[tab.idcol]
+                had_in = tuple(tabs[j].label for j in others if was in before_sets[j])
+                if had_in and not any(now in now_sets[j] for j in others):
+                    entry = found.setdefault((tab.label, now), [was, had_in, []])
+                    entry[2].append(tab.lines[ri])
+        out = []
+        for (label, now), (was, had_in, lines) in found.items():
+            payload = LostPartner(_h("lost", label, now, was), label, now, was, tuple(lines), had_in)
+            out.append(cleaning.Item(payload.id, "lost_partner", label, payload))
+        return tuple(sorted(out, key=lambda i: (i.table, i.payload.value)))
 
     def _apply(self, tabs, eff: _Effect, number: int, record, *, check_only: bool) -> Optional[str]:
         """Check (and, when `check_only` is False, apply) one effect. Returns why it does not apply, or None."""

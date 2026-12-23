@@ -543,6 +543,8 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         parts += [ui.div(ui.HTML(_md(line)), class_="spv-tl-note spv-tl-sentence") for line in v.lines]
         if v.note:
             parts.append(ui.div(ui.HTML(_md(v.note)), class_="spv-tl-note"))
+        if v.scope:
+            parts.append(ui.div(v.scope, class_="spv-tl-note spv-tl-scope"))
         item = json.dumps(v.item_id)
         typed_js = "this.closest('.spv-tl-item').querySelector('.spv-tl-typed')"
         buttons = []

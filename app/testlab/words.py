@@ -275,6 +275,27 @@ TITLE_SHOWN_STORED = "Shown and stored differ"
 TITLE_XLS = "An old .xls file"
 TITLE_DAMAGE = "Excel damage"
 TITLE_SIMILAR = "Similar spelling, a guess"
+TITLE_LOST = "An id lost its partner"
+BTN_LEAVE_LOST = "Leave it as it is"
+SCOPE_HERE = "Scope: only the place shown."
+
+
+def lost_partner(value: str, table: str, was: str, had_in: Sequence[str], lines: Sequence[int]) -> str:
+    where = f"line {lines[0]}" if len(lines) == 1 else f"lines {', '.join(str(n) for n in lines)}"
+    files = ", ".join(had_in)
+    changed = f" It was `{was}` before your decisions." if was != value else ""
+    return (f"`{value}` in {table} ({where}) had a partner and has none now: before your decisions the same id was in {files}, and no other file has `{value}` now.{changed} "
+            "Leave it if that is what you want, or undo the decision that changed it (the list of decisions, on the right).")
+
+
+def scope_ids(places: int, files: int) -> str:
+    return f"Scope: the id column of every file. This decision changes {places} {'place' if places == 1 else 'places'} in {files} {'file' if files == 1 else 'files'}."
+
+
+def scope_column(column: str, table: str, places: int) -> str:
+    return f"Scope: only column `{column}` of {table}. This decision changes {places} {'place' if places == 1 else 'places'}."
+
+
 TITLE_ITEM = "An item"
 XLS_NOTE = "If Excel showed `001`, save the file as .xlsx in Excel and add that file instead."
 BTN_KEEP = "Keep separate"

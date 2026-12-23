@@ -487,3 +487,56 @@ def test_a_proposal_that_is_not_there_is_refused(tmp_path):
     m = _fasta(tmp_path)
     with pytest.raises(FileRefused):
         m.take_affix("files.tsv", "suffix", ".bam")
+
+
+# ---------------------------------------------------------------------------------------------------- item 338: the scope, and the check after every decision
+def _lost(tmp_path) -> PrepareModel:
+    """`files.tsv` has `X.fasta` and `meta.tsv` has `X.fasta` too: removing `.fasta` from the first file makes `X` lose its partner (the other 12 ids gain theirs)."""
+    ids = [f"S{i:03d}" for i in range(1, 13)]
+    m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
+    m.add("files.tsv", ("id\tv\n" + "".join(f"{i}.fasta\tx\n" for i in ids) + "X.fasta\tx\n").encode())
+    m.add("meta.tsv", ("id\tw\n" + "".join(f"{i}\ty\n" for i in ids) + "X.fasta\ty\n").encode())
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    m.set_id("files.tsv", "id")
+    m.set_id("meta.tsv", "id")
+    return m
+
+
+def test_an_id_that_lost_its_partner_becomes_an_item_and_undo_takes_it_back(tmp_path):
+    m = _lost(tmp_path)
+    m.take_affix("files.tsv", "suffix", ".fasta")
+    m.check()
+    items = [i for i in m.run.open_items() if i.category == "lost_partner"]
+    assert sorted(i.table for i in items) == ["files.tsv", "meta.tsv"]               # both sides lost the partner: one item each
+    view = m.item_view(next(i.id for i in items if i.table == "files.tsv"))
+    assert view.title == words.TITLE_LOST and "`X` in files.tsv" in view.lines[0] and "meta.tsv" in view.lines[0]
+    assert view.scope == words.SCOPE_HERE
+    (d,) = m.decisions()
+    m.undo(d.number)
+    assert not [i for i in m.run.open_items() if i.category == "lost_partner"]       # the earlier state is back
+
+
+def test_an_id_left_without_its_partner_is_decided_and_the_copy_can_be_written_with_it_recorded(tmp_path):
+    m = _lost(tmp_path)
+    m.take_affix("files.tsv", "suffix", ".fasta")
+    m.check()
+    for item in [i for i in m.run.open_items() if i.category == "lost_partner"]:
+        m.press(item.id, "leave")
+    assert not [i for i in m.run.open_items() if i.category == "lost_partner"]
+    assert any(i.category == "lost_partner" for i in m.run.items)
+    assert len(m.decisions()) == 3                                                    # the ending, and the two ids left as they are
+
+
+def test_nothing_is_lost_without_a_decision(tmp_path):
+    m = _lost(tmp_path)
+    m.check()
+    assert not [i for i in m.run.items if i.category == "lost_partner"]
+
+
+def test_the_scope_is_said_before_the_decision(tmp_path):
+    m = _capitals(tmp_path)
+    ids_item = next(i for i in m.run.open_items() if i.category.startswith("group"))
+    view = m.item_view(ids_item.id)
+    assert view.scope.startswith("Scope: the id column of every file.") and "in 2 files" in view.scope

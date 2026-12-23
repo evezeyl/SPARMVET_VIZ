@@ -82,7 +82,7 @@ _KEPT_CONTROLS = "\t\n\r"
 _LINE_BREAKS = "\n\r" + chr(0x2028) + chr(0x2029)
 _PLAIN_SCRIPTS = ("LATIN", "GREEK", "CYRILLIC")
 
-CATEGORY_ORDER = ("group_strong", "group_medium", "group_weak", "single", "column", "repeat", "header", "excel", "similar")
+CATEGORY_ORDER = ("group_strong", "group_medium", "group_weak", "single", "column", "repeat", "header", "excel", "similar", "lost_partner")
 FIELD_KINDS = (vv.INVISIBLE_OR_FORM, vv.CAPITALS, vv.DASH, vv.SEPARATOR_KIND)      # the strong and medium kinds; the weak ones are patterns of ids
 SIMILAR_THRESHOLD = vv.SIMILAR_THRESHOLD
 SIMILAR_CAP = vv.SIMILAR_CAP                                                           # candidate pairs looked at; more is not compared and the findings say so
@@ -318,6 +318,18 @@ class Repeat:
     identical: bool
     differing_columns: tuple[str, ...]
     item: bool
+
+
+@dataclass(frozen=True)
+class LostPartner:
+    """An id of `table` that had a partner (the same id in another file) before the decisions and has none now (item 338). Made by `Run`, never by `findings`, from the files as the
+    decisions left them: `value` is the id now, `was` the id as it was before the decisions, `lines` its lines in the original file, `had_in` the files that had it as `was`."""
+    id: str
+    table: str
+    value: str
+    was: str
+    lines: tuple[int, ...]
+    had_in: tuple[str, ...]
 
 
 @dataclass(frozen=True)

@@ -36,7 +36,7 @@ from typing import Callable, Optional, Sequence
 
 from test_lab import affixes, assistant, cleaning, reading
 from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, WriteRefused, Written
-from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem, Table
+from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, LostPartner, Repeat, SimilarPair, SingleItem, Table
 from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWholeNumbers
 from utils import path_length
 from utils import portable_names as pn
@@ -151,6 +151,7 @@ class ItemView:
     bulk: Optional[BulkView]
     note: str = ""
     typed_value: str = ""      # the text of the box when a question was closed with "Go back"
+    scope: str = ""            # what the decision would change and where (item 338), said before it is taken
 
 
 @dataclass(frozen=True)
@@ -703,7 +704,32 @@ class PrepareModel:
         title, lines, buttons, typed_label, note = self._describe(run, item)
         bulk = self._bulk(run, payload)
         return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), len(run.active_decisions()), title, tuple(lines), tuple(buttons), typed_label, bulk, note,
-                        self._back[1] if self._back[0] == item_id else "")
+                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item))
+
+    @staticmethod
+    def _scope_line(run: Run, item) -> str:
+        """Where a decision on this item would change the files, and how many places (item 338): counted in the files as the copy holds them now."""
+        p = item.payload
+        tabs = run._state().tabs
+        if isinstance(p, GroupItem):
+            names = {m.value for m in p.group.members}
+        elif isinstance(p, SimilarPair):
+            names = {p.first.value, p.second.value}
+        else:
+            return words.SCOPE_HERE
+        if isinstance(p, GroupItem) and p.scope == "field":
+            tab = next((t for t in tabs if t.label == p.table), None)
+            c = tab.headers.index(p.column) if tab is not None and p.column in tab.headers else -1
+            places = sum(1 for ri, row in enumerate(tab.rows) if c >= 0 and tab.alive[ri] and c < len(row) and row[c] in names) if tab is not None else 0
+            return words.scope_column(p.column or "", p.table or "", places)
+        places = files = 0
+        for tab in tabs:
+            if tab.idcol < 0:
+                continue
+            n = sum(1 for ri, row in enumerate(tab.rows) if tab.alive[ri] and tab.idcol < len(row) and row[tab.idcol] in names)
+            places += n
+            files += 1 if n else 0
+        return words.scope_ids(places, files)
 
     def _describe(self, run: Run, item) -> tuple:
         p = item.payload
@@ -753,6 +779,8 @@ class PrepareModel:
             return words.TITLE_XLS, [words.xls_whole(p.header, table)], [Button("as_stored", words.BTN_AS_STORED)], "", words.XLS_NOTE
         if isinstance(p, Damage):
             return words.TITLE_DAMAGE, [words.damage(p.cell, table, p.line, p.kind)], [Button("type", words.BTN_TYPED, "typed"), Button("leave", words.BTN_LEAVE)], words.TYPE_THE_RIGHT, ""
+        if isinstance(p, LostPartner):
+            return words.TITLE_LOST, [words.lost_partner(vv.spelled(p.value), p.table, vv.spelled(p.was), p.had_in, p.lines)], [Button("leave", words.BTN_LEAVE_LOST)], "", ""
         if isinstance(p, SimilarPair):
             a, b = p.first, p.second
             buttons = [Button("use:0", words.use_a_for_b(vv.spelled(a.value), vv.spelled(b.value))), Button("use:1", words.use_a_for_b(vv.spelled(b.value), vv.spelled(a.value))),
@@ -911,6 +939,8 @@ class PrepareModel:
             names = f"{_quoted(vv.spelled(p.value))} in {p.table}"
         elif isinstance(p, ColumnItem):
             names = f"column {_quoted(p.column)} in {p.table}"
+        elif isinstance(p, LostPartner):
+            names = f"{_quoted(vv.spelled(p.value))} in {p.table}"
         else:
             names = ""
         return f"{title}: {names}" if names else title
@@ -973,6 +1003,8 @@ class PrepareModel:
                 run.decide(item_id, assistant.AS_STORED)
             elif isinstance(p, Damage):
                 run.decide(item_id, assistant.TYPE, value=typed) if key == "type" else run.decide(item_id, assistant.LEAVE)
+            elif isinstance(p, LostPartner):
+                run.decide(item_id, assistant.LEAVE)
             elif isinstance(p, SimilarPair):
                 if key.startswith("use:"):
                     run.decide(item_id, assistant.USE, value=(p.first, p.second)[int(key[4:])].value)
