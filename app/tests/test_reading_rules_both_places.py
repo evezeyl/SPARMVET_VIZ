@@ -98,6 +98,25 @@ CASES = {
     "type step to Decimal": (recipe(steps=[pattern(["word"], "Decimal")]), "ST19", ("step", "dtype", 0), steps_of_table(pattern(["group"], "Decimal"))),
     "type step, column pattern": (recipe(steps=[pattern(["^wo.*$"], "Date")]), "ST18", ("step", "dtype", 0), steps_of_table(pattern(["^gr.*$"], "Date"))),
 }
+
+
+# the declared type is followed through the steps that keep it: each of them, then the type step on the text column (named `c` in the step, `after` behind it)
+FOLLOWED_STEPS = {
+    "select": lambda c: ({"action": "polars_select", "exprs": ["sample_id", c]}, c),
+    "drop": lambda c: ({"action": "polars_drop", "columns": ["sample_id"]}, c),
+    "rename": lambda c: ({"action": "polars_rename", "mapping": {c: "moved"}}, "moved"),
+    "fill": lambda c: ({"action": "polars_fill_null", "columns": [c], "value": "x"}, c),
+    "fill into a new column": lambda c: ({"action": "polars_fill_null", "columns": [c], "value": "x", "target_column": "moved"}, "moved"),
+}
+
+
+def after_step(kind, column):
+    step, after = FOLLOWED_STEPS[kind](column)
+    return [step, pattern([after], "Date")]
+
+
+for _kind in FOLLOWED_STEPS:
+    CASES[f"type step after a {_kind}"] = (recipe(steps=after_step(_kind, "word")), "ST18", ("step", "dtype", 1), steps_of_table(*after_step(_kind, "group")))
 ROWS = "sample_id\twhen\tamount\tword\ns1\t03/04/2024\t1.50\ta\n"
 
 

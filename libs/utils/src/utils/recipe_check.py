@@ -40,7 +40,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 import polars as pl
 import yaml
 
-from utils import action_names, recipe_tiers
+from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of
 from utils.list_params import text_for_list
@@ -968,8 +968,9 @@ class _Check:
     def text_date_casts(self, tiers: "_Tiers", types_at_start: Dict[str, Any], columns_at_start: list) -> None:
         """ST18 and ST06 (item 418): a type step or a formula that turns a text into a date without a written format, in a table or a join.
 
-        The type of a column is known as in ST17: its declared type along each chain of places, a `polars_cast` and a formula that makes a column followed, a join
-        adds the columns of its right table; any other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
+        The type of a column is its declared type, followed along each chain of places through a `polars_cast`, a select, a drop, a rename and a fill of
+        empty values (the column keeps its type), and a join, which adds the columns of its right table. A column that a formula makes has no known type.
+        Any other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
         actions = (self.catalogs or {}).get("actions") or {}
         said: set = set()
         for chain, _first in tiers.chains():
@@ -1027,9 +1028,45 @@ class _Check:
             if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
                 for made in step["named_exprs"]:
                     types.pop(made, None)   # the type of a column made here is not known
+                    if made not in known:
+                        known.append(made)
                 continue
-            if not isinstance(name, str) or name not in JOIN_KEEPS_COLUMNS:
+            if isinstance(name, str) and name in JOIN_KEEPS_COLUMNS:
+                continue
+            if not self._follow_columns(step, types, known):
                 return False
+        return True
+
+    @staticmethod
+    def _follow_columns(step: dict, types: Dict[str, Any], known: list) -> bool:
+        """`types` and `known` after a select, a drop, a rename or a fill of empty values; False when the step is another one or cannot be read."""
+        if step.get("action") == action_names.FILL_NULL:     # the values are filled, the type stays; `target_column` gets the type of the column that is read
+            columns, target = step.get("columns"), step.get("target_column")
+            if target is None:
+                return True
+            if not isinstance(target, str) or not isinstance(columns, list) or len(columns) != 1 or not isinstance(columns[0], str):
+                return False
+            types.pop(target, None)
+            if columns[0] in types:
+                types[target] = types[columns[0]]
+            if target not in known:
+                known.append(target)
+            return True
+        effect = step_effects.effect_of(step)                # the one reading of these steps (`step_effects`)
+        if effect.kind == step_effects.RENAME:
+            names = dict(effect.pairs)                       # all names change at once, so that two columns can swap
+            renamed = {names.get(column, column): dtype for column, dtype in types.items()}
+            types.clear()
+            types.update(renamed)
+            known[:] = [names.get(column, column) for column in known]
+        elif effect.kind == step_effects.SELECT:
+            known[:] = [column for column in effect.columns if column in known]
+        elif effect.kind == step_effects.DROP:
+            known[:] = [column for column in known if column not in effect.columns]
+        else:
+            return False
+        for column in [c for c in types if c not in known]:
+            del types[column]
         return True
 
     def exponent_advices(self, tiers: "_Tiers", fields: dict) -> None:
