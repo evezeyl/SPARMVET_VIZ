@@ -4,10 +4,12 @@ Same world as `test_metadata_update.py` (a recipe `w`: data table A, a metadata 
 or of the source files is made to fail. What matters is what the user is told and that a rule is never skipped in silence when it cannot be read.
 """
 import pytest
+import yaml
 
 from app.modules import data_import_check as dic
 from app.tests.test_metadata_update import META, World, _fresh_cache  # noqa: F401 - the autouse fixture
 from utils.errors import SPARMVET_Error
+from utils.recipe_check import check_recipe
 
 
 @pytest.fixture
@@ -41,9 +43,10 @@ def test_when_the_files_of_the_session_cannot_be_listed_there_is_no_update_conte
     assert dic._metadata_update_context(world.orch, "w", [world.upload(META)], world.orch.dataset_schemas("w"), {}) is None
 
 
-def test_a_recipe_with_no_metadata_participant_in_the_ids_has_no_update_context(world, monkeypatch):
+def test_a_recipe_with_no_metadata_participant_in_the_ids_has_a_context_that_says_nothing_was_compared(world, monkeypatch):
     monkeypatch.setattr(world.orch, "ids_as_read", lambda recipe_id, skip=(): ([], {}))
-    assert dic._metadata_update_context(world.orch, "w", [world.upload(META)], world.orch.dataset_schemas("w"), {}) is None
+    context = dic._metadata_update_context(world.orch, "w", [world.upload(META)], world.orch.dataset_schemas("w"), {})
+    assert context.no_id and not context.problem
 
 
 @pytest.mark.parametrize("other", ["", "no_such_dataset"])
@@ -56,3 +59,31 @@ def test_a_second_file_with_no_valid_dataset_is_refused_by_itself_and_the_metada
     assert not meta_verdict.ok and "'s9'" in meta_verdict.error and "not ids of this session" in meta_verdict.error
     good_meta = world.upload(META.replace("NO\t2003", "FI\t2003"))
     assert world.check(stray, good_meta)[1].ok
+
+
+# -- METADATA-UPDATE-ID-CHECK-SKIPPED: a metadata update whose ids cannot be compared is accepted, never without a word --------------------------------------------------
+
+def _unmark_metadata_id(world):
+    """The recipe `w` with no `is_entity_id` on the metadata (and so no `completion`): the recipe check accepts it, and the app cannot know which ids the metadata holds."""
+    path = world.recipes / "w.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for field in raw["metadata_schema"]["input_fields"].values():
+        field.pop("is_entity_id", None)
+    raw["metadata_schema"].pop("completion", None)
+    path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    assert [f for f in check_recipe(yaml.safe_load(path.read_text(encoding="utf-8"))).problems if f.severity == "E"] == []
+
+
+def test_a_metadata_update_whose_ids_cannot_be_checked_is_accepted_and_says_so(world):
+    _unmark_metadata_id(world)
+    (verdict,) = world.check(world.upload(META + "s9\tNO\t2009\n"))      # a new id: refused when the ids can be read
+    assert verdict.ok, verdict.error
+    assert len(verdict.warnings) == 1, verdict.warnings
+    assert "The ids of 'meta_v2.tsv' were NOT checked" in verdict.warnings[0]
+    assert "is_entity_id" in verdict.warnings[0]
+
+
+def test_the_warning_of_unchecked_ids_is_not_given_to_another_table(world):
+    _unmark_metadata_id(world)
+    (verdict,) = world.check(world.upload("sample_id\tvalue\ns1\t5\ns2\t2\ns3\t3\n", ds_id="A", name="A.tsv"))
+    assert verdict.ok and verdict.warnings == ()
