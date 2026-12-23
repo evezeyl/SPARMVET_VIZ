@@ -226,7 +226,7 @@ def _refuse_years_not_written(action: str, lf: pl.LazyFrame, texts, schema, *, w
                 read = evaluate_formula(value, schema)
                 year = read.dt.year()
                 written = year.cast(pl.String).str.zfill(4)
-                unwritten = [~evaluate_formula(source, schema).cast(pl.String).str.contains(written, literal=True) for source in sources]
+                unwritten = [~evaluate_formula(source, schema).cast(pl.String).str.contains(written, literal=True).fill_null(False) for source in sources]  # empty: not written there
                 rows = lf.select(text=evaluate_formula(sources[0], schema).cast(pl.String), year=year, short=(year < 1000) & pl.all_horizontal(unwritten)) \
                     .filter(pl.col("short")).unique(maintain_order=True).head(3).collect()
             except Exception:  # noqa: BLE001 - not computable on these rows; the step itself says what is wrong with it

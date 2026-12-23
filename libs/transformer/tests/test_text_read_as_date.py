@@ -175,3 +175,13 @@ def test_a_year_written_with_four_digits_and_a_two_digit_branch_that_gives_the_v
 def test_the_other_steps_with_a_formula_refuse_it_too(action, spec):
     with pytest.raises(TransformationError, match="the year is not written with four digits"):
         run(action, spec, pl.DataFrame({"s": ["03/04/24"]}).lazy())
+
+
+@pytest.mark.parametrize("formula", [
+    "pl.coalesce(pl.col('a').str.to_date('%d/%m/%Y'), pl.col('b').str.to_date('%d/%m/%Y'))",     # the other column is empty on that row
+    "pl.coalesce(pl.col('a').str.to_date('%d/%m/%Y'), pl.col('a').str.to_date('%d/%m/%y'))",     # the four-digit format first reads 24 as the year 24
+])
+def test_a_reading_that_gives_the_year_24_is_refused_whatever_stands_beside_it(formula):
+    table = pl.DataFrame({"a": ["03/04/24"], "b": [None]}, schema={"a": pl.String, "b": pl.String}).lazy()
+    with pytest.raises(TransformationError, match="read as the year 24"):
+        run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
