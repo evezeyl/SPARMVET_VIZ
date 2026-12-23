@@ -13,6 +13,7 @@ that adds or removes a readable dtype shows in `test_polars_types.py`, which pin
 """
 import datetime
 import io
+import re
 from functools import lru_cache
 from typing import Any, Dict, Optional, Sequence, Tuple
 
@@ -126,6 +127,19 @@ def _reads_back(type_name: str, form: str, moment: datetime.datetime) -> bool:
         return False
 
 
+def _clock_problem(type_name: str, form: str) -> Optional[str]:
+    """What is wrong with the clock part of a format the engine cannot read, when that is what is wrong: a 12-hour hour without AM or PM, or an hour without
+    minutes. The date part being complete or not is not judged here."""
+    codes = set(re.findall(r"%[-_0#:.]*([A-Za-z+%])", form)) - {"%"}
+    if type_name == "Date" or codes & {"R", "T", "X", "r", "c", "s"} or "+" in codes:
+        return None
+    if codes & {"I", "l"} and not codes & {"p", "P"}:
+        return f"the format {form!r} has an hour on the 12-hour clock (%I) without %p (AM or PM)"
+    if codes & {"H", "k", "I", "l"} and "M" not in codes:
+        return f"the format {form!r} has an hour without the minutes (%M)"
+    return None
+
+
 def format_problem(type_name: str, form: Any) -> Optional[str]:
     """Why `form` cannot be the `format` of a column of the type `type_name` (Date, Datetime or Time), in a few words; None when it can.
 
@@ -138,5 +152,8 @@ def format_problem(type_name: str, form: Any) -> Optional[str]:
         return "the format is empty or is not a text"
     if all(_reads_back(type_name, form, moment) for moment in _FORMAT_PROBES):
         return None
+    clock = _clock_problem(type_name, form)
+    if clock is not None:
+        return clock
     needs = "the hour and the minute" if type_name == "Time" else "the year, the month and the day"
     return f"the format {form!r} cannot give {needs}"
