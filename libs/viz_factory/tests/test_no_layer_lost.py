@@ -19,6 +19,7 @@ from matplotlib import pyplot as plt
 from matplotlib.colors import to_hex
 from matplotlib.text import Text
 from utils.component_names import is_family
+from utils.errors import VisualizationError
 from viz_factory.plot_config_resolver import _THEMES_WITHOUT_AXIS_TEXT, is_partial_theme
 from viz_factory.registry import PLOT_COMPONENTS
 from viz_factory.viz_factory import VizFactory, draw_checked
@@ -239,3 +240,11 @@ def test_the_list_of_themes_without_axis_text_is_the_truth():
         if not ticks(figure):
             without.add(name)
     assert without == set(_THEMES_WITHOUT_AXIS_TEXT)
+
+
+def test_the_axis_text_targets_are_all_that_plotnine_has():
+    """A side target such as `axis_text_x_bottom` does not exist, so it needs no place in the computed-text rule; a release that adds one fails here."""
+    from plotnine.themes.themeable import themeable
+    assert sorted(n for n in themeable._registry if n.startswith("axis_text")) == ["axis_text", "axis_text_x", "axis_text_y"]
+    with pytest.raises(VisualizationError, match="axis_text_x_bottom"):
+        figure_of(COL, text("axis_text_x_bottom", size=20), df=LONG)

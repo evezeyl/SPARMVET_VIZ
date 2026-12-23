@@ -349,10 +349,11 @@ def _is_theme_setting(name: str) -> bool:
 # The computed axis text (L3) yields to the recipe
 # ---------------------------------------------------------------------------
 
-# The theme targets that address the tick text of one axis; `axis_text` addresses both.
+# The theme targets that address the tick text of one axis; `axis_text` addresses both. plotnine has no side targets (no `_bottom`,
+# `_left`, ...): test_no_layer_lost.py fails if a release adds one.
 _AXIS_TEXT_TARGETS = {
-    "axis_text_x": ("axis_text_x", "axis_text_x_bottom", "axis_text_x_top", "axis_text"),
-    "axis_text_y": ("axis_text_y", "axis_text_y_left", "axis_text_y_right", "axis_text"),
+    "axis_text_x": ("axis_text_x", "axis_text"),
+    "axis_text_y": ("axis_text_y", "axis_text"),
 }
 # The two spellings of one property of a text element.
 _TEXT_PROPERTY_SPELLINGS = (("angle", "rotation"), ("hjust", "ha"), ("vjust", "va"))
