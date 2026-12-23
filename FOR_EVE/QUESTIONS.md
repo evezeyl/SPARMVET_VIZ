@@ -941,6 +941,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **308 (small choices from the builds, point 9, Exploration) "Table to view" when the carried choice is T3 and the table picked has no such place:** Your answer (Eve, 2026-12-23): accepted the proposal. The carried "T3" goes to the table's own named T3 if it has exactly one; otherwise to its named T2 if it has exactly one; otherwise to T1. The control always shows which place is chosen. A missing place is simply not listed (no greyed buttons). Her reason (READING, flagged): the user keeps the nearest level below that exists and always sees which one it is.
 
+**309 (small choices from the builds, point 10, Exploration and Audit) Long names in the Compare titles and the table list:** Your answer (Eve, 2026-12-23): a. A long name is cut after two lines with "..."; the full name shows on hover. Her reason (READING, flagged): titles stay tidy and nothing is lost.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
