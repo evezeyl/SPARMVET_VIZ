@@ -49,11 +49,12 @@ from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
 from utils.formula_check import exponent_columns, formula_problems
-from utils.plot_text_check import facet_variable_problems, guides_block_problems, layer_text_problems
+from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
+from utils.plot_text_check import guides_block_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
 REWRITE_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
