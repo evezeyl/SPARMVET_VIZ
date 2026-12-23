@@ -135,12 +135,15 @@ def test_nothing_sticks_out_of_the_real_panels_at_1100(page: Page, shiny_app: Sh
     _open_recipe(page, shiny_app.url, 1100)
     _navigate_to_mlst_plot(page)
     _open_filters_panel(page)
-    for _ in range(12):                            # open every panel of the left sidebar (the list shrinks as they open)
-        collapsed = page.locator("#nav_sidebar .accordion-button.collapsed")
+    opened = 0
+    for _ in range(12):                            # open every panel the user sees in the left sidebar (the list shrinks as they open); the sections of another user space are in the page, hidden
+        collapsed = page.locator("#nav_sidebar .accordion-button.collapsed:visible")
         if collapsed.count() == 0:
             break
         collapsed.first.click()
+        opened += 1
         page.wait_for_timeout(150)
+    assert opened, "no collapsed section is visible in the left panel: nothing was opened, so the check below would prove nothing"
     wait_shiny(page)
     set_mode(page, "audit")
     _wait_right(page, True)
