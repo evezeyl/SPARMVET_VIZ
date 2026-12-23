@@ -336,13 +336,14 @@ The base theme (`config/ui/theme.css`) is always available as a reference and fa
 
 The app features is resolved at startup in this order (first match wins):
 
-1. `default_app_features` in the active deployment file
-2. App features selector in the UI (if visible — `developer` app features only by default)
-3. If none names one, the app does not start and says so.
+1. The `app_features=` argument of the code that starts the app (rarely used)
+2. The environment variable `SPARMVET_APP_FEATURES`
+3. `default_app_features` in the active deployment file
+4. If none names one, the app does not start and says so.
 
-In production deployments (Galaxy, IRIDA, server), the deployment always sets `default_app_features`, so the selector is never shown. In development, the developer template allows switching app features files from the UI for testing.
+Production deployments (Galaxy, IRIDA, server) set `default_app_features` in their deployment file. There is no selector in the app.
 
-The active app features is loaded by `Bootloader` (`app/src/bootloader.py`) at bootload time and cached for the session. The resolved template path is printed to the terminal at startup: `[Bootloader] App features: <id> → <absolute/path/to/name.yaml>`. Changing app features requires a page reload.
+The active app features is loaded by `Bootloader` (`app/src/bootloader.py`) at bootload time and cached for the session. The resolved template path is printed to the terminal at startup: `[Bootloader] App features: <id> → <absolute/path/to/name.yaml>`. To change the app features, restart the app.
 
 ---
 
@@ -369,10 +370,10 @@ The only feature that is jointly controlled is **data ingestion** — the deploy
 You see the results. You can export a bundle. You cannot filter. You cannot change how data is processed. This is the default for automated pipeline integrations (Galaxy, IRIDA).
 
 ## pipeline-exploration-simple
-Same as above, plus you can view the data at different processing stages (T1 raw, T2 analysis-ready) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean.
+As above, but you can also view the data at different processing stages (T1 raw, T2 analysis-ready) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean.
 
 ## pipeline-exploration-advanced
-Full analytical access. You can add audit steps (row filters and column drops, each with a reason), compare them side by side with the pipeline's output, upload corrected metadata, and save and restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session panel. An import is refused only when a stored session has the same recipe, the same data and the same audit steps; the app names it, and that session can be used. A session with other audit steps is imported beside it.
+Full analytical access. You can add audit steps (row filters and column drops, each with a reason), compare them side by side with the pipeline's output, upload corrected metadata, and save and restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session panel. A session counts as one you already have when it has the same recipe, the same data files and the same audit steps. A different metadata file does not make it a different session. Such an import is refused; the app names the stored session, and that session can be used. A session with other audit steps is not refused for this. If it has the same session key as a stored session, you are asked to choose Replace, Keep both or Cancel.
 
 ## standalone
 Everything above, plus you can upload your own tab-separated (.tsv) data files (turn an Excel file into .tsv first), associate them with the correct pipeline schemas, and switch between different pipeline data analysis recipes. Intended for researchers running analyses independently of an automated pipeline.

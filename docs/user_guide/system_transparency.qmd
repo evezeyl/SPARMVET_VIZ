@@ -5,7 +5,7 @@ title: "System Transparency: How SPARMVET thinks"
 When interacting with massive biological or economical datasets, certain operations take time. Understanding *why* SPARMVET pauses or reloads will save you frustration and help you understand what is "Normal" versus "Abnormal" behavior.
 
 ### The Golden Rule: Don't Panic!
-Your original data files and recipes are never changed. If the page stops responding, reload it, choose your recipe again and press **Continue this session**: each step you added was saved. A filter or a step you had not added is lost. **Delete Session** cannot be undone.
+Your original data files and recipes are never changed. If the page stops responding, reload it and choose your recipe again. Where the app keeps sessions, press **Continue this session** (or **Restore** in the Session panel): each step you added to the audit was saved, unless a warning told you it was not. A filter or a step you had not added is lost. **Delete Session** and **Delete All Sessions** cannot be undone.
 
 ---
 
@@ -26,7 +26,7 @@ The very first time you upload a dataset, SPARMVET must "chop the onion." It con
 
 A **Data analysis recipe** dictates the baseline state of your data (its tables and named places). It tells the system *how* the data should initially look before you start playing with it in the dashboard.
 
-If you change a recipe file in the recipe folder, restart the app. The tables are then built again.
+If a recipe file in the recipe folder is changed, you do not need to restart the app: it reads the file again when you next choose the recipe or come back to HOME (reload the page if you see no change). A session you already have keeps running on its own copy of the recipe. The app tells you that the template has changed, and you choose **Keep my copy** or **Start a new session on the new template**. Only a new session uses the changed recipe. A new recipe file appears after the app is restarted.
 
 ### Fast vs Slow Interactions
 - **Fast:** Filtering the table you look at in Exploration, or changing the table you view. A filter changes only the table that is shown, never a plot; a plot changes only by a step added to the audit with a reason. This relies on the ultra-fast cache.
@@ -119,7 +119,7 @@ The column selector for the data preview (above the table) lets you show or hide
 
 ### Exporting your results (Reproducibility bundle)
 
-The **Reproducibility bundle** panel in the left sidebar contains an **Export Bundle** button. This produces a self-contained `.zip` file with everything you need to reproduce and share your results. The bundle also holds your raw data files and your whole session. Check that they may be shared before you send it.The export is the Result plus the audit steps: steps you added to the audit (with a reason, for example to remove poor quality data) are always applied to the exported plot and its data. Filters you only tried while exploring are never exported. If the data analysis recipe or the data changed after you opened the view, the export is refused and explains why (see [Understanding your export](understanding_your_export.qmd)).
+The **Reproducibility bundle** panel in the left sidebar contains an **Export Bundle** button. This produces a self-contained `.zip` file with everything you need to reproduce and share your results. The bundle also holds your raw data files and your whole session. Check that they may be shared before you send it. The export is the Result plus the audit steps: steps you added to the audit (with a reason, for example to remove poor quality data) are always applied to the exported plot and its data. Filters you only tried while exploring are never exported. If the data analysis recipe or the data changed after you opened the view, the export is refused and explains why (see [Understanding your export](understanding_your_export.qmd)).
 
 What every file of the zip is: see [Understanding your export](understanding_your_export.qmd).
 
