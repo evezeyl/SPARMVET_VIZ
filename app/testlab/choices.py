@@ -55,7 +55,7 @@ def _dummy(read: Reader) -> list:
             continue
         name = info["name"]
 
-        def header(value) -> str:
+        def header(value, heads=heads) -> str:
             return heads[int(value)] if str(value).isdigit() and int(value) < len(heads) else str(value)
         id_value = read(f"tl_dummy_id_{i}")
         out.append(words.choice_dummy_id(name, header(id_value) if id_value not in (None, "") else ""))
