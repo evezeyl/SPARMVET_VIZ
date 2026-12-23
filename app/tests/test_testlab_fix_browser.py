@@ -152,7 +152,7 @@ def test_a_check_that_cannot_be_made_stops_the_tool_and_write_is_off(page: Page,
     _upload(page, tmp_path, {"a.tsv": a.encode(), "b.tsv": b.encode()})
     _to_items(page)
     expect(page.locator(".spv-tl-centre")).to_contain_text("Stopped: the spellings of the ids cannot be compared")
-    expect(page.locator(".spv-tl-centre")).to_contain_text("a.tsv: 1,500 ids")
+    expect(page.locator(".spv-tl-centre")).to_contain_text("a.tsv: 1500 ids")
     expect(page.locator("#tl-summary_line")).to_contain_text("Stopped")
     page.click(".spv-tl-node:has-text('6 Write')")
     _wait(page)
