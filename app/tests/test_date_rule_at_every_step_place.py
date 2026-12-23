@@ -92,3 +92,10 @@ def test_the_specification_holds_no_other_place():
     assert spec()["named_places"] == {"tier2": "named_t2", "tier3": "named_t3"}
     holds_steps = {name for name, element in spec()["elements"].items() if any(key.get("kind") == "steps" for key in (element.get("keys") or {}).values())}
     assert holds_steps == {"tier", "named_t2", "named_t3"}
+    # every key that leads to steps, also one that reuses an element that exists (a `tier1` on a plot, another section of tables)
+    leading = {"schema", "join", "tier", "named_t2", "named_t3"}
+    led_to = {(name, key, definition["element"]) for name, element in spec()["elements"].items()
+              for key, definition in (element.get("keys") or {}).items() if definition.get("element") in leading}
+    assert led_to == {("top", "data_schemas", "schema"), ("top", "additional_datasets_schemas", "schema"), ("top", "metadata_schema", "schema"), ("top", "joins", "join"),
+                      ("schema", "tier1", "tier"), ("schema", "tier2", "named_t2"), ("schema", "tier3", "named_t3"),
+                      ("join", "tier1", "tier"), ("join", "tier2", "named_t2"), ("join", "tier3", "named_t3")}
