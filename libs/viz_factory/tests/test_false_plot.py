@@ -392,6 +392,7 @@ def test_a_stack_on_an_axis_that_does_not_keep_lengths_is_refused(scale, axis, p
 
 def test_a_histogram_of_two_groups_and_a_stacked_area_are_stacks_too():
     counts = {"v": [1.0, 1, 2, 2, 3] * 2, "k": ["u"] * 5 + ["v"] * 5}
+    assert "stacks its pieces" in refusal(make({"g": ["a", "a"], "k": [1.0, 2], "y": [10.0, 100]}, IN_COLOUR, BARS, LOG_Y)), "a colour from numbers makes no groups"
     assert "stacks its pieces" in refusal(make(counts, {"x": "v", "fill": "k"}, layer("geom_histogram", bins=3), LOG_Y))
     assert "stacks its pieces" in refusal(make({"x": [1.0, 2, 1, 2], "k": ["u", "u", "v", "v"], "y": [10.0, 10, 100, 100]}, {**X_Y, "fill": "k"}, layer("geom_area"), LOG_Y))
 
@@ -405,6 +406,7 @@ def test_a_histogram_of_two_groups_and_a_stacked_area_are_stacks_too():
     ({"g": ["a", "a"], "k": ["u", "v"], "y": [10.0, 0]}, [BARS, layer("scale_y_sqrt")]),                                # a piece of 0 has no length
     ({"g": ["a", "a"], "k": ["u", "v"], "y": [10.0, None]}, [BARS, LOG_Y]),
     (PIECES, [layer("geom_point", position="stack"), LOG_Y]),                    # a point has no length
+    ({"g": ["a", "a"], "k": ["u", "u"], "y": [10.0, 100]}, [BARS, LOG_Y]),       # two rows of one colour: one bar up to 110
 ])
 def test_what_is_no_stack_of_lengths_is_drawn(table, layers):
     draw(make(table, IN_COLOUR, *layers))

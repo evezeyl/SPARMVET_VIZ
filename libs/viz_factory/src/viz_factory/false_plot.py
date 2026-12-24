@@ -273,9 +273,10 @@ class Watch:
                 continue
             kinds = [scale._trans for scale, ae in _continuous(scales, lay.data) if ae == "y" and _is_number_scale(scale)]
             values = kinds[0].inverse(_numbers(lay.data["y"])) if kinds else _numbers(lay.data["y"])
-            # what is above 0 is stacked upwards and what is below 0 downwards; a piece of 0 has no length
-            pieces = lay.data[["PANEL", "x"]].assign(side=np.sign(values))[np.isfinite(values) & (values != 0)]
-            if not pieces.duplicated().any():
+            # What is above 0 is stacked upwards and what is below 0 downwards; a piece of 0 has no length. Rows of one group that look the same are one bar with the right total
+            looks = [ae for ae in ("group", "fill", "color", "alpha", "linetype") if ae in lay.data]
+            pieces = lay.data[["PANEL", "x", *looks]].assign(side=np.sign(values))[np.isfinite(values) & (values != 0)].drop_duplicates()
+            if not pieces.duplicated(["PANEL", "x", "side"]).any():
                 continue
             for trans in kinds + ([coordinates.trans_y] if isinstance(coordinates, coord_trans) else []):
                 if not _keeps_lengths(trans):

@@ -252,7 +252,7 @@ def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
     named = [(index, plotnine_name_of(one["name"]), one["params"] if isinstance(one.get("params"), dict) else {}) for index, one in enumerate(layers, start=1)
              if isinstance(one, dict) and isinstance(one.get("name"), str)]
     axis = next((kind for _, name, params in named
-                 for kind in ((params.get("y"),) if name == "coord_trans" else (params.get("trans"), name.removeprefix("scale_y_")) if name.startswith("scale_y_") else ())
+                 for kind in ((params.get("y"),) if name == "coord_trans" else (params.get("trans"), name.split("_", 2)[-1]) if scale_aesthetic(name) == "y" else ())
                  if kind in _UNEVEN_AXES), None)
     found: list = []
     for place, (index, name, params) in enumerate(named if axis else []):
@@ -262,7 +262,7 @@ def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
         for _, after, _ in named[place + 1:]:   # a position layer moves the layer before it
             if is_family(after, "geom", "stat"):
                 break
-            position = after if after.startswith("position_") else position
+            position = after if is_family(after, "position") else position
         own = params.get("mapping")
         maps = {**(mapping if isinstance(mapping, dict) else {}), **(own if isinstance(own, dict) else {})}
         stacked = position in ("position_stack", "position_fill") and any(maps.get(key) not in (None, maps.get("x")) for key in ("fill", "color", "colour", "group"))
