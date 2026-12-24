@@ -1253,6 +1253,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **464 (the points of 463 she asked about) :** Her answer (Eve, 2026-12-24): ids: ok, the recipe check refuses a recipe whose metadata does not name its id column; some data files have no ids by design, the metadata does, and that stays allowed. Upload folder that is a link: if the link can be followed, the data go through it; if not, the user is told. Export details that cannot be recorded: this should not happen. BLUEPRINT forms: the form should offer what is needed to write a recipe. Open: what the export does when a detail cannot be recorded.
 
+**465 (export; a detail that cannot be recorded) :** Her answer (Eve, 2026-12-24): the app is installed from a release; our responsibility is that a release holds the elements the app needs; the app must run without the git history; tampering with data or removing components the app needs cannot be prevented and is not our concern. Reading, flagged: nothing new is refused at export, the list of what could not be recorded stays as a safety net, the release is tested to hold the version details, and a missing git history alone is not reported as a failure.
+
 
 
 
