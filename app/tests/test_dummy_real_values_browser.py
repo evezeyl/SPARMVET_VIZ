@@ -15,6 +15,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.testlab import words
 from app.tests.conftest import shiny_app  # noqa: F401 -- re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -285,6 +286,20 @@ def test_the_anonymise_pattern_shapes_the_codes(page: Page, shiny_app: ShinyAppP
     else:
         assert codes == [f"K{i:03d}x" for i in range(1, 9)]
     assert not [n for n, d in files.items() if n.startswith("to_share/") and any(s.encode() in d for s in REAL_IDS)]
+
+
+@pytest.mark.parametrize("pattern,box,said,value", [("custom", "#tl_anon_custom_fmt", "Format of the new ids", "SUBJ_{:05d}"),
+                                                     ("sequential", "#tl_anon_prefix", "A new id starts with", "ANON")], ids=["format", "prefix"])
+def test_the_result_line_says_the_value_used_for_an_emptied_box(page: Page, shiny_app: ShinyAppProc, tmp_path, pattern, box, said, value):
+    source = tmp_path / "lab.tsv"
+    source.write_text(_anon_text(), encoding="utf-8")
+    _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
+    page.set_input_files("#tl_anon_file", str(source))
+    expect(page.locator("#tl_anon_id_column")).to_be_attached(timeout=60_000)
+    page.select_option("#tl_anon_pattern", pattern)
+    page.fill(box, "")
+    _anonymise(page, value.split("_")[0] + "_")
+    expect(page.locator("#tl_anon_status_ui")).to_contain_text(words.used_default(said, value))
 
 
 def test_changing_the_anonymise_pattern_keeps_what_was_typed(page: Page, shiny_app: ShinyAppProc, tmp_path):
