@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Optional, Sequence
 
+from app.shared.file_check import same_name_in_one_pick  # noqa: F401 - one line of the screen, shared with BLUEPRINT
+
 TITLE = "TEST LAB"
 PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of the banner of "Prepare and check files" (item 385; PROVISIONAL)
 ENTRY = "Prepare and check files"
@@ -555,10 +557,6 @@ def gone_id(table: str, column: str) -> str:
 def replaced(name: str, gone: Sequence[str]) -> str:
     said = f"{name} replaced by the new file."
     return said + (f" Gone, choose again: {'; '.join(gone)}." if gone else " Your choices still fit and are kept.")
-
-
-def same_name_in_one_pick(name: str) -> str:
-    return f"Two files called {name} were chosen at once, so neither was taken: the app cannot know which one you mean. Rename one of them, or add only one."
 
 
 def could_not_read(name: str, why: str) -> str:

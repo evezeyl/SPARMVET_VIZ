@@ -93,6 +93,11 @@ def _format_refusal(name: str, kind: str, reader: str = "This dataset", converte
                "Upload a tab-separated file (.tsv).")
 
 
+def same_name_in_one_pick(name: str) -> str:
+    """The line when two files of one name are given at once: neither is taken (TEST_LAB and BLUEPRINT's "New recipe")."""
+    return f"Two files called {name} were chosen at once, so neither was taken: the app cannot know which one you mean. Rename one of them, or add only one."
+
+
 def name_refusal(name: str, kind: str = "tsv", test_lab_offered: bool = False) -> Optional[str]:
     """The one rule of the file NAME, public for the screens that take a data file without a table schema (BLUEPRINT, D-1000): None when `name` has the format `kind`
     ("tsv" by default), else the refusal of `check_file`, in the words of a screen that has no dataset and no Data Import panel (PROVISIONAL words). The content is never
