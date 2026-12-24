@@ -958,12 +958,11 @@ class PrepareModel:
     # ---- an id that already exists (the review of the first screen) -----------------------------------------------------------------
     @staticmethod
     def _ids_now(run: Run) -> dict:
-        """The ids of every table as the copies would hold them now (earlier decisions applied): {label: set of ids}. The library has no public accessor for this; it reads the state
-        its own findings are made from (`Run._state`), nothing is changed."""
+        """The ids of every table as the copies would hold them now (earlier decisions applied): {label: set of ids}. Nothing is changed."""
         out = {}
-        for tab in run._state().tabs:
-            if tab.idcol >= 0:
-                out[tab.label] = {row[tab.idcol] for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row)}
+        for tab in run.tables_now():
+            if tab.id_column >= 0:
+                out[tab.label] = {row[tab.id_column] for row in tab.rows if tab.id_column < len(row)}
         return out
 
     def _meets_ids(self, run: Run, payload, key: str, typed: str) -> list:
@@ -990,26 +989,26 @@ class PrepareModel:
         The rows are compared as rows, whatever their order, a row held twice counting twice. Read from the cells as the copies would hold them now; nothing is changed."""
         lines, kinds = [], set()
         samples = [value] + sorted(set(own) - {value})
-        for tab in run._state().tabs:
-            if tab.idcol < 0:
+        for tab in run.tables_now():
+            if tab.id_column < 0:
                 kinds.add("lookup")
                 continue
             held = {s: [] for s in samples}
-            for row, alive in zip(tab.rows, tab.alive):
-                if alive and tab.idcol < len(row) and row[tab.idcol] in held:
-                    held[row[tab.idcol]].append(row)
+            for row in tab.rows:
+                if tab.id_column < len(row) and row[tab.id_column] in held:
+                    held[row[tab.id_column]].append(row)
             present = [rows for rows in held.values() if rows]
             if len(present) < 2:
                 if present:
                     lines.append(words.merge_rows_one_side(tab.label))
                 continue
             width = max(len(r) for rows in present for r in rows)
-            cells = [[tuple(r[c] if c < len(r) else "" for c in range(width) if c != tab.idcol) for r in rows] for rows in present]
+            cells = [[tuple(r[c] if c < len(r) else "" for c in range(width) if c != tab.id_column) for r in rows] for rows in present]
             bags = [Counter(rows) for rows in cells]
             if all(bag == bags[0] for bag in bags):
                 lines.append(words.merge_rows_same(tab.label, len(present)))
             elif all(len(rows) == 1 for rows in cells):
-                names = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.idcol]
+                names = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.id_column]
                 differing = [vv.spelled(name) for k, name in enumerate(names) if len({rows[0][k] for rows in cells}) > 1]
                 lines.append(words.merge_rows_differ(tab.label, differing, len(present)))
             else:
@@ -1017,7 +1016,7 @@ class PrepareModel:
                 for bag in bags[1:]:
                     shared = shared & bag
                 lines.append(words.merge_rows_apart(tab.label, sum(sum((bag - shared).values()) for bag in bags), len(present)))
-            kinds.add("metadata" if tab.source.table.is_metadata else "data")
+            kinds.add("metadata" if tab.is_metadata else "data")
         notes = [words.MERGE_WARNING]
         if "metadata" in kinds:
             notes.append(words.MERGE_METADATA)

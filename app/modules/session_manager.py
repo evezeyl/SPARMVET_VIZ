@@ -266,11 +266,11 @@ class SessionDeleteError(Exception):
 
 class SessionDeleteFailed(OSError):
     """A session that was not deleted, or not completely. `what` says what is true now (whether files are gone, whether the session is still listed) and `remedy` what to do:
-    the one source of those words, for the message of one Delete and of Delete all."""
+    the one source of those words, for the message of one Delete and of Delete all. `partial`: something of the session is gone, so a view of it must not go on."""
 
-    def __init__(self, what: str, remedy: str):
+    def __init__(self, what: str, remedy: str, *, partial: bool = False):
         super().__init__(f"{what} {remedy[0].upper()}{remedy[1:]}.")
-        self.what, self.remedy = what, remedy
+        self.what, self.remedy, self.partial = what, remedy, partial
 
 
 _SESSION_RECORDS = (sr.REGISTER_FILE, "assembly.json")      # the files that make a folder a listed session: removed last
@@ -1089,6 +1089,10 @@ class SessionManager:
         if blocked is not None:
             raise SessionDeleteFailed(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.",
                                       "check that the folder can be written and delete the session again")
+        before = [p for p in (log_path(audit_logs, session_id), idl) if p.exists()]
+        for here, folders, files in os.walk(d):      # a link is listed, never entered (`os.walk` does not follow a symbolic link; a junction is pruned below)
+            before += [Path(here) / name for name in folders + files]
+            folders[:] = [name for name in folders if not is_any_link(Path(here) / name)]
         try:
             if d.exists():
                 for child in d.iterdir():
@@ -1106,7 +1110,8 @@ class SessionManager:
             listed = any((d / name).exists() for name in _SESSION_RECORDS)
             raise SessionDeleteFailed(f"Not everything could be removed ({exc}); a part of the session's files may already be removed, and the session is "
                                       f"{'still' if listed else 'no longer'} in the list.",
-                                      "close the program that uses the file and delete it again" if listed else f"remove the folder {d} by hand if it is left") from exc
+                                      "close the program that uses the file and delete it again" if listed else f"remove the folder {d} by hand if it is left",
+                                      partial=any(not os.path.lexists(p) for p in before)) from exc
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:

@@ -68,6 +68,12 @@ REMOVED_APP_FEATURES_KEYS = {
     "ui_title": "the banner of a recipe is its info.ui_label; to hide it write show_recipe_name: false in the branding block of the deployment file",
 }
 
+# keys removed from the blueprint_agent block of an app features file: old -> what to write now (BP-S16c, D-1157; PROVISIONAL words)
+REMOVED_BLUEPRINT_AGENT_KEYS = {
+    "backend": "write backends, the list of the allowed backends, for example backends: [claude_cli] or [claude_api]; for a helper that is off write "
+               "enabled: false",
+}
+
 # keys inside the flags block of an app features file: old -> new
 RENAMED_FLAG_KEYS = {
     "show_persona_badge": "show_app_features_badge",
@@ -202,6 +208,16 @@ def renamed_app_features_key_errors(config: dict, where: str) -> list[Deployment
                 fix=f"Delete the key '{old}' from {where}.",
                 who="operator",
                 reference=_REF,
+            ))
+    agent = config.get("blueprint_agent")
+    for old, instead in REMOVED_BLUEPRINT_AGENT_KEYS.items():
+        if isinstance(agent, dict) and old in agent:
+            errors.append(DeploymentError(
+                component="AppFeaturesValidator",
+                problem=f"The key blueprint_agent.{old} was removed.",
+                location=f"blueprint_agent.{old} in {where}",
+                fix=f"Delete the line '{old}' from the blueprint_agent block of {where}; {instead}.",
+                who="operator", reference=_REF,
             ))
     selector = config.get("data_analysis_recipe_selector") or {}
     for old in ("fixed_data_analysis_recipe", "fixed_manifest"):

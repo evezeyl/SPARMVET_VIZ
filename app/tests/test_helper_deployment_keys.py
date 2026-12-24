@@ -10,6 +10,7 @@ import yaml
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, KeyringNotOffered, deployment_helper, key_holder, make_adapter,
                                          HelperPreferences)
 from app.modules.app_features_validator import AppFeaturesValidator
+from app.modules.renamed_keys import renamed_app_features_key_errors
 from app.shared.helper_deployment import allowed_backends, backends_problem, effective_users, helper_off_reason, key_problem, users_problem
 
 REPO = Path(__file__).resolve().parents[2]
@@ -47,13 +48,25 @@ def test_backends_values(value, ok):
     assert (backends_problem(value) == "") is ok
 
 
-def test_allowed_backends_reads_the_list_or_the_older_key_and_a_bad_list_allows_none():
+def test_allowed_backends_reads_the_list_and_nothing_else_and_a_bad_list_allows_none():
     assert allowed_backends({"backends": [BACKEND_CLI, BACKEND_API]}) == (BACKEND_CLI, BACKEND_API)
     assert allowed_backends({"backends": [BACKEND_API, BACKEND_CLI]}) == (BACKEND_CLI, BACKEND_API)      # always in the same order
-    assert allowed_backends({"backend": BACKEND_API}) == (BACKEND_API,)
-    assert allowed_backends({"backend": "disabled"}) == () and allowed_backends({"backend": "local"}) == () and allowed_backends({}) == () == allowed_backends(None)
+    assert allowed_backends({"backend": BACKEND_API}) == ()                                              # the removed key allows nothing
+    assert allowed_backends({}) == () == allowed_backends(None)
     assert allowed_backends({"backends": []}) == () and allowed_backends({"backends": None}) == ()
-    assert allowed_backends({"backends": [BACKEND_API], "backend": BACKEND_CLI}) == (BACKEND_API,)      # the list wins
+
+
+@pytest.mark.parametrize("value", [BACKEND_CLI, BACKEND_API, "disabled", "local", None])
+def test_a_file_that_still_has_the_removed_key_backend_is_refused_and_told_the_new_key(value):
+    errors = renamed_app_features_key_errors({"blueprint_agent": {"enabled": True, "model": MODEL, "backend": value}}, "old.yaml")
+    assert len(errors) == 1, errors
+    assert "blueprint_agent.backend" in errors[0].location and "old.yaml" in errors[0].location
+    assert "backends" in errors[0].fix and "enabled: false" in errors[0].fix
+
+
+def test_a_block_with_backends_and_no_old_key_is_not_refused():
+    assert renamed_app_features_key_errors({"blueprint_agent": {"backends": [BACKEND_CLI]}}, "f.yaml") == []
+    assert renamed_app_features_key_errors({"blueprint_agent": None}, "f.yaml") == []
 
 
 @pytest.mark.parametrize("value, ok", [("deployment", True), ("Deployment", False), (True, False), (None, False)])
@@ -74,13 +87,6 @@ def test_a_missing_users_line_counts_as_many_the_helper_is_off_and_the_start_tex
     assert _errors({}, backends=[BACKEND_API, BACKEND_CLI]) == []
     out = capsys.readouterr().out
     assert "The Claude helper is off" in out and "missing" in out
-
-
-def test_the_older_key_backend_is_judged_the_same_way(capsys):
-    assert _errors({"users": "many"}, backend=BACKEND_CLI) == []
-    assert "The Claude helper is off" in capsys.readouterr().out
-    assert _errors({"users": "many"}, backend=BACKEND_API) == []
-    assert "The Claude helper is off" not in capsys.readouterr().out
 
 
 def test_the_reason_exists_for_many_and_missing_and_not_for_one_the_api_only_or_the_helper_off():

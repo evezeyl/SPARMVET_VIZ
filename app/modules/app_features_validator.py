@@ -344,7 +344,7 @@ class AppFeaturesValidator:
 
         if isinstance(block, dict) and "backends" in block and (bad := backends_problem(block["backends"])):
             _helper_error(bad, f"blueprint_agent.backends in {template_path}",
-                          f"Write backends: [{BACKEND_CLI}, {BACKEND_API}] (or one of them), or remove the line to use the older key backend.", ("backends",))
+                          f"Write backends: [{BACKEND_CLI}, {BACKEND_API}] (or one of them).", ("backends",))
         if isinstance(block, dict) and "key" in block and (bad := key_problem(block["key"])):
             _helper_error(bad, f"blueprint_agent.key in {template_path}", f"Write key: {KEY_DEPLOYMENT} or remove the line.", ("key",))
         if deployment_config is not None:
