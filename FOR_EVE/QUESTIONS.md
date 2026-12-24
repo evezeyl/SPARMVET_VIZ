@@ -1257,6 +1257,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **466 (Data Import; data upload without metadata upload) :** Her answer (Eve, 2026-12-24): whoever may upload data may also upload metadata; the app refuses to start a setup that allows the first and not the second, and names both settings. Metadata upload without data upload stays allowed.
 
+**467 (data files with very old line endings) :** Her answer (Eve, 2026-12-24): no check is built; it is written as a known limit. Nobody is expected to use the old format. An empty table can be a real result and stays accepted.
+
 
 
 
