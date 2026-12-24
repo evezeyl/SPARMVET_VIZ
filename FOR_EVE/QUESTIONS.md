@@ -1291,6 +1291,8 @@ READING, flagged: what is still valid moves into its space page first; the rest 
 
 **482 (2026-12-24) The same cleaning is a standing step.** Decided: the check of old studies and design pages (built, discarded, still planned or a possible future feature) is part of the hygiene workflow itself, not only a single pass.
 
+**483 (2026-12-24) The new demo figures (460).** Her answer: B. The new figures replace the old ones after the two odd legend lines are removed ("(not found)" in the resistance heatmap, "(none of the listed genes)" in the virulence genes per sample), if the recipe can do that. The figures are otherwise good.
+
 
 
 
