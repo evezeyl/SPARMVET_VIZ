@@ -23,7 +23,7 @@ When decomposition is triggered, components must be strictly categorized into su
 
 - `input_fields/`: Defines raw incoming schemas.
 - `wrangling/`: Defines all Transformation (`tier1`, `tier2`) operations for individual data sources, a `tier1` file holds `steps` (and an optional `data_engine`) and is included as `tier1: !include <file>`; a file of tier 2 or 3 holds one whole named place (`ui_label`, `from`, `steps`) and is included as `tier2: {<id>: !include <file>}` (D-0250, D-1452).
-- `join/`: Defines the join steps (the `steps` of a tier, included as `tier1: !include <file>`) for joining multiple ingredients into a collection. One file per join block (e.g., `AMR_Profile_Joint.yaml`). Top-level data analysis recipe key: `joins:`.
+- `assembly/`: Defines the join steps (the `steps` of a tier, included as `tier1: !include <file>`) for joining multiple ingredients into a collection. One file per join block, named `<join id>_assembly.yaml` (e.g., `AMR_Profile_Joint_assembly.yaml`). Top-level data analysis recipe key: `joins:`.
 - `plots/`: Contains the plot entries of `analysis_groups` that are written in their own file. Each file contains the whole plot entry (there is no `spec:` key; D-0237, D-0252).
 
 There is no `output_fields/` folder: `output_fields` and `final_contract` are removed (D-0034; section 5).
