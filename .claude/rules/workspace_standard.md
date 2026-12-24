@@ -49,10 +49,10 @@ This file is the **Sole Source of Authority** for agentic behavior in the SPARMV
 
 ## 3. Operational Mandate
 
-- **Emoji Scope Rule:** Emojis are FORBIDDEN in Python docstrings, inline comments, exception messages, and decorator arguments. ALLOWED in `print()` terminal output of debug/test scripts (status icons serve a functional role), YAML `label:` values, `.md` files, and `.qmd` docs. See `rules_code_quality.md §1` for the full table.
+- **Emoji Scope Rule:** no emojis in Python source logic; where they are forbidden and allowed: `rules_code_quality.md` section 1.
 - **@deps Session Law:** At session end, verify/add/update `@deps` blocks for every file touched, then run `build_dep_graph.py`. See §5-E for the full protocol. This is non-negotiable.
 - **UML & ADR Sync Law (Eve, 2026-11-08):** Whenever a change is relevant to the UML model (UI panel layout/placement, a new component, a reactive wiring change, a data model change) or to an architectural decision, check `docs/UML/app.mdj` (via the `staruml` MCP, tool `execute_script`; the bridge is retired) and `.claude/knowledge/architecture_decisions.md` for whether they need updating — do not assume a code-level fix is "done" until this check happened. Found this session because UI-HOME's own wireframe still showed "Alerts" in the right sidebar after that panel had already been moved to the left in code earlier the same session — the UML had silently drifted from a change made minutes earlier. Run `./.venv/bin/python assets/scripts/audit_uml_model.py --project-root .` after any UML edit to confirm tags/references still resolve.
-- **Mandatory Halt:** Every significant transformation or rule change requires an explicit `@verify` from the user.
+- **Mandatory Halt:** Every significant transformation or rule change requires an explicit `@verify` from the user (the loop: `rules_verification_testing.md` section 3).
 - **Violet Law:** All component references in documentation must follow `ClassName (filename.py)` standard.
 - **Single Source of Truth:** Local workspace files (`./.claude/`) are the authoritative source over global IDE state.
 - **`.claude/outdated/` is an archive, not a source:** agents never read it as current rules, decisions or design; what is there was replaced, and the live file wins (Eve, 2026-11-29, ledger D-0769, D-0770; `.claude/outdated/README.md`).
@@ -185,11 +185,6 @@ Do NOT annotate: test data files, simple TSV/CSV data, one-off utility scripts, 
 
 ## 4. Temporary Workspace Execution
 
-Two segregated temporary directories exist at the project root. Their use is **strictly non-interchangeable** (see `rules_verification_testing.md` §6 for full protocol):
-
-- **`./tmpAI/`** — Agent-exclusive scratch space. Agents read and write here freely, without halting for user consent. Used for exploratory runs, import checks, intermediate debug artifacts, and headless CI-style validation not yet ready for user review.
-- **`./tmp/`** — User-review outputs only. Reserved exclusively for `@verify` evidence that the agent declares to the user as ready for inspection. Writing agent-internal scratch here is a protocol violation.
-
-Both directories are persistent and ignored by the embedding engine. When an agent-internal result is promoted to `@verify` status, the artifact is copied from `./tmpAI/` to `./tmp/` before the halt declaration.
+`tmpAI/` is the agents' scratch and `tmp/` holds only what Eve must verify: the rules are in `rules_verification_testing.md` section 6.
 
 ---
