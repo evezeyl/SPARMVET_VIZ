@@ -5,6 +5,7 @@ another session. Each test runs a copy of the script in its own small repository
 writes down what it was asked to run.
 """
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -13,6 +14,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 LOG = ".claude/logs/audits/audit_old_2026-01-01.md"
+
+
+def _interpreter_of(script: str) -> str:
+    """The interpreter the script starts, relative to the project root, read from its own PYTHON= line."""
+    found = re.findall(r'^PYTHON="\$\{PROJECT_ROOT\}/([^"$]+)"$', script, re.MULTILINE)
+    if len(found) != 1 or ".." in found[0]:
+        pytest.fail('scripts/run_audits.sh must hold one line PYTHON="${PROJECT_ROOT}/<path>": this test puts its '
+                    "stand-in for Python at that path")
+    return found[0]
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -25,11 +35,12 @@ def _git(repo: Path, *args: str) -> str:
 def repo(tmp_path: Path) -> Path:
     (tmp_path / "scripts").mkdir()
     shutil.copy2(ROOT / "scripts" / "run_audits.sh", tmp_path / "scripts" / "run_audits.sh")
-    python = tmp_path / ".venv" / "bin" / "python"
+    relative = _interpreter_of((ROOT / "scripts" / "run_audits.sh").read_text())
+    python = tmp_path / relative
     python.parent.mkdir(parents=True)
-    python.write_text('#!/bin/sh\necho "$1" >> "$(dirname "$0")/../../calls.log"\n')
+    python.write_text(f'#!/bin/sh\necho "$1" >> "{tmp_path}/calls.log"\n')
     python.chmod(0o755)
-    (tmp_path / ".gitignore").write_text(".venv/\ncalls.log\n")
+    (tmp_path / ".gitignore").write_text(f"{Path(relative).parts[0]}/\ncalls.log\n")
     _git(tmp_path, "init", "-q", "-b", "dev")
     assert Path(_git(tmp_path, "rev-parse", "--show-toplevel")).resolve() == tmp_path.resolve()
     _git(tmp_path, "add", "-A")
@@ -78,7 +89,8 @@ def test_another_branch_is_refused_with_one_line_and_not_left(repo):
 
 @pytest.mark.parametrize("path", ["new_file.txt", ".gitignore"])
 def test_a_tree_with_changes_is_refused(repo, path):
-    (repo / path).write_text(".venv/\ncalls.log\n# changed\n")
+    with open(repo / path, "a") as handle:
+        handle.write("# changed\n")
     before = _state(repo)
     done = _run(repo, "friday")
     assert done.returncode != 0 and "not committed" in done.stderr
@@ -91,6 +103,13 @@ def test_a_clean_dev_runs_the_audit_and_earlier_reports_do_not_count_as_changes(
     done = _run(repo, "friday")
     assert done.returncode == 0, done.stderr
     assert _calls(repo) == ["scripts/audit_task_drift.py"]
+
+
+@pytest.mark.parametrize("script", ["", 'PYTHON="python3"\n', 'PYTHON="/usr/bin/python3"\n',
+                                    'PYTHON="${PROJECT_ROOT}/../python"\n', 'PYTHON="${OTHER}/python"\n'])
+def test_a_script_without_the_expected_python_line_fails_the_test(script):
+    with pytest.raises(pytest.fail.Exception, match="must hold one line"):
+        _interpreter_of(script)
 
 
 def test_every_audit_the_runner_names_exists():
