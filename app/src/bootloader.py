@@ -206,7 +206,6 @@ class Bootloader:
                 location=f"locations.user_data and locations.data_analysis_recipes in {self.deployment_path}",
                 fix="Name a user directory that is not inside the recipes folder, or a recipes folder that does not contain the user directory.",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
             )])
 
         # 1b. The app's own folder in the user's place (session register slice S2, M742): built here, once, creating only what is missing.

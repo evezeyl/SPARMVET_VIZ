@@ -272,7 +272,7 @@ class AppFeaturesValidator:
                         "(see config/ui/sidebars/home_standard_right.yaml), or set t3_sandbox_enabled: false."
                     ),
                     who="operator",
-                    reference=".claude/rules/rules_app_features_flags.md (Rule 6)",
+                    reference=".claude/rules/rules_app_features_flags.md (Rule 6c)",
                     related=("t3_sandbox_enabled", AUDIT_SLOT),
                 ))
 

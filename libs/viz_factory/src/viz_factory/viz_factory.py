@@ -119,7 +119,7 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
         text = text_for_list(layer_name, key, value, list_only)
         if text:
             raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
-                               evidence={key: value}, reference="docs/appendix/viz_factory_components.qmd")
+                               evidence={key: value})
 
 
 def _refuse_non_number(where: str, written, plot_id: str) -> None:
