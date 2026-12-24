@@ -231,7 +231,7 @@ Tests: `app/tests/test_file_check.py`. The refusal is of the FILE, never of the 
 
 | Piece | State | Source |
 |---|---|---|
-| `libs/utils/src/utils/id_patterns.py` (`detect_patterns`, `apply_pattern`, `suggest_regex`, `PatternSuggestion`) | No importer since 2026-12-24. `detect_patterns` and `apply_pattern` have successors (`utils.value_variants`); `suggest_regex` has none and no code called it. Kept until the owner answers whether it goes | ADR-084; D-1187, D-1779 |
+| `libs/utils/src/utils/id_patterns.py` (`detect_patterns`, `apply_pattern`, `suggest_regex`, `PatternSuggestion`) | No importer since 2026-12-24. `detect_patterns` and `apply_pattern` have successors (`utils.value_variants`); `suggest_regex` has none and no code called it. Decided (D-1889): the pattern guess is kept and gets a screen of its own in TEST_LAB; not built (task PATTERN-GUESS-475). | ADR-084; D-1187, D-1779 |
 | `libs/id_reconciliation` | Removed 2026-12-24, with its panel in TEST_LAB; the functions have their successors in TEST_LAB (set check, similar spellings, dummy data) | D-1175, D-1187, D-1779 |
 | `extractor.py` of `libs/test_lab` | Still present; decided to retire (D-1175). `aqua_synthesizer.py` was removed 2026-12-24 (successor `test_lab.dummy`; dropped features D-1753 to D-1756), `reformatter.py` 2026-12-23 (item 347 (3)) | D-1175, D-1187 |
 | The scaffolder | One scaffolder, in BLUEPRINT | D-1163 |
@@ -295,7 +295,7 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 | HOME's look-alike warning | D-1287 (replaces in part D-1178), D-1205 | built (TL2): `id_completion.py` uses `value_variants`; `app/modules/id_warning.py`; task ID-LOOKALIKE-WARN-1 |
 | Data Import hint "Test Lab converts it to UTF-8" | D-1190, D-1185 | shown when `test_lab_enabled`, but no converter (TL9; task TL9-HINT-TRUE) |
 | Retired modules | D-1175, D-1187 | `libs/id_reconciliation` and `aqua_synthesizer.py` removed 2026-12-24, `reformatter.py` 2026-12-23; `extractor.py` still present |
-| `utils.id_patterns` | no importer since 2026-12-24; `suggest_regex` has no successor | waits for the owner |
+| `utils.id_patterns` | no importer since 2026-12-24; `suggest_regex` has no successor | kept for the screen of D-1889, not built (task PATTERN-GUESS-475) |
 | `rules_test_lab.md`, ADR-084, `spaces/TEST_LAB.md`, docs pages `test_lab_rationale.qmd`, `test_lab_sdk.qmd`, `developer_workflow.qmd`, `debugging_pipelines.qmd`, `developer_how_to.qmd` | pairwise engine, id steps baked into tier 1 | stale: replaced by D-1147, D-1160, D-1175, D-1187; record work (task TL-D) |
 | `utils.id_patterns` shared with BLUEPRINT | ADR-084 section 3, `rules_test_lab.md` 2c | no importer in `blueprint_arch` |
 | Own text reads as UTF-8 | task ENCODING-UTF8-READS | built 2026-12-12 (branch `task/nordic-chars`) |

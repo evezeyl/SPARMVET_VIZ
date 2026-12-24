@@ -24,7 +24,7 @@ Before the release: **ARGS-REFUSE-RC-FNAME-1** (a recipe can pass `fname` and `r
 To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date values), **VIZ-NOT-ADDABLE-15-1** (theme and position layers lost silently). Parts are built in task/merge-1224c (see the two tasks).
 
 
-## Added 2026-12-24 (answers 426 to 472, ledger D-1840 to D-1886)
+## Added 2026-12-24 (answers 426 to 478, ledger D-1840 to D-1892)
 
 Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unless a line says so.
 
@@ -39,6 +39,11 @@ Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unle
 - [ ] **METADATA-IDS-463** `[sonnet/high]` (463, 464; D-1877, D-1878): the recipe check refuses metadata with no id column; a metadata update is not let in unchecked; a linked upload folder is followed or said. Brief `tmpAI/briefs/metadata_ids_463.md`. Question 38 (compare the join column) waits for Eve.
 - [ ] **BLUEPRINT-FORMS-464** `[sonnet/high]` (464, D-1878): the forms offer what is needed to write a recipe. Brief `tmpAI/briefs/blueprint_forms_464.md`.
 - [ ] **RELEASE-VERSIONS-465** `[sonnet/medium]` (465, D-1879): a release holds the version details; no git history is not a failure. Brief `tmpAI/briefs/release_versions_465.md`.
+- [ ] **NUMBER-IDS-473** `[sonnet/medium]` (473, D-1887): ids that differ only in numbers are never offered as the same id, in the shared function (TEST_LAB and the HOME id warning); TEST_LAB says how many pairs were left out; a test shows HOME still reports an id with no match. Not built.
+- [ ] **TESTLAB-RIGHT-PANEL-474** `[sonnet/medium]` (474, D-1888): TEST_LAB on brings its right panel, in every features file, the deployment template and guide, pages, comments, validator and tests; a test reads every shipped file. Built with HELPER-NO-SHARED-KEY-443. Not built.
+- [ ] **RIGHT-PANEL-OFF-STUDY-474** `[opus/high]` (474, D-1888): study, later, nothing to build: does switching off a right panel (ADR-073) still have a purpose in the app as it is now.
+- [ ] **PATTERN-GUESS-475** `[sonnet/high]` (475, D-1889): a screen of its own in TEST_LAB for the pattern guess; pictures to her before the merge; the old function stays until then. Brief `tmpAI/briefs/pattern_guess_475.md`. Not built.
+- [ ] **PLOT-RASTER-LIMIT-SETTING-477** `[sonnet/low]` (477, D-1891): the raster limit (`plot_size.py:56`) is a setting of the deployment like the row limit of 429; after task/plot-refusals is merged. Not built.
 - [ ] **TESTLAB-REUPLOAD-471** `[sonnet/high]` (471, D-1885; FIRST of the lab build, it can give files made from the wrong data): reproduce in every upload box, correct the cause in one place, add tests that fail today. Brief `tmpAI/briefs/old_files_471.md`.
 - [ ] **TESTLAB-CONVERT-470** `[sonnet/medium]` (470, D-1884): what 'Prepare and check files' writes is read back by the app, cell by cell. In brief `tmpAI/briefs/lab_download_469.md`.
 - [ ] **RELEASE-RUNS-RESTORE-TESTS** `[sonnet/medium]` (447, D-1861): `.github/workflows/portable-release.yml` runs only smoke tests; make a release run `app/tests/test_restore_round_trip.py` and `test_restore_round_trip_browser.py`, or say in `docs/deployment/release_howto.qmd` where they are run for each version.
