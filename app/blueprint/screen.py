@@ -33,7 +33,7 @@ from shiny import module, reactive, render, ui
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
-from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
+from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
 from app.blueprint import words
 from app.blueprint.form_text import LIST_HELP, Control
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
