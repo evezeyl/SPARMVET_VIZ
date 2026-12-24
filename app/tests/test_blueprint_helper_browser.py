@@ -55,9 +55,10 @@ def _new_recipe(browser, url: str, tmp_path_factory, name: str) -> Page:
     page.set_input_files("#bp-data_files", str(data))
     expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
     page.select_option("#bp-idcol_isolates_tsv", "isolate")
+    page.select_option("#bp-kind_isolates_tsv", "data")
     page.click("#bp-create_session")
     _wait(page)
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine
     return page
 
 
@@ -92,11 +93,11 @@ def _ask(page: Page, text: str) -> None:
     _wait(page)
 
 
-def _rows(page: Page) -> str:
+def _expect_rows(page: Page, rows: str) -> None:
     page.click("a[data-value='Table']")
     page.click("button:has-text('Tier 1')")
     _wait(page)
-    return page.locator("#bp-table_line").inner_text()
+    expect(page.locator("#bp-table_line")).to_contain_text(rows, timeout=30000)      # the table is drawn again after a change: wait for it
 
 
 def test_the_helper_is_off_until_the_person_switches_it_on(helper: Page):
@@ -130,18 +131,18 @@ def test_apply_then_undo(helper: Page):
     expect(box).to_contain_text("Nothing changes until you click Apply")
     expect(page.locator("#bp-helper_proposal")).to_contain_text("polars_head")
     expect(page.locator("#bp-helper_proposal .spv-bp-diff-add").first).to_be_visible()
-    assert "20 rows" in _rows(page)                                          # the proposal changed nothing: only Apply does
+    _expect_rows(page, "20 rows")                                          # the proposal changed nothing: only Apply does
     _claude(page)
     page.click("#bp-helper_apply")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("Applied")
+    expect(page.locator("#bp-message_text")).to_contain_text("Applied", timeout=30000)
     expect(page.locator("#bp-message_text")).to_contain_text("Undo takes it back")
-    assert "5 rows" in _rows(page)
+    _expect_rows(page, "5 rows")
     page.click("#bp-undo")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("Undone: \"Claude's proposal: Keep the first five rows.\"".replace('"', "'"))
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone: \"Claude's proposal: Keep the first five rows.\"".replace('"', "'"), timeout=30000)
     expect(page.locator("#bp-message_text")).to_contain_text("from the claude")
-    assert "20 rows" in _rows(page)
+    _expect_rows(page, "20 rows")
     _claude(page)
     expect(page.locator("#bp-helper_proposal")).to_have_count(0)           # an applied proposal is gone from the panel
 
@@ -169,7 +170,7 @@ def test_discard_changes_nothing_and_a_proposal_that_fails_the_check_says_so(hel
     _wait(page)
     expect(page.locator("#bp-helper_proposal")).to_have_count(0)
     expect(page.locator("#bp-helper_note")).to_contain_text("Nothing was changed")
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine
     expect(page.locator("#bp-undo")).to_be_disabled()                        # nothing was written, so there is nothing of Claude's to undo
 
 
@@ -182,7 +183,7 @@ def test_an_empty_proposal_and_one_that_cannot_be_applied_change_nothing(helper:
     _ask(page, "change the missing value")
     expect(page.locator("#bp-helper_note")).to_contain_text("cannot be applied", timeout=20000)
     expect(page.locator("#bp-helper_proposal")).to_have_count(0)
-    assert "20 rows" in _rows(page)
+    _expect_rows(page, "20 rows")
 
 
 def test_a_failing_backend_is_one_plain_sentence(helper: Page):
@@ -191,7 +192,7 @@ def test_a_failing_backend_is_one_plain_sentence(helper: Page):
     _ask(page, "this will fail")
     expect(page.locator("#bp-helper_note")).to_contain_text("could not be reached", timeout=20000)
     expect(page.locator("#bp-helper_proposal")).to_have_count(0)
-    assert "20 rows" in _rows(page)
+    _expect_rows(page, "20 rows")
 
 
 def test_data_is_sent_only_after_a_yes(helper: Page):

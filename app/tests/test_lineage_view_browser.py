@@ -423,13 +423,13 @@ def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
         assert word in legend, (word, legend)
     tag = page.locator("#lineage_root .spv-lin-madeof")
     assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
-    anchor_tag = _line(page, "T1:ST22_Anchor").locator(".spv-lin-madeof").inner_text()      # the real join order, the row-removing join marked (2026-12-02)
+    anchor_tag = _line(page, "T1:ST22_Anchor").locator(".spv-lin-madeof").inner_text()      # the real join order; a followed join has no mark (2026-12-02)
     parts = anchor_tag[2:].split(" + ")
     assert parts[0] == "FastP" and parts[1] == "meta" and anchor_tag.count("(") == 0, anchor_tag
     assert "made of" in (_dot(page, "T1:ST22_Anchor").get_attribute("aria-label") or ""), "the dot says what the table is made of"
     _line(page, "T1:ST22_Anchor").hover()
     text_area = page.locator("#lineage_root .spv-lin-text").inner_text()
-    assert "Made of, in order:" in text_area and "1. FastP (base table)" in text_area and "inner join with" in text_area and "keeps only the rows found in both" in text_area, text_area
+    assert "Made of, in order:" in text_area and "1. FastP (base table)" in text_area and "left join with APEC" in text_area and "keeps every row of the table so far" in text_area, text_area
     # a source file and a figure are dots of the map, grey, with their meaning in words, and are never chosen
     src, fig = _dot(page, "DS:ResFinder"), _dot(page, "P:amr_heatmap")
     assert _style(src, ["fill"])["fill"] == "rgb(108, 117, 125)" and _style(fig, ["fill"])["fill"] == "rgb(108, 117, 125)"

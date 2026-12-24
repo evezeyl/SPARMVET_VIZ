@@ -172,6 +172,8 @@ Design (the other keys of an app features file: `data_analysis_recipe_selector.v
 
 Design (the Claude helper of BLUEPRINT and the users of a deployment, D-1146, D-1151, D-1152, D-1157; TEST_LAB one switch, D-1185, D-1158): `.claude/design/app_features_scoping_guide.md` section 7.
 
+The comment beside each flag in the app features files and the deployment template says what that flag requires of other flags. The problem it solves: a person who writes a file could not see the rules without reading this document, and a hand-written comment would drift from the code. The comments are generated from the tables of AppFeaturesValidator, which the validator and the Bootloader also use to enforce the rules, so they cannot say something the app does not enforce; after a change of a rule run assets/scripts/flag_comments.py --apply, and a test fails until the files equal the generated lines. Test: app/tests/test_flag_comments.py.
+
 **All effective (resolved) flags are accessible via `bootloader.is_enabled(flag_name: str) -> bool`.**
 
 ---

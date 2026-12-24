@@ -22,19 +22,40 @@ steps:
     how: left
     maintain_order: left_right
 
+  # One number for each line of the table so far (a sample and one of its AMR hits). The join with VirulenceFinder repeats such a line once
+  # for each virulence gene; the number says which lines came from the same one.
+  - action: polars_with_row_index
+    name: line_before_virulence
+
   - action: polars_join
     right_ingredient: VirulenceFinder
     'on': [sample_id]
     how: left
     maintain_order: left_right
 
-  # Whitelist virulence genes against APEC STEC reference table (filter + rename)
+  # Choose the listed genes (APEC STEC reference table) without losing a sample. A plain inner join would remove every sample with none of
+  # the listed genes, and a plain left join would keep the genes that are not on the list. So: a left join marks the listed genes
+  # (on_the_list), a gene that is not on the list loses its name and protein, and of the lines without a listed gene one stays, only where
+  # no gene of that line is listed.
   - action: polars_join
     right_ingredient: APEC_STEC_virulence_genes
     left_on: [VF_gene]
     right_on: [Gene_name]
-    how: inner
+    how: left
     maintain_order: left_right
+
+  - action: polars_with_columns
+    named_exprs:
+      VF_gene: pl.when(pl.col('on_the_list')).then(pl.col('VF_gene'))
+
+  - action: polars_with_columns
+    named_exprs:
+      VF_protein: pl.when(pl.col('on_the_list')).then(pl.col('VF_protein'))
+
+  - action: polars_remove
+    comment: "A line without a listed gene is removed when another gene of the same line is listed, and otherwise all but the first are removed: a sample with no listed virulence gene stays, once for each of its AMR hits, with an empty gene name."
+    predicates:
+      - "pl.col('VF_gene').is_null() & (pl.col('VF_gene').is_not_null().any().over('line_before_virulence') | ~pl.col('line_before_virulence').is_first_distinct())"
 
   - action: polars_rename
     mapping:

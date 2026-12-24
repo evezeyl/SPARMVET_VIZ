@@ -33,6 +33,8 @@ All agents follow `.claude/workflows/agent_principles.md` (verify, transparent a
 
 Machine limits, how many heavy tasks may run at once and the coordinator's steps to watch the machine (at the start of a session and after a compaction: read the page, run `assets/scripts/machine_monitor.py`, `--leftovers`, `--watch` through the Monitor tool; at each check-in: the status line): `.claude/workflows/eve-test-env.md` section 1. Every test command a worker runs goes through `assets/scripts/run_capped.py` (memory limit); a heavy suite (headless, the browser files of a merge, the full browser run) with `--heavy`, so that at most ONE worker runs a heavy suite at a time on the machine, over all sessions (memory crash of 2026-12-18). The coordinator still starts no second heavy task by itself; the lock is the safety net, not a reason to queue several.
 
+Cline, an outside agent for small self-contained tasks (D-1601): template `.claude/workflows/cline_task_template.md`, prompts in `FOR_EVE/CLINE_TASKS.md`.
+
 ## 3. Which model and effort for which task
 
 The coordinator reads the tag of the task (CLAUDE.md section 2) and picks the worker and passes `effort`:

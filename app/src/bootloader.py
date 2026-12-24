@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Any
 
+from app.modules.app_features_validator import ignored_requirements
 from app.modules.deployment_error import DeploymentError, exit_if_errors
 from app.modules.data_analysis_recipe_validator import read_data_analysis_recipe_header, resolve_contact, DataStatus, find_data_analysis_recipes, data_status_of
 from app.shared.helper_deployment import helper_off_reason
@@ -1074,26 +1075,17 @@ class Bootloader:
         if "data_analysis_recipe_selector_visible" not in features:
             features["data_analysis_recipe_selector_visible"] = bool(ms.get("visible", True))
 
-        # Group B: interactivity_enabled=False suppresses the interactive child flags below with a warning.
+        # Groups B and C: a flag whose master gate is off is switched off with a warning. The pairs are the "ignored" requirements of
+        # AppFeaturesValidator (`ignored_requirements()`), the same table that writes the comments of the app features files (question 331).
         # comparison_mode_enabled is NOT among them: with interactivity off it is refused at start by
         # AppFeaturesValidator (Rule 6b, D-1535), never rewritten here.
-        if not features.get("interactivity_enabled", False):
-            for child in ("t3_sandbox_enabled", "session_management_enabled"):
-                if features.get(child, False):
-                    print(
-                        f"[Bootloader] WARNING: {child}=True ignored — "
-                        f"interactivity_enabled=False in {path.name}"
-                    )
-                    features[child] = False
-
-        # Group C: import_helper_enabled=False suppresses data_ingestion_enabled.
-        if not features.get("import_helper_enabled", False):
-            if features.get("data_ingestion_enabled", False):
+        for child, master in ignored_requirements():
+            if not features.get(master, False) and features.get(child, False):
                 print(
-                    f"[Bootloader] WARNING: data_ingestion_enabled=True ignored — "
-                    f"import_helper_enabled=False in {path.name}"
+                    f"[Bootloader] WARNING: {child}=True ignored — "
+                    f"{master}=False in {path.name}"
                 )
-                features["data_ingestion_enabled"] = False
+                features[child] = False
 
         # NOTE: Group D cascades (data_analysis_recipe_edit_enabled, blueprint_agent_enabled) are
         # intentionally NOT silently suppressed here. AppFeaturesValidator Rule 7 raises a

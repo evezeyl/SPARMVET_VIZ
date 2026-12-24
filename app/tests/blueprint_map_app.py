@@ -38,7 +38,7 @@ def server(input, output, session):
     @render.ui
     def alert_lines():
         input.poll_alerts()
-        return ui.div(*[ui.div(alert_row(e, "#d62828"), class_="test-alert") for e in ALERT_LINES], id="test_alerts")
+        return ui.div(*[ui.div(alert_row(e, "#d62828"), class_="test-alert") for e in ALERT_LINES], id="test_alerts", data_poll=str(input.poll_alerts()))
 
 
 app = App(app_ui, server)
