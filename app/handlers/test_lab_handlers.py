@@ -196,9 +196,31 @@ def define_server(
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in p.warnings],
         )
 
+    def _uploaded(name):
+        """The server copies behind a file box, by which one upload is told from another (every upload gets a new path)."""
+        return tuple(f["datapath"] for f in (_dummy_value(name) or ()))
+
+    def _dummy_settings():
+        """What a run of Dummy data was made from, to compare with what is on the screen now."""
+        return (_uploaded("tl_dummy_files"), _uploaded("tl_dummy_ids_from"))
+
+    def _anon_settings():
+        return (_uploaded("tl_anon_file"),)
+
+    def _dummy_outdated():
+        """True when the last run is not made from what is on the screen: its status and files are then taken away."""
+        return input.tl_dummy_generate() != 0 and _dummy_result()["made_from"] != _dummy_settings()
+
+    def _anon_outdated():
+        return input.tl_anon_run() != 0 and _anon_result()["made_from"] != _anon_settings()
+
     @reactive.Calc
     @reactive.event(input.tl_dummy_generate)
     def _dummy_result():
+        made_from = _dummy_settings()
+        return {**_dummy_make(), "made_from": made_from}
+
+    def _dummy_make():
         from test_lab import dummy
         tables, error = _dummy_tables()
         if error or not tables:
@@ -228,6 +250,8 @@ def define_server(
     def tl_dummy_status_ui():
         if input.tl_dummy_generate() == 0:
             return ui.p("Choose the id columns, then click Generate.", class_="text-muted small mt-1")
+        if _dummy_outdated():
+            return ui.div()      # one line only, at the closed download
         r = _dummy_result()
         if "error" in r:
             return ui.p(r["error"], class_="text-warning small mt-1")
@@ -247,12 +271,15 @@ def define_server(
         """The download is open only when Generate gave files; until then it is shown closed, with the reason (D-1799)."""
         if input.tl_dummy_generate() == 0:
             return _closed_download(words.DOWNLOAD_DUMMY, words.DOWNLOAD_CLOSED_DUMMY)
+        if _dummy_outdated():
+            return _closed_download(words.DOWNLOAD_DUMMY, words.CHANGED_RUN_AGAIN)
         if "error" in _dummy_result():
             return _closed_download(words.DOWNLOAD_DUMMY, words.DOWNLOAD_CLOSED_FAILED)
         return ui.div(ui.download_button("tl_dummy_download", words.DOWNLOAD_DUMMY, class_="spv-tl-btn spv-tl-primary"), class_="mt-1")
 
     @render.download(filename=lambda: f"dummy_data_seed{_dummy_result()['seed']}.zip")
     async def tl_dummy_download():
+        _refuse_outdated(_dummy_outdated())
         yield _dummy_result()["zip"]      # the button is there only when this exists; never an empty file
 
     # ── end DUMMY-DATA-SHARED-IDS ────────────────────────────────────────
@@ -342,9 +369,19 @@ def define_server(
             ),
         )
 
+    def _refuse_outdated(outdated):
+        """A request that reaches the server after a change (a slow click) gets no file."""
+        if outdated:
+            raise RuntimeError(words.CHANGED_RUN_AGAIN)
+
     @reactive.Calc
     @reactive.event(input.tl_anon_run)
     def _anon_result():
+        made_from = _anon_settings()
+        made = _anon_make()
+        return {**(made if made is not None else {"nothing": True}), "made_from": made_from}
+
+    def _anon_make():
         from test_lab.anonymiser import Anonymiser
         info = _anon_file_info()
         if info is None:
@@ -421,8 +458,10 @@ def define_server(
     def tl_anon_status_ui():
         if input.tl_anon_run() == 0:
             return ui.p("Upload a file and click Anonymise.", class_="text-muted small mt-1")
+        if _anon_outdated():
+            return ui.div()      # one line only, at the closed download
         result = _anon_result()
-        if result is None:
+        if "nothing" in result:
             return ui.p("Upload a file first.", class_="text-warning small mt-1")
         if "error" in result:
             return ui.p(result["error"], class_="text-danger small mt-1")
@@ -441,8 +480,10 @@ def define_server(
     def tl_anon_preview_table():
         if input.tl_anon_run() == 0:
             return None
+        if _anon_outdated():
+            return None
         result = _anon_result()
-        if result is None or "error" in result:
+        if "nothing" in result or "error" in result:
             return None
         return render.DataGrid(result["anon_df"].head(10).to_pandas(), width="100%")
 
@@ -452,13 +493,16 @@ def define_server(
         """The download is open only when Anonymise gave files; until then it is shown closed, with the reason (D-1799)."""
         if input.tl_anon_run() == 0:
             return _closed_download(words.DOWNLOAD_ANON, words.DOWNLOAD_CLOSED_ANON)
+        if _anon_outdated():
+            return _closed_download(words.DOWNLOAD_ANON, words.CHANGED_RUN_AGAIN)
         result = _anon_result()
-        if result is None or "error" in result:
+        if "nothing" in result or "error" in result:
             return _closed_download(words.DOWNLOAD_ANON, words.DOWNLOAD_CLOSED_FAILED)
         return ui.download_button("tl_anon_download", words.DOWNLOAD_ANON, class_="spv-tl-btn spv-tl-primary")
 
     @render.download(filename=lambda: f"{_anon_result()['stem']}_anonymised.zip")
     async def tl_anon_download():
+        _refuse_outdated(_anon_outdated())
         yield _anon_result()["zip_bytes"]      # the button is there only when this exists; never an empty file
 
     # ── end TL-UI-ANON-1 ─────────────────────────────────────────────────

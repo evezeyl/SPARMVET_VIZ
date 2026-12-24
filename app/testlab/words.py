@@ -279,6 +279,7 @@ WRITE_FAULT_OTHER = "click Write again; if it fails again, report this message"
 NOT_UTF8 = ("{file} is not UTF-8 text, and this tool cannot read another encoding. Suggestion: open 'Prepare and check files', add the file, choose its encoding there, "
             "write the corrected copies, unzip the downloaded zip, and use the copy from it here")          # PROVISIONAL (until question 32 is answered)
 DOWNLOAD_CLOSED_FAILED = "Nothing to download: no file was made. The reason is above."
+CHANGED_RUN_AGAIN = "Something was changed. Run it again to get the files."      # Eve, item 469; also item 471 (a new file)
 WRITE_BUTTON = "Write the corrected copies"
 NEXT_ITEM = "Next item"
 PREVIOUS_ITEM = "Previous item"
@@ -523,6 +524,30 @@ def added(count: int) -> str:
     return f"Added {_n(count, 'file')}."
 
 
+# A file given again under a name that is there replaces the former one (item 471). PROVISIONAL words.
+GONE_ENCODING = "the encoding you chose"
+GONE_SEPARATOR = "the separator you chose"
+GONE_METADATA = "which table is the metadata"
+GONE_AFFIXES = "the proposals you took for the ids"
+
+
+def gone_sheets(sheets: Sequence[str]) -> str:
+    return f"the tick of {_and_list(list(sheets))} (the new file has no such tab)"
+
+
+def gone_id(table: str, column: str) -> str:
+    return f"the id column `{column}` of {table} (the new file has no such column)"
+
+
+def replaced(name: str, gone: Sequence[str]) -> str:
+    said = f"{name} replaced by the new file."
+    return said + (f" Gone, choose again: {'; '.join(gone)}." if gone else " Your choices still fit and are kept.")
+
+
+def same_name_in_one_pick(name: str) -> str:
+    return f"Two files called {name} were chosen at once, so neither was taken: the app cannot know which one you mean. Rename one of them, or add only one."
+
+
 def could_not_read(name: str, why: str) -> str:
     return f"{name} could not be read: {why}"
 
@@ -603,10 +628,6 @@ def table_rows(label: str, rows: int) -> str:
 # file refusals
 def not_a_format(name: str) -> str:
     return f"{name} is not a format TEST_LAB reads: .tsv, .txt, .csv, .xlsx, .xlsm or .xls."
-
-
-def already_added(name: str) -> str:
-    return f"A file called {name} is already added. Two files cannot have one name here: rename one of them and add it again."
 
 
 def name_problem(name: str, problem: str) -> str:

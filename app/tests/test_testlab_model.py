@@ -97,14 +97,14 @@ def test_nothing_is_read_until_every_file_has_its_format(tmp_path):
     assert m.tables() == ()
 
 
-def test_two_files_with_one_name_are_refused_and_an_unknown_format_too(tmp_path):
+def test_an_unknown_format_is_refused_and_two_names_that_differ_only_in_capitals_too(tmp_path):
     files = write_example(tmp_path / "mine")
     m = _model(tmp_path)
     m.add_path(files["amr.csv"])
-    with pytest.raises(FileRefused, match="already added"):
-        m.add("amr.csv", b"x;y\n1;2\n")
     with pytest.raises(FileRefused, match="not a format"):
         m.add("notes.pdf", b"%PDF")
+    with pytest.raises(FileRefused):
+        m.add("AMR.csv", b"x;y\n1;2\n")
     assert [f.name for f in m.files] == ["amr.csv"]
 
 

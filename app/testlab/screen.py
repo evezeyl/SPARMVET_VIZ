@@ -28,6 +28,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from pathlib import Path
 from typing import Any, Optional
 
 from shiny import module, reactive, render, ui
@@ -222,18 +223,28 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         given = input.files()
         if not given:
             return
-        problems, added = [], 0
-        for f in given:
+        problems, added, replaced = [], 0, []
+        names = [Path(f["name"]).name for f in given]
+        twice = sorted({n for n in names if names.count(n) > 1})
+        problems += [words.same_name_in_one_pick(n) for n in twice]
+        for f, name in zip(given, names):
+            if name in twice:
+                continue
             try:
+                there = name in {x.name for x in model.files}
                 with open(f["datapath"], "rb") as handle:
-                    model.add(f["name"], handle.read())
-                added += 1
+                    entry = model.add(f["name"], handle.read())
+                if there:
+                    replaced.append(words.replaced(entry.name, entry.replaced_gone))
+                else:
+                    added += 1
             except (FileRefused,) + LIBRARY_REFUSALS as error:
                 problems.append(str(error))
             except OSError as error:
                 problems.append(words.could_not_read(f["name"], str(error)))
         step.set("files")
-        say((" ".join(problems) if problems else words.added(added)), "bad" if problems else "ok")
+        done = ([words.added(added)] if added else []) + replaced
+        say(" ".join(done + problems), "bad" if problems else "ok")
         changed()
 
     @reactive.effect

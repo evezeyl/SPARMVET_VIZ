@@ -25,6 +25,8 @@ Each stage can be used on its own:
 - **Input**: text files and the tabs you tick of Excel workbooks, checked together.
 - **Process**: the checks suggest (unusual spaces, ids that look alike or are missing from a file, similar spellings); you decide; corrected copies are written with a record of every change. Your files are not changed.
 
+To correct a file, add it again under the same name: the new file replaces the old one, and the line under the button names any choice that no longer fits it.
+
 ### Stage C: Dummy data with shared ids (`test_lab.dummy`)
 - **Focus**: Fake data for public examples and for working with an AI, from your own files. **This is not anonymisation**: the values are your real values, copied as they are; the tool lists the columns that hold real values before it writes.
 - **Several files in one run** (for example three data tables and one metadata table). You name the id column of each file (it is never guessed from its name; it need not be unique; a file may have none). One real id gets the same fake id (`ID0001`, ...) in every file, so the files can still be joined; a repeated id stays repeated and no new repeat is made.
