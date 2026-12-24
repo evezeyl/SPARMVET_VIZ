@@ -16,12 +16,7 @@ The **Test Lab SDK** (`libs/test_lab`, renamed from `generator_utils` in ADR-084
 
 Each stage can be used on its own:
 
-### Stage A: Extraction (`XlsxExtractor`)
-- **Input**: Multi-sheet `.xlsx` workbooks.
-- **Process**: Normalizes each sheet into a standardized `.tsv` for the Ingestion layer.
-- **Benefit**: Removes reliance on proprietary binary formats early in the pipeline.
-
-### Stage B: Prepare and check files (`test_lab.cleaning`, `test_lab.assistant`)
+### Stage A: Prepare and check files (`test_lab.cleaning`, `test_lab.assistant`)
 - **Input**: text files and the tabs you tick of Excel workbooks, checked together.
 - **Process**: the checks suggest (unusual spaces, ids that look alike or are missing from a file, similar spellings); you decide; corrected copies are written with a record of every change. Your files are not changed.
 - **First lines**: before any download, each file shows its header and first 5 lines as they were read, with the encoding used. Look at them: only you can tell whether the letters and columns are right. A file with a header and no rows gets a warning: the encoding or the separator may be wrong. At most 20 columns are shown; when the file has more, the number of its columns is said. Dummy data and Anonymise show the same (they read UTF-8).
@@ -29,7 +24,7 @@ Each stage can be used on its own:
 
 To correct a file, add it again under the same name: the new file replaces the old one, and the line under the button names any choice that no longer fits it.
 
-### Stage C: Dummy data with shared ids (`test_lab.dummy`)
+### Stage B: Dummy data with shared ids (`test_lab.dummy`)
 - **Focus**: Fake data for public examples and for working with an AI, from your own files. **This is not anonymisation**: the values are your real values, copied as they are; the tool lists the columns that hold real values before it writes.
 - **Several files in one run** (for example three data tables and one metadata table). You name the id column of each file (it is never guessed from its name; it need not be unique; a file may have none). One real id gets the same fake id (`ID0001`, ...) in every file, so the files can still be joined; a repeated id stays repeated and no new repeat is made.
 - **Other columns**: picked at random, with repetition, from the distinct values of the column in the file. Every distinct value appears at least once (an empty cell counts as a value). When fewer lines are made than a column has distinct values, the tool warns and names the column. A column can be set to "invented" (made from its type). Headers are kept as written. Each output has the line count of its input unless you ask for another number for a file. With more lines, ids that were on one line stay on one line: the extra lines get new fake ids (the same in every file; they have no real id; with `--keep-id-map` they are written in the id map as rows with an empty real id, so a later run with `--ids-from` never numbers them again; without the map a later run cannot know them). A file with repeated ids gets new ids that repeat about as the ids of the file do. Every file with one line per id (a metadata file) is extended automatically with the new ids, even if you asked no more lines for it; the plan (`--dry-run`, or the table on the screen) says which files get new ids and which are extended.
@@ -39,7 +34,7 @@ To correct a file, add it again under the same name: the new file replaces the o
 
 In the **Dummy data** and **Anonymise** sections of TEST_LAB the download closes after any change of a setting or a file, with the line "Something was changed. Run it again to get the files." It stays closed until you run the tool again, also when you put the setting back.
 
-### Stage D: Anonymise (`test_lab.anonymiser`)
+### Stage C: Anonymise (`test_lab.anonymiser`)
 Replaces the ids of a set of prepared copies by codes and writes a mapping file. It is a pseudonymiser: the other columns are not changed.
 
 ## GUI Integration (shipped)

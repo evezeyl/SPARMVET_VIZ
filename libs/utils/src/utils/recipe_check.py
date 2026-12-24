@@ -42,9 +42,9 @@ import yaml
 
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
-from utils.component_names import is_family, old_name_sentence, plotnine_name_of
+from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
-from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
+from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
@@ -207,6 +207,81 @@ def _plotnine_note(name: str, kinds: dict) -> str:
     if kind == "own":
         return " (is not in plotnine: read its description for its arguments)"
     return ""
+
+
+def _fixed_axes(name: str, params: dict) -> list:
+    """(argument, "limits" or "zoom", axis, value) of each number that a layer writes as an end of the x or y axis. A list of categories or dates is none, and so are the limits of a range that has a meaning."""
+    if plotnine_name_of(name) == "lims":
+        found = [(key, "limits", key) for key in ("x", "y")]
+    elif scale_aesthetic(name) in ("x", "y"):
+        found = [("limits", "limits", scale_aesthetic(name))]
+    elif is_family(name, "coord"):
+        moved = [axis for axis in ("x", "y") if plotnine_name_of(name) == "coord_trans" and params.get(axis) not in (None, "identity")]
+        found = [(f"{axis}lim", "moved zoom" if axis in moved else "zoom", axis) for axis in ("x", "y")]
+    else:
+        return []
+    written = [(key, kind, axis, params[key]) for key, kind, axis in found if isinstance(params.get(key), (list, tuple)) and len(params[key]) == 2]
+    return [(key, kind, axis, ends) for key, kind, axis, ends in written if any(isinstance(end, (int, float)) and not isinstance(end, bool) for end in ends)
+            and not (kind == "limits" and tuple(ends) in _RANGES_WITH_A_MEANING)]
+
+
+_RANGES_WITH_A_MEANING = ((0, 1), (0, 100), (-1, 1))   # a share, a percentage, a correlation: such limits get no advice (FOR_EVE item 484)
+
+
+def _fixed_axis_words(kind: str, axis: str, ends) -> tuple:
+    """(what the numbers do, the suggestion) for one axis. An axis with one free end is no complaint: it follows the data there. PROVISIONAL words."""
+    first, last = ("bottom", "top") if axis == "y" else ("left end", "right end")
+    if kind == "moved zoom":   # plotnine 0.15.4 transforms the two ends twice
+        return (f"The plot shows another part of the {axis} axis than the numbers say: plotnine cannot zoom on an axis that plotnine_coord_trans transforms.",
+                "Suggestion: leave the limits out.")
+    if kind == "zoom":
+        shown = f"from {ends[0]} to {ends[1]}" if None not in ends else f"from {ends[0]}" if ends[1] is None else f"up to {ends[1]}"
+        return (f"The plot is a zoom: it shows the {axis} axis {shown}. What lies outside is not seen, and a bar can be cut without a sign.",
+                "Suggestion: say in the subtitle that the figure is a zoom, or leave the limits out.")
+    lost = "Data past a limit make the app refuse the plot when a bar, a calculated shape (boxplot, mean, smooth line) or a shape with a size (area, tile, error bar) loses them, and a point past it is not drawn."
+    if None in ends:
+        what = f"The {axis} axis starts at {ends[0]}; its {last} follows the data." if ends[1] is None else f"The {axis} axis ends at {ends[1]}; its {first} follows the data."
+        return (what if 0 in ends else f"{what} {lost}"), ""
+    return (f"The {axis} axis is fixed from {ends[0]} to {ends[1]}, whatever the data are. {lost}",
+            "Suggestion: leave the limits out, so that the axis follows the data, unless the range itself has a meaning (0 to 100 for a percentage).")
+
+
+_UNEVEN_AXES = ("log10", "log2", "log", "log1p", "sqrt", "pseudo_log", "symlog", "reciprocal", "exp")   # the same step in the data is not the same length everywhere
+_BARS = ("geom_bar", "geom_col", "geom_histogram", "stat_count", "stat_bin")
+_AREAS = ("geom_area", "geom_density", "geom_ribbon", "stat_density")
+
+
+def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
+    """(number of the layer, what it does, the suggestion) of each layer with bars or a stack, when the y axis of the plot does not keep lengths (PS08; FOR_EVE item 485; PROVISIONAL words)."""
+    named = [(index, plotnine_name_of(one["name"]), one["params"] if isinstance(one.get("params"), dict) else {}) for index, one in enumerate(layers, start=1)
+             if isinstance(one, dict) and isinstance(one.get("name"), str)]
+    axis = next((kind for _, name, params in named
+                 for kind in ((params.get("y"),) if name == "coord_trans" else (params.get("trans"), name.split("_", 2)[-1]) if scale_aesthetic(name) == "y" else ())
+                 if kind in _UNEVEN_AXES), None)
+    in_logarithm = axis in ("log10", "log2", "log")
+    from_0 = in_logarithm and any(name == "coord_trans" and params.get("y") == axis for _, name, params in named)   # a bar starts at 0, which this coordinate has no place for
+    found: list = []
+    for place, (index, name, params) in enumerate(named if axis else []):
+        if name not in _BARS + _AREAS:
+            continue
+        position = position_of(params) or ("position_stack" if name in (*_BARS, "geom_area") else None)   # plotnine's own position when the recipe writes none
+        for _, after, _ in named[place + 1:]:   # a position layer moves the layer before it
+            if is_family(after, "geom", "stat"):
+                break
+            position = after if is_family(after, "position") else position
+        own = params.get("mapping")
+        maps = {**(mapping if isinstance(mapping, dict) else {}), **(own if isinstance(own, dict) else {})}
+        stacked = position in ("position_stack", "position_fill") and any(maps.get(key) not in (None, maps.get("x")) for key in ("fill", "color", "colour", "group"))
+        marks = [] if maps.get("y") is None else ["draw points"] if name in _BARS else ["draw a line for each group (plotnine_geom_line)"]   # no column holds a number that a statistic makes
+        if stacked:
+            ways = (["draw bars side by side (`position: dodge`)"] if name in _BARS and not from_0 else []) + marks
+            found.append((index, f"This layer is a stack on a {axis} axis: a stack adds up lengths, which this axis does not keep. The app refuses the plot when two pieces lie on one another.",
+                          "Suggestion: " + ", ".join([*ways, "or use a plain axis for the stack." if ways else "use a plain axis for the stack."])))
+        elif name in _BARS:
+            starts = "" if not in_logarithm else ", and the app refuses the plot: a bar starts at 0, which plotnine_coord_trans has no place for here." if from_0 else ", and the bar starts at 1 and not at 0."
+            found.append((index, f"On a {axis} axis the length of a bar does not show its value{starts or '.'}",
+                          "Suggestion: " + ", ".join([*marks, "or use a plain axis for the bars." if marks else "use a plain axis for the bars."])))
+    return found
 
 
 @dataclass(frozen=True)
@@ -1254,6 +1329,10 @@ class _Check:
             if name == action_names.CAST and step.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(step.get("columns"))
                 self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
+            if name == action_names.CAST and step.get("strict") is False:
+                # ST20: what `strict: false` empties is counted nowhere (PROVISIONAL words)
+                self.add("ST20", f"{where}.strict", "With strict: false a value that cannot be converted becomes empty, and nothing counts it or names it.",
+                         "Suggestion: leave strict out, so that the step stops and names the values that cannot be converted. Suggestion: correct or clean those values first.", "A")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:
@@ -1820,6 +1899,8 @@ class _Check:
         layers = plot.get("layers")
         if isinstance(layers, list):
             self.layers(layers, f"{path}.layers", plot_engine=self.effective_engine("plot_engine", plot))
+            for index, message, suggestion in _bars_on_an_uneven_axis(layers, plot.get("mapping")):
+                self.add("PS08", f"{path}.layers[{index}]", message, suggestion, "A")
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")
@@ -1856,6 +1937,11 @@ class _Check:
             name = layer["name"]
             self.check_engine_of("component", name, plot_engine, where, "layer")
             has_geom = has_geom or (isinstance(name, str) and is_family(name, "geom", "stat"))
+            if isinstance(name, str) and isinstance(layer.get("params"), dict):
+                # PS07: numbers fix an axis (FOR_EVE item 446; PROVISIONAL reading and words). The data decide whether something is lost, so this is an advice
+                for key, kind, axis, value in _fixed_axes(name, layer["params"]):
+                    message, suggestion = _fixed_axis_words(kind, axis, value)
+                    self.add("PS07", f"{where}.params.{key}", message, suggestion, "A")
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):
@@ -1875,6 +1961,13 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
+            if isinstance(params, dict) and params.get("fun_data") == "mean_se":
+                # PS09: the standard error of plotnine is kept as it is, and said (D-0278 point 2; PROVISIONAL words)
+                self.add("PS09", f"{where}.params.fun_data", "mean_se computes the standard deviation dividing by n instead of n minus 1, so its error bar is shorter "
+                         "than the usual standard error: about 18 % shorter for 3 values and 2 % for 30.",
+                         "Suggestion: did you mean the usual standard error, because it divides by n minus 1 (compute it in a step of the recipe as the standard "
+                         "deviation divided by the square root of the count, and draw it with plotnine_geom_errorbar)? Suggestion: for a 95 % confidence interval "
+                         "of the mean, which is wider and is not a standard error, write fun_data: mean_cl_normal.", "A")
             unseeded = unseeded_exact(name, params if isinstance(params, dict) else {}, self.recipe_seed_written)
             if unseeded:   # D-1603: an exact random component writes its seed; the modified one brings its own
                 self.add("PS04", f"{where}.params.random_state", unseeded[0], unseeded[1])
