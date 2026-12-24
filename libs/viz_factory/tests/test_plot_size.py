@@ -67,7 +67,7 @@ ONE_TO_TEN = pl.DataFrame({"v": [float(number) for number in range(11)], "w": [f
 HUGE = 10 ** 9
 REAL = {   # case: (mapping, layers, the start of the line, words in it)
     "histogram, tiny width": ({"x": "x"}, [layer("geom_histogram", binwidth=1e-7)], "layer 1 (plotnine_geom_histogram): it needs 9", "each bin is 1e-07 wide"),
-    "histogram, no width and one far value": ({"x": "far"}, [layer("geom_histogram")], "layer 1 (plotnine_geom_histogram): it needs ", "One value that lies far from the others is enough to cause this"),
+    "histogram, no width and one far value": ({"x": "far"}, [layer("geom_histogram")], "layer 1 (plotnine_geom_histogram): it needs ", "One value that lies far from the others, or a limit written in the recipe"),
     "frequency line": ({"x": "x"}, [layer("geom_freqpoly", bins=HUGE)], "layer 1 (plotnine_geom_freqpoly): it needs 1,000,000,002 bins", "asks for 1,000,000,000 bins"),
     "area of bins": ({"x": "x"}, [layer("geom_area", stat="stat_bin", binwidth=1e-7)], "layer 1 (plotnine_geom_area): it needs 9", "each bin is 1e-07 wide"),
     "dotplot, histodot": ({"x": "x"}, [layer("geom_dotplot", method="histodot", binwidth=1e-7)], "layer 1 (plotnine_geom_dotplot): it needs 9", "bins"),
@@ -219,7 +219,7 @@ def test_the_line_for_one_far_value_names_the_column_its_ends_and_what_to_do(at_
     at_most("bins", 100)
     said = refusal(make(FAR, {"x": "age"}, layer("geom_histogram")))
     assert "the values of x ('age') go from 1 to 9,999" in said and "no width is written" in said
-    assert "One value that lies far from the others is enough to cause this. Fix: look at the smallest and the largest value" in said and "write `bins` (for example 30)" in said
+    assert "is enough to cause this. Fix: look at the smallest and the largest value and at any limit in the recipe" in said and "write `bins` (for example 30)" in said
 
 
 def test_no_value_is_dropped_and_no_width_is_chosen(at_most):
@@ -309,3 +309,13 @@ def test_written_date_breaks_are_drawn_without_a_warning(days):
         warnings.simplefilter("always")
         draw(plot)
     assert [str(warning.message) for warning in seen] == []
+
+
+# --- the large number is a limit of the recipe, not a value of the data -------------------------------------------------
+@pytest.mark.parametrize("cause", [layer("scale_x_continuous", limits=[0, 1e9]), layer("expand_limits", x=1e9)],
+                         ids=["scale limit", "expand_limits"])
+def test_the_line_is_true_when_a_limit_of_the_recipe_makes_the_axis_long(at_most, cause):
+    at_most("bins", 100)
+    said = refusal(make(ONE_TO_TEN, {"x": "v"}, layer("geom_histogram", binwidth=1), cause))
+    assert "or a limit written in the recipe (`limits` of a scale, `expand_limits`)" in said
+    assert "look at the smallest and the largest value and at any limit in the recipe" in said

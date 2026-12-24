@@ -161,7 +161,8 @@ def _from_to(panel: _Panel, name: str) -> str:
     return f"the values of {panel.axis(name)} go from {low} to {high}"
 
 
-_ONE_FAR = "One value that lies far from the others is enough to cause this"
+# PROVISIONAL words; true whether the cause is in the data or in a limit of the recipe: the code does not tell them apart
+_ONE_FAR = "One value that lies far from the others, or a limit written in the recipe (`limits` of a scale, `expand_limits`), is enough to cause this"
 
 
 def _why_bins(panel: _Panel, name: str, width, number, span) -> str:
@@ -171,7 +172,7 @@ def _why_bins(panel: _Panel, name: str, width, number, span) -> str:
     return f"{_from_to(panel, name)}, the axis is {span:,.10g} long, and {each}. {_ONE_FAR}"
 
 
-_FIX_BINS = "look at the smallest and the largest value (is one of them wrong, or a code for a missing value?), or write `bins` (for example 30) or a larger `binwidth` in this layer"
+_FIX_BINS = "look at the smallest and the largest value and at any limit in the recipe (is one of them wrong, or a code for a missing value?), or write `bins` (for example 30) or a larger `binwidth` in this layer"
 
 
 def _bins(panel: _Panel, name: str = "x", kind: str = "bins") -> Iterator[Need]:
@@ -214,7 +215,7 @@ def _cells_of_bins(panel: _Panel) -> Iterator[Need]:
         values = "".join(f"; {_from_to(panel, name)}" for name in wide) + (f". {_ONE_FAR}" if wide else "")
         return " and ".join(f"{in_words(side)} along {panel.axis(name)}" for name, side in sides.items()) + many + values
     yield Need("grid cells", sides["x"] * sides["y"] * groups, "cells", why,
-               ("look at the smallest and the largest value, or " if wide else "") + "write fewer `bins` or a larger `binwidth` in this layer (one number, or one for x and one for y)")
+               ("look at the smallest and the largest value and at any limit in the recipe, or " if wide else "") + "write fewer `bins` or a larger `binwidth` in this layer (one number, or one for x and one for y)")
 
 
 def _sina(panel: _Panel) -> Iterator[Need]:
