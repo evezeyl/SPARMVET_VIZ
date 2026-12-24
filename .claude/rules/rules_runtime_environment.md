@@ -64,14 +64,12 @@ Each library in `./libs/` is designed to be **independently installable and reus
 - Each library must be independently installable via `pip install -e ./libs/<name>/` with no hidden dependencies.
 
 **Named exception — `libs/test_lab/` (ADR-084, `rules_test_lab.md` §8):** `test_lab` is a
-toolbox that composes other domain libraries (`id_reconciliation`, `ingestion`) as a
-one-directional consumer — no domain library imports `test_lab` back, so this does not
+toolbox that may use other domain libraries as a one-directional consumer (today it uses only `utils`) — no domain library imports `test_lab` back, so this does not
 create the peer coupling the rule above forbids. It MUST NOT depend on `transformer`,
 `viz_factory`, `blueprint_arch`, or `connector`. Any such import MUST be declared in
 `test_lab/pyproject.toml` the same as any other dependency (§ below) — an undeclared
 import, even inside a `try/except ImportError`, is still a violation. As of 2026-11-07
-`test_lab` has no actual runtime import of either library (a stale, unused
-`id_reconciliation` import was removed, finding F-17) — the
+`test_lab` has no runtime import of another domain library; the
 permission exists for when a tool genuinely needs it.
 
 ### Tier 3 — Orchestration layer: `app/` and `assets/scripts/`

@@ -258,7 +258,7 @@ class TestRecipeSwitchClearsFilters:
         from app.tests.browser_view import add_to_pipeline, try_staged
         try_staged(page)
         add_to_pipeline(page, "test reason", expected_places=1)
-        expect(page.locator("body")).to_contain_text("year", timeout=5_000)
+        expect(page.locator("#audit_sidebar")).to_contain_text("year < 2050", timeout=20_000)      # the step in the right panel; the whole page also holds the hidden guide, which names the column
         _choose_recipe(page, B)
         # The audited step is not a staged filter: no notice for it, nothing cleared.
         expect(_notices(page)).to_have_count(0)

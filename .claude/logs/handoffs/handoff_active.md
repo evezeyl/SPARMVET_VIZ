@@ -1,14 +1,13 @@
-# Handoff: active state (last update 2026-12-24)
+# Handoff: active state (last update 2026-12-24, records pass c)
 
-## OPEN STATE 2026-12-24 (morning)
+## OPEN STATE 2026-12-24 (about noon)
 
 The LIVE state is `tmpAI/coordinator/progress_2026-12-23.md` (main checkout): read it first.
 
-- `dev` = 3e941959d (merges 1 and 2, pushed).
-- Merge 3 = `task/merge-1224c` + `task/fix-1224c`: browser tests running; waits for Eve's yes to one picture (number 12a, the theme without axes).
-- Merge 4 = `task/merge-1224d`. Holds (merges since 137e72c23): lab-slider (with limits-page and fix-1224c), small-decided, home-truth, small-followups, raster-grid, plot-rows-count, and control-effects (8e69e8a81). Still to add: audit-place-names, user-texts, and the records branch `task/records-1224b`.
-- `task/home-marks` waits for Eve's yes to its pictures.
-- Waiting for Eve: 12a; 27 (session names across recipes; TEST_LAB switched on without its right panel); 28 (how a table is named); 29 (memory of density and violin plots); 30 (TEST_LAB downloads of the last run); 11 (StarUML open for the model); rule texts `tmpAI/reports/rules_home_proposal.md` and `rules_step_bar_proposal.md`; the older ones in `FOR_EVE/QUESTIONS.md` and `tmpAI/agent_channel.md`.
-- Tasks: `.claude/tasks/tasks.md`.
+- `dev` holds merges 1 to 3 (third merge c8b1babc7, pushed).
+- Merge 4 = `task/merge-1224d` at 1c01f00dc: complete (home-marks included); its gate runs; not in dev.
+- Branches not merged: `task/records-1224c` (records of answers 426 to 482 and the rule-text corrections of 476 and 478), `task/plot-refusals` (429, 445, 446; not reviewed), `task/demo-data` (new demo data; she sees the pictures first).
+- Waiting for Eve: the helper choice (434); questions 37 (length of the removal note) and 38 (compare the join column of metadata); 24, 27, 28, 36 (no answer found up to item 482); 11 (StarUML open for the model); rule sentences 13 to 15 of `tmpAI/reports/rule_sentences_for_eve_1224.md` are written by their builds; nothing to answer there (points 1 to 12 are applied), `rules_home_proposal.md`, `rules_step_bar_proposal.md`; older ones in `FOR_EVE/QUESTIONS.md` and `tmpAI/agent_channel.md`.
+- Next builds (briefs in `tmpAI/briefs/`, tasks in `.claude/tasks/tasks.md`, section "answers 426 to 482"): FIRST the upload fault 471 (old files used after a new upload), then demo data, adjust_text, no shared key, empty cells, trend weight, plot settings (after plot-refusals), metadata ids, BLUEPRINT forms, release versions, TEST_LAB download and conversion, user texts.
 
 Older blocks: `.claude/logs/handoffs/handoff_archive_2026-12-24.md`, then the files beside it.

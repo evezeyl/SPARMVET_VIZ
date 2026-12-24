@@ -67,6 +67,21 @@ ADDED_AFTER_S0 = {label: ("accession",) for label in (
 )}
 WITHOUT_ADDED = "without_added"      # the key of a record built now that holds the record of the table without the added columns
 
+# The words of a table failure that a decision changed after S0 (D-1766: every message names a place as HOME does). Key: "<set> <recipe id>", then the table. Value: the start of
+# the record of S0 and the start that the record built now must have instead. Everything after the start (the step, the column, the columns that are there) must be that of S0.
+ERROR_WORDS_AFTER_S0 = {"testing/recipes/retest retest_bad_select_column": {
+    "Genes_joined": ("TransformationError: The tier 1 of the table 'Genes' cannot be built: ", "TransformationError: T1: Genes (table) cannot be built: "),
+}}
+
+
+def same_failure(old: dict | None, new: dict | None, words: tuple[str, str] | None) -> bool:
+    """A table that did not build at S0 and does not build now, for the same reason, told with the words of `words`. A record cuts an error at a fixed length, so the shorter new
+    start leaves more of the reason: the reason of S0 must be the start of the reason now."""
+    if words is None or not (isinstance(old, dict) and isinstance(new, dict) and set(old) == set(new) == {"error"}):
+        return False
+    was, now = words
+    return old["error"].startswith(was) and new["error"].startswith(now) and new["error"][len(now):].startswith(old["error"][len(was):])
+
 
 def as_of_s0(old: dict | None, new: dict | None, label: str) -> dict | None:
     """The record built now that is to be compared with the record of S0: for a recipe with an added column, the record of the table without it when the full one differs."""
@@ -125,6 +140,8 @@ def compare_recipe(set_name: str, rid: str, old: dict, new: dict | None, mapping
 
     for table, rec in old.get("t1", {}).items():
         if fewer(rec, new["t1"].get(table_name(table)), fewer_tables.get(table_name(table))):
+            continue
+        if same_failure(rec, new["t1"].get(table_name(table)), ERROR_WORDS_AFTER_S0.get(label, {}).get(table)):
             continue
         if not same_table(rec, as_of_s0(rec, new["t1"].get(table_name(table)), label)):
             out.append(f"{label}: T1 of {table} differs or is not there")

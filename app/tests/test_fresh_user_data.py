@@ -112,10 +112,11 @@ def test_no_users_line_with_the_developer_features_starts_with_the_helper_off(ca
 
     from app.modules.app_features_validator import AppFeaturesValidator
     from app.shared.helper_deployment import helper_off_reason
+    from app.tests.yaml_reading import read_yaml
 
     config = yaml.safe_load((REPO / "testing/deployments/pipeline_test.yaml").read_text(encoding="utf-8"))
     assert "users" not in config
-    features = yaml.safe_load((REPO / "config/app_features/developer.yaml").read_text(encoding="utf-8"))
+    features = read_yaml(REPO / "config/app_features/developer.yaml")
     assert AppFeaturesValidator().validate_file("config/app_features/developer.yaml", flag_overrides=config.get("app_features_override"), deployment_config=config) == []
     out = capsys.readouterr().out
     assert out.count("[AppFeaturesValidator] WARNING") >= 1 and "users line is missing" in out

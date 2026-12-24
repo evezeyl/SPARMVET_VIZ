@@ -283,10 +283,10 @@ def test_a_join_runs_its_steps_with_the_engine_of_its_own_tier_1(tmp_path, stand
 # -- the code refuses: an engine the app has no library for, or none ---------------------------------------------------------
 
 @pytest.mark.parametrize("name, edit, where", [
-    ("tier 1 of a table", lambda raw: raw["data_schemas"]["A"]["tier1"].update(data_engine="python-pandas"), "tier1 of the table 'A'"),
-    ("the default of the recipe", lambda raw: raw.update(data_engine="python-pandas"), "tier1 of the table"),
-    ("a plot engine in a data slot", lambda raw: raw["data_schemas"]["A"]["tier1"].update(data_engine="python-plotnine"), "tier1 of the table 'A'"),
-    ("an empty value", lambda raw: raw["data_schemas"]["A"]["tier1"].update(data_engine=None), "tier1 of the table 'A'"),
+    ("tier 1 of a table", lambda raw: raw["data_schemas"]["A"]["tier1"].update(data_engine="python-pandas"), "T1: A: "),
+    ("the default of the recipe", lambda raw: raw.update(data_engine="python-pandas"), "T1: A: "),
+    ("a plot engine in a data slot", lambda raw: raw["data_schemas"]["A"]["tier1"].update(data_engine="python-plotnine"), "T1: A: "),
+    ("an empty value", lambda raw: raw["data_schemas"]["A"]["tier1"].update(data_engine=None), "T1: A: "),
 ])
 def test_a_table_whose_tier_names_an_engine_the_app_has_no_library_for_is_not_built_and_nothing_is_stored(tmp_path, name, edit, where):
     world = World(tmp_path, edit)
@@ -304,7 +304,7 @@ def test_a_tier_2_that_names_an_engine_the_app_has_no_library_for_is_refused_als
     world.orchestrator.materialize_tier1("w", "A", world.anchors / "A.parquet")
     with pytest.raises(DataAnalysisRecipeError) as caught:
         world.orchestrator.materialize_tier2("w", "A_t2", world.anchors / "A.parquet")
-    assert "A_t2" in str(caught.value) and WORDS in str(caught.value)
+    assert str(caught.value).startswith("T2: A t2 (of A): ") and WORDS in str(caught.value)      # the place as HOME names it (D-1766)
 
 
 def test_a_recipe_that_writes_no_data_engine_is_refused_when_a_tier_is_built_and_gets_no_default(tmp_path):

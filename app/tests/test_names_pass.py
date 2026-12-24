@@ -24,6 +24,7 @@ from app.modules import renamed_keys as rk
 from app.modules.recipe_banner import recipe_banner_title
 from app.src.bootloader import Bootloader
 from app.tests.fresh_user_data import with_fresh_user_data
+from app.tests.yaml_reading import read_yaml
 from utils.recipe_check import check_recipe
 
 REPO = Path(__file__).resolve().parents[2]
@@ -171,7 +172,7 @@ def test_a_removed_app_features_key_is_refused_as_removed(old):
 
 def test_a_shipped_app_features_file_is_not_refused():
     for path in (REPO / "config/app_features").glob("*.yaml"):
-        config = yaml.safe_load(path.read_text())
+        config = read_yaml(path)
         assert rk.renamed_app_features_key_errors(config, str(path)) == [], path
         assert config.get("ui_label"), path
 
@@ -270,14 +271,14 @@ def _boot_features(monkeypatch, features, tmp_path):
 
 def test_the_export_text_for_every_shipped_app_features_file(monkeypatch, tmp_path):
     for path in sorted((REPO / "config/app_features").glob("*.yaml")):
-        label = yaml.safe_load(path.read_text())["ui_label"]
+        label = read_yaml(path)["ui_label"]
         b = _boot_features(monkeypatch, path.stem, tmp_path)
         assert b.app_features_label_with_id == f"{label} ({path.stem})", path.stem
 
 
 def test_a_file_without_ui_label_is_written_by_its_file_name(tmp_path, monkeypatch):
     file = tmp_path / "my_features.yaml"
-    config = yaml.safe_load((REPO / "config/app_features/qa.yaml").read_text().replace("!include ", ""))
+    config = read_yaml(REPO / "config/app_features/qa.yaml")
     config.pop("ui_label")
     config.pop("workspaces", None)
     file.write_text(yaml.safe_dump(config))
@@ -371,7 +372,7 @@ def test_no_shipped_yaml_holds_a_removed_key():
 def test_no_shipped_recipe_names_anything_with_the_old_label_keys():
     bad = []
     for p in _files(["config/data_analysis_recipes", "testing/recipes", "assets/gallery_data", "app/tests/equality"], {".yaml"}):
-        raw = yaml.safe_load(p.read_text(encoding="utf-8"))
+        raw = read_yaml(p)
         if not isinstance(raw, dict) or "data_schemas" not in raw:
             continue
         info = raw.get("info") or {}

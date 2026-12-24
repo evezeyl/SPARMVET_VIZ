@@ -123,6 +123,27 @@ def test_a_changed_table_and_a_changed_place_are_differences(old, mapping, found
     assert any("multi_resistance_by_country" in line for line in lines) and any("place of mlst_bar" in line for line in lines)
 
 
+def test_the_new_words_of_a_failed_table_excuse_only_the_words(old, mapping, found):
+    """D-1766 changed how a place is named in the failure of the retest recipe whose step selects a column that is not there. The table did not build at S0 and does not build now:
+    another reason, a table that builds, or the same words in another table is still a difference."""
+    where = ("s0", "sets", "testing/recipes/retest", "recipes", "retest_bad_select_column", "t1")
+
+    def lines_with(value):
+        broken = copy.deepcopy(found)
+        held = broken
+        for key in where:
+            held = held[key]
+        assert held["Genes_joined"]["error"].startswith("TransformationError: T1: Genes (table) cannot be built: ")
+        held["Genes_joined"] = value(held["Genes_joined"])
+        return gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)[0]
+
+    told = "testing/recipes/retest retest_bad_select_column: T1 of Genes_joined differs or is not there"
+    assert lines_with(lambda rec: rec) == []
+    assert lines_with(lambda rec: {"error": rec["error"].replace('"phenotype"', '"genotype"')}) == [told]
+    assert lines_with(lambda rec: {"rows": 3, "columns": ["sample_id:String"], "sha256": "0" * 64}) == [told]
+    assert not gate.same_failure({"error": "TransformationError: x"}, {"error": "TransformationError: y"}, None)
+
+
 def test_an_added_column_excuses_only_itself_in_the_recipes_named_for_it(old, mapping, found):
     """`accession` was added to the demo tables after S0 (D-0111). A value that changes beside it, and the same column in a recipe not named, are still differences."""
     label = "testing/recipes 1_test_data_ST22_dummy"

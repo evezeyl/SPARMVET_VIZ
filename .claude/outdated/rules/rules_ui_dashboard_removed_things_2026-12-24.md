@@ -1,0 +1,3 @@
+> Replaced on 2026-12-24 (D-1892) by the live text of `.claude/rules/rules_ui_dashboard.md`. The lines below are the old lines that changed; they are not rules.
+
+| `app/handlers/filter_and_audit_handlers.py` | Filter UI + T3 audit: `sidebar_filters` shell, `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, all filter effects (the form is mounted once, here, in both modes; the one button Try of Audit mode is the step bar's, `app/handlers/step_bar_handlers.py`), `_make_remove_handler` factory; the audit step itself is made in `trial_handlers.py` (FLOW-3). | `define_filter_audit_server(...)` |

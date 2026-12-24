@@ -173,7 +173,7 @@ def test_blueprint_shows_it_at_its_place_and_will_not_hand_it_over(tmp_path, che
 def test_home_refuses_a_hand_written_recipe_before_reading_any_data_in_the_same_words(tmp_path, check, name):
     made_recipe, code, _where, _change = CASES[name]
     path = write(tmp_path, made_recipe, rows=None)                      # there is no data file: nothing can have been read
-    problems, _advices, _contact = Bootloader._gate_one(SimpleNamespace(_contact_of=lambda p: None), str(path))
+    problems, _contact = Bootloader._gate_one(SimpleNamespace(_contact_of=lambda p: None), str(path))
     [told] = of_code(problems, code)
     [finding] = [f for f in check.build_check(path).errors if f.code == code]
     assert told.problem == f"[{code}] {finding.message}" and (told.tip or "") == (finding.fix or "")

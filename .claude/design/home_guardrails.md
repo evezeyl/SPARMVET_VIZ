@@ -70,6 +70,8 @@
 
 ## 6. Sessions
 
+**The Restore guarantee** (D-1747, D-1861): an audit step is accepted only if a saved session brings it back. It holds per app version and is tested again for each version (`app/tests/test_restore_round_trip.py`, `test_restore_round_trip_browser.py`: in the suite before a merge; NOT in the release workflow, task RELEASE-RUNS-RESTORE-TESTS).
+
 | Protects the user from | The user sees | Where | Test | Decision | State |
 |---|---|---|---|---|---|
 | Steps of one recipe or of one main dataset applied to another recipe or other data with a table of the same name | The steps stay with their own session: they are set aside under its id and come back with it; the view starts with none on another session; one notice says so | `app/handlers/home_theater.py` (`_move_steps`, `_sync_session_provenance`) | `test_audit_steps_survive_recipe_change.py::test_the_steps_of_one_recipe_are_not_applied_to_another_recipe_with_a_table_of_the_same_name`; `test_steps_cannot_mix_live.py` (a data change moves the view, a save writes nothing of the old data under the new, the steps come back with their data, a metadata-only change keeps them) | D-0317 (retired 2026-12-21; its second half replaced by D-0712), D-0712, M721, M727 | built (S1) |

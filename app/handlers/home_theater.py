@@ -796,7 +796,7 @@ def define_server(input, output, session, *,
                 return audited_here if audited_here is not None else _original_place_lf(f"P:{plot_id}")
 
             conditions = incomplete_removal.check_conditions(graph, _recipe_plans(), nodes, lambda gid: written.get(gid, []), figure_table, place_table, ids, faults=TOLD_BY_THE_TABLE)
-            if not any(n.why == incomplete_removal.NOT_READ for c in conditions for n in c.not_checked):
+            if incomplete_removal.storable(conditions):        # an answer from a read fault is read again at the next draw
                 if len(_incomplete_memo) >= 8:
                     _incomplete_memo.clear()
                 _incomplete_memo[memo_key] = conditions
