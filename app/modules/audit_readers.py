@@ -1,6 +1,6 @@
 # @deps
-# provides: function:readers_notice, function:computes_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE
-# consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (UNIQUE, GROUP_BY, FILTER)
+# provides: function:readers_notice, function:computes_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE, const:AFTER_COMPLETE_SENTENCE
+# consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (UNIQUE, GROUP_BY, FILTER, COMPLETE)
 # consumed_by: app/modules/audit_try.py (panel_model: the lines "who reads this place" of the trial panel)
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 8.2, 9.3), D-1456, D-1469, D-1475, D-1520, D-1521
 # @end_deps
@@ -11,7 +11,8 @@ The screen informs and refuses nothing. For each place a step would be written a
   - when the place is a named T2 or T3 of a table that joined tables are built from: joins read the tier 1 of a table, never its named places (A.1, D-0344);
   - when the place already removes duplicate rows (P3; only a `polars_unique` after the last join on the way counts, because a join builds new rows): a later filter on a column that differs between the rows of one sample acts on the row that was kept;
   - D-0820, D-0821: a value computed over rows before the place still includes the removed rows; a removal after head, sample or unique brings no other row in (row filters only);
-  - when the place comes after an aggregation and the step is a row filter (P1, D-1520, D-1521): the numbers already computed are not computed again.
+  - when the place comes after an aggregation and the step is a row filter (P1, D-1520, D-1521): the numbers already computed are not computed again;
+  - when the place comes after `step_complete` and the step is a row filter: the lines it added were made before, so they are not made again from what is left.
 """
 from __future__ import annotations
 
@@ -40,6 +41,8 @@ OVER_ROWS_SENTENCE = ("A value computed from all the rows before this place (a m
                       "The value is not computed again.")                                   # D-0820, PROVISIONAL
 AFTER_KEEP_SENTENCE = ("This place comes after a step that keeps only some of the rows (head, sample or unique). Removing rows here does not bring other rows in "
                        "in their place.")                                                    # D-0821, PROVISIONAL
+AFTER_COMPLETE_SENTENCE = ("A recipe step before this place added a line for each missing combination. After your removal these lines are not made again: "
+                           "a combination that you remove here gets no line, and your condition also acts on the added lines (their other columns are empty).")   # PROVISIONAL
 
 _JOIN_ACTIONS = frozenset({action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE})
 
@@ -122,4 +125,6 @@ def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[
             lines.append(f"{shown}: {OVER_ROWS_SENTENCE}")
         if kind_is_filter and any(s.get("action") in KEEPS_SOME_ROWS_ACTIONS for s in steps):
             lines.append(f"{shown}: {AFTER_KEEP_SENTENCE}")
+        if kind_is_filter and any(s.get("action") == action_names.COMPLETE for s in steps):
+            lines.append(f"{shown}: {AFTER_COMPLETE_SENTENCE}")
     return tuple(lines)

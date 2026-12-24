@@ -121,6 +121,8 @@ class FileEntry:
     workbook: Optional[reading.Workbook] = None
     ticked: tuple[str, ...] = ()
     tables: list = field(default_factory=list)
+    replaced_gone: Optional[tuple[str, ...]] = None      # None: not a file that replaced one of the same name; else the choices of the former file that are gone
+    replaced_had_choices: bool = False                   # the file it replaced had at least one choice of the user
 
 
 @dataclass(frozen=True)
@@ -266,12 +268,14 @@ class PrepareModel:
         self._clock = clock
         self._similar_cap = similar_cap          # None: the library's cap (`SIMILAR_CAP`); a test gives a small one
         self._threshold = cleaning.SIMILAR_THRESHOLD      # how alike two spellings must be to be suggested; the user sets it, it stays when the files are changed
+        self._numbers_check = True                        # suggest a likely typing error in the numbers of two ids; the user may turn it off, it stays too
         self._files: dict[str, FileEntry] = {}
         self._run: Optional[Run] = None
         self._written: Optional[tuple[int, Written, bytes, str]] = None      # (log length when written, what, zip bytes, the words)
         self._current: str = ""                                               # the item in hand
         self._closed = False
         self._metadata = ""
+        self._remembered_ids: dict[str, str] = {}
         self._question: Optional[tuple[Question, tuple, list]] = None          # (the question shown, the press it holds, what it meets): decided only by `confirm_question`
         self._back: tuple[str, str] = ("", "")                                 # (item, typed text) of a question that was closed: the box is filled again
         self._merges: dict[int, tuple] = {}                                    # decision number -> ((value, the item's own ids), ...) the user confirmed would join samples
@@ -337,7 +341,9 @@ class PrepareModel:
         return self.add(path.name, path.read_bytes())
 
     def add(self, name: str, data: bytes) -> FileEntry:
-        """Add a file the user gave (its name and its bytes). Refused, with the reason, when the format is not one TEST_LAB reads, the name is already there, or a workbook cannot be opened."""
+        """Add a file the user gave (its name and its bytes). Refused, with the reason, when the format is not one TEST_LAB reads or a workbook cannot be opened.
+
+        A name that is already there is REPLACED by the new file (the newest file given under a name is the one used). A new file that is refused changes nothing."""
         self._open()
         name = Path(name).name
         suffix = Path(name).suffix.lower()
@@ -345,26 +351,107 @@ class PrepareModel:
             raise FileRefused(words.NO_USABLE_NAME)
         if suffix not in TEXT_SUFFIXES + EXCEL_SUFFIXES:
             raise FileRefused(words.not_a_format(name))
-        if name in self._files:
-            raise FileRefused(words.already_added(name))
-        self._judge_name(name)
+        former = self._files.get(name)
+        if former is None:
+            self._judge_name(name)
         path = self.scratch / "in" / name
+        kept = former.path.read_bytes() if former is not None else None
+        if kept == data:
+            former.replaced_gone, former.replaced_had_choices = (), self._has_choices(former)
+            return former
         path.write_bytes(data)
+        try:
+            entry = self._make_entry(name, path, suffix)
+        except Exception:      # whatever refused it, the file that was there stays as it was
+            if kept is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(kept)
+            raise
+        if former is None:
+            self._files[name] = entry
+        else:
+            self._replace(former, entry)
+        return entry
+
+    def _make_entry(self, name: str, path: Path, suffix: str) -> FileEntry:
         entry = FileEntry(name=name, path=path, kind="text" if suffix in TEXT_SUFFIXES else "excel")
         if entry.kind == "text":
             self._propose(entry)
-        else:
-            try:
-                entry.workbook = reading.read_workbook(path)
-            except ReadRefused as error:
-                path.unlink(missing_ok=True)
-                raise FileRefused(error.message) from error
-            entry.ticked = tuple(t.sheet for t in entry.workbook.tables)
-            if not entry.workbook.tables:
-                path.unlink(missing_ok=True)
-                raise FileRefused(words.no_sheet_with_cells(name))
-        self._files[name] = entry
+            return entry
+        try:
+            entry.workbook = reading.read_workbook(path)
+        except ReadRefused as error:
+            raise FileRefused(error.message) from error
+        entry.ticked = tuple(t.sheet for t in entry.workbook.tables)
+        if not entry.workbook.tables:
+            raise FileRefused(words.no_sheet_with_cells(name))
         return entry
+
+    def _has_choices(self, entry: FileEntry) -> bool:
+        """Whether the user chose something that belongs to this file: how it is read, its tabs, an id column or a shared beginning or ending to remove."""
+        ids = [t.label for t in self.tables() if t.id_choice] + list(self._remembered_ids)
+        unticked = entry.kind == "excel" and entry.ticked != tuple(t.sheet for t in entry.workbook.tables)
+        return bool(entry.encoding or entry.separator or unticked or self._affixes
+                    or any(label == entry.name or label.startswith(entry.name + " (") for label in ids))
+
+    def _replace(self, former: FileEntry, entry: FileEntry) -> None:
+        """Put `entry` in the place of the file of the same name. A choice of the former file is kept only when it still fits the new one; the others are named in `entry.replaced_gone`.
+
+        A named encoding or separator fits when the new file proposes it, or proposes the same as the former file did, and the new file reads with it: otherwise a choice made for other
+        bytes would be applied to these without the user seeing it."""
+        gone: list[str] = []
+        headers: dict[str, list] = {}
+        if entry.kind == "text" and (former.encoding or former.separator):
+            encoding_fits = bool(former.encoding) and (former.encoding == entry.proposed_encoding or entry.proposed_encoding == former.proposed_encoding)
+            separator_fits = bool(former.separator) and (former.separator == entry.proposed_separator or entry.proposed_separator == former.proposed_separator)
+            encoding = former.encoding if encoding_fits else ""
+            separator = former.separator if separator_fits else ""
+            if encoding and separator:
+                try:
+                    reading.read_text(entry.path, encoding, separator)
+                except ReadRefused:
+                    encoding = separator = ""
+            entry.encoding, entry.separator = encoding, separator
+            if former.encoding and not encoding:
+                gone.append(words.GONE_ENCODING)
+            if former.separator and not separator:
+                gone.append(words.GONE_SEPARATOR)
+        if entry.kind == "excel":
+            known = [t.sheet for t in entry.workbook.tables]
+            former_known = [t.sheet for t in former.workbook.tables]
+            if former.ticked != tuple(former_known):      # the user unticked a tab: the ticks that exist are kept, a tab that is new is ticked like any tab of a new file
+                entry.ticked = tuple(s for s in known if s in former.ticked or s not in former_known)
+                missing = [s for s in former.ticked if s not in known]
+                if missing:
+                    gone.append(words.gone_sheets(missing))
+            for table in entry.workbook.tables:
+                if table.sheet in entry.ticked:
+                    headers[f"{entry.name} ({table.sheet})"] = list(table.headers)
+        # the id columns: every table is read again (the read is all or nothing), so the choices of all files are remembered and put back at the next read
+        remembered = dict(self._remembered_ids)
+        remembered.update({t.label: t.id_choice for t in self.tables() if t.id_choice})
+        mine = [label for label in remembered if label == former.name or label.startswith(former.name + " (")]
+        if entry.kind == "text" and mine:
+            # the headers of the new file, to judge the id column (read as named, or as proposed where a choice is gone; the proposal is applied to nothing)
+            try:
+                headers[entry.name] = list(reading.read_text(entry.path, entry.encoding or entry.proposed_encoding, entry.separator or entry.proposed_separator).headers)
+            except ReadRefused:
+                pass
+        for label in mine:
+            choice = remembered[label]
+            if choice != NO_ID and choice not in headers.get(label, []):
+                del remembered[label]
+                gone.append(words.gone_id(label, choice))
+                if self._metadata == label:
+                    self._metadata = ""
+                    gone.append(words.GONE_METADATA)
+        if self._affixes:
+            gone.append(words.GONE_AFFIXES)
+        entry.replaced_gone, entry.replaced_had_choices = tuple(gone), self._has_choices(former)
+        self._files[entry.name] = entry
+        self._remembered_ids = remembered
+        self._invalidate_read()
 
     def total_bytes(self) -> int:
         """The size of all files added, as they are on disk."""
@@ -396,22 +483,25 @@ class PrepareModel:
     def _propose(self, entry: FileEntry) -> None:
         """The encoding proposal of a text file (text 1) and the separator proposal; nothing is applied (D-1164)."""
         proposal = reading.proposal(entry.path)
-        entry.proposed_encoding = proposal.encoding
+        # the screen offers ONE "UTF-16": the byte order of a file without a mark is read from the file (`reading.read_text`), so it is not a choice of the person
+        encoding = "utf-16" if proposal.encoding.startswith("utf-16-") else proposal.encoding
+        entry.proposed_encoding = encoding
         entry.proposed_separator = proposed_separator(entry.path, proposal.encoding)
         entry.separator_why = words.separator_why(separator_counts(entry.path, proposal.encoding), entry.proposed_separator)
         line = proposal.finding.bad_byte.line if proposal.finding.bad_byte else None
         if proposal.finding.family == "UTF-8" or proposal.finding.bad_byte is None:
-            entry.proposal_text = words.encoding_proposal_named(entry.name, proposal.encoding)
+            entry.proposal_text = words.encoding_proposal_named(entry.name, encoding)
         else:
             text = proposal.finding.line_reading or ""
-            entry.proposal_text = words.encoding_proposal(entry.name, proposal.encoding, line if line is not None else 0, text) if line is not None else \
-                words.encoding_proposal_named(entry.name, proposal.encoding)
+            entry.proposal_text = words.encoding_proposal(entry.name, encoding, line if line is not None else 0, text) if line is not None else \
+                words.encoding_proposal_named(entry.name, encoding)
 
     def remove(self, name: str) -> None:
         self._open()
         entry = self._files.pop(name, None)
         if entry is not None:
             entry.path.unlink(missing_ok=True)
+            self._remembered_ids = {label: c for label, c in self._remembered_ids.items() if label != name and not label.startswith(name + " (")}
             self._invalidate_read()
 
     def set_format(self, name: str, encoding: str, separator: str) -> None:
@@ -498,6 +588,10 @@ class PrepareModel:
             raise ReadFailed(errors)
         for name, tables in made.items():
             self._files[name].tables = tables
+        for t in self.tables():
+            choice = self._remembered_ids.get(t.label, "")
+            if choice and (choice == NO_ID or choice in t.read.headers):
+                t.id_choice = choice
         names: dict = {}
         for t in self.tables():
             copy = t.read.name + ".tsv"
@@ -506,6 +600,7 @@ class PrepareModel:
                     entry.tables = []
                 raise FileRefused(words.would_both(names[copy], t.label, copy))
             names[copy] = t.label
+        self._remembered_ids = {}      # used once: a choice made by hand after this read is never overwritten by one of a former file
 
     def _table(self, label: str) -> TableEntry:
         for t in self.tables():
@@ -584,7 +679,8 @@ class PrepareModel:
                 table = Table(reading.automatic(t.read), id_column=id_column, is_metadata=(t.label == meta))
                 sources.append(Source(entry.path, table))
         try:
-            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap, similar_threshold=self._threshold)
+            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap, similar_threshold=self._threshold,
+                            numbers_check=self._numbers_check)
             for table, side, text in self._affixes:
                 self._run.remove_affix(table, side, text)         # the user's own first decisions: before the findings, so the check and the cap see the ids as they will be
             self._run.items                                  # the findings are made here, so that a refusal comes now
@@ -643,7 +739,33 @@ class PrepareModel:
         self._current = ""
         self._drop_question()
         now = {i.id for i in run.open_items() if i.category == "similar"}
-        return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested()))
+        return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested() - run.not_suggested_by_check()))
+
+    @property
+    def numbers_check(self) -> bool:
+        return self._numbers_check
+
+    def set_numbers_check(self, on) -> str:
+        """Suggest, or not, a likely typing error in the numbers of two ids. Like the value of the similar spellings: before the check it is only kept; after it the set is
+        checked again, no decision is dropped. Returns the result line ("" before the check or when nothing changes)."""
+        on = bool(on)
+        run = self._run
+        if run is None:
+            self._numbers_check = on
+            return ""
+        if on == run.numbers_check:
+            return ""
+        before = {i.id for i in run.open_items() if i.category == "similar"}
+        try:
+            run.set_numbers_check(on)
+        except AssistantError as error:
+            raise FileRefused(str(error)) from error
+        self._numbers_check = on
+        self._written = None
+        self._current = ""
+        self._drop_question()
+        now = {i.id for i in run.open_items() if i.category == "similar"}
+        return words.numbers_check_set(on, len(now - before), len(before - now), len(run.not_suggested()))
 
     def unlock(self) -> None:
         """"Change the files": the decisions are dropped, the choices of the files (encoding, separator, id column) stay."""
@@ -785,7 +907,9 @@ class PrepareModel:
         stop = self.similar_stop()
         if stop:
             return stop
-        return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions)
+        left_out = run.numbers_only()
+        return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions,
+                                  assistant.numbers_only_line(left_out, run.numbers_check) if left_out else "")
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:
@@ -1252,7 +1376,7 @@ class PrepareModel:
         """The decisions in force, each with its number (Undo takes the number)."""
         run = self._need_run()
         settled = self._settled_now(run)
-        below = run.not_suggested()
+        below, by_check = run.not_suggested(), run.not_suggested_by_check()
         out = []
         for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
@@ -1272,7 +1396,7 @@ class PrepareModel:
             if e.reason:
                 text = f"{text}. {words.decision_reason(vv.spelled(e.reason))}"
             if e.number in below:
-                text = f"{text} {words.similar_kept_note()}"
+                text = f"{text} {words.similar_kept_note(check_off=e.number in by_check)}"
             out.append(DecisionView(e.number, text, ordinal, settled.get(e.number)))
         return tuple(out)
 

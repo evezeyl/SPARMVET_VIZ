@@ -88,9 +88,10 @@ SUMMARIES: Dict[str, str] = {
     "polars_rolling": "For each row, summarise the rows in a window that reaches back from it.",
     "modif_filter": "Keep the rows where a column meets a condition (equal, larger, in a list, between two values ...).",
     "step_top_n_other": "Keep the most frequent values of a column and label all the other values with one name.",
+    "step_complete": "Add a line for every combination of the chosen columns that the table lacks; the other columns are empty.",
 }
 
-# `help` of the parameters: the 69 parameters of the 19 actions the shipped recipes use (BLUEPRINT slice S11b).
+# `help` of the parameters: the 69 parameters of the 19 actions the shipped recipes use (BLUEPRINT slice S11b), and those of `step_complete`.
 # A parameter whose meaning is not clear from the code and the Polars documentation says "TODO for Eve" (found: none).
 _TARGET = "Name of a new column to hold the result; the column you chose stays as it was. Works with one column only. Left empty, the result replaces the column."
 PARAMETER_HELP: Dict[str, Dict[str, str]] = {
@@ -193,6 +194,10 @@ PARAMETER_HELP: Dict[str, Dict[str, str]] = {
     "polars_with_row_index": {
         "name": "The name of the new column; the table must not have a column with this name.",
         "offset": "The number the first row gets (0 if left out).",
+    },
+    "step_complete": {
+        "columns": "The columns whose combinations must all have a line, for example the sample and the gene. The values are those present in the table; an empty value is not one of them, NaN (not a number) in a number column is.",
+        "new_column": "The name of a new column that is true on the lines this step adds and false on the others. Left out, no column is added.",
     },
     "step_top_n_other": {
         "column": "The column whose values are counted.",

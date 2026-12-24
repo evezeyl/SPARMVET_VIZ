@@ -269,6 +269,8 @@ CASES: Dict[str, Tuple[pl.DataFrame, dict]] = {
     "polars_with_row_index": (ROWS, s("polars_with_row_index", name="row")),
     "step_top_n_other": (ROWS, s("step_top_n_other", column="b b", n=1, other_label="Other", new_column="top")),
     "step_top_n_other: count_distinct": (ROWS, s("step_top_n_other", column="b b", n=1, other_label="Other", new_column="top", count_distinct="m")),
+    "step_complete": (ROWS, s("step_complete", columns=["a", "b b"])),
+    "step_complete: new_column": (ROWS, s("step_complete", columns=["a", "b b"], new_column="added")),
 }
 NOT_FOLLOWED = "the app cannot follow the columns through this step yet, so it refuses every drop above it (D-0460); a limit that current_limits.md names"
 ANY = "*"                # in a table of exceptions: every column the app says it cannot follow

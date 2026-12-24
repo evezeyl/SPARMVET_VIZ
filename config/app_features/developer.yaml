@@ -17,6 +17,7 @@ flags:
   # rule, if on: blueprint_enabled must be on (else the app does not start); the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)
   blueprint_agent_enabled: true
   # Can the user access the Test Lab (data utilities)?
+  # rule, if on: TEST_LAB brings its right panel (the standard one when none is written for it or it says visible: false)
   test_lab_enabled: true
   # Comparison Theater (Phase 12-A)
   # rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
@@ -44,9 +45,10 @@ flags:
   session_zip_import_enabled: true
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?
+  # rule, if off: data_ingestion_enabled must be off while import_helper_enabled is on (else the app does not start)
   metadata_ingestion_enabled: true
   # Can the user ingest raw data files / Excel uploads?
-  # rule, if on: import_helper_enabled must be on (else this flag is ignored)
+  # rule, if on: import_helper_enabled must be on (else this flag is ignored); when import_helper_enabled is on, metadata_ingestion_enabled must be on too (else the app does not start)
   data_ingestion_enabled: true
   # Show/hide sidebar accordion panels
   # Show active app features name in nav header
@@ -68,7 +70,6 @@ blueprint_agent:
   enabled: true
   backends: [claude_cli]            # the allowed backends: claude_cli, claude_api
   model: "claude-opus-4-7"
-  api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
 
 workspaces:
   home:
