@@ -1189,6 +1189,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **432 (demo recipe; resistance heatmap, items 383 and 384, choice 3 of 3) :** Her answer (Eve, 2026-12-24): option B. Genes whose drugs are only in the second phenotype column (qacE, sitABCD) get their category from it for the heatmap only; the multi-resistance count stays as today. The two-category gene case is tested on a small made table, not shown in the demo (the guide says so).
 
+**433 (BLUEPRINT; sessions, page 1 of the plan) :** Her answer (Eve, 2026-12-24): yes, the plan is good (after asking whether an existing session can be continued: it can, with Open). READING, flagged: building starts after closing and hygiene (401). The three choices of the page are asked separately.
+
 
 
 
