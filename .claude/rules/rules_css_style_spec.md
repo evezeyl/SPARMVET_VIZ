@@ -25,7 +25,7 @@ deps:
 | Medium grey page background | `#d1d1d1` | Body, outer layout | Page wash — never override on individual panels |
 | Darker grey for sidebars | `#c0c0c0` | Left + right sidebars (`--bslib-sidebar-bg`) | Sidebars are visually recessed vs body |
 | White card surface | `#ffffff` | Cards, panels, expanded accordions, theater elements | All content lives on white |
-| Near-white neutral | `#f8f9fa` | Collapsed accordion headers, reference pane, blueprint tubemap bg | Not white, not grey — "inactive surface" |
+| Near-white neutral | `#f8f9fa` | Collapsed accordion headers and other inactive surfaces | Not white, not grey — "inactive surface" |
 | Very light neutral | `#fafafa` | `.spv-info-bg` utility | Barely-visible inner panel tint |
 
 ### 1b. Borders
@@ -311,7 +311,7 @@ Every distinct "container" in the app maps to one of these named surfaces. When 
 
 The list and the dots of the panel "Path of the data" show MEANING, not tier, and say each meaning ONCE, in the legend above the list (Eve, 2026-12-01), not on each line (`theme.css` section 29; existing tokens only): **grey** `#6c757d` = can be viewed, cannot be edited (a source file, the figure of a plot); **teal** `#10a395` = an editable place (T1, T2, T3) whose lineage can be followed; **red** `#d62828` = the lineage cannot YET be followed (the join of a kind the app does not follow, D-0452, D-0844; a row condition can still be written at such a place, a drop of a column the join may need is refused); **black** `#1a1a1a` = the current selection; **amber** `#ffc107` (tint `#fff3cd` on the list line, `#e0a800` on an arrow) = built from the selection (palette 1c, 1e; it replaces the blue ring); a bold dark `*` (`#0b6358`) = holds an audit step. A **square** is a table, a **circle** is a figure (the picture of a plot). **No colour changes on hover or focus**: a hover and a keyboard focus of a dot or a list line show the same 2px `#345beb` outline (an outline, no fill change; D-0926, `theme.css` section 29, `.spv-lin-dot:hover`, `.spv-lin-line:hover`; PROVISIONAL, a question back to Eve: a keyboard user keeps a visible outline, `:focus-visible`, the accessibility minimum).
 
-Hover and keyboard focus-visible of a dot and of a list line give the same 2 px `#345beb` outline (an outline, never a fill or stroke change, so colour keeps its meaning; D-0926; PROVISIONAL form).
+Hover and keyboard focus-visible of a dot and of a list line give the same 2 px `#345beb` outline (an outline, never a fill or stroke change, so colour keeps its meaning; D-0926; PROVISIONAL form). The `#ffeeba` border of the PK-warn badge is not reused for the line "Chosen": a colour of one component is not used elsewhere (section 1f).
 
 Decided 2026-12-10 (D-1171, Eve, FOR_EVE item 124; refines D-0862 and D-0916; the colours stay): the red places are the ones whose lineage the app was not sure it could follow (the "risky" ones); the map needs better words for "source file" and "origin table" (origin tables are editable, mostly T1 places); the branches get more vertical spacing; "shown" and "*" are both placed under the table, and "*" stays visible while "shown" is visible.
 
@@ -384,7 +384,7 @@ Looks: `.claude/design/screen_looks.md`, section 13.
 
 ## 14. HOME Audit mode: the chosen places, the shown mark and the band (slice 3a, 2026-11-26; PROVISIONAL, `theme.css` section 31)
 
-Existing tokens only. The place shown is told apart from the chosen places (the dark line) by a word and a tick, not by colour alone.
+Existing tokens only. The place shown is told apart from the chosen places (the dark line) by a word and a tick, not by colour alone. "Show" stays the plain white button, so that only the filled mark says what is shown (D-1422).
 
 The frame (PROVISIONAL: a proposal of an agent, not a decision of Eve): the shown table or figure has a 2px outline `#1e7e34`, no fill (`.spv-lin-shownframe`), a little larger than the dot so that it lies outside the dark ring of a chosen place; the amber of what is built from it and the blue outline of hover and focus stay as they are (section 9g).
 
@@ -392,7 +392,7 @@ Looks: `.claude/design/screen_looks.md`, section 14.
 
 ## 15. HOME Audit mode: trying an audit step (FLOW-1, 2026-11-27; PROVISIONAL, `theme.css` section 32)
 
-Existing tokens only. A **trial** (a step tried, not applied) is the amber of the audited tables (`#ffc107`, black text, section 1c) with a **dashed frame** (`outline: 2px dashed #1a1a1a`): the label "TRIAL ..." says what it is, the dashed frame says it again in a shape, so the state is not told by colour alone (`.spv-view-badge-trial` on the badges and the labels of the panes of Compare; `.spv-shown-band-trial` on the band: amber tint `#fff3cd`, dark text `#1a1a1a`, dashed frame). Without a reason the button "Confirm and add" is disabled, with one line under the places in the note style (0.75rem `#6c757d`); on a step card in the right panel the line "User verified" or "not marked as verified" (`.spv-audit-verified`) is 0.75rem / 600 `#6c757d`. No new colour, no new size.
+Existing tokens only. A **trial** (a step tried, not applied) is the amber of the audited tables (`#ffc107`, black text, section 1c) with a **dashed frame** (`outline: 2px dashed #1a1a1a`): the label "TRIAL ..." says what it is, the dashed frame says it again in a shape, so the state is not told by colour alone (`.spv-view-badge-trial` on the badges and the labels of the panes of Compare; `.spv-shown-band-trial` on the band: amber tint `#fff3cd`, dark text `#1a1a1a`, dashed frame). There is no separate mark: "Confirm and add" itself records that the user verified the place (D-0782). Without a reason the button "Confirm and add" is disabled, with one line under the places in the note style (0.75rem `#6c757d`); on a step card in the right panel the line "User verified" or "not marked as verified" (`.spv-audit-verified`) is 0.75rem / 600 `#6c757d`. No new colour, no new size.
 
 Looks: `.claude/design/screen_looks.md`, section 15.
 
@@ -410,7 +410,7 @@ Looks: `.claude/design/screen_looks.md`, section 17.
 
 ## 18. The BLUEPRINT screen (slice BP-S18, 2026-12-16; PROVISIONAL, `theme.css` section 37)
 
-Existing tokens only. The tree nodes are 0.8rem; the chosen node is `#eef0fb` with a 3px `#345beb` left bar and weight 700 (the state is the bar and the weight, not colour alone); a hover is a 2px `#345beb` outline (never a fill change, as in section 9g). Buttons are the small white buttons of the lineage bar; the one primary action of a box is Type 1 (section 4). No new colour, no new size.
+Existing tokens only. The tree nodes are 0.8rem; the chosen node is `#eef0fb` with a 3px `#345beb` left bar and weight 700 (the state is the bar and the weight, not colour alone); a hover is a 2px `#345beb` outline (never a fill change, as in section 9g). The recipe tree stays in the left panel: only the map is in the central panel (D-1385). Buttons are the small white buttons of the lineage bar; the one primary action of a box is Type 1 (section 4). No new colour, no new size.
 
 Looks: `.claude/design/screen_looks.md`, section 18.
 
