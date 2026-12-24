@@ -180,8 +180,9 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
         return None
     try:
         now = orchestrator.get_source_files(recipe_id)
-    except SPARMVET_Error:
-        return None
+    except SPARMVET_Error as exc:
+        return _UpdateContext(problem=say(f"The data files of this session cannot be listed, so the metadata update cannot be checked: {reason(exc)}",
+                                           "Check the data files of the session, then upload the metadata again."))
     now_hashes = dataset_file_hashes(now)
     # D-1018: a table that reads the metadata file is metadata for the identity of the session (identity by file, D-0969): its file has the bytes of the metadata's file
     metadata_like = set(session_register.metadata_tables({t: {"sha256": h} for t, h in now_hashes.items()}))
