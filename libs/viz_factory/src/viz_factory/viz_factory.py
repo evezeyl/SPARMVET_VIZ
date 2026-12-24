@@ -119,7 +119,7 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
         text = text_for_list(layer_name, key, value, list_only)
         if text:
             raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
-                               evidence={key: value}, reference="ADR-106 V4")
+                               evidence={key: value})
 
 
 def _refuse_non_number(where: str, written, plot_id: str) -> None:
@@ -252,7 +252,7 @@ class VizFactory:
             known = spec_key_names()
             close = difflib.get_close_matches(str(unknown[0]), known, n=1, cutoff=0.6)
             if unknown[0] == "title":
-                fix = "remove it and write the figure title in a labs layer (its title argument); the name used by the report is its ui_label (D-0409)"
+                fix = "remove it and write the figure title in a labs layer (its title argument); the name used by the report is its ui_label"
             else:
                 fix = f"write {close[0]}" if close else "remove it, or write one of " + ", ".join(known)
             raise plot_failure(

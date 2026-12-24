@@ -341,6 +341,7 @@ def test_the_audit_without_the_audit_slot_refuses_the_start_with_one_line(right_
     assert "t3_sandbox_enabled" in e.problem and "audit_stack" in e.problem and "no audit step could be added" in e.problem
     assert "audit_stack" in e.fix and "t3_sandbox_enabled: false" in e.fix
     assert path in e.location and e.related == ("t3_sandbox_enabled", "audit_stack")
+    assert e.reference == ".claude/rules/rules_app_features_flags.md (Rule 6c)"
 
 
 def test_the_audit_with_the_slot_in_a_panel_that_is_not_shown_is_refused_and_says_so():

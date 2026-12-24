@@ -16,7 +16,7 @@ Once an example is selected, the top pane shows three tabs:
 The bottom pane ("Visual Cookbook: Guidance") shows the example's educational metadata.
 
 ### Using an example elsewhere
-Gallery has no in-app handoff into any other space — it's a pure static reference browser (ADR-093). To use an example as a starting point in Blueprint or anywhere else, copy the YAML from the **YAML Example** tab by hand, same as any other file-based handoff in this app.
+Gallery has no in-app handoff into any other space — it's a pure static reference browser. To use an example as a starting point in Blueprint or anywhere else, copy the YAML from the **YAML Example** tab by hand, same as any other file-based handoff in this app.
 
 ### Difficulty guide
 | Level | Meaning |

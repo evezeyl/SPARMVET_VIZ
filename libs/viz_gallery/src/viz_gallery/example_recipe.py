@@ -125,7 +125,7 @@ def example_recipe(*, example_id: str, label: str, fields: Dict[str, dict], taxo
         "tier1": {"steps": list(tier1 or [])},
     })
     if tier3 and not tier2:
-        raise ValueError("an example with tier 3 steps needs tier 2 steps: a named T3 reads a named T2 (D-1470)")
+        raise ValueError("an example with tier 3 steps needs tier 2 steps: a named T3 reads a named T2")
     if tier2:
         # a named T2 writes `from: <its table>` (D-1452, answer 264); the id and the label are PROVISIONAL (the author of an example is not asked for a name yet)
         schema["tier2"] = {TIER2_ID: {"ui_label": "Example data, prepared", "from": SCHEMA_ID, "steps": list(tier2)}}

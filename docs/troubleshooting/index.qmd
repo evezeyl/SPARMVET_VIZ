@@ -1,10 +1,10 @@
 ---
-title: "Startup Error Catalog (ADR-078)"
+title: "Startup Error Catalog"
 ---
 
 # Startup Error Catalog
 
-Every error the app emits at startup is a structured `DeploymentError` record (ADR-078).
+Every error the app emits at startup is a structured `DeploymentError` record.
 The terminal output does **not** print a lookup slug — `DeploymentError` has no `slug` field.
 Instead, find the matching entry below by the **component** name and **problem** text the
 app actually prints (both appear in the `[FATAL]` block: `Component:` and the problem line),
@@ -15,7 +15,7 @@ The `<component>-<trigger>` slug naming pattern is a documentation-authoring con
 — used to pick a stable anchor name when adding a new catalog entry (see "Adding New Errors
 to This Catalog" below) — not something the running app ever outputs.
 This catalog covers only **startup / deployment-configuration** errors.
-Runtime errors (ingestion, wrangling, assembly, plot rendering) are tracked under ADR-079.
+Runtime errors (ingestion, wrangling, assembly, plot rendering) are not part of this catalog.
 
 ---
 
@@ -73,7 +73,7 @@ a deliberate configuration, not a typo to ignore).
 - Correct `SPARMVET_DEPLOYMENT` to the actual deployment path, **or**
 - Unset `SPARMVET_DEPLOYMENT` to fall through to levels 2–4.
 
-**Source:** `app/src/bootloader.py → _resolve_deployment_path()` — ADR-048 §4.
+**Source:** `app/src/bootloader.py → _resolve_deployment_path()`.
 
 ---
 
@@ -92,7 +92,7 @@ a deliberate configuration, not a typo to ignore).
 (copy `local.yaml.example` if available), or set `SPARMVET_DEPLOYMENT` to an
 absolute path to your deployment file.
 
-**Source:** `app/src/bootloader.py → _resolve_deployment_path()` — ADR-048 §4.
+**Source:** `app/src/bootloader.py → _resolve_deployment_path()`.
 
 ---
 
@@ -137,7 +137,7 @@ missing quotes around keys that look like YAML booleans (`on`, `yes`, `true`).
 
 The three required keys are: `data_analysis_recipes`,
 `user_data`, `gallery`. The keys `cache` (the app keeps its stored tables in its own folder
-`SPARMVET-VIZ_APP` inside `user_data`) and `raw_data` (nothing reads it any more, D-1102) were removed: a deployment file that still lists one stops at start; delete that line.
+`SPARMVET-VIZ_APP` inside `user_data`) and `raw_data` (nothing reads it any more) were removed: a deployment file that still lists one stops at start; delete that line.
 
 **Fix:** Add the missing keys to the `locations:` block in your deployment.
 Paths may be absolute or relative to `project_root` (if set).
@@ -151,7 +151,7 @@ locations:
   gallery: assets/gallery_data
 ```
 
-**Source:** `app/src/bootloader.py → _validate_deployment()` — ADR-048.
+**Source:** `app/src/bootloader.py → _validate_deployment()`.
 
 ---
 
@@ -210,7 +210,7 @@ path, not a shortname that doesn't match any template file.
 **Valid built-in IDs:** `pipeline-static`, `pipeline-exploration-simple`,
 `pipeline-exploration-advanced`, `standalone`, `developer`, `qa`.
 
-**Source:** `app/src/bootloader.py → _load_app_features_config()` — ADR-026.
+**Source:** `app/src/bootloader.py → _load_app_features_config()`.
 
 ---
 
@@ -239,10 +239,10 @@ Also verify that all `!include` paths under `workspaces:` exist in
 `comparison_mode_enabled is true but t3_sandbox_enabled is false: comparison requires the audit`. The same applies when
 the `app_features_override` block of the deployment sets one of these flags.
 
-A third line of the same family: `comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity` (D-1535).
+A third line of the same family: `comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity`.
 Fix: set `interactivity_enabled: true`, or `comparison_mode_enabled: false` (in the file or in `app_features_override`; the message says which).
 
-The audit (T3 sandbox) requires all three companions active simultaneously, and comparison requires the audit (D-0018):
+The audit (T3 sandbox) requires all three companions active simultaneously, and comparison requires the audit:
 `comparison_mode_enabled`, `session_management_enabled`, `export_enabled`.
 (`audit_report_enabled` was removed in 2026-05: the audit trail is part of every export.)
 
@@ -270,7 +270,7 @@ features:
 
 This is a **fatal startup error** — the app will not start until the template is
 corrected. Group D flags (`data_analysis_recipe_edit_enabled`, `blueprint_agent_enabled`) depend
-on `blueprint_enabled`. ADR-077 prohibits silent suppression of this dependency.
+on `blueprint_enabled`. The app does not switch a flag off without saying so.
 
 **Fix:** Open the template and reconcile the flags:
 
@@ -292,7 +292,7 @@ features:
   data_analysis_recipe_edit_enabled: true
 ```
 
-**Source:** `app/modules/app_features_validator.py` Rule 7 — ADR-075, ADR-076, ADR-077.
+**Source:** `app/modules/app_features_validator.py` Rule 7.
 
 ---
 
@@ -373,7 +373,7 @@ panels:
   - type: filters
 ```
 
-**Source:** `app/modules/sidebar_validator.py → validate_file()` — ADR-073.
+**Source:** `app/modules/sidebar_validator.py → validate_file()`.
 
 ---
 
@@ -475,7 +475,7 @@ session manager respectively — they are not checked here.)
 mkdir -p <reported_path>
 ```
 
-**Source:** `libs/connector/src/connector/filesystem.py → resolve_paths()` — ADR-048.
+**Source:** `libs/connector/src/connector/filesystem.py → resolve_paths()`.
 
 ---
 
@@ -484,8 +484,7 @@ mkdir -p <reported_path>
 **Problem:** `SPARMVET_IRIDA_TOKEN` environment variable is required for IRIDA
 deployment but is not set.
 
-The OAuth2 bearer token is **never** stored in the deployment file (ADR-048
-§8). It must be injected at container launch.
+The OAuth2 bearer token is **never** stored in the deployment file (see the deployment guide). It must be injected at container launch.
 
 **Fix:**
 
@@ -500,7 +499,7 @@ export SPARMVET_IRIDA_TOKEN="<token>"
 
 Never add the token to `local.yaml` or any version-controlled file.
 
-**Source:** `libs/connector/src/connector/irida.py → _validate_irida_config()` — ADR-048 §8.
+**Source:** `libs/connector/src/connector/irida.py → _validate_irida_config()`.
 
 ---
 
@@ -519,7 +518,7 @@ irida:
   local_cache: /tmp/irida_cache
 ```
 
-**Source:** `libs/connector/src/connector/irida.py → _validate_irida_config()` — ADR-048.
+**Source:** `libs/connector/src/connector/irida.py → _validate_irida_config()`.
 
 ---
 
@@ -533,7 +532,7 @@ irida:
 key) or the data analysis recipe selector dropdown. Data analysis recipes live under
 `testing/recipes/`.
 
-**Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()` — ADR-041.
+**Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()`.
 
 ---
 
@@ -570,7 +569,7 @@ Correct (quote it):
   maintain_order: left_right
 ```
 
-**Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()` — ADR-041.
+**Source:** `libs/utils/src/utils/config_loader.py → ConfigManager.__init__()`.
 
 ---
 
@@ -595,7 +594,7 @@ testing/recipes/
     plots/
 ```
 
-**Source:** `libs/utils/src/utils/config_loader.py` — ADR-041.
+**Source:** `libs/utils/src/utils/config_loader.py`.
 
 ---
 
@@ -618,7 +617,7 @@ analysis_groups:
 
 See `rules_data_analysis_recipe_structure.md §8` for the full specification.
 
-**Source:** `libs/utils/src/utils/config_loader.py` — ADR-041, ADR-003.
+**Source:** `libs/utils/src/utils/config_loader.py`.
 
 ---
 
@@ -669,11 +668,11 @@ data_schemas:
 
 The file is always read as a tab-separated file; `source` accepts only `type` and `path` (check S05).
 
-**Source:** `libs/utils/src/utils/config_loader.py` — ADR-041.
+**Source:** `libs/utils/src/utils/config_loader.py`.
 
 ---
 
-## A place that cannot be written (D-1553; wording PROVISIONAL)
+## A place that cannot be written (wording PROVISIONAL)
 
 ### `app-folder-cannot-be-written` {#app-folder-cannot-be-written}
 

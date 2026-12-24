@@ -54,6 +54,8 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
 
         # the download of the active session (the handler, its file name, the zip)
         _open_session_panel(page)
+        # D-1792: the panel says beside the button that the data files go into the zip
+        expect(page.get_by_text("The data files go into the zip.", exact=True)).to_be_visible(timeout=10_000)
         with page.expect_download(timeout=60_000) as info:
             page.locator("#session_export_active").click()
         download = info.value

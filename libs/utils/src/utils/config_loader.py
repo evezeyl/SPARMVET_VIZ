@@ -13,7 +13,7 @@ from pathlib import Path
 from utils.deployment_error import DeploymentError, exit_if_errors
 from utils.legacy_keys import renamed_data_analysis_recipe_file_key_errors
 
-_REF = "ADR-041 + .claude/rules/rules_data_analysis_recipe_structure.md"
+_REF = ".claude/rules/rules_data_analysis_recipe_structure.md"
 
 
 # The shape the loader and its neighbours index into: a path of keys ("*" is any key) -> whether an empty value (`key:` with nothing) is tolerated; the value must be a mapping.
@@ -255,7 +255,7 @@ class ConfigManager:
                 problem="Root-level 'plots:' key is not a valid authoring format.",
                 location=f"plots: key in {yaml_path}",
                 fix=(
-                    "The flat 'plots:' root key was removed in Phase 21-B (LEGACY-FLAT-PLOTS-1). "
+                    "The flat 'plots:' root key is not accepted any more. "
                     "Declare all plots inside 'analysis_groups:'. "
                     "See rules_data_analysis_recipe_structure.md §8."
                 ),

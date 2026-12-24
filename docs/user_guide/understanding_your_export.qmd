@@ -290,4 +290,4 @@ Differences are not errors — they are informative. They tell you exactly which
 
 The fingerprints use the SHA-256 algorithm, a widely-used cryptographic hash function. It produces a 64-character hexadecimal string. The same input always produces the same output; no two meaningfully different inputs have ever been found to produce the same output (this is called collision resistance).
 
-For the full technical specification of how these hashes are computed, see the [developer reference: ADR-066](../foundations/reproducibility_hash_schema.qmd).
+For the full technical specification of how these hashes are computed, see the [developer reference: the hashes of an export](../foundations/reproducibility_hash_schema.qmd).

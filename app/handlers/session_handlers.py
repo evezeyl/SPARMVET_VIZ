@@ -66,7 +66,7 @@ def deleted_copies_words(changed, orchestrator) -> str:
     none = [r for r in changed if r not in again and r not in asks]
     parts = []
     if again:
-        parts.append("it reads the recipe's own data again")
+        parts.append("it reads the template's own data again")
     if asks:
         parts.append("it holds no data now and asks which data to use")
     if none:
@@ -244,10 +244,13 @@ def define_session_server(input, output, session, *,
         active_key, _applies, _metadata = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
-            ui.download_button(
-                "session_export_active",
-                "💾 Export session (.zip)",
-                class_="btn-outline-primary btn-sm w-100 mb-1",
+            ui.div(
+                ui.download_button(
+                    "session_export_active",
+                    "💾 Export session (.zip)",
+                    class_="btn-outline-primary btn-sm w-100 mb-1",
+                ),
+                ui.tags.small("The data files go into the zip.", class_="text-muted d-block mb-1"),   # D-1792; PROVISIONAL words
             )
             if active_key
             else ui.div()
@@ -1181,7 +1184,7 @@ def define_session_server(input, output, session, *,
                 recipe_run_version.set(recipe_run_version.get() + 1)
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-            names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the recipe's own files"
+            names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the template's own files"
             _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
 
         def _switch_recipe_run() -> None:
@@ -1255,7 +1258,7 @@ def define_session_server(input, output, session, *,
                 notification_log.set(restore_home_lines(notification_log.get(), saved_log))      # D-1412: a session holds HOME's lines only
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -1270,7 +1273,7 @@ def define_session_server(input, output, session, *,
             _switch_recipe_run()
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
             if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
                 _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(

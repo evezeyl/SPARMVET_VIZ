@@ -164,6 +164,23 @@ def test_a_step_written_at_a_made_place_is_named_as_home_names_it_in_the_report_
         assert f": {made_place}" not in text and f"at {made_place}" not in text
 
 
+def test_a_step_written_at_a_made_place_without_a_plot_of_its_own_is_counted_for_the_plot_that_reads_the_place(tmp_path, monkeypatch):
+    """The first step makes the place for p_plain; the second is written AT that place and carries no `for_plot`. It reaches p_plain and no other plot."""
+    import yaml
+    made_place = "T3:audit_for_p_plain"
+    maker = step("T2:c_t2", value=4, reason="this plot only", for_plot="p_plain")
+    second = step(made_place, column="score", op="le", value=4, reason="at the made place")
+    before = step("T1:T", op="ne", value=1, reason="for every plot")
+    members, world = export(tmp_path, monkeypatch, [before, maker, second])
+    entries = {e["id"]: e for e in yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]}
+    assert entries[second["id"]]["plots_built_from_it"] == ["p_plain"], entries[second["id"]]
+    assert entries[maker["id"]]["plots_built_from_it"] == ["p_plain"]
+    alone, _ = export(tmp_path / "alone", monkeypatch, [before])      # no made place in it: the plots of a step at a table of the recipe, and their order, are the same
+    (plain_entry,) = yaml.safe_load(alone["audit_steps.yaml"])["steps_by_place"]
+    assert sorted(plain_entry["plots_built_from_it"]) == ["p_plain", "p_steps"]
+    assert entries[before["id"]]["plots_built_from_it"] == plain_entry["plots_built_from_it"]
+
+
 def test_a_step_for_one_plot_of_a_shared_named_t3_makes_the_node_steps_for_this_plot_and_exports_its_pair(tmp_path, monkeypatch):
     """MUTATION A4 (a kind list without PS in `audited_nodes`) fails here: the step would be in no file, the science would be hidden."""
     import yaml

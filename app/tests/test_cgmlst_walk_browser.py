@@ -298,8 +298,8 @@ def test_5_export_the_session_part_and_reimport_it(page: Page, app, tmp_path):
     assert any("/session/" in n and n.endswith("session.json") for n in names), "the session part"
     page.set_input_files("#import_bundle_upload", str(zpath))
     # the same app, the same data, the same audit steps: the bundle IS a session already (row 12, D-1325): none is made, ONE line says so
-    _shows(page, "you already have a session for this recipe on this data with the same audit steps", timeout=120_000)
-    _one(page, "you already have a session for this recipe on this data with the same audit steps")
+    _shows(page, "you already have a session for this template on this data with the same audit steps", timeout=120_000)
+    _one(page, "you already have a session for this template on this data with the same audit steps")
     _gone(page, "Imported as", "The data of this session is loaded")
     assert len(_registers(app)) == 2, "no new session was made"
 

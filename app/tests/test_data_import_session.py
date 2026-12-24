@@ -161,7 +161,7 @@ def test_other_main_data_asks_and_names_the_table_and_the_uploaded_file(world):
     impact = world.impact(world.upload("other_T.tsv", T_OTHER, "T"))
     assert impact.asks and impact.new_session and impact.changed == (("T", "other_T.tsv"),) and impact.reopens is None
     text = " ".join(dis.dialog_lines(impact))
-    assert "starts a new session on the original recipe" in text and "Your audit stays in" in text and "other_T.tsv" in text
+    assert "starts a new session from the template in the list" in text and "Your audit stays in" in text and "other_T.tsv" in text
     assert "your own files are not changed" in text
 
 
@@ -296,7 +296,7 @@ def test_other_main_data_shows_the_dialog_and_keeps_nothing_until_the_user_says_
     own, sessions = world.own_files(), _tree(world.manager.root)
     panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
     panel.apply()
-    assert len(panel.modals) == 1 and "starts a new session on the original recipe" in panel.modals[0] and "Your audit stays in" in panel.modals[0]
+    assert len(panel.modals) == 1 and "starts a new session from the template in the list" in panel.modals[0] and "Your audit stays in" in panel.modals[0]
     assert world.stored() == [] and world.orch.session_files("tiny") == {}            # MUTATION C / D: kept before the yes
     assert panel.triggered() == 0 and not any("imported and kept" in t for t in panel.texts)
     assert world.own_files() == own and _tree(world.manager.root) == sessions
@@ -414,7 +414,7 @@ def test_the_same_other_data_uploaded_twice_reopens_the_session_the_second_time(
     panel2 = Panel(world, monkeypatch, sid)
     panel2.choose(world.upload("other_T_again.tsv", T_OTHER, "T"))
     panel2.apply()
-    assert len(panel2.modals) == 1 and "already has a session on exactly this data" in panel2.modals[0] and "Apply opens it" in panel2.modals[0]
+    assert len(panel2.modals) == 1 and "This template already has a session on exactly this data" in panel2.modals[0] and "Apply opens it" in panel2.modals[0]
     panel2.yes()
     again = world.open_session(prefer=sid)
     assert again["session_id"] == new["session_id"] and not world.manager.created_register       # D-0723: the same session, none made

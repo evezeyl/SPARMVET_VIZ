@@ -4,7 +4,7 @@ This appendix provides a YAML usage example for each of the 68 registered action
 
 > **Blueprint Architect IDE**: Every action listed here is also discoverable via the programmatic catalog (see §0). The catalog drives the form generator in the Blueprint Architect IDE — no hand-coded forms needed.
 
-## 0. Blueprint IDE Catalog (ADR-075) {#sec-ui-schema}
+## 0. Blueprint IDE Catalog {#sec-ui-schema}
 
 ### What is a `ui_schema`?
 
@@ -39,9 +39,9 @@ The tiers an action may be used in are not part of the schema: the recipe checke
 | `list` | A list typed as one line of YAML, `[a, b]` | Values to replace, new column names, recode rules |
 | `mapping` | A mapping typed as one line of YAML, `{old: new}` | Rename mapping |
 
-### Annotated actions (BP-SCHEMA-1)
+### Annotated actions
 
-All 68 registered actions carry a `ui_schema` and appear in the Blueprint IDE picker (count taken from `ACTION_SCHEMAS` on 2026-11-15; it grows with the registry, ADR-035). The two persistence functions `sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions (`rules_data_engine.md §1`).
+All 68 registered actions carry a `ui_schema` and appear in the Blueprint IDE picker (count taken from `ACTION_SCHEMAS` on 2026-11-15; it grows with the registry). The two persistence functions `sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions (`rules_data_engine.md §1`).
 
 **The prefix says what an action is** (data analysis recipe format 1):
 
@@ -83,7 +83,7 @@ def action_my_action(lf, spec):
 **Rules:**
 
 - Every param must have `widget`, `label`, and `required`.
-- One name per role: input columns are `columns`, outputs are `new_column` or `new_columns`; no aliases (data analysis recipe format 1, DEC14/DEC15). A `polars_` action keeps the Polars parameter names.
+- One name per role: input columns are `columns`, outputs are `new_column` or `new_columns`; no aliases (data analysis recipe format 1). A `polars_` action keeps the Polars parameter names.
 - Verify registration with `libs/transformer/tests/test_ui_schemas.py`.
 
 ---
@@ -597,7 +597,7 @@ Kind: wrapper.
 
 #### `step_top_n_other`
 
-Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically (ADR-090), rows keep their order. Mirrors top_n_other() of the R code of the APEC study.
+Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically, so the result is the same every time; rows keep their order. Mirrors top_n_other() of the R code of the APEC study.
 
 Kind: composite.
 
@@ -627,7 +627,7 @@ Kind: exact.
 
 ### 1.16 Rows
 
-Pick, cut, number and drop rows. Every one works on the order of the table at its step (ADR-090): the rule is written in each description, and a recipe that needs a fixed result writes a `polars_sort` with `maintain_order: true` before the step.
+Pick, cut, number and drop rows. Every one works on the order of the table at its step: the rule is written in each description, and a recipe that needs a fixed result writes a `polars_sort` with `maintain_order: true` before the step.
 
 #### `polars_head`
 
@@ -794,7 +794,7 @@ Each action of this section summarises the whole table into **one row**: every c
 
 Other types and result types, all as Polars gives them: a categorical or list column gives null for `polars_sum`, `polars_mean`, `polars_median`, `polars_std`, `polars_var` and `polars_quantile`; a list column also gives null for `polars_min` and `polars_max`. The mean of integers is a float; the sum and the count of a Boolean column are unsigned integers; the mean of a Boolean column is the fraction of true values. **A `polars_sum` of a 64-bit integer column larger than the 64-bit range wraps around and gives a wrong value without any error** (for example `2**63 - 1` plus `1` gives `-9223372036854775808`): convert the column to a float type first.
 
-A text column never makes an aggregation fail: its result is null (or the byte-order limit for `polars_min` and `polars_max`) and the column stays in the result with its name. If a number was read as text, this null is the sign: check the declared type of the field. Two more things to know. `polars_quantile` uses the Polars default `interpolation: nearest`, which is not the linear interpolation of R and numpy: write `interpolation` in the step. `polars_first` and `polars_last` give the row that the previous steps left first or last: the order of the rows decides the result, so write a `polars_sort` with `maintain_order` before them when the row matters (ADR-090); on an empty table they give no row, where the other aggregations give 0 or null.
+A text column never makes an aggregation fail: its result is null (or the byte-order limit for `polars_min` and `polars_max`) and the column stays in the result with its name. If a number was read as text, this null is the sign: check the declared type of the field. Two more things to know. `polars_quantile` uses the Polars default `interpolation: nearest`, which is not the linear interpolation of R and numpy: write `interpolation` in the step. `polars_first` and `polars_last` give the row that the previous steps left first or last: the order of the rows decides the result, so write a `polars_sort` with `maintain_order` before them when the row matters; on an empty table they give no row, where the other aggregations give 0 or null.
 
 #### A whole-number sum: what to know (no developer needed)
 
@@ -820,7 +820,7 @@ Kind: exact.
 
 #### `polars_first`
 
-The first row of the table, one row (Polars LazyFrame.first). It takes the row the previous steps left first: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.
+The first row of the table, one row (Polars LazyFrame.first). It takes the row the previous steps left first: the order of the rows decides the result, so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.
 
 Kind: exact.
 
@@ -830,7 +830,7 @@ Kind: exact.
 
 #### `polars_last`
 
-The last row of the table, one row (Polars LazyFrame.last). It takes the row the previous steps left last: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.
+The last row of the table, one row (Polars LazyFrame.last). It takes the row the previous steps left last: the order of the rows decides the result, so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.
 
 Kind: exact.
 
@@ -967,7 +967,7 @@ Kind: wrapper.
 
 #### `modif_join_where`
 
-Join each row of the table of the step with every row of the second table `right_ingredient` for which all `predicates` are true: a join on conditions, not on equal keys (Polars LazyFrame.join_where). **What it changes against Polars: only the order of the rows.** Polars returns the matching pairs in another order on every run; this action returns the same pairs (the same rows as a set, none added, none dropped) in a fixed order: by the row of the first table, then by the row of the second table, so the same input gives the same table (DEC31, DEC32, ADR-090). A predicate is a formula such as "pl.col('v') >= pl.col('lo')"; a column that has the same name in both tables is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.
+Join each row of the table of the step with every row of the second table `right_ingredient` for which all `predicates` are true: a join on conditions, not on equal keys (Polars LazyFrame.join_where). **What it changes against Polars: only the order of the rows.** Polars returns the matching pairs in another order on every run; this action returns the same pairs (the same rows as a set, none added, none dropped) in a fixed order: by the row of the first table, then by the row of the second table, so the same input gives the same table. A predicate is a formula such as "pl.col('v') >= pl.col('lo')"; a column that has the same name in both tables is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.
 
 Kind: modified.
 

@@ -18,11 +18,11 @@ code:not(.sourceCode) {
 
 # Overview
 
-The dashboard is built using a **"Thin Shiny Frontend" architecture (ADR-003)**. In this model, the UI acts strictly as an orchestrator, deferring all heavy-lifting (data-wrangling and plotting) to the core libraries. This ensures that the frontend remains responsive and easy to maintain.
+The dashboard is built using a **"Thin Shiny Frontend" architecture**. In this model, the UI acts strictly as an orchestrator, deferring all heavy-lifting (data-wrangling and plotting) to the core libraries. This ensures that the frontend remains responsive and easy to maintain.
 
 ## Shell Architecture (The Three-Zone Layout)
 
-The interface implements a high-density **Three-Zone Shell (ADR-043/044)** designed to maximize the visible "Theater" while providing persistent access to controls and audit history.
+The interface implements a high-density **Three-Zone Shell** designed to maximize the visible "Theater" while providing persistent access to controls and audit history.
 
 ::: {.lightbox}
 ```{mermaid}
@@ -51,7 +51,7 @@ graph LR
 :::
 
 1.  **Data analysis recipe navigator (Dark Grey #c0c0c0):** Data analysis recipe selection, context-reactive **Filter builder** (add/remove filter rows, Apply commits to the data table you view; it never changes a plot, and nothing is exported), and **Reproducibility bundle, Data Import** (Export Bundle — zip with plots, data, step lists, Quarto report).
-2.  **Home Theater (Neutral Grey #d1d1d1):** Unified results mode (ADR-043). Top-level groups from the data analysis recipe as pill tabs; each group's plots in a `navset_card_tab`. The header strip above has a **mode switch** (Exploration | Audit; only when the audit is on) and a **"Table to view"** choice (Source / T1 / T2 / T3) that drives the collapsible Data Preview below (with its column selector). In Exploration the plot is the Result; in Audit mode it is the audited plot, with a Compare switch for the original and the audited plot.
+2.  **Home Theater (Neutral Grey #d1d1d1):** Unified results mode. Top-level groups from the data analysis recipe as pill tabs; each group's plots in a `navset_card_tab`. The header strip above has a **mode switch** (Exploration | Audit; only when the audit is on) and a **"Table to view"** choice (Source / T1 / T2 / T3) that drives the collapsible Data Preview below (with its column selector). In Exploration the plot is the Result; in Audit mode it is the audited plot, with a Compare switch for the original and the audited plot.
 3.  **Pipeline Audit (Dark Grey #c0c0c0):** App features gated — **hidden entirely** for `pipeline-static` and `pipeline-exploration-simple` (theater expands full width); visible for ≥ `pipeline-exploration-advanced` showing Violet (T2) and Yellow (T3) audit nodes.
 
 ---
@@ -71,7 +71,7 @@ graph LR
 
 ## Data Lifecycle & Typical Workflow
 
-The dashboard adheres to the **Tiered Data Lifecycle (ADR-024)** to ensure sub-5s responsiveness even with large datasets.
+The dashboard adheres to the **Tiered Data Lifecycle** to ensure sub-5s responsiveness even with large datasets.
 
 1.  **Initialization:** `Bootloader (bootloader.py)` checks for existing session states and initializes the path authority.
 2.  **Ingestion:** Data is scanned lazily via `DataAssembler (data_assembler.py)` to create the Tier 1 Anchor.
@@ -88,8 +88,8 @@ The dashboard adheres to the **Tiered Data Lifecycle (ADR-024)** to ensure sub-5
 
 ### Architectural Decisions
 
-*   **Plotnine over Plotly:** We prioritize `Plotnine (viz_factory.py)` for Phase 1 to ensure 100% consistency with the Tidy data logic. Static image generation (SVG) on the server-side prevents browser-side lag during heavy rendering. (ADR-008)
-*   **Lazy Processing:** We use Polars for all transformations, through `DataWrangler (data_wrangler.py)` and `DataAssembler (data_assembler.py)`. The data preparation occurs *before* it touches the UI, keeping the memory footprint low. (ADR-010)
+*   **Plotnine over Plotly:** We prioritize `Plotnine (viz_factory.py)` for Phase 1 to ensure 100% consistency with the Tidy data logic. Static image generation (SVG) on the server-side prevents browser-side lag during heavy rendering.
+*   **Lazy Processing:** We use Polars for all transformations, through `DataWrangler (data_wrangler.py)` and `DataAssembler (data_assembler.py)`. The data preparation occurs *before* it touches the UI, keeping the memory footprint low.
 *   **No-WASM Model:** We decided against WASM (Shinylive) in favor of a server-side model to maintain professional scalability and handle multi-gigabyte datasets that would otherwise overwhelm a local browser thread.
 
 ### Aesthetic Lock

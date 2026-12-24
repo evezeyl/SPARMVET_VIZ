@@ -75,7 +75,7 @@ REQUIRED = {
 
 # Parameters of a Polars call that a recipe does not expose, with the reason (the registry test reads this).
 NOT_EXPOSED = {
-    "polars_select": {"named_exprs": "column names only (DEC37); a computed column is a polars_with_columns step first"},
+    "polars_select": {"named_exprs": "column names only; a computed column is a polars_with_columns step first"},
     "polars_with_columns": {"exprs": "every new column is named in `named_exprs`, so the table shows what each formula makes"},
     "polars_group_by": {"named_by": "group by column names only; a computed key is a polars_with_columns step first"},
 }

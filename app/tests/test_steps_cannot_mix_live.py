@@ -221,7 +221,7 @@ def test_more_than_one_session_of_the_same_recipe_and_data_is_an_error_told_plai
     again = Home(tmp_path, monkeypatch)
     again.sync()
     errors = again.texts("error")
-    assert len(errors) == 1 and "Several sessions" in errors[0] and "Identical" in errors[0] and "Delete" not in errors[0], again.notes
+    assert len(errors) == 1 and "Several sessions of the template" in errors[0] and "Identical" in errors[0] and "Delete" not in errors[0], again.notes
 
 
 def test_every_event_and_audit_reserves_who_as_not_recorded(tmp_path, monkeypatch):

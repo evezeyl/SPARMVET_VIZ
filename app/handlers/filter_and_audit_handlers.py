@@ -276,10 +276,9 @@ def define_filter_audit_server(input, output, session, *,
                     class_="text-muted d-block px-1 spv-text-sm"
                 )
             )
-        # pipeline-exploration-simple: interactivity on but no T3 audit — show disclaimer
-        # Proxy: metadata_ingestion_enabled=false identifies simple/passive-only app features files
+        # Without Audit mode a filter is for looking only: the line says so. The upload switches have no part in it.
         disclaimer = None
-        if not bootloader.is_enabled("metadata_ingestion_enabled"):
+        if not bootloader.is_enabled("t3_sandbox_enabled"):
             disclaimer = ui.div(
                 ui.tags.small(
                     "Exploration only — filters are not saved and do not modify data permanently.",

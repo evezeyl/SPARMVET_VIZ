@@ -1973,7 +1973,7 @@ def define_server(input, output, session, *,
         both modes and the audited plot with no step is the picture of the Result (`test_shiny_plot_tier3.py`). The card header holds the line that tells what is shown, where Exploration has its tabs."""
         return ui.div(
             ui.div(
-                ui.div(ui.div(ui.tags.span(header, class_="spv-view-note"), extra if extra is not None else ui.span(), class_="card-header"), ui.div(*body, class_="card-body"), class_="card"),
+                ui.div(ui.div(ui.tags.span(header, class_="spv-view-note spv-two-lines", title=header), extra if extra is not None else ui.span(), class_="card-header"), ui.div(*body, class_="card-body"), class_="card"),
                 class_="p-2"),
             class_="spv-panel spv-audit-plot-area",
             style="padding: 8px 10px 0 10px;",
@@ -2172,7 +2172,7 @@ def define_server(input, output, session, *,
         with reactive.isolate():
             marked = tables_list.marked_table(_picked_table(), _open_plot_target())
         choices = {
-            e.id: ui.HTML(f'<span class="spv-table-name">{_html.escape(e.label)}</span>'
+            e.id: ui.HTML(f'<span class="spv-table-name spv-two-lines" title="{_html.escape(e.label)}">{_html.escape(e.label)}</span>'
                           f'<span class="spv-table-note">{_html.escape(e.read_words)}</span>')
             for e in entries}
         return ui.div(ui.input_radio_buttons("tables_pick", label=None, choices=choices, selected=marked if marked in choices else None), class_="spv-tables-list")
@@ -2669,7 +2669,7 @@ def define_server(input, output, session, *,
                 saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
                 if saved:
                     with reactive.isolate():
-                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
+                        _notify("This template on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
                                 "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:
