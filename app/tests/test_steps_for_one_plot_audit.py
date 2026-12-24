@@ -131,12 +131,12 @@ def test_the_effects_of_a_tried_step_name_the_place_and_the_plot(world, sound): 
     """The comparison a trial shows, on the run of the copy with the step (the copy itself is written by slice S6)."""
     made, _ = copy_with(world, "p_steps", audit_filter("group", "ne", "A"))
     trial = PlaceTrial.__new__(PlaceTrial)
-    effects, reaches, changed, _pairs = trial._compare(build_graph(made), run(world, made), None, [NODE])
+    effects, reaches, changed, _pairs = trial._compare(build_graph(made), run(world, made), None, [NODE], [], str)
     assert [(e.place, e.rows_before, e.rows_after) for e in effects] == [(NODE, 4, 3)] and changed == {NODE, "P:p_steps"}
     assert [(r.node, r.kind) for r in reaches] == [("P:p_steps", "plot")]
     above = copy.deepcopy(made)
     above["joins"]["J"]["tier3"]["j3"]["steps"].append(audit_filter("group", "ne", "D", number=2))
-    _, reaches, _, _ = trial._compare(build_graph(above), run(world, above), None, ["T3:j3"])
+    _, reaches, _, _ = trial._compare(build_graph(above), run(world, above), None, ["T3:j3"], [], str)
     assert {(r.node, r.kind) for r in reaches} == {(NODE, "table"), ("P:p_steps", "plot"), ("P:p_steps2", "plot")}
 
 

@@ -216,6 +216,17 @@ def test_a_label_with_letters_is_the_name_of_the_bundle_folder(tmp_path, monkeyp
     assert len(tops) == 1 and ("_Tr" + OE + "ndelag_" + UAA + "se") in next(iter(tops)), tops
 
 
+def test_the_bundle_label_typed_is_in_the_folder_the_record_and_the_report(tmp_path, monkeypatch):
+    """The control "Bundle label / name" (D-1799): what is typed names the folder, is the author of the report and is the "User" of README.txt."""
+    z = _bundle(TwoTables(tmp_path, ["tab"]), monkeypatch, extra_values={"export_user_name": "lab two"})
+    tops = {n.split("/")[0] for n in z.namelist()}
+    assert len(tops) == 1 and next(iter(tops)).endswith("_lab_two"), tops
+    qmd = z.read(next(n for n in z.namelist() if n.endswith("/report.qmd"))).decode("utf-8")
+    assert re.search(r'^author: ["\']?lab_two["\']?$', qmd, re.M), qmd[:400]
+    readme = z.read(next(n for n in z.namelist() if n.endswith("/README.txt"))).decode("utf-8")
+    assert "User             : lab_two\n" in readme
+
+
 @pytest.mark.skipif(not shutil.which("quarto") or not (shutil.which("lualatex") or shutil.which("xelatex")) or not shutil.which("pdftotext"),
                     reason="the PDF test needs Quarto, a LaTeX engine (lualatex or xelatex) and pdftotext")
 def test_the_pdf_report_of_a_recipe_with_the_nordic_letters_in_its_ids_renders_and_holds_the_letters(tmp_path, monkeypatch):

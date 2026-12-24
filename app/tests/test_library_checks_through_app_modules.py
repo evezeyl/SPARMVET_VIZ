@@ -9,6 +9,8 @@ import zipfile
 
 import pytest
 
+from utils.place_names import place_name
+
 from utils import key_drop
 from utils.data_folders import folders_from
 from utils.example_data import read_example_data
@@ -117,7 +119,7 @@ def test_a_key_read_by_a_join_in_a_named_place_is_refused_above_that_place_and_a
     recipe = _named_join_recipe(where)
     for place in refused:
         said = key_drop.key_drop_problem(recipe, place, ["sample_id"])
-        assert said and f"read as a join key by step 1 of {where}:jt{where[1]}" in said, (place, said)
+        assert said and f"read as a join key by step 1 of {place_name(recipe, f'{where}:jt{where[1]}')}" in said, (place, said)
     for place in allowed:
         assert key_drop.key_drop_problem(recipe, place, ["sample_id"]) is None, place
     assert key_drop.key_drop_problem(recipe, "T1:T", ["group"]) is None          # a column no join reads is not refused by this rule

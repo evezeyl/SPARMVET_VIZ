@@ -63,7 +63,7 @@ from app.modules.frame_widths import HOME as HOME_SPACE
 from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules import step_reach
-from app.modules.audit_places import effective_place, nodes_signature, place_words
+from app.modules.audit_places import effective_place, nodes_signature
 from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused
@@ -511,7 +511,7 @@ def define_trial_server(input, output, session, *,
     def _name(node: str) -> str:
         """The name of a place in the panels: as the lineage writes it, and for a place the audit makes for one plot (it is not in the lineage) its plain words."""
         named = place_name(node)
-        return place_words(node) if named == node and ":" in node else named
+        return named
 
     def _shown_nodes(record, nodes) -> list:
         """The nodes the buttons "Show" go to: the place of each effect, but for a step for one plot (its place is made by the audit and cannot be shown) the place shown at Try."""

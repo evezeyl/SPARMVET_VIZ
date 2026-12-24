@@ -40,6 +40,7 @@ from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
+from utils.place_names import place_name
 from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
 
@@ -77,7 +78,8 @@ def trial_places(shown_place: Optional[str], chosen: Sequence[str], graph: Recip
         outcome = request_to_show(place, [], graph, lineage)
         if outcome.place is None:
             return (), f"{outcome.problem} Nothing was tried."
-    problem = graph.chosen_places_problem(places)
+    ids = {n.id: n for n in lineage.nodes}
+    problem = graph.chosen_places_problem(places, lambda n: f"T1: {ids[n].shown}" if n in ids and ids[n].tier == 1 else place_name(None, n, graph))
     if problem:
         return (), f"{problem} Nothing was tried."
     return tuple(places), ""
@@ -93,7 +95,7 @@ def fit_problem(rows: Sequence[dict], places: Sequence[str], lineage: Lineage, c
     for place in places:
         columns = columns_at(place)
         for row in rows:
-            ok, why = condition_fits(place, row.get("column", ""), row.get("dtype", ""), lineage, columns)
+            ok, why = condition_fits(place, row.get("column", ""), row.get("dtype", ""), lineage, columns, name_of)
             if not ok:
                 bad.append(f"{name_of(place)}: {why}")
                 break

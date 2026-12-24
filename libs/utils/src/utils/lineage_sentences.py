@@ -21,14 +21,17 @@ If deleted: a red line has no sentence for the user.
 """
 from __future__ import annotations
 
+from typing import Callable
+
 from utils import step_effects as fx
 from utils.lineage_records import Reason
 
 
-def join_phrase(reason: Reason) -> str:
-    """The join, in words and with its place: "the anti join of step 1 of T1:J, which reads the table 'B'". A self-join says what is true for it: the table is not a new one, it is a table the
+def join_phrase(reason: Reason, name_of: Callable[[str], str] = str) -> str:
+    """The join, in words and with its place (`name_of` turns a node id into HOME's name of the place, D-1766; without it the id): "the anti join of step 1 of T1:J, which reads the table 'B'". A self-join says what is true for it: the table is not a new one, it is a table the
     join already holds ("the self-join (how: left) of step 2 of T1:J, a join with the table 'A', which it already holds"). PROVISIONAL wording."""
     kind, step, node, right = reason.get("kind", "?"), reason.get("step", "?"), reason.get("node", "?"), reason.get("right")
+    node = name_of(str(node))
     if reason.get("self_join"):
         held = f", a join with the table {right!r}, which it already holds" if right else ""
         return f"the self-join (how: {kind}) of step {step} of {node}{held}"

@@ -17,7 +17,7 @@ PROVISIONAL (the builder's choices, not decided by the owner): the title and the
 
 # @deps
 # provides: function:define_server (lineage_handlers), output:lineage_panel_ui, effect:_send_marks, effect:_send_shown, effect:_show_place
-# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/modules/audit_places.py (place_words), app/src/www/lineage_view.js
+# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/src/www/lineage_view.js
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0627, D-0629, D-0634)
 # @end_deps

@@ -192,7 +192,7 @@ def test_readme_and_report_record_the_keys_of_the_new_tables_and_say_that_no_plo
         assert f"Tier 1 key ({table})" in report and key in report, table
     assert "  C: tier1_key=" in readme, "the plotted table is recorded as before"
     for table in ("T", "U", "V", "D"):
-        section = report.split(f"### {table}\n", 1)[1].split("###", 1)[0]
+        section = report.split(f"### T1: {table}\n", 1)[1].split("###", 1)[0]
         assert f"`{table}/T1.tsv`" in section and "*Read by: no plot*" in section, table
     assert "### C\n" not in report.split("## Table results", 1)[1].split("\n## ", 1)[0], "C is read by a plot: not a table result of its own"
     import re
@@ -239,7 +239,7 @@ def test_a_table_no_plot_reads_that_cannot_be_loaded_is_written_as_an_error_and_
     error = members["W/T1_ERROR.txt"].decode()
     assert "T1 data export failed" in error and "abc" in error, error
     assert "C/T1.tsv" in members and "U/T1.tsv" in members, "the other tables are written"
-    assert [m for t, m in notes if t == "error" and "'W'" in m and "T1 table" in m], notes
+    assert [m for t, m in notes if t == "error" and "table of T1: W" in m], notes
 
 
 def test_the_key_check_refuses_everything_when_a_file_changed_after_the_view(tmp_path, monkeypatch):

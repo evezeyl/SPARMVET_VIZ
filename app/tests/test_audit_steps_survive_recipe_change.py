@@ -70,7 +70,7 @@ def test_the_steps_of_one_recipe_are_not_applied_to_another_recipe_with_a_table_
     set_mode(page, "audit")
     show_place(page, "T1:MLST", keep_chosen=False)
     add_condition_step(page, "sequence_type", "ne", expected["victim"], REASON, expected_places=1)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at MLST: Table, T1", timeout=20_000)
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at T1: MLST", timeout=20_000)
     show_place(page, "T1:MLST")
     wait_preview_rows(page, expected["a_after"], timeout=60_000)
     _close_notices(page)

@@ -56,6 +56,11 @@ def test_without_audit_steps_the_export_is_made_and_the_place_has_its_error_file
     assert error_files(archive)
 
 
+def said_as(node):
+    """HOME's name of a place of these worlds in a message (D-1766): "T2: Unread (of C)" for the named T2 `u2`, "T1: <table>" for a table."""
+    return {"T2:u2": "T2: Unread (of C)", "T1:metadata_schema": "T1: metadata schema"}.get(node, node.replace(":", ": "))
+
+
 @pytest.mark.parametrize("place", ["T1:T", "T1:C", "T2:c_t2"])
 def test_an_audit_step_at_another_place_does_not_stop_the_export_of_a_faulty_place_it_does_not_need(tmp_path, monkeypatch, place):
     archive = exported(tmp_path, monkeypatch, [step(place, op="ne", value=4, reason="a working step")])
@@ -72,7 +77,7 @@ def test_an_audit_step_at_or_below_the_faulty_place_cannot_be_judged_and_the_not
     place = "T2:u2"       # the faulty place is named, also when the step is below it
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
-    assert "recipe is at fault" in text and place in text
+    assert "recipe is at fault" in text and said_as(place) in text
     assert "audit_" in text.split("The audit step")[1].split("cannot be judged because")[0], "the step that cannot be judged is named"
     assert "not_a_column" in text, "the engine's words"
     assert "BLUEPRINT" in text and "Validate" in text
@@ -149,7 +154,7 @@ def test_the_fault_of_each_kind_of_place_is_exported_or_refused_by_the_rule(tmp_
     if refused:
         assert names == ["EXPORT_NOT_CREATED.txt"], names
         text = archive.read("EXPORT_NOT_CREATED.txt").decode()
-        assert "recipe is at fault" in text and f"the place {named} cannot be built" in text, text
+        assert "recipe is at fault" in text and f"the place {said_as(named)} cannot be built" in text, text
         assert "cannot be judged because" in text and "BLUEPRINT" in text and "remove the step named above" not in text
     else:
         assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
@@ -166,8 +171,8 @@ def test_the_notice_names_the_faulty_place_above_the_step_not_only_the_place_tha
     """The step is at T3 below the unread-by-plot T2 `u2` that is faulty: the notice names `T2:u2`, the place that does not build, not `T3:v3` that was read."""
     archive = exported(tmp_path, monkeypatch, [step("T3:v3", reason="keep the higher scores")], t3_below=True)
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
-    assert "the place T2:u2 cannot be built" in text, text
-    assert "T3:v3 cannot be built" not in text
+    assert "the place T2: Unread (of C) cannot be built" in text, text
+    assert "T3: Below u2 (of C) cannot be built" not in text
 
 
 # ------------------------------------------------------------------------------------------------------------------ HOME agrees with the export (the real audit run)
@@ -191,12 +196,12 @@ def test_home_refuses_a_step_written_at_the_faulty_place_as_the_export_does(tmp_
     home = home_audit(tmp_path)
     with pytest.raises(Exception) as caught:
         home.place_lazy("tiny", "T2:u2", [step("T2:u2", reason="keep the higher scores")]).collect()
-    assert "u2" in str(caught.value) and "not_a_column" in str(caught.value)
+    assert "Unread" in str(caught.value) and "not_a_column" in str(caught.value)
 
 
 # ------------------------------------------------------------------------------------------------------------------ a plot that reads a faulty place, a step above it (HOME and the export agree)
 def two_plot_world(root):
-    """p_plain reads the faulty T2 `u2`; p_steps reads the good chain (c_t2, p_steps_t3). The step is written at T1:T, above both."""
+    """p_plain reads the faulty T2 `u2`; p_steps reads the good chain (c_t2, p_steps_t3). The step is written at T1: T, above both."""
     world = world_with_faulty_u2(root)
     recipe = world.data_analysis_recipes_dir / "tiny.yaml"
     text = recipe.read_text()
@@ -216,7 +221,7 @@ def test_home_and_the_export_apply_a_step_above_to_the_good_plot_and_show_the_fa
     assert good.height > 0, "the good plot is shown audited"
     with pytest.raises(Exception) as caught:
         home.plot_lazy("tiny", "p_plain", nodes).collect()
-    assert "u2" in str(caught.value) and "not_a_column" in str(caught.value), "the faulty plot shows the recipe's own words"
+    assert "Unread" in str(caught.value) and "not_a_column" in str(caught.value), "the faulty plot shows the recipe's own words"
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
     names = archive.namelist()
@@ -292,7 +297,7 @@ def test_a_lookup_or_metadata_table_that_does_not_build_is_the_recipes_fault_in_
     if refused:
         assert names == ["EXPORT_NOT_CREATED.txt"], names
         text = archive.read("EXPORT_NOT_CREATED.txt").decode()
-        assert f"the place {faulty} cannot be built" in text and "cannot be judged because" in text and "removing an audit step does not help" in text, text
+        assert f"the place {said_as(faulty)} cannot be built" in text and "cannot be judged because" in text and "removing an audit step does not help" in text, text
     else:
         assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), names
 
@@ -361,8 +366,8 @@ def test_matrix_home_and_the_export_give_the_same_verdict_and_words_and_the_same
     if blocked:
         faulty = FAULT_PLACE[where]
         for text in (home_text, export_text):
-            assert f"The recipe is at fault, not an audit step: the place {faulty} cannot be built" in text, text
-            assert f"cannot be judged because {faulty} cannot be built" in text and "removing an audit step does not help" in text
+            assert f"The recipe is at fault, not an audit step: the place {said_as(faulty)} cannot be built" in text, text
+            assert f"cannot be judged because {said_as(faulty)} cannot be built" in text and "removing an audit step does not help" in text
             assert "remove the step named above" not in text and "The audit step" in text
     elif where != "t1":
         expected = pl.read_csv(io.StringIO(DATA), separator="\t").filter(pl.col("score") != 4) if place == "T1:T" else None
@@ -389,7 +394,7 @@ def test_a_step_that_breaks_an_unread_place_is_named_while_another_unread_place_
     home = PlaceAudit(world.orch, world.anchors, tmp_path / "audit_tables")
     with pytest.raises(Exception) as caught:
         home.run_of("tiny", nodes)
-    assert "audit_" in str(caught.value) and "at T1:T cannot be applied" in str(caught.value), str(caught.value)[:300]
+    assert "audit_" in str(caught.value) and "at T1: T cannot be applied" in str(caught.value), str(caught.value)[:300]
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     archive = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes)))[0]))
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]

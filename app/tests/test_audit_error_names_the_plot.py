@@ -25,6 +25,8 @@ def world(tmp_path_factory):
 
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"           # the named T3 that the plot amr_heatmap reads (and no other plot)
 COUNTRY_PLACE = "T3:multiresistant_per_country"     # the named T3 that the plot multi_resistance_by_country reads (and no other plot)
+HEATMAP_NAME = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap)'
+COUNTRY_NAME = "T3: Samples per country and multi-resistance status, with 95% interval"
 
 
 def broken(place, column="year"):
@@ -37,7 +39,7 @@ def broken(place, column="year"):
 def test_the_error_names_the_step_and_the_plot_in_its_place(world):
     with pytest.raises(AuditRunError) as caught:
         world.audit().run_of(RECIPE_ID, broken(HEATMAP_PLACE, "identity"), world.plans)
-    assert f"at {HEATMAP_PLACE}" in str(caught.value) and caught.value.place == HEATMAP_PLACE and caught.value.step_id.endswith("_2")
+    assert f"at {HEATMAP_NAME}" in str(caught.value) and caught.value.place == HEATMAP_PLACE and caught.value.step_id.endswith("_2")
 
 
 def test_two_failing_plots_are_both_named_in_one_error_with_the_first_as_its_step_and_place(world):
@@ -45,13 +47,13 @@ def test_two_failing_plots_are_both_named_in_one_error_with_the_first_as_its_ste
     with pytest.raises(AuditRunError) as caught:
         world.audit().run_of(RECIPE_ID, nodes, world.plans)
     text = str(caught.value)
-    assert f"at {HEATMAP_PLACE}" in text and f"at {COUNTRY_PLACE}" in text, text
+    assert f"at {HEATMAP_NAME}" in text and f"at {COUNTRY_NAME}" in text, text
     assert caught.value.place in (HEATMAP_PLACE, COUNTRY_PLACE), "step_id and place are those of the first failure"
 
 
 def test_a_place_with_no_broken_step_is_not_named(world):
     with pytest.raises(AuditRunError) as caught:
         world.audit().run_of(RECIPE_ID, broken(HEATMAP_PLACE, "identity"), world.plans)
-    assert COUNTRY_PLACE not in str(caught.value), "the place of the other plot has no broken step"
+    assert COUNTRY_NAME not in str(caught.value), "the place of the other plot has no broken step"
 
 

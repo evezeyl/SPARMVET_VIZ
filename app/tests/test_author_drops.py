@@ -100,7 +100,7 @@ def test_an_authors_drop_of_a_key_before_the_join_that_needs_it_is_an_ordinary_r
 def test_3_the_same_drop_as_an_audit_step_where_a_later_join_uses_the_key_is_refused_naming_the_join():
     audit = start_audit(recipe(), "1a2b3c4d")
     for place in ("T1:A", "T1:B"):
-        with pytest.raises(AuditCopyError, match=f"column 'sample_id' at {place}: it is read as a join key by step 1 of T1:J"):
+        with pytest.raises(AuditCopyError, match=f"column 'sample_id' at {place.replace(':', ': ')}: it is read as a join key by step 1 of T1: A \\+ B"):
             add_step(audit, place, DROP_KEY, "why")
     assert audit.created == 0
 

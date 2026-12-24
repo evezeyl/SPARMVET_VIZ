@@ -17,6 +17,7 @@ Individual tool panel handlers are added by:
 """
 
 import io
+import logging
 import shutil
 import tempfile
 from pathlib import Path
@@ -28,6 +29,8 @@ from shiny.types import SilentException
 
 from app.testlab import choices, words
 from utils.error_notice import notice
+
+_log = logging.getLogger(__name__)
 
 
 def define_server(
@@ -44,6 +47,9 @@ def define_server(
     # All the logic is `test_lab.dummy` (pure, seeded). Here: the files and the choices go in, the plan and the zip come out; nothing is kept between runs.
 
     group_slots = 3
+
+    def _closed_download(label, why):
+        return ui.div(ui.tags.button(label, type="button", class_="btn btn-default spv-tl-btn spv-tl-primary", disabled=True), ui.p(why, class_="text-muted small mt-1"), class_="mt-1 spv-tl-closed-download")
 
     def _dummy_value(name, default=None):
         try:
@@ -75,7 +81,7 @@ def define_server(
             ui.output_ui("tl_dummy_plan_ui"),
             ui.input_action_button("tl_dummy_generate", "Generate dummy data", class_="btn btn-primary btn-sm mt-2"),
             ui.output_ui("tl_dummy_status_ui"),
-            ui.div(ui.download_button("tl_dummy_download", words.DOWNLOAD_DUMMY, class_="spv-tl-btn spv-tl-primary"), class_="mt-1"),
+            ui.output_ui("tl_dummy_download_ui"),
             class_="p-2",
         )
 
@@ -197,6 +203,9 @@ def define_server(
             files = dummy.output_files(result, tables, keep_id_map=bool(input.tl_dummy_keep_map()), ids_from=ids_from)
         except (dummy.DummyRefused, OSError) as exc:
             return {"error": str(exc)}
+        except Exception as exc:
+            _log.exception("dummy data: the files could not be made")
+            return {"error": notice("The dummy files were not made", "check your files and choices, then click Generate dummy data again", exc)}
         return {"files": files, "zip": dummy.zip_bytes(files), "seed": seed, "result": result,
                 "defaults": [words.used_default("A fake id starts with", prefix)] if prefix_empty else []}
 
@@ -218,19 +227,19 @@ def define_server(
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in r["result"].plan.warnings],
         )
 
-    @render.download(filename=lambda: _dummy_download_filename())
-    async def tl_dummy_download():
-        r = _dummy_result()
-        if "error" in r:
-            yield b""
-            return
-        yield r["zip"]
+    @output
+    @render.ui
+    def tl_dummy_download_ui():
+        """The download is open only when Generate gave files; until then it is shown closed, with the reason (D-1799)."""
+        if input.tl_dummy_generate() == 0:
+            return _closed_download(words.DOWNLOAD_DUMMY, words.DOWNLOAD_CLOSED_DUMMY)
+        if "error" in _dummy_result():
+            return _closed_download(words.DOWNLOAD_DUMMY, words.DOWNLOAD_CLOSED_FAILED)
+        return ui.div(ui.download_button("tl_dummy_download", words.DOWNLOAD_DUMMY, class_="spv-tl-btn spv-tl-primary"), class_="mt-1")
 
-    def _dummy_download_filename():
-        r = _dummy_result()
-        if "error" in r:
-            return "dummy_data.zip"
-        return f"dummy_data_seed{r['seed']}.zip"
+    @render.download(filename=lambda: f"dummy_data_seed{_dummy_result()['seed']}.zip")
+    async def tl_dummy_download():
+        yield _dummy_result()["zip"]      # the button is there only when this exists; never an empty file
 
     # ── end DUMMY-DATA-SHARED-IDS ────────────────────────────────────────
 
@@ -273,10 +282,7 @@ def define_server(
             ui.p(words.ANON_NOTE_BEFORE, class_="text-muted small mt-1"),
             ui.output_ui("tl_anon_status_ui"),
             ui.output_data_frame("tl_anon_preview_table"),
-            ui.download_button(
-                "tl_anon_download",
-                words.DOWNLOAD_ANON, class_="spv-tl-btn spv-tl-primary",
-            ),
+            ui.output_ui("tl_anon_download_ui"),
             class_="p-2",
         )
 
@@ -329,6 +335,8 @@ def define_server(
         info = _anon_file_info()
         if info is None:
             return None
+        if not _anon_columns():
+            return {"error": words.ANON_COLUMNS_UNREAD}
         try:
             id_col = input.tl_anon_id_column()
         except Exception:
@@ -356,39 +364,43 @@ def define_server(
         if empty and input.tl_anon_pattern() != "custom":
             defaults.append(words.used_default("A new id starts with", prefix))
 
-        anon = Anonymiser()
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            # the run reads a copy with a neutral name, so that neither the user's file name nor the server's upload name goes into the files
-            source = tmp_path / "in" / f"{words.ANON_DATA_NAME}{Path(info['name']).suffix.lower()}"
-            source.parent.mkdir()
-            shutil.copyfile(info["datapath"], source)
-            out_dir = tmp_path / "out"
-            out_dir.mkdir()
-            anon_df, mapping_df = anon.anonymise(
-                source,
-                id_column=id_col,
-                personal_columns=personal,
-                pattern=pattern,
-                prefix=prefix,
-                out_dir=out_dir,
-            )
-            from test_lab.anonymiser import separate_outputs
-            separate_outputs(out_dir)                       # two folders and a readme.md (item 347 (4))
-            import zipfile
-            buf = io.BytesIO()
-            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for f in sorted(out_dir.rglob("*")):
-                    if f.is_file():
-                        zf.write(f, f.relative_to(out_dir).as_posix())
-            return {
-                "anon_df": anon_df,
-                "mapping_df": mapping_df,
-                "zip_bytes": buf.getvalue(),
-                "stem": Path(info["name"]).stem,
-                "name": info["name"],
-                "defaults": defaults,
-            }
+        try:
+            anon = Anonymiser()
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                # the run reads a copy with a neutral name, so that neither the user's file name nor the server's upload name goes into the files
+                source = tmp_path / "in" / f"{words.ANON_DATA_NAME}{Path(info['name']).suffix.lower()}"
+                source.parent.mkdir()
+                shutil.copyfile(info["datapath"], source)
+                out_dir = tmp_path / "out"
+                out_dir.mkdir()
+                anon_df, mapping_df = anon.anonymise(
+                    source,
+                    id_column=id_col,
+                    personal_columns=personal,
+                    pattern=pattern,
+                    prefix=prefix,
+                    out_dir=out_dir,
+                )
+                from test_lab.anonymiser import separate_outputs
+                separate_outputs(out_dir)                       # two folders and a readme.md (item 347 (4))
+                import zipfile
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for f in sorted(out_dir.rglob("*")):
+                        if f.is_file():
+                            zf.write(f, f.relative_to(out_dir).as_posix())
+                return {
+                    "anon_df": anon_df,
+                    "mapping_df": mapping_df,
+                    "zip_bytes": buf.getvalue(),
+                    "stem": Path(info["name"]).stem,
+                    "name": info["name"],
+                    "defaults": defaults,
+                }
+        except Exception as exc:
+            _log.exception("anonymise: the files could not be made")
+            return {"error": notice("Nothing was anonymised", "check your file and the choices, then click Anonymise again", exc)}
 
     @output
     @render.ui
@@ -420,19 +432,20 @@ def define_server(
             return None
         return render.DataGrid(result["anon_df"].head(10).to_pandas(), width="100%")
 
-    @render.download(filename=lambda: _anon_download_filename())
-    async def tl_anon_download():
+    @output
+    @render.ui
+    def tl_anon_download_ui():
+        """The download is open only when Anonymise gave files; until then it is shown closed, with the reason (D-1799)."""
+        if input.tl_anon_run() == 0:
+            return _closed_download(words.DOWNLOAD_ANON, words.DOWNLOAD_CLOSED_ANON)
         result = _anon_result()
         if result is None or "error" in result:
-            yield b""
-            return
-        yield result["zip_bytes"]
+            return _closed_download(words.DOWNLOAD_ANON, words.DOWNLOAD_CLOSED_FAILED)
+        return ui.download_button("tl_anon_download", words.DOWNLOAD_ANON, class_="spv-tl-btn spv-tl-primary")
 
-    def _anon_download_filename():
-        result = _anon_result()
-        if result is None or "error" in result:
-            return "anonymised.zip"
-        return f"{result['stem']}_anonymised.zip"
+    @render.download(filename=lambda: f"{_anon_result()['stem']}_anonymised.zip")
+    async def tl_anon_download():
+        yield _anon_result()["zip_bytes"]      # the button is there only when this exists; never an empty file
 
     # ── end TL-UI-ANON-1 ─────────────────────────────────────────────────
 
