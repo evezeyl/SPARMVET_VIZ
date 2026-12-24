@@ -195,7 +195,7 @@ def test_choosing_changes_nothing_and_show_changes_the_preview_the_title_the_cho
     assert "Viewing: T1" in page.locator("#home_data_preview_badge").inner_text()
     expect(_line(page, "T1:ResFinder")).to_have_class(re.compile(r"\bshown\b"))
     expect(_line(page, "P:amr_heatmap")).not_to_have_class(re.compile(r"\bshown\b"))
-    assert page.locator(f"#lineage_root .spv-lin-dot[data-id='T1:ResFinder']").evaluate("e => e.parentNode.querySelectorAll('.spv-lin-shownmark').length") >= 1
+    expect(page.locator("#lineage_root .spv-lin-shownmark[data-for='T1:ResFinder']")).to_contain_text("shown")
     # D-1423: the plot open (AMR Heatmap) is built from this table, so it stays above and a line says which is which (the tests of the plot area are in `test_audit_one_plot_browser.py`)
     expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot: AMR Heatmap. Table below: ResFinder: Table, T1", timeout=30_000)
 

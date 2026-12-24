@@ -90,6 +90,8 @@ If you filter on a gene or a drug at ResFinder with metadata (T1), the number of
 
 There is another effect: the flag of the other samples does not change, but a sample whose **only** rows are the ones you filter away disappears from both multi-resistance figures, so the sizes of the groups and the intervals change.
 
+A filter at **Resistance gene hits with the gene count of their sample, most genes first (ResFinder, T2)** changes only what is built from that table: the AMR Heatmap. The joined tables read ResFinder (T1), not this table, so the two multi-resistance figures, Virulence Bar and the two quality-check figures that use the resistance hits do not see your filter. To change them too, put the filter at ResFinder (T1).
+
 Two figures cannot be filtered by country, source or year, because their tables hold none of them: the AMR Heatmap (said above) and Phenotype Genome Length Fragmentation, which is built only from the two Summary tables (Summary and Summary quality), with no metadata joined.
 
 ## 4. What each figure shows and does not show
