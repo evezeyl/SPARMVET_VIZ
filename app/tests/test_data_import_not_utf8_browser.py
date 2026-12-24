@@ -11,19 +11,19 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 import os
 
 import pytest
-import yaml
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_data_import import OWN_FILE, REPO, _assign_and_apply, _open_data_import
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES
+from app.tests.yaml_reading import read_yaml
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
 
 def _test_lab_on() -> bool:
-    flags = yaml.safe_load((REPO / "config" / "app_features" / f"{_LAUNCH_APP_FEATURES}.yaml").read_text(encoding="utf-8")) or {}
+    flags = read_yaml(REPO / "config" / "app_features" / f"{_LAUNCH_APP_FEATURES}.yaml") or {}
     return bool((flags.get("flags") or {}).get("test_lab_enabled"))
 
 

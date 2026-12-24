@@ -4,7 +4,7 @@ states what it needs). An included file is read from the folder of the file that
 # @deps
 # provides: function:read_yaml
 # consumes: libs/utils/src/utils/strict_yaml.py (include_loader)
-# consumed_by: app/tests/test_names_pass.py, app/tests/test_fresh_user_data.py
+# consumed_by: app/tests/test_names_pass.py, app/tests/test_fresh_user_data.py, app/tests/test_data_import_not_utf8_browser.py
 # @end_deps
 """
 from pathlib import Path
