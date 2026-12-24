@@ -1351,6 +1351,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **508 (2026-12-24) The list of old studies and pages is accepted as written (coordinator 48), and a thorough cleaning is ordered.** Her words as decided: the uncertain points of the report are verified now; we need to know, for the studies, what has been implemented and what has not; the coordinator may run several hygiene tasks to clean this. READING, flagged: before any removal, each study gets a short status per finding (built and checked in the code, planned in a named task, dropped by a decision, or none of these), folders judged only by name are read, and what is none of these comes to her as one list.
 
+**509 (2026-12-24) Helper study, question 5, the first test with real Claude calls.** B: the first step is tested now; the step-by-step building of a recipe is tested later.
+
 
 
 
