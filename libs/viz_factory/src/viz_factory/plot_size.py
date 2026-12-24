@@ -306,7 +306,7 @@ class _WatchedLayers(_GuardedLayers):
 
     def __init__(self, layers=(), limits=None, plot=None):
         super().__init__(layers, limits)
-        self.watch, self.plot = Watch(), plot
+        self.watch, self.plot = Watch(getattr(plot, "coordinates", None)), plot
 
     def transform(self, scales):
         self.watch.transform(self, scales, lambda: super(_WatchedLayers, self).transform(scales))
@@ -316,7 +316,7 @@ class _WatchedLayers(_GuardedLayers):
         self.watch.computed(self, plot.scales)
 
     def compute_position(self, layout):
-        self.watch.stacked(self, self.plot.scales, self.plot.coordinates)
+        self.watch.stacked(self, self.plot.scales)
         super().compute_position(layout)
         self.watch.edges(self)
 

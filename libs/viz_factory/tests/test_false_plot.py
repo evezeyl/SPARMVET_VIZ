@@ -195,19 +195,19 @@ SPREAD = {"v": [1.0, 1, 1, 2, 2, 3, 8, 9]}
 @pytest.mark.parametrize("table, mapping, bars, limits, words", [
     (values(2, 5, 12), BY_G, BARS, Y_TO_10, "the limits written for y (0 to 10) leave out 1 of 3 rows (at 12)"),
     (values(2, 5, 12), BY_G, BARS, layer("lims", y=[0, 10]), "the limits written for y (0 to 10) leave out 1 of 3 rows (at 12)"),
-    (values(2, 5, 12), BY_G, BARS, layer("scale_y_continuous", limits=[1, 20]), "leave out 3 of 3 bars (from 0 to 12)"),
+    (values(2, 5, 12), BY_G, BARS, layer("scale_y_continuous", limits=[1, 20]), "leave out 3 of 3 bars (at 0)"),
     ({"g": ["a", "a", "b"], "k": ["u", "v", "u"], "y": [6, 7, 3]}, {"x": "g", "y": "y", "fill": "k"}, BARS, Y_TO_10, "leave out 1 of 3 bars"),
-    (COUNTED, {"x": "g"}, layer("geom_bar"), Y_TO_10, "leave out 1 of 2 bars (from 0 to 12)"),
+    (COUNTED, {"x": "g"}, layer("geom_bar"), Y_TO_10, "leave out 1 of 2 bars (at 12)"),
     (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_x_continuous", limits=[1, 9]), "the limits written for x (1 to 9) leave out 2 of 5 bars (from 0.5 to 9.5)"),
     (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_x_continuous", limits=[0, 5]), "the limits written for x (0 to 5) leave out 2 of 8 rows (from 8 to 9)"),
-    (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_y_continuous", limits=[0, 2]), "leave out 1 of 5 bars (from 0 to 3)"),
+    (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_y_continuous", limits=[0, 2]), "leave out 1 of 5 bars (at 3)"),
     (values(2, 5, 12), BY_G, BARS, layer("scale_x_discrete", limits=["s0", "s1"]), "the limits written for x ('s0', 's1') leave out 1 of 3 rows ('s2')"),
     (values(20, 50, 120), BY_G, BARS, layer("scale_y_continuous", trans="log10", limits=[1, 100]), "the limits written for y (1 to 100) leave out 1 of 3 rows (at 120)"),
 ])
 def test_a_bar_that_the_limits_leave_out_is_refused_and_the_scale_is_named(table, mapping, bars, limits, words):
     text = refusal(make(table, mapping, bars, limits))
     assert text.startswith(f"Plot 'p', layer 2 ({limits['name']}): ") and words in text
-    assert "so that the axis follows the data" in text and "audit step" not in text
+    assert ("name every category in the limits of x" if "discrete" in limits["name"] else "so that the axis follows the data") in text and "audit step" not in text
 
 
 def test_the_limits_of_plot_defaults_are_named_where_they_are_written():
@@ -318,11 +318,13 @@ def y_to(top, low=0):
 @pytest.mark.parametrize("mapping, layers, words", [
     (X_Y, [layer("geom_area"), y_to(10)], "(0 to 10) leave out 1 of 3 rows of 'y' (at 12), and the area would not be whole"),
     ({"x": "x", "ymin": "lo", "ymax": "hi"}, [layer("geom_ribbon"), y_to(12)], "1 of 3 rows of 'hi' (at 13), and the ribbon would not be whole"),
-    (ENDS, [layer("geom_errorbar"), y_to(12)], "leave out 1 of 3 error bars ('hi' at 13): plotnine does not draw an error bar that is not wholly inside"),
-    (X_Y, [layer("geom_tile"), y_to(12)], "leave out 1 of 3 tiles (at 13.5): plotnine does not draw a tile that is not wholly inside"),     # its value is inside, its edge is not
-    (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3.5])], "the limits written for x (1 to 3.5) leave out 1 of 3 tiles (at 0.5)"),
-    ({"y": "g", "xmin": "lo", "xmax": "hi"}, [layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a", "b"])], "('a', 'b') leave out 1 of 3 error bars ('g': 'c')"),
-    (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=0, ymax=50), y_to(20)], "leave out 1 of 1 rectangle ('ymax' at 50)"),
+    (ENDS, [layer("geom_errorbar"), y_to(12)], "leave out 1 of 3 rows ('hi' at 13): plotnine does not draw an error bar whole when one of its ends is past a limit"),
+    (X_Y, [layer("geom_tile"), y_to(12)], "cut 1 of 3 tiles (at 13.5): plotnine does not draw a tile whole when one of its ends is past a limit"),     # its value is inside, its edge is not
+    (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3.5])], "the limits written for x (1 to 3.5) cut 1 of 3 tiles (at 0.5)"),
+    (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3])], "the limits written for x (1 to 3) cut 2 of 3 tiles (from 0.5 to 3.5)"),        # both ends of the axis count
+    (ENDS, [layer("geom_errorbar"), y_to(12, 2)], "leave out 2 of 3 rows ('lo' at 1, 'hi' at 13)"),
+    ({"y": "g", "xmin": "lo", "xmax": "hi"}, [layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a", "b"])], "('a', 'b') leave out 1 of 3 rows ('g' without 'c')"),
+    (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=0, ymax=50), y_to(20)], "leave out 1 of 1 rows ('ymax' at 50)"),
     ({"x": "x", "y": "y", "fill": "k"}, [layer("geom_area", position="stack"), layer("geom_area", position="stack"), y_to(12)], None),       # the pieces lie beside one another
 ])
 def test_a_shape_that_the_limits_cut_is_refused_and_named(mapping, layers, words):
@@ -331,7 +333,8 @@ def test_a_shape_that_the_limits_cut_is_refused_and_named(mapping, layers, words
         return draw(plot)
     text = refusal(plot)
     assert words in text and f"layer {len(layers)} (" in text, "the layer that writes the limits is named"
-    assert ("name every category" if "discrete" in str(layers) else "which takes nothing away") in text and "write a filter step" in text
+    assert ("name every category" if "discrete" in str(layers) else "which takes nothing away") in text
+    assert ("write a filter step" in text) is ("1 of 1 " not in text), "no filter helps when every row is past a limit"
 
 
 def test_the_top_of_a_stacked_area_and_the_end_of_a_calculated_error_bar_are_ends_too():

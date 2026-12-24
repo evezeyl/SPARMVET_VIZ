@@ -29,13 +29,15 @@ transformation of its scale; a bar that was whole and has no edge after the limi
 """
 from __future__ import annotations
 
+import datetime
 from typing import Iterator, Optional
 
 import numpy as np
 import pandas as pd
+from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
 
-from viz_factory.axis_limits import in_words, without_a_place
+from viz_factory.axis_limits import OneEnd, in_words, without_a_place
 from viz_factory.errors import Refused
 
 _BAR_EDGES = ("xmin", "xmax", "ymin", "ymax")
@@ -83,14 +85,29 @@ def _kinds(values: np.ndarray) -> str:
     return ", ".join(f"{found.sum():,} {'is' if found.sum() == 1 else 'are'} {word}" for found, word in counts if found.any())
 
 
-# PROVISIONAL words
-_OTHER_AXIS = "use another scale in the recipe (`trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0)"
+# PROVISIONAL words. Every remedy that a sentence names is followed in test_every_remedy_works.py: a new one fails there until the test knows how to follow it.
+_FILTER = ". To leave rows out on purpose, write a filter step before the plot"
+_PLAIN = "use a plain axis for the stack"
 _STEP = ("write a step before the plot (a filter that leaves these rows out, or a step that replaces the value). In Audit mode of HOME, an audit step that leaves "
          "these rows out lets the plot be drawn")
 
 
+def _axis_of(ae: str) -> Optional[str]:
+    return "y" if ae in ("lower", "middle", "upper") else ae if ae in "xy" else ae[0] if ae in _POSITIONS else None
+
+
+def _scale_component(ae: str) -> str:
+    return f"plotnine_scale_{_axis_of(ae) or ae}_continuous"
+
+
+def _other_axis(ae: str, by_coordinate: bool = False) -> str:
+    """coord_trans itself cannot take pseudo_log (plotnine 0.15.4 fails): the transformation goes in the scale."""
+    return (f"write another scale in the recipe ({_scale_component(ae)}: `trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0)"
+            + (" in the place of plotnine_coord_trans" if by_coordinate else ""))
+
+
 def _place(scale_name: str, ae: str) -> str:
-    axis = "y" if ae in ("lower", "middle", "upper") else ae[0] if ae[0] in "xy" else None
+    axis = _axis_of(ae)
     return f"the {'' if scale_name == 'identity' else scale_name + ' '}" + (f"axis of {axis}" if axis else f"scale of {ae}")
 
 
@@ -108,29 +125,38 @@ def _own_data(lay) -> bool:
 
 
 class _NoPlace:
-    """The values of one layer that a scale has no place for, column by column."""
+    """The values of one layer that a scale has no place for, column by column. `by_coordinate`: it is the transformation of plotnine_coord_trans and not of a scale."""
 
-    def __init__(self, index: int, lay):
-        self.index, self.lay, self.clauses, self.infinite_only = index, lay, [], True
+    def __init__(self, index: int, lay, by_coordinate: bool = False):
+        self.index, self.lay, self.by_coordinate, self.clauses, self.infinite, self.ae, self.stack, self.from_0 = index, lay, by_coordinate, [], False, None, False, False
 
-    def look(self, ae: str, before: pd.Series, after, trans_name: str) -> None:
+    def look(self, ae: str, before: pd.Series, after, trans) -> None:
         bad = _present(before) & ~_finite(after)
         if not bad.any():
             return
         values = _numbers(before)[bad]
         if _own_data(self.lay) and np.isinf(_numbers(after)[bad]).all() and np.isinf(values).all():
             return
-        self.infinite_only &= bool(np.isinf(values).all())
+        self.infinite |= bool(np.isinf(values).any())
+        self.ae = self.ae or ae
+        if ae == "y":
+            self.stack |= not _keeps_lengths(trans) and _pieces(self.lay, _numbers(before)) is not None
+            self.from_0 |= self.by_coordinate and _is_length(self.lay) and not np.isfinite(trans.transform(np.array([0.0]))).all()   # each bar starts at 0
         who = "the recipe writes a value for" if _own_data(self.lay) else f"{bad.sum():,} of {len(before):,} rows hold a value in"
-        self.clauses.append(f"{who} {_named(self.lay, ae)} that {_place(trans_name, ae)} has no place for ({_kinds(values)})")
+        self.clauses.append(f"{who} {_named(self.lay, ae)} that {_place(_name_of(trans), ae)} has no place for ({_kinds(values)})")
 
     def refuse(self) -> None:
         if not self.clauses:
             return
-        what = "; ".join(self.clauses)
+        what, other = "; ".join(self.clauses), _other_axis(self.ae, self.by_coordinate) if self.clauses else ""
         if _own_data(self.lay):
-            raise FalsePlot(what, "write another value in this layer, or " + _OTHER_AXIS, layer_index=self.index)
-        fix = "look where the infinite value comes from (a division by 0?), and " + _STEP if self.infinite_only else f"{_OTHER_AXIS}, or {_STEP}"
+            raise FalsePlot(what, "write another value in this layer" + ("" if self.infinite else ", or " + other), layer_index=self.index)
+        if self.infinite:   # no axis holds it
+            fix = "look where the infinite value comes from (a division by 0?), and " + _STEP + (f". Then {_PLAIN}: this axis does not keep its lengths" if self.stack else "")
+        elif self.stack:
+            fix = f"{_PLAIN}: an axis with a logarithm, a square root or `pseudo_log` does not keep the lengths of its pieces"
+        else:
+            fix = other if self.from_0 else f"{other}, or {_STEP}"
         raise FalsePlot(what, fix, layer_index=self.index)
 
 
@@ -157,6 +183,34 @@ def _keeps_lengths(trans) -> bool:
     return bool(np.isclose(middle - low, high - middle))
 
 
+def _is_length(lay) -> bool:
+    """A bar or an area: it is as long as its value (geom_area is a geom_ribbon, geom_density a geom_area)."""
+    from plotnine import geom_ribbon
+    return _is_bar(lay) or isinstance(lay.geom, geom_ribbon)
+
+
+def _pieces(lay, values: np.ndarray) -> Optional[bool]:
+    """Two pieces of the layer lie on one another: None when not, else whether some rows of ONE colour share a place too. `values`: the y of the table.
+
+    What is above 0 is stacked upwards and what is below 0 downwards; a piece of 0 has no length. Rows of one group that look the same are one bar with the right total."""
+    from plotnine import position_stack   # position_fill is one too
+    if not isinstance(lay.position, position_stack) or not _is_length(lay) or not {"x", "PANEL"} <= set(lay.data):
+        return None
+    looks = [ae for ae in ("group", "fill", "color", "alpha", "linetype") if ae in lay.data]
+    rows = lay.data[["PANEL", "x", *looks]].assign(side=np.sign(values))[np.isfinite(values) & (values != 0)]
+    pieces = rows.drop_duplicates()
+    return len(pieces) < len(rows) if pieces.duplicated(["PANEL", "x", "side"]).any() else None
+
+
+def _instead_of_a_stack(lay, several_rows: bool, from_0: bool) -> str:
+    """What draws the same numbers: an area cannot be drawn side by side, and a number that a statistic makes is in no column for a point or a line."""
+    given = not _calculates(lay, "y")
+    ways = [] if from_0 or not _is_bar(lay) else ["draw them side by side (`position: dodge` in the layer)"]
+    ways += [] if not given else ["draw points"] if _is_bar(lay) else ["draw a line for each group (plotnine_geom_line)"]
+    first = "" if not several_rows or not given else ". For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place"
+    return ", ".join([*ways, f"or {_PLAIN}" if ways else _PLAIN]) + first
+
+
 def _padding(lay, ae: str) -> np.ndarray:
     """The two ends that an ECDF adds, at minus and plus infinity: they carry its line to the edges of the picture and are no values."""
     from plotnine import stat_ecdf
@@ -181,7 +235,8 @@ def _continuous(scales, data: pd.DataFrame) -> Iterator[tuple]:
 class Watch:
     """What the layers hold after each step of plotnine, kept until the next step can be compared with it."""
 
-    def __init__(self):
+    def __init__(self, coordinate=None):
+        self.coordinate = coordinate
         self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
         self.placed: dict = {}   # layer index -> the position columns of a layer with bars or another shape, on their axes and before any limit
         self.ends: dict = {}     # layer index -> the ends of each bar or shape, before the limits
@@ -204,7 +259,7 @@ class Watch:
         for index, (lay, columns) in enumerate(zip(layers, before)):
             found = _NoPlace(index, lay)
             for scale, ae in _continuous(scales, lay.data):
-                found.look(ae, columns[ae], lay.data[ae], _name_of(scale._trans))
+                found.look(ae, columns[ae], lay.data[ae], scale._trans)
             found.refuse()
             if _is_bar(lay) or _shape(lay) or _calculated_shape(lay):
                 self.placed[index] = lay.data[[ae for ae in lay.data if ae in _POSITIONS]].copy()
@@ -218,7 +273,8 @@ class Watch:
                 endless = np.isinf(_numbers(lay.data[ae])) & ~_padding(lay, ae)
                 if endless.any():
                     raise FalsePlot(f"{endless.sum():,} of {len(lay.data):,} values that the statistic calculates for {ae} are 0 or infinite, and "
-                                    f"{_place(_name_of(scale._trans), ae)} has no place for them", _OTHER_AXIS, layer_index=index)
+                                    f"{_place(_name_of(scale._trans), ae)} has no place for them",
+                                    _PLAIN if ae == "y" and _pieces(lay, _numbers(scale._trans.inverse(_numbers(lay.data["y"])))) is not None else _other_axis(ae), layer_index=index)
 
     def coordinates(self, plot) -> None:
         """`coord_trans` transforms the finished picture, the start of every bar at 0 included: one value without a place empties the whole panel."""
@@ -226,11 +282,11 @@ class Watch:
         if not isinstance(plot.coordinates, coord_trans):
             return
         for index, lay in enumerate(plot.layers):
-            found, table = _NoPlace(index, lay), self.table.get(index, lay.data)
+            found, table = _NoPlace(index, lay, by_coordinate=True), self.table.get(index, lay.data)
             for scale, trans in ((plot.layout.panel_scales_x[0], plot.coordinates.trans_x), (plot.layout.panel_scales_y[0], plot.coordinates.trans_y)):
                 for ae in scale.aesthetics:
                     if ae in lay.mapping and ae in table:
-                        found.look(ae, table[ae], trans.transform(table[ae]), _name_of(trans))
+                        found.look(ae, table[ae], trans.transform(table[ae]), trans)
                 if found.clauses:
                     continue
                 for ae in scale.aesthetics:
@@ -242,8 +298,9 @@ class Watch:
                     where = f"{_place(_name_of(trans), ae)} (plotnine_coord_trans)"
                     if ae in _BAR_EDGES or not _calculates(lay, ae):
                         raise FalsePlot(f"the shapes of this layer {'start at' if ae in _BAR_EDGES else 'reach'} {_shown(_numbers(lay.data[ae])[bad][0])}, and {where} has no place for it: the picture would be empty",
-                                        "write `trans` in the scale of the axis (plotnine_scale_y_continuous) and not in plotnine_coord_trans, or draw points", layer_index=index)
-                    raise FalsePlot(f"{bad.sum():,} of {len(bad):,} values that the statistic calculates for {ae} have no place on {where}", _OTHER_AXIS, layer_index=index)
+                                        f"write `trans` in the scale of the axis ({_scale_component(ae)}) and not in plotnine_coord_trans"
+                                        + (": the statistic is then calculated from the transformed values" if _calculated_shape(lay) else ", or draw points"), layer_index=index)
+                    raise FalsePlot(f"{bad.sum():,} of {len(bad):,} values that the statistic calculates for {ae} have no place on {where}", _other_axis(ae, by_coordinate=True), layer_index=index)
             found.refuse()
 
     # --- rows and bars that the limits leave out
@@ -255,33 +312,30 @@ class Watch:
             reads = lay.stat.REQUIRED_AES | lay.stat.NON_MISSING_AES | ({"y"} if type(lay.stat).__name__ == "stat_density_2d" else set())   # it needs y and does not say so
             needed = [ae for ae in columns if bars or (ae in reads if shape else ae in lay.geom.REQUIRED_AES)]
             used = columns[needed].notna().all(axis=1).to_numpy()   # a row with an empty cell is not in the calculation anyway
-            for ae in needed:
-                lost = _present(columns[ae]) & ~_present(lay.data[ae]) & (used | bars)
-                if not lost.any():
-                    continue
+            for loss in _Loss.of_each_axis(lay, needed, columns, lay.data, used | bars, len(columns), layout):
                 if shape and not (bars and type(lay.stat).__name__ in ("stat_count", "stat_bin")):
-                    self._refuse_shape(shape, lay, lost.sum(), len(columns), ae, columns.loc[lost, ae], layout)
+                    self._refuse_shape(shape, loss)
                 if bars:
-                    self._refuse_bars(lost.sum(), len(columns), "rows", ae, columns.loc[lost, ae], layout, "the bars do not show them")
-                self._refuse_cut(lay, lost.sum(), len(columns), ae, columns.loc[lost, ae], layout, rows=True)
+                    self._refuse_bars(loss, "rows", "the bars do not show them")
+                self._refuse_cut(loss, rows=True)
 
-    def stacked(self, layers, scales, coordinates) -> None:
+    def stacked(self, layers, scales) -> None:
         """Before the pieces are put on one another: two of them in one place, on an axis where their lengths cannot be compared."""
-        from plotnine import coord_trans, geom_ribbon, position_stack   # geom_area is a geom_ribbon, position_fill a position_stack
+        from plotnine import coord_trans
         for index, lay in enumerate(layers):
-            if not isinstance(lay.position, position_stack) or not (_is_bar(lay) or isinstance(lay.geom, geom_ribbon)) or not {"x", "y"} <= set(lay.data):
+            if "y" not in lay.data:
                 continue
-            kinds = [scale._trans for scale, ae in _continuous(scales, lay.data) if ae == "y" and _is_number_scale(scale)]
-            values = kinds[0].inverse(_numbers(lay.data["y"])) if kinds else _numbers(lay.data["y"])
-            # What is above 0 is stacked upwards and what is below 0 downwards; a piece of 0 has no length. Rows of one group that look the same are one bar with the right total
-            looks = [ae for ae in ("group", "fill", "color", "alpha", "linetype") if ae in lay.data]
-            pieces = lay.data[["PANEL", "x", *looks]].assign(side=np.sign(values))[np.isfinite(values) & (values != 0)].drop_duplicates()
-            if not pieces.duplicated(["PANEL", "x", "side"]).any():
+            kinds = [scale._trans for scale, ae in _continuous(scales, lay.data) if ae == "y"]
+            values = _numbers(lay.data["y"])
+            several = _pieces(lay, kinds[0].inverse(values) if kinds else values)
+            if several is None:
                 continue
-            for trans in kinds + ([coordinates.trans_y] if isinstance(coordinates, coord_trans) else []):
+            by_coordinate = [self.coordinate.trans_y] if isinstance(self.coordinate, coord_trans) else []
+            for trans in kinds + by_coordinate:
                 if not _keeps_lengths(trans):
+                    from_0 = any(not np.isfinite(one.transform(np.array([0.0]))).all() for one in by_coordinate)   # a bar starts at 0, which this coordinate has no place for
                     raise FalsePlot(f"this layer stacks its pieces, and a stack adds up lengths, which {_place(_name_of(trans), 'y')} does not keep: two pieces of the same value would get "
-                                    "different lengths", "draw them side by side (`position: dodge` in the layer), draw points, or use a plain axis for the stack", layer_index=index)
+                                    "different lengths", _instead_of_a_stack(lay, several, from_0), layer_index=index)
 
     def edges(self, layers) -> None:
         for index in self.placed:
@@ -296,54 +350,130 @@ class Watch:
         for index, before in self.ends.items():
             after, lay = layers[index].data, layers[index]
             if not _is_bar(lay):
-                for ae in before:
-                    lost = _present(before[ae]) & ~_present(after[ae])
-                    if lost.any():
-                        self._refuse_cut(lay, lost.sum(), len(before), ae, before.loc[lost, ae], layout, rows=False)
+                for loss in _Loss.of_each_axis(lay, list(before), before, after, True, len(before), layout):
+                    self._refuse_cut(loss, rows=False)
                 continue
             holds = _present(before["ymin"]) & _present(before["ymax"]) & (before["ymin"] != before["ymax"]).to_numpy()
-            gone = {ae: holds & _present(before[ae]) & ~_present(after[ae]) for ae in _BAR_EDGES}
-            for axis in "yx":
-                lost = gone[axis + "min"] | gone[axis + "max"]
-                if lost.any():
-                    edges = pd.concat([before.loc[lost, axis + "min"], before.loc[lost, axis + "max"]])
-                    self._refuse_bars(lost.sum(), int(holds.sum()), "bars", axis, edges, layout, "plotnine does not draw a bar that is not wholly inside: it would read as 0")
+            for loss in _Loss.of_each_axis(lay, _BAR_EDGES, before, after, holds, int(holds.sum()), layout):
+                self._refuse_bars(loss, "bars", "plotnine does not draw a bar that is not wholly inside: it would read as 0")
 
-    @staticmethod
-    def _refuse_shape(shape: str, lay, lost: int, of: int, ae: str, outside: pd.Series, layout) -> None:
-        axis = ae[0]
-        scale = getattr(layout, f"panel_scales_{axis}")[0]
-        numbers = _is_number_scale(scale)
-        raise FalsePlot(f"the limits written for {axis} ({_ends(scale)}) leave out {lost:,} of {of:,} rows of {_named(lay, ae)} ({_seen(scale, outside)}), and {shape} would be "
-                        "calculated without them" + (": the plot would show a number that is not the number of the data" if numbers else ""),
-                        (f"take the limits of {axis} out of the recipe, so that the axis follows the data. To show only a part, use a zoom (plotnine_coord_cartesian with "
-                         f"`{axis}lim`), which changes no number" if numbers else f"name every category in the limits of {axis}, or take them out of the recipe")
-                        + ". To leave rows out on purpose, write a filter step before the plot",
-                        asked_by=lambda name, params: _writes_limits(name, params, axis))
-
-    @staticmethod
-    def _refuse_cut(lay, lost: int, of: int, ae: str, outside: pd.Series, layout, *, rows: bool) -> None:
-        """`rows`: rows of the table are past the limits; else an end that plotnine made (the side of a tile, the top of a stack, a point of a curve) is."""
-        axis = "y" if ae in ("lower", "middle", "upper") else ae[0]
-        scale, name = getattr(layout, f"panel_scales_{axis}")[0], type(lay.geom).__name__
-        where, many, numbers = _seen(scale, outside), "" if of == 1 else "s", _is_number_scale(scale)
-        if name in ONE_PIECE:
-            what = (f"leave out {lost:,} of {of:,} rows of {_named(lay, ae)} ({where}), and" if rows else f"cut what lies {where}:") + f" {ONE_PIECE[name]} would not be whole"
+    def _zoom(self, axis: str) -> str:
+        """The zoom that the coordinate of THIS plot can do; a second coordinate would take its place, and turn a flipped plot back. '' when it has none."""
+        from plotnine import coord_fixed, coord_flip, coord_trans
+        ends, coordinate = f"`{axis}lim`", self.coordinate
+        if isinstance(coordinate, coord_trans):
+            if not isinstance(getattr(coordinate, f"trans_{axis}"), identity_trans):
+                return ""   # plotnine 0.15.4 transforms the two ends of the zoom twice, and shows another part of the axis
+            where = f"{ends} in plotnine_coord_trans, the coordinate of this plot"
+        elif isinstance(coordinate, coord_flip):
+            where = f"{ends} in plotnine_coord_flip, the coordinate of this plot"
+        elif isinstance(coordinate, coord_fixed):
+            where = f"{ends} in the coordinate of this plot, plotnine_coord_fixed or plotnine_coord_equal"
         else:
-            what = (f"leave out {lost:,} of {of:,} {MARKS[name] + many} ({_named(lay, ae) + (' ' if numbers else ': ') if rows else ''}{where}): plotnine does not draw a {MARKS[name]} that is not wholly inside").replace(" a error", " an error")
-        raise FalsePlot(f"the limits written for {axis} ({_ends(scale)}) {what}",
-                        (f"take the limits of {axis} out of the recipe, so that the axis follows the data. To show only a part, use a zoom (plotnine_coord_cartesian with `{axis}lim`), "
-                         "which takes nothing away" if numbers else f"name every category in the limits of {axis}, or take them out of the recipe")
-                        + ". To leave rows out on purpose, write a filter step before the plot",
-                        asked_by=lambda name, params: _writes_limits(name, params, axis))
+            where = f"plotnine_coord_cartesian with {ends}"
+        return f"To show only a part, use a zoom ({where}), which "
 
-    @staticmethod
-    def _refuse_bars(lost: int, of: int, unit: str, ae: str, outside: pd.Series, layout, so: str) -> None:
-        axis = ae[0]
-        scale = getattr(layout, f"panel_scales_{axis}")[0]
-        raise FalsePlot(f"the limits written for {axis} ({_ends(scale)}) leave out {lost:,} of {of:,} {unit} ({_seen(scale, outside)}), and {so}",
-                        f"take the limits of {axis} out of the recipe, so that the axis follows the data, or write limits that hold every bar. To leave rows out on purpose, write a filter step before the plot",
-                        asked_by=lambda name, params: _writes_limits(name, params, axis))
+    def _follow_the_data(self, loss: "_Loss", zoom_does: str, filter_step: bool = True) -> str:
+        """`zoom_does`: what a zoom would leave as it is; "" names no zoom (a zoom cuts a bar without a sign)."""
+        axis = loss.axis
+        if not loss.numbers:
+            fix = f"name every category in the limits of {axis}, or take them out of the recipe"
+        else:
+            zoom = self._zoom(axis) if zoom_does else ""
+            fix = (f"write `{loss.free_end()}`: that end of the axis then follows the data" if loss.by_rounding and loss.free_end()
+                   else f"take the limits of {axis} out of the recipe, so that the axis follows the data") + (f". {zoom}{zoom_does}" if zoom else "")
+        return fix + (_FILTER if filter_step and not loss.by_rounding and loss.count < loss.of else "")   # all of them are cut (a bar that starts at 0): no filter helps
+
+    def _refuse_shape(self, shape: str, loss: "_Loss") -> None:
+        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) leave out {loss.count:,} of {loss.of:,} rows of {loss.where()}, and {shape} would be "
+                        "calculated without them" + (": the plot would show a number that is not the number of the data" if loss.numbers else ""),
+                        self._follow_the_data(loss, "changes no number"), asked_by=lambda name, params: _writes_limits(name, params, loss.axis))
+
+    def _refuse_cut(self, loss: "_Loss", *, rows: bool) -> None:
+        """`rows`: rows of the table are past the limits; else an end that plotnine made (the side of a tile, the top of a stack, a point of a curve) is."""
+        lay, name = loss.lay, type(loss.lay.geom).__name__
+        if name in ONE_PIECE:
+            what = (f"leave out {loss.count:,} of {loss.of:,} rows of {loss.where()}, and" if rows else f"cut what lies {loss.where(named=False)}:") + f" {ONE_PIECE[name]} would not be whole"
+        else:
+            mark, many = MARKS[name], "" if loss.of == 1 else "s"
+            what = (f"leave out {loss.count:,} of {loss.of:,} rows ({loss.where(brackets=False)})" if rows else
+                    f"cut {loss.count:,} of {loss.of:,} {mark}{many} ({loss.where(named=False)})") + f": plotnine does not draw {'an' if mark[0] in 'aeiou' else 'a'} {mark} whole when one of its ends is past a limit"
+        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) {what}", self._follow_the_data(loss, "takes nothing away", filter_step=rows or not _calculated_shape(lay)),
+                        asked_by=lambda name, params: _writes_limits(name, params, loss.axis))
+
+    def _refuse_bars(self, loss: "_Loss", unit: str, so: str) -> None:
+        if not loss.numbers or loss.by_rounding and loss.free_end():
+            fix = self._follow_the_data(loss, "")
+        else:
+            free = loss.free_end()
+            fix = (f"take the limits of {loss.axis} out of the recipe, so that the axis follows the data, or write limits that hold every bar"
+                   + (f" (`{free}`: that end follows the data)" if free else "") + (_FILTER if loss.count < loss.of else ""))
+        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) leave out {loss.count:,} of {loss.of:,} {unit} ({loss.where(named=False)}), and {so}", fix,
+                        asked_by=lambda name, params: _writes_limits(name, params, loss.axis))
+
+
+class _Loss:
+    """What the limits of one axis took from one layer: how many rows or shapes, both ends together, and where they were."""
+
+    def __init__(self, lay, axis: str, count: int, of: int, layout, outside: dict):
+        self.lay, self.axis, self.count, self.of, self.outside = lay, axis, count, of, outside   # outside: {aesthetic: its values that are past a limit}
+        self.scale = getattr(layout, f"panel_scales_{axis}")[0]
+        self.numbers = _is_number_scale(self.scale)
+        self.by_rounding = self.numbers and self._is_a_hair()
+
+    @classmethod
+    def of_each_axis(cls, lay, aesthetics, before: pd.DataFrame, after: pd.DataFrame, among, of: int, layout) -> Iterator["_Loss"]:
+        """`among`: the rows that count. A value that is in `before` and not in `after` is past a limit."""
+        for axis in "yx":
+            gone = {ae: _present(before[ae]) & ~_present(after[ae]) & among for ae in aesthetics if _axis_of(ae) == axis}
+            gone = {ae: found for ae, found in gone.items() if found.any()}
+            if gone:
+                yield cls(lay, axis, int(np.logical_or.reduce(list(gone.values())).sum()), of, layout, {ae: before.loc[found, ae] for ae, found in gone.items()})
+
+    def _all(self) -> np.ndarray:
+        found = _numbers(pd.concat(list(self.outside.values())))
+        return found[np.isfinite(found)]
+
+    def _sides(self) -> tuple:
+        """(some are below the lower limit, some are above the upper one), on the transformed axis."""
+        low, high = sorted(self.scale.final_limits)
+        return bool((self._all() < low).any()), bool((self._all() > high).any())
+
+    def _is_a_hair(self) -> bool:
+        """Every one of them is past its limit by less than a billionth of the axis: percentages that add up to 100.00000000000001."""
+        low, high = sorted(self.scale.final_limits)
+        past = np.maximum(low - self._all(), self._all() - high)
+        return bool(len(past)) and bool((past < 1e-9 * (high - low)).all())
+
+    def free_end(self) -> Optional[str]:
+        """`limits: [0, null]`: the limits of the recipe with a free end where the values are; None when they are past both."""
+        below, above = self._sides()
+        if below and above or isinstance(self.scale.limits, OneEnd):
+            return None
+        ends = self.scale.inverse(np.asarray(sorted(self.scale.final_limits)))
+        low, high = (_written(end) for end in sorted(ends))
+        reverse = ends[0] > ends[-1]
+        return f"limits: [null, {high}]" if below != reverse else f"limits: [{low}, null]"
+
+    def where(self, named: bool = True, brackets: bool = True) -> str:
+        """'v' (at 12): the column and the place of what is lost, in the numbers of the table: the user can write limits that hold them."""
+        if self.by_rounding:
+            seen = {None: f"at {_written(self.scale.inverse(self._all())[0])}: " + ("the pieces of a stack add up to a little more than the limit, by rounding"
+                                                                                  if self.axis == "y" and _stacks(self.lay) else "past the limit by rounding only")}
+        elif named:
+            seen = {ae: _seen(self.scale, values) for ae, values in self.outside.items()}
+        else:
+            seen = {None: _seen(self.scale, pd.concat(list(self.outside.values())))}
+        if not named:
+            return seen.popitem()[1]
+        if None in seen:
+            seen = {next(iter(self.outside)): seen[None]}
+        return ", ".join(f"{_named(self.lay, ae)} " + (f"({text})" if brackets else text if self.numbers else f"without {text}") for ae, text in seen.items())
+
+
+def _stacks(lay) -> bool:
+    from plotnine import position_stack
+    return isinstance(lay.position, position_stack) and _is_length(lay)
 
 
 def _writes_limits(name: str, params: dict, axis: str) -> bool:
@@ -351,7 +481,22 @@ def _writes_limits(name: str, params: dict, axis: str) -> bool:
 
 
 def _shown(value) -> str:
-    return f"{float(value):,.6g}" if isinstance(value, (int, float, np.number)) else str(value)
+    return f"{float(value):,.6g}" if isinstance(value, (int, float, np.number)) else _date(value)
+
+
+def _written(value) -> str:
+    """A value as a recipe writes it, every digit kept."""
+    return f"{float(value)!r}".removesuffix(".0") if isinstance(value, (int, float, np.number)) else _date(value)
+
+
+def _date(value) -> str:
+    """'2020-01-31', or '2020-01-31 14:05' when it has a time; the zone is written when it is not UTC."""
+    if not isinstance(value, datetime.datetime):
+        return str(value)
+    if (value.hour, value.minute, value.second, value.microsecond) == (0, 0, 0, 0):
+        return f"{value:%Y-%m-%d}"
+    zone = value.utcoffset()
+    return value.replace(tzinfo=None if not zone else value.tzinfo).isoformat(" ", "seconds" if value.second else "minutes")
 
 
 def _is_number_scale(scale) -> bool:

@@ -22,7 +22,7 @@ from viz_factory.viz_factory import VizFactory, draw_checked
 BARS, CALCULATED, CUT = "refused, a bar is lost", "refused, calculated without some rows", "refused, a shape is cut"
 COUNTED, UNKNOWN, WHOLE = "drawn, the lost rows are counted", "drawn, the count is not known", "drawn, nothing is lost"
 # The first words found in the refusal say which rule it was.
-WORDS = {"without them": CALCULATED, "a bar that": BARS, "the bars do not show": BARS, "not wholly inside": CUT, "would not be whole": CUT}
+WORDS = {"without them": CALCULATED, "a bar that": BARS, "the bars do not show": BARS, "whole when one of its ends is past a limit": CUT, "would not be whole": CUT}
 
 # (limits on x, limits on y) -> the components
 GROUPS = {
@@ -54,8 +54,8 @@ GROUPS = {
 EXPECTED = {name: what for what, names in GROUPS.items() for name in names.split()}
 
 
-def recipe_with_limits(name, axis):
-    """The example of the component, with limits that keep the lower 80 % of the axis (or every category but the last)."""
+def recipe_with_limits(name, axis, cut):
+    """The example of the component, with limits that cut a tenth or a fifth of the axis at the upper end, the lower end or both (or a category there)."""
     recipe = recipe_of(name)
     plot = recipe["plots"]["p"]
     if name.endswith(("geom_errorbar", "geom_linerange", "geom_ribbon")):
@@ -64,15 +64,21 @@ def recipe_with_limits(name, axis):
     free = copy.deepcopy(VizFactory().render(TABLE, recipe, "p"))
     free._build()
     low, *middle, high = getattr(free.layout, f"panel_scales_{axis}")[0].final_limits
-    kind, limits = ("discrete", [low, *middle]) if isinstance(low, str) else ("continuous", [float(low), float(low + 0.8 * (high - low))])
+    if isinstance(low, str):
+        kind, limits = "discrete", {"upper": [low, *middle], "lower": [*middle, high], "both": middle}[cut]
+    else:
+        first, last = {"upper": (0, 0.8), "lower": (0.2, 1), "both": (0.1, 0.9)}[cut]
+        if name.endswith("stat_ellipse"):   # its line reaches far past its rows: a small cut takes only a part of the line (see the test below), a deeper one takes rows
+            first, last = {"upper": (0, 0.6), "lower": (0.4, 1), "both": (0.3, 0.7)}[cut]
+        kind, limits = "continuous", [float(low + share * (high - low)) for share in (first, last)]
     plot["layers"].append({"name": f"plotnine_scale_{axis}_{kind}", "params": {"limits": limits}})
     return recipe
 
 
-def what_happens(name, axis):
+def what_happens(name, axis, cut):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        plot = VizFactory().render(TABLE, recipe_with_limits(name, axis), "p")
+        plot = VizFactory().render(TABLE, recipe_with_limits(name, axis, cut), "p")
         try:
             plt.close(draw_checked(plot))
         except VisualizationError as error:
@@ -82,9 +88,19 @@ def what_happens(name, axis):
 
 
 @pytest.mark.parametrize("name", [name for name in sorted(COMPONENT_SCHEMAS) if is_family(name, "geom", "stat")])
-def test_what_limits_do_to_every_geom_and_statistic(name):
-    assert name in EXPECTED, f"{name} has no line in this table: run what_happens('{name}', 'x') and for 'y', look at the pictures, and add it"
-    assert (what_happens(name, "x"), what_happens(name, "y")) == EXPECTED[name]
+@pytest.mark.parametrize("cut", ["upper", "lower", "both"])
+def test_what_limits_do_to_every_geom_and_statistic(name, cut):
+    assert name in EXPECTED, f"{name} has no line in this table: run what_happens('{name}', 'x', 'upper') and for 'y', look at the pictures, and add it"
+    assert (what_happens(name, "x", cut), what_happens(name, "y", cut)) == EXPECTED[name]
+
+
+def test_an_ellipse_whose_line_alone_is_cut_is_drawn_and_counted():
+    """No row is past the limits: the ellipse is the one of the data, and only a part of its line is outside."""
+    recipe = recipe_with_limits("plotnine_stat_ellipse", "y", "both")
+    recipe["plots"]["p"]["layers"][-1]["params"]["limits"] = [TABLE["y"].min(), TABLE["y"].max()]
+    plot = VizFactory().render(TABLE, recipe, "p")
+    plt.close(draw_checked(plot))
+    assert [(one.losses, bool(one.marks_lost)) for one in rows_not_drawn(plot).layers] == [((), True)]
 
 
 def test_the_table_names_registered_components_only():

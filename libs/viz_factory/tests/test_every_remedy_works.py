@@ -1,0 +1,425 @@
+"""Every way out that a refusal names is followed: the recipe is changed as the sentence says, the plot is drawn, and it shows the values of the table.
+
+# @deps
+# consumes: libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/tests/test_false_plot.py (the small recipes)
+# doc: .claude/design/current_limits.md
+# @end_deps
+
+`WAYS` holds one pattern for each way out and what a user does then. A sentence with words that no pattern knows fails here, so a new remedy cannot be written without following it.
+"""
+import copy
+import datetime
+import math
+import re
+import warnings
+
+import numpy as np
+import pandas as pd
+import polars as pl
+import pytest
+from matplotlib import pyplot as plt
+from test_false_plot import refusal
+from utils.recipe_check import _bars_on_an_uneven_axis
+from viz_factory.viz_factory import VizFactory, draw_checked
+
+DATES = [datetime.date(2020, month, 1) for month in (1, 2, 3, 4)]
+
+
+def layer(name, **params):
+    return {"name": f"plotnine_{name}", "params": params}
+
+
+class Case:
+    """A small recipe that is refused, and what a user knows about it."""
+
+    def __init__(self, table, mapping, *layers, hint="", keep=None):
+        self.table, self.mapping, self.layers, self.hint, self.keep = table, mapping, list(layers), hint, keep   # keep: the rows that a filter step leaves
+
+    def __repr__(self):
+        return "-".join([str(one["name"]).removeprefix("plotnine_") + "".join(f"_{value}" for value in one["params"].values() if isinstance(value, str)) for one in self.layers] + [self.hint] * bool(self.hint))
+
+    def changed(self, **new):
+        other = copy.deepcopy(self)
+        vars(other).update(new)
+        return other
+
+    def with_coordinate(self, coordinate):
+        return self.changed(layers=[*self.layers, coordinate] if coordinate else self.layers)
+
+    def plot(self):
+        table = pl.DataFrame(self.table, strict=False)
+        return VizFactory().render(table.lazy(), {"plots": {"p": {"mapping": self.mapping, "layers": copy.deepcopy(self.layers)}}}, "p")
+
+    # --- the parts of the recipe that a remedy changes
+    def limits(self):
+        """(axis, [low, high]) of the limits that the recipe writes."""
+        for one in self.layers:
+            for key, ends in one["params"].items():
+                if key == "limits":
+                    return re.match(r"plotnine_scale_([xy])", one["name"])[1], ends
+                if one["name"] == "plotnine_lims":
+                    return key, ends
+        return None
+
+    def without_limits(self):
+        kept = [{**one, "params": {key: value for key, value in one["params"].items() if key != "limits"}} for one in self.layers if one["name"] != "plotnine_lims"]
+        return self.changed(layers=kept)
+
+    def new_limits(self, ends):
+        axis, _ = self.limits()
+        return self.changed(layers=[layer("lims", **{axis: ends}) if one["name"] == "plotnine_lims" else {**one, "params": {**one["params"], "limits": ends}} if "limits" in one["params"] else one
+                                    for one in self.layers])
+
+    def without(self, *kinds):
+        return self.changed(layers=[one for one in self.layers if not one["name"].startswith(tuple(f"plotnine_{kind}" for kind in kinds))])
+
+    def first(self, name=None, **params):
+        head = {"name": name or self.layers[0]["name"], "params": {**({} if name else self.layers[0]["params"]), **params}}
+        return self.changed(layers=[head, *self.layers[1:]])
+
+
+# --- what a user does with each way out: (recipe as it is, the match) -> [(changed recipe, what must hold)] ----------------------------------------------------
+SAME, ZOOM, VALUES, DRAWN = "the numbers of the plot without limits", "the same numbers, a part of the axis", "the values of the table", "drawn"
+
+
+def zoomed(case, found):
+    axis, ends = case.limits()
+    free, component = case.without_limits(), re.findall(r"plotnine_coord_\w+", found[1])
+    assert f"`{axis}lim`" in found[1]
+    own = [one for one in free.layers if one["name"].startswith("plotnine_coord_")]
+    if own:
+        assert own[0]["name"] in component, "the zoom is written in the coordinate that the plot has"
+        own[0]["params"][f"{axis}lim"] = ends
+        return [(free, ZOOM)]
+    assert component == ["plotnine_coord_cartesian"]
+    return [(free.with_coordinate(layer("coord_cartesian", **{f"{axis}lim": ends})), ZOOM)]
+
+
+def limits_as_written(case, found):
+    if not found[1]:
+        return []   # only "limits that hold every bar": both ends are passed, and the first remedy is to take them out
+    ends = [None if end == "null" else float(end) for end in re.fullmatch(r"limits: \[(.*), (.*)\]", found[1]).groups()]
+    return [(case.new_limits(ends), SAME)]
+
+
+def every_category(case, found):
+    axis, _ = case.limits()
+    return [(case.new_limits(sorted(set(case.table[case.mapping[axis]]))), DRAWN), (case.without_limits(), SAME)]
+
+
+def another_scale(case, found):
+    axis_or_colour = re.fullmatch(r"plotnine_scale_(\w+)_continuous", found[1])[1]
+    kept = case.without(f"scale_{axis_or_colour}", *["coord_trans"] * bool(found[2]))
+    low = min(value for column in case.table.values() for value in column if isinstance(value, float) and math.isfinite(value))
+    return [(kept.changed(layers=[*kept.layers, layer(f"scale_{axis_or_colour}_continuous", trans=trans)]), VALUES) for trans in ("pseudo_log", *["sqrt"] * (low >= 0))]
+
+
+def transformed_scale(case, found):
+    axis = re.fullmatch(r"plotnine_scale_([xy])_continuous", found[1])[1]
+    trans = next(one["params"][axis] for one in case.layers if one["name"] == "plotnine_coord_trans")
+    kept = case.without("coord_trans")
+    return [(kept.changed(layers=[*kept.layers, layer(f"scale_{axis}_continuous", trans=trans)]), DRAWN if found[2] else VALUES)]
+
+
+def rows_left_out(case, found):
+    inside = [case.keep(dict(zip(case.table, row))) for row in zip(*case.table.values())]
+    assert any(inside) and not all(inside)
+    return [(case.changed(table={name: [value for value, keep in zip(column, inside) if keep] for name, column in case.table.items()}), DRAWN)]
+
+
+def plain(case):
+    return case.without("scale_y", "coord_trans")
+
+
+def added_up(case):
+    keys = [name for name, column in case.table.items() if not isinstance(column[0], float) or name != case.mapping["y"]]
+    return case.changed(table=pd.DataFrame(case.table).groupby(keys, as_index=False).sum().to_dict("list"))
+
+
+def in_a_colour(case):
+    """Several rows of one colour in one place are added up first, as the sentence says."""
+    return added_up(case) if case.hint == "several rows" else case
+
+
+WAYS = [
+    (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
+    (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
+    (r"or write limits that hold every bar(?: \(`(limits: .*?)`: that end follows the data\))?", limits_as_written),
+    (r"write `(limits: .*?)`: that end of the axis then follows the data", limits_as_written),
+    (r"name every category in the limits of ([xy]), or take them out of the recipe", every_category),
+    (r"To leave rows out on purpose, write a filter step before the plot", rows_left_out),
+    (r"write another scale in the recipe \((\w+): `trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0\)( in the place of plotnine_coord_trans)?", another_scale),
+    (r"look where the infinite value comes from \(a division by 0\?\)", lambda case, found: []),
+    (r"write a step before the plot \(a filter that leaves these rows out, or a step that replaces the value\)\. In Audit mode of HOME, an audit step that leaves these rows out lets the plot be drawn"
+     r"(\. Then use a plain axis for the stack: this axis does not keep its lengths)?",
+     lambda case, found: [(plain(one) if found[1] else one, what) for one, what in rows_left_out(case, found)]),
+    (r"use a plain axis for the (?:stack|bars)(?:: an axis with a logarithm, a square root or `pseudo_log` does not keep the lengths of its pieces)?", lambda case, found: [(plain(case), VALUES)]),
+    (r"draw (?:them|bars) side by side \(`position: dodge`(?: in the layer)?\)", lambda case, found: [(in_a_colour(case).first(position="dodge"), VALUES)]),
+    (r"draw points", lambda case, found: [(in_a_colour(case).first("plotnine_geom_point"), VALUES)]),
+    (r"draw a line for each group \(plotnine_geom_line\)", lambda case, found: [(in_a_colour(case).first("plotnine_geom_line"), VALUES)]),
+    (r"For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place", lambda case, found: []),   # `in_a_colour`
+    (r"write `trans` in the scale of the axis \((\w+)\) and not in plotnine_coord_trans(: the statistic is then calculated from the transformed values)?", transformed_scale),
+    (r"write another value in this layer", lambda case, found: [(case.changed(layers=[{**one, "params": {**one["params"], **{key: 1 for key in ("yintercept", "ymin") if key in one["params"]}}} for one in case.layers]), DRAWN)]),
+    (r"write a limit that this axis can hold(?:, above 0,)? or `null` for an end that follows the data",
+     lambda case, found: [(case.new_limits([low, case.limits()[1][1]]), DRAWN) for low in (0.5, None)]),
+]
+
+
+def ways_out_of(case, advice=None):
+    """[(the words, [(changed recipe, what must hold)])]; every word of the fix belongs to one of `WAYS`. `advice`: a sentence of BLUEPRINT in the place of the refusal."""
+    fix = advice or refusal(case.plot()).split(" Fix: ")[1]
+    found, rest = [], fix
+    for pattern, follow in WAYS:
+        for match in re.finditer(pattern, rest):
+            found.append((match[0], follow(case, match)))
+        rest = re.sub(pattern, "", rest)
+    assert re.sub(r"\b(or|and)\b|[\s,.]", "", rest) == "", f"no test follows these words: {rest!r} of {fix!r}"
+    return found
+
+
+def drawn(case):
+    """The figure, the built plot: drawn as the app draws it."""
+    plot = case.plot()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        figure = draw_checked(plot)
+        built = copy.deepcopy(plot)
+        built._build()
+    plt.close(figure)
+    return figure, built
+
+
+def numbers(built):
+    data = built.layers[0].data
+    if {"ymin", "ymax"} <= set(data):
+        data = data[data["ymin"] != data["ymax"]]   # a bin with no rows is no bar
+    data = data.sort_values(list(data.columns.intersection(["PANEL", "group", "x", "xmin", "y", "ymax"]))).reset_index(drop=True)
+    return {ae: pd.to_numeric(data[ae]).to_numpy(float) for ae in data if ae in ("x", "y", "xmin", "xmax", "ymin", "ymax", "lower", "middle", "upper")}
+
+
+def assert_the_same_numbers(built, reference):
+    ours, theirs = numbers(built), numbers(reference)
+    assert ours.keys() == theirs.keys()
+    for ae in ours:
+        np.testing.assert_allclose(ours[ae], theirs[ae], err_msg=ae)
+
+
+def assert_a_part_of_the_axis(case, figure, built):
+    zoom = next(one for one in case.layers if one["name"].startswith("plotnine_coord_") and {"xlim", "ylim"} & set(one["params"]))
+    key = next(key for key in ("xlim", "ylim") if key in zoom["params"])
+    scale = getattr(built.layout, f"panel_scales_{key[0]}")[0]
+    low, high = sorted(float(one) for one in scale._trans.transform(pd.to_datetime(pd.Series(zoom["params"][key]))) if True) if isinstance(zoom["params"][key][0], datetime.date) else \
+        sorted(scale._trans.transform(np.array(zoom["params"][key], float)))
+    seen = sorted(getattr(figure.axes[0], f"get_{'yx'[key[0] == 'y'] if zoom['name'].endswith('flip') else key[0]}lim")())
+    assert seen == pytest.approx([low - 0.05 * (high - low), high + 0.05 * (high - low)]), "the zoom shows what it was asked to show"
+
+
+def assert_the_values_of_the_table(case, built):
+    """What a layer shows for y (or the colour) is what the table holds: the total of the pieces, the tops of bars side by side, the points."""
+    column = next((case.mapping[ae] for ae in ("color", "fill", "y") if ae in case.mapping and isinstance(case.table[case.mapping[ae]][0], float)), None)
+    if column is None or built.layers[0].stat.__class__.__name__ != "stat_identity":
+        return
+    data, wanted = built.layers[0].data, np.array(case.table[column], float)
+    if column == case.mapping.get("y"):
+        shown = built.layout.panel_scales_y[0].inverse(data["y"].to_numpy(float))
+        if type(built.layers[0].position).__name__ == "position_fill":
+            wanted, shown = np.ones(2), pd.Series(shown).groupby(data["x"].to_numpy()).max()   # shares: each stack ends at 1
+        if type(built.layers[0].position).__name__ == "position_stack":
+            wanted, shown = pd.DataFrame(case.table).groupby(case.mapping["x"])[column].sum(), np.array(sorted(pd.Series(shown).groupby(data["x"].to_numpy()).max()))
+        np.testing.assert_allclose(sorted(shown), sorted(wanted), atol=1e-9)
+    else:
+        assert not (set(data.get("color", ["-"])) | set(data.get("fill", ["-"]))) & {"#7F7F7F", "#7f7f7f"}, "no value has the grey of a missing one"
+
+
+def follow_every_way(case, advice=None):
+    ways = ways_out_of(case, advice)
+    tried = [(words, one, what) for words, changes in ways for one, what in changes]
+    assert tried, ways
+    whole = drawn(case.without_limits())[1] if any(what in (SAME, ZOOM) for _, _, what in tried) else None
+    for words, one, what in tried:
+        try:
+            figure, built = drawn(one)
+        except Exception as error:
+            raise AssertionError(f"the sentence says {words!r}, and then: {error}") from None
+        if what in (SAME, ZOOM):
+            assert_the_same_numbers(built, whole)
+        if what == ZOOM:
+            assert_a_part_of_the_axis(one, figure, built)
+        if what == VALUES:
+            assert_the_values_of_the_table(one, built)
+    return " | ".join(words for words, _ in ways)
+
+
+# --- limits, on every coordinate -----------------------------------------------------------------------------------------------------------------------------
+SPREAD = {"x": [1.0, 2, 3, 4, 5, 6], "g": list("aaabbb"), "y": [2.0, 5, 12, 3, 4, 20], "lo": [1.0, 3, 9, 2, 3, 14], "hi": [3.0, 6, 13, 4, 5, 21], "d": [*DATES, datetime.date(2020, 5, 1), datetime.date(2020, 6, 1)]}
+X_Y, G_Y, ENDS = {"x": "x", "y": "y"}, {"x": "g", "y": "y"}, {"x": "x", "ymin": "lo", "ymax": "hi"}
+
+
+def y_limits(low, high, name="scale_y_continuous", **more):
+    return layer(name, limits=[low, high], **more)
+
+
+def low(top, column="y"):
+    return lambda row: row[column] < top
+
+
+PIECES = {"g": ["a", "a", "b"], "k": ["u", "v", "u"], "y": [10.0, 100, 50]}
+IN_COLOUR = {"x": "g", "y": "y", "fill": "k"}
+VALUES_OF_X = {"y": [1.0, 1, 1, 2, 2, 3, 8, 9]}
+CUT = [
+    Case(SPREAD, G_Y, layer("geom_boxplot"), y_limits(0, 15), keep=low(15)),
+    Case(SPREAD, X_Y, layer("geom_smooth", method="lm", se=False), layer("scale_x_continuous", limits=[2, 5]), keep=lambda row: 2 <= row["x"] <= 5),
+    Case(SPREAD, X_Y, layer("geom_col"), y_limits(0, 15), keep=low(15)),
+    Case(SPREAD, ENDS, layer("geom_errorbar"), layer("scale_x_continuous", limits=[1, 6]), hint="its caps", keep=lambda row: 2 <= row["x"] <= 5),
+    Case(SPREAD, X_Y, layer("geom_smooth", method="lm", se=False), y_limits(0, 15), keep=low(15)),
+    Case(SPREAD, X_Y, layer("geom_smooth", method="lm"), y_limits(0, 30), hint="its band"),
+    Case(SPREAD, X_Y, layer("geom_area"), y_limits(0, 15), keep=low(15)),
+    Case(SPREAD, X_Y, layer("geom_area"), y_limits(1, 30), hint="its start"),
+    Case(SPREAD, ENDS, layer("geom_ribbon"), y_limits(0, 15), keep=low(15, "hi")),
+    Case(SPREAD, ENDS, layer("geom_errorbar"), y_limits(2, 15), keep=lambda row: row["lo"] >= 2 and row["hi"] <= 15),
+    Case(SPREAD, X_Y, layer("geom_tile"), y_limits(2, 20), keep=lambda row: 2.5 <= row["y"] <= 19.5),
+    Case(SPREAD, X_Y, layer("geom_tile"), layer("lims", x=[1, 6]), keep=lambda row: 2 <= row["x"] <= 5),
+    Case(SPREAD, G_Y, layer("stat_summary", fun_data="mean_sdl", geom="errorbar"), y_limits(-1, 21)),
+    Case(SPREAD, X_Y, layer("geom_col"), y_limits(1, 30), hint="the start"),
+    Case(SPREAD, X_Y, layer("geom_col"), layer("lims", x=[1, 6]), hint="both ends", keep=lambda row: 2 <= row["x"] <= 5),
+    Case(PIECES, IN_COLOUR, layer("geom_col"), y_limits(0, 105), keep=lambda row: row["k"] == "u"),
+    Case(VALUES_OF_X, {"x": "y"}, layer("geom_histogram", binwidth=1), layer("scale_x_continuous", limits=[0, 5]), keep=low(4)),
+    Case(VALUES_OF_X, {"x": "y"}, layer("geom_density"), layer("scale_x_continuous", limits=[0, 5]), keep=low(4)),
+    Case({**SPREAD, "y": [1.0, 10, 100, 2, 20, 1000]}, G_Y, layer("geom_boxplot"), y_limits(1, 500, "scale_y_log10"), keep=low(500)),
+    Case(SPREAD, G_Y, layer("geom_boxplot"), y_limits(0, 15, "scale_y_reverse"), keep=low(15)),
+    Case(SPREAD, X_Y, layer("geom_col"), y_limits(0, 15, "scale_y_reverse"), keep=low(15)),
+    Case(SPREAD, X_Y, layer("geom_col"), y_limits(0, 15, "scale_y_sqrt"), keep=low(15)),
+    Case(SPREAD, {"x": "d", "y": "y"}, layer("geom_smooth", method="lm", se=False), layer("scale_x_date", limits=[DATES[0], DATES[2]]), keep=lambda row: row["d"] <= DATES[2]),
+    Case(SPREAD, G_Y, layer("geom_boxplot"), layer("scale_x_discrete", limits=["a"]), keep=lambda row: row["g"] == "a"),
+    Case(SPREAD, G_Y, layer("geom_col"), layer("scale_x_discrete", limits=["a"]), keep=lambda row: row["g"] == "a"),
+    Case(SPREAD, {"y": "g", "xmin": "lo", "xmax": "hi"}, layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a"]), keep=lambda row: row["g"] == "a"),
+]
+COORDINATES = [None, layer("coord_flip"), layer("coord_cartesian"), layer("coord_fixed"), layer("coord_equal"), layer("coord_trans"), layer("coord_trans", y="sqrt"), layer("coord_trans", x="sqrt")]
+
+
+def on_a_coordinate(one):
+    return "none" if one is None else "_".join([one["name"][9:], *one["params"], *one["params"].values()])
+
+
+@pytest.mark.parametrize("case", CUT, ids=repr)
+def test_limits_that_cut(case):
+    text = follow_every_way(case)
+    assert ("take the limits" in text or "name every category" in text) and ("filter step" in text) == (case.keep is not None)
+
+
+@pytest.mark.parametrize("coordinate", COORDINATES[1:], ids=on_a_coordinate)
+@pytest.mark.parametrize("case", CUT[:4], ids=repr)
+def test_limits_that_cut_on_a_coordinate_of_the_plot(case, coordinate):
+    """A second coordinate would take the place of the plot's own: a flipped plot would turn back, an axis with a logarithm would become plain."""
+    text = follow_every_way(case.with_coordinate(coordinate))
+    axis = case.limits()[0]
+    assert ("use a zoom" in text) == (axis not in coordinate["params"] and case.layers[0]["name"] != "plotnine_geom_col"), "plotnine cannot zoom on an axis that coord_trans transforms"
+    assert "coord_cartesian" not in text or coordinate["name"] == "plotnine_coord_cartesian"
+
+
+# --- a sum that passes its limit by rounding -----------------------------------------------------------------------------------------------------------------
+PERCENT = {"g": ["a"] * 3, "k": list("uvw"), "y": [100 * n / 6 for n in (1, 4, 1)]}
+
+
+@pytest.mark.parametrize("scale, name", [("scale_y_continuous", "geom_col"), ("scale_y_reverse", "geom_col"), ("scale_y_continuous", "geom_area")])
+def test_a_percentage_that_adds_up_to_a_little_more_than_100(scale, name):
+    assert np.cumsum(PERCENT["y"])[-1] == 100.00000000000001, "one row of six, four of six, one of six"
+    table = PERCENT if name == "geom_col" else {"g": [1.0] * 3 + [2.0] * 3, "k": PERCENT["k"] * 2, "y": PERCENT["y"] * 2}
+    case = Case(table, IN_COLOUR, layer(name), y_limits(0, 100, scale))
+    text = refusal(case.plot())
+    assert "at 100.00000000000001: the pieces of a stack add up to a little more than the limit, by rounding" in text
+    assert "Fix: write `limits: [0, null]`: that end of the axis then follows the data" in text and "filter" not in text and ("zoom" in text) == (name == "geom_area")
+    follow_every_way(case)
+
+
+def test_one_value_that_passes_its_limit_by_rounding():
+    case = Case({"g": list("aab"), "y": [5.0, 100.00000000000001, 7]}, G_Y, layer("geom_boxplot"), y_limits(0, 100))
+    assert "'y' (at 100.00000000000001: past the limit by rounding only)" in refusal(case.plot())
+    assert "`limits: [0, null]`" in follow_every_way(case)
+    assert "rounding" not in refusal(case.changed(table={**case.table, "y": [5.0, 100.001, 7]}).plot())
+
+
+# --- stacks ----------------------------------------------------------------------------------------------------------------------------------------------------
+LOG = layer("scale_y_log10")
+AREAS = {"x": [1.0, 2, 3] * 2, "k": list("uuuvvv"), "y": [10.0, 20, 30, 1, 2, 3]}
+COUNTS = {"y": [1.0, 1, 2, 2, 3] * 2, "k": ["u"] * 5 + ["v"] * 5}
+TWICE = {"g": ["a"] * 4, "k": list("uuvv"), "y": [10.0, 20, 100, 200]}
+
+
+@pytest.mark.parametrize("case, ways", [
+    (Case(PIECES, IN_COLOUR, layer("geom_col"), LOG), "side by side | draw points | plain axis"),
+    (Case(PIECES, IN_COLOUR, layer("geom_col", position="fill"), LOG), "side by side | draw points | plain axis"),
+    (Case(PIECES, IN_COLOUR, layer("geom_col"), layer("coord_trans", y="sqrt")), "side by side | draw points | plain axis"),
+    (Case(PIECES, IN_COLOUR, layer("geom_col"), layer("coord_trans", y="log10")), "draw points | plain axis"),              # bars start at 0, and that has no place there
+    (Case(TWICE, IN_COLOUR, layer("geom_col"), LOG, hint="several rows"), "side by side | draw points | plain axis | add up the rows"),
+    (Case(AREAS, {**IN_COLOUR, "x": "x"}, layer("geom_area"), LOG), "a line for each group | plain axis"),                   # plotnine refuses to draw areas side by side
+    (Case(AREAS, {**IN_COLOUR, "x": "x"}, layer("geom_area"), layer("coord_trans", y="log10")), "a line for each group | plain axis"),
+    (Case(COUNTS, {"x": "y", "fill": "k"}, layer("geom_histogram", bins=3), LOG), "side by side | plain axis"),             # a count is in no column: there is no point to draw
+    (Case(COUNTS, {"x": "y", "fill": "k"}, layer("geom_density", position="stack"), LOG), "plain axis"),
+], ids=repr)
+def test_a_stack_names_only_what_draws(case, ways):
+    text = follow_every_way(case)
+    assert all(way in text for way in ways.split(" | ")) and text.count(" | ") == ways.count(" | "), text
+
+
+ON_AN_UNEVEN_AXIS = [
+    (Case(PIECES, IN_COLOUR, layer("geom_col"), LOG), "bars side by side | draw points | plain axis for the stack"),
+    (Case(PIECES, IN_COLOUR, layer("geom_col"), layer("coord_trans", y="sqrt")), "bars side by side | draw points | plain axis for the stack"),
+    (Case(PIECES, IN_COLOUR, layer("geom_col"), layer("coord_trans", y="log10")), "draw points | plain axis for the stack"),
+    (Case(AREAS, {**IN_COLOUR, "x": "x"}, layer("geom_area"), LOG), "a line for each group | plain axis for the stack"),
+    (Case(COUNTS, {"x": "y", "fill": "k"}, layer("geom_histogram", bins=3), LOG), "bars side by side | plain axis for the stack"),
+    (Case(COUNTS, {"x": "y", "fill": "k"}, layer("geom_density", position="stack"), LOG), "plain axis for the stack"),
+    (Case(SPREAD, X_Y, layer("geom_col"), LOG), "draw points | plain axis for the bars"),
+    (Case(SPREAD, X_Y, layer("geom_col"), layer("coord_trans", y="log10")), "draw points | plain axis for the bars"),
+    (Case(VALUES_OF_X, {"x": "y"}, layer("geom_histogram", bins=3), layer("scale_y_sqrt")), "plain axis for the bars"),
+]
+
+
+@pytest.mark.parametrize("case, ways", ON_AN_UNEVEN_AXIS, ids=repr)
+def test_the_advice_of_blueprint_names_only_what_draws(case, ways):
+    """PS08 says before the draw what the refusal says at the draw."""
+    [(_, message, suggestion)] = _bars_on_an_uneven_axis(case.layers, case.mapping)
+    text = follow_every_way(case, advice=suggestion.removeprefix("Suggestion: "))
+    assert all(way in text for way in ways.split(" | ")) and text.count(" | ") == ways.count(" | "), text
+    if "the app refuses the plot:" in message:
+        assert "no place for it" in refusal(case.plot())
+    elif "stack" not in message:
+        drawn(case)
+
+
+# --- values that a scale has no place for ----------------------------------------------------------------------------------------------------------------------------
+def above_0(row):
+    return all(not isinstance(value, float) or 0 < value < math.inf for value in row.values())
+
+
+ZERO, BELOW = {"g": list("abcd"), "y": [0.0, 1, 10, 100]}, {"g": list("abcd"), "y": [-5.0, 1, 10, 100]}
+ENDLESS, BOTH = {"g": list("abcd"), "y": [math.inf, 1, 10, 100]}, {"g": list("abcd"), "y": [math.inf, 0.0, 10, 100]}
+STACK_WITH_0, STACK_ENDLESS = {**PIECES, "g": ["a", "a", "b", "b"], "k": list("uvuv"), "y": [0.0, 5, 10, 100]}, {"g": list("aab"), "k": list("uvu"), "y": [10.0, 100, math.inf]}
+BY_COLOUR = {"x": "g", "y": "g", "color": "y"}
+
+
+@pytest.mark.parametrize("case, words", [
+    (Case(ZERO, G_Y, layer("geom_point"), LOG, keep=above_0), "write another scale in the recipe (plotnine_scale_y_continuous:"),
+    (Case(BELOW, G_Y, layer("geom_point"), LOG, keep=above_0), "write another scale"),
+    (Case(ZERO, {"x": "y", "y": "g"}, layer("geom_point"), layer("scale_x_log10"), keep=above_0), "(plotnine_scale_x_continuous:"),
+    (Case(ZERO, BY_COLOUR, layer("geom_point"), layer("scale_color_continuous", trans="log10"), keep=above_0), "(plotnine_scale_color_continuous:"),
+    (Case(ZERO, G_Y, layer("geom_point"), layer("coord_trans", y="log10"), keep=above_0), "in the place of plotnine_coord_trans"),
+    (Case(ZERO, G_Y, layer("geom_col"), layer("coord_trans", y="log10"), keep=above_0), "in the place of plotnine_coord_trans"),
+    (Case(ENDLESS, G_Y, layer("geom_point"), LOG, keep=above_0), "a division by 0?"),
+    (Case(BOTH, G_Y, layer("geom_point"), LOG, keep=above_0), "a division by 0?"),                    # no axis holds an infinite value: another scale would be refused again
+    (Case(STACK_WITH_0, IN_COLOUR, layer("geom_col"), LOG), "use a plain axis for the stack"),         # pseudo_log and sqrt hold the 0, and refuse the stack
+    (Case(STACK_ENDLESS, IN_COLOUR, layer("geom_col"), LOG, keep=above_0), "Then use a plain axis for the stack"),
+    (Case({"g": list("ab"), "k": list("uv"), "y": [0.0, 5]}, IN_COLOUR, layer("geom_col"), LOG, keep=above_0), "write another scale"),   # one piece in each place: no stack
+    (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_point"), layer("geom_hline", yintercept=0), LOG), "write another value in this layer"),
+    (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=-math.inf, ymax=2), LOG), "write another value in this layer"),
+    (Case({"y": [1.0, 1, 9]}, {"x": "y"}, layer("geom_freqpoly", bins=4), LOG), "write another scale"),              # the statistic counts 0 rows in a bin
+    (Case({"y": [1.0, 1, 9], "k": list("uvu")}, {"x": "y", "fill": "k"}, layer("geom_area", stat="bin", position="stack", bins=4), LOG), "use a plain axis for the stack"),
+    (Case({"y": [1.0, 2, 3]}, {"x": "y"}, layer("stat_ecdf"), layer("coord_trans", y="log10")), "in the place of plotnine_coord_trans"),
+    (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_col"), layer("coord_trans", y="log10")), "write `trans` in the scale of the axis (plotnine_scale_y_continuous)"),
+    (Case({"x": [0.3, 2, 3], "y": [1.0, 2, 3]}, X_Y, layer("geom_col"), layer("coord_trans", x="log10")), "write `trans` in the scale of the axis (plotnine_scale_x_continuous)"),
+    (Case(SPREAD, X_Y, layer("geom_smooth", method="lm"), layer("coord_trans", y="log10")), "the statistic is then calculated from the transformed values"),
+    (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_point"), y_limits(0, 100, "scale_y_log10")), "write a limit that this axis can hold, above 0, or `null`"),
+    (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_point"), y_limits(-5, None, "scale_y_sqrt")), "write a limit that this axis can hold or `null`"),
+], ids=repr)
+def test_values_that_an_axis_has_no_place_for(case, words):
+    assert words in follow_every_way(case)
