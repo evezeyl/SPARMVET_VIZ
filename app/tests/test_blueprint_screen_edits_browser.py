@@ -351,8 +351,12 @@ def _settle(page: Page) -> None:
 
 
 @pytest.mark.parametrize("gap_ms", [0, 40, 400])
-def test_two_quick_clicks_on_undo_undo_one_or_two_steps_and_redo_brings_every_one_back(page_: Page, draft: Draft, gap_ms):
+def test_two_quick_clicks_on_undo_undo_one_or_two_steps_and_redo_brings_every_one_back(page_: Page, tmp_path, gap_ms):
     page = page_
+    if page.locator("#bp-import_recipe").count():      # a session is open; alone, the page is still on the start screen
+        page.click("#bp-import_recipe")
+        _wait(page)
+    draft = _import(page, write_source(tmp_path / "src", CLEAN))       # its own session: the journal read is the one the page writes
     start = draft.texts()
     states = [start]
     for key, heading, words in (("info", "Info card", f"card {gap_ms}"), ("table:T", "T", f"table {gap_ms}")):
