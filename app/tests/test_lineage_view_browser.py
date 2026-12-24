@@ -654,7 +654,7 @@ def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
     tiers = page.locator("#audit_tier_accordion .accordion-item")       # D-0779: one accordion for each place on the path of the place shown: the tier 1 of the table, its named T2, the named T3
     expect(tiers).to_have_count(3)
     expect(tiers.nth(0)).to_contain_text("Tier 1")
-    expect(tiers.nth(1)).to_contain_text("T2: Resistance gene hits")
+    expect(tiers.nth(1)).to_contain_text("T2: Antimicrobial resistance gene hits")
     expect(tiers.nth(2)).to_contain_text("T3: Gene hits, one cell per sample and gene")
     assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the named T3 is listed under that place"
     place = _style(page.locator("#audit_nodes_tier3 .spv-audit-place").first, ["fontWeight", "fontSize", "color"])

@@ -33,6 +33,7 @@ NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUN
 RECIPE = "1_test_data_ST22_dummy"
 UNREAD = "Quality_metrics"
 READ_BY_OTHER = "ResFinder"          # read by amr_heatmap and others
+NAMED_BOTH = "ST22_Anchor"           # holds exactly one named T2 and one named T3
 
 
 @pytest.fixture(scope="module")
@@ -241,12 +242,12 @@ def test_a_choice_that_is_not_offered_any_more_is_read_as_the_radio_shows_it_thr
 @NEEDS_AUDIT
 def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_none_is_greyed(ready: Page):
     """D-1410, D-1420: the data choice of a table picked with no plot is Source, T1 and every named T2 and named T3 of that table (`place_path.table_choices`), each one a place that can be
-    viewed. ResFinder holds the named T2 `hits_by_gene_count` and the named T3 `hits_no_hit_labelled`: all four are offered and enabled, and each shows a table."""
+    viewed. ST22_Anchor holds the named T2 `hits_by_virulence_count` and the named T3 `virulence_genes_per_sample`: all four are offered and enabled, and each shows a table."""
     page = ready
-    _pick(page, READ_BY_OTHER)
+    _pick(page, NAMED_BOTH)
     wait_shiny(page)
     values = page.eval_on_selector_all("#data_view input", "els => els.map(e => e.value)")
-    assert values[:2] == ["SRC", "T1"] and set(values[2:]) == {"T2:hits_by_gene_count", "T3:hits_no_hit_labelled"} and len(values) == 4, values
+    assert values[:2] == ["SRC", "T1"] and set(values[2:]) == {"T2:hits_by_virulence_count", "T3:virulence_genes_per_sample"} and len(values) == 4, values
     for value in values:
         expect(page.locator(f'#data_view input[value="{value}"]')).to_be_enabled()
     for value in values[1:]:
@@ -256,12 +257,12 @@ def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_no
 
 @NEEDS_AUDIT
 def test_a_carried_t3_goes_to_the_only_named_t3_of_the_picked_table(ready: Page):
-    """D-1699: a plot is open with "T3" chosen and ResFinder, which holds one named T3, is picked: the radio marks that T3 and the preview shows its table."""
+    """D-1699: a plot is open with "T3" chosen and ST22_Anchor, which holds one named T3, is picked: the radio marks that T3 and the preview shows its table."""
     page = ready
     open_plot(page, "qc_reads_horizontal_barplot")
     set_view(page, "T3")
-    _pick(page, READ_BY_OTHER)
-    expect(page.locator('#data_view input[value="T3:hits_no_hit_labelled"]')).to_be_checked(timeout=30_000)
+    _pick(page, NAMED_BOTH)
+    expect(page.locator('#data_view input[value="T3:virulence_genes_per_sample"]')).to_be_checked(timeout=30_000)
     wait_shiny(page)
     assert _preview_headers(page)
 

@@ -67,17 +67,26 @@ def expected(tmp_path_factory):
     orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("walk")
     table = orch.materialize_plot_table(RECIPE, PLOT, where).collect()
-    resfinder_rows = orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect().height
     identity = table["identity"].drop_nulls()
     threshold = float(identity.unique().sort()[len(identity.unique()) // 2])      # a value the data holds: some rows are below it, some are not
     kept = table.filter(pl.col("identity") < threshold).height
     assert 0 < kept < table.height, "the walk needs a value that removes some rows and keeps others"
+    # The step added at T1 of ResFinder (stage 4) is not the same as the condition on the plot's table: the plot's table is built again from what the step leaves, and the recipe
+    # completes it to one line for each sample and gene that are left (step_complete), with one more gene "no AMR gene" when a sample has no antimicrobial gene left. Counted here from
+    # the ResFinder table, without the recipe's own joins and steps.
+    resfinder = orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect()
+    left = resfinder.filter(pl.col("identity") < threshold)          # a line with no identity is removed, as HOME's default for this operator says
+    amr_genes = set(table["gene"]) - {"no AMR gene"}
+    samples = set(left["sample_id"])
+    with_amr_gene = set(left.filter(pl.col("gene").is_in(list(amr_genes)))["sample_id"])
+    after_table = len(samples) * (len(set(left["gene"]) & amr_genes) + bool(samples - with_amr_gene))
+    assert kept < after_table < table.height, "the step at T1 removes rows of the plot's table, and the completed table holds more lines than the hits alone"
     audited = table.filter(pl.col("identity") < threshold)["identity"].drop_nulls()
     threshold2 = float(audited.unique().sort()[len(audited.unique()) // 2])         # the second step (the new way) cuts the audited table again
     kept2 = table.filter(pl.col("identity") < threshold).filter(pl.col("identity") < threshold2).height
     assert 0 < kept2 < kept, "the walk needs a second value that removes some of the remaining rows and keeps others"
-    return {"before": table.height, "after": kept, "removed": table.height - kept, "threshold": threshold, "resfinder": resfinder_rows,
-            "threshold2": threshold2, "after2": kept2, "removed2": kept - kept2}
+    return {"before": table.height, "after": kept, "removed": table.height - kept, "threshold": threshold, "resfinder": resfinder.height,
+            "after_table": after_table, "threshold2": threshold2, "after2": kept2, "removed2": after_table - kept2}
 
 
 # -- the stages ---------------------------------------------------------------------------------------------------
@@ -165,14 +174,13 @@ def stage_add_table(page: Page, expected: dict) -> None:
     expect(_line(page, PLACE).locator(".spv-lin-mark")).to_have_text("*", timeout=15_000)
     show_place(page, PLOT_PLACE, keep_chosen=False)
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("its table changed", timeout=20_000)
-    wait_preview_rows(page, expected["after"], timeout=60_000)           # the rows went down by exactly the rows the filter removes
-    assert expected["before"] - expected["after"] == expected["removed"] > 0
+    wait_preview_rows(page, expected["after_table"], timeout=60_000)     # the plot's table is built again from what the step leaves
 
 
 def stage_add_plot(page: Page, expected: dict) -> None:
     """The same way at the table the plot reads shown (already audited by the first step): the rows are the independent count of both steps."""
     show_place(page, PLOT_PLACE, keep_chosen=False)
-    wait_preview_rows(page, expected["after"], timeout=60_000)
+    wait_preview_rows(page, expected["after_table"], timeout=60_000)
     _choose_column_firmly(page, "identity")
     _choose_fb_op(page, "lt")
     _wait_shiny(page)
@@ -183,7 +191,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     page.locator("#step_try").click()
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=90_000)
     panel = page.locator(".spv-trial-panel")
-    expect(panel).to_contain_text(f"the step removes {expected['removed2']} rows of {expected['after']} here", timeout=60_000)
+    expect(panel).to_contain_text(f"the step removes {expected['removed2']} rows of {expected['after_table']} here", timeout=60_000)
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     expect(page.locator("button[id^='place_add_']")).to_be_disabled()
     page.locator("input[id^='trial_reason_']").fill(REASON_NEW)
@@ -198,7 +206,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)")
     wait_preview_rows(page, expected["after2"], timeout=60_000)
-    assert expected["after"] - expected["after2"] == expected["removed2"] > 0
+    assert expected["after_table"] - expected["after2"] == expected["removed2"] > 0
     expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")
 
 
