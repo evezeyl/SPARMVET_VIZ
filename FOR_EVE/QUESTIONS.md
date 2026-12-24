@@ -1203,6 +1203,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **439 (BLUEPRINT; a data file name the import cannot take, the coordinator's question 3e) :** Her answer (Eve, 2026-12-24): option A: the session export refuses and names the file; nothing is renamed.
 
+**440 (BLUEPRINT and HOME; rows a plot does not draw, the coordinator's question 4 point 1) :** Her answer (Eve, 2026-12-24): yes. The app never decides what an empty value means: the recipe maker does. BLUEPRINT shows under the plot preview the line and "Show these rows", and the maker changes the recipe (null_values, fill, drop, na_rm); no audit step in BLUEPRINT (added to the places decided on 18 December). HOME in Audit mode: the line, "Show these rows" and the removal button, a step only with a reason, written with a new filter condition "has a value". Export report and Gallery: the sentence only.
+
 
 
 
