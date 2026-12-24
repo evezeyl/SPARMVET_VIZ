@@ -1355,6 +1355,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **510 (2026-12-24) What the first test of the helper covers (item 509 made precise).** A: the whole first measurement, about 42 calls under 10 dollars (10 calls on the cache, then 32 calls on 8 recipe questions). The two later comparisons wait.
 
+**511 (2026-12-24) What a change affects (coordinator 51).** B with a check: the dependency blocks, their index and generator go; the one line that names the rule or design page stays. These lines are checked for correctness, and this is part of the hygiene work. It must be recorded when the check was done, so that only what needs it is checked again. READING, flagged (the form of the record): one commit id of the last check, kept by the hygiene work; the next run checks only the lines of code files changed since then, and of files whose named page changed; a test fails when a named page does not exist.
+
 
 
 
