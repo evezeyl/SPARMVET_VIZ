@@ -1209,6 +1209,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **442 (BLUEPRINT; the Claude helper: constraints and requirements, item 434) :** Her answer (Eve, 2026-12-24): the model can be chosen and changed. A user logs in with their own Claude plan through the command line, only if Anthropic allows it, or brings their own API key; her plan and her key are never shared with the app's other users, and this must be clear. A deployment can switch the helper off (also the way for computers without internet). Dummy data is offered and encouraged for what is sent. The faults found must be fixed. Not answered: which of the other lines marked as her decisions the study may reopen.
 
+**443 (BLUEPRINT; whose plan and key the Claude helper uses, and the model) :** Her answer (Eve, 2026-12-24): the model is chosen in the app. Each user uses their own plan and brings their own API key. A deployment never gives a key that is shared by all: that is a no. This changes the earlier design in which a deployment can provide its own key.
+
 
 
 
