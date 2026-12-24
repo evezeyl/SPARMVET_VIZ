@@ -58,8 +58,8 @@ def _place_named(graph, node_id: str) -> str:
         raw, _ = load_recipe(str(Path("testing/recipes") / f"{RECIPE_ID}.yaml"))
         body = {**raw.get("data_schemas", {}), **raw.get("joins", {}), **raw.get("additional_datasets_schemas", {})}.get(node.table) or raw.get(node.table) or {}
         label = body.get("ui_label") or node.table
-        plot_labels = {str(plot.get("ui_label")) for group in raw.get("analysis_groups", {}).values() for plot in (group.get("plots") or {}).values()}
-        return f"T1: {label} (table)" if label in plot_labels else f"T1: {label}"      # a plot of the same name: HOME says the kind
+        plot_labels = {str(plot.get("ui_label")).casefold() for group in raw.get("analysis_groups", {}).values() for plot in (group.get("plots") or {}).values()}
+        return f"T1: {label} (table)" if label.casefold() in plot_labels else f"T1: {label}"      # a plot of the same name: HOME says the kind
     return f"{node.kind}: {graph.place_entry(node_id).get('ui_label') or node.name} (of {node.table})"
 
 
