@@ -1379,6 +1379,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **522 (2026-12-24) Shorter testing before a merge.** B then A: from now the merges are smaller, with the changes of the page files (JavaScript and style sheet) gathered in one of them; then the script that chooses the browser tests is taught to choose for those files too, with the whole list run after the merge. Before that is used it is checked against recent merges: it must have chosen every test that found a fault.
 
+**523 (2026-12-24) When the whole list of browser tests runs (coordinator 59).** Her answer: A, the whole list runs after the merge; and the coordinator chooses the best way to fit it in, also during the day, with no need to wait for the night. It may run several tests at once as long as the computer's resources are watched closely to avoid crashes; she closes the programs that are not needed. READING, flagged: the other parts of A stay as described (before a merge: all tests without a browser, the basic set and the browser files changed or added; `dev` is pushed and a release made only when the whole list is green; a failure stops new merges); tests still go through the memory-limited runner.
+
 
 
 
