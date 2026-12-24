@@ -37,9 +37,10 @@ from pathlib import Path
 from shiny import reactive, render, ui
 
 from app.handlers.recipe_gate_handlers import view_data_status
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
-from app.modules.data_import_check import Candidate, apply_import, check_candidates, refresh_replaced
+from app.modules.data_import_check import Candidate, apply_import, check_candidates, picker_accept, refresh_replaced
 from app.src.bootloader import bootloader
 from utils.id_completion import METADATA_ID
 
@@ -146,6 +147,12 @@ def define_data_import_server(input, output, session, *,
 
     # ── Main panel UI (stable — refreshes only on data analysis recipe switch) ────────────
 
+    def _offered_tables(schemas) -> list[str]:
+        """The tables a file can be uploaded for: every table with data upload on, else only the metadata."""
+        if bootloader.is_enabled("data_ingestion_enabled"):
+            return sorted(schemas)
+        return ["metadata_schema"] if "metadata_schema" in schemas else []
+
     @output
     @render.ui
     def data_import_ui():
@@ -174,7 +181,11 @@ def define_data_import_server(input, output, session, *,
         ingest_on = bootloader.is_enabled("data_ingestion_enabled")
         if meta_on or ingest_on:
             multi = ingest_on  # allow multiple files only when full ingestion enabled
-            accept = [".tsv", ".csv", ".xlsx", ".xls"] if ingest_on else [".tsv", ".csv"]
+            try:
+                schemas = orchestrator.dataset_schemas(data_analysis_recipe_id) if data_analysis_recipe_id else {}
+            except RECIPE_CANNOT_OPEN:      # the panel still offers the two formats; the upload is then refused with the reason (`check_candidates`)
+                schemas = {}
+            accept = picker_accept(schemas, _offered_tables(schemas))
             hint = (
                 "💡 Hold Ctrl (Windows/Linux) or ⌘ Cmd (Mac) to select multiple files."
                 if multi else
@@ -229,12 +240,7 @@ def define_data_import_server(input, output, session, *,
         # The tables come from the recipe the view runs (its schemas), not from active_cfg(): active_cfg() is an empty stand-in while a
         # table has no file yet, which is exactly when the user needs to say which file is which table.
         schemas = orchestrator.dataset_schemas(recipe_id) if recipe_id else {}
-        # IMPORT-UI-1: limit choices to metadata schema only when full ingestion disabled
-        if bootloader.is_enabled("data_ingestion_enabled"):
-            ds_ids = sorted(schemas)
-        else:
-            # Only metadata schema is replaceable via metadata_ingestion_enabled alone
-            ds_ids = ["metadata_schema"] if "metadata_schema" in schemas else []
+        ds_ids = _offered_tables(schemas)
         ds_choices = {d: d for d in ds_ids}
 
         rows = []

@@ -167,7 +167,7 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     6. `after_read(the table as read)`, a rule of the caller that needs the table read (HOME: the metadata update keeps the ids of the session); a text is a refusal;
     7. the same read, and the same metadata rule, for every other table of `tables`, named in the refusal.
 
-    The order is HOME's: a file that fails twice shows the same words as before the move. `test_lab_offered` only adds TEST_LAB to the way out of a file that is not UTF-8."""
+    The order is HOME's: a file that fails twice shows the same words as before the move. `test_lab_offered` only adds TEST_LAB to the way out: of a file that is not UTF-8, and of a csv or Excel file given for a tab-separated table."""
     if not tables:
         raise ValueError("check_file needs at least one table")
     ordered = list(tables.items())
@@ -178,7 +178,8 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
                                  "Write source: {type: local_tsv} (or local_parquet) for this dataset in the data analysis recipe."))
     wrong_format = _format_refusal(shown_name, kind)
     if wrong_format:
-        return FileCheck(kind, wrong_format)
+        converts = test_lab_offered and kind == "tsv" and Path(shown_name).suffix.lower() in {**_COMMA, **_EXCEL}
+        return FileCheck(kind, wrong_format + TEST_LAB_CONVERT_POINTER if converts else wrong_format)
     early = before_read(kind) if before_read else None
     if early:
         return FileCheck(kind, early)
