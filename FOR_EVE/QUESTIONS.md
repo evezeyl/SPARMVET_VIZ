@@ -1223,6 +1223,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **449 (recipes; two plot settings that contradict each other, the coordinator's question 12b) :** Her answer (Eve, 2026-12-24): option A: the recipe is refused and both are named. READING, flagged (part of the question put to her): themes are the exception, the last theme wins with an advice; a recipe of ours that would be refused is corrected first.
 
+**450 (recipes; a default figure title and a plot that writes only its x title, the coordinator's question 12c) :** Her answer (Eve, 2026-12-24): the recipe maker is responsible; the app follows what the plot library does by default. READING, flagged, from a check: plotnine keeps the title when a later labels setting writes only x, so both are kept (option A).
+
 
 
 
