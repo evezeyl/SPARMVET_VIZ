@@ -83,8 +83,6 @@ These are the ONLY allowed values for informational banners (connected/error/bus
 | Gallery guidance border | `#f0e68c` | Same pane border |
 | Gallery guidance text | `#5f5a3a` | Text inside guidance pane |
 | Gallery note header bg | `#fff3c4` | Guidance accordion button collapsed |
-| Comparison reference badge | `#fff3cd` bg / `#856404` text / `#ffbc00` border | "REFERENCE" label chip in comparison theater |
-| Reference pane bg | `#f8f9fa` | Comparison reference column background |
 | Scientific table border | `#cbd5e1` | `.central-theater` table/td/th borders (Slate-300 — stable since §15) |
 | Scientific table header bg | `#f1f5f9` | `th` inside central theater tables (Slate-100) |
 | Scientific table even-row bg | `#f8fafc` | Even rows in `.central-theater` table (Slate-50) |
@@ -97,14 +95,12 @@ These are the ONLY allowed values for informational banners (connected/error/bus
 
 ### 1g. Code Editor Surface (YAML / docstring blocks only)
 
-These two values are used **exclusively** for dark-mode code-display blocks in the BLUEPRINT screen: the YAML escape hatch read-only `<pre>`, the YAML editable `<textarea>`, and the action help docstring block. They are intentional (code-editor aesthetic — Catppuccin Mocha base) and must **not** be reused in any other context.
+These two colours belong to the old dark code-display blocks (`.bp-escape-pre`, `.bp-help-docstring`). No screen uses those classes now; `theme.css` still holds their rules. Do not use these two colours in new CSS.
 
 | Token | Hex | Only used for |
 |---|---|---|
 | Code editor bg | `#1e1e2e` | `.bp-escape-pre`, `.bp-escape-container textarea`, `.bp-help-docstring` |
 | Code editor text | `#cdd6f4` | Same elements — text on dark editor background |
-
-**Do not replace these** with palette-neutral greys — a code block that looks like a panel loses its "this is code" signal.
 
 ---
 
@@ -135,19 +131,20 @@ Special cases (allowed and documented):
 
 | Shape | Value | Where used |
 |---|---|---|
-| Panel / card | `8px` | `.spv-panel`, theater `.card`, view-title-banner, `.bp-agent-container` |
+| Panel / card | `8px` | `.spv-panel`, theater `.card` |
+| View title banner | `10px` | `.view-title-banner` (section 9c) |
 | Accordion item (theater) | `8px` | `#acc_home_data .accordion-item`, gallery accordions |
 | Accordion item (sidebar) | `6px` | `#nav_sidebar .accordion-item` |
 | Buttons | `6px` | All action buttons (primary, teal, amber) |
 | Small components (badges, inputs) | `3px`–`4px` | Sidebar inputs (`3px`), chat input (`4px`), small badges (`3px`) |
-| Round spinner | `50%` | `.bp-agent-status-banner .spinner` |
+| Round spinner | `50%` | round spinners |
 
 ### 3b. Height (Vertical Size)
 
 | Component | Height | Where |
 |---|---|---|
 | Primary action buttons | `32px` | the "Confirm and add" buttons (`place_add_*`), `#filter_add_row`, export buttons, etc. |
-| Control buttons (compact) | `28px` | `.control-btn` header area |
+| Compact buttons | `28px` | for example "Show selection" (section 14) |
 | Sidebar form inputs / selects | `26px` | `#nav_sidebar .form-select`, `.form-control` |
 | Theater header strip | `44px` min | `.theater-header-strip` |
 | Nav pill strip | `44px` min | `#nav_sidebar .flex-column > .bg-white` |
@@ -175,7 +172,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 - **Color:** `#345beb` bg, `#2a4bc4` hover, white text
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 600`
-- **IDs:** `place_add_*` (Confirm and add), `#step_try` (Try), `#btn_ingest`, `#restore_session`, `#btn_apply_gallery_filters`
+- **IDs:** `place_add_*` (Confirm and add), `#step_try` (Try), `session_restore_<session>` (Restore), `#btn_apply_gallery_filters`
 
 ### Type 2 — Export / Upload / Ingest (Teal)
 
@@ -209,7 +206,7 @@ The type number is kept so that the other numbers stay as they were; a step is a
 
 ## 5. Chat / Conversational Panel Pattern
 
-When building any panel that shows a message history (e.g. Blueprint Agent chat):
+When building any panel that shows a message history:
 
 ```css
 /* Container */
@@ -323,7 +320,7 @@ All `.card` and `.accordion-item` inside `.theater-container-main` inherit this 
 
 ### 9b. Theater Header Strip
 
-The white pill bar at the top of the Home Theater (holds tier toggle radio buttons).
+The white pill bar at the top of the Home Theater (holds the data choice "Table to view").
 
 ```
 bg: #ffffff | border: 1px solid #e9ecef | radius: 8px | shadow: 0 1px 4px rgba(0,0,0,0.08)
@@ -347,16 +344,9 @@ Class: `.view-title-banner`
 
 ### 9d. Comparison Panes
 
-Two side-by-side panels in comparison mode.
+Compare shows two plots side by side in two equal columns (`.spv-compare-panes`, gap 8px), each under its label.
 
-| Pane | bg | border | radius | padding |
-|---|---|---|---|---|
-| Reference (left, read-only) | `#f8f9fa` | `1px solid #dee2e6` | `6px` | `6px` |
-| Active (right, T3 sandbox) | `#ffffff` | `1px solid #dee2e6` | `6px` | `6px` |
-
-Reference pane has subtle inset shadow: `box-shadow: inset 0 0 10px rgba(0,0,0,0.02)`.
-
-Classes: `.reference-pane`, `.active-pane`
+The classes `.reference-pane` and `.active-pane` are still in `theme.css`; no screen uses them.
 
 ### 9e. Audit Nodes (T2 / T3)
 
@@ -382,11 +372,11 @@ ID: `#gallery_guidance_accordion`
 
 ### 9g. Lineage panel of HOME in Audit mode (PROVISIONAL, D-0634: the exact colours are not decided; the meaning of the colours: Eve, 2026-12-01)
 
-The list and the dots of the panel "Path of the data" show MEANING, not tier, and say each meaning ONCE, in the legend above the list (Eve, 2026-12-01), not on each line (`theme.css` section 29; existing tokens only): **grey** `#6c757d` = can be viewed, cannot be edited (a source file, the figure of a plot); **teal** `#10a395` = an editable place (T1, T2, T3) whose lineage can be followed; **red** `#d62828` = the lineage cannot YET be followed (the join of a kind the app does not follow, D-0452, D-0844; a row condition can still be written at such a place, a drop of a column the join may need is refused); **black** `#1a1a1a` = the current selection; **amber** `#ffc107` (tint `#fff3cd` on the list line, `#e0a800` on an arrow) = built from the selection (palette 1c, 1e; it replaces the blue ring); a bold dark `*` (`#0b6358`) = holds an audit step. Dots are filled with their colour. A **square** is a table, a **circle** is a figure (the picture of a plot). The words of a node that the legend already says ("source file, read-only", "figure, read-only", "lineage not followed YET", "not a place") are visually hidden (`.spv-lin-sr`, screen reader and hover text only); the text area keeps its sentence for the node hovered or chosen. **No colour changes on hover or focus**: a hover and a keyboard focus of a dot or a list line show the same 2px `#345beb` outline (an outline, no fill change; D-0926, `theme.css` section 29, `.spv-lin-dot:hover`, `.spv-lin-line:hover`; PROVISIONAL, a question back to Eve: a keyboard user keeps a visible outline, `:focus-visible`, the accessibility minimum). Type scale: 0.85rem title, 0.8rem body, 0.75rem notes, 0.65rem tags.
+The list and the dots of the panel "Path of the data" show MEANING, not tier, and say each meaning ONCE, in the legend above the list (Eve, 2026-12-01), not on each line (`theme.css` section 29; existing tokens only): **grey** `#6c757d` = can be viewed, cannot be edited (a source file, the figure of a plot); **teal** `#10a395` = an editable place (T1, T2, T3) whose lineage can be followed; **red** `#d62828` = the lineage cannot YET be followed (the join of a kind the app does not follow, D-0452, D-0844; a row condition can still be written at such a place, a drop of a column the join may need is refused); **black** `#1a1a1a` = the current selection; **amber** `#ffc107` (tint `#fff3cd` on the list line, `#e0a800` on an arrow) = built from the selection (palette 1c, 1e; it replaces the blue ring); a bold dark `*` (`#0b6358`) = holds an audit step. Dots are filled with their colour. A **square** is a table, a **circle** is a figure (the picture of a plot). The words of a node that the legend already says ("As received, read-only", "figure, read-only", "lineage not followed YET", "not a place") are visually hidden (`.spv-lin-sr`, screen reader and hover text only); the text area keeps its sentence for the node hovered or chosen. **No colour changes on hover or focus**: a hover and a keyboard focus of a dot or a list line show the same 2px `#345beb` outline (an outline, no fill change; D-0926, `theme.css` section 29, `.spv-lin-dot:hover`, `.spv-lin-line:hover`; PROVISIONAL, a question back to Eve: a keyboard user keeps a visible outline, `:focus-visible`, the accessibility minimum). Type scale: 0.85rem title, 0.8rem body, 0.75rem notes, 0.65rem tags.
 
-Added 2026-11-26 (PROVISIONAL, the owner's test of HOME in Audit mode): the line "Chosen: ..." is 0.8rem, weight 700, `#0b6358` on `#fff3cd` (the amber tint of section 1e) with no border, only a 3 px left bar in the same dark teal `#0b6358` (contrast 6.45 to 1; the `#ffeeba` border of the PK-warn badge is not reused); the tag "no plot" is `#0b6358` on `#e6f7f5` with `#10a395` (6.46 to 1); what is built from the chosen place has a 4 px outline `#345beb` (the chosen place `#1a1a1a`, 5 px); the dot beside a list line follows (4 px `#1a1a1a` chosen, 3 px `#345beb` built); the headings of the columns, the numbers of the graphs and the dots' groups use 10 px SVG text in `#6c757d` (a size of the drawing, not of the page scale); the drag handles reuse the grip of section 12 (4 x 40 px `#6c757d`, `#345beb` on hover and focus); the zoom buttons are the small white buttons of the lineage bar (`#345beb` text). Where an audit step was written (`.spv-audit-place`): 0.8rem, weight 600, `#1a1a1a`. Hover and keyboard focus-visible of a dot and of a list line give the same 2 px `#345beb` outline (an outline, never a fill or stroke change, so colour keeps its meaning; D-0926; PROVISIONAL form). It is told apart from the chosen place (black fill, 5 px stroke) and from what is built from it (amber `#ffc107` 4 px stroke, amber tint on the line) because those are fill and stroke and the hover is an outline drawn outside the shape, and it goes when the mouse leaves.
+Added 2026-11-26 (PROVISIONAL, the owner's test of HOME in Audit mode): the line "Chosen: ..." is 0.8rem, weight 700, `#0b6358` on `#fff3cd` (the amber tint of section 1e) with no border, only a 3 px left bar in the same dark teal `#0b6358` (contrast 6.45 to 1; the `#ffeeba` border of the PK-warn badge is not reused); the tag "no plot" is `#0b6358` on `#e6f7f5` with `#10a395` (6.46 to 1); what is built from the chosen place has a 4 px outline `#ffc107` (the chosen place `#1a1a1a`, 5 px); the dot beside a list line follows (4 px `#1a1a1a` chosen, 3 px `#ffc107` built); the headings of the columns, the numbers of the graphs and the dots' groups use 10 px SVG text in `#6c757d` (a size of the drawing, not of the page scale); the drag handles of the panel show a grip like the one of section 12 (4 x 40 px here; `#6c757d`, `#345beb` on hover and focus); the zoom buttons are the small white buttons of the lineage bar (`#345beb` text). Where an audit step was written (`.spv-audit-place`): 0.8rem, weight 600, `#1a1a1a`. Hover and keyboard focus-visible of a dot and of a list line give the same 2 px `#345beb` outline (an outline, never a fill or stroke change, so colour keeps its meaning; D-0926; PROVISIONAL form). It is told apart from the chosen place (black fill, 5 px stroke) and from what is built from it (amber `#ffc107` 4 px stroke, amber tint on the line) because those are fill and stroke and the hover is an outline drawn outside the shape, and it goes when the mouse leaves.
 
-Decided 2026-12-10 (D-1171, Eve, FOR_EVE item 124; refines D-0862 and D-0916; the colours stay): the red places are the ones whose lineage the app was not sure it could follow (the "risky" ones); the map needs better words for "source file" and "origin table" (origin tables are editable, mostly T1 places); the branches get more vertical spacing; "shown" and "*" are both placed under the table, and "*" stays visible while "shown" is visible. Built status: NOT built (task LINEAGE-NAMING-SPACING-1; not verified in code in this pass).
+Decided 2026-12-10 (D-1171, Eve, FOR_EVE item 124; refines D-0862 and D-0916; the colours stay): the red places are the ones whose lineage the app was not sure it could follow (the "risky" ones); the map needs better words for "source file" and "origin table" (origin tables are editable, mostly T1 places); the branches get more vertical spacing; "shown" and "*" are both placed under the table, and "*" stays visible while "shown" is visible. Built: the names are "As received" and "App start (T1)" (D-1282, `libs/utils/src/utils/lineage_layout.py`), the rows of HOME's map are wider apart (`HOME_DY`), "shown" hangs under its table and "*" lies under it, or beside it when that table is the shown one (`app/tests/test_home_map_shown_mark_browser.py`).
 ---
 
 ## 10. Tab & Navigation Patterns
@@ -407,13 +397,7 @@ Applied to: plot sub-tabs within each analysis group accordion.
 
 ### 10c. Navset Card Tab
 
-`#central_theater_tabs.card.navset-card-tab` — borderless, full-height, fills viewport.
-
-```
-border: none | radius: 0 | box-shadow: none | height: calc(100vh - 4px)
-```
-
-The `card-body` inside is `overflow-y: auto` to allow scrolling within the theater.
+The id `#central_theater_tabs` is not in the app: the rule `theme.css` still holds for it matches nothing. Do not write new CSS for that id.
 
 ---
 

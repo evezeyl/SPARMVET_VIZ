@@ -137,7 +137,6 @@ EXEMPT_BUILT = {  # (page, task): read, the words are true
     (_DESIGN + "export_specification.md", "EXPORT-2"),
     (_DESIGN + "spaces/HOME.md", "LINEAGE-NAMING-SPACING-1"),
     (_DESIGN + "spaces/TEST_LAB.md", "TB-D"),
-    (".claude/rules/rules_css_style_spec.md", "LINEAGE-NAMING-SPACING-1"),
 }
 
 # A line with one of these words names a file that is expected to be missing (history or a plan).
