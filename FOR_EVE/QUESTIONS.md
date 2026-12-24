@@ -1249,6 +1249,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **462 (recipes; the app's legend shortcuts, changes 452) :** Her answer (Eve, 2026-12-24): the app's own wrappers stay, and any that was removed and should not have been is restored; they must follow the logic of polars and plotnine. Reading, flagged: `step_guide_title` is kept (452 is no longer applied), the shortcuts keep the kind of legend that plotnine would draw, so a colour bar stays a colour bar; `step_guide_label`, which has never worked, is left as it is until she says. She confirms (Eve, 2026-12-24): the shortcuts are convenient ways to do in one step what plotnine or polars would do; A, keep and fix; `step_guide_label`, which never worked, goes (part of A).
 
+**463 (new behaviours already on dev that had not been confirmed) :** Her answer (Eve, 2026-12-24): accepted: a refused restore leaves the screen as it was; a late plot button does nothing and says so; "+ Add" may ask to press again instead of adding a wrong value; the delete of a session that cannot be done whole deletes nothing and says why; Anonymise refuses when the chosen columns cannot be read; the recipe check refuses unknown legend types and settings that change the plotting library; values out of range are refused and named, finer times are cut in the plot with a note. Not accepted: a metadata update whose ids cannot be checked is let in with a warning; the app must be able to check the ids. Open, she asked for more detail: the upload folder that is a link, the export list of details not recorded, the saved values in BLUEPRINT forms.
+
 
 
 
