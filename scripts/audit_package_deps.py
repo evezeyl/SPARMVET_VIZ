@@ -326,7 +326,7 @@ def render_report(
         "# Run full smoke tests",
         "PYTHONPATH=. SPARMVET_APP_FEATURES=qa .venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v",
         "# If parity mandate package: run action/component inventory audit",
-        ".venv/bin/python scripts/audit_library_tests.py --lib transformer  # or viz_factory",
+        "PYTHONPATH=. .venv/bin/python assets/scripts/run_capped.py -- .venv/bin/python -m pytest libs/transformer libs/viz_factory -q",
         "```",
         "",
         "## References",

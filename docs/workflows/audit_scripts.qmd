@@ -23,7 +23,6 @@ PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/log
 .venv/bin/python scripts/audit_changelog_sync.py     --output .claude/logs/audits/audit_changelog_${DATE}.md
 .venv/bin/python scripts/audit_docs_sync.py          --output .claude/logs/audits/audit_docs_sync_${DATE}.md
 # On-demand only (slow — runs full test suite):
-.venv/bin/python scripts/audit_library_tests.py      --output .claude/logs/audits/audit_library_tests_${DATE}.md
 .venv/bin/python scripts/audit_package_deps.py       --output .claude/logs/audits/audit_package_deps_${DATE}.md
 ```
 
@@ -266,48 +265,6 @@ git log --diff-filter=R --name-status HEAD~30..HEAD
 
 ---
 
-### `audit_library_tests.py` — Library Test Coverage and Testability
-
-Runs the complete test suite for every library in `libs/` and reports whether each one is fully testable. Designed to catch libraries that exist but lack proper test infrastructure — a gap that only becomes visible when something breaks.
-
-```bash
-# Full run — pytest + integrity suites for all libraries (~5-15 min)
-.venv/bin/python scripts/audit_library_tests.py
-
-# Infrastructure check only — no test execution (~5 sec)
-.venv/bin/python scripts/audit_library_tests.py --skip-pytest --skip-suites
-
-# Single library — runs pytest + suite for transformer only
-.venv/bin/python scripts/audit_library_tests.py --lib transformer
-
-# pytest only — skips integrity suites (faster)
-.venv/bin/python scripts/audit_library_tests.py --skip-suites
-
-# Write report
-.venv/bin/python scripts/audit_library_tests.py \
-    --output .claude/logs/audits/audit_library_tests_2026-05-12.md
-```
-
-**Infrastructure levels:**
-
-| Level | Meaning |
-|---|---|
-| ✅ FULL | Has pytest files AND (integrity suite OR debug scripts) — all present and passing |
-| ⚠️ PARTIAL | Has some layers but not all — functional but incomplete |
-| ❌ MISSING | No test files at all — production risk |
-
-Current state (2026-05-09): 3 libraries are FULL (`transformer`, `viz_factory`, `ingestion`), 5 are PARTIAL. PARTIAL libraries are tracked as tech debt and require a `@dasharch` handoff to add the missing layer.
-
-**What each test layer covers:**
-
-| Layer | File pattern | What it tests |
-|---|---|---|
-| pytest | `test_*.py` | Unit logic — individual functions, edge cases |
-| Integrity suite | `*_integrity_suite.py` | End-to-end pipeline using 1:1:1 test triplets |
-| Debug scripts | `debug_*.py` | Headless execution of specific components against real data |
-
----
-
 ### `audit_package_deps.py` — Package Dependency Health
 
 Checks the installed package ecosystem for outdated packages, conflicts, and parity mandate opportunities. Runs in under 30 seconds.
@@ -357,8 +314,7 @@ If you are adding a new domain library, wrangling action, data analysis recipe, 
 | New phase in the roadmap | `audit_phase_order.py` |
 | Closing a major phase | `audit_changelog_sync.py` |
 | Renaming / deleting a file | `audit_task_drift.py`, `audit_docs_sync.py` |
-| Significant refactor / pre-release | `audit_docs_sync.py`, `audit_library_tests.py` |
-| Adding a new library to `libs/` | `audit_library_tests.py --skip-pytest` |
+| Significant refactor / pre-release | `audit_docs_sync.py` |
 | Monthly maintenance window | `audit_package_deps.py` |
 
 **Adding a new audit script:**
@@ -386,7 +342,6 @@ These scripts back the cloud-hosted audit routines managed at [claude.ai/code/ro
 | `audit_phase_order.py` | Weekly | Thursdays 21:00 |
 | `audit_changelog_sync.py` | Weekly | Thursdays 21:00 |
 | `audit_docs_sync.py` | On-demand | Before releases / after refactors |
-| `audit_library_tests.py` | On-demand | Before releases / after adding a library |
 | `audit_package_deps.py` | On-demand | Monthly / before dependency freeze |
 
 Full routine definitions, Routine IDs, and last-run dates: `.claude/workflows/audit_routine_registry.md`.
