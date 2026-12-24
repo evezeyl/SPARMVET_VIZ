@@ -72,7 +72,7 @@ def scan(project_root: Path) -> tuple[list[dict], list[dict]]:
         if not root.exists():
             continue
         for py_file in sorted(root.rglob("*.py")):
-            if any(part in EXCLUDE_DIRS for part in py_file.parts):
+            if any(part in EXCLUDE_DIRS for part in py_file.relative_to(project_root).parts):
                 continue
             if not is_load_bearing(py_file):
                 continue

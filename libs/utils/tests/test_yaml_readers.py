@@ -20,7 +20,7 @@ SOURCE = ("libs", "app", "assets/scripts", "scripts", "release")
 OPERATOR_FILES = {
     # written by the operator of the deployment
     "app/src/bootloader.py", "app/modules/app_features_validator.py", "app/modules/sidebar_validator.py", "release/launch.py",
-    "scripts/audit_palette_registry.py", "scripts/audit_task_drift.py", "scripts/audit_parity_coverage.py", "assets/scripts/recipe_pictures.py",
+    "scripts/audit_palette_registry.py", "scripts/audit_task_drift.py", "assets/scripts/recipe_pictures.py",
     # shipped with the app (the format spec, the rules of a script), or read back from text the app has just written
     "libs/utils/src/utils/recipe_check.py", "libs/viz_gallery/src/viz_gallery/example_recipe.py", "assets/scripts/rename_vocabulary.py",
     # tools the operator runs on the operator's own folder

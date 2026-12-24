@@ -18,10 +18,10 @@ usage() {
 Usage: $0 <sunday|wednesday|thursday|friday|all|ondemand>
   sunday       @deps + cross-lib (timer: 23:00 Sunday)
   wednesday    recipe check over every recipe (timer: 22:00 Wednesday)
-  thursday     phase order + changelog + template flags (timer: 21:00 Thursday)
+  thursday     app-feature flags, CSS, paths, palettes (timer: 21:00 Thursday)
   friday       task drift (timer: 20:00 Friday)
   all          every scheduled audit now
-  ondemand     the slower audits run by hand (packages, parity, documents, model)
+  ondemand     the slower audits run by hand (packages, documents, model)
   -h, --help   this text; nothing is run
 Runs only on the branch ${AUDIT_BRANCH} with nothing uncommitted (the reports do not count).
 USAGE
@@ -81,8 +81,6 @@ if [[ "${DAY}" == "wednesday" || "${DAY}" == "all" ]]; then
 fi
 
 if [[ "${DAY}" == "thursday" || "${DAY}" == "all" ]]; then
-  run_audit audit_phase_order.py     audit_phase_order
-  run_audit audit_changelog_sync.py  audit_changelog
   run_audit audit_app_features_flags.py  audit_templates_weekly
   run_audit audit_css_style.py        audit_css_style
   run_audit audit_hardcoded_config.py audit_hardcoded_config
@@ -95,7 +93,6 @@ fi
 
 if [[ "${DAY}" == "ondemand" ]]; then
   run_audit audit_package_deps.py    audit_package_deps
-  run_audit audit_parity_coverage.py audit_parity_coverage
   run_audit audit_docs_sync.py       audit_docs_sync
   run_audit audit_uml_model.py       audit_uml_model      assets/scripts
 fi

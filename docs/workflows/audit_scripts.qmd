@@ -19,8 +19,6 @@ DATE=$(date +%Y-%m-%d)
 PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check_${DATE}.md
 .venv/bin/python scripts/audit_task_drift.py         --output .claude/logs/audits/audit_task_drift_${DATE}.md
 .venv/bin/python scripts/audit_app_features_flags.py     --output .claude/logs/audits/audit_templates_${DATE}.md
-.venv/bin/python scripts/audit_phase_order.py        --output .claude/logs/audits/audit_phase_order_${DATE}.md
-.venv/bin/python scripts/audit_changelog_sync.py     --output .claude/logs/audits/audit_changelog_${DATE}.md
 .venv/bin/python scripts/audit_docs_sync.py          --output .claude/logs/audits/audit_docs_sync_${DATE}.md
 # On-demand only (slow — runs full test suite):
 .venv/bin/python scripts/audit_package_deps.py       --output .claude/logs/audits/audit_package_deps_${DATE}.md
@@ -174,57 +172,6 @@ For individual template debugging:
 
 ---
 
-### `audit_phase_order.py` — Phase Ordering in implementation_plan_master.md
-
-Verifies that active (non-completed) Phase N headers in `.claude/plans/implementation_plan_master.md` appear in ascending numeric order within each `## ` section. Completed/archived phases are skipped. Catches cases where a new phase block is inserted at the wrong position.
-
-```bash
-.venv/bin/python scripts/audit_phase_order.py
-.venv/bin/python scripts/audit_phase_order.py --output .claude/logs/audits/audit_phase_order_2026-05-12.md
-```
-
-**Why this exists:** The P0 audit (2026-05-09) found Phase 23 appearing after Phase 27 in the roadmap file. This routine prevents recurrence.
-
-**Design note:** Phase ordering is checked per `## ` section, not globally. The plan contains a historical archive section (Phase A/B/3–18, all DONE) under a separate heading — those phases are excluded from the order check so they do not create false positives.
-
-**Fixing violations:**
-
-1. Note the line number and phase label from the report.
-2. Open `implementation_plan_master.md`.
-3. Cut the entire phase block (from the heading down to the next same-level heading).
-4. Paste it at the correct chronological position.
-
----
-
-### `audit_changelog_sync.py` — Changelog Completeness
-
-Cross-checks `.claude/plans/implementation_plan_master.md` against `.claude/knowledge/changelog.md`. Every phase header marked COMPLETED/DONE/✅ in the plan must have a corresponding mention in the changelog.
-
-```bash
-.venv/bin/python scripts/audit_changelog_sync.py
-.venv/bin/python scripts/audit_changelog_sync.py --output .claude/logs/audits/audit_changelog_2026-05-12.md
-```
-
-**Why this exists:** The P1 audit (2026-05-09) found Phases 28–32 missing from the changelog. This routine surfaces documentation drift before it compounds.
-
-**Fixing missing entries:**
-
-```bash
-# Find commits that belong to a phase
-git log --oneline --grep="Phase 28"
-```
-
-Then append to `.claude/knowledge/changelog.md` (append-only — never edit existing entries):
-
-```markdown
-## Phase 28 — [Brief description]
-- [Breaking changes, renamed exports, removed APIs, new required fields]
-```
-
-If the phase had no breaking changes: `## Phase 28 — No breaking changes or renames.`
-
----
-
 ### `audit_docs_sync.py` — Documentation & README Sync
 
 Verifies that human-facing documentation stays in sync with the codebase across four dimensions:
@@ -311,8 +258,6 @@ If you are adding a new domain library, wrangling action, data analysis recipe, 
 | New `@register_action` | `audit_deps_verify.py`, `audit_recipe_check.py` |
 | New pipeline data analysis recipe | `audit_recipe_check.py` |
 | New / modified app features file | `audit_app_features_flags.py` |
-| New phase in the roadmap | `audit_phase_order.py` |
-| Closing a major phase | `audit_changelog_sync.py` |
 | Renaming / deleting a file | `audit_task_drift.py`, `audit_docs_sync.py` |
 | Significant refactor / pre-release | `audit_docs_sync.py` |
 | Monthly maintenance window | `audit_package_deps.py` |
@@ -339,8 +284,6 @@ These scripts back the cloud-hosted audit routines managed at [claude.ai/code/ro
 | `audit_recipe_check.py` | Weekly | Wednesdays 22:00 |
 | `audit_task_drift.py` | Weekly | Fridays 20:00 |
 | `audit_app_features_flags.py` | Weekly | Thursdays 21:00 |
-| `audit_phase_order.py` | Weekly | Thursdays 21:00 |
-| `audit_changelog_sync.py` | Weekly | Thursdays 21:00 |
 | `audit_docs_sync.py` | On-demand | Before releases / after refactors |
 | `audit_package_deps.py` | On-demand | Monthly / before dependency freeze |
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=SPARMVET VIZ Audit — Thursday (phase order + changelog + template flags)
+Description=SPARMVET VIZ Audit — Thursday (app-feature flags + CSS + paths + palettes)
 
 [Timer]
 OnCalendar=Thu *-*-* 21:00:00
