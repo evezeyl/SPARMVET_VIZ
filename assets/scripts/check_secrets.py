@@ -77,7 +77,7 @@ def _in_tests(path: str) -> bool:
 def _is_not_a_secret(path: str, match: re.Match, value: str) -> bool:
     name = match.group(0)[:match.start("value") - match.start()].lower()
     if re.search(r"(?:env|var|variable)[\"'\]]*\s*[:=(]?\s*(?::\s*str\s*=\s*)?[rbuf\"' ]*$", name) and re.fullmatch(r"[A-Z][A-Z0-9_]+", value):
-        return True                                             # `api_key_env: "SOME_API_KEY"`: the name of the environment variable that holds the key
+        return True                                             # `token_env: "SOME_TOKEN_NAME"`: the name of the environment variable that holds the value
     if "id-token" in name and value in ("read", "write", "none"):
         return True                                             # a permission of a GitHub workflow
     return len(value) < 3 or (path, value) in NOT_SECRETS or (_in_tests(path) and value in ALLOWED_IN_TESTS)

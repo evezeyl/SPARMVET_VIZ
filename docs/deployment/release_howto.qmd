@@ -85,7 +85,9 @@ It approximates a user without rights (uv and Python in a temporary folder, noth
 
 # 4. Publish a release
 
-Nothing is published automatically. When the run is green:
+Nothing is published automatically. Before each release, read Anthropic's terms for Claude again ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) and check that the texts about the helper still hold; write the date here. Last reading: 2026-12-24.
+
+When the run is green:
 
 1. Download the artifacts of the run (`sparmvet-demo-Windows`, `sparmvet-demo-Linux`), or build the zips yourself.
 2. Make a GitHub release and attach the zips (the maker of the repository does this):

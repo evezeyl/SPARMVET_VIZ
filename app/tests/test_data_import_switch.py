@@ -16,9 +16,7 @@ from shiny import reactive, render
 
 import app.handlers.data_import_handlers as handlers
 import app.handlers.example_data_handlers as example_data_handlers
-from app.handlers.example_data_handlers import notice_ui
 from app.modules.data_import_check import offered_tables
-from app.modules.example_data_use import can_replace
 from app.modules.sidebar_registry import is_panel_active
 from app.tests.home_harness import Home, ViewWorld
 from app.tests.test_data_import_session import M_NEW, T_OTHER, Panel, World, _earlier_session_with_a_step
@@ -26,7 +24,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache
 
 META, DATA = "metadata_ingestion_enabled", "data_ingestion_enabled"
 UPLOAD_EFFECTS = {"_handle_multi_upload", "_handle_apply", "_handle_new_session_yes"}
-COMBINATIONS = [((), False), ((META,), True), ((DATA,), True), ((META, DATA), True)]
+COMBINATIONS = [((), False), ((META,), True), ((META, DATA), True)]   # data without metadata: the app refuses to start (D-1880)
 
 
 @pytest.fixture(autouse=True)
@@ -61,17 +59,13 @@ def test_home_registers_the_upload_effects_per_flag_combination(tmp_path, monkey
     assert present == (UPLOAD_EFFECTS if registered else set()), (flags, present)
 
 
-@pytest.mark.parametrize("flags, file_name, text, ds_id, flag_named", [
-    ((META,), "other_T.tsv", T_OTHER, "T", "upload of data files"),
-    ((DATA,), "meta.tsv", M_NEW, "metadata_schema", "upload of a metadata file"),
-])
-def test_a_kind_that_is_off_is_refused_in_the_shared_effects_and_nothing_is_kept(world, monkeypatch, flags, file_name, text, ds_id, flag_named):
-    panel = Panel(world, monkeypatch, "s", flags=flags)
-    panel.choose(world.upload(file_name, text, ds_id))
+def test_a_data_file_is_refused_where_the_data_upload_is_off_and_nothing_is_kept(world, monkeypatch):
+    panel = Panel(world, monkeypatch, "s", flags=(META,))
+    panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
     panel.apply()
     assert world.stored() == [] and world.orch.session_files("tiny") == {}, "a kind that is switched off was kept"
     assert panel.modals == [] and panel.triggered() == 0
-    assert len(panel.texts) == 1 and flag_named in panel.texts[0] and "nothing was imported" in panel.texts[0] and "ask the person who runs" in panel.texts[0] and "_enabled" not in panel.texts[0], panel.texts
+    assert len(panel.texts) == 1 and "upload of data files" in panel.texts[0] and "nothing was imported" in panel.texts[0] and "ask the person who runs" in panel.texts[0] and "_enabled" not in panel.texts[0], panel.texts
     # the answer of the new-session question refuses the same way when files of that kind were asked
     panel.run("_handle_new_session_yes")
     assert world.stored() == []
@@ -104,35 +98,15 @@ def test_nothing_to_apply_and_nothing_chosen_does_nothing(world, monkeypatch):
 
 # -- the panel itself and what it offers, per flag (the data part alone is a panel) -----------------------------------------
 
-@pytest.mark.parametrize("flags, shown", [((), False), ((META,), True), ((DATA,), True), ((META, DATA), True)])
+@pytest.mark.parametrize("flags, shown", COMBINATIONS)
 def test_the_panel_is_shown_when_either_kind_of_upload_is_on(flags, shown):
     boot = type("Boot", (), {"is_enabled": lambda self, flag: flag in flags})()
     assert is_panel_active("data_import", boot) is shown
 
 
-@pytest.mark.parametrize("data_on, meta_on, offered", [(True, True, ["T", "U", "metadata_schema"]), (True, False, ["T", "U"]), (False, True, ["metadata_schema"]), (False, False, [])])
+@pytest.mark.parametrize("data_on, meta_on, offered", [(True, True, ["T", "U", "metadata_schema"]), (False, True, ["metadata_schema"]), (False, False, [])])
 def test_only_the_tables_of_the_uploads_that_are_on_are_offered(data_on, meta_on, offered):
     assert offered_tables({"U": {}, "metadata_schema": {}, "T": {}}, data_on=data_on, meta_on=meta_on) == offered
-
-
-@pytest.mark.parametrize("tables, data_on, meta_on, replace", [
-    (["T"], True, False, True),
-    (["T", "metadata_schema"], True, False, False),      # the metadata could not be uploaded after "Replace it": the question does not offer it
-    (["T", "metadata_schema"], True, True, True),
-    (["T", "metadata_schema"], False, True, True),       # as before
-    (["T"], False, False, False),
-])
-def test_replace_the_example_data_is_offered_only_when_the_panel_can_take_it(tables, data_on, meta_on, replace):
-    assert can_replace(tables, data_on=data_on, meta_on=meta_on) is replace
-
-
-def test_without_the_metadata_upload_the_question_says_that_the_example_metadata_stays():
-    """Data files uploaded after Continue are joined to the example metadata (the metadata cannot be uploaded): the question says it."""
-    example = SimpleNamespace(entries={}, unlisted=[], problems=[])
-    said = str(notice_ui("r", example, can_replace=False, panel=True))
-    assert "the example metadata cannot be replaced in this setup" in said and "used together with the example metadata" in said
-    assert "opens the Data Import panel" not in said, "a button that is not there is not explained"
-    assert "opens the Data Import panel" in str(notice_ui("r", example, can_replace=True, panel=True))
 
 
 # -- the handlers use the two rules (a rule that is right and not asked is no rule) ---------------------------------------
@@ -140,15 +114,13 @@ def test_without_the_metadata_upload_the_question_says_that_the_example_metadata
 def test_the_file_picker_of_the_panel_accepts_what_the_rule_says_for_the_offered_tables(world, monkeypatch):
     seen = []
     monkeypatch.setattr(handlers, "picker_accept", lambda schemas, offered: seen.append(list(offered)) or [".from_the_rule"])
-    panel = Panel(world, monkeypatch, "s", flags=(DATA,))
+    panel = Panel(world, monkeypatch, "s", flags=(META, DATA))
     handlers.bootloader.get_testing_mode = lambda: True
     html = str(panel.run("data_import_ui"))
-    assert 'accept=".from_the_rule"' in html and seen == [offered_tables(world.orch.dataset_schemas("tiny"), data_on=True, meta_on=False)], (html, seen)
+    assert 'accept=".from_the_rule"' in html and seen == [offered_tables(world.orch.dataset_schemas("tiny"), data_on=True, meta_on=True)], (html, seen)
 
 
 @pytest.mark.parametrize("flags, tables, offered", [
-    ((DATA,), ["T", "metadata_schema"], False),
-    ((DATA,), ["T"], True),
     ((META,), ["T", "metadata_schema"], True),
     ((META, DATA), ["T", "metadata_schema"], True),
     ((), ["T"], False),
