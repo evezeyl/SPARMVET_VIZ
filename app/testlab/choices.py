@@ -44,6 +44,16 @@ def _headers(info: dict) -> Optional[tuple]:
         return None
 
 
+ANON_PREFIX = "ANON"                  # what the Anonymise boxes start with, and what is used when a box is emptied (told to the user)
+ANON_FORMAT = "SUBJ_{:05d}"
+
+
+def used_value(typed, default: str) -> tuple:
+    """(the value the tool uses, True when the box was empty and the usual value stands in). The one rule of the handlers and of the list of choices."""
+    text = "" if typed is None else str(typed)
+    return (text, False) if text else (default, True)
+
+
 def _dummy(read: Reader) -> list:
     files = _files(read, "tl_dummy_files")
     if not files:
@@ -72,9 +82,10 @@ def _dummy(read: Reader) -> list:
     seed = _text(read, "tl_dummy_seed")
     if seed:
         out.append(words.choice_dummy_seed(seed))
-    prefix = _text(read, "tl_dummy_prefix")
-    if prefix:
-        out.append(words.choice_dummy_prefix(prefix))
+    typed = read("tl_dummy_prefix")
+    if typed is not None:
+        prefix, empty = used_value(typed, dummy.DEFAULT_PREFIX)
+        out.append(words.used_default("A fake id starts with", prefix) if empty else words.choice_dummy_prefix(prefix))
     earlier = _files(read, "tl_dummy_ids_from")
     if earlier:
         out.append(words.choice_dummy_ids_from(earlier[0]["name"]))
@@ -95,12 +106,12 @@ def _anonymise(read: Reader) -> list:
     pattern = {"sequential": "numbered (ANON_0001)", "hash": "a code from the original id", "custom": "your own format"}.get(str(read("tl_anon_pattern")), "")
     if pattern:
         out.append(words.choice_value("The new ids are", pattern))
-    prefix = _text(read, "tl_anon_prefix")
-    if str(read("tl_anon_pattern")) != "custom" and prefix:
-        out.append(words.choice_value("A new id starts with", prefix))
-    custom = _text(read, "tl_anon_custom_fmt")
-    if str(read("tl_anon_pattern")) == "custom" and custom:
-        out.append(words.choice_value("Format of the new ids", custom))
+    name, label, default = (("tl_anon_custom_fmt", "Format of the new ids", ANON_FORMAT) if str(read("tl_anon_pattern")) == "custom"
+                            else ("tl_anon_prefix", "A new id starts with", ANON_PREFIX))
+    typed = read(name)
+    if typed is not None:
+        value, empty = used_value(typed, default)
+        out.append(words.used_default(label, value) if empty else words.choice_value(label, value))
     return out
 
 

@@ -6,6 +6,7 @@ hold REAL values, and the zip that is downloaded holds dummy files that share th
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_dummy_screen_browser.py -q
 """
 import io
+import re
 import os
 import zipfile
 
@@ -46,9 +47,14 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     expect(plan).to_contain_text("REAL values", timeout=30_000)                          # the list of the real-value columns is shown before generating
     expect(plan).to_contain_text("This tool does not anonymise")
     expect(plan).to_contain_text("meta.csv is written as meta_dummy.tsv: a tab-separated UTF-8 file")      # said before generating (item 348 (c))
-    assert page.locator("#tl_dummy_download").count() == 1
+    button = page.locator("#tl_dummy_download")
+    expect(button).to_have_text("Download the dummy files and their record (.zip)")
+    expect(button).to_have_class(re.compile(r"spv-tl-btn spv-tl-primary"))
+    page.fill("#tl_dummy_prefix", "")
+    _wait_shiny(page)
     page.click("#tl_dummy_generate")
     expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=30_000)
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("A fake id starts with: ID (the box is empty, so this is used).")
     with page.expect_download() as dl:
         page.click("#tl_dummy_download")
     zf = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), "rb").read()))

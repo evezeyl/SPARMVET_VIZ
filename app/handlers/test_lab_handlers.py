@@ -26,7 +26,7 @@ from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
 from shiny.types import SilentException
 
-from app.testlab import words
+from app.testlab import choices, words
 from utils.error_notice import notice
 
 
@@ -75,7 +75,7 @@ def define_server(
             ui.output_ui("tl_dummy_plan_ui"),
             ui.input_action_button("tl_dummy_generate", "Generate dummy data", class_="btn btn-primary btn-sm mt-2"),
             ui.output_ui("tl_dummy_status_ui"),
-            ui.download_button("tl_dummy_download", "Download the files (zip)", class_="btn btn-primary btn-sm mt-1"),
+            ui.div(ui.download_button("tl_dummy_download", words.DOWNLOAD_DUMMY, class_="spv-tl-btn spv-tl-primary"), class_="mt-1"),
             class_="p-2",
         )
 
@@ -192,11 +192,13 @@ def define_server(
             if ids_file:
                 known, sha = dummy.read_id_map(Path(ids_file[0]["datapath"]))
                 ids_from = {"name": ids_file[0]["name"], "sha256": sha}
-            result = dummy.make_dummy(tables, seed, id_prefix=(input.tl_dummy_prefix() or dummy.DEFAULT_PREFIX), id_map=known)
+            prefix, prefix_empty = choices.used_value(input.tl_dummy_prefix(), dummy.DEFAULT_PREFIX)
+            result = dummy.make_dummy(tables, seed, id_prefix=prefix, id_map=known)
             files = dummy.output_files(result, tables, keep_id_map=bool(input.tl_dummy_keep_map()), ids_from=ids_from)
         except (dummy.DummyRefused, OSError) as exc:
             return {"error": str(exc)}
-        return {"files": files, "zip": dummy.zip_bytes(files), "seed": seed, "result": result}
+        return {"files": files, "zip": dummy.zip_bytes(files), "seed": seed, "result": result,
+                "defaults": [words.used_default("A fake id starts with", prefix)] if prefix_empty else []}
 
     @output
     @render.ui
@@ -210,6 +212,7 @@ def define_server(
         return ui.div(
             ui.p(f"Made with seed {r['seed']}: " + "; ".join(lines) + ". The record file (dummy_data.yaml) is in the zip.", class_="text-muted small mt-1"),
             ui.p("The id map is in the zip and holds REAL ids: do not share it.", class_="text-warning small") if "dummy_id_map.tsv" in r["files"] else ui.div(),
+            *[ui.p(note, class_="small mb-1") for note in r["defaults"]],
             *[ui.p(note, class_="small mb-1") for note in r["result"].plan.written_as],
             *[ui.p("New ids: " + note, class_="small mb-1") for note in r["result"].plan.notes],
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in r["result"].plan.warnings],
@@ -257,11 +260,11 @@ def define_server(
             # shown and hidden by the page, never drawn again: what was typed stays when the pattern changes
             ui.panel_conditional(
                 "input.tl_anon_pattern !== 'custom'",
-                ui.input_text("tl_anon_prefix", "Prefix", value="ANON", placeholder="e.g. SUBJ"),
+                ui.input_text("tl_anon_prefix", "Prefix", value=choices.ANON_PREFIX, placeholder="e.g. SUBJ"),
             ),
             ui.panel_conditional(
                 "input.tl_anon_pattern === 'custom'",
-                ui.input_text("tl_anon_custom_fmt", "Custom format string", value="SUBJ_{:05d}", placeholder="e.g. SUBJ_{:05d} or P{i:03d}"),
+                ui.input_text("tl_anon_custom_fmt", "Custom format string", value=choices.ANON_FORMAT, placeholder="e.g. SUBJ_{:05d} or P{i:03d}"),
             ),
             ui.input_action_button(
                 "tl_anon_run", "Anonymise",
@@ -272,8 +275,7 @@ def define_server(
             ui.output_data_frame("tl_anon_preview_table"),
             ui.download_button(
                 "tl_anon_download",
-                "Download ZIP (files to share + private mapping)",
-                class_="btn btn-primary btn-sm mt-1",
+                words.DOWNLOAD_ANON, class_="spv-tl-btn spv-tl-primary",
             ),
             class_="p-2",
         )
@@ -337,15 +339,22 @@ def define_server(
             return {"error": words.ANON_PERSONAL_UNREAD}    # never go on without them: the file would look safe with them in it
 
         pattern = input.tl_anon_pattern() or "sequential"
+        defaults = []
         if pattern == "custom":
             try:
-                pattern = input.tl_anon_custom_fmt() or "SUBJ_{:05d}"
+                typed_format = input.tl_anon_custom_fmt()
             except Exception:
-                pattern = "SUBJ_{:05d}"
+                typed_format = None
+            pattern, empty = choices.used_value(typed_format, choices.ANON_FORMAT)
+            if empty:
+                defaults.append(words.used_default("Format of the new ids", pattern))
         try:
-            prefix = input.tl_anon_prefix() or "ANON"
+            typed_prefix = input.tl_anon_prefix()
         except Exception:
-            prefix = "ANON"
+            typed_prefix = None
+        prefix, empty = choices.used_value(typed_prefix, choices.ANON_PREFIX)
+        if empty and input.tl_anon_pattern() != "custom":
+            defaults.append(words.used_default("A new id starts with", prefix))
 
         anon = Anonymiser()
         with tempfile.TemporaryDirectory() as tmp:
@@ -378,6 +387,7 @@ def define_server(
                 "zip_bytes": buf.getvalue(),
                 "stem": Path(info["name"]).stem,
                 "name": info["name"],
+                "defaults": defaults,
             }
 
     @output
@@ -395,7 +405,8 @@ def define_server(
         return ui.p(
             f"Anonymised {df.height} rows x {df.width} columns. "
             f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). "
-            + words.ANON_FILE_NAMES.format(name=result["name"], stem=words.ANON_DATA_NAME) + " " + words.ANON_NOTE_AFTER,
+            + words.ANON_FILE_NAMES.format(name=result["name"], stem=words.ANON_DATA_NAME) + " " + words.ANON_NOTE_AFTER
+            + "".join(" " + line for line in result["defaults"]),
             class_="text-muted small mt-1",
         )
 

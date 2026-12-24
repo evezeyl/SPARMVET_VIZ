@@ -265,7 +265,10 @@ DECIDED = "Decided."
 UNDONE = "Undone."
 RIGHT_EMPTY = "Decisions appear here after the files are checked."
 SAVE_CHOICES = "Save my choices so far"
-DOWNLOAD_COPIES = "Download the corrected copies (.zip)"
+# the three downloads of the lab have one form: "Download the <what is in the file> (.zip)" (PROVISIONAL words)
+DOWNLOAD_COPIES = "Download the corrected copies and their record (.zip)"
+DOWNLOAD_DUMMY = "Download the dummy files and their record (.zip)"
+DOWNLOAD_ANON = "Download the files to share and the private mapping (.zip)"
 WRITE_BUTTON = "Write the corrected copies"
 NEXT_ITEM = "Next item"
 PREVIOUS_ITEM = "Previous item"
@@ -912,6 +915,11 @@ def choice_dummy_linked(file: str, columns: Sequence[str]) -> str:
 
 def choice_dummy_seed(seed: str) -> str:
     return f"Seed: {seed}. The same files, choices and seed give the same files."
+
+
+def used_default(label: str, value: str) -> str:
+    """A box was emptied: the value the tool uses in its place, said with it (PROVISIONAL words)."""
+    return f"{label}: {value} (the box is empty, so this is used)."
 
 
 def choice_dummy_prefix(prefix: str) -> str:
