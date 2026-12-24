@@ -1201,6 +1201,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **438 (BLUEPRINT; a session whose change history was cut off, the coordinator's question 3d) :** Her answer (Eve, 2026-12-24): option A: it opens read-only, says that the last change may be incomplete, and offers to save it as a new session.
 
+**439 (BLUEPRINT; a data file name the import cannot take, the coordinator's question 3e) :** Her answer (Eve, 2026-12-24): option A: the session export refuses and names the file; nothing is renamed.
+
 
 
 
