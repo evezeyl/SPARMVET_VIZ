@@ -1261,6 +1261,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **468 (data files with very old line endings, changes 467) :** Her answer (Eve, 2026-12-24): A, the app refuses such a file and says why and how to convert it. It replaces 467: it is not only a known limit.
 
+**469 (TEST_LAB, Dummy data and Anonymise; download after a change) :** Her answer (Eve, 2026-12-24): B, after a setting or a file is changed the download is closed, with a line that says something was changed and to run it again.
+
 
 
 
