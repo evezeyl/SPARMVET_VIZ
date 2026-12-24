@@ -1265,6 +1265,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **470 (TEST_LAB, older text encodings) :** Her answer (Eve, 2026-12-24): A, the choice of encoding stays in "Prepare and check files" only, and it must be ensured that what the conversion writes is usable by the app.
 
+**471 (TEST_LAB; a fault she saw in a first trial) :** Report (Eve, 2026-12-24): after uploading a file again, the screen still used the old files; after a page refresh and a new start it worked. Not reproduced yet.
+
 
 
 
