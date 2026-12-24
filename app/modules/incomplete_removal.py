@@ -16,14 +16,19 @@ drawn from, as it is now (audited where an audit step changes it, else original)
 A figure that cannot be checked because the column is not followed (or was removed on the way), and whose table has a column of the same name, says so as a fact (`NotChecked.same_name`): the
 same name is not proof of the same thing, so it is not counted as holding rows and no place is named for it; the user looks at it.
 
+A FIGURE WHOSE TABLE HAS NO COLUMN OF THE CONDITION (a count, a total) can still count the removed rows, so it is never passed over. On each path back from the figure the first place that has
+the column (by the name the walk proves) is looked at, as it is now (`_nearest_places`): all of them still hold rows the condition removes: the figure may still count them, and it is one of the
+figures to act on; none does: it does not count them; they differ, or a table on the way has a column of that name the walk does not link, cannot be read, or no path holds it: the app cannot
+tell, and says so. "May": a step inside the counting table can drop those rows before it counts. No table is built for this: the places of the recipe are read as they are.
+
 The column in a figure's table is the one the lineage walk (`utils.lineage_walk.walk`, the walk of the audit dialog) gives for that figure from the places the condition is written at.
 
 (b) WHERE TO ACT. For the figures that hold rows, the places upstream of them, in the order of the recipe (tier 1 before tier 2 before tier 3), whose table still holds matching rows and where a
 step can be written: the earliest ones (a place is not named when a place before it on the same path holds rows). A figure with none is said to have none. The metadata table is never a place.
 
-THE WORDS are short where they are always shown (how many figures, that it can be right, the first places, and the figures not checked split by what the user can do: to look at, named and
-clickable, because their table has a column of the same name; nothing to do, one quiet line, because their table has none; any other reason, named) and full in "All places" (the conditions
-written out, the figures with their rows, how to remove them, the reasons with every figure, what the note does not check). A reason is said once for its group. On a table no audit step reaches, the words do not speak of a step there.
+THE WORDS are short where they are always shown (how many figures hold the rows or may count them, that it can be right, the first places, the figures to look at because their table has a
+column of the same name, any other reason, the totals the app cannot tell about, and the number of totals that do not count them) and full in "All places" (the conditions written out, every
+figure with its rows or reason, how to remove them, what the note does not check). Every figure named can be clicked. A reason is said once for its group. On a table no audit step reaches, the words do not speak of a step there.
 
 THE BOUNDS protect the right panel from a wait: at most `MAX_FIGURES_CHECKED` figures per condition and `MAX_CONDITIONS_CHECKED` conditions. What is beyond them is said, and the end line
 "No checked figure holds rows ..." is never written for a condition with a figure that was left out by a bound.
@@ -45,7 +50,7 @@ Consumed by: app/handlers/home_theater.py (`_incomplete_at`); app/handlers/audit
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import polars as pl
@@ -80,8 +85,8 @@ HOW_SENTENCE = "Choose one of these places in Path of the data, press Show, and 
 # what the note does not check (PROVISIONAL words); said once, in "All places" of every note that has a condition
 LIMIT_SENTENCE = ("Only figures are checked. Totals and scores computed before the place of a step still include the removed rows and are not checked; "
                   "original tables are exported as they are.")
-RIGHT_SENTENCE = "This can be right (e.g. QC)."
-START_HEADING = "Start at"      # the places written after it are the earliest ones where the condition can be added too (answer 412)
+RIGHT_SENTENCE = "This can be right, for example for quality control."
+START_HEADING = "To remove them there too, start at"      # the places written after it are the earliest ones where the condition can be added too (answer 412)
 
 
 @dataclass(frozen=True)
@@ -117,18 +122,22 @@ class Condition:
     places: Tuple[str, ...] = ()
     no_place: Tuple[str, ...] = ()
     skipped: bool = False
+    counted: Tuple[str, ...] = ()           # figures without the column whose nearest tables with it all still hold rows the condition removes: they may still be counted there
+    totals_clean: Tuple[str, ...] = ()      # figures without the column whose nearest tables with it hold none: they do not count them
+    unknown: Tuple[str, ...] = ()           # figures without the column for which the app cannot tell
     short: str = ""
     on_id: bool = False      # the condition is on an entity id column of the recipe, under one of the names it has where it is written
 
 
 @dataclass(frozen=True)
 class Figure:
-    """A figure named in the note: its plot id (the page shows that figure when the name is clicked) and the name "Path of the data" writes."""
+    """A figure named in the note: its plot id (the page shows that figure when the name is clicked), the name "Path of the data" writes and what is said after it ("All places" only)."""
     plot: str
     name: str
+    tail: str = ""
 
     def __str__(self) -> str:
-        return self.name
+        return self.name + self.tail
 
 
 @dataclass(frozen=True)
@@ -247,12 +256,10 @@ def _conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[str, An
 
 
 class _Followed:
-    """The column of one condition in the lineage, from every place it is written at: `name(node)` the one name it has at a place or figure that the walk proves (None otherwise), `gone(node)` True
-    when a step removed it on the way there, `lines` the ticked places (never a figure, never the metadata)."""
+    """The column of one condition in the lineage, from every place it is written at: `name(node)` the one name it has at a place or figure that the walk proves (None otherwise)."""
 
     def __init__(self, graph: RecipeGraph, plans: Any, written: Sequence[Tuple[str, str]]) -> None:
         names: Dict[str, set] = {}
-        self._gone: set = set()
         for place, column in dict.fromkeys(written):
             found = _walk(graph, plans, place, column)
             if found is None:
@@ -261,16 +268,11 @@ class _Followed:
                 if line.state == TICK and len({o.name for o in line.occurrences}) == 1:
                     for node in (line.place, *line.covers):
                         names.setdefault(node, set()).add(line.occurrences[0].name)
-            for gone in found.gone:
-                self._gone.update((gone.place, *gone.covers))
         self._names = names
 
     def name(self, node: str) -> Optional[str]:
         found = self._names.get(node, set())
         return next(iter(found)) if len(found) == 1 else None
-
-    def gone(self, node: str) -> bool:
-        return node in self._gone
 
 
 @dataclass(frozen=True)
@@ -324,6 +326,66 @@ def _same_name(read: Callable[[], Any], called: Sequence[str], faults: Tuple[typ
     return next((c for c in called if c in names), "")
 
 
+def _nearest_places(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot: str, place_table: Callable[[str], Any], faults: Tuple[type, ...],
+                    columns_of: Dict[str, Optional[Sequence[str]]], on_id: bool) -> Optional[List[str]]:
+    """For a figure whose table has no column of the condition: on each path back from it, the first place where the column is (by the name the lineage walk proves there), so that what the figure
+    was counted from can be looked at. None when that cannot be told: a table on the way has a column of the same name the walk does not link (a join the app does not follow), cannot be read, or
+    no path holds the column, or (for a sample id) a path ends without it at a table that declares a sample id. Any other path with no such column is left out. Only the
+    places of the recipe are looked at (never the source file, never the metadata). `columns_of` keeps the columns of a place read once."""
+    places = set(graph.places())
+    found: List[str] = []
+    seen: set = set()
+    stack = [p for p in graph.parents(f"P:{plot}") if p in places]
+    while stack:
+        place = stack.pop(0)
+        if place in seen:
+            continue
+        seen.add(place)
+        if place not in columns_of:
+            try:
+                columns_of[place] = place_table(place).collect_schema().names()
+            except faults:
+                columns_of[place] = None
+        names = columns_of[place]
+        if names is None:
+            return None
+        column = followed.name(place)
+        if column is not None and column in names:
+            found.append(place)
+        elif any(c in names for c in called):
+            return None
+        else:
+            above = [p for p in graph.parents(place) if p in places]
+            if not above and on_id and graph.declared_entity_keys(graph.node(place).table):
+                return None          # a table of samples that lost the column: what was counted from it cannot be looked at
+            stack.extend(above)
+    return found or None
+
+
+def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plots: Sequence[str], params: Dict[str, Any], place_table: Callable[[str], Any], id_columns: Sequence[str],
+            faults: Tuple[type, ...]) -> Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]:
+    """(counted, clean, unknown) for the figures without the column: counted when every nearest place with the column still holds rows the condition removes, clean when none does, unknown
+    when that cannot be told or when they differ (a count of a join that is not a place of its own: which side it counts is not known)."""
+    counted: List[str] = []
+    clean: List[str] = []
+    unknown: List[str] = []
+    on_id = any(c in id_columns for c in called)
+    columns_of: Dict[str, Optional[Sequence[str]]] = {}
+    holding: Dict[str, Optional[bool]] = {}
+    for plot in plots:
+        places = _nearest_places(graph, followed, called, plot, place_table, faults, columns_of, on_id)
+        states: set = set()
+        for place in places or ():
+            if place not in holding:
+                try:
+                    holding[place] = _matching(lambda: place_table(place), params, followed.name(place), id_columns, faults).rows > 0
+                except _NotJudged:
+                    holding[place] = None
+            states.add(holding[place])
+        (counted if states == {True} else clean if states == {False} else unknown).append(plot)
+    return tuple(counted), tuple(clean), tuple(unknown)
+
+
 def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[str, Any]], written_of: Callable[[str], Sequence[str]], figure_table: Callable[[str], Any],
                      place_table: Callable[[str], Any], id_columns: Sequence[str], faults: Tuple[type, ...] = (), max_conditions: int = MAX_CONDITIONS_CHECKED,
                      max_figures: int = MAX_FIGURES_CHECKED) -> List[Condition]:
@@ -345,6 +407,7 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
         holds: List[FigureRows] = []
         not_checked: List[NotChecked] = []
         clean = 0
+        without: List[str] = []           # the figures whose table has no column of the condition
         for index, plot in enumerate(plots):
             node = f"P:{plot}"
             column = followed.name(node)
@@ -356,8 +419,10 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
                 if same is None:
                     not_checked.append(NotChecked(plot, NOT_READ))
                     continue
-                why = no_column(params["column"]) if followed.gone(node) and not same else NOT_FOLLOWED
-                not_checked.append(NotChecked(plot, why, same))
+                if not same:
+                    without.append(plot)
+                    continue
+                not_checked.append(NotChecked(plot, NOT_FOLLOWED, same))
                 continue
             if index >= max_figures:
                 not_checked.append(NotChecked(plot, OVER_FIGURES))
@@ -365,18 +430,23 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
             try:
                 found = _matching(lambda p=plot: figure_table(p), params, column, id_columns, faults)
             except _NotJudged as told:
-                not_checked.append(NotChecked(plot, told.why))
+                if told.why == no_column(column) and not _same_name(lambda p=plot: figure_table(p), called, faults):
+                    without.append(plot)
+                else:
+                    not_checked.append(NotChecked(plot, told.why))
                 continue
             if found.rows:
                 holds.append(FigureRows(plot, column, found.rows, found.samples, found.empty))
             else:
                 clean += 1
-        act, no_place = _where_to_act(graph, places, followed, holds, params, place_table, id_columns, faults)
-        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=any(c in id_columns for c in called)))
+        counted, totals_clean, unknown = _totals(graph, followed, called, without, params, place_table, id_columns, faults)
+        act, no_place = _where_to_act(graph, places, followed, [*(f.plot for f in holds), *counted], params, place_table, id_columns, faults)
+        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=any(c in id_columns for c in called),
+                             counted=counted, totals_clean=totals_clean, unknown=unknown))
     return out
 
 
-def _where_to_act(graph: RecipeGraph, places: Sequence[str], followed: _Followed, holds: Sequence[FigureRows], params: Dict[str, Any], place_table: Callable[[str], Any],
+def _where_to_act(graph: RecipeGraph, places: Sequence[str], followed: _Followed, holds: Sequence[str], params: Dict[str, Any], place_table: Callable[[str], Any],
                   id_columns: Sequence[str], faults: Tuple[type, ...]) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
     """(the places where to act, the holding figures with none): for each holding figure, the places it is built from whose table still holds matching rows, without those that come after another
     such place."""
@@ -394,14 +464,14 @@ def _where_to_act(graph: RecipeGraph, places: Sequence[str], followed: _Followed
     act: set = set()
     none: List[str] = []
     for figure in holds:
-        upstream = set(graph.lineage_back(f"P:{figure.plot}"))
+        upstream = set(graph.lineage_back(f"P:{figure}"))
         found: List[str] = []
         for place in places:
             if place in upstream and not set(found) & set(graph.lineage_back(place)) and still(place):
                 found.append(place)
         act.update(found)
         if not found:
-            none.append(figure.plot)
+            none.append(figure)
     return tuple(p for p in places if p in act), tuple(none)
 
 
@@ -424,41 +494,52 @@ def _rows_words(f: FigureRows, column: str) -> str:
     return what
 
 
-def _not_checked_groups(item: Condition) -> Tuple[Dict[str, List[str]], List[str], Dict[str, List[str]]]:
-    """The figures that were not judged, split by what the user can do: (column of the same name to its figures: look at them; figures whose table has no column of the condition: nothing
-    to do; reason to its figures: any other reason). Plot ids."""
+def _not_checked_groups(item: Condition) -> Tuple[Dict[str, List[str]], Dict[str, List[str]]]:
+    """The figures that were not judged, split by what the user can do: (column of the same name to its figures: look at them; reason to its figures: any other reason). Plot ids."""
     look: Dict[str, List[str]] = {}
-    absent: List[str] = []
     other: Dict[str, List[str]] = {}
     for n in item.not_checked:
         if n.same_name:
             look.setdefault(n.same_name, []).append(n.plot)
-        elif n.why == NOT_FOLLOWED or n.why == no_column(item.column):      # its table was read and has no column of the name
-            absent.append(n.plot)
         else:
             other.setdefault(n.why, []).append(n.plot)
-    return look, absent, other
+    return look, other
 
 
 def _named(plots: Sequence[str], figure_name: Callable[[str], str]) -> Tuple[Tuple[Figure, ...], int]:
     return tuple(Figure(p, figure_name(p)) for p in plots[:FIGURES_NAMED]), max(0, len(plots) - FIGURES_NAMED)
 
 
+def _thing(item: Condition) -> str:
+    return "samples" if item.on_id else "rows"
+
+
+def _counted_part(item: Condition, figure_name: Callable[[str], str]) -> Part:
+    figures, more = _named(item.counted, figure_name)
+    return Part(f"The removed {_thing(item)} may still be counted in {_plural(len(item.counted), 'figure')}", figures=figures, more=more)
+
+
 def _not_checked_parts(item: Condition, figure_name: Callable[[str], str]) -> Tuple[Part, ...]:
-    """The parts of the figures not judged, each reason said once: the figures to look at (named, clickable), one quiet line for those the condition cannot apply to, then any other reason."""
-    look, absent, other = _not_checked_groups(item)
+    """The parts of the figures not judged, each reason said once: the figures to look at (named, clickable), any other reason, the figures that show totals the app cannot tell about, and one
+    quiet line for the figures that show totals which do not count the removed rows."""
+    look, other = _not_checked_groups(item)
     parts: List[Part] = []
     if look:
         plots = [p for found in look.values() for p in found]
-        columns = " or ".join(look)
         figures, more = _named(plots, figure_name)
-        one = len(plots) == 1
-        parts.append(Part(f"Look at {_plural(len(plots), 'figure')}", (f"{'Its' if one else 'Their'} {columns} may differ.",), figures=figures, more=more))
-    if absent:
-        parts.append(Part(lines=(f"{_plural(len(absent), 'figure')} {'has' if len(absent) == 1 else 'have'} no {item.column}.",)))
+        hold = "it holds" if len(plots) == 1 else "they hold"
+        parts.append(Part(f"Look at {_plural(len(plots), 'figure')}", (f"The app cannot tell if {hold} the same {_thing(item)}.",), figures=figures, more=more))
     for why, plots in other.items():
         figures, more = _named(plots, figure_name)
         parts.append(Part(lines=(f"{_plural(len(plots), 'figure')} not checked, {why}:",), figures=figures, more=more))
+    if item.unknown:
+        number = len(item.unknown)
+        figures, more = _named(item.unknown, figure_name)
+        parts.append(Part(lines=(f"{_plural(number, 'figure')} {'shows' if number == 1 else 'show'} totals: the app cannot tell if the removed {_thing(item)} are counted in {'it' if number == 1 else 'them'}.",),
+                          figures=figures, more=more))
+    if item.totals_clean:
+        number = len(item.totals_clean)
+        parts.append(Part(lines=(f"{_plural(number, 'figure')} with totals {'does' if number == 1 else 'do'} not count the removed {_thing(item)}.",)))
     return tuple(parts)
 
 
@@ -469,34 +550,48 @@ def _still_head(figures: int, on_id: bool) -> str:
 
 
 def _holding_block(item: Condition, title: str, figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> Block:
-    """The box of a condition with rows left in figures, in three short parts: in how many figures (and that it can be right), where to start removing them, what was not checked."""
+    """The box of a condition with rows left in figures, or counted in them: in how many figures (and that it can be right), where to start removing them, what was not judged."""
     no_place = (f"No place to add the condition was found for {_plural(len(item.no_place), 'figure')}.",) if item.no_place else ()
-    still = Part(_still_head(len(item.holds), item.on_id), (RIGHT_SENTENCE,) + (() if item.places else no_place))
-    parts = [still]
+    first = (RIGHT_SENTENCE,) + (() if item.places else no_place)
+    parts: List[Part] = []
+    if item.holds:
+        parts.append(Part(_still_head(len(item.holds), item.on_id), first))
+    if item.counted:
+        part = _counted_part(item, figure_name)
+        parts.append(part if item.holds else replace(part, lines=first))
     if item.places:
         parts.append(Part(START_HEADING, places=tuple(place_name(p) for p in item.places[:PLACES_NAMED]), after=no_place, more=max(0, len(item.places) - PLACES_NAMED)))
     parts.extend(_not_checked_parts(item, figure_name))
     return Block(tuple(parts), title)
 
 
-def _full_account(item: Condition, label: str, figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> List[Tuple[str, Tuple[str, ...]]]:
-    """The groups of "All places" for one condition: the condition in full, the figures with their rows, where and how to remove them, what has no place, what cannot be checked."""
+def _full_account(item: Condition, label: str, figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> List[Tuple[str, Tuple[Any, ...]]]:
+    """The groups of "All places" for one condition: the condition in full, the figures with their rows, where and how to remove them, what has no place, what was not judged. Every figure
+    named can be clicked."""
     tail = f" ({label})" if label else ""
+
+    def figures(plots: Sequence[str]) -> Tuple[Figure, ...]:
+        return tuple(Figure(p, figure_name(p)) for p in plots)
+
     out: List[Tuple[str, Tuple[Any, ...]]] = [(f"Condition{tail}", (item.words,))]
     if item.holds:
-        out.append((f"Figures that still hold rows{tail}", tuple(f"{figure_name(f.plot)} ({_rows_words(f, item.column)})" for f in item.holds)))
+        out.append((f"Figures that still hold rows{tail}", tuple(Figure(f.plot, figure_name(f.plot), f" ({_rows_words(f, item.column)})") for f in item.holds)))
+    if item.counted:
+        out.append((f"Figures with totals that may still count the removed {_thing(item)}{tail}", figures(item.counted)))
     if item.places:
         out.append((f"Where to remove them{tail}", tuple(place_name(p) for p in item.places)))
         out.append((f"How{tail}", (HOW_SENTENCE,)))
     if item.no_place:
-        out.append((f"No place to add the condition was found for{tail}", tuple(figure_name(p) for p in item.no_place)))
-    look, absent, other = _not_checked_groups(item)
+        out.append((f"No place to add the condition was found for{tail}", figures(item.no_place)))
+    look, other = _not_checked_groups(item)
     for column, plots in look.items():
-        out.append((f"Look at these: the app cannot tell if their {column} holds the same ids{tail}", tuple(Figure(p, figure_name(p)) for p in plots)))
-    if absent:
-        out.append((f"No column {item.column}, nothing to do{tail}", tuple(figure_name(p) for p in absent)))
+        out.append((f"Look at these: the app cannot tell if their {column} holds the same ids{tail}", figures(plots)))
     for why, plots in other.items():
-        out.append((f"Not checked, {why}{tail}", tuple(figure_name(p) for p in plots)))
+        out.append((f"Not checked, {why}{tail}", figures(plots)))
+    if item.unknown:
+        out.append((f"Figures with totals: the app cannot tell if the removed {_thing(item)} are counted{tail}", figures(item.unknown)))
+    if item.totals_clean:
+        out.append((f"Figures with totals that do not count the removed {_thing(item)}{tail}", figures(item.totals_clean)))
     return out
 
 
@@ -519,11 +614,11 @@ def note_of(conditions: Sequence[Condition], lookalikes: Optional["LookAlikes"],
     for item in checked:
         label = labels[id(item)]
         listed.extend(_full_account(item, label, figure_name, place_name))
-        if item.holds:
+        if item.holds or item.counted:
             blocks.append(_holding_block(item, label, figure_name, place_name))
         elif any(n.why == OVER_FIGURES for n in item.not_checked):
             said(f"Only the first {MAX_FIGURES_CHECKED} figures are checked, so rows may remain in the others.", label)
-        elif item.clean:
+        elif item.clean or item.totals_clean:
             ends.append(item)
         else:
             said("No figure could be checked.", label, item)

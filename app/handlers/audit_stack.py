@@ -397,7 +397,7 @@ def define_server(input, output, session, *,
                 key = str(active_cfg().raw_config.get("id") or "")      # the list is the same on every table of the recipe
                 full = ui.tags.details(
                     ui.tags.summary("All places"),
-                    *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(_figure(item) if isinstance(item, incomplete_removal.Figure) else item) for item in items]))
+                    *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(_figure(item), item.tail) if isinstance(item, incomplete_removal.Figure) else ui.tags.li(item) for item in items]))
                       for head, items in note.listed],
                     class_="spv-audit-places", open="" if key in _open_place_lists else None,
                     **{"data-key": key, "ontoggle": "Shiny.setInputValue('audit_incomplete_open', {key: this.dataset.key, open: this.open, at: Date.now()}, {priority: 'event'})"})

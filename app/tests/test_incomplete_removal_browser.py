@@ -1,7 +1,7 @@
 """The note "incomplete removal" beside the sample counts, in the browser (questions 322, 367 and 412, D-1650; HOME, Audit mode, the demo recipe `1_test_data_ST22_dummy`).
 
 What a person does and sees: with the tier 1 of ResFinder shown, a condition on `sample_id` (one sample left out) is added the one way (build the condition, Try, reason, Add to audit pipeline); the right panel says "samples: N before, M
-after" and, under it, short parts: in how many figures the rows still are, where to start removing them, the figures to look at (named, a click shows one) and how many have no such column. The note is still there when another table is shown (it never just disappears). The demo data
+after" and, under it, short parts: in how many figures the rows still are, where to start removing them, the figures to look at (named, a click shows one) and what is known of the figures that show totals. The note is still there when another table is shown (it never just disappears). The demo data
 hold no look-alike id, so that sentence is absent. After the step is removed (the bin of its card) the note is gone.
 
 Run (qa app features: every flag on, ghost save off):
@@ -45,12 +45,14 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     note = panel.locator(".spv-audit-incomplete")
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
     lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
-    assert lines[:5] == ["Removed samples still in 8 figures", "This can be right (e.g. QC).", "Start at FastP: Table, T1; Quast: Table, T1 and 3 more", "Look at 4 figures", "Their sample_id may differ."]
-    assert len(lines) == 8 and lines[6].endswith(" and 2 more") and lines[7] == "5 figures have no sample_id."
+    assert lines[:2] == ["Removed samples still in 8 figures", "This can be right, for example for quality control."]
+    assert lines[2] == "The removed samples may still be counted in 2 figures" and len(lines) > 5
+    assert "To remove them there too, start at FastP: Table, T1; Quast: Table, T1 and 4 more" in lines and "Look at 4 figures" in lines and "The app cannot tell if they hold the same samples." in lines
+    assert "1 figure shows totals: the app cannot tell if the removed samples are counted in it." in lines and lines[-1] == "2 figures with totals do not count the removed samples."
     assert note.first.locator("li").count() == 0
     heads = note.first.locator(".spv-audit-incomplete-head")
-    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "Start at", "Look at 4 figures"]
-    assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 3
+    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "The removed samples may still be counted in 2 figures", "To remove them there too, start at", "Look at 4 figures"]
+    assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 4
     expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
     # 367: the full list opens from the keyboard and stays open when the panel is drawn again
@@ -63,7 +65,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     assert listed > 9      # figures that hold rows, places and the figures that cannot be checked
     expect(full).to_contain_text("exported as they are")
     expect(full).to_contain_text("the app cannot tell if their sample_id holds the same ids")
-    expect(full.locator("button.spv-audit-figure")).to_have_count(4)
+    expect(full.locator("button.spv-audit-figure")).to_have_count(17)      # 8 that hold rows, 2 counted, 4 to look at, 1 not known, 2 clean
     expect(full).to_contain_text("(1 row of 1 sample)")
     show_place(page, "T1:FastP", keep_chosen=False)
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view

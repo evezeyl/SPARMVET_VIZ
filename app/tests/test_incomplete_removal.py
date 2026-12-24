@@ -100,7 +100,8 @@ class Sim:
             return self._cut(self.s, place, nodes)
         if place == "T1:E":
             return self._cut(self.e, place, nodes)
-        assert place == "T1:J", place
+        if place != "T1:J":
+            return pl.DataFrame({"other": ["x"]})      # any other table of a test recipe: it has none of the columns
         joined = self.table("T1:S", nodes).join(self.table("T1:E", nodes), on="sample_id", how="left")
         if self.rename:
             joined = joined.rename(self.rename)
@@ -132,7 +133,7 @@ def test_the_figures_that_still_hold_the_rows_are_named_and_the_earliest_places(
     note = _note([got])
     assert note.blocks == (Block((Part("Removed samples still in 2 figures", (RIGHT_SENTENCE,)), Part(START_HEADING, places=("T1:S", "T1:E")))),)
     full = dict(note.listed)
-    assert full["Condition"] == (got.words,) and full["Figures that still hold rows"] == ("Ps (1 row of 1 sample)", "Pe (1 row of 1 sample)")
+    assert full["Condition"] == (got.words,) and tuple(map(str, full["Figures that still hold rows"])) == ("Ps (1 row of 1 sample)", "Pe (1 row of 1 sample)")
     assert full["Where to remove them"] == ("T1:S", "T1:E") and full["How"] == (HOW_SENTENCE,) and full["What this note does not check"] == (LIMIT_SENTENCE,)
     assert got.words not in _text(note) and LIMIT_SENTENCE not in _text(note) and "Ps" not in _text(note)
 
@@ -182,21 +183,104 @@ def test_rows_of_a_sample_that_keeps_other_rows_still_count_that_sample():
     assert _held(got) == {"Ps": (1, 1, 0)}
 
 
-def test_a_figure_without_the_column_cannot_be_checked_and_is_never_clean():
+def test_a_figure_without_the_column_is_judged_from_the_nearest_table_that_has_it():
     recipe = _recipe({"Pj": "J", "Pe": "E"}, j_steps=[{"action": "polars_drop", "columns": ["val"]}])
     sim = Sim(recipe)
     sim.table = lambda place, nodes, real=sim.table: real(place, nodes).drop("val") if place == "T1:J" else real(place, nodes)
     (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")])
-    assert {n.plot: n.why for n in got.not_checked} == {"Pj": no_column("val"), "Pe": NOT_FOLLOWED}
+    assert got.totals_clean == ("Pj",) and got.unknown == ("Pe",) and got.counted == () and got.not_checked == ()      # Pe: no table on its path has the column
     assert got.clean == 0 and got.holds == ()
     text = _text(_note([got]))
-    assert END not in text and "No figure could be checked" in text
+    assert "1 figure shows totals: the app cannot tell if the removed rows are counted in it." in text and "1 figure with totals does not count the removed rows." in text
 
 
-def test_a_column_that_an_audit_step_removed_from_the_figure_is_said():
+def test_a_column_that_an_audit_step_removed_from_the_figure_is_judged_from_the_table_before():
     sim = Sim()
     (got,) = sim.check([_step()], figure=lambda p: sim.figure(p, []).drop("sample_id").lazy() if p == "Ps" else sim.figure(p, []).lazy())
-    assert NotChecked("Ps", no_column("sample_id")) in got.not_checked and "Ps" not in _held(got)
+    assert got.counted == ("Ps",) and "Ps" not in _held(got)
+    assert "may still be counted in 1 figure" in _text(_note([got]))
+
+
+def _counts_recipe(j_steps=(), plots=None):
+    """S and E joined into J; two named tier 2 tables of J that keep the sample id, and a count by country of each (tier 3)."""
+    recipe = _recipe(plots or {"Pa": "ca", "Pb": "cb"}, j_steps=j_steps)
+    recipe["data_schemas"]["S"] = _schema(["sample_id", "country"])
+    keep = [{"action": "polars_select", "exprs": ["sample_id", "country"]}]
+    count = [{"action": "polars_group_by", "by": ["country"], "maintain_order": True, "named_aggs": {"n": "pl.len()"}}]
+    recipe["joins"]["J"]["tier2"] = {n: {"ui_label": n, "from": "J", "steps": keep} for n in ("a", "b")}
+    recipe["joins"]["J"]["tier3"] = {f"c{n}": {"ui_label": f"c{n}", "from": n, "steps": count} for n in ("a", "b")}
+    return recipe
+
+
+class Counts(Sim):
+    """`Sim` with the two branches and their counts computed here."""
+
+    def __init__(self):
+        super().__init__(_counts_recipe(), s=pl.DataFrame({"sample_id": IDS, "country": ["x", "x", "y"]}))
+
+    def table(self, place, nodes):
+        if place in ("T2:a", "T2:b"):
+            return self._cut(super().table("T1:J", nodes).select("sample_id", "country"), place, nodes)
+        if place in ("T3:ca", "T3:cb"):
+            return self.table(f"T2:{place[-1]}", nodes).group_by("country", maintain_order=True).agg(pl.len().alias("n"))
+        return super().table(place, nodes)
+
+
+def _counted_samples(sim, plot, nodes):
+    return int(sim.figure(plot, nodes)["n"].sum())
+
+
+def test_a_count_of_the_other_branch_still_includes_the_sample_and_the_note_says_so():
+    sim = Counts()
+    nodes = [_step(place="T2:a")]
+    assert _counted_samples(sim, "Pa", nodes) == 2 and _counted_samples(sim, "Pb", nodes) == 3      # the count itself: S2 is still counted in b
+    (got,) = sim.check(nodes)
+    assert got.counted == ("Pb",) and got.totals_clean == ("Pa",) and got.unknown == () and got.holds == () and got.not_checked == ()
+    assert got.places and set(got.places) <= {"T1:S", "T1:E", "T1:J", "T2:b"}
+    text = _text(_note([got]))
+    assert "may still be counted in 1 figure" in text and "1 figure with totals does not count the removed samples." in text and END not in text
+
+
+def test_a_step_above_both_branches_leaves_no_count_with_the_sample():
+    sim = Counts()
+    nodes = [_step(place="T1:J")]
+    assert _counted_samples(sim, "Pa", nodes) == 2 and _counted_samples(sim, "Pb", nodes) == 2
+    (got,) = sim.check(nodes)
+    assert got.counted == () and got.unknown == () and got.totals_clean == ("Pa", "Pb")
+    assert END in _text(_note([got]))
+
+
+def test_a_count_made_inside_a_join_is_told_as_not_known_when_its_tables_differ():
+    recipe = _recipe({"Pj": "J"}, j_steps=[{"action": "polars_group_by", "by": ["val"], "maintain_order": True, "named_aggs": {"n": "pl.len()"}}])
+    sim = Sim(recipe)
+    counted = pl.DataFrame({"val": ["a"], "n": [3]}).lazy()
+
+    def check(nodes):
+        place = lambda n: counted if n == "T1:J" else sim.table(n, nodes).lazy()
+        return sim.check(nodes, figure=lambda p: counted, place=place)[0]
+
+    got = check([_step(place="T1:E")])          # S still holds S2, E does not
+    assert got.unknown == ("Pj",) and got.counted == () and got.totals_clean == ()
+    got = check([_step(place="T1:E"), _step(node_id="b", place="T1:S")])
+    assert got.unknown == () and got.totals_clean == ("Pj",)
+
+
+def test_a_count_from_a_table_that_cannot_be_read_is_not_said_to_be_clean():
+    sim = Counts()
+
+    class Broken(RuntimeError):
+        pass
+
+    def place(node):
+        if node == "T2:b":
+            raise Broken(node)
+        return sim.table(node, [_step(place="T1:J")]).lazy()
+
+    (got,) = sim.check([_step(place="T1:J")], place=place, faults=(Broken,))
+    assert got.unknown == ("Pb",) and got.totals_clean == ("Pa",)
+    numbers = lambda n: pl.DataFrame({"sample_id": [1, 2]}).lazy() if n == "T2:b" else sim.table(n, [_step(place="T1:J")]).lazy()      # "S2" cannot be read as a number
+    (got,) = sim.check([_step(place="T1:J")], place=numbers)
+    assert got.unknown == ("Pb",) and got.totals_clean == ("Pa",)
 
 
 def test_a_renamed_column_is_followed_by_the_lineage_and_said():
@@ -249,7 +333,7 @@ def test_a_place_whose_table_cannot_be_read_is_not_offered_and_the_figure_says_i
     (got,) = sim.check([_step()], place=place, faults=(Broken,))
     assert got.places == () and got.no_place == ("Ps",)
     assert "No place to add the condition was found for 1 figure." in _text(_note([got]))
-    assert dict(_note([got]).listed)["No place to add the condition was found for"] == ("Ps",)
+    assert dict(_note([got]).listed)["No place to add the condition was found for"] == (Figure("Ps", "Ps"),)
 
 
 def test_the_metadata_table_is_never_a_place_to_act():
@@ -353,14 +437,14 @@ def test_a_figure_whose_table_has_a_column_of_the_same_name_says_so_and_is_not_c
     sim = Sim(recipe)
     tables = {"Ps": sim.s, "Pz": sim.s, "Pn": pl.DataFrame({"other": ["x"]})}
     (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: tables[p].lazy())
-    assert got.not_checked == (NotChecked("Pz", NOT_FOLLOWED, "val"), NotChecked("Pn", NOT_FOLLOWED))
+    assert got.not_checked == (NotChecked("Pz", NOT_FOLLOWED, "val"),) and got.unknown == ("Pn",)
     assert "Pz" not in _held(got) and "T1:Z" not in got.places
     note = _note([got])
-    assert note.blocks[0].parts[-2:] == (Part("Look at 1 figure", ("Its val may differ.",), figures=(Figure("Pz", "Pz"),)),
-                                        Part(lines=("1 figure has no val.",)))
+    assert note.blocks[0].parts[-2:] == (Part("Look at 1 figure", ("The app cannot tell if it holds the same rows.",), figures=(Figure("Pz", "Pz"),)),
+                                        Part(lines=("1 figure shows totals: the app cannot tell if the removed rows are counted in it.",), figures=(Figure("Pn", "Pn"),)))
     listed = dict(note.listed)
     assert listed["Look at these: the app cannot tell if their val holds the same ids"] == (Figure("Pz", "Pz"),)
-    assert listed["No column val, nothing to do"] == ("Pn",)
+    assert listed["Figures with totals: the app cannot tell if the removed rows are counted"] == (Figure("Pn", "Pn"),)
 
 
 def _not_judged(*figures):
@@ -370,27 +454,32 @@ def _not_judged(*figures):
 
 def test_each_group_of_figures_not_checked_says_its_reason_once_and_names_its_figures():
     look = tuple(NotChecked(f"L{i}", NOT_FOLLOWED, "val") for i in range(5))
-    absent = tuple(NotChecked(f"A{i}", NOT_FOLLOWED) for i in range(3)) + (NotChecked("G", no_column("val")),)
     other = (NotChecked("B", NOT_READ), NotChecked("C", OVER_FIGURES), NotChecked("D", OVER_FIGURES), NotChecked("F", NOT_FIT))
-    note = note_of([_not_judged(*look, *absent, *other)], None, lambda p: f"name {p}", str)
-    parts = note.blocks[0].parts[1:]
-    assert parts[0] == Part("Look at 5 figures", ("Their val may differ.",), figures=tuple(Figure(f"L{i}", f"name L{i}") for i in range(FIGURES_NAMED)), more=5 - FIGURES_NAMED)
-    assert parts[1] == Part(lines=("4 figures have no val.",))
-    assert [(p.lines[0], [f.plot for f in p.figures], p.more) for p in parts[2:]] == [
+    item = replace(_not_judged(*look, *other), counted=("K1", "K2", "K3"), unknown=("U",), totals_clean=("Q1", "Q2"))
+    note = note_of([item], None, lambda p: f"name {p}", str)
+    parts = note.blocks[0].parts
+    assert parts[0].head == "Removed row still in 1 figure" and parts[0].lines == (RIGHT_SENTENCE,)
+    assert parts[1].head == "The removed rows may still be counted in 3 figures" and parts[1].more == 3 - FIGURES_NAMED
+    assert parts[2] == Part("Look at 5 figures", ("The app cannot tell if they hold the same rows.",), figures=tuple(Figure(f"L{i}", f"name L{i}") for i in range(FIGURES_NAMED)), more=5 - FIGURES_NAMED)
+    assert [(p.lines[0], [f.plot for f in p.figures], p.more) for p in parts[3:6]] == [
         (f"1 figure not checked, {NOT_READ}:", ["B"], 0), (f"2 figures not checked, {OVER_FIGURES}:", ["C", "D"], 0), (f"1 figure not checked, {NOT_FIT}:", ["F"], 0)]
+    assert parts[6] == Part(lines=("1 figure shows totals: the app cannot tell if the removed rows are counted in it.",), figures=(Figure("U", "name U"),))
+    assert parts[7] == Part(lines=("2 figures with totals do not count the removed rows.",))
     lines = note.blocks[0].text()
     assert "name L0" in lines and f"name L1 and {5 - FIGURES_NAMED} more" in lines
-    assert sum("may differ" in line for line in lines) == 1 and not any(line.startswith("Not checked") for line in lines)
+    assert sum("same" in line for line in lines) == 1 and not any("nothing to do" in line for line in lines)
     listed = dict(note.listed)
     assert [f.plot for f in listed["Look at these: the app cannot tell if their val holds the same ids"]] == [f"L{i}" for i in range(5)]
-    assert listed["No column val, nothing to do"] == ("name A0", "name A1", "name A2", "name G")
-    assert listed[f"Not checked, {OVER_FIGURES}"] == ("name C", "name D")
+    assert [f.plot for f in listed["Figures with totals that may still count the removed rows"]] == ["K1", "K2", "K3"]
+    assert [f.plot for f in listed["Figures with totals that do not count the removed rows"]] == ["Q1", "Q2"]
+    assert [f.plot for f in listed[f"Not checked, {OVER_FIGURES}"]] == ["C", "D"]
+    assert [str(f) for f in listed["Figures that still hold rows"]] == ["name Ps (1 row of 1 sample)"]
 
 
 def test_no_figure_left_unchecked_writes_no_group_and_one_figure_is_singular():
     note = _note([_not_judged()])
     assert [p.head for p in note.blocks[0].parts] == ["Removed row still in 1 figure"]
-    assert not any(head.startswith(("Look at", "No column", "Not checked")) for head, _ in note.listed)
+    assert not any(head.startswith(("Look at", "Figures with totals", "Not checked")) for head, _ in note.listed)
     one = _note([_not_judged(NotChecked("Z", NOT_FOLLOWED, "val"))]).blocks[0].parts[-1]
     assert one.head == "Look at 1 figure" and one.more == 0 and one.text()[-1] == "Z"
 
@@ -442,7 +531,7 @@ def test_the_shared_end_line_keeps_the_number_that_cannot_be_checked():
     nodes = [_step(node_id=v, value=(v,), place="T1:S") for v in ("S2", "S3")]
     got = sim.check(nodes, figure=lambda p: sim.figure("Ps", nodes).lazy())
     (box,) = _note(got).blocks
-    assert box.parts[1:] == (Part("Look at 1 figure", ("Its sample_id may differ.",), figures=(Figure("Pz", "Pz"),)),)
+    assert box.parts[1:] == (Part("Look at 1 figure", ("The app cannot tell if it holds the same samples.",), figures=(Figure("Pz", "Pz"),)),)
     differ = [got[0], replace(got[1], not_checked=got[1].not_checked * 2)]
     heads = [p.head for p in _note(differ).blocks[0].parts[1:]]
     assert heads == [got[0].short, "Look at 1 figure", got[1].short, "Look at 2 figures"]
@@ -498,12 +587,14 @@ def test_on_the_demo_the_note_says_a_figure_holds_rows_exactly_when_it_does(demo
                     really[plot] = rows
         assert {f.plot: f.rows for f in got.holds} == really, (start, order, [n["place"] for n in nodes])
         cannot = {n.plot for n in got.not_checked}
+        totals = [*got.counted, *got.totals_clean, *got.unknown]
         # the four figures whose table has a column of that name, not linked: said as a fact
         assert {n.plot for n in got.not_checked if n.same_name} == UNLINKED - {"qa_aggregated_no_key"}
-        assert cannot == without | UNLINKED and got.clean == len(graph.plots()) - len(cannot) - len(really)
+        assert cannot | set(totals) == without | UNLINKED and not cannot & set(totals) and len(totals) == len(set(totals))
+        assert got.clean == len(graph.plots()) - len(cannot) - len(totals) - len(really)
         text = _text(note_of([got], None, str, str))
-        assert (END in text) == (not really)
-        if not really:
+        assert (END in text) == (not really and not got.counted)
+        if not really and not got.counted:
             break
         assert got.places, "a figure holds rows and no place is offered"
         assert all(graph.chosen_places_problem([p]) is None for p in got.places)
