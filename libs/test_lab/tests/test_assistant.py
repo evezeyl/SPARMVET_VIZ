@@ -996,3 +996,33 @@ def test_tables_now_cannot_change_the_run(tmp_path):
 def test_no_code_outside_the_library_reads_the_private_state_of_a_run():
     app = Path(__file__).resolve().parents[3] / "app"
     assert [p.relative_to(app).as_posix() for p in app.rglob("*.py") if "tests" not in p.parts and "._state().tabs" in p.read_text(encoding="utf-8")] == []
+
+
+# --- item 473: pairs that differ only in their numbers --------------------------------------------------------------------------------
+
+def numbered_set(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", tsv(["id"], ["VET-2023-001"], ["zz"]))
+    data = put(d, "data.tsv", tsv(["id"], ["VET-2023-002"], ["zz"]))
+    return [src(meta, id_column="id", is_metadata=True), src(data, id_column="id")]
+
+
+def test_the_report_says_how_many_pairs_differ_only_in_their_numbers(tmp_path):
+    run = Run(numbered_set(tmp_path), clock=TICK)
+    assert similar_of(run) == [] and run.numbers_only() == 1
+    run.write(tmp_path / "out")
+    assert "1 pair of ids differs only in the numbers" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+
+
+def test_a_record_that_decided_a_pair_of_numbers_is_not_applied_and_says_why(tmp_path, monkeypatch):
+    sources = numbered_set(tmp_path)
+    with monkeypatch.context() as earlier:                              # a record made before the rule
+        earlier.setattr(vv, "differ_only_in_numbers", lambda a, b: False)
+        first = Run(sources, clock=TICK)
+        (item,) = similar_of(first)
+        first.decide(item.id, assistant.USE, value="VET-2023-001")
+        first.write(tmp_path / "first")
+    second = Run(sources, clock=TICK)
+    (decision,) = second.reuse_plan(tmp_path / "first" / "decisions.yaml").decisions
+    assert not decision.applies and "differ only in their numbers" in decision.reason

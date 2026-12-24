@@ -533,3 +533,12 @@ def test_the_share_line_of_each_pair_of_files_and_the_match_item(tmp_path):
     view = m.item_view()
     assert view.title == words.TITLE_MISMATCH and view.reason_label == ""
     assert "`101` with `VET` in front" in view.lines[0]
+
+
+def test_the_line_at_the_top_says_how_many_pairs_were_left_out_for_their_numbers(tmp_path):
+    m = _model(tmp_path)
+    for name, text in (("meta.tsv", "sample_id\nVET-2023-001\nzz\n"), ("data.tsv", "sample_id\nVET-2023-002\nzz\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    _read_set(m, {n: tmp_path / n for n in ("meta.tsv", "data.tsv")}, {"meta.tsv": "sample_id", "data.tsv": "sample_id"}, "meta.tsv")
+    m.check()
+    assert "1 pair of ids differs only in the numbers" in m.summary()
