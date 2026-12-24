@@ -54,7 +54,7 @@ Where it lives: the screen `app/modules/test_lab_studio.py:79-131` (five accordi
 
 ### 1.6 The Excel extractor (not on any screen)
 
-`libs/test_lab/src/test_lab/extractor.py` reads a config that names sheets and a "primary_key" per sheet, renames that column to `id`, and writes TSVs. It is used only by its test (`consumed_by` in the file header; VERIFIED by grep: no handler or module imports it). `TEST_LAB.md:3-6` says "all six tools are implemented and wired": for this one that is not true. `README.md` of the library lists it as a tool (`libs/test_lab/README.md:15`).
+`test_lab/extractor.py` (removed 2026-12-24, commit 25900b762) reads a config that names sheets and a "primary_key" per sheet, renames that column to `id`, and writes TSVs. It is used only by its test (`consumed_by` in the file header; VERIFIED by grep: no handler or module imports it). `TEST_LAB.md:3-6` says "all six tools are implemented and wired": for this one that is not true. `README.md` of the library lists it as a tool (`libs/test_lab/README.md:15`).
 
 ## 2. What is wrong
 
