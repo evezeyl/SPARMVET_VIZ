@@ -26,6 +26,12 @@ What a caller gets (`PlotCount`), layer by layer, and what is kept apart because
 - `hidden_by_zoom`: rows that exist in the picture but lie outside the part shown (`coord_cartesian` with limits).
 - `partly`: rows with one of two marks missing (a rug tick on one side).
 
+"Drawn" means that the row has a mark, or a part in one, inside the panel. A mark that no eye can find is still drawn: one
+under another mark, one the author made invisible (`alpha: 0`, `size: 0`), a bar of height 0 or a rectangle of no width.
+
+Ask for the count BEFORE the plot is drawn, for every plot: a draw uses up random numbers, and some statistics write their
+own settings over the author's while they are drawn, so that the same plot cannot be built a second time.
+
 How the last four are told to the user is not decided (current_limits.md), so they are never added to the losses.
 
 A count that cannot be trusted is not given: an unknown geom, statistic, position or coordinate system, or a build that
@@ -95,7 +101,6 @@ class LayerCount:
     kind: str
     losses: tuple[Loss, ...] = ()
     marks: Optional[int] = None          # how many marks the statistic made (None: every row is its own mark)
-    #                                      (a dot plot: the stack of one group in one bin is ONE mark, not each dot of it)
     marks_are_curve_points: bool = False  # the marks are the points of one curve, not things a reader can count
     marks_lost: tuple[MarksLost, ...] = ()
     at_edge: tuple[Loss, ...] = ()
@@ -142,6 +147,7 @@ GEOMS = {
 _RECTANGLES = {"geom_bar", "geom_col", "geom_histogram", "geom_rect", "geom_tile", "geom_bin_2d"}
 # Drawn with a line only, and no line has an empty width. plotnine does not list `size` among what these cannot miss.
 _LINES_ONLY = {"geom_linerange", "geom_errorbar", "geom_errorbarh", "geom_pointrange", "geom_rug", "geom_crossbar"}
+_WORDS = {"geom_text", "geom_label"}
 _CURVES = {"geom_violin"}   # one shape made of many computed points, like the paths and ribbons
 # The statistics whose marks can be followed back to their rows one by one; the others make one shape out of many rows.
 _TRACED = {"stat_identity", "stat_unique", "stat_sum", "stat_sina", "stat_pointdensity", "stat_qq"}
@@ -157,6 +163,13 @@ _EMPTY_WEIGHT_SPOILS = {"stat_boxplot", "stat_density", "stat_ydensity", "stat_s
 POSITIONS = {"position_identity", "position_stack", "position_fill", "position_dodge", "position_dodge2",
              "position_jitter", "position_jitterdodge", "position_nudge"}
 COORDS = {"coord_cartesian", "coord_fixed", "coord_flip", "coord_trans"}
+# These draw rows of the table outside the panel, where the page cuts them off, and how many depends on the size of the
+# picture or on what no scale was told: no number can be right before the draw. A layer with data of its own is no matter.
+_CUT_OFF = {
+    "geom_dotplot": "a dot plot cuts off the stacks that are higher than its panel, and how high they are is known only in the picture",
+    "geom_abline": "the axes are not made for the lines of a geom_abline, so a line of the table can lie outside the panel",
+}
+_NEAR = 0.01   # this near the edge (a share of the axis), a text that points outwards is cut off
 _NOT_BY_GROUP = {"stat_unique", "stat_sum", "stat_summary"}   # they work on a whole panel; every other statistic group by group
 # The steps of plotnine's build, for each layer. The cause of a loss is read from the step at which the value went, so a
 # build that passes one by, repeats one or changes their order is not a build that was studied.
@@ -202,9 +215,36 @@ def _refuse_what_was_not_studied(plot) -> None:
         if GEOMS[type(lay.geom).__name__] != _NOTHING:
             need("statistic", lay.stat, STATS)
             need("position", lay.position, POSITIONS)
+            if lay._data is None:
+                _refuse_what_the_panel_cuts(lay)
     need("coordinate system", plot.coordinates, COORDS)
+    if hasattr(plot, "figure") and any(_rewritten_by_a_draw(lay.stat) for lay in plot.layers):
+        raise _CannotCount("the draw wrote its own settings over the ones of the statistic, so the plot cannot be built again: "
+                           "count it before drawing it")
     if hasattr(plot, "figure") and _limits_written(plot) and any(_moved_by_a_draw(lay) for lay in plot.layers):
         raise _CannotCount("the plot has randomly placed marks and limits, and it is already drawn: count it before drawing it")
+
+
+def _refuse_what_the_panel_cuts(lay) -> None:
+    geom, name = lay.geom, type(lay.geom).__name__
+    if name in _CUT_OFF:
+        raise _CannotCount(_CUT_OFF[name])
+    if name == "geom_rug" and geom.params["length"] <= 0:
+        raise _CannotCount("the ticks of a rug whose length is not above 0 are not inside the panel")
+    if type(lay.stat).__name__ == "stat_sina" and type(lay.position).__name__ in ("position_jitter", "position_jitterdodge"):
+        raise _CannotCount("the points of a sina are placed after the axes are made, so points that are shifted too can lie outside them")
+    if name in _WORDS and geom.params["adjust_text"] is not None:
+        raise _CannotCount("adjust_text moves the texts while they are drawn, and where they end is known only in the picture")
+
+
+def _rewritten_by_a_draw(stat) -> bool:
+    """Did a draw leave the settings of this statistic in a form that a second build cannot read?"""
+    name, params = type(stat).__name__, stat.params
+    if name == "stat_bin_2d":   # one value for both axes became a pair, and a pair is not read again
+        return any(isinstance(params.get(key), types.SimpleNamespace) for key in ("bins", "breaks", "binwidth"))
+    if name == "stat_quantile":   # what the formula may name was put there, and it cannot be copied
+        return "eval_env" in params
+    return name == "stat_sina" and isinstance(params.get("bins"), np.ndarray)   # a number of bins became their edges
 
 
 def _moved_by_a_draw(lay) -> bool:
@@ -212,7 +252,7 @@ def _moved_by_a_draw(lay) -> bool:
 
     plotnine copies the generator of `position_jitter` for every build, so jittered points stay where they were."""
     stat, position = type(lay.stat).__name__, type(lay.position).__name__
-    if stat == "stat_sina" or position == "position_jitterdodge":
+    if position == "position_jitterdodge":
         return True
     if stat in ("stat_summary", "stat_summary_bin"):
         params = lay.stat.params
@@ -356,6 +396,8 @@ class _Layer:
     def needed(self) -> set:
         geom = self.lay.geom
         more = {"xmin", "xmax", "ymin", "ymax"} if self.geom in _RECTANGLES else {"xend", "yend"} if self.geom == "geom_spoke" else set()
+        if self.geom == "geom_violin":   # beside a violin of several x, plotnine gives the one of a single x no width
+            more = {"xmin", "xmax"}
         return set(geom.REQUIRED_AES) | set(geom.NON_MISSING_AES) | more
 
     @property
@@ -905,6 +947,12 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     elif layer.draws == _RUG:
         visible, partly = _rug_ticks(layer, final, no_place, visible)
 
+    if layer.geom in _WORDS:
+        silent = visible & (final["label"].astype(str) == "").to_numpy()   # an empty text has nothing on the page, not even the box of a label
+        blame.lose(rows_of(ids[silent]), {"label"}, otherwise=NO_VALUE, by=("label",))
+        visible &= ~silent
+        _refuse_words_that_point_outwards(final, plot, panels, visible)
+
     without = ~has_place & ~in_empty
     coord_took = np.zeros(len(final), dtype=bool)
     for name in places:
@@ -920,10 +968,13 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     blame.lose(rows_of(ids[alone]), set(), otherwise=ALONE)
     blame.lose(rows_of(ids[taken]), set())
     blame.lose(rows_of(ids[~visible]), layer.needed | {"x", "y"})
+    if not _zoom_written(plot) and (visible & _outside_the_view(final, plot, panels, places, infinite_too=False)).any():
+        raise _CannotCount("a mark lies outside its panel although the plot has no zoom, so the panel cuts it off")
     if not layer.traced:
         return ids[visible], [], np.zeros(0, dtype=int), []
     edge = _at_infinity(blame, at_infinity, visible, ids, rows_of)
-    zoomed = rows_of(ids[visible & _hidden_by_zoom(final, plot, panels, places)])
+    hidden = _outside_the_view(final, plot, panels, places) if _zoom_written(plot) else np.zeros(len(final), dtype=bool)
+    zoomed = rows_of(ids[visible & hidden])
     return ids[visible], edge, zoomed, partly
 
 
@@ -1064,11 +1115,24 @@ def _rug_ticks(layer: _Layer, final: pd.DataFrame, no_place: dict, visible: np.n
     return some, partly
 
 
-def _hidden_by_zoom(final: pd.DataFrame, plot, panels: np.ndarray, places: list) -> np.ndarray:
-    """The marks that lie wholly outside the part of the page that is shown."""
+def _refuse_words_that_point_outwards(final: pd.DataFrame, plot, panels: np.ndarray, visible: np.ndarray) -> None:
+    """A text at the edge of its panel (`expand` of 0) that is aligned outwards is cut off, as far as its letters are wide."""
+    for panel in np.unique(panels[visible]):
+        here = np.flatnonzero(visible & (panels == panel))
+        view = plot.layout.panel_params[int(panel) - 1]
+        moved = plot.coordinates.transform(final.iloc[here][["x", "y"]].copy(), view)
+        for name, axis, setting, below, above in (("x", view.x, "ha", ("right",), ("left",)),
+                                                  ("y", view.y, "va", ("top",), ("bottom", "baseline"))):
+            low, high = min(axis.range), max(axis.range)
+            share = (moved[name].to_numpy(dtype=float) - low) / ((high - low) or 1)
+            points = final.iloc[here][setting]
+            if ((share >= 0) & (share < _NEAR) & points.isin(below) | (share <= 1) & (share > 1 - _NEAR) & points.isin(above)).any():
+                raise _CannotCount("a text stands at the edge of its panel and points outwards, so the panel cuts it off")
+
+
+def _outside_the_view(final: pd.DataFrame, plot, panels: np.ndarray, places: list, infinite_too: bool = True) -> np.ndarray:
+    """The marks that lie wholly outside the part of the page that is shown; one at infinity is drawn at the edge."""
     hidden = np.zeros(len(final), dtype=bool)
-    if not _zoom_written(plot):
-        return hidden
     for panel in np.unique(panels[~np.isnan(panels)]):
         here = np.flatnonzero(panels == panel)
         view = plot.layout.panel_params[int(panel) - 1]
@@ -1079,6 +1143,9 @@ def _hidden_by_zoom(final: pd.DataFrame, plot, panels: np.ndarray, places: list)
                 continue
             values = moved[columns].to_numpy(dtype=float)
             low, high = min(axis.range), max(axis.range)
+            if not infinite_too:
+                values = np.where(np.isinf(values), np.nan, values)
+                low, high = low - 1e-9 * (high - low), high + 1e-9 * (high - low)   # a rounding is no loss
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")   # a line with no value at all has no smallest one; it is not visible anyway
                 hidden[here] |= (np.nanmax(values, axis=1) < low) | (np.nanmin(values, axis=1) > high)
@@ -1091,20 +1158,22 @@ def _hidden_by_zoom(final: pd.DataFrame, plot, panels: np.ndarray, places: list)
 # (tests/test_rows_not_drawn_short_way.py). What is not listed is not "unsafe", it is not proven, and the answer is False.
 # Not here on purpose: `position_fill` (an x whose values are all 0 has no share), the summaries (a group of one value has
 # no interval), the lines and areas (a group of one value has no line), the densities, the raster (an uneven grid), any
-# weight (a sum of 0 has no share), a rug (it draws nothing on a side that is not mapped), and what plotnine cannot build for
-# a panel with one row (tiles of a two-dimensional histogram, the density at each point).
+# weight (a sum of 0 has no share), a rug (it draws nothing on a side that is not mapped), texts (an empty one, and one at
+# the edge that points outwards, are not seen), dot plots (`_CUT_OFF`), and what plotnine cannot build for a panel with one
+# row (tiles of a two-dimensional histogram, the density at each point). A second walk looks for marks that lie outside their
+# panel in the drawn picture.
 _IN_PLACE = {"position_identity"}
 _AS_BARS = _IN_PLACE | {"position_stack", "position_dodge", "position_dodge2"}
 _AS_POINTS = _IN_PLACE | {"position_jitter", "position_nudge"}
 _PROVEN = {   # (statistic, geom): positions
     **{("stat_identity", geom): _AS_BARS for geom in ("geom_bar", "geom_col")},
-    **{("stat_identity", geom): _AS_POINTS for geom in ("geom_point", "geom_jitter", "geom_text", "geom_label")},
+    **{("stat_identity", geom): _AS_POINTS for geom in ("geom_point", "geom_jitter")},
     **{("stat_identity", geom): _IN_PLACE for geom in ("geom_rect", "geom_tile", "geom_segment", "geom_spoke", "geom_linerange",
                                                        "geom_errorbarh", "geom_crossbar", "geom_pointrange")},
     ("stat_identity", "geom_errorbar"): _IN_PLACE | {"position_dodge", "position_dodge2"},
     ("stat_count", "geom_bar"): _AS_BARS, ("stat_bin", "geom_histogram"): _AS_BARS, ("stat_bin", "geom_bar"): _AS_BARS,
     ("stat_boxplot", "geom_boxplot"): _IN_PLACE | {"position_dodge", "position_dodge2"},
-    ("stat_bindot", "geom_dotplot"): _IN_PLACE, ("stat_qq", "geom_qq"): _IN_PLACE,
+    ("stat_qq", "geom_qq"): _IN_PLACE,
     ("stat_sum", "geom_count"): _IN_PLACE, ("stat_sum", "geom_point"): _IN_PLACE,
 }
 _PROVEN_FACETS = {"facet_null", "facet_wrap", "facet_grid"}

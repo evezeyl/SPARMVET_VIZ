@@ -1,4 +1,4 @@
-"""Every registered component: the count is given, its watched build is plotnine's own build, and the pictures agree with it.
+"""Every registered component: the count is given or refused by name, its watched build is plotnine's own build, and the pictures agree with it.
 
 # @deps
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/viz_factory/tests/plot_rows_cases.py, libs/viz_factory/tests/test_every_yaml_example_renders.py (a table and a recipe for each component)
@@ -55,6 +55,8 @@ def build_of(plot):
     return [one.data for one in twin.layers]
 
 
+# A dot plot is refused by name: its panel cuts off dots, and how many is known only in the picture.
+CUT_OFF = {"plotnine_geom_dotplot", "plotnine_stat_bindot"}
 # With an empty cell this one fails in plotnine's own build too, so there is no picture and no count (with its error).
 NO_BUILD = {"plotnine_scale_linetype_manual": "'float' object is not iterable"}
 # One value that is empty or infinite takes other rows away with it: the rows stacked on an infinite one, the whole
@@ -76,6 +78,9 @@ def test_the_watched_build_is_the_build_of_plotnine(name, monkeypatch):
     make_copy = counting._copy_to_watch
     monkeypatch.setattr(counting, "_copy_to_watch", lambda one: kept.append(make_copy(one)) or kept[-1])
     count = rows_not_drawn(plot)
+    if name in CUT_OFF:
+        assert not count.known and count.why_unknown in counting._CUT_OFF.values()
+        return
     expected = build_of(plot)
     if name in NO_BUILD:
         assert isinstance(expected, Exception) and NO_BUILD[name] in str(expected)
@@ -123,8 +128,7 @@ T = pl.DataFrame({
 _SPAN, _WIDE = {"x": "x", "ymin": "lo", "ymax": "hi"}, {"x": "g", "y": "y"}
 MAPPING = {
     **dict.fromkeys(("geom_bar", "stat_count"), {"x": "g"}),
-    **dict.fromkeys(("geom_histogram", "geom_freqpoly", "geom_density", "geom_dotplot", "stat_bin", "stat_density", "stat_bindot",
-                     "stat_ecdf"), {"x": "x"}),
+    **dict.fromkeys(("geom_histogram", "geom_freqpoly", "geom_density", "stat_bin", "stat_density", "stat_ecdf"), {"x": "x"}),
     **dict.fromkeys(("geom_violin", "geom_boxplot", "geom_sina", "stat_boxplot", "stat_ydensity", "stat_sina", "stat_summary"), _WIDE),
     **dict.fromkeys(("geom_errorbar", "geom_linerange", "geom_ribbon"), _SPAN),
     **dict.fromkeys(("geom_crossbar", "geom_pointrange"), {**_SPAN, "y": "y"}),
@@ -136,7 +140,7 @@ MAPPING = {
     "geom_raster": {"x": "gx", "y": "gy", "fill": "num"},
 }
 PARAMS = {
-    **dict.fromkeys(("geom_smooth", "stat_smooth"), {"method": "lm"}), **dict.fromkeys(("geom_dotplot", "stat_bindot"), {"binwidth": 4}),
+    **dict.fromkeys(("geom_smooth", "stat_smooth"), {"method": "lm"}),
     **dict.fromkeys(("geom_histogram", "geom_freqpoly", "stat_bin"), {"bins": 6}), **dict.fromkeys(("geom_bin_2d", "geom_bin2d", "stat_bin_2d", "stat_bin2d"), {"bins": 5}),
     **dict.fromkeys(("geom_sina", "stat_sina"), {"maxwidth": 0, "random_state": 1}), **dict.fromkeys(("geom_quantile", "stat_quantile"), {"quantiles": [.5]}),
     # thick lines: of a line on the edge of the panel only half can be seen
@@ -166,7 +170,7 @@ def parts_of(name):
 
 def judged_names():
     """Every geom, and every statistic that no geom of the list uses by itself: a second name would draw the same marks."""
-    names = {plotnine_name_of(name) for name in COMPONENT_SCHEMAS if is_family(name, "geom", "stat")} - NO_ROWS
+    names = {plotnine_name_of(name) for name in COMPONENT_SCHEMAS if is_family(name, "geom", "stat") and name not in CUT_OFF} - NO_ROWS
     by_parts = {parts_of(name): name for name in sorted(names, reverse=True)}
     used = {stat for (_, stat), name in by_parts.items() if name.startswith("geom_")}
     return sorted(name for (_, stat), name in by_parts.items() if name.startswith("geom_") or stat not in used)

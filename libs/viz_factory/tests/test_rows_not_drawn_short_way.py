@@ -9,15 +9,17 @@ A wrong True would tell a scientist nothing while rows are missing, so the funct
 is the proof. Every registered geom is combined with every registered statistic and position, as a recipe can. Where the
 short way says True, the plot is built on complete tables that are made to lose rows (an x whose values are all 0, a group
 of one row, equal values, values that cancel, one row in all, a panel that is empty), and two witnesses must agree that
-nothing goes: the count, and plotnine's own warnings "Removed N rows".
+nothing goes: the count, and plotnine's own warnings "Removed N rows". A third witness, the drawn picture, is asked for every
+geom that is counted at all: no mark may lie outside its panel.
 """
 import warnings
 
+import numpy as np
 import pandas as pd
 import plotnine
 import pytest
-from plot_rows_cases import removed_by_plotnine
-from plotnine import aes, facet_grid, facet_null, facet_wrap, ggplot
+from plot_rows_cases import outside_their_panel, removed_by_plotnine
+from plotnine import aes, facet_grid, facet_null, facet_wrap, ggplot, guides, scale_x_continuous, scale_y_continuous
 from utils.component_names import is_family, plotnine_name_of
 from viz_factory import rows_not_drawn as counting
 from viz_factory.registry import COMPONENT_SCHEMAS
@@ -104,3 +106,50 @@ def test_true_is_said_only_where_no_row_goes(geom):
     name = getattr(plotnine, geom).__name__
     assert proven == {(stat, place) for (stat, one), places in counting._PROVEN.items() if one == name for place in places}, (
         "the list names something that this walk did not reach")
+
+
+# --- the edge of the panel: the drawn picture is the judge ----------------------------------------------------------------
+# A mark can be in the data to the end and still be cut off by the edge of its panel; neither the count nor plotnine sees it.
+_N, _rng = 80, np.random.default_rng(1)
+_CROWD = complete(_rng.normal(5, 2, _N).round(1), _rng.normal(5, 2, _N).round(1), _rng.choice(list("abc"), _N), ["p"] * _N).assign(
+    angle=_rng.uniform(0, 6, _N), radius=_rng.uniform(1, 5, _N))
+ONLY_MAPPED = {"geom_hline": {"yintercept": "y"}, "geom_vline": {"xintercept": "x"}, "geom_rug": {"x": "x", "y": "y"}}   # they draw what is mapped
+COUNTED = [geom for geom in registered("geom") if counting.GEOMS.get(geom, "nothing") != "nothing" and geom not in counting._CUT_OFF]
+
+
+@pytest.mark.parametrize("geom", COUNTED)
+def test_no_mark_of_a_counted_geom_lies_outside_its_panel(geom, monkeypatch):
+    """With its own statistic at every position, whatever the short way says; a geom that fails here belongs in `_CUT_OFF`."""
+    monkeypatch.setitem(TABLES, "crowd", (_CROWD, facet_null))
+    stat = getattr(plotnine, geom).DEFAULT_PARAMS["stat"]
+    stat = stat if str(stat).startswith("stat_") else f"stat_{stat}"
+    no_space = [scale_x_continuous(expand=(0, 0)), scale_y_continuous(expand=(0, 0))]
+    cases = [(position, "crowd", no_space) for position in registered("position")]
+    cases += [("identity", "crowd", []), ("identity", "each in its panel", []), ("identity", "each in its panel", no_space)]
+    if geom == "geom_raster":   # one cell for every step of the grid: for values that are not on a grid the picture fills the memory
+        cases = [("identity", "each in its panel", scales) for scales in ([], no_space)]
+    cut, drawn = [], 0
+    for position, table, scales in cases:
+        plot = plot_of(geom, stat, position, table, False)
+        if geom in ONLY_MAPPED:
+            data, facet = TABLES[table]
+            plot = ggplot(data, aes(**ONLY_MAPPED[geom])) + getattr(plotnine, geom)(aes(**ONLY_MAPPED[geom])) + facet()
+        if plot is None:
+            continue
+        plot = plot + guides(fill="none")
+        if stat in ("stat_density_2d", "stat_bin_2d"):   # their list of what they need has no y
+            plot.mapping["y"] = "y"
+        for scale in scales:
+            plot = plot + scale
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            count = rows_not_drawn(plot)
+            if not count.known:   # also what plotnine cannot build
+                continue
+            marks, lost = outside_their_panel(plot)
+        drawn += marks > 0
+        # a violin without a width is given to matplotlib with no place at all: the count must have said so
+        said = sum(gone.marks for gone in count.layers[0].marks_lost) // 1024 if geom == "geom_violin" else 0   # 1024 points make one
+        if lost > said:
+            cut.append((position, table, len(scales), marks, lost))
+    assert cut == [] and drawn > 1, (cut, drawn)

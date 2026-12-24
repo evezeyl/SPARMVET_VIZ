@@ -13,7 +13,7 @@ import copy
 import numpy as np
 import polars as pl
 import pytest
-from plot_rows_cases import INF, NAN, TEN, XY, layer, less_than_plotnine_says, make, picture, read_count, removed_by_plotnine
+from plot_rows_cases import INF, NAN, TEN, XY, layer, less_than_plotnine_says, make, outside_their_panel, picture, read_count, removed_by_plotnine
 from viz_factory import rows_not_drawn as counting
 from viz_factory.rows_not_drawn import nothing_can_be_lost, rows_not_drawn
 
@@ -346,6 +346,109 @@ def test_the_table_of_the_plot_is_not_changed():
     assert not any(counting.ROW in one.mapping for one in plot.layers)
 
 
+# --- what the edge of the panel cuts off ---------------------------------------------------------------------------------
+MANY = pl.DataFrame({"x": np.random.default_rng(1).normal(5, 2, 200).round(1)}).with_columns(y=pl.col("x") * 2)
+
+
+@pytest.mark.parametrize("mapping, params", [({"x": "x"}, {}), ({"x": "x"}, {"binwidth": 1}), ({"x": "x"}, {"method": "histodot"})])
+def test_a_dot_plot_whose_stacks_are_higher_than_its_panel_is_not_counted(mapping, params):
+    plot = make(MANY, mapping, layer("geom_dotplot", **params))
+    count = rows_not_drawn(plot)
+    assert not nothing_can_be_lost(plot) and not count.known and "higher than its panel" in count.why_unknown
+    marks, lost = outside_their_panel(plot)
+    assert marks == 200 and lost > 20 and removed_by_plotnine(plot) == [(0, 0)], "the picture cuts dots off and plotnine says nothing"
+
+
+def test_a_line_of_the_table_that_the_axes_do_not_reach_is_not_counted():
+    from plotnine import aes, geom_abline, geom_point, ggplot
+
+    data = table(x=[1.0, 2], y=[1.0, 2], s=[1.0, 1], i=[0.0, 50])
+    plot = ggplot(data.to_pandas(), aes("x", "y")) + geom_point() + geom_abline(aes(slope="s", intercept="i"))
+    assert outside_their_panel(plot) == (4, 1)
+    count = rows_not_drawn(plot)
+    assert not nothing_can_be_lost(plot) and not count.known and "geom_abline" in count.why_unknown
+    assert rows_not_drawn(make(data, XY, layer("geom_point"), layer("geom_abline", slope=1, intercept=50))).known   # a line of the author
+
+
+@pytest.mark.parametrize("name", ["geom_text", "geom_label"])
+@pytest.mark.parametrize("setting, axis", [({"va": "bottom"}, "y"), ({"va": "top"}, "y"), ({"ha": "left"}, "x"), ({"ha": "right"}, "x")])
+def test_a_text_at_the_edge_that_points_outwards_is_not_counted(name, setting, axis):
+    data = table(x=X1TO6, y=X1TO6, lab=list("ABCDEF"))
+    no_space = layer(f"scale_{axis}_continuous", expand=[0, 0])
+    count = rows_not_drawn(make(data, {**XY, "label": "lab"}, layer(name, **setting), no_space))
+    assert not count.known and "points outwards" in count.why_unknown
+    for layers in ([layer(name, **setting)], [layer(name), no_space]):   # with the usual space, or in the middle of its place
+        plot = make(data, {**XY, "label": "lab"}, *layers)
+        assert rows_not_drawn(plot).layers[0].rows == () and outside_their_panel(plot) == (6, 0) and not nothing_can_be_lost(plot)
+
+
+def test_the_picture_has_no_letter_of_a_text_that_points_outwards():
+    shown = [picture(make(table(x=X1TO6, y=X1TO6, lab=[*"ABCDE", last]), {**XY, "label": "lab"}, layer("geom_text", ha="left"),
+                          layer("scale_x_continuous", expand=[0, 0]))) for last in ("F", " ")]
+    assert np.array_equal(*shown), "the last letter is not on the page: the picture is the one without it"
+
+
+@pytest.mark.parametrize("name", ["geom_text", "geom_label"])
+def test_an_empty_text_has_nothing_on_the_page(name):
+    data, mapping = table(x=X1TO6, y=X1TO6, lab=["A", "", "C", None, "E", " "]), {**XY, "label": "lab"}
+    one = rows_not_drawn(make(data, mapping, layer(name))).layers[0]
+    assert read_count(one) == {("no_value", ("lab",)): [1, 3]}
+    without = make(data.with_columns(lab=pl.when(pl.col("lab") == "").then(None).otherwise(pl.col("lab"))), mapping, layer(name))
+    assert np.array_equal(picture(make(data, mapping, layer(name))), picture(without))
+
+
+@pytest.mark.parametrize("position, in_the_picture", [("dodge", (1, 0)), ("identity", (2, 1))])
+def test_a_violin_that_gets_no_width_is_not_drawn(position, in_the_picture):
+    """plotnine takes the width from the violin that has several x, and leaves the ones with a single x without any."""
+    plot = make(table(x=[1.0, 1, 1, 2, 3, 3], y=[1.0, 2, 4, 1, 3, 4], g=list("aaabbb")), {**XY, "fill": "g"},
+                layer("geom_violin", position=position))
+    one = rows_not_drawn(plot).layers[0]
+    assert [lost.rows for lost in one.marks_lost] == [(0, 1, 2)] and removed_by_plotnine(plot) == [(0, 0)]
+    assert outside_their_panel(plot) == in_the_picture, "one shape can be seen, for two violins"
+
+
+def test_a_sina_that_is_shifted_as_well_is_not_counted():
+    assert "sina" in unknown(make(TEN, {"x": "g", "y": "x"}, layer("geom_sina", position="jitter", random_state=1)))
+
+
+def test_a_mark_outside_its_panel_without_a_zoom_gives_no_count(monkeypatch):
+    """The guard for what nobody has thought of: a build whose axes do not hold its marks (made here by hand)."""
+    from plotnine.facets.layout import Layout
+
+    own = Layout.setup_panel_params
+
+    def narrow(self, coord):
+        own(self, coord)
+        for view in self.panel_params:
+            view.x.range = (0, 5)
+
+    monkeypatch.setattr(Layout, "setup_panel_params", narrow)
+    assert "outside its panel" in not_watched(make(TEN, XY, layer("geom_point")))
+
+
+def test_a_rug_whose_ticks_are_outside_is_not_counted():
+    assert "rug" in unknown(make(TEN, XY, layer("geom_rug", length=-0.03)))
+    assert "rug" in unknown(make(TEN, XY, layer("geom_rug", length=0)))
+
+
+# --- a plot that was drawn already ---------------------------------------------------------------------------------------
+REWRITTEN = {
+    "a two-dimensional histogram with breaks": ({"x": "x", "y": "z"}, layer("geom_bin_2d", breaks=[[0, 5, 10], [0, 5, 10]])),
+    "a two-dimensional histogram": ({"x": "x", "y": "z"}, layer("geom_bin_2d", bins=3)),
+    "a sina": ({"x": "g", "y": "x"}, layer("geom_sina", random_state=0)),
+    "quantile lines": ({"x": "x", "y": "z"}, layer("geom_quantile")),
+}
+
+
+@pytest.mark.parametrize("name", list(REWRITTEN))
+def test_a_statistic_whose_settings_the_draw_changed_is_refused_by_name(name):
+    mapping, one = REWRITTEN[name]
+    plot = make(TEN.with_columns(z=pl.col("x")), mapping, one)
+    assert rows_not_drawn(plot).known
+    picture(plot)
+    assert "wrote its own settings" in rows_not_drawn(plot).why_unknown
+
+
 # --- no count is said, never guessed -----------------------------------------------------------------------------------
 def unknown(plot):
     count = rows_not_drawn(plot)
@@ -474,7 +577,6 @@ def test_shifted_points_with_limits_are_the_same_after_the_draw(monkeypatch):
 
 
 @pytest.mark.parametrize("name, mapping, params", [
-    ("geom_sina", {"x": "g", "y": "x"}, {"random_state": 1}),
     ("geom_point", {"x": "g", "y": "x", "fill": "g"}, {"position": "jitterdodge", "random_state": 1}),
     ("stat_summary", {"x": "g", "y": "x"}, {"fun_data": "mean_cl_boot", "random_state": 1}),
     ("stat_summary_bin", {"x": "x", "y": "x"}, {"fun_data": "mean_cl_boot", "bins": 1, "random_state": 1})])
@@ -541,11 +643,3 @@ def test_a_plain_plotnine_plot_is_counted_too():
 def test_a_copy_of_a_plot_gives_the_same_count():
     plot = make(TEN, XY, layer("geom_line"))
     assert rows_not_drawn(copy.deepcopy(plot)) == rows_not_drawn(plot)
-
-
-def test_a_mark_of_a_dot_plot_is_a_stack_of_dots():
-    """Two dots at 1 and one at 3 are two marks and three rows: a sentence that says "2 dots" would be wrong."""
-    plot = make(table(x=[1.0, 1, 3]), {"x": "x"}, layer("geom_dotplot", binwidth=1, position="fill"))
-    one = rows_not_drawn(plot).layers[0]   # filling needs a height, and a dot has none: no dot is drawn
-    assert [(lost.marks, lost.rows) for lost in one.marks_lost] == [(2, (0, 1, 2))]
-    assert removed_by_plotnine(plot) == [(0, 3)] and less_than_plotnine_says(plot, rows_not_drawn(plot)) == []
