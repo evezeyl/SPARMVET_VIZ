@@ -52,7 +52,7 @@ def test_cross_lib_judges_every_library_of_the_folder(tmp_path):
     _write(tmp_path, "libs/test_lab/src/test_lab/d.py", "import ingestion\n")
     found = _audit("audit_cross_lib").scan(tmp_path)
     assert sorted((v["from_lib"], v["to_lib"]) for v in found) == [
-        ("newlib", "transformer"), ("transformer", "newlib"), ("utils", "ingestion")]
+        ("newlib", "transformer"), ("test_lab", "ingestion"), ("transformer", "newlib"), ("utils", "ingestion")]
 
 
 def test_task_drift_sees_a_tool_of_assets_scripts_that_is_gone(tmp_path):

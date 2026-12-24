@@ -22,8 +22,9 @@ from pathlib import Path
 # libs/utils is the Tier 1 base: any library may import it, and it imports no other library.
 TIER1_BASE = "utils"
 
-# The named exceptions of rules_runtime_environment.md section 4 (test_lab composes these two, one way).
-ALLOWED = {("test_lab", "id_reconciliation"), ("test_lab", "ingestion")}
+# Pairs that are used and allowed. None today: rules_runtime_environment.md section 4 lets test_lab use another
+# domain library, but no code of it does; add the pair here together with the import.
+ALLOWED: set[tuple[str, str]] = set()
 
 # Known existing violations (tech debt — do not remove entries until fixed)
 KNOWN_VIOLATIONS: set[tuple[str, str]] = set()
