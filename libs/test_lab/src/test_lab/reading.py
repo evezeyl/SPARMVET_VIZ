@@ -57,6 +57,7 @@ from typing import Iterable, Optional
 import polars as pl
 
 from utils import text_encoding
+from utils.portable_names import nfc
 
 SEPARATORS = {"\t": "tab", ",": "comma", ";": "semicolon"}
 EXCEL_SUFFIXES = (".xlsx", ".xlsm")
@@ -614,7 +615,7 @@ def read_workbook(path, *, sheets: Optional[Iterable[str]] = None) -> Workbook:
 def _finish(file: str, kind: str, sheet: str, body: list[list[str]], lines: list[int], *, changes, shown_stored, damage, unrendered, relative) -> Optional[Read]:
     if not body:
         return None
-    return Read(file=file, name=f"{Path(file).stem}_{sheet}", kind=kind, headers=tuple(body[0]), header_line=lines[0], rows=tuple(tuple(r) for r in body[1:]),
+    return Read(file=file, name=nfc(f"{Path(file).stem}_{sheet}"), kind=kind, headers=tuple(body[0]), header_line=lines[0], rows=tuple(tuple(r) for r in body[1:]),
                 lines=tuple(lines[1:]), sheet=sheet, changes=tuple(changes), shown_stored=tuple(shown_stored), damage=tuple(damage),
                 unrendered_formats=tuple(unrendered), lines_relative=relative)
 

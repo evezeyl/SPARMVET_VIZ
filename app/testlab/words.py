@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Optional, Sequence
 
 from app.shared.file_check import same_name_in_one_pick  # noqa: F401 - one line of the screen, shared with BLUEPRINT
+from utils.portable_names import nfc
 
 TITLE = "TEST LAB"
 PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of the banner of "Prepare and check files" (item 385; PROVISIONAL)
@@ -639,9 +640,27 @@ def encoding_line(encoding: str, separator: str) -> str:
 def tabs_taken(book: str, taken: Sequence[str], left_out: Sequence[str]) -> str:
     """The one line under the tabs of a workbook: which tabs become tables (each one its own table, written as `<book>_<tab>.tsv`) and which are left out."""
     stem = book.rsplit(".", 1)[0]
-    took = ", ".join(f"{t} (as {stem}_{t}.tsv)" for t in taken) if taken else "none"
+    took = ", ".join(f"{t} (as {nfc(f'{stem}_{t}')}.tsv)" for t in taken) if taken else "none"
     left = ", ".join(left_out) if left_out else "none"
-    return f"Tabs taken: {took}. Tabs left out: {left}. Each tab taken is its own table in the check; a tab left out is not read."
+    line = f"Tabs taken: {took}. Tabs left out: {left}. Each tab taken is its own table in the check; a tab left out is not read."
+    if any(nfc(f"{stem}_{t}") != f"{stem}_{t}" for t in taken):
+        line += (" A file name above is written in another form than in your workbook: an accented letter stored as two parts is written as one. "
+                 "It looks the same, but another program may see two different names.")
+    return line
+
+
+TAB_NAME_OF_A_RECORD = "it is the name of a file of the record"
+
+
+def tab_name_problem(book: str, sheet: str, copy: str, problem: str) -> str:
+    """PROVISIONAL words."""
+    return (f"The tab {sheet} of {book} cannot be written as {copy}: {problem}. Rename the tab or the file and add the file again, or untick the tab.")
+
+
+def tab_name_too_long_for_path(book: str, sheet: str, copy: str, budget: int) -> str:
+    """PROVISIONAL words."""
+    return (f"The tab {sheet} of {book} cannot be written as {copy}: the name is longer than the {budget} characters that fit in a Windows path here. "
+            "Rename the tab or the file and add the file again, or untick the tab.")
 
 
 def empty_sheets(names: Sequence[str]) -> str:

@@ -480,6 +480,18 @@ class PrepareModel:
             if pn.fold_key(Path(other).stem) == pn.fold_key(stem):
                 raise FileRefused(words.one_name(name, other, copy))
 
+    def _judge_copy(self, book: str, sheet: str, stem: str) -> None:
+        """The copy made from a workbook and one of its tabs, `<book>_<tab>.tsv`, follows the rules of an uploaded name (`_judge_name`): no character a system
+        cannot hold, not too long, not a name Windows reserves, not a name of the record."""
+        copy = stem + ".tsv"
+        problem = pn.id_problem(stem, kind="file name", free_text=True) or pn.name_length_problem(copy)
+        if problem:
+            raise FileRefused(words.tab_name_problem(book, sheet, copy, problem))
+        if self._name_budget is not None and path_length.on_windows(self._windows) and len(copy) > self._name_budget:
+            raise FileRefused(words.tab_name_too_long_for_path(book, sheet, copy, self._name_budget))
+        if pn.fold_key(copy) in {pn.fold_key(r) for r in RECORD_FILES}:
+            raise FileRefused(words.tab_name_problem(book, sheet, copy, words.TAB_NAME_OF_A_RECORD))
+
     def _propose(self, entry: FileEntry) -> None:
         """The encoding proposal of a text file (text 1) and the separator proposal; nothing is applied (D-1164)."""
         proposal = reading.proposal(entry.path)
@@ -586,20 +598,21 @@ class PrepareModel:
                 errors[entry.name] = entry.error
         if errors:
             raise ReadFailed(errors)
+        names: dict = {}      # `fold_key` of each copy -> the table: capitals or the Unicode form do not make two names (D-1286)
+        for name, tables in made.items():
+            for t in tables:
+                copy = t.read.name + ".tsv"
+                if t.sheet is not None:
+                    self._judge_copy(name, t.sheet, t.read.name)
+                if pn.fold_key(copy) in names:
+                    raise FileRefused(words.would_both(names[pn.fold_key(copy)], t.label, copy))
+                names[pn.fold_key(copy)] = t.label
         for name, tables in made.items():
             self._files[name].tables = tables
         for t in self.tables():
             choice = self._remembered_ids.get(t.label, "")
             if choice and (choice == NO_ID or choice in t.read.headers):
                 t.id_choice = choice
-        names: dict = {}
-        for t in self.tables():
-            copy = t.read.name + ".tsv"
-            if copy in names:
-                for entry in self._files.values():
-                    entry.tables = []
-                raise FileRefused(words.would_both(names[copy], t.label, copy))
-            names[copy] = t.label
         self._remembered_ids = {}      # used once: a choice made by hand after this read is never overwritten by one of a former file
 
     def _table(self, label: str) -> TableEntry:
