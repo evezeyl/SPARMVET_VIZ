@@ -1369,6 +1369,10 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **517 (2026-12-24) Ids that differ only in their numbers, addition to 515.** The check for a typing error in the numbers can be turned off by the user in TEST_LAB. READING, flagged: it is on at the start, and HOME's id warning is not given a switch.
 
+**518 (2026-12-24) Resistance figures and count (coordinator 52).** A: the count is named predicted multidrug resistance (from genes) with the new text under the figures; the disinfectant genes get their own plot and the lookup table says which genes are antimicrobial or biocide; the guide says that the count is not comparable with EFSA figures and that without streptomycin and spectinomycin it is 1 of 42 instead of 5; the small faults in titles and texts are corrected. Then the demo figures may be merged.
+
+**519 (2026-12-24) Speed of tests and work.** Her order: find a way to make the tests and the work go faster without losing quality of testing. She adds that there may be some unnecessary work at the start. READING, flagged: she means that the beginning of a task may hold work that is not needed, and it is looked at too.
+
 
 
 
