@@ -1321,6 +1321,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **495 (2026-12-24) The right panel of HOME in Audit mode.** Her answer: A, the whole right panel is built as foldable sections, like the left one (step being added, removed samples, my audit steps, recipe steps). A folded section with a warning keeps the warning colour and the number in its heading; it opens by itself when a step changes it, then stays as the user leaves it. A separate design job: it does not hold back the current merge, and she sees a picture before it is merged.
 
+**496 (2026-12-24) The format of the metadata (from coordinator 38).** Decided: the recipe defines the column that links the data and the metadata, so a metadata file that does not follow the format the recipe asks for is refused. The guide of each recipe explains the format of its metadata. (The case of a file with the right format whose values match nothing is being asked.)
+
 
 
 
