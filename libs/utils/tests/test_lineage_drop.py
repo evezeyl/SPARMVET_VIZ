@@ -380,8 +380,8 @@ def test_a_plan_failure_downstream_makes_the_line_grey_without_a_key_need_and_th
     x = line(walk, "T1:A")
     assert x.state == "grey" and x.refusal is None and x.reason.code == PLAN_FAILED and "could not plan" in x.reason.get("sentence")
     refusal = key_drop.DropGate(recipe, PlanBook.of(book)).problem("T1:A", ["val"])
-    assert refusal and refusal.startswith("The recipe is at fault, not an audit step: the place T1:J cannot be built (the engine could not plan this join)."), refusal   # the engine's own failure: the recipe is the cause (FROM-EXPORT-FIX, P5)
-    assert "The drop of the column 'val' at T1:A cannot be judged because T1:J cannot be built" in refusal
+    assert refusal and refusal.startswith("The recipe is at fault, not an audit step: the place T1: J cannot be built (the engine could not plan this join)."), refusal   # the engine's own failure: the recipe is the cause (FROM-EXPORT-FIX, P5)
+    assert "The drop of the column 'val' at T1: A cannot be judged because T1: J cannot be built" in refusal
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- I6: the proof against plain Polars, on every column of every fixture
@@ -532,7 +532,7 @@ def test_a_key_that_a_join_reads_only_through_a_link_the_plan_contradicts_is_gre
     x = line(index.walk(Start("T1:B", "lab"), levels=TIERS, kind="drop"), "T1:B")
     assert x.refusal is None and x.state == "grey" and x.reason.get("node") == "T1:J" and x.reason.get("step") == 2
     refusal = key_drop.DropGate(recipe, PlanBook(book)).problem("T1:B", ["lab"])
-    assert refusal and refusal.startswith("The app cannot YET follow the column 'lab' at T1:B") and "step 2 of T1:J may read it as a join key" in refusal
+    assert refusal and refusal.startswith("The app cannot YET follow the column 'lab' at T1: B") and "step 2 of T1: J may read it as a join key" in refusal
 
 
 def test_L029_the_walk_and_add_step_agree_at_a_named_t3():

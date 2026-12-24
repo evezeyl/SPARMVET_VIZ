@@ -252,7 +252,7 @@ def test_a_table_with_named_places_has_a_file_and_a_key_for_each_and_the_files_h
     # the README tells the same names as the files: each file of the bundle is a line of "Tables and plots", and a plot says the file of the place it reads
     for member in ("T2_hits_by_gene_count.tsv", "T3_hits_no_hit_labelled.tsv"):
         assert re.search(rf"^    {re.escape(member)}  named T[23] '", readme, re.M), f"the README does not tell {member}"
-    assert re.search(r"plot amr_heatmap \(.*\): picture ResFinder/plots/amr_heatmap\.svg; reads T3:hits_no_hit_labelled .*; its table is ResFinder/T3_hits_no_hit_labelled\.tsv", readme)
+    assert re.search(r"plot amr_heatmap \(.*\): picture ResFinder/plots/amr_heatmap\.svg; reads T3: [^;]*; its table is ResFinder/T3_hits_no_hit_labelled\.tsv", readme)
     qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
     assert t2.group(1) in qmd and t3.group(1) in qmd, "the report gives the keys of the places"
     # the content of a file is the table of the app, for a named T2, a named T3 on it, and the T1 of its table

@@ -196,12 +196,12 @@ def test_the_trial_of_a_drop_asks_the_rule_with_the_place_of_the_plot_and_follow
 
     def answer(self, place, columns):
         asked.append((place, list(columns)))
-        return "STAND-IN: the join at step 1 of T1:J reads sample_id."
+        return "STAND-IN: the join at step 1 of T1: J reads sample_id."
     monkeypatch.setattr(key_drop.DropGate, "plain_refusal", answer)
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year")])
     assert asked == [("T3:p1", ["sample_id", "year"])]
     assert _nodes_of(world) == [] and world.trial.tried == []
-    assert world.notes[-1] == "STAND-IN: the join at step 1 of T1:J reads sample_id. Nothing was tried."
+    assert world.notes[-1] == "STAND-IN: the join at step 1 of T1: J reads sample_id. Nothing was tried."
 
 
 def test_the_trial_refuses_a_column_the_app_cannot_follow_with_the_real_sentence_and_tries_nothing(monkeypatch):
@@ -229,7 +229,7 @@ def test_the_trial_of_a_drop_blames_the_recipe_only_when_the_engine_failed_on_th
     assert message.endswith("Nothing was tried.")
     if recipe_is_at_fault:
         assert message.startswith("The recipe is at fault, not an audit step: the place T2:u2 cannot be built (column z not found).") and "cannot YET" not in message
-        assert "The drop of the column 'year' at T3:p1 cannot be judged because T2:u2 cannot be built" in message
+        assert "The drop of the column 'year' at T3: Steps of p1 cannot be judged because T2:u2 cannot be built" in message
     else:
         assert "The recipe is at fault" not in message and "cannot YET be followed to the end by the app" in message
 
@@ -348,7 +348,7 @@ def test_split_refuses_a_stored_drop_the_app_cannot_follow_with_the_real_sentenc
     assert [n["params"]["column"] for n in at(kept, "p1")] == ["source"]
     (item,) = refused
     assert (item["place"], item["column"], item["reason"]) == ("T3:p1", "year", "why")
-    assert item["problem"].startswith("The app cannot YET follow the column 'year' at T3:p1 to the end") and "the drop is not written" in item["problem"]
+    assert item["problem"].startswith("The app cannot YET follow the column 'year' at T3: Steps of p1 to the end") and "the drop is not written" in item["problem"]
 
 
 def test_split_does_not_change_its_argument_and_a_drop_the_rule_allows_stays(monkeypatch):
@@ -506,7 +506,7 @@ def test_a_restored_session_with_a_drop_the_rule_refuses_restores_the_rest_and_t
         assert steps_of(s.state()) == {"T3:p1": [("filter_row", "year"), ("drop_column", "source")]}
         told = s.texts("STAND-IN")
         assert len(told) == 1, s.notes
-        assert "sample_id" in told[0] and "Place p1 (tier 3)" in told[0] and "Place p2 (tier 3)" in told[0]
+        assert "sample_id" in told[0] and "T3: Steps of p1" in told[0] and "T3: Steps of p2" in told[0]
         assert "not needed" in told[0], "the reason the user wrote is in the message"
         assert "row filter or row exclusion" in told[0]
         assert any(t == "warning" for t, m in s.notes if "STAND-IN" in m)
@@ -620,7 +620,7 @@ def test_a_refused_key_drop_shows_the_reason_and_the_next_step_can_still_be_trie
     (`key_drop_sentence`, real) through a stand-in verdict for one column: the sentence is shown with "Nothing was tried."; the audit is not blocked: a drop of another column
     is then tried. (As built, a refusal at a T1/T2 place comes only from `audit_copy.add_step`, tested in libs/utils/tests/test_key_drop.py.)"""
     from app.tests.test_trial_panel_dependencies import _flush
-    sentence = "Cannot drop the column 'sample_id' at T3:p1: it is read as a join key by step 1 of T1:J. Use a row filter or a removal by key instead."
+    sentence = "Cannot drop the column 'sample_id' at T3:p1: it is read as a join key by step 1 of T1: J. Use a row filter or a removal by key instead."
     monkeypatch.setattr(key_drop.DropGate, "plain_refusal", lambda self, place, columns: sentence if "sample_id" in columns else None)
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c != "sample_id"])
     assert _nodes_of(world) == [] and world.trial.tried == []

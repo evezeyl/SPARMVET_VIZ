@@ -51,7 +51,7 @@ def test_two_places_that_would_write_one_file_refuse_the_export_and_name_both(tm
     assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"], "no zip with a shadowed table"
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "T2_c_t2_audited.tsv" in text
-    assert "the audited table of the place T2:c_t2" in text and "the table of the place T2:c_t2_audited" in text, "both places are named"
+    assert "the audited table of T2: C second tier" in text and "the table of T2: Look-alike" in text, "both places are named"
     assert "Suggestion:" in text
     assert [m for t, m in notes if t == "error" and "same name" in m]
 

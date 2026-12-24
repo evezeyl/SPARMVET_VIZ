@@ -167,7 +167,7 @@ def test_a_step_for_one_plot_of_a_shared_named_t3_makes_the_node_steps_for_this_
     (entry,) = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
     assert entry["id"] == node["id"] and entry["reason"] == reason
     assert reason in members["report.qmd"].decode() and reason in members["README.txt"].decode()
-    assert "place for one plot" in members["README.txt"].decode()
+    assert "made by the audit for the plot" in members["README.txt"].decode()
 
 
 # -------------------------------------------------------------------------------------- the words

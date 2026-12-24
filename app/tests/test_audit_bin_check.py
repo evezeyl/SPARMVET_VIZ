@@ -153,7 +153,7 @@ def test_f1_a_drop_is_named_drop_and_the_place_reads_as_written_at(world, monkey
     press(home, clicks, DROP)
     refusal = _refusals(home)[0]
     assert "Drop score" in refusal, refusal                       # the step that is not removed is a drop: named as one
-    assert "written at steps for this plot: Place, T2" in refusal and "Drop score, written at" in refusal, refusal      # the card says "Written at <place>"; the sentence did "at steps for this plot: Place, T2"
+    assert "written at T2: steps for this plot" in refusal and "Drop score, written at" in refusal, refusal      # the card says "Written at <place>"; the sentence did "at steps for this plot: Place, T2"
 
 
 def test_f3_a_step_written_at_two_places_names_the_copy_that_fails(world, monkeypatch):
@@ -161,7 +161,7 @@ def test_f3_a_step_written_at_two_places_names_the_copy_that_fails(world, monkey
     home, clicks, saved = setup(world, monkeypatch, [working, DROP, LATER])
     press(home, clicks, DROP)
     refusal = _refusals(home)[0]
-    assert "Place, T2" in refusal, refusal                                     # the copy that fails is the one at the made place
+    assert "T2: steps for this plot" in refusal, refusal                                     # the copy that fails is the one at the made place
     assert refusal.count("group ≠ zzz") == 1, refusal                                # the copy that works is not named too
 
 

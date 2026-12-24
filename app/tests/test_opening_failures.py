@@ -193,7 +193,7 @@ def test_a_fault_of_the_recipe_or_its_data_is_still_found_as_a_problem_of_the_op
     """MUTATION M1 (failure_kind says RECIPE for everything) would pass this one; the two tests above would not."""
     world = Tier3World(tmp_path, tier2=[{"action": "polars_drop", "columns": ["no_such_column"]}])
     result = opening_of(world, draw=real_draw(world))
-    assert result.stopped is None and len(result.problems) == 2 and "tier 2 'c_t2'" in result.problems[0]
+    assert result.stopped is None and len(result.problems) == 2 and "T2: C second tier" in result.problems[0]
     assert result.problems[1].startswith("Not checked") and "p_steps" in result.problems[1], "what lies below the failed place is told once"
 
     def draw(plot_id, table):
@@ -311,13 +311,13 @@ def test_two_independent_faults_are_each_told_with_their_place_and_table_and_wha
     own = [p for p in result.problems if not p.startswith("Not checked")]
     assert len(own) == 2
     first, second = own
-    assert "tier 2 'c_a' (table 'C')" in first and "no_such_a" in first
-    assert "tier 3 't3_b' (table 'C')" in second and "no_such_b" in second
+    assert "T2: A (table C)" in first and "no_such_a" in first
+    assert "T3: TB (table C)" in second and "no_such_b" in second
     below = [p for p in result.problems if p.startswith("Not checked")]
     assert len(below) == 2, "ONE line for each failed place that kept others from being checked"
-    from_a = next(p for p in below if "tier 2 'c_a'" in p)
-    from_b = next(p for p in below if "tier 3 't3_b'" in p)
-    assert "t3_a" in from_a and "p_a" in from_a and "p_ta" in from_a and "p_tb" not in from_a and "p_c" not in from_a
+    from_a = next(p for p in below if "because T2: A (table C)" in p)
+    from_b = next(p for p in below if "because T3: TB (table C)" in p)
+    assert "T3: TA (table C)" in from_a and "p_a" in from_a and "p_ta" in from_a and "p_tb" not in from_a and "p_c" not in from_a
     assert "p_tb" in from_b and "p_ta" not in from_b and "no_such_b" not in from_a
 
 
@@ -344,9 +344,9 @@ def test_a_failed_table_names_what_is_below_it(tmp_path):
         raise TransformationError("the join failed")
     with mock.patch.object(type(world.orch), "materialize_tier1", failing):
         result = opening_of(world)
-    assert any("table 'C' cannot be built" in p and "the join failed" in p for p in result.problems)
+    assert any("T1: C cannot be built" in p and "the join failed" in p for p in result.problems)
     below = [p for p in result.problems if p.startswith("Not checked")]
-    assert len(below) == 1 and "table 'C'" in below[0] and all(x in below[0] for x in ("c_a", "c_b", "t3_a", "t3_b", "p_c"))
+    assert len(below) == 1 and "T1: C" in below[0] and all(x in below[0] for x in ("T2: A (table C)", "T2: B (table C)", "T3: TA (table C)", "T3: TB (table C)", "p_c"))
 
 
 def test_a_source_that_cannot_be_read_is_told_once_and_the_table_that_reads_it_is_not_built_again(tmp_path):
@@ -364,7 +364,7 @@ def test_a_source_that_cannot_be_read_is_told_once_and_the_table_that_reads_it_i
     own = [p for p in result.problems if not p.startswith("Not checked")]
     assert len(own) == 1 and "'T'" in own[0] and "for 'C'" not in own[0], own
     below = [p for p in result.problems if p.startswith("Not checked")]
-    assert len(below) == 1 and "table 'T'" in below[0] and "table 'C'" in below[0], below
+    assert len(below) == 1 and "T1: T" in below[0] and "T1: C" in below[0], below
 
 
 def test_a_step_of_a_named_t3_that_failed_is_named_once_in_the_problem(tmp_path):
@@ -430,7 +430,7 @@ def test_two_broken_sources_read_by_two_joins_are_each_told_once_with_their_own_
     assert len(c_text) == 1 and "nonexistent_c" in c_text[0], told
     assert not any("for 'J" in p for p in result.problems), result.problems
     below = " ".join(p for p in result.problems if p.startswith("Not checked"))
-    assert "'J'" in below and "'J2'" in below, result.problems
+    assert "T1: J," in below and "T1: J2" in below, result.problems
 
 
 def test_one_broken_source_among_two_is_told_once_and_the_join_that_does_not_read_it_is_built(tmp_path):
@@ -452,7 +452,7 @@ def test_a_source_read_by_a_join_that_failed_first_is_still_told_when_a_later_jo
     assert sum("nonexistent_a" in t for t in told) == 1 and sum("nonexistent_c" in t for t in told) == 1, told
     assert all(t.count("could not be loaded") == 1 for t in told), told      # the reason is not wrapped twice
     below = " ".join(p for p in result.problems if p.startswith("Not checked"))
-    assert "'J'" in below and "'J2'" in below, result.problems
+    assert "T1: J," in below and "T1: J2" in below, result.problems
 
 
 def test_three_sources_with_two_failing_each_told_once_and_each_file_read_once(tmp_path, monkeypatch):

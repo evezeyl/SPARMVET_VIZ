@@ -56,7 +56,7 @@ def test_the_audit_list_refuses_a_step_it_cannot_apply(name):
         audit_copy_for(small(), [GOOD_FILTER, BAD_STEPS[name]])
     text = str(caught.value)
     if isinstance(caught.value, AuditCopyError):
-        assert "The audit step 2" in text and "at Place t3a (tier 3)" in text and "is refused" in text, text
+        assert "The audit step 2" in text and "at T3: First three of A" in text and "is refused" in text, text
         assert "Fix:" in text and "new session" in text, "the user is told what to do in the app"
     else:
         assert "not translatable" in text, text

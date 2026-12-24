@@ -385,7 +385,7 @@ def test_a_failure_upstream_says_the_place_is_not_built(tmp_path):
     session = session_of(tmp_path, dict(CLEAN, t1=[KEEP_ALL, CAST_GROUP]))
     failed = quiet(PreviewService(session).preview, Place("c_final", 3))
     assert isinstance(failed, PreviewFailed) and failed.not_built and failed.failed_at == build.FailedAt("T", 1, 2) and failed.before is None
-    assert "tier 1 of the table 'T'" in failed.text and "step 2 ('polars_cast')" in failed.text
+    assert "T1: T cannot be built" in failed.text and "step 2 ('polars_cast')" in failed.text
 
 
 def test_a_tier_3_step_that_fails_is_marked(tmp_path):

@@ -73,6 +73,6 @@ def test_two_drops_leave_the_rest(world):
 
 def test_a_list_that_cannot_run_raises_in_audit_mode_and_not_elsewhere(world):
     broken = [drop("identity"), make_audit_step("filter_row", {"column": "identity", "op": "ge", "value": 1.0, "na": "remove"}, reason="r", place=PLACE)]
-    with pytest.raises(AuditRunError, match=PLACE):
+    with pytest.raises(AuditRunError, match="at T3: "):
         audited(world, broken)
     assert "identity" in column_types(as_it_is(world))

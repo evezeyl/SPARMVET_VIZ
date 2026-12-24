@@ -39,7 +39,7 @@ def _namer():
     from utils.recipe_graph import build_graph
     from app.modules.audit_places import place_namer
     raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw
-    return place_namer(build_graph(raw), raw)
+    return place_namer(raw, build_graph(raw))
 
 
 def test_the_methods_text_names_a_place_as_home_does_with_its_label():

@@ -69,7 +69,7 @@ def test_at_the_resfinder_table_six_of_eight_columns_are_refused_with_a_real_rea
     steps = world.gate.formula_steps(place, ["ResFinder_not_in_original_data"])
     assert steps and all(one in key_drop.drop_warning(steps) for one in steps)
     assert "the plot AMR Heatmap" in refused["gene"], "a plot that draws the column is named by its name"
-    assert "drawn by" not in refused["status"] and refused["status"].endswith("(ST22 Anchor)."), "no plot draws `status` any more (the figure Virulence Variants was replaced, 2026-12-21): only a later step reads it, and the sentence says so"
+    assert "drawn by" not in refused["status"] and refused["status"].endswith("(T1: ST22 Anchor)."), "no plot draws `status` any more (the figure Virulence Variants was replaced, 2026-12-21): only a later step reads it, and the sentence says so"
 
 
 def test_the_words_are_one_short_sentence_with_the_names_the_user_sees(world):
@@ -85,12 +85,12 @@ def test_the_words_are_one_short_sentence_with_the_names_the_user_sees(world):
 
 
 def test_the_table_and_tier_are_named_as_the_lineage_panel_names_them(world):
-    assert world.gate.plain_refusal("T1:ResFinder", ["sample_id"]).startswith("Cannot drop 'sample_id' at ResFinder (Table, T1): it is the key of a later join (")
+    assert world.gate.plain_refusal("T1:ResFinder", ["sample_id"]).startswith("Cannot drop 'sample_id' at T1: ResFinder: it is the key of a later join (")
 
 
 def test_several_columns_are_named_each_with_its_reason(world):
     sentence = world.gate.plain_refusal("T1:Virulence_by_ST", ["sequence_type", "Selected_Virulence_Genes"])
-    assert sentence.startswith("Cannot drop 'sequence_type', 'Selected_Virulence_Genes' at Samples, their sequence type and virulence genes (Table, T1): ")
+    assert sentence.startswith("Cannot drop 'sequence_type', 'Selected_Virulence_Genes' at T1: Samples, their sequence type and virulence genes: ")
     assert "drawn by the plot Virulence genes by sequence type" in sentence and not NODE_ID.search(sentence)
 
 
@@ -112,14 +112,14 @@ def _uncertain_world(tmp_path, kind):
 
 
 def test_the_suggestion_of_where_the_drop_can_be_written_is_one_plain_sentence_when_a_place_exists(tmp_path):
-    """`q2` is refused at T1:T (the unpivot of plot R is not read) but survives at the table of plot P: the short refusal names that plot as the place and says the scope.
+    """`q2` is refused at T1: T (the unpivot of plot R is not read) but survives at the table of plot P: the short refusal names that plot as the place and says the scope.
     MUTATION S1: `_plain_suggestion` returns "" -> this fails."""
     w = _uncertain_world(tmp_path, "q2")
     gate = key_drop.DropGate(w.original.raw, w.plans)
     assert gate.ways_out("T1:T", "q2") == (("T3:P_t3", "q2"),)
     said = gate.plain_refusal("T1:T", ["q2"])
-    assert said.startswith("Cannot drop 'q2' at T (Table, T1): it cannot YET be followed to the end by the app: ")
-    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the last place before a plot instead, for example the place P_t3." in said
+    assert said.startswith("Cannot drop 'q2' at T1: T: it cannot YET be followed to the end by the app: ")
+    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the last place before a plot instead, for example T3: P_t3." in said
     assert said.endswith("A drop written there removes the column for that plot only; the column stays in the other tables and plots.")
     assert not NODE_ID.search(said) and "T3:R" not in said and "R_t3" not in said, said
 
@@ -130,7 +130,7 @@ def test_no_suggestion_is_added_when_no_place_exists(tmp_path):
     gate = key_drop.DropGate(w.original.raw, w.plans)
     assert gate.ways_out("T1:T", "a") == ()
     said = gate.plain_refusal("T1:T", ["a"])
-    assert said.startswith("Cannot drop 'a' at T (Table, T1): it cannot YET be followed") and "Suggestion:" not in said and said.endswith(".")
+    assert said.startswith("Cannot drop 'a' at T1: T: it cannot YET be followed") and "Suggestion:" not in said and said.endswith(".")
 
 
 def test_a_refusal_that_is_a_join_key_or_a_later_use_carries_no_suggestion(world):

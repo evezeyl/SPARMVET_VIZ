@@ -235,8 +235,8 @@ def test_the_right_panel_follows_the_item_shown_for_a_plot_and_for_a_table(ready
     expect(panel).to_contain_text("My Adjustments", timeout=15_000)
     expect(panel).to_contain_text("AMR Heatmap")
     show_place(page, "T1:ResFinder", keep_chosen=False)
-    expect(panel).to_contain_text("ResFinder: Table, T1", timeout=15_000)                        # the heading names the table as the lineage does
-    expect(panel).to_contain_text("No audit steps are written at ResFinder: Table, T1 or above it yet")
+    expect(panel).to_contain_text("T1: ResFinder", timeout=15_000)                        # the heading names the table as every message does (D-1766)
+    expect(panel).to_contain_text("No audit steps are written at T1: ResFinder or above it yet")
     expect(page.locator("#audit_nodes_header_ui")).to_contain_text("Collection: ResFinder")
     show_plot(page, "mlst_bar")
     expect(panel).to_contain_text("MLST Bar", timeout=15_000)
