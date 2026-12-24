@@ -1267,6 +1267,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **471 (TEST_LAB; a fault she saw in a first trial) :** Report (Eve, 2026-12-24): after uploading a file again, the screen still used the old files; after a page refresh and a new start it worked. Not reproduced yet.
 
+**472 (plots; points made invisible by the recipe) :** Her answer (Eve, 2026-12-24): A, a point that the recipe makes invisible because it has no value in the colour column is counted as not drawn, with that reason.
+
 
 
 
