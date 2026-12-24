@@ -12,6 +12,9 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_import_switch
 import pytest
 
 import app.handlers.data_import_handlers as handlers
+from app.modules.data_import_check import offered_tables
+from app.modules.example_data_use import can_replace
+from app.modules.sidebar_registry import is_panel_active
 from app.tests.home_harness import Home, ViewWorld
 from app.tests.test_data_import_session import M_NEW, T_OTHER, Panel, World, _earlier_session_with_a_step
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -92,3 +95,27 @@ def test_nothing_to_apply_and_nothing_chosen_does_nothing(world, monkeypatch):
     panel = Panel(world, monkeypatch, "s", flags=(META,))
     panel.apply()      # no file waits: no refusal, no note, nothing kept
     assert panel.texts == [] and world.stored() == []
+
+
+# -- the panel itself and what it offers, per flag (the data part alone is a panel) -----------------------------------------
+
+@pytest.mark.parametrize("flags, shown", [((), False), ((META,), True), ((DATA,), True), ((META, DATA), True)])
+def test_the_panel_is_shown_when_either_kind_of_upload_is_on(flags, shown):
+    boot = type("Boot", (), {"is_enabled": lambda self, flag: flag in flags})()
+    assert is_panel_active("data_import", boot) is shown
+
+
+@pytest.mark.parametrize("data_on, meta_on, offered", [(True, True, ["T", "U", "metadata_schema"]), (True, False, ["T", "U"]), (False, True, ["metadata_schema"]), (False, False, [])])
+def test_only_the_tables_of_the_uploads_that_are_on_are_offered(data_on, meta_on, offered):
+    assert offered_tables({"U": {}, "metadata_schema": {}, "T": {}}, data_on=data_on, meta_on=meta_on) == offered
+
+
+@pytest.mark.parametrize("tables, data_on, meta_on, replace", [
+    (["T"], True, False, True),
+    (["T", "metadata_schema"], True, False, False),      # the metadata could not be uploaded after "Replace it": the question does not offer it
+    (["T", "metadata_schema"], True, True, True),
+    (["T", "metadata_schema"], False, True, True),       # as before
+    (["T"], False, False, False),
+])
+def test_replace_the_example_data_is_offered_only_when_the_panel_can_take_it(tables, data_on, meta_on, replace):
+    assert can_replace(tables, data_on=data_on, meta_on=meta_on) is replace

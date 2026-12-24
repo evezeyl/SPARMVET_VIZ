@@ -40,7 +40,7 @@ from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
-from app.modules.data_import_check import Candidate, apply_import, check_candidates, picker_accept, refresh_replaced
+from app.modules.data_import_check import Candidate, apply_import, check_candidates, offered_tables, picker_accept, refresh_replaced
 from app.src.bootloader import bootloader
 from utils.id_completion import METADATA_ID
 
@@ -148,10 +148,8 @@ def define_data_import_server(input, output, session, *,
     # ── Main panel UI (stable — refreshes only on data analysis recipe switch) ────────────
 
     def _offered_tables(schemas) -> list[str]:
-        """The tables a file can be uploaded for: every table with data upload on, else only the metadata."""
-        if bootloader.is_enabled("data_ingestion_enabled"):
-            return sorted(schemas)
-        return ["metadata_schema"] if "metadata_schema" in schemas else []
+        """The tables a file can be uploaded for, by the two upload switches."""
+        return offered_tables(schemas, data_on=bootloader.is_enabled("data_ingestion_enabled"), meta_on=bootloader.is_enabled("metadata_ingestion_enabled"))
 
     @output
     @render.ui

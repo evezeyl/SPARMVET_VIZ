@@ -504,7 +504,7 @@ The file, its records and its copy in every export: `session_register.md` sectio
 
 ## 16. The Data Import panel and the metadata update
 
-**The panel** (D-0034, D-0763, D-0720, D-1034; built, words PROVISIONAL). Gate: `metadata_ingestion_enabled`; the multi-file part also needs `import_helper_enabled` and `data_ingestion_enabled` (section 22). The user uploads files and assigns each to a table.
+**The panel** (D-0034, D-0763, D-0720, D-1034; built, words PROVISIONAL). Gate: `metadata_ingestion_enabled` or `data_ingestion_enabled` (the latter needs `import_helper_enabled`; section 22). With data upload only, the panel takes data files and offers no metadata table. The user uploads files and assigns each to a table.
 
 **The check, before anything is written** (D-0763, D-0965, D-1190; built). Each file is read whole by the ingestion as the data of that table: format by name, declared columns, types, missing-value words. The refusal is the ingestion's reason in plain words; for headers the way out is written for the person who uploads. An undeclared extra column is accepted (D-0374: HOME tells nothing about it).
 
@@ -604,7 +604,7 @@ The flags and their cascades belong to the app features document; the authoritat
 | `comparison_mode_enabled` | The Compare switch in Audit mode; requires the audit (D-0018) |
 | `session_management_enabled` | The Session panel, the session list of a template |
 | `export_enabled` | The Export panel; independent of interactivity |
-| `metadata_ingestion_enabled` | The Data Import panel (metadata) |
+| `metadata_ingestion_enabled` | The Data Import panel (metadata); the panel is also shown with `data_ingestion_enabled` alone (data files only) |
 | `import_helper_enabled`, `data_ingestion_enabled` | The multi-file part of Data Import; a deployment may switch it off |
 | `data_analysis_recipe_selector.visible` | The template list; hidden, the deployment must name the template |
 | `testing_mode` | Pre-fills the data from the template's example data (PROVISIONAL use under D-1057) |

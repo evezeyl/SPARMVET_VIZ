@@ -28,6 +28,7 @@ from pathlib import Path
 
 from app.modules import session_data
 from app.modules.session_register import SOURCE_EXAMPLE
+from utils.id_completion import METADATA_ID
 
 # PROPOSED words of the design page (`session_workspace.md` section 1), PROVISIONAL
 QUESTION = "This session uses example data from the template. It is not your own data. Replace it or continue."
@@ -115,6 +116,12 @@ def follow_example_session(orchestrator, session_manager, recipe_id: str, regist
     own = session_data.session_files_of_register(register, session_manager.folder_of(register["session_id"]))
     orchestrator.set_session_files(recipe_id, own)
     return own
+
+
+def can_replace(tables, *, data_on: bool, meta_on: bool) -> bool:
+    """Whether the question may offer "Replace it": the Data Import panel can take a file for every table of the example data (`tables`). Data files alone are not enough
+    when the example data holds the metadata: its upload is off, and the metadata would wait for a file that cannot be given."""
+    return meta_on or (data_on and METADATA_ID not in tables)
 
 
 def notice_lines(example) -> list[str]:

@@ -113,6 +113,11 @@ def same_file_tables(orchestrator: Any, recipe_id: str) -> dict[str, tuple[str, 
     return {table: tuple(sorted(other for other, h in hashes.items() if other != table and h == sha)) for table, sha in hashes.items()}
 
 
+def offered_tables(schemas: Mapping[str, Any], *, data_on: bool, meta_on: bool) -> list[str]:
+    """The tables a file can be uploaded for: the data tables with data upload on, the metadata with metadata upload on (the two switches of the app features)."""
+    return sorted(d for d in schemas if (meta_on if d == METADATA_ID else data_on))
+
+
 def picker_accept(schemas: Mapping[str, Any], ds_ids: Iterable[str]) -> list[str]:
     """The suffixes the file picker of Data Import offers: the formats of the tables `ds_ids` it can upload for. With nothing known, the two formats a table can be read from.
     A file of another format that is chosen anyway is refused by `check_file` with what to do."""
