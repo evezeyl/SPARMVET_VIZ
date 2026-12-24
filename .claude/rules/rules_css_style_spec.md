@@ -313,7 +313,7 @@ The list and the dots of the panel "Path of the data" show MEANING, not tier, an
 
 Hover and keyboard focus-visible of a dot and of a list line give the same 2 px `#345beb` outline (an outline, never a fill or stroke change, so colour keeps its meaning; D-0926; PROVISIONAL form). The `#ffeeba` border of the PK-warn badge is not reused for the line "Chosen": a colour of one component is not used elsewhere (section 1f).
 
-Decided 2026-12-10 (D-1171, Eve, FOR_EVE item 124; refines D-0862 and D-0916; the colours stay): the red places are the ones whose lineage the app was not sure it could follow (the "risky" ones); the map needs better words for "source file" and "origin table" (origin tables are editable, mostly T1 places); the branches get more vertical spacing; "shown" and "*" are both placed under the table, and "*" stays visible while "shown" is visible.
+D-1171 (refines D-0862 and D-0916; the colours stay): the red places are those whose lineage the app was not sure it could follow. Built: the red places; rows of HOME's map set wider apart; "shown" and the `*` under their table (section 14 says where); the names "As received" for the read-only file and "App start (T1)" for a column of original tables only (D-1281, D-1282). The hover text of the file node and the band "Source file shown" still say "source file".
 
 Looks (the surfaces 9a to 9f, and the sizes and places of 9g): `.claude/design/screen_looks.md`, sections 9a to 9g (the same numbers).
 
