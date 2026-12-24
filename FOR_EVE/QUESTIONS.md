@@ -1347,6 +1347,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **506 (2026-12-24) The app enforces the rule for the Claude plan (504).** Her answer: A, the plan route works only when the setting says one user, the app is open to this computer only and the visitor is on this computer; otherwise it is off with one line that says why, and an own API key still works. A security check makes sure it cannot be turned the wrong way. Her aim: to respect Anthropic's terms and to avoid problems for users.
 
+**507 (2026-12-24) Old studies list, the five questions at the end of `tmpAI/reports/old_studies_481.md` (coordinator 48).** Her answers: (1) the working records that open tasks name stay until those tasks are done; then a new hygiene turn makes sure everything still current is clear and documented, and the outdated is removed. (2) The whole picture and lineage scope studies are removed. (3) The built reports of the final reports folder may go, if we have no more use for them. (4) The idea of a separate list of excluded samples is dropped. (5) The list of future features may be added to the future page she keeps.
+
 
 
 
