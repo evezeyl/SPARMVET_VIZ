@@ -85,6 +85,18 @@ def define_server(
             class_="p-2",
         )
 
+    def _not_utf8(info):
+        """The line for a text file that these tools cannot read (they read UTF-8 only and have no box for the encoding), else None."""
+        if Path(info["name"]).suffix.lower() not in (".csv", ".tsv", ".txt"):
+            return None
+        try:
+            Path(info["datapath"]).read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            return words.NOT_UTF8.format(file=info["name"])
+        except OSError:
+            return None      # the reader itself says why
+        return None
+
     @reactive.Calc
     def _dummy_read():
         """The uploaded files as text cells (no choices yet): (list of TableIn, error text)."""
@@ -95,6 +107,8 @@ def define_server(
         tables = []
         for info in files:
             sep = "," if info["name"].lower().endswith(".csv") else "\t"
+            if (other := _not_utf8(info)) is not None:
+                return [], other
             try:
                 tables.append(dummy.read_table(Path(info["datapath"]), name=info["name"], separator=sep))
             except (dummy.DummyRefused, OSError) as exc:
@@ -312,7 +326,7 @@ def define_server(
             return ui.p("Upload a file to configure columns.", class_="text-muted small")
         cols = _anon_columns()
         if not cols:
-            return ui.p("Could not read columns.", class_="text-muted small")
+            return ui.p(_not_utf8(info) or "Could not read columns.", class_="text-muted small")
         return ui.div(
             ui.input_select(
                 "tl_anon_id_column",
@@ -336,7 +350,7 @@ def define_server(
         if info is None:
             return None
         if not _anon_columns():
-            return {"error": words.ANON_COLUMNS_UNREAD}
+            return {"error": _not_utf8(info) or words.ANON_COLUMNS_UNREAD}
         try:
             id_col = input.tl_anon_id_column()
         except Exception:

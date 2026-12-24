@@ -1403,8 +1403,7 @@ class PrepareModel:
             # the reason without the error's own text: that can name a folder of the app that the user never saw
             reason = (error.strerror if isinstance(error, OSError) else None) or type(error).__name__
             full = isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
-            suggestion = "free some space on the disk, then click Write again" if full else "click Write again; if it fails again, report this message"
-            raise FileRefused(notice(f"The corrected copies were not written: {reason}", suggestion)) from error
+            raise FileRefused(notice(words.WRITE_FAULT.format(reason=reason), words.WRITE_FAULT_DISK_FULL if full else words.WRITE_FAULT_OTHER)) from error
         self._written = (len(run.log), result, data, text)
         return text
 
