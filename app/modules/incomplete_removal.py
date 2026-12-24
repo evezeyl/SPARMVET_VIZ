@@ -378,7 +378,7 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
         for place in places or ():
             if place not in holding:
                 try:
-                    holding[place] = _matching(lambda: place_table(place), params, followed.name(place), id_columns, faults).rows > 0
+                    holding[place] = _matching(lambda p=place: place_table(p), params, followed.name(place), id_columns, faults).rows > 0
                 except _NotJudged:
                     holding[place] = None
             states.add(holding[place])
