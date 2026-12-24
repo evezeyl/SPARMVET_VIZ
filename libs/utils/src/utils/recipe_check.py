@@ -1881,11 +1881,11 @@ class _Check:
             params = layer.get("params") or {}
             if isinstance(params, dict) and params.get("fun_data") == "mean_se":
                 # PS09: the standard error of plotnine is kept as it is, and said (D-0278 point 2; PROVISIONAL words)
-                self.add("PS09", f"{where}.params.fun_data", "mean_se divides the spread of the values by their number n and not by n minus 1, so its error bar is shorter "
+                self.add("PS09", f"{where}.params.fun_data", "mean_se computes the standard deviation dividing by n instead of n minus 1, so its error bar is shorter "
                          "than the usual standard error: about 18 % shorter for 3 values and 2 % for 30.",
-                         "Suggestion: did you mean the usual standard error, which divides by n minus 1, so compute it in a step of the recipe (the standard deviation divided "
-                         "by the square root of the count) and draw it with plotnine_geom_errorbar? Suggestion: for a 95 % confidence interval of the mean, which is wider "
-                         "and is not a standard error, write fun_data: mean_cl_normal.", "A")
+                         "Suggestion: did you mean the usual standard error, because it divides by n minus 1 (compute it in a step of the recipe as the standard "
+                         "deviation divided by the square root of the count, and draw it with plotnine_geom_errorbar)? Suggestion: for a 95 % confidence interval "
+                         "of the mean, which is wider and is not a standard error, write fun_data: mean_cl_normal.", "A")
             unseeded = unseeded_exact(name, params if isinstance(params, dict) else {}, self.recipe_seed_written)
             if unseeded:   # D-1603: an exact random component writes its seed; the modified one brings its own
                 self.add("PS04", f"{where}.params.random_state", unseeded[0], unseeded[1])
