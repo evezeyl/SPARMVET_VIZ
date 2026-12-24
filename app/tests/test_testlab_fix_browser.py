@@ -81,6 +81,42 @@ def test_a_name_that_cannot_exist_is_refused_when_the_file_is_added(page: Page, 
     expect(page.locator(".spv-tl-filecard")).to_have_count(1)
 
 
+def test_several_files_given_at_once_each_become_their_own_table_and_a_bad_one_stops_none_of_the_others(page: Page, tmp_path):
+    """The successor of the removed folder conversion (D-1187). A kind that is not read and a workbook that cannot be opened are said by name when the files are given, and the others are
+    added. A text file that cannot be read is found by "Read the files", which reads all or nothing: it is named, and once it is removed the others are read."""
+    import io
+
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.title = "genes"
+    book.active.append(["id", "gene"])
+    book.active.append(["S001", "blaA"])
+    good_book = io.BytesIO()
+    book.save(good_book)
+    _upload(page, tmp_path, {"a.tsv": A, "notes.md": b"# notes", "broken.xlsx": b"this is not a workbook", "b.tsv": B, "empty.tsv": b"", "plate.xlsx": good_book.getvalue()})
+    _alive(page)
+    message = page.locator(".spv-tl-message")
+    expect(message).to_contain_text("notes.md is not a format TEST_LAB reads")
+    expect(message).to_contain_text("broken.xlsx cannot be opened as an Excel workbook")
+    cards = page.locator(".spv-tl-filecard")
+    expect(cards.locator(".spv-tl-file")).to_have_text(["a.tsv", "b.tsv", "empty.tsv", "plate.xlsx"])
+    for i in range(3):
+        page.locator("button:has-text('Use what was detected')").nth(i).click()
+        _wait(page)
+    page.click("button:has-text('Read the files')")
+    _wait(page)
+    expect(message).to_contain_text("empty.tsv")
+    expect(page.locator(".spv-tl-centre")).not_to_contain_text("a.tsv: 4 rows")            # all or nothing
+    cards.filter(has_text="empty.tsv").locator("button:has-text('Remove')").click()
+    _wait(page)
+    page.click("button:has-text('Read the files')")
+    _wait(page)
+    _alive(page)
+    for text in ("a.tsv: 4 rows", "b.tsv: 4 rows", "plate.xlsx (genes): 1 row"):
+        expect(page.locator(".spv-tl-centre")).to_contain_text(text)
+
+
 def test_a_double_press_does_not_end_the_session_and_loses_nothing(page: Page, tmp_path):
     _upload(page, tmp_path, {"a.tsv": A, "b.tsv": B})
     _to_items(page)
