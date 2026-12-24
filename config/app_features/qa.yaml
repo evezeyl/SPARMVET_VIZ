@@ -75,7 +75,6 @@ blueprint_agent:
   enabled: false                    # off in QA: no test run calls Claude; for a manual run write true
   backends: [claude_cli]
   model: "claude-opus-4-7"
-  api_key_env: "ANTHROPIC_API_KEY"
 
 workspaces:
   home:

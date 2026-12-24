@@ -190,13 +190,14 @@ blueprint_agent:
   enabled: true                # false switches the helper off
   backends: [claude_cli]       # claude_cli, claude_api or both
   model: claude-sonnet-4-6     # model ID
-  api_key_env: ANTHROPIC_API_KEY  # name of the variable that holds the API key (claude_api)
 ```
 
 | Backend | How it connects | Needs |
 |---|---|---|
 | `claude_cli` | Calls the Claude Code command line (`claude`) | Claude Code installed and logged in; `users: one` in the deployment file |
-| `claude_api` | Calls the Anthropic API | an API key |
+| `claude_api` | Calls the Anthropic API | the person's own API key, typed in the Claude tab |
+
+The file holds no API key and names none. Each person uses their own: they type it in the Claude tab (it is kept in memory for that visit only), or, where the deployment says `users: one`, the app can remember it in the keyring of the computer. A key in the environment of the app (`ANTHROPIC_API_KEY`) is not used. A file that still has `key` or `api_key_env` is refused at the start.
 
 With no block, no `backends` or `enabled: false`, the helper is off and the Claude tab says why. The older key `backend` was removed: the app refuses to start on a file that still has it and names `backends`. The `qa` app features has the helper switched off, so that no test run calls Claude.
 
@@ -290,7 +291,6 @@ blueprint_agent:
   enabled: true
   backends: [claude_cli]            # claude_cli, claude_api
   model: "claude-opus-4-7"
-  api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
 
 workspaces:
   home:

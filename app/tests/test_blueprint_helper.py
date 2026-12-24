@@ -171,15 +171,16 @@ def test_the_model_is_never_chosen_by_the_adapter():
     with pytest.raises(ValueError):
         CliAdapter("")
     with pytest.raises(ValueError):
-        ApiAdapter(" ")
+        ApiAdapter(" ", key=lambda: "k")
 
 
 # -- 2. the API --------------------------------------------------------------------------------------------------------------------------------------------
 
 def test_the_api_body_is_the_shown_texts_and_the_key_is_read_at_each_call(session, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-0042")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "PLANTED-ENVIRONMENT-SENTINEL")
+    held = {"key": "sk-test-0042"}
     client = FakeClient()
-    adapter = ApiAdapter(MODEL, client_factory=client.factory)
+    adapter = ApiAdapter(MODEL, key=lambda: held["key"], client_factory=client.factory)
     assert adapter.available().ok
     request = build_request(session, "Make the plot tab name clearer.")
     answer = adapter.ask(request)
@@ -190,9 +191,9 @@ def test_the_api_body_is_the_shown_texts_and_the_key_is_read_at_each_call(sessio
                               "messages": [{"role": "user", "content": request.user_text}],
                               "output_config": {"format": {"type": "json_schema", "schema": PROPOSAL_SCHEMA}}}]
     assert "sk-test-0042" not in repr(adapter.__dict__)
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    held["key"] = None                                                                # forgotten: the key of the environment does not take its place
     verdict = adapter.available()
-    assert not verdict.ok and "ANTHROPIC_API_KEY" in verdict.reason
+    assert not verdict.ok and "No API key has been given" in verdict.reason
     assert isinstance(adapter.ask(request), AskFailed) and len(client.bodies) == 1    # no key: nothing sent
 
 

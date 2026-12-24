@@ -68,7 +68,6 @@ blueprint_agent:
   enabled: true
   backends: [claude_cli]            # the allowed backends: claude_cli, claude_api
   model: "claude-opus-4-7"
-  api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
 
 workspaces:
   home:
