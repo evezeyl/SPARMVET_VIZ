@@ -1,6 +1,6 @@
 # @deps
 # provides: make_issue_reporter() -> report(entry, message, kind), plot_warning_text(warning)
-# consumes: shiny.reactive, datetime, app/modules/flush_now.py
+# consumes: shiny.reactive, datetime
 # consumed_by: app/handlers/home_theater.py, app/handlers/export_handlers.py (D-0269), app/handlers/session_handlers.py
 # doc: .claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)
 # @end_deps
@@ -26,7 +26,6 @@ from datetime import datetime
 
 from shiny import reactive
 
-from app.modules.flush_now import after_flush_then_flush
 from app.shared.notices import ALERT_CAP, HOME_SPACE, append_line, space_of
 
 from utils.fix_text import fix_label
@@ -46,7 +45,6 @@ def make_issue_reporter(session, session_processing_issues, notification_log):
     def drain():
         batch = list(queue)
         queue.clear()
-        wrote = False
         with reactive.isolate():
             for entry, message, kind in batch:
                 if session_processing_issues is not None:
@@ -55,17 +53,14 @@ def make_issue_reporter(session, session_processing_issues, notification_log):
                     known = any((e.get("component"), e.get("problem"), e.get("location")) == key for e in current)
                     if not known and len(current) < ISSUE_CAP:
                         session_processing_issues.set(current + [entry])
-                        wrote = True
                 if notification_log is not None:
                     current = notification_log.get()
                     if not any(e.get("msg") == message and e.get("type") == kind and space_of(e) == HOME_SPACE for e in current):
                         alert = {"ts": datetime.now().strftime("%H:%M:%S"), "msg": message, "type": kind, "src": HOME_SPACE}      # plot problems are HOME's (D-1412)
                         notification_log.set(append_line(current, alert, ALERT_CAP))
-                        wrote = True
-        return wrote
 
     def report(entry: dict, message: str, kind: str = "error") -> None:
         queue.append((entry, message, kind))
-        after_flush_then_flush(session, drain)   # drain writes reactive values: their readers redraw only at a flush (flush_now)
+        session.on_flushed(drain, once=True)
 
     return report

@@ -61,7 +61,6 @@ from shiny import reactive, render, ui
 from shiny.session import session_context
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
-from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
@@ -279,7 +278,7 @@ def define_server(input, output, session, *,
             with session_context(session), reactive.isolate():
                 _notify(text, type="warning", duration=12)
 
-        after_flush_then_flush(session, show)   # show writes the Alerts log: its readers redraw only at a flush (flush_now)
+        session.on_flushed(show, once=True)
 
     # A plot's error or warning goes to the Processing issues table and to the Alerts panel, once, after the flush and under
     # reactive.isolate() (a render may not write a reactive value; app/modules/plot_issue_reporter.py). VIZ-STANDARD-1, V7.

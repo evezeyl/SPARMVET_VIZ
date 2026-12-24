@@ -44,7 +44,6 @@ from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
-from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
@@ -2305,9 +2304,6 @@ def define_export_server(input, output, session, *,
         _bytes = buf.read()
         _reader.close()           # the audit's own tables were scratch of this export
         _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
-        # A notice writes the notification log (a reactive value) from this download request, which holds no reactive lock: the readers of the log are invalidated and no flush comes,
-        # so the page stays "busy" (found 2026-12-09: the Export tests timed out in `_wait_shiny`). One requested flush lets them redraw (`flush_now`).
-        flush_soon()
         yield _bytes
 
     def _write_server_copy(name: str, data: bytes) -> None:
