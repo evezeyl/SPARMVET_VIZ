@@ -217,16 +217,18 @@ def test_labels_are_made_different_with_the_first_free_number():
 
 
 @pytest.mark.parametrize("typed,taken,want", [
-    ("X (2)", ["X", "X (2)"], "X (3)"),                                  # our counter: the next free number of the same name
-    ("X (3)", ["X (2)", "X (3)"], "X (4)"),                              # the name without number is free, a lower number shows the counter
-    ("X (3)", ["X", "X (3)"], "X (2)"),                                  # a free number between is used
+    ("X (2)", ["X", "X (2)"], "X (3)"),                                  # continues "X": our counter
+    ("X (3)", ["X (2)", "X (3)"], "X (4)"),                              # continues "X (2)"
+    ("X (4)", ["X", "X (3)", "X (4)"], "X (2)"),                         # our counter; the next free number of the name
+    ("X (3)", ["X", "X (3)"], "X (3) (2)"),                              # no "X (2)": it continues nothing, the typed name is kept whole
+    ("X (2)", ["X (2)"], "X (2) (2)"),                                   # no "X"
     ("Trial (2019)", ["other"], "Trial (2019)"),                         # free: as typed
-    ("Trial (2019)", ["Trial (2019)"], "Trial (2019) (2)"),              # nothing lower: 2019 is no counter of ours
-    ("Trial (2019)", ["Trial (2019)", "Trial (2020)"], "Trial (2019) (2)"),   # a higher number is not evidence
+    ("Trial (2019)", ["Trial (2019)"], "Trial (2019) (2)"),
+    ("Trial (2019)", ["Trial", "Trial (2019)"], "Trial (2019) (2)"),     # "Trial" alone does not make 2019 a counter
     ("X (1)", ["X", "X (1)"], "X (1) (2)"),                              # we never write " (1)"
     ("X (02)", ["X", "X (02)"], "X (02) (2)"),                           # nor a leading zero
 ])
-def test_unique_label_counts_on_from_its_own_number_only(typed, taken, want):
+def test_unique_label_counts_on_only_from_a_number_that_continues_a_row(typed, taken, want):
     assert sr.unique_label(typed, taken) == want
 
 
