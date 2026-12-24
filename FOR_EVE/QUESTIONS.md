@@ -1233,6 +1233,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **454 (recipes; a legend setting for something the plot does not show, the coordinator's question 12e) :** Her answer (Eve, 2026-12-24): option B: a warning (in BLUEPRINT), the plot is drawn.
 
+**455 (recipes; rare plot settings with free text, the coordinator's question 12f) :** Her answer (Eve, 2026-12-24): add the package so that adjust_text can be used. The point on qhull_options (its library is already installed) is asked again.
+
 
 
 
