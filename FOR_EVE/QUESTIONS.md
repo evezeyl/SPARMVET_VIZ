@@ -1221,13 +1221,15 @@ Questions 1 to 5 of the coordinator's page:
 
 **448 (HOME; saved sessions after an update of the app or its libraries) :** Her answer (Eve, 2026-12-24): option A for now (an older session is refused and the version that made it is kept available). Converter scripts may be needed later, so that work can be run again on a new app. For now only one version is shipped.
 
-**449 (recipes; two plot settings that contradict each other, the coordinator's question 12b) :** Her answer (Eve, 2026-12-24): option A: the recipe is refused and both are named. READING, flagged (part of the question put to her): themes are the exception, the last theme wins with an advice; a recipe of ours that would be refused is corrected first.
+**449 (recipes; two plot settings that contradict each other, the coordinator's question 12b) :** Her answer (Eve, 2026-12-24): option A: the recipe is refused and both are named. READING, flagged (part of the question put to her): themes are the exception, the last theme wins with an advice; a recipe of ours that would be refused is corrected first. CHANGED the same day: see 453.
 
 **450 (recipes; a default figure title and a plot that writes only its x title, the coordinator's question 12c) :** Her answer (Eve, 2026-12-24): the recipe maker is responsible; the app follows what the plot library does by default. READING, flagged, from a check: plotnine keeps the title when a later labels setting writes only x, so both are kept (option A).
 
 **451 (recipes; how close recipes stay to the libraries, asked with the coordinator's question 12d) :** Her answer (Eve, 2026-12-24): a recipe is a small language for writing the code that a Shiny app would need with polars and plotnine in Python; the logic of those libraries is not changed, and a good recipe can be written without asking an administrator to reinstall the app for each small change. READING, flagged, not yet confirmed: the library's own settings behave exactly as in the library; a shortcut of the app is at most a plain shortcut and its help says what it does.
 
 **452 (recipes; the app's own "Legend title" shortcut, the coordinator's question 12d) :** Her answer (Eve, 2026-12-24): option A, the shortcut is removed; a recipe uses the library's own settings. Her principle, confirmed with it: the recipe templates follow the logic of the engines that are implemented (polars, plotnine).
+
+**453 (recipes; contradicting plot settings, changes 449) :** Her answer (Eve, 2026-12-24): option B with a warning: the app follows the library, the later setting wins, and a warning says so. READING, flagged: the warning is shown where the recipe is written (BLUEPRINT), naming both settings; HOME shows no recipe advice (425).
 
 
 
