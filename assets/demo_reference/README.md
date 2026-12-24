@@ -37,10 +37,14 @@ https://doi.org/10.12688/wellcomeopenres.14826.1 .
 
 ## plasmid_replicons.tsv (written by hand)
 
-Nothing is copied from the PlasmidFinder database: no licence for it was found. The names and the GenBank
-accession numbers are those the shipped demo file held; which accession belongs to which replicon is **not
-checked** and is probably wrong for some. The lengths are invented numbers. NCBI places no restriction of its
-own on accession numbers (https://www.ncbi.nlm.nih.gov/home/about/policies/).
+Nothing is copied from the PlasmidFinder database: no licence for it was found. The names are those the shipped
+demo file held. Each accession number was looked up in GenBank (NCBI nuccore, read on 2026-12-24); the columns
+`source_link` and `record_says` give the record and what in it connects the number to the name. A number means
+"a public record that carries this name", not "the reference sequence of the replicon". The weaker links are
+said as such in `record_says` (Col(MG828), IncFIB(pLF82-PhagePlasmid), IncFIC(FII), IncFII(pHN7A8),
+IncI1-I(Alpha)). IncFII(29) and IncFII(pEH01) have no record that was found: their accession reads
+`not verified`, also in the demo table. The lengths are invented numbers. NCBI places no restriction of its own
+on accession numbers (https://www.ncbi.nlm.nih.gov/home/about/policies/).
 
 ## virulence_genes.tsv (written by hand)
 

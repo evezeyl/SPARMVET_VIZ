@@ -6,6 +6,7 @@ purpose (the last part of the file).
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_demo_tables_agree.py -q
 """
 import copy
+import re
 from collections import Counter
 
 import pytest
@@ -252,3 +253,20 @@ def test_each_check_sees_a_changed_value(check, mutate, tables, reference):
     broken = copy.deepcopy(tables)
     mutate(broken)
     assert check(broken, reference), "the changed value was not seen"
+
+
+def test_every_replicon_accession_says_where_it_comes_from(reference):
+    """An accession is a GenBank number with its record link and what the record says, or it is 'not verified'."""
+    for row in reference["plasmid_replicons"]:
+        for number, link, says in (("accession", "source_link", "record_says"),
+                                   ("second_accession", "second_source_link", "second_record_says")):
+            value = row[number]
+            if number == "accession" and value == "not verified":
+                assert not row[link], f"{row['name']}: a link with no accession"
+                assert row[says], f"{row['name']}: why it is not verified is not said"
+            elif value:
+                assert re.fullmatch(r"[A-Z]{1,2}\d{5,8}", value), f"{row['name']}: {value}"
+                assert row[link] == f"https://www.ncbi.nlm.nih.gov/nuccore/{value}", f"{row['name']}: link"
+                assert row[says] and row["date_read"], f"{row['name']}: what the record says, and the date"
+            else:
+                assert number == "second_accession", f"{row['name']}: no accession and not marked"

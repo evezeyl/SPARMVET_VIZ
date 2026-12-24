@@ -1,19 +1,19 @@
-name	accession	second_accession	accession_source	template_length_invented
-Col(MG828)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	152
-Col156	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	164
-Col440I	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	171
-ColRNAI	EU370913		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	189
-ColpVC	CP023920		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	205
-IncB/O/K/Z	K02380		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	220
-IncFIA	DQ298019		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	236
-IncFIB(AP001918)	AP001918	CP023920	first: part of the replicon name; second: held by the shipped demo file, not checked	250
-IncFIB(pLF82-PhagePlasmid)	CP003035		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	262
-IncFIC(FII)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	280
-IncFII	EU370913		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	300
-IncFII(29)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	330
-IncFII(pEH01)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	370
-IncFII(pHN7A8)	CP023920		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	430
-IncFII(pSE11)	AY458016		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	480
-IncI1-I(Alpha)	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	560
-IncX1	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	640
-IncY	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	700
+name	accession	source_link	record_says	second_accession	second_source_link	second_record_says	date_read	template_length_invented
+Col(MG828)	CP134374	https://www.ncbi.nlm.nih.gov/nuccore/CP134374	definition: E. coli plasmid pMTY12357_Col-MG828-like (says 'like')				2026-12-24	152
+Col156	CP130072	https://www.ncbi.nlm.nih.gov/nuccore/CP130072	definition: Salmonella enterica plasmid Col156				2026-12-24	164
+Col440I	CP130093	https://www.ncbi.nlm.nih.gov/nuccore/CP130093	definition: Salmonella enterica plasmid Col440I				2026-12-24	171
+ColRNAI	CP195048	https://www.ncbi.nlm.nih.gov/nuccore/CP195048	definition: Klebsiella pneumoniae plasmid pCYH1535_ColRNAI				2026-12-24	189
+ColpVC	CP196703	https://www.ncbi.nlm.nih.gov/nuccore/CP196703	definition: Salmonella enterica plasmid ColpVC				2026-12-24	205
+IncB/O/K/Z	PP596853	https://www.ncbi.nlm.nih.gov/nuccore/PP596853	feature note: IncB/O/K/Z (E. coli plasmid p1RUAe11cef_A)				2026-12-24	220
+IncFIA	PX560797	https://www.ncbi.nlm.nih.gov/nuccore/PX560797	definition: E. coli plasmid IncFIA/IncFIC				2026-12-24	236
+IncFIB(AP001918)	AP001918	https://www.ncbi.nlm.nih.gov/nuccore/AP001918	definition: E. coli K-12 plasmid F; the accession is part of the replicon name	AP019676	https://www.ncbi.nlm.nih.gov/nuccore/AP019676	note: replicon type: IncFIB(AP001918), IncFII, IncFII(pSE11)	2026-12-24	250
+IncFIB(pLF82-PhagePlasmid)	CU638872	https://www.ncbi.nlm.nih.gov/nuccore/CU638872	definition: E. coli LF82 plasmid; link by the strain name LF82 only, the record names no replicon				2026-12-24	262
+IncFIC(FII)	PX560797	https://www.ncbi.nlm.nih.gov/nuccore/PX560797	definition: E. coli plasmid IncFIA/IncFIC; the record does not say (FII)				2026-12-24	280
+IncFII	CP144927	https://www.ncbi.nlm.nih.gov/nuccore/CP144927	definition: E. coli plasmid IncFII				2026-12-24	300
+IncFII(29)	not verified		no record found that names IncFII(29) for a plasmid				2026-12-24	330
+IncFII(pEH01)	not verified		no record found that names IncFII(pEH01) or a plasmid pEH01				2026-12-24	370
+IncFII(pHN7A8)	JN232517	https://www.ncbi.nlm.nih.gov/nuccore/JN232517	definition: E. coli plasmid pHN7A8; link by the plasmid name (its paper: F33:A-:B- plasmid)				2026-12-24	430
+IncFII(pSE11)	AP019676	https://www.ncbi.nlm.nih.gov/nuccore/AP019676	note: replicon type: IncFIB(AP001918), IncFII, IncFII(pSE11)				2026-12-24	480
+IncI1-I(Alpha)	AP005147	https://www.ncbi.nlm.nih.gov/nuccore/AP005147	definition: plasmid R64; its references call it the IncI1 plasmid R64 (no 'Alpha')				2026-12-24	560
+IncX1	EU370913	https://www.ncbi.nlm.nih.gov/nuccore/EU370913	reference title: nucleotide sequence of pOLA52, a conjugative IncX1 plasmid				2026-12-24	640
+IncY	CP135714	https://www.ncbi.nlm.nih.gov/nuccore/CP135714	definition: E. coli plasmid pMTY1586_IncY				2026-12-24	700
