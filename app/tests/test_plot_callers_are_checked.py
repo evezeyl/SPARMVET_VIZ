@@ -1,7 +1,7 @@
 """Every place of the app that draws a factory plot draws it through a checked call (VIZ-STANDARD-1, V7).
 
 # @deps
-# consumes: app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/gallery_examples.py, libs/viz_factory/src/viz_factory/checked_plot.py
+# consumes: app/shared/build.py (draw_plot), app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/gallery_examples.py, libs/viz_factory/src/viz_factory/checked_plot.py
 # @end_deps
 
 `VizFactory.render` returns a plot that plotnine draws later; a draw error then names no layer and, on a screen, escapes
@@ -18,7 +18,11 @@ import pytest
 matplotlib.use("Agg")
 
 from app.modules.gallery_examples import render_example
+from app.shared.build import draw_plot
+from app.shared.engines import PlotEngines
 from utils.errors import VisualizationError
+from utils.plot_render_recipe import plot_render_recipe
+from viz_factory.viz_factory import show_draw_errors
 
 ROOT = Path(__file__).resolve().parents[2]
 CALL = re.compile(r"(viz_factory|VizFactory\(\)|PlotEngines\([^)]*\))\.render\(")
@@ -70,3 +74,21 @@ def test_a_gallery_example_that_cannot_be_drawn_fails_in_the_one_form_and_leaves
         render_example(Path("assets/gallery_data/bar_simple"), tmp_path / "work", tmp_path / "out.png")
     assert "layer 1 (plotnine_geom_bar)" in str(error.value) and "size" in str(error.value) and "Fix:" in str(error.value)      # the error names the layer by the component name the recipe writes, and the parameter
     assert not (tmp_path / "out.png").exists()
+
+
+def test_a_raster_that_would_fill_the_memory_gives_the_same_line_on_every_path(tmp_path, monkeypatch):
+    """HOME shows it in the place of the plot, the export's `save` raises it, and `draw_plot` (HOME's opening and BLUEPRINT's preview) raises it."""
+    monkeypatch.setattr("viz_factory.checked_plot.MOST_RASTER_CELLS", 100)   # so that the test itself is harmless without the guard
+    table = pl.DataFrame({"lon": [0.0, 1, 10], "lat": [0.0, 1, 9], "z": [1.0, 2, 3]}).lazy()
+    raw = {"plot_engine": "python-plotnine", "analysis_groups": {"g": {"ui_label": "G", "plots": {"rain": {
+        "ui_label": "Rain", "mapping": {"x": "lon", "y": "lat", "fill": "z"}, "layers": [{"name": "plotnine_geom_raster", "params": {}}]}}}}}
+    engines = PlotEngines()
+    said = []
+    with pytest.raises(VisualizationError) as shared:
+        draw_plot(engines, raw, "rain", table)
+    plot = engines.render(table, plot_render_recipe(raw, "rain", raw["analysis_groups"]["g"]["plots"]["rain"]), "rain")
+    show_draw_errors(plot, on_error=lambda error: said.append(str(error))).draw()
+    with pytest.raises(VisualizationError) as saved:
+        plot.save(tmp_path / "never.png", verbose=False)
+    assert said == [str(shared.value)] == [str(saved.value)]
+    assert said[0].startswith("Plot 'rain', layer 1 (plotnine_geom_raster): the raster needs 110 cells, and the app draws at most 100")
