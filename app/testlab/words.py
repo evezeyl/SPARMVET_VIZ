@@ -329,9 +329,21 @@ SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
 SIMILAR_HELP = ('The number is how much of two spellings is the same, from 0.50 (about half) to 1.00. Capitals and separators count here: "Ola_Vet" and "ola-vet" are 0.57 alike '
                 '(a difference of capitals or separators only is suggested by another check, at every value). Invisible characters, unusual spaces and end spaces are set aside, and '
                 'words parted by spaces may stand in another order: "north Oslo" and "Oslo north" are 1.00 alike. A lower value gives more suggestions, and more false ones. '
-                'Two ids that differ only in their numbers, such as "sample_001" and "sample_002", are never suggested; the line at the top says how many pairs were left out. '
+                'Two ids that differ only in their numbers, such as "sample_001" and "sample_002", are suggested only by the check below; the line at the top says how many pairs were left out. '
                 'It only chooses which pairs are suggested: it changes no value by itself. It does not change the suggestions for the same parts in another order, or for a '
                 'beginning or an ending in front of or behind an id. Decisions you have taken stay.')
+
+
+NUMBERS_CHECK_LABEL = "Suggest a likely typing error in the numbers: neither id has a match, and one digit differs or two neighbouring digits are swapped"
+NUMBERS_LIMITS = ("A wrong number that happens to be another real id cannot be found by the app. Nothing is changed without your yes: checking the ids stays your task.")
+
+
+def numbers_check_set(on: bool, more: int, fewer: int, kept: int) -> str:
+    """The result line after the check for a typing error in the numbers was turned on or off."""
+    line = f"The check for a typing error in the numbers is now {'on' if on else 'off'}: {more} new, {fewer} no longer suggested."
+    if kept:
+        line += f" {_n(kept, 'decision')} about something not asked now stays."
+    return line
 
 
 def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -> str:

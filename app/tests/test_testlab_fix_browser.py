@@ -282,6 +282,23 @@ def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page
     _alive(page)
 
 
+def test_the_tick_for_typing_errors_in_the_numbers_is_on_and_unticking_it_checks_the_set_again(page: Page, tmp_path):
+    """Items 515 and 517: the guess is offered and the limits are said once; without the tick the pair is left out and the line says the check is off."""
+    _upload(page, tmp_path, {"meta.tsv": b"id\tv\nS001\t1\nzz\t2\n", "data.tsv": b"id\tw\nS011\t1\nzz\t3\n"})
+    box = page.get_by_role("checkbox", name="Suggest a likely typing error in the numbers")
+    expect(box).to_be_checked()
+    expect(page.locator(".spv-tl-similar")).to_contain_text("checking the ids stays your task")
+    _to_items(page)
+    expect(page.locator("button:has-text('Use S001 for')")).to_be_visible()
+    box.uncheck()
+    _wait(page)
+    expect(page.locator(".spv-tl-message")).to_contain_text("The check for a typing error in the numbers is now off: 0 new, 1 no longer suggested.")
+    expect(page.locator("button:has-text('Use S001 for')")).to_have_count(0)
+    expect(page.locator("body")).to_contain_text("The check for a typing error in the numbers is off: 1 pair of ids")
+    expect(box).not_to_be_checked()
+    _alive(page)
+
+
 def test_a_match_says_why_the_shares_are_listed_and_a_repeat_takes_an_optional_reason(page: Page, tmp_path):
     meta = b"id\tv\nVET101\t1\nzz\t2\nzz\t3\n"
     data = b"id\tw\n101\t1\nzz\t2\n"

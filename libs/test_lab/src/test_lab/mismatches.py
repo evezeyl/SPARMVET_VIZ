@@ -81,14 +81,14 @@ def _longer(values: Collection[str]):
 
 
 def find(found_in: Mapping[str, Collection[str]], group_of: Mapping[str, Collection[str]], offered: Collection[tuple[str, str, str]],
-         numbers_only: Optional[set] = None) -> tuple[Mismatch, ...]:
+         numbers_only: Optional[set] = None, numbers_check: bool = True) -> tuple[Mismatch, ...]:
     """The pairs of ids to ask about. `found_in`: each id -> the files it is in; `group_of`: each id -> the look-alike groups it is in; `offered`: the (file, side, text)
-    that is offered to be removed from a whole file. Ordered by the two ids. A pair that differs only in its numbers is never suggested (item 473); when `numbers_only` is
-    given, such pairs are added to it."""
+    that is offered to be removed from a whole file. Ordered by the two ids. A pair that differs only in its numbers is suggested only by `utils.value_variants.numbers_pair_suggested`, and not at all when
+    `numbers_check` is off; when `numbers_only` is given, the pairs left out are added to it."""
     def may(a: str, b: str) -> bool:
         if not (set(found_in[a]) - set(found_in[b]) and set(found_in[b]) - set(found_in[a])) or set(group_of.get(a, ())) & set(group_of.get(b, ())):
             return False
-        if vv.differ_only_in_numbers(a, b):
+        if vv.differ_only_in_numbers(a, b) and not (numbers_check and vv.numbers_pair_suggested(a, b, found_in[a], found_in[b])):
             if numbers_only is not None:
                 numbers_only.add(tuple(sorted((a, b))))
             return False

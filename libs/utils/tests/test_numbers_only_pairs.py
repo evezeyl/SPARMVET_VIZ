@@ -1,4 +1,5 @@
-"""Item 473: ids that differ only in their numbers are never offered as similar spellings (`utils.value_variants.similar_pairs`, used by TEST_LAB and HOME)."""
+"""Items 473 and 515: two ids that differ only in their numbers are offered as similar spellings only when neither has a match and the numbers look like a typing error
+(`utils.value_variants.similar_pairs`, used by TEST_LAB and HOME)."""
 import random
 
 import pytest
@@ -15,13 +16,65 @@ FORMATS = ["S{}", "sample_{}", "2023-VET-{}", "ST{}-isolate", "GCF_{}.1", "ERR{}
 NUMBERS = [("1", "2"), ("001", "011"), ("2022", "2023"), ("4095021", "4095022"), ("000123456789", "000123456798"), ("7", "17"), ("100", "1000")]
 
 
+def offered(result: vv.SimilarResult) -> list:
+    return [(p.first, p.second) for p in result.pairs]
+
+
 @pytest.mark.parametrize("form", FORMATS)
 @pytest.mark.parametrize("numbers", NUMBERS)
-def test_a_pair_that_differs_only_in_its_numbers_is_not_offered_and_is_counted(form, numbers):
+def test_a_number_only_pair_is_left_out_and_counted_when_one_id_has_a_match(form, numbers):
     first, second = (form.format(n) for n in numbers)
-    result = similar(first, second, 0.0)
+    result = vv.similar_pairs({first: {"a", "c"}, second: {"b"}}, {"a", "b", "c"}, None, 0.0, 1000)
     assert result.pairs == ()
     assert result.numbers_only == (tuple(sorted((first, second))),)
+
+
+# one digit different, or two neighbouring digits swapped
+TYPOS = [("1", "2"), ("001", "011"), ("012", "021"), ("2022", "2023"), ("4095021", "4095022"), ("000123456789", "000123456798")]
+# a digit too many or too few, more than one digit different, digits swapped that are not neighbours
+NOT_TYPOS = [("7", "17"), ("01", "011"), ("100", "1000"), ("4095021", "4095832"), ("0123", "0321"), ("1-2", "2-1")]
+
+
+@pytest.mark.parametrize("form", FORMATS)
+@pytest.mark.parametrize("numbers", TYPOS)
+def test_a_likely_typing_error_between_two_ids_without_a_match_is_offered(form, numbers):
+    first, second = (form.format(n) for n in numbers)
+    result = similar(first, second, 0.0)
+    assert offered(result) == [tuple(sorted((first, second)))] and result.numbers_only == ()
+    off = vv.similar_pairs({first: {"a"}, second: {"b"}}, {"a", "b"}, None, 0.0, 1000, numbers_check=False)
+    assert off.pairs == () and off.numbers_only == (tuple(sorted((first, second))),)
+
+
+@pytest.mark.parametrize("form", FORMATS)
+@pytest.mark.parametrize("numbers", NOT_TYPOS)
+def test_any_other_number_only_pair_is_left_out_and_counted(form, numbers):
+    first, second = (form.format(n) for n in numbers)
+    result = similar(first, second, 0.0)
+    assert result.pairs == () and result.numbers_only == (tuple(sorted((first, second))),)
+
+
+def test_two_ids_of_one_table_are_not_a_guess():
+    assert not vv.numbers_pair_suggested("S011", "S001", {"a"}, {"a"})
+    assert similar_pairs_of({"S011": {"a"}, "S001": {"a"}}).pairs == ()
+
+
+def similar_pairs_of(found_in: dict) -> vv.SimilarResult:
+    return vv.similar_pairs(found_in, {"a", "b", "c"}, None, 0.5, 1000)
+
+
+def test_three_tables_and_several_candidates():
+    result = similar_pairs_of({"sample_11": {"a"}, "sample_12": {"b"}, "sample_13": {"c"}, "sample_21": {"a", "b"}})
+    assert offered(result) == [("sample_11", "sample_12"), ("sample_11", "sample_13"), ("sample_12", "sample_13")]
+    assert ("sample_11", "sample_21") in result.numbers_only                 # sample_21 has a match
+
+
+def test_the_rule_reads_every_script_of_digits_and_nordic_letters():
+    assert not vv.differ_only_in_numbers("S\uff11", "S1")                       # a full-width digit is the same number
+    assert not vv.differ_only_in_numbers("S\uff10\uff11", "S1")
+    assert vv.numbers_typing_error("S\uff11\uff12", "S13")
+    assert vv.numbers_typing_error("\u00c5s-12", "\u00c5s-13") and not vv.numbers_typing_error("\u00c5s-12", "\u00e5s-13")   # capitals differ too
+    assert vv.numbers_typing_error("\u00d8y-12", "\u00d8y-21")
+    assert not vv.numbers_typing_error("", "") and not vv.numbers_typing_error("S11", "S11")
 
 
 def test_generated_long_accession_numbers():

@@ -537,8 +537,23 @@ def test_the_share_line_of_each_pair_of_files_and_the_match_item(tmp_path):
 
 def test_the_line_at_the_top_says_how_many_pairs_were_left_out_for_their_numbers(tmp_path):
     m = _model(tmp_path)
-    for name, text in (("meta.tsv", "sample_id\nVET-2023-001\nzz\n"), ("data.tsv", "sample_id\nVET-2023-002\nzz\n")):
+    for name, text in (("meta.tsv", "sample_id\nVET-2023-001\nzz\n"), ("data.tsv", "sample_id\nVET-2023-052\nzz\n")):
         (tmp_path / name).write_text(text, encoding="utf-8")
     _read_set(m, {n: tmp_path / n for n in ("meta.tsv", "data.tsv")}, {"meta.tsv": "sample_id", "data.tsv": "sample_id"}, "meta.tsv")
     m.check()
-    assert "1 pair of ids differs only in the numbers" in m.summary()
+    assert "1 pair of ids that differs only in the numbers is left out" in m.summary()
+
+
+def test_the_tick_for_typing_errors_in_the_numbers_is_on_at_the_start_and_turning_it_off_is_said(tmp_path):
+    m = _model(tmp_path)
+    assert m.numbers_check
+    assert m.set_numbers_check(False) == "" and not m.numbers_check                     # before the check it is only kept
+    for name, text in (("meta.tsv", "sample_id\nS001\nzz\n"), ("data.tsv", "sample_id\nS011\nzz\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    _read_set(m, {n: tmp_path / n for n in ("meta.tsv", "data.tsv")}, {"meta.tsv": "sample_id", "data.tsv": "sample_id"}, "meta.tsv")
+    m.check()
+    assert "The check for a typing error in the numbers is off" in m.summary()
+    m.write()
+    line = m.set_numbers_check(True)
+    assert line.startswith("The check for a typing error in the numbers is now on: 1 new, 0 no longer suggested.")
+    assert m.written() is None and "is off" not in m.summary()

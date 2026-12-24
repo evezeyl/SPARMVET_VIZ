@@ -523,7 +523,16 @@ def test_no_literal_invisible_character_in_the_source_of_this_slice():
 
 def test_ids_that_differ_only_in_numbers_are_not_suggested_and_the_count_is_kept(tmp_path):
     a = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("VET-2023-001", "1"), ("oslo-7", "2")))
-    b = tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("VET-2023-002", "1"), ("osol-7", "2")))
+    b = tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("VET-2023-052", "1"), ("osol-7", "2")))
     f = findings([a, b])
     assert [(p.first.value, p.second.value) for p in f.similar.pairs] == [("oslo-7", "osol-7")]
     assert f.similar.numbers_only == 1
+
+
+def test_a_likely_typing_error_between_two_ids_without_a_match_is_suggested_unless_the_check_is_off(tmp_path):
+    a = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("S011", "1"), ("S011", "3"), ("zz", "2")))          # the same id twice in one file
+    b = tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("S001", "1"), ("zz", "2")))
+    on = findings([a, b])
+    assert [(p.first.value, p.second.value) for p in on.similar.pairs] == [("S001", "S011")] and on.similar.numbers_only == 0
+    off = findings([a, b], numbers_check=False)
+    assert off.similar.pairs == () and off.similar.numbers_only == 1

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules import id_warning
 from app.modules.id_check_run import IdCheckRun
 from app.modules.id_warning import POINTER_SOURCE, POINTER_TEST_LAB, ReadStatus, export_sentences, has_warning, ids_differ, warning_lines
 from app.modules.orchestrator import DataOrchestrator
@@ -264,10 +265,23 @@ def test_other_words_for_the_same_kinds_and_members_still_count_as_read(tmp_path
 # ---- item 473: ids that differ only in their numbers
 
 def test_an_id_with_no_match_that_differs_only_in_its_numbers_is_reported_and_no_similar_one_is_offered(tmp_path):
-    _, _, report = the_world(tmp_path, tables={"A": ["VET-2023-001", "VET-2023-002"]}, metadata=["VET-2023-001", "VET-2023-003"])
+    _, _, report = the_world(tmp_path, tables={"A": ["VET-2023-001", "VET-2023-052"]}, metadata=["VET-2023-001", "VET-2023-003"])
     table = next(t for t in report.tables if t.table == "A")
-    assert table.not_in_metadata == ("VET-2023-002",)
+    assert table.not_in_metadata == ("VET-2023-052",)
     assert report.lookalikes == ()
     lines = "\n".join(warning_lines(run_of(report), False))
     assert "A: 1 id(s) are not in the metadata." in lines and "similar" not in lines.lower()
-    assert "VET-2023-002" in "\n".join(report_lines(report))
+    assert "VET-2023-052" in "\n".join(report_lines(report))
+
+
+def test_a_likely_typing_error_in_the_numbers_is_guessed_and_the_limit_is_said_once(tmp_path):
+    _, _, report = the_world(tmp_path, tables={"A": ["VET-2023-001", "VET-2023-002", "VET-2023-021"]},
+                             metadata=["VET-2023-001", "VET-2023-003", "VET-2023-012"])
+    lines = warning_lines(run_of(report), False)
+    assert sum(1 for g in report.lookalikes if g.kind == "similar_spelling") >= 2
+    assert lines.count(id_warning.NUMBERS_LIMIT) == 1
+
+
+def test_no_limit_line_when_no_guess_is_about_numbers(tmp_path):
+    _, _, report = the_world(tmp_path, tables={"A": ["oslo-7"]}, metadata=["osol-7"])
+    assert report.lookalikes and id_warning.NUMBERS_LIMIT not in warning_lines(run_of(report), False)

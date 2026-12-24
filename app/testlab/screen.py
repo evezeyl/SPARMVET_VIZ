@@ -310,6 +310,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         attempt(lambda: model.set_similar_threshold(input.similar()))
 
     @reactive.effect
+    @reactive.event(input.numbers_check)
+    def _numbers_check():
+        attempt(lambda: model.set_numbers_check(input.numbers_check()))
+
+    @reactive.effect
     @reactive.event(input.change_files)
     def _change_files():
         run = model.run
@@ -512,10 +517,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         value = model.similar_threshold
         # `input` moves the number beside the slider while it is dragged; `change` (the release) is the only event that is sent, so the set is checked once
         send = _CHECKING + _send(ns("similar"), "this.value")
+        numbers = _CHECKING + _send(ns("numbers_check"), "this.checked")
         return ui.HTML(f'<div class="spv-tl-similar"><label class="spv-tl-lab" for="{_e(ns("similar_range"))}">{_e(words.SIMILAR_LABEL)}</label> '
                        f'<input type="range" id="{_e(ns("similar_range"))}" min="{low}" max="{high}" step="{step_size}" value="{value}" '
                        f'oninput="this.nextElementSibling.textContent=Number(this.value).toFixed(2);" onchange="{_e(send)}">'
-                       f'<output class="spv-tl-lab">{value:.2f}</output><div class="spv-tl-note">{_e(words.SIMILAR_HELP)}</div></div>')
+                       f'<output class="spv-tl-lab">{value:.2f}</output><div class="spv-tl-note">{_e(words.SIMILAR_HELP)}</div>'
+                       f'<label class="spv-tl-lab"><input type="checkbox" id="{_e(ns("numbers_box"))}"{" checked" if model.numbers_check else ""} '
+                       f'onchange="{_e(numbers)}"> {_e(words.NUMBERS_CHECK_LABEL)}</label><div class="spv-tl-note">{_e(words.NUMBERS_LIMITS)}</div></div>')
 
     @render.ui
     def files_view():

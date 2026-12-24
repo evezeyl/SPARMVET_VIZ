@@ -1004,7 +1004,7 @@ def numbered_set(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
     meta = put(d, "meta.tsv", tsv(["id"], ["VET-2023-001"], ["zz"]))
-    data = put(d, "data.tsv", tsv(["id"], ["VET-2023-002"], ["zz"]))
+    data = put(d, "data.tsv", tsv(["id"], ["VET-2023-052"], ["zz"]))
     return [src(meta, id_column="id", is_metadata=True), src(data, id_column="id")]
 
 
@@ -1012,7 +1012,7 @@ def test_the_report_says_how_many_pairs_differ_only_in_their_numbers(tmp_path):
     run = Run(numbered_set(tmp_path), clock=TICK)
     assert similar_of(run) == [] and run.numbers_only() == 1
     run.write(tmp_path / "out")
-    assert "1 pair of ids differs only in the numbers" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert "1 pair of ids that differs only in the numbers is left out" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
 
 
 def test_a_record_that_decided_a_pair_of_numbers_is_not_applied_and_says_why(tmp_path, monkeypatch):
@@ -1026,3 +1026,67 @@ def test_a_record_that_decided_a_pair_of_numbers_is_not_applied_and_says_why(tmp
     second = Run(sources, clock=TICK)
     (decision,) = second.reuse_plan(tmp_path / "first" / "decisions.yaml").decisions
     assert not decision.applies and "differ only in their numbers" in decision.reason
+
+
+# --- items 515 and 517: a likely typing error in the numbers, and the check turned off ------------------------------------------------
+
+def typo_set(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "metadata.tsv", tsv(["id"], ["zz"], ["S001"]))
+    data = put(d, "amr.csv", "id\n" + "zz\n" * 10 + "S011\n")
+    return [src(meta, id_column="id", is_metadata=True), src(data, id_column="id")]
+
+
+def test_the_approved_example_text_9_is_what_the_real_function_finds(tmp_path):
+    run = Run(typo_set(tmp_path), clock=TICK)
+    ((item),) = similar_of(run)
+    found = {m.value: m for m in (item.payload.first, item.payload.second)}
+    where = {label: [line for _, line in places] for label, places in ((v, found[v].places) for v in ("S011", "S001"))}
+    assert set(found) == {"S011", "S001"}
+    assert where == {"S011": [12], "S001": [3]}
+    spec = (Path(__file__).resolve().parents[3] / ".claude/design/spaces/TEST_LAB.md").read_text(encoding="utf-8")
+    assert "`S011` (amr.csv, line 12, no match) and `S001` (metadata.tsv, line 3, no match)" in spec
+
+
+def test_turning_the_check_off_leaves_the_pair_out_says_so_and_is_recorded_and_replayed(tmp_path):
+    sources = typo_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    assert run.numbers_check and len(similar_of(run)) == 1
+    run.set_numbers_check(False)
+    assert similar_of(run) == [] and run.numbers_only() == 1
+    run.write(tmp_path / "out")
+    assert "The check for a typing error in the numbers is off: 1 pair of ids that differs only in the numbers is left out." in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert yaml.safe_load((tmp_path / "out" / "decisions.yaml").read_text(encoding="utf-8"))["numbers_check"] is False
+    other = Run(sources, clock=TICK)
+    plan = other.reuse_plan(tmp_path / "out" / "decisions.yaml")
+    assert plan.numbers_check is False and "check for a typing error in the numbers off" in plan.similar_note
+    other.reuse(plan)
+    assert not other.numbers_check and similar_of(other) == []
+
+
+def test_a_decision_taken_on_such_a_pair_stays_and_is_marked_when_the_check_is_turned_off(tmp_path):
+    run = Run(typo_set(tmp_path), clock=TICK)
+    (item,) = similar_of(run)
+    run.decide(item.id, assistant.USE, value="S001")
+    assert not run.not_suggested()
+    run.set_numbers_check(False)
+    assert [e.kind for e in run.log] == ["SimilarPair"] and len(run.not_suggested()) == 1
+    assert ["S001" for _ in run.tables_now()[1].rows if _[0] == "S011"] == []          # the decision still applies: S011 stays replaced
+    run.write(tmp_path / "out")
+    assert "(not asked at the value set now; the decision stays)" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    run.set_numbers_check(True)
+    assert not run.not_suggested()
+
+
+def test_a_replayed_decision_is_not_applied_when_one_of_the_ids_has_a_match_now(tmp_path):
+    sources = typo_set(tmp_path)
+    first = Run(sources, clock=TICK)
+    (item,) = similar_of(first)
+    first.decide(item.id, assistant.USE, value="S001")
+    first.write(tmp_path / "out")
+    (tmp_path / "in" / "amr.csv").write_text("id\nzz\nS001\nS011\n", encoding="utf-8")
+    amr = tmp_path / "in" / "amr.csv"
+    second = Run([sources[0], src(amr, id_column="id")], clock=TICK)
+    (decision,) = second.reuse_plan(tmp_path / "out" / "decisions.yaml").decisions
+    assert not decision.applies and "one of them has a match" in decision.reason

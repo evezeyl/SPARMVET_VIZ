@@ -267,6 +267,7 @@ class PrepareModel:
         self._clock = clock
         self._similar_cap = similar_cap          # None: the library's cap (`SIMILAR_CAP`); a test gives a small one
         self._threshold = cleaning.SIMILAR_THRESHOLD      # how alike two spellings must be to be suggested; the user sets it, it stays when the files are changed
+        self._numbers_check = True                        # suggest a likely typing error in the numbers of two ids; the user may turn it off, it stays too
         self._files: dict[str, FileEntry] = {}
         self._run: Optional[Run] = None
         self._written: Optional[tuple[int, Written, bytes, str]] = None      # (log length when written, what, zip bytes, the words)
@@ -670,7 +671,8 @@ class PrepareModel:
                 table = Table(reading.automatic(t.read), id_column=id_column, is_metadata=(t.label == meta))
                 sources.append(Source(entry.path, table))
         try:
-            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap, similar_threshold=self._threshold)
+            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap, similar_threshold=self._threshold,
+                            numbers_check=self._numbers_check)
             for table, side, text in self._affixes:
                 self._run.remove_affix(table, side, text)         # the user's own first decisions: before the findings, so the check and the cap see the ids as they will be
             self._run.items                                  # the findings are made here, so that a refusal comes now
@@ -730,6 +732,32 @@ class PrepareModel:
         self._drop_question()
         now = {i.id for i in run.open_items() if i.category == "similar"}
         return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested()))
+
+    @property
+    def numbers_check(self) -> bool:
+        return self._numbers_check
+
+    def set_numbers_check(self, on) -> str:
+        """Suggest, or not, a likely typing error in the numbers of two ids. Like the value of the similar spellings: before the check it is only kept; after it the set is
+        checked again, no decision is dropped. Returns the result line ("" before the check or when nothing changes)."""
+        on = bool(on)
+        run = self._run
+        if run is None:
+            self._numbers_check = on
+            return ""
+        if on == run.numbers_check:
+            return ""
+        before = {i.id for i in run.open_items() if i.category == "similar"}
+        try:
+            run.set_numbers_check(on)
+        except AssistantError as error:
+            raise FileRefused(str(error)) from error
+        self._numbers_check = on
+        self._written = None
+        self._current = ""
+        self._drop_question()
+        now = {i.id for i in run.open_items() if i.category == "similar"}
+        return words.numbers_check_set(on, len(now - before), len(before - now), len(run.not_suggested()))
 
     def unlock(self) -> None:
         """"Change the files": the decisions are dropped, the choices of the files (encoding, separator, id column) stay."""
@@ -873,7 +901,7 @@ class PrepareModel:
             return stop
         left_out = run.numbers_only()
         return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions,
-                                  assistant.numbers_only_line(left_out) if left_out else "")
+                                  assistant.numbers_only_line(left_out, run.numbers_check) if left_out or not run.numbers_check else "")
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:

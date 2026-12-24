@@ -374,7 +374,7 @@ class Similar:
     """The similar spellings: `pairs`, how many pairs were looked at, and `skipped` (a plain sentence) when there were too many to compare. A check that is not made is never passed over
     (item 339): the run then STOPS and nothing can be written. For that the stop carries what the screen says: `cap` (the pairs the check looks at), `unmatched` (for each table, how many of
     its ids are missing from at least one other table), `ids` (how many different ids there are in all) and `candidates` (how many of them are missing from some table).
-    `numbers_only`: how many pairs are alike enough but differ only in their numbers and so are not suggested (item 473)."""
+    `numbers_only`: how many pairs differ only in their numbers and are left out (`utils.value_variants.numbers_pair_suggested`, or the check turned off)."""
     pairs: tuple[SimilarPair, ...] = ()
     compared: int = 0
     skipped: Optional[str] = None
@@ -686,13 +686,13 @@ def pair_ratio(first: str, second: str) -> float:
 
 
 def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set], cap: Optional[int] = None, threshold: Optional[float] = None,
-             ids_by_table: Optional[Mapping[str, Collection[str]]] = None) -> Similar:
+             ids_by_table: Optional[Mapping[str, Collection[str]]] = None, numbers_check: bool = True) -> Similar:
     """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files. The rule is the one function
     `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id. The
     pairs of `test_lab.mismatches` come with them (lab only); `ids_by_table` says which endings and beginnings are offered for a whole table instead."""
     found_in = {v: frozenset(p[0] for p in places) for v, places in ids.items()}
     cap = SIMILAR_CAP if cap is None else cap
-    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD if threshold is None else threshold, cap)
+    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD if threshold is None else threshold, cap, numbers_check)
     universe = frozenset(all_tables)
     if result.skipped:
         missing_somewhere = {v for v, t in found_in.items() if t != universe}
@@ -704,20 +704,20 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
     offered = {(a.table, a.side, a.text) for a in affixes.find(ids_by_table or {}) if not a.blocked}
     pairs = {(p.first, p.second): SimilarPair(_hash("similar", p.first, p.second), member(p.first), member(p.second), p.ratio, p.differ_by_one) for p in result.pairs}
     numbers_only = set(result.numbers_only)
-    for m in mismatches.find(found_in, group_of, offered, numbers_only):
+    for m in mismatches.find(found_in, group_of, offered, numbers_only, numbers_check):
         pairs[(m.first, m.second)] = SimilarPair(_hash("similar", m.first, m.second), member(m.first), member(m.second), pair_ratio(m.first, m.second), False, m.why, m.several)
     return Similar(tuple(pairs.values()), result.compared, numbers_only=len(numbers_only))
 
 
 def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None,
-             similar_threshold: Optional[float] = None) -> Findings:
+             similar_threshold: Optional[float] = None, numbers_check: bool = True) -> Findings:
     """The findings of the set check over `tables` (design 5): the facts of each table, the kinds of 5.8 with counts, the groups of ids across all the files, the groups
     inside each column, the single values with a problem, the problems of whole columns, the repeats made by the trim or a fix, the similar spellings, the headers for
     the user to decide; and `items`, the things to decide in order. Pure: it reads the cells it is given and returns values.
 
     `ticked` are the keys of the fixes of 5.8 the id findings are made after (default: the default ticks of `Findings.inside_values`); `similar` False leaves the similar
     spellings out; `what` is the word the weak kinds use ("Possibly the same id"); `similar_cap` is the number of candidate pairs the similar check looks at (default `SIMILAR_CAP`; a test
-    gives a small one, so that no huge file is made); `similar_threshold` is how alike two spellings must be (default `SIMILAR_THRESHOLD`; the user's value). Raises CleaningInputError for tables that cannot be checked."""
+    gives a small one, so that no huge file is made); `numbers_check` False leaves out every pair that differs only in its numbers; `similar_threshold` is how alike two spellings must be (default `SIMILAR_THRESHOLD`; the user's value). Raises CleaningInputError for tables that cannot be checked."""
     tables = list(tables)
     idx = _check(tables)
     # the cells after the trim, one list for each column
@@ -872,7 +872,7 @@ def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None,
             repeats.append(Repeat(_hash("repeat", t.label, v), t.label, v, tuple(auto.lines[i] for i in rows), tuple(dict.fromkeys(raw_ids)), tuple(created),
                                   not differing, differing, True))
     # ---- similar spellings
-    sim = (_similar(id_places, labels, group_of, similar_cap, similar_threshold, {tables[ti].label: sorted(per_table_ids[ti]) for ti in id_tables})
+    sim = (_similar(id_places, labels, group_of, similar_cap, similar_threshold, {tables[ti].label: sorted(per_table_ids[ti]) for ti in id_tables}, numbers_check=numbers_check)
            if similar else Similar())
     # ---- the information of each table
     table_findings = []
