@@ -1345,6 +1345,8 @@ Terms read on 2026-12-24 (https://code.claude.com/docs/en/legal-and-compliance, 
 
 READING, flagged (she is told): coordinator 49 follows from 505. Nothing is built for a shared app with an agreement, because all its users would share one sign-in; the guide says the case is not supported.
 
+**506 (2026-12-24) The app enforces the rule for the Claude plan (504).** Her answer: A, the plan route works only when the setting says one user, the app is open to this computer only and the visitor is on this computer; otherwise it is off with one line that says why, and an own API key still works. A security check makes sure it cannot be turned the wrong way. Her aim: to respect Anthropic's terms and to avoid problems for users.
+
 
 
 
