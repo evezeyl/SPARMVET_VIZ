@@ -59,6 +59,28 @@ def test_a_file_link_that_stays_inside_the_session_folder_is_zipped(manager):
         assert zf.read(f"{KEY}/alias.txt") == b"own"
 
 
+@posix_only
+@pytest.mark.parametrize("writer", ["session zip", "export bundle"])
+def test_a_folder_link_to_outside_the_session_folder_stops_both_writers(manager, outside, writer):
+    (manager.folder_of(KEY) / "linked_folder").symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match="linked_folder in the session folder is a link to a folder outside the session folder, so no zip was made"):
+        if writer == "session zip":
+            manager.export_session_zip(KEY)
+        else:
+            with zipfile.ZipFile(io.BytesIO(), "w") as zf:
+                manager.write_session_part(zf, KEY, prefix="bundle/session/")
+
+
+@posix_only
+def test_a_folder_link_that_stays_inside_the_session_folder_does_not_stop_the_zip(manager):
+    folder = manager.folder_of(KEY)
+    (folder / "real").mkdir()
+    (folder / "real" / "own.txt").write_text("own")
+    (folder / "alias").symlink_to(folder / "real", target_is_directory=True)
+    with zipfile.ZipFile(io.BytesIO(manager.export_session_zip(KEY))) as zf:
+        assert zf.read(f"{KEY}/real/own.txt") == b"own"
+
+
 # --- Import with Replace -----------------------------------------------------------------------------------------------
 
 
