@@ -1341,7 +1341,7 @@ Terms read on 2026-12-24 (https://code.claude.com/docs/en/legal-and-compliance, 
 
 **504 (2026-12-24) What the app provides for Claude.** Decided: the app provides a connector to Claude, not Claude Code. It does not provide the Claude command line program. A user installs that program themselves, or gives an API key. Nobody else may ever use her own Claude program or plan through the app. This is stated clearly to users and deployers.
 
-Being settled with her: the command line route works by the app starting the installed `claude` command on the computer where the app runs.
+**505 (2026-12-24) Each user brings their own.** Her answer: A, the app starts the `claude` program the user installed themselves, on their own computer; others never use her program or plan. And always: each user comes with their own command line program or their own API key, no exception; the app only provides the means to connect.
 
 
 
