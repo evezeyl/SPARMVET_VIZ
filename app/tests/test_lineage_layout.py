@@ -80,9 +80,9 @@ def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(w
     lin, data = world
     ids = [n["id"] for n in data["nodes"]]
     lineage_ids = [i for i in ids if not i.startswith(("DS:", "FIG:"))]
-    assert len(lineage_ids) == 64 and lineage_ids == [n.id for n in lin.nodes]   # 30 tables of tier 1 (the metadata not counted; +1 Virulence_by_ST on 2026-12-21), 10 named tier 2 (+1 gene_share_by_st), 4 named tier 3, 20 plots
+    assert len(lineage_ids) == 74 and lineage_ids == [n.id for n in lin.nodes]   # 32 tables of tier 1 (the metadata not counted), 12 named tier 2, 8 named tier 3, 22 plots (counted from the recipe file, 2026-12-24)
     n_plots = sum(n.kind == "P" for n in lin.nodes)
-    assert len(ids) == len(set(ids)) == 64 + len(lin.sources), "the lineage nodes (a figure is a node of its own, the plot) and a source file for each original table but the metadata"
+    assert len(ids) == len(set(ids)) == 74 + len(lin.sources), "the lineage nodes (a figure is a node of its own, the plot) and a source file for each original table but the metadata"
     assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == len(ids), "every node is in the list once, under its independent graph"
     pos = {i: tuple(p) for i, p in data["layouts"][""].items()}
     assert set(pos) == set(ids) and _no_shared_position(pos)
@@ -96,11 +96,11 @@ def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(w
 def test_the_words_of_the_nodes(world):
     lin, data = world
     by = {n["id"]: n for n in data["nodes"]}
-    assert sum(n["meta"] for n in data["nodes"]) == 12 and by["T1:ST22_Anchor"]["line"].endswith("[+ meta]") and "[+ meta]" not in by["T1:ResFinder"]["line"]
+    assert sum(n["meta"] for n in data["nodes"]) == 13 and by["T1:ST22_Anchor"]["line"].endswith("[+ meta]") and "[+ meta]" not in by["T1:ResFinder"]["line"]
     leaves = sorted(n["name"] for n in data["nodes"] if n["no_plot"])
     assert leaves == sorted(["Quality_metrics", "FastP_with_metadata", "Bracken_with_metadata", "AR1_MLST_Serotype_Virulence"])
     n_viewonly = len(lin.sources) + sum(n.kind == "P" for n in lin.nodes)
-    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 64 - sum(n.kind == "P" for n in lin.nodes), "viewonly": n_viewonly}, "every table of the demo is a place (green); the source files and the figures are grey; none is red"
+    assert Counter(n["cls"] for n in data["nodes"]) == {"place": 74 - sum(n.kind == "P" for n in lin.nodes), "viewonly": n_viewonly}, "every table of the demo is a place (green); the source files and the figures are grey; none is red"
     plot = next(n for n in data["nodes"] if n["kind"] == "P")
     assert not plot["choosable"] and plot["built_from"] == [] and plot["line"].endswith(": Figure") and plot["shape"] == "circle", "a figure is read-only and never a place (D-1456)"
     assert all(n["line"] and n["detail"] and n["shown"] for n in data["nodes"])
@@ -160,7 +160,7 @@ def test_the_data_is_plain_json_and_the_same_on_a_second_call(world):
     lin, data = world
     text = json.dumps(data)
     assert text == json.dumps(view_data(lin))
-    assert len(text) < 250_000, "the largest shipped recipe stays small for the browser"
+    assert len(text) < 300_000, "the largest shipped recipe stays small for the browser"   # 252 kB since the gene kinds and the disinfectant figure (2026-12-24)
     assert "</script" not in text.lower()
 
 
@@ -196,7 +196,7 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
         assert "not a tier" in h["title"]
     assert heads[0]["text"] == "As received" and heads[1]["text"] == "App start (T1)" and heads[2]["text"] == "Level 2"
     mixed = next(h for h in heads if h["text"] == "Level 2")["title"]
-    assert "figures of plots" in mixed and "T1 of joined tables" in mixed and "named T2 of original tables" in mixed and "result tables" in mixed, "what the column really holds is listed"
+    assert "figures of plots" in mixed and "T1 of joined tables" in mixed and "named T2 of an original table" in mixed and "result tables" in mixed, "what the column really holds is listed"
     assert any(len({(n["kind"], n["table_kind"]) for n in ms}) > 1 for ms in columns.values()), "the demo does have a mixed column (the reason for the wording)"
 
 
@@ -276,8 +276,8 @@ def test_a_line_is_a_plain_name_the_word_table_or_figure_and_a_short_tier_tag(wo
     assert by["P:amr_heatmap"]["line"] == "AMR Heatmap: Figure"
     assert by["T1:ST22_Anchor"]["line"] == "ST22 Anchor: Table, T1 [+ meta]"
     t2 = by["T2:hits_by_gene_count"]
-    assert t2["line"] == 'T2: Resistance gene hits with the gene count of their sample, most genes first (of ResFinder)', "a named place says its tier, its label and the table it is of"
-    assert by["T3:hits_no_hit_labelled"]["line"].startswith("T3: ") and by["T3:hits_no_hit_labelled"]["line"].endswith("(of ResFinder)")
+    assert t2["line"] == 'T2: Antimicrobial resistance gene hits with the gene count of their sample, most genes first (of ResFinder_genes)', "a named place says its tier, its label and the table it is of"
+    assert by["T3:hits_no_hit_labelled"]["line"].startswith("T3: ") and by["T3:hits_no_hit_labelled"]["line"].endswith("(of ResFinder_genes)")
     for n in data["nodes"]:
         assert "table after its tier" not in n["line"] and "(tier" not in n["line"]
         if n["kind"] in ("T2", "T3"):
@@ -455,7 +455,7 @@ def test_every_original_table_but_the_metadata_has_a_source_file_node_at_the_sta
         assert [e for e in data["edges"] if e[0] == n["id"]] == [[n["id"], "T1:" + n["name"]]]
         assert n["shape"] == "square" and n["cls"] == "viewonly" and not n["choosable"] and n["viewable"] and n["show_place"] == n["id"] and n["tag"] == "As received, read-only"
     figures = [n for n in data["nodes"] if n["kind"] == "P"]
-    assert len(figures) == sum(n.kind == "P" for n in lin.nodes) == 20
+    assert len(figures) == sum(n.kind == "P" for n in lin.nodes) == 22
     for f in figures:
         parents = [e[0] for e in data["edges"] if e[1] == f["id"]]
         assert len(parents) == 1 and pos[f["id"]][0] > pos[parents[0]][0], "a plot reads one place and sits after it (D-1425)"

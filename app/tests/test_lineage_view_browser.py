@@ -46,7 +46,7 @@ def _lineage_counts():
 N_NODES, N_GRAPHS = _lineage_counts()
 # The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `utils.place_names` (every message and the lineage list write a named place this way).
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"
-HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'
+HEATMAP_WORDS = 'T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)'
 
 
 def _open_panel(page: Page, wait_timeout: int = 10_000) -> None:
@@ -402,7 +402,7 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
     long = "Summary phenotype length fragmentation: Table, T1"
     assert _line(page, "T1:Summary_phenotype_length_fragmentation").locator(".spv-lin-line-text").inner_text() == long
     # a named T3 is "T3: <ui_label> (of <table>)" and the figure of a plot "<name>: Figure" (`lineage_layout.line_text`)
-    assert _line(page, "T3:hits_no_hit_labelled").locator(".spv-lin-line-text").inner_text() == "T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)"
+    assert _line(page, "T3:hits_no_hit_labelled").locator(".spv-lin-line-text").inner_text() == "T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)"
     assert _line(page, "P:amr_heatmap").locator(".spv-lin-line-text").inner_text() == "AMR Heatmap: Figure"
     shown_text = __import__("re").sub(r"\([^)]*\)", "", page.locator("#lineage_root .spv-lin-list").inner_text())     # an id in brackets keeps its underscores: it tells two equal names apart
     assert "_" not in shown_text
@@ -421,8 +421,8 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
     page.mouse.move(x, y + (y - (d["y"] + d["height"] / 2)), steps=8)
     page.mouse.up()
     dot.click()
-    assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)"
-    assert 'Chosen: Gene hits, an empty gene shown as "no hit" (for the heatmap).' in page.locator("#lineage_root .spv-lin-bar").inner_text()
+    assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)"
+    assert 'Chosen: Gene hits, one cell per sample and gene (for the heatmap).' in page.locator("#lineage_root .spv-lin-bar").inner_text()
     _clear_choice(page)
 
 
@@ -655,7 +655,7 @@ def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
     expect(tiers).to_have_count(3)
     expect(tiers.nth(0)).to_contain_text("Tier 1")
     expect(tiers.nth(1)).to_contain_text("T2: Resistance gene hits")
-    expect(tiers.nth(2)).to_contain_text("T3: Gene hits, an empty gene shown as")
+    expect(tiers.nth(2)).to_contain_text("T3: Gene hits, one cell per sample and gene")
     assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the named T3 is listed under that place"
     place = _style(page.locator("#audit_nodes_tier3 .spv-audit-place").first, ["fontWeight", "fontSize", "color"])
     assert place["fontWeight"] == "600" and place["color"] == "rgb(26, 26, 26)", place

@@ -17,8 +17,8 @@ from app.tests.test_audit_view import RECIPE_ID, World
 PLACES = [("T1:ResFinder", "identity"), ("T2:hits_by_gene_count", "identity"), ("T3:hits_no_hit_labelled", "identity")]
 # The name each place has in a message: the name HOME gives it (D-1766), with the `ui_label` the recipe files write.
 TOLD = {"T1:ResFinder": "T1: ResFinder",
-        "T2:hits_by_gene_count": "T2: Resistance gene hits with the gene count of their sample, most genes first (of ResFinder)",
-        "T3:hits_no_hit_labelled": 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'}
+        "T2:hits_by_gene_count": "T2: Antimicrobial resistance gene hits with the gene count of their sample, most genes first (of ResFinder_genes)",
+        "T3:hits_no_hit_labelled": 'T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)'}
 RAW_WORDS = ("Traceback", "polars.exceptions", "ColumnNotFoundError", "ComputeError", "SchemaError")
 
 

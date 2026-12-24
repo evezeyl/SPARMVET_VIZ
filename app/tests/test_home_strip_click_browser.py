@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPARMVET_APP_FEATURES", "develop
 
 RECIPE, OTHER_RECIPE = "1_test_data_ST22_dummy", "3_test_no_joins"
 PLOT, NEXT_PLOT = "amr_heatmap", "virulence_bar"                                   # one group; their places differ, so the strip is drawn again
-BY_COUNTRY, BY_SOURCE = "multi_resistance_by_country", "multi_resistance_by_source"   # one group; both read the same several source tables
+BY_COUNTRY, BY_SOURCE = "predicted_mdr_by_country", "predicted_mdr_by_source"   # one group; both read the same several source tables
 
 
 class Held:
