@@ -196,7 +196,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
     expect(panel).to_have_count(0, timeout=15_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Gene hits, an empty gene shown as \"no hit\" (for the heatmap): Place, T3")
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)")
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     assert expected["after"] - expected["after2"] == expected["removed2"] > 0
     expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")

@@ -45,9 +45,9 @@ NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUN
 RECIPE = "1_test_data_ST22_dummy"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
-# The place the plot `mlst_bar` reads (its `from:`): a named T2. A step for the plot is written there, never at the figure (D-1456); `place_line` words, as the audit panel writes them.
+# The place the plot `mlst_bar` reads (its `from:`): a named T2. A step for the plot is written there, never at the figure (D-1456); `utils.place_names` words, as the audit panel writes them.
 MLST_PLACE = "T2:samples_with_era"
-MLST_WORDS = "Samples of 2023 to 2025 with their era (Early / Recent): Place, T2"
+MLST_WORDS = "T2: Samples of 2023 to 2025 with their era (Early / Recent) (of MLST)"
 
 
 @pytest.fixture(scope="module")

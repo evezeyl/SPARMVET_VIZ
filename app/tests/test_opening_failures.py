@@ -311,13 +311,13 @@ def test_two_independent_faults_are_each_told_with_their_place_and_table_and_wha
     own = [p for p in result.problems if not p.startswith("Not checked")]
     assert len(own) == 2
     first, second = own
-    assert "T2: A (table C)" in first and "no_such_a" in first
-    assert "T3: TB (table C)" in second and "no_such_b" in second
+    assert "T2: A (of C)" in first and "no_such_a" in first
+    assert "T3: TB (of C)" in second and "no_such_b" in second
     below = [p for p in result.problems if p.startswith("Not checked")]
     assert len(below) == 2, "ONE line for each failed place that kept others from being checked"
-    from_a = next(p for p in below if "because T2: A (table C)" in p)
-    from_b = next(p for p in below if "because T3: TB (table C)" in p)
-    assert "T3: TA (table C)" in from_a and "p_a" in from_a and "p_ta" in from_a and "p_tb" not in from_a and "p_c" not in from_a
+    from_a = next(p for p in below if "because T2: A (of C)" in p)
+    from_b = next(p for p in below if "because T3: TB (of C)" in p)
+    assert "T3: TA (of C)" in from_a and "p_a" in from_a and "p_ta" in from_a and "p_tb" not in from_a and "p_c" not in from_a
     assert "p_tb" in from_b and "p_ta" not in from_b and "no_such_b" not in from_a
 
 
@@ -346,7 +346,7 @@ def test_a_failed_table_names_what_is_below_it(tmp_path):
         result = opening_of(world)
     assert any("T1: C cannot be built" in p and "the join failed" in p for p in result.problems)
     below = [p for p in result.problems if p.startswith("Not checked")]
-    assert len(below) == 1 and "T1: C" in below[0] and all(x in below[0] for x in ("T2: A (table C)", "T2: B (table C)", "T3: TA (table C)", "T3: TB (table C)", "p_c"))
+    assert len(below) == 1 and "T1: C" in below[0] and all(x in below[0] for x in ("T2: A (of C)", "T2: B (of C)", "T3: TA (of C)", "T3: TB (of C)", "p_c"))
 
 
 def test_a_source_that_cannot_be_read_is_told_once_and_the_table_that_reads_it_is_not_built_again(tmp_path):

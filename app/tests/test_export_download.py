@@ -50,6 +50,17 @@ def _recipe_graph():
     return build_graph(raw)
 
 
+def _place_named(graph, node_id: str) -> str:
+    """The name the export must give a place (D-1766), made from the recipe file: "T1: <table>", "T2: <ui_label> (of <table>)", "T3: <ui_label> (of <table>)"."""
+    from utils.recipe_loader import load_recipe
+    node = graph.node(node_id)
+    if node.kind == "T1":
+        raw, _ = load_recipe(str(Path("testing/recipes") / f"{RECIPE_ID}.yaml"))
+        body = {**raw.get("data_schemas", {}), **raw.get("joins", {}), **raw.get("additional_datasets_schemas", {})}.get(node.table) or raw.get(node.table) or {}
+        return f"T1: {body.get('ui_label') or node.table}"
+    return f"{node.kind}: {graph.place_entry(node_id).get('ui_label') or node.name} (of {node.table})"
+
+
 def _written_places(graph=None) -> dict:
     """{place id: (table, kind)} of every named place the recipe writes with steps: only these have a file (D-1424: a place no recipe writes does not exist, and one with no steps equals the place it reads)."""
     graph = graph or _recipe_graph()
@@ -251,7 +262,7 @@ def test_a_table_with_named_places_has_a_file_and_a_key_for_each_and_the_files_h
     assert t2 and t3 and t3.group(1).startswith(t2.group(1) + "."), "the key of the named T3 is the key of the named T2 it reads and its own part"
     # the README tells the same names as the files: each file of the bundle is a line of "Tables and plots", and a plot says the file of the place it reads
     for member in ("T2_hits_by_gene_count.tsv", "T3_hits_no_hit_labelled.tsv"):
-        assert re.search(rf"^    {re.escape(member)}  named T[23] '", readme, re.M), f"the README does not tell {member}"
+        assert re.search(rf"^    {re.escape(member)}  T[23]: ", readme, re.M), f"the README does not tell {member}"
     assert re.search(r"plot amr_heatmap \(.*\): picture ResFinder/plots/amr_heatmap\.svg; reads T3: [^;]*; its table is ResFinder/T3_hits_no_hit_labelled\.tsv", readme)
     qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
     assert t2.group(1) in qmd and t3.group(1) in qmd, "the report gives the keys of the places"
@@ -324,13 +335,13 @@ def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
     readme = archive.read(next(n for n in names if n.endswith("/README.txt"))).decode()
     for member in files:                       # the README tells the same names as the files
         table, name = member.split("/")
-        assert re.search(rf"^  {re.escape(table)}/$", readme, re.M) and re.search(rf"^    {re.escape(name)}  (the table|named T[23] )", readme, re.M), member
+        assert re.search(rf"^  {re.escape(table)}/$", readme, re.M) and re.search(rf"^    {re.escape(name)}  T[123]: ", readme, re.M), member
     for plot in graph.plots():                 # and each plot names the file of the place it reads (a plot has no file of its own)
         read = graph.plot_from(plot)
         kind, place = read.split(":", 1)
         table = graph.node(read).table
         member = f"{table}/T1.tsv" if kind == "T1" else f"{table}/{kind}_{place}.tsv"
-        assert re.search(rf"plot {re.escape(plot)} \(.*\): picture .*; reads {re.escape(read)} .*; its table is {re.escape(member)}", readme), plot
+        assert re.search(rf"plot {re.escape(plot)} \(.*\): picture .*; reads {re.escape(_place_named(graph, read))}; its table is {re.escape(member)}", readme), plot
     assert "Audit steps, each at the place it is written" not in readme
     # an unread place is told: every table no plot reads and every named T3 that has a file is a section of the report with its readers, "no plot" when there are none
     qmd = archive.read(next(n for n in names if n.endswith("report.qmd"))).decode()

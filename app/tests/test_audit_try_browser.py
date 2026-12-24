@@ -348,7 +348,7 @@ def test_two_places_chosen_each_has_its_line_and_the_counts_equal_independent_co
     expect(panel).to_be_visible(timeout=60_000)
     for name, table in (("ResFinder", tables["resfinder"]), ("Quality metrics", tables["quality"])):
         removed = table.filter(pl.col("sample_id") == victim).height
-        line = f"{name}: Table, T1: the step " + (f"removes {removed} row{'' if removed == 1 else 's'} of {table.height} here" if removed else f"removes no row (of {table.height}) here")
+        line = f"T1: {name}: the step " + (f"removes {removed} row{'' if removed == 1 else 's'} of {table.height} here" if removed else f"removes no row (of {table.height}) here")
         expect(panel).to_contain_text(line)
     page.locator("#trial_discard").click()
     wait_shiny(page)

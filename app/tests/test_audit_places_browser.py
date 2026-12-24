@@ -29,9 +29,9 @@ from app.tests.test_shiny_smoke import (_load_data_analysis_recipe, _navigate_to
 NOTICE = "#shiny-notification-panel"
 # The places the plots read (their `from:`): a figure is only seen and is never a place for a step (D-1456), so a step for a plot is written at the place it reads.
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"          # the named T3 `amr_heatmap` reads
-HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
+HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'
 RESFINDER_T2 = "T2:hits_by_gene_count"             # the named T2 of ResFinder (the table of the heatmap)
-RESFINDER_T2_WORDS = "Resistance gene hits with the gene count of their sample, most genes first: Place, T2"
+RESFINDER_T2_WORDS = "T2: Resistance gene hits with the gene count of their sample, most genes first (of ResFinder)"
 REASON = "keep only the hits with an identity below 99 for this check"
 
 

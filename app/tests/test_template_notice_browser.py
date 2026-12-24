@@ -142,7 +142,7 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         expect(question).to_be_visible(timeout=15_000)
         expect(question).to_contain_text("It holds 3 audit steps")
         expect(question).to_contain_text("2 at T1: Quality metrics")
-        expect(question).to_contain_text('1 at T3: Gene hits, an empty gene shown as "no hit" (for the heatmap)')      # HOME's name of the place (D-1766)
+        expect(question).to_contain_text('1 at T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)')      # HOME's name of the place (D-1766)
         expect(page.locator("#template_new_session_data")).to_contain_text("starts with no data")
         page.get_by_role("button", name="Cancel").click()
         _wait_shiny(page)

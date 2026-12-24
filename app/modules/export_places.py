@@ -340,13 +340,6 @@ def _size(written: WrittenFile) -> str:
     return "NOT WRITTEN" if written.error is not None else f"{written.rows} rows x {written.columns} columns"
 
 
-def _with_table(index: ExportIndex, place: PlaceFile) -> str:
-    """The name of a place with its table where the list does not group by table: `T1: C`, `T2: <label> (table C)`."""
-    if place.kind == "T1":
-        return index.name_of(place.node)
-    return f"{index.name_of(place.node)} (table {index.name_of(f'T1:{place.table}').partition(': ')[2] or place.table})"
-
-
 def made_from_sentence(index: ExportIndex, place: PlaceFile, esc: Callable[[str], str] = str) -> str:
     """For a place the audit made for one plot ("steps for this plot", D-1612, N4 option a): ONE plain line that says which place it comes from. It has no original file of its own, its table
     is the audited one. Empty for any other place."""
@@ -358,7 +351,7 @@ def made_from_sentence(index: ExportIndex, place: PlaceFile, esc: Callable[[str]
         return ""
     source = place_file_of(graph, parents[0])
     plot = plot_of_audit_place(place.place_id)
-    return f"{esc(index.name_of(place.node))} was made by the audit for the plot '{esc(plot)}' and comes from {esc(_with_table(index, source))}; it has no original table, only the one with the audit steps."
+    return f"{esc(index.name_of(place.node))} was made by the audit for the plot '{esc(plot)}' and comes from {esc(index.name_of(source.node))}; it has no original table, only the one with the audit steps."
 
 
 def completion_lines(raw: dict) -> List[str]:
@@ -459,7 +452,7 @@ def report_technical_pointer_lines(index: ExportIndex, esc: Callable[[str], str]
         if node.kind not in PLACE_KINDS:
             continue
         place = place_file_of(index.graph, node_id)
-        head = esc(_with_table(index, place))
+        head = esc(index.name_of(place.node))
         w = index.get(node_id)
         if w is None:
             equals = place_file_of(index.graph, file_node(index.graph, node_id))
@@ -470,7 +463,7 @@ def report_technical_pointer_lines(index: ExportIndex, esc: Callable[[str], str]
             lines.append(f"  - with the audit steps: {code(a.member)}" if a.error is None else f"  - with the audit steps: NOT WRITTEN, see {code(a.member)}")
     for a in index.written:
         if a.audited and not index.graph.has_node(a.place.node):
-            lines.append(f"- {esc(_with_table(index, a.place))}, made by the audit: {code(a.member)}, {_size(a)}")
+            lines.append(f"- {esc(index.name_of(a.place.node))}, made by the audit: {code(a.member)}, {_size(a)}")
             made = made_from_sentence(index, a.place, esc)
             if made:
                 lines.append(f"  - {made}")
@@ -499,6 +492,6 @@ def audited_file_sentences(index: ExportIndex, esc: Callable[[str], str] = str, 
                          else "the audit made this place, so there is no original file of it" if not index.graph.has_node(node)
                          else "its original has no file of its own")
         named = [esc((step_words or {}).get(i) or f"{i} (this id is not in audit_steps.yaml)") for i in ids]
-        sentences.append(f"{code(w.member)} is {esc(_with_table(index, w.place))} with the audit steps applied; {original_text}. "
+        sentences.append(f"{code(w.member)} is {esc(index.name_of(w.place.node))} with the audit steps applied; {original_text}. "
                          f"Steps that made the difference: {'; '.join(named) if named else 'none listed'}.")
     return sentences
