@@ -42,7 +42,7 @@ import yaml
 
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
-from utils.component_names import is_family, old_name_sentence, plotnine_name_of
+from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
 from utils.engines import ENGINES
@@ -211,12 +211,11 @@ def _plotnine_note(name: str, kinds: dict) -> str:
 
 def _fixed_axes(name: str, params: dict) -> list:
     """(argument, "limits" or "zoom", axis, value) of each number that a layer writes as an end of the x or y axis. A list of categories or dates is none."""
-    plain = plotnine_name_of(name)
-    if plain == "lims":
+    if plotnine_name_of(name) == "lims":
         found = [(key, "limits", key) for key in ("x", "y")]
-    elif plain.startswith(("scale_x_", "scale_y_")):
-        found = [("limits", "limits", plain[6])]
-    elif plain.startswith("coord_"):
+    elif scale_aesthetic(name) in ("x", "y"):
+        found = [("limits", "limits", scale_aesthetic(name))]
+    elif is_family(name, "coord"):
         found = [("xlim", "zoom", "x"), ("ylim", "zoom", "y")]
     else:
         return []

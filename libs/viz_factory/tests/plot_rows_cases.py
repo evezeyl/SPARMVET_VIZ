@@ -74,6 +74,7 @@ def removed_by_plotnine(plot):
     twin = copy.deepcopy(plot)
     if hasattr(twin, "_sparmvet"):
         twin._sparmvet = None
+    twin.refuse_false = False
     found = []
 
     def listen(step, *args, told, place):
