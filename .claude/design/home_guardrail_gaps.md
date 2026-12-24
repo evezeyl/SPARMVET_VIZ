@@ -10,7 +10,7 @@
 | Gap | Silent? | Recommended option | Size | Needs her decision? |
 |---|---|---|---|---|
 | G1 Restore on other data | yes (it was) | CLOSED by S1: the refusal and the running session (steps are set aside under their own session; one edge named) | done | no |
-| G2 Upload replaces the file, no copy; new session by itself | yes (the old data is gone; a session appears without asking) | E now (guard built), then the sessions options page (A: a store by hash) | small now; the real fix 3 to 5 sessions | yes (reopens D-0434) |
+| G2 Upload replaces the file, no copy; new session by itself | no (it was) | CLOSED: the app keeps a copy per session and asks before other main data starts a new session | done | no |
 | G3 CR-only file reads as zero rows | yes (a console line only) | A: refuse a file that reads as zero data rows, with a plain hint | 1 session (2 files) | yes (a refusal at upload) |
 | G4 No-break space inside an id | no (a warning shows, but says the same id twice) | A: the id warning names ids that differ only by an invisible character | 1 session (1 file + test) | no (it only informs) |
 | G9 Join through a constant or repeated key doubles or empties rows | yes | B (a declared row-count rule); A (ask for `validate`) is cheaper | 1 to 3 sessions | yes (changes the recipe spec) |
@@ -19,9 +19,9 @@
 | G7 CLOSED 2026-12-11: plot ids are unique per recipe (D-0771, D-1168) and the set check X5 is removed (task PLOT-ID-RULE-CONFLICT). One finding of the trace: the Reshuffle seed pin crosses recipes by plot id | yes for that finding (a figure and an export of another recipe drawn with the pin; `current_limits.md`) | set the pins aside with the steps (not decided) | small | no |
 | G8 Two processes or tabs on one user place | no (visible, or the trial is simply lost) | A: tell the deployment page that one user place belongs to one process; B: a process mark in the folder name | docs now; B 1 session | yes (a deployment rule) |
 | G10 Recipe formulas run through `eval` | no (12 tries refused) | A: keep, add the 12 tries as a test; B: a study before recipes of others are shared | 1 session (test) | no for A |
-| G11 Who verified is not recorded | n/a (a record is missing) | as decided: initials typed once per session, with the audit log | with the log build | no (decided) |
-| G12 The audit log is not built | n/a | as decided (D-0679), build waits (D-0682) | 3 to 5 sessions (REASONED) | no (decided; the size limits are open) |
-| G13 Split of the checks, no recipe at start, record of uploads, the choice at upload | partly | as decided (D-0698 to D-0701), with the correction below | 4 slices D1 to D4 | one point open (the session container) |
+| G11 Who verified is not recorded | no (it was) | CLOSED: the initials typed once per session are stored with the step and written in the audit log; they are not checked | done | no |
+| G12 The audit log is not built | no (it was) | CLOSED: built (one history file per session, a copy in every export) | done | no (the size limits are PROVISIONAL) |
+| G13 Split of the checks, no recipe at start, record of uploads, the choice at upload | no (it was) | CLOSED: D1 to D4 built (D1 and D2 as changed by ADR-107) | done | no |
 
 
 ## G1. Steps of one dataset applied to another (Restore on other data)
@@ -43,6 +43,8 @@
 **5. What was not checked.** The live case was run at the level of the save function with the key changed by hand, the way the sync effect changes it (READ), not in a browser. The recipe-version warning ("saved against a different recipe version") is unchanged and still lets the steps through: it is a question for her (an edited recipe with the same name is not "another recipe" in the sense of the retired D-0317; a session of another recipe is no longer refused, D-1696). The Restore paths: the Restore button and the save picker are the same function (`_restore_session`; it restores the newest save only; READ `session_handlers.py`); the automatic restore at start ("Prepped Chef", `restore_t1t2`) is not called by the app (READ: `grep` finds only its definition and a comment) and restores no steps; the import of a session zip only registers the session in the panel (no steps applied); an export bundle is imported by the same reader as a session zip (`session_import.py`, ES-3): it writes the session and never touches the view. A browser test seeds sessions with invented data hashes (`test_shiny_session_restore.py` and two more): they will fail on Restore and must be reseeded (not run, no browser in this task).
 
 ## G2. An upload replaces the data file with no copy; a new session appears by itself
+
+**CLOSED (checked 2026-12-24 against the code; D-0712, D-0720, D-1034). An upload is kept as a copy in the session's own folder, with its name, date and hash recorded in the session; the user's files are never written. Before an upload of other main data a dialog says what happens (a new session on the original recipe, or the session already there on these data; the audit stays in the earlier session) and waits for Apply or Cancel (`app/handlers/data_import_handlers.py`, `_show_new_session_dialog`; words PROVISIONAL, `app/modules/data_import_session.py`). A data file replaced by hand still makes another session without asking (`current_limits.md`). The text below is the history of the problem.**
 
 **1. The problem, exactly.** Eve's demo: a recipe built on the small data, then the large data uploaded for the same recipe. What happens (RAN by the earlier study, `.claude/design/studies/demo_upload_study_2026-11/upload_sessions_run.py`, on a scratch recipe, 12 and 40 isolates; I did not run it again; the facts below are also READ in the code):
 - The file name she gives (for example `2026-11-27_Streptococcus_dysgalactiae_hamming_distance.tsv`) is ignored. The file is written at the path the recipe declares (`source.path`), over the old file (READ `orchestrator.py:182-215`, `data_import_check.py` `store_all`: copy next to it, then replace). The old file is gone: no copy, no record of the old name (D-0434, as built).
@@ -194,13 +196,19 @@ What A then sees (READ, `audit_trial.py:220-232`): a trial whose files are gone 
 
 ## G11. Who marked "User verified" is not recorded
 
+**CLOSED (checked 2026-12-24 against the code; D-0670, D-0677, D-0815). The initials typed once per session are stored with the step and written in the audit log; the log says they were typed in the app and not checked, else "not recorded" (`app/modules/audit_add.py`, `app/modules/audit_log.py`). They are not a signature. The text below is the state of 2026-11-28.**
+
 **Decided, not built.** D-0670: the mark is called "User verified" and is written in the log (who, when). D-0677: "who" is the initials of the person, typed once per session, accepted for now; she notes it may be limited when several people work on one project (unusual; a solution comes later). Where: the mark is made in `app/modules/audit_add.py` (READ the guardrails row); the log does not exist yet (G12), so nothing is stored. **Missing:** the field for the initials, the place it is stored, and the log itself. Task AUDIT-WHO-IN-USER-VERIFIED waits for the log build. **Until then:** the export cannot say who verified a place; the user must not take the mark as a signature. Nothing was run; nothing needs her decision.
 
 ## G12. The audit log is not built
 
+**CLOSED (merged 9f1e04757; checked 2026-12-24 against the code). Built: one history file per session and a copy in every export (`app/modules/audit_log.py`, `app/modules/audit_log_use.py`; test `app/tests/test_audit_log.py`). The size warnings exist with PROVISIONAL numbers (`audit_log.LIMITS`); nothing is cut or blocked. The text below is the state of 2026-11-28.**
+
 **Decided, not built.** D-0478: the audit log, with the warnings shown at each choice, is always exported with the audit recipe (no tick). D-0679: the design is accepted: one history file per session, a human-readable view made at each export, both at the top level of every export, with a closed list of events (design page `.claude/design/studies/scratch_records_2026-11/panel/audit_log/DESIGN_FOR_THE_OWNER.md`, main checkout, not in git). D-0689: the ids of removed rows are stored inside the step's record, one list per place, with a warning system for size. D-0682: the BUILD waits until she is sure the quotas allow it. **Missing:** everything: the file, the events, the export part, the size limits (not decided: D-0689 names none). **Until then:** the export holds the audit recipe and the steps with their reasons, not the history of what was added, removed or tried. The data changes of G2 would be events of this log. Size: not estimated here (REASONED: 3 to 5 sessions).
 
 ## G13. The demo-case slices D1 to D4 (decided direction, not built)
+
+**CLOSED (checked 2026-12-24 against the code). D1 to D4 are built: the data is checked when the recipe is chosen (D1, as changed by ADR-107), no recipe is selected at start where the selector is shown and nothing names one (D2), the name, date and hash of each upload are recorded in the session (D3, `app/modules/session_register.py`), and a dialog asks before other main data starts another session (D4, `_show_new_session_dialog`). Other data is a new audit (D-0712); a metadata update keeps the session (D-0985). The text below is the history.**
 
 > **Note 2026-11-29:** D1 and D2 are built on branch `task/d1-d2-checks-split` and were changed there by the owner's answers of 2026-11-29 (ADR-107, ledger D-0760 to D-0768): the data is checked when the recipe is chosen, never removes it from the list, and nothing reopens a recipe by itself (no periodic check); the "taken back when its data appears, with no restart" of D-0698 below is removed (D-0762, D-0768). The text below is the state of 2026-11-28.
 
