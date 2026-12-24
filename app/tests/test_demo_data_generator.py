@@ -13,7 +13,18 @@ from app.tests.demo_data_files import (FILES, SCRIPT, SHIPPED, SHIPPED_FILES_REP
                                        run_generator)
 
 # SHA-256 of each file of the default seed: a change of the data is made on purpose, here.
-PINNED = {}
+PINNED = {
+    "metadata": "efb9bdd0d2563f6b27093c991271331be724c1e237aaa93be21c93c17cf091e6",
+    "Summary": "9132f2e1bc24afebc71147126bf4eedc3c8523f217e6098a61e0fdee1be5abcb",
+    "Quality_metrics": "6f8f56858a27efdef57286efbcf9e947e2cdd6529887d426ab50b4ad202ead43",
+    "FastP": "0e6083436402e5ca27990789be7f65dc4b170d5522900262d1db0724eaf1841a",
+    "Quast": "c0e1f17a4b80c0ce7831f7fb867ed9a0465f35d18d84697e97b8cfc36a273441",
+    "Bracken": "ccfe24b8a74fb3d1919b1e01b9325bc46371e216bd97cef30cd801574e99589c",
+    "ResFinder": "35867aac06e99380ee91139c1d160e7722ee34846b29d1d7dc5c39d6b685788c",
+    "PlasmidFinder": "2543d4a6184d707b9abd71572d7724e76c303f564ae74bb3499cdfb969e0efbb",
+    "MLST": "e13c035a1e4eefa0a371b867f5c7e1a1f1cf1866ef8738ed7084a9f468c639c3",
+    "VirulenceFinder": "10ab0b3da09718588bb48ee4a9e737a8f2b34c9731190c4f8b882c05448bc99b",
+}
 
 
 def _bytes(folder):
