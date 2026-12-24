@@ -1231,6 +1231,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **453 (recipes; contradicting plot settings, changes 449) :** Her answer (Eve, 2026-12-24): option B with a warning: the app follows the library, the later setting wins, and a warning says so. READING, flagged: the warning is shown where the recipe is written (BLUEPRINT), naming both settings; HOME shows no recipe advice (425).
 
+**454 (recipes; a legend setting for something the plot does not show, the coordinator's question 12e) :** Her answer (Eve, 2026-12-24): option B: a warning (in BLUEPRINT), the plot is drawn.
+
 
 
 
