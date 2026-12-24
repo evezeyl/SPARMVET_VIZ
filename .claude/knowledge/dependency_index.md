@@ -772,6 +772,13 @@
 - **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/export_handlers.py (D-0269)`, `app/handlers/session_handlers.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)`
 
+## `app/modules/plot_limits.py`
+- **Role:** `ref`
+- **provides:** `function:plot_limits_from`, `constant:BLOCK`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_size.py (KINDS: the limits`, `their defaults and the names of those that are settings)`
+- **consumed_by:** `app/src/bootloader.py (get_plot_limits)`, `app/tests/test_plot_limits_setting.py`
+- **doc:** `docs/deployment/deployment_guide.qmd`, `config/deployment/templates/deployment_template.yaml`
+
 ## `app/modules/plot_seeds.py`
 - **Role:** `ref`
 - **provides:** `function:audit_pin_of`, `function:seed_pins_from_home_state`, `function:render_seed_args`
@@ -1710,6 +1717,11 @@
 - **Role:** `info`
 - **consumes:** `app/modules/plot_issue_reporter.py`
 
+## `app/tests/test_plot_limits_setting.py`
+- **Role:** `info`
+- **consumes:** `app/modules/plot_limits.py`, `app/src/bootloader.py (get_plot_limits)`, `app/shared/engines.py`, `app/shared/build.py (draw_plot)`, `app/handlers/export_handlers.py`
+- **doc:** `docs/deployment/deployment_guide.qmd`
+
 ## `app/tests/test_plot_own_engine_over_recipe.py`
 - **Role:** `info`
 - **consumes:** `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/shared/engines.py`, `app/tests/test_export_download_path.py`, `app/tests/test_cache_chain.py`
@@ -1868,6 +1880,10 @@
 ## `app/tests/test_session_label_kept.py`
 - **Role:** `info`
 - **consumes:** `app/modules/session_manager.py (set_session_label`, `get_session_label`, `list_all_sessions`, `export_session_zip`, `import_session_zip)`
+
+## `app/tests/test_session_links_and_partial_delete.py`
+- **Role:** `info`
+- **consumes:** `app/modules/session_manager.py (delete_session`, `SessionDeleteFailed.partial)`, `app/handlers/session_handlers.py (define_session_server)`, `app/modules/session_import.py (import_zip)`
 
 ## `app/tests/test_session_manager.py`
 - **Role:** `info`
@@ -2390,6 +2406,10 @@
 - **Role:** `info`
 - **consumes:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/utils/src/utils/value_variants.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (5`, `13)`
+
+## `libs/test_lab/tests/test_special_characters.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/assistant.py`, `reading.py`, `dummy.py`, `anonymiser.py`
 
 ## `libs/transformer/src/transformer/actions/base.py`
 - **Role:** `wrangle`
@@ -3050,6 +3070,10 @@
 - **consumes:** `libs/utils/src/utils/field_suggest.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`, `.claude/knowledge/decision_ledger.md (D-1181`, `D-1188)`
 
+## `libs/utils/tests/test_formula_in_name_list.py`
+- **Role:** `ref`
+- **consumes:** `libs/utils/src/utils/ui_schema.py (step_problems)`, `libs/transformer/src/transformer/data_wrangler.py`
+
 ## `libs/utils/tests/test_key_candidates.py`
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (key_candidates_for`, `key_candidate_sources)`, `libs/utils/src/utils/recipe_loader.py`
@@ -3085,7 +3109,7 @@
 ## `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **Role:** `plot`
 - **provides:** `class:CheckedPlot`, `class:PlotContext`, `class:Step`, `function:plot_environment`, `function:draw_checked`, `function:show_draw_errors`, `function:plot_warnings`, `function:applied_theme`, `function:explain_build_failure`, `function:describe_failure`, `function:error_figure`, `function:text_error_figure`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py`, `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot`, `TooBig)`, `libs/viz_factory/src/viz_factory/arguments.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/formula_check.py (MATH_CONSTANTS`, `MATH_FUNCTIONS)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `for applied_theme)`, `plotnine`, `matplotlib`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py`, `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot`, `TooBig)`, `libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot)`, `libs/viz_factory/src/viz_factory/arguments.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/formula_check.py (MATH_CONSTANTS`, `MATH_FUNCTIONS)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `for applied_theme)`, `plotnine`, `matplotlib`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/handlers/home_theater.py`, `app/modules/gallery_examples.py`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7)`, `.claude/rules/rules_viz_factory.md`
 
@@ -3104,9 +3128,9 @@
 
 ## `libs/viz_factory/src/viz_factory/errors.py`
 - **Role:** `plot`
-- **provides:** `class:CannotAct`, `function:plot_failure`, `function:layer_label`
+- **provides:** `class:CannotAct`, `class:Refused`, `function:plot_failure`, `function:layer_label`
 - **consumes:** `libs/utils/src/utils/errors.py (VisualizationError)`, `libs/utils/src/utils/pipeline_error.py (PipelineError)`
-- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/{guides`, `positions`, `themes}/core.py`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/{plot_size`, `false_plot}.py`, `libs/viz_factory/src/viz_factory/{guides`, `positions`, `themes}/core.py`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V6`, `V7)`, `.claude/rules/rules_viz_factory.md`
 
 ## `libs/viz_factory/src/viz_factory/facets/core.py`
@@ -3114,6 +3138,13 @@
 - **provides:** `component:facet_wrap`, `component:facet_grid`, `component:facet_rows`, `component:facet_cols`, `component:facet_null`, `component:facet_scales`, `component:facet_space`, `component:facet_labeller`, `component:facet_margins`
 - **consumed_by:** `any YAML plot spec using these component names`, `libs/viz_factory/src/viz_factory/viz_factory.py (via registry)`
 - **doc:** `.claude/rules/rules_viz_factory.md`
+
+## `libs/viz_factory/src/viz_factory/false_plot.py`
+- **Role:** `plot`
+- **provides:** `class:FalsePlot`, `class:Watch`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `plotnine`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot)`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/design/plot_config_cascade.md`
 
 ## `libs/viz_factory/src/viz_factory/font_check.py`
 - **Role:** `plot`
@@ -3171,7 +3202,7 @@
 ## `libs/viz_factory/src/viz_factory/plot_size.py`
 - **Role:** `plot`
 - **provides:** `class:GuardedPlot`, `class:TooBig`, `class:Kind`, `constant:KINDS`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (CannotAct)`, `plotnine`, `mizani`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/false_plot.py (Watch)`, `plotnine`, `mizani`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/rules/rules_viz_factory.md`
 
@@ -3270,6 +3301,11 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS`, `COMPONENT_SCHEMAS)`
 - **doc:** `.claude/knowledge/architecture_decisions.md (ADR-106)`
 
+## `libs/viz_factory/tests/test_density_rows.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_size.py (KINDS "density rows")`, `libs/viz_factory/src/viz_factory/viz_factory.py (plot_limits)`
+- **doc:** `.claude/design/current_limits.md`, `docs/deployment/deployment_guide.qmd`
+
 ## `libs/viz_factory/tests/test_every_theme_draws.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py (COMPONENT_SCHEMAS)`, `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`
@@ -3283,6 +3319,11 @@
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/parameters.py`, `libs/viz_factory/src/viz_factory/registry.py`, `plotnine`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V3)`
+
+## `libs/viz_factory/tests/test_false_plot.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **doc:** `.claude/design/current_limits.md`
 
 ## `libs/viz_factory/tests/test_guide_settings_merge.py`
 - **Role:** `plot`
