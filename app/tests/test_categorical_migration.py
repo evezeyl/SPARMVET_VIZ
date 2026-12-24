@@ -68,7 +68,8 @@ def _recipes_dir(recipe_id, base=None):
 # their Tier 2 when the counts were recorded: the named T2 that holds the old tier 2 of their table, or the table itself (Tier 1) when the table had none. A plot that reads a named T3 is
 # followed back through its `from:` to that named T2 (`_recorded_place`).
 # `virulence_bar` (VIRULENCE-GENES-SHAPE, Eve 2026-12-01) has no column to draw at Tier 2: its y is made by its named T3.
-PLOTS_RECORDED_AT_TIER_3 = {("1_test_data_ST22_dummy", "virulence_bar")}
+# `amr_heatmap` (item 460, 2026-12-24): the columns it draws (every cell, and the column of the samples with no hit) are made by its named T3.
+PLOTS_RECORDED_AT_TIER_3 = {("1_test_data_ST22_dummy", "virulence_bar"), ("1_test_data_ST22_dummy", "amr_heatmap")}
 
 
 def _recorded_place(raw, plot_id):
@@ -115,18 +116,11 @@ def _counts(data: pl.DataFrame, column: str):
 
 PLOTS = [(r, p) for r, plots in sorted(COUNTS_BEFORE.items()) for p in sorted(plots)]
 
-# The plots whose counts the completion of the ids changed (D-0613) and that the recipe's own steps now treat (the one big move, D-0613; the ledger lines are in the changelog of 2026-11-24).
-# ResFinder gets 4 lines for the entities of the metadata that it lacks (38 of 42). The recipe says what such a line means (the `completion` of ResFinder: the tool ran and found
-# no resistance gene): its status is "no hit", not "Detected", and it counts as 0 genes. The expected numbers below are the counts recorded before the migration plus these changes, each
-# explained; any other difference fails the test:
-# - `amr_heatmap` draws 4 rows more: the 4 entities, with no gene and no phenotype (empty), status "no hit" (4 rows), one row each;
-# - `virulence_bar` reads `status` through `ST22_Anchor` (so did `virulence_variants`, replaced on 2026-12-21): the 31 rows of the 4 entities read "no hit" (they were empty before the completion).
+# The demo recipes (1_test_data_ST22_dummy, 3_test_no_joins) were recorded again on 2026-12-24, when the demo data were replaced by invented data (items 457 to 461) and the figures, the legends and the
+# multi-resistance rule changed (items 460, 483, 486, 492, 499, 500): every demo record holds the new data, so it needs no list of later changes. What the new tables hold is checked against hand-written
+# Polars code in `app/tests/equality/`. The records of the other recipes are the ones recorded before the migration.
+CHANGES_BY_THE_COMPLETION = {}
 EMPTY = "<null>"
-ADDED_IDS = ["40503315", "52676003", "75442817", "87836481"]
-CHANGES_BY_THE_COMPLETION = {
-    ("1_test_data_ST22_dummy", "amr_heatmap"): {"rows": 74, "set": {"gene": {EMPTY: 4}, "predicted_phenotype": {EMPTY: 4}, "sample_id": {i: 1 for i in ADDED_IDS}, "status": {"no hit": 4}}},
-    ("1_test_data_ST22_dummy", "virulence_bar"): {"rows": 617, "set": {"status": {EMPTY: None, "no hit": 31}}},
-}
 # D-1327 (Eve, 2026-12-13): the figshare recipe names the missing values of the gene family in the tier 2 of its join: the 63283 rows with no family are 63017 rows of plasmid replicons (they have a
 # gene identifier) and 266 rows of genes whose family the file does not state (the text NA); the counts of every other family are the ones recorded before.
 FIGSHARE_FAMILY_NAMED = {"rows": 203146, "set": {"gene_name_family": {EMPTY: None, "plasmid replicon": 63017, "family not stated": 266}}}
@@ -137,8 +131,7 @@ for _plot in ("plot_a_phenotype_bar", "plot_b_genotype_bar", "plot_c_resistance_
 # D-0757, D-0758, D-0759 (Eve, 2026-11-29): the hit tables keep only the best hit per sample and gene, with identity above 90 and overlap above 80, before they are joined. The plots that read
 # ResFinder, PlasmidFinder or a table joined from them therefore have other rows; their expected counts are the ones recorded after this decided change (`golden/categorical_counts_after_best_hit.json`).
 COUNTS_AFTER_BEST_HIT = json.loads((GOLDEN / "categorical_counts_after_best_hit.json").read_text())
-# VIRULENCE-GENES-SHAPE (Eve, 2026-12-01; GitHub issue #67): `virulence_bar` counts virulence GENES, not table rows: its own tier 3 makes one row per sample with the number of different genes and the genes joined
-# into one text, so its record in the same file is the one of that table (42 rows: one per sample), recorded after the change.
+# `virulence_bar` counts virulence GENES, not table rows (GitHub issue #67): its named T3 makes one row per sample and listed gene (item 460).
 
 
 def _expected(recipe_id, plot_id):
@@ -180,13 +173,6 @@ def test_counts_per_category_equal_to_before(recipe_id, plot_id):
 # carries the three markers). Rows are never added or lost by the move: the row counts of every table of the list are the ones of the file (checked by `test_golden_baseline`). No other table moves.
 CONTENT_CHANGED_BY_THE_COMPLETION = {
     f"{recipe}/{kind}/{name}" for (recipe, kind), names in {
-        ("1_test_data_ST22_dummy", "t1"): ["Bracken_with_metadata", "FastP_with_metadata", "MLST_with_metadata", "QA_AMR_per_sample", "QA_aggregated_no_key", "QA_fanout_exhibit", "QA_year_types",
-                                           "QC_Reads_Anchor", "ResFinder", "ResFinder_with_metadata", "ST22_Anchor"],
-        ("1_test_data_ST22_dummy", "t2"): ["Bracken_with_metadata", "FastP_with_metadata", "MLST_with_metadata", "QA_AMR_per_sample", "QA_fanout_exhibit", "QA_year_types", "QC_Reads_Anchor", "ResFinder",
-                                           "ResFinder_with_metadata", "ST22_Anchor"],
-        ("1_test_data_ST22_dummy", "plots"): ["amr_heatmap", "mlst_bar", "qa_amr_genes_per_sample", "qa_facet_by_mapping", "qa_fanout_rows_per_sample", "qa_year_label", "qc_reads_horizontal_barplot",
-                                              "virulence_bar", "year_distribution"],
-        ("3_test_no_joins", "t1"): ["MLST"], ("3_test_no_joins", "t2"): ["MLST"], ("3_test_no_joins", "plots"): ["sequence_type_counts"],
         ("figshare_integration", "t1"): ["figshare_triple_join"], ("figshare_integration", "t2"): ["figshare_triple_join"],
         ("figshare_integration", "plots"): ["plot_a_phenotype_bar", "plot_b_genotype_bar", "plot_c_resistance_class"],
     }.items() for name in names} | {"stress_test_master/plots/stress_species_amr", "stress_test_master/t1/Master_Collection", "stress_test_master/t2/Master_Collection"}

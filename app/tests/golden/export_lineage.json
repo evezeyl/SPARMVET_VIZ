@@ -25,7 +25,8 @@
    "T2:plasmid_counts",
    "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source"
+   "T3:multiresistant_per_source",
+   "T3:plasmid_share_by_country"
   ],
   "plots": {
    "multi_resistance_by_country": [
@@ -216,10 +217,17 @@
      "type": "wrangling"
     },
     {
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_share_by_country",
+     "step": 7,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 7,
+     "step": 8,
      "type": "plot_spec"
     }
    ]
@@ -251,7 +259,8 @@
    "T2:plasmid_counts",
    "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source"
+   "T3:multiresistant_per_source",
+   "T3:plasmid_share_by_country"
   ],
   "plots": {
    "multi_resistance_by_country": [
@@ -442,10 +451,17 @@
      "type": "wrangling"
     },
     {
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_share_by_country",
+     "step": 7,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 7,
+     "step": 8,
      "type": "plot_spec"
     }
    ]
@@ -477,7 +493,8 @@
    "T2:plasmid_counts",
    "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source"
+   "T3:multiresistant_per_source",
+   "T3:plasmid_share_by_country"
   ],
   "plots": {
    "multi_resistance_by_country": [
@@ -668,10 +685,17 @@
      "type": "wrangling"
     },
     {
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_share_by_country",
+     "step": 7,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 7,
+     "step": 8,
      "type": "plot_spec"
     }
    ]
@@ -1839,6 +1863,7 @@
    "P:qa_sequence_type_missing",
    "P:qa_year_label",
    "P:qc_reads_horizontal_barplot",
+   "P:resfinder_by_sequence_type",
    "P:virulence_bar",
    "P:virulence_by_sequence_type",
    "P:year_distribution",
@@ -1865,6 +1890,7 @@
    "T1:Quast",
    "T1:Quast_with_metadata",
    "T1:ResFinder",
+   "T1:ResFinder_by_ST",
    "T1:ResFinder_with_metadata",
    "T1:ST22_Anchor",
    "T1:Summary",
@@ -1882,10 +1908,14 @@
    "T2:n50_with_zscore",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T2:resistance_share_by_st",
    "T2:samples_with_era",
+   "T3:gene_share_grid",
    "T3:hits_no_hit_labelled",
    "T3:multiresistant_per_country",
    "T3:multiresistant_per_source",
+   "T3:plasmid_share_by_country",
+   "T3:resistance_share_grid",
    "T3:virulence_genes_per_sample"
   ],
   "plots": {
@@ -2297,10 +2327,17 @@
      "type": "wrangling"
     },
     {
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "rel": "",
+     "schema_id": "plasmid_share_by_country",
+     "step": 7,
+     "type": "wrangling"
+    },
+    {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 7,
+     "step": 8,
      "type": "plot_spec"
     }
    ],
@@ -2679,6 +2716,78 @@
      "type": "plot_spec"
     }
    ],
+   "resfinder_by_sequence_type": [
+    {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_by_ST",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier1.yaml",
+     "schema_id": "ResFinder_by_ST",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "resistance_share_by_st / T2: Share of the samples of each sequence type that carry each ResFinder gene, per category",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier2.yaml",
+     "schema_id": "resistance_share_by_st",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "resistance_share_grid / T3: Every sequence type with every gene of each panel, an empty cell where the gene was not found (for the heatmap)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier3.yaml",
+     "schema_id": "resistance_share_grid",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder genes by sequence type",
+     "rel": "",
+     "schema_id": "resfinder_by_sequence_type",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
    "virulence_bar": [
     {
      "label": "FastP",
@@ -2779,7 +2888,7 @@
      "type": "wrangling"
     },
     {
-     "label": "virulence_genes_per_sample / T3: Virulence genes per sample, one row per sample",
+     "label": "virulence_genes_per_sample / T3: Virulence genes per sample, one row per sample and listed gene",
      "rel": "",
      "schema_id": "virulence_genes_per_sample",
      "step": 15,
@@ -2851,10 +2960,17 @@
      "type": "wrangling"
     },
     {
+     "label": "gene_share_grid / T3: Every sequence type with every gene, an empty cell where the gene was not found (for the heatmap)",
+     "rel": "",
+     "schema_id": "gene_share_grid",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
      "label": "Virulence genes by sequence type",
      "rel": "",
      "schema_id": "virulence_by_sequence_type",
-     "step": 9,
+     "step": 10,
      "type": "plot_spec"
     }
    ],

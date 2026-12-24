@@ -1,22 +1,20 @@
 {
-"note": "content of every golden table before CATEGORICAL-MIGRATION-1 (commit 806dc852): row count, column names, content hash; types are not recorded on purpose. demo_abromics entries moved on purpose 2026-11-16 (DEMO-JOIN-1, ledger D-0167: the join keeps every sample): they record the table of the new recipe; moved again on purpose 2026-11-17 (DATA-IDS-FIX-1, ledger D-0205: one common set of ids, the MLST file has one row per sample and scheme): they record the table of the corrected demo data, not the table before the migration. The entries of 1_Abromics_general_pipeline, 2_test_data_ST22_dummy and demo_abromics were removed on 2026-11-29 (the three recipes were dropped; RECIPES-CONSOLIDATE-ST22): nothing builds them any more. The entry of the plot virulence_variants of 1_test_data_ST22_dummy was removed on 2026-12-21 (the figure was replaced by virulence_by_sequence_type, Eve's decision 299): nothing builds it any more; the new figure has no table from before the migration.",
+"note": "content of every golden table before CATEGORICAL-MIGRATION-1 (commit 806dc852): row count, column names, content hash; types are not recorded on purpose. demo_abromics entries moved on purpose 2026-11-16 (DEMO-JOIN-1, ledger D-0167: the join keeps every sample): they record the table of the new recipe; moved again on purpose 2026-11-17 (DATA-IDS-FIX-1, ledger D-0205: one common set of ids, the MLST file has one row per sample and scheme): they record the table of the corrected demo data, not the table before the migration. The entries of 1_Abromics_general_pipeline, 2_test_data_ST22_dummy and demo_abromics were removed on 2026-11-29 (the three recipes were dropped; RECIPES-CONSOLIDATE-ST22): nothing builds them any more. The entry of the plot virulence_variants of 1_test_data_ST22_dummy was removed on 2026-12-21 (the figure was replaced by virulence_by_sequence_type, Eve's decision 299): nothing builds it any more; the new figure has no table from before the migration. The demo entries (1_test_data_ST22_dummy, 3_test_no_joins) were recorded again on 2026-12-24 from the invented demo data of items 460 to 500.",
 "recipes": {
 "1_test_data_ST22_dummy": {
 "plots": {
 "amr_heatmap": {
+"rows": 588,
 "names": [
 "sample_id",
 "gene",
 "predicted_phenotype",
-"identity",
-"overlap",
-"status",
-"total_gene_count"
+"no_hit_column"
 ],
-"rows": 70,
-"sha256": "3e76b2351b149382c1ae13b460f0ba4061f923413f5623c0e3a3d4db68ec6d53"
+"sha256": "50d727540f8c9e50773e005526ec43755dbb859ab254ba83daa178f0cba40d3d"
 },
 "assembly_quality_dotplot": {
+"rows": 126,
 "names": [
 "sample_id",
 "source",
@@ -24,10 +22,10 @@
 "metric",
 "value"
 ],
-"rows": 126,
-"sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+"sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
 "miaou": {
+"rows": 126,
 "names": [
 "sample_id",
 "source",
@@ -35,23 +33,25 @@
 "metric",
 "value"
 ],
-"rows": 126,
-"sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+"sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
 "mlst_bar": {
+"rows": 33,
 "names": [
 "sample_id",
 "scheme",
 "sequence_type",
+"MLST_not_in_original_data",
 "source",
 "year",
 "country",
+"metadata_schema_not_in_original_data",
 "era"
 ],
-"rows": 33,
-"sha256": "478daf6f05899b82b2b9105e21aefceb855798ec694ad9160dc233558e6cf4e5"
+"sha256": "a63652c7bd648106301d6b197bff1cd4bbadc8bd59801ba020f2b698fd93c2d0"
 },
 "phenotype_genome_length_fragmentation": {
+"rows": 126,
 "names": [
 "sample_id",
 "ST",
@@ -59,136 +59,136 @@
 "quality_metric",
 "quality_value"
 ],
-"rows": 126,
-"sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
+"sha256": "e5492189880a81260cb0170eebc192d5f1d6c0bf160784fddf210eb4260294ce"
 },
 "qa_aggregated_no_key": {
+"rows": 9,
 "names": [
 "country",
 "year_label",
 "n_samples"
 ],
-"rows": 9,
-"sha256": "7026c15a47849971460ea045066481d1a030061101aa6e7807b04be376739009"
+"sha256": "17f5fa292ac278d19e60840cb63707469c089a67cc87eb0ed181e3e511fcad2e"
 },
 "qa_amr_genes_per_sample": {
+"rows": 42,
 "names": [
 "sample_id",
 "country",
 "n_amr_genes"
 ],
-"rows": 42,
-"sha256": "c4f1a2365b420755e5bd98ae1abdc2e62d7b4f21f88c09dd5145cf0dc6a34cce"
+"sha256": "e27b6560b8903455fbd292f23b3c9adaca96ac33d965977db2e42b892e6d38e9"
 },
 "qa_facet_by_mapping": {
+"rows": 42,
 "names": [
 "sample_id",
 "source",
 "year",
 "country",
+"QA_year_types_not_in_original_data",
 "year_label"
 ],
-"rows": 42,
-"sha256": "f030eb8355ff1a37145cbc71a077f335a1216610e9015e0f075e09e0e79e2484"
+"sha256": "de307a494aadcbb4dbe1d9eed28a1203b8b3302f4f554c164a2a8daedc4bbd7b"
 },
 "qa_fanout_rows_per_sample": {
+"rows": 42,
 "names": [
 "sample_id",
 "rows_per_sample"
 ],
-"rows": 42,
-"sha256": "eb22d405ad94b84936e4e53aecba7b8b6aa527e98a55a55a38e8b2290f707e5f"
+"sha256": "4f2819e611d8617284f3fe41c4132e3b525332d7938d82ed47a28fb278b588a2"
 },
 "qa_l50_integer": {
+"rows": 42,
 "names": [
 "sample_id",
 "L50"
 ],
-"rows": 42,
-"sha256": "f91a972331acba6f5cd07af089c06ba2e22adbb3789a0f96e716c6e2d1944f8d"
+"sha256": "1486e5f79e03d888b13c9250e5c4bd71b0183d80019c859d454c3cc2fe2a73f1"
 },
 "qa_population_zscore": {
+"rows": 42,
 "names": [
 "sample_id",
 "country",
 "n50",
 "n50_zscore"
 ],
-"rows": 42,
-"sha256": "04c203189214ca0aff7a2bfd44103d59c4e0c447d16686591cf8d38ee279833f"
+"sha256": "5354e932c4a65a08a74cba0d36061c06df3c3cae737c79e94f325ec0ae31de41"
 },
 "qa_sequence_type_missing": {
+"rows": 42,
 "names": [
 "sample_id",
 "ST"
 ],
-"rows": 42,
-"sha256": "02d6644e7bf1f897ce8cff30ab14dfa345cefd85463c129aeed621136e4869f6"
+"sha256": "769c0b798692bdb621212a12b948019b34c3614261f167258a9f4e87d9710766"
 },
 "qa_year_label": {
+"rows": 42,
 "names": [
 "sample_id",
 "source",
 "year",
 "country",
+"QA_year_types_not_in_original_data",
 "year_label"
 ],
-"rows": 42,
-"sha256": "f030eb8355ff1a37145cbc71a077f335a1216610e9015e0f075e09e0e79e2484"
+"sha256": "de307a494aadcbb4dbe1d9eed28a1203b8b3302f4f554c164a2a8daedc4bbd7b"
 },
 "qc_reads_horizontal_barplot": {
+"rows": 42,
 "names": [
 "sample_id",
 "total_reads",
 "q30_rate",
 "gc_content",
+"FastP_not_in_original_data",
 "n50",
 "total_length",
 "largest_contig",
 "L50",
+"Quast_not_in_original_data",
 "taxon_1",
 "proportion_1",
-"source",
-"year",
-"country"
-],
-"rows": 42,
-"sha256": "233348ea64a3c9e1323f0f9be5fe1972b8f797a8efc45ee29070ecbcec2d8b43"
-},
-"virulence_bar": {
-"names": [
-"sample_id",
+"Bracken_not_in_original_data",
 "source",
 "year",
 "country",
-"sequence_type",
-"serotype",
-"Selected_Virulence_Genes",
-"VF_protein",
-"gene",
-"status",
-"phenotype",
-"virulence_count"
+"metadata_schema_not_in_original_data"
 ],
-"rows": 617,
-"sha256": "98b42b80be15cc63a8df596e02960c9da5e75d1c602956be13b34951ddf7a6dc"
+"sha256": "1e1b368faadd9ecbfffa7206d8a32342f41d0811dd1929086fed9940b6c861fd"
+},
+"virulence_bar": {
+"rows": 230,
+"names": [
+"sample_id",
+"Selected_Virulence_Genes",
+"genes_in_block",
+"virulence_gene_count"
+],
+"sha256": "ee32212068b11d8e19ee57a9b0eb37ab97b8e004221f190755195b99195b670e"
 },
 "year_distribution": {
+"rows": 33,
 "names": [
 "sample_id",
 "scheme",
 "sequence_type",
+"MLST_not_in_original_data",
 "source",
 "year",
 "country",
+"metadata_schema_not_in_original_data",
 "era"
 ],
-"rows": 33,
-"sha256": "478daf6f05899b82b2b9105e21aefceb855798ec694ad9160dc233558e6cf4e5"
+"sha256": "a63652c7bd648106301d6b197bff1cd4bbadc8bd59801ba020f2b698fd93c2d0"
 }
 },
 "t1": {
 "AR1_MLST_Serotype_Virulence": {
+"rows": 230,
 "names": [
 "sample_id",
 "source",
@@ -199,135 +199,151 @@
 "selected_virulence_genes",
 "vf_protein"
 ],
-"rows": 342,
-"sha256": "d7aadbd43a56bfbc7a64dfaf959f785bd4992702ea7eca598690a82666dd8041"
+"sha256": "6e161804f05687ec90410056711c5cc74b5342fd781d65356cbdf5eeedbbdcb3"
 },
 "Bracken_with_metadata": {
+"rows": 42,
 "names": [
 "sample_id",
 "taxon_1",
 "proportion_1",
+"Bracken_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "1df5cd8f9043fa9ce551f30d732149bc4298299cdbadfad4fe549f4a1663ca6e"
+"sha256": "68fd2c0cb819c3a0c74f53bf2813cf4d0501159ec4217105dfe215b3e30a4a5f"
 },
 "FastP_with_metadata": {
+"rows": 42,
 "names": [
 "sample_id",
 "total_reads",
 "q30_rate",
 "gc_content",
+"FastP_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "d6b1e0cd71d4883779fa95a438d31d59e76a21ef968b8ccb5bcccfa2f804853f"
+"sha256": "09aa919d2a984e4c61b5c28cd84c90030afa8e17d502fef164696832d43115b1"
 },
 "MLST_with_metadata": {
+"rows": 42,
 "names": [
 "sample_id",
 "scheme",
 "sequence_type",
+"MLST_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "bc765d50c6b1a7efacb8ca370e30babf3145013eff71da08343dcefd99b13cb7"
+"sha256": "472f385ba04c08bd7e0bf78b4a93d5056ff0305e50cd02fc72a3a7c75ed83b70"
 },
 "QA_AMR_per_sample": {
+"rows": 87,
 "names": [
 "sample_id",
 "country",
 "source",
 "year",
 "gene",
-"predicted_phenotype"
+"predicted_phenotype",
+"identity",
+"overlap"
 ],
-"rows": 74,
-"sha256": "79048c15e9cd5d73aaa4e975715afa1230c02c722920fe99c1735c5c07fa2f62"
+"sha256": "6b8d3c5be8c255ad2ebaaf20ab9baf34428ff18b6daf7f357649fd92e3b2a22a"
 },
 "QA_L50_integer": {
+"rows": 42,
 "names": [
 "sample_id",
 "L50"
 ],
-"rows": 42,
-"sha256": "f91a972331acba6f5cd07af089c06ba2e22adbb3789a0f96e716c6e2d1944f8d"
+"sha256": "1486e5f79e03d888b13c9250e5c4bd71b0183d80019c859d454c3cc2fe2a73f1"
 },
 "QA_ST_with_NA": {
+"rows": 42,
 "names": [
 "sample_id",
 "ST"
 ],
-"rows": 42,
-"sha256": "02d6644e7bf1f897ce8cff30ab14dfa345cefd85463c129aeed621136e4869f6"
+"sha256": "769c0b798692bdb621212a12b948019b34c3614261f167258a9f4e87d9710766"
 },
 "QA_aggregated_no_key": {
+"rows": 42,
 "names": [
 "sample_id",
 "source",
 "year",
 "country",
+"QA_aggregated_no_key_not_in_original_data",
 "year_label"
 ],
-"rows": 42,
-"sha256": "f030eb8355ff1a37145cbc71a077f335a1216610e9015e0f075e09e0e79e2484"
+"sha256": "23a3d271615ce3b52c313555d0ef07736c55b0419be6924f0e6d0f48fff3a15a"
 },
 "QA_fanout_exhibit": {
+"rows": 1834,
 "names": [
 "sample_id",
 "country",
 "gene",
+"identity",
+"overlap",
 "VF_gene"
 ],
-"rows": 1731,
-"sha256": "e29dd86aafd48174a4def61ba30f0b3363face68e7e76d422bdbb1d9dd9540c0"
+"sha256": "82012ffd8ee07670bc5be026ef5e60b5e603c818e2d9f4dc2c331ef5d712bcdf"
 },
 "QA_population_zscore": {
+"rows": 42,
 "names": [
 "sample_id",
 "country",
 "n50"
 ],
-"rows": 42,
-"sha256": "c1a3da28c847e6c09a59d749dd3c393af3c796723ae4a11b35bb3b09597f5dde"
+"sha256": "f8ad9b95df2cdcb714d7f50064609b82e44267bb628cb695ef32822cec44f380"
 },
 "QA_year_types": {
+"rows": 42,
 "names": [
 "sample_id",
 "source",
 "year",
 "country",
+"QA_year_types_not_in_original_data",
 "year_label"
 ],
-"rows": 42,
-"sha256": "f030eb8355ff1a37145cbc71a077f335a1216610e9015e0f075e09e0e79e2484"
+"sha256": "de307a494aadcbb4dbe1d9eed28a1203b8b3302f4f554c164a2a8daedc4bbd7b"
 },
 "QC_Reads_Anchor": {
+"rows": 42,
 "names": [
 "sample_id",
 "total_reads",
 "q30_rate",
 "gc_content",
+"FastP_not_in_original_data",
 "n50",
 "total_length",
 "largest_contig",
 "L50",
+"Quast_not_in_original_data",
 "taxon_1",
 "proportion_1",
+"Bracken_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "233348ea64a3c9e1323f0f9be5fe1972b8f797a8efc45ee29070ecbcec2d8b43"
+"sha256": "1e1b368faadd9ecbfffa7206d8a32342f41d0811dd1929086fed9940b6c861fd"
 },
 "Quast_with_metadata": {
+"rows": 126,
 "names": [
 "sample_id",
 "source",
@@ -335,37 +351,52 @@
 "metric",
 "value"
 ],
-"rows": 126,
-"sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+"sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
 "ResFinder": {
+"rows": 87,
 "names": [
 "sample_id",
 "gene",
 "predicted_phenotype",
+"cge_predicted_phenotype",
 "identity",
 "overlap",
+"accession",
+"ResFinder_not_in_original_data",
 "status"
 ],
-"rows": 70,
-"sha256": "17d7acce887ddb97c7c83ae61ba8d58061aff1c80e9e451f0e29eb60fa1fdcb7"
+"sha256": "0816c5cd4c32cf5f7baecd20181de96eb72b21d2685fa413215397a8f645a3d3"
 },
 "ResFinder_with_metadata": {
+"rows": 87,
 "names": [
 "sample_id",
 "gene",
 "predicted_phenotype",
+"cge_predicted_phenotype",
 "identity",
 "overlap",
+"accession",
+"ResFinder_not_in_original_data",
 "status",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data",
+"amr_category",
+"category_note",
+"sulfonamide_in_sample",
+"trimethoprim_in_sample",
+"counted_category",
+"categories_per_sample",
+"hits_without_category",
+"multiresistant"
 ],
-"rows": 70,
-"sha256": "123daa9f084ba7885c6583b2de82c5fcf2e0edf70aad2b33789580288445efd6"
+"sha256": "d491f5bd66b4fbff3c8f63c179ab65594dc5cae6e5fef979f96ac1fe33398f37"
 },
 "ST22_Anchor": {
+"rows": 520,
 "names": [
 "sample_id",
 "source",
@@ -376,13 +407,15 @@
 "Selected_Virulence_Genes",
 "VF_protein",
 "gene",
+"identity",
+"overlap",
 "status",
 "phenotype"
 ],
-"rows": 617,
-"sha256": "4e69d962fc3626f21c6431260885ecb3803f5ddd547d910ff627922b281a3bda"
+"sha256": "dc8a835c39dc97b168762a6743b42b3cc6982c3701fc2ffd2f64c322f843a999"
 },
 "Summary_phenotype_length_fragmentation": {
+"rows": 126,
 "names": [
 "sample_id",
 "ST",
@@ -390,12 +423,12 @@
 "quality_metric",
 "quality_value"
 ],
-"rows": 126,
-"sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
+"sha256": "e5492189880a81260cb0170eebc192d5f1d6c0bf160784fddf210eb4260294ce"
 }
 },
 "t2": {
 "AR1_MLST_Serotype_Virulence": {
+"rows": 230,
 "names": [
 "sample_id",
 "source",
@@ -406,130 +439,141 @@
 "selected_virulence_genes",
 "vf_protein"
 ],
-"rows": 342,
-"sha256": "d7aadbd43a56bfbc7a64dfaf959f785bd4992702ea7eca598690a82666dd8041"
+"sha256": "6e161804f05687ec90410056711c5cc74b5342fd781d65356cbdf5eeedbbdcb3"
 },
 "Bracken_with_metadata": {
+"rows": 42,
 "names": [
 "sample_id",
 "taxon_1",
 "proportion_1",
+"Bracken_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "1df5cd8f9043fa9ce551f30d732149bc4298299cdbadfad4fe549f4a1663ca6e"
+"sha256": "68fd2c0cb819c3a0c74f53bf2813cf4d0501159ec4217105dfe215b3e30a4a5f"
 },
 "FastP_with_metadata": {
+"rows": 42,
 "names": [
 "sample_id",
 "total_reads",
 "q30_rate",
 "gc_content",
+"FastP_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "d6b1e0cd71d4883779fa95a438d31d59e76a21ef968b8ccb5bcccfa2f804853f"
+"sha256": "09aa919d2a984e4c61b5c28cd84c90030afa8e17d502fef164696832d43115b1"
 },
 "MLST_with_metadata": {
+"rows": 33,
 "names": [
 "sample_id",
 "scheme",
 "sequence_type",
+"MLST_not_in_original_data",
 "source",
 "year",
 "country",
+"metadata_schema_not_in_original_data",
 "era"
 ],
-"rows": 33,
-"sha256": "478daf6f05899b82b2b9105e21aefceb855798ec694ad9160dc233558e6cf4e5"
+"sha256": "a63652c7bd648106301d6b197bff1cd4bbadc8bd59801ba020f2b698fd93c2d0"
 },
 "QA_AMR_per_sample": {
+"rows": 42,
 "names": [
 "sample_id",
 "country",
 "n_amr_genes"
 ],
-"rows": 42,
-"sha256": "c4f1a2365b420755e5bd98ae1abdc2e62d7b4f21f88c09dd5145cf0dc6a34cce"
+"sha256": "e27b6560b8903455fbd292f23b3c9adaca96ac33d965977db2e42b892e6d38e9"
 },
 "QA_L50_integer": {
+"rows": 42,
 "names": [
 "sample_id",
 "L50"
 ],
-"rows": 42,
-"sha256": "f91a972331acba6f5cd07af089c06ba2e22adbb3789a0f96e716c6e2d1944f8d"
+"sha256": "1486e5f79e03d888b13c9250e5c4bd71b0183d80019c859d454c3cc2fe2a73f1"
 },
 "QA_ST_with_NA": {
+"rows": 42,
 "names": [
 "sample_id",
 "ST"
 ],
-"rows": 42,
-"sha256": "02d6644e7bf1f897ce8cff30ab14dfa345cefd85463c129aeed621136e4869f6"
+"sha256": "769c0b798692bdb621212a12b948019b34c3614261f167258a9f4e87d9710766"
 },
 "QA_aggregated_no_key": {
+"rows": 9,
 "names": [
 "country",
 "year_label",
 "n_samples"
 ],
-"rows": 9,
-"sha256": "7026c15a47849971460ea045066481d1a030061101aa6e7807b04be376739009"
+"sha256": "17f5fa292ac278d19e60840cb63707469c089a67cc87eb0ed181e3e511fcad2e"
 },
 "QA_fanout_exhibit": {
+"rows": 42,
 "names": [
 "sample_id",
 "rows_per_sample"
 ],
-"rows": 42,
-"sha256": "eb22d405ad94b84936e4e53aecba7b8b6aa527e98a55a55a38e8b2290f707e5f"
+"sha256": "4f2819e611d8617284f3fe41c4132e3b525332d7938d82ed47a28fb278b588a2"
 },
 "QA_population_zscore": {
+"rows": 42,
 "names": [
 "sample_id",
 "country",
 "n50",
 "n50_zscore"
 ],
-"rows": 42,
-"sha256": "04c203189214ca0aff7a2bfd44103d59c4e0c447d16686591cf8d38ee279833f"
+"sha256": "5354e932c4a65a08a74cba0d36061c06df3c3cae737c79e94f325ec0ae31de41"
 },
 "QA_year_types": {
+"rows": 42,
 "names": [
 "sample_id",
 "source",
 "year",
 "country",
+"QA_year_types_not_in_original_data",
 "year_label"
 ],
-"rows": 42,
-"sha256": "f030eb8355ff1a37145cbc71a077f335a1216610e9015e0f075e09e0e79e2484"
+"sha256": "de307a494aadcbb4dbe1d9eed28a1203b8b3302f4f554c164a2a8daedc4bbd7b"
 },
 "QC_Reads_Anchor": {
+"rows": 42,
 "names": [
 "sample_id",
 "total_reads",
 "q30_rate",
 "gc_content",
+"FastP_not_in_original_data",
 "n50",
 "total_length",
 "largest_contig",
 "L50",
+"Quast_not_in_original_data",
 "taxon_1",
 "proportion_1",
+"Bracken_not_in_original_data",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "233348ea64a3c9e1323f0f9be5fe1972b8f797a8efc45ee29070ecbcec2d8b43"
+"sha256": "1e1b368faadd9ecbfffa7206d8a32342f41d0811dd1929086fed9940b6c861fd"
 },
 "Quast_with_metadata": {
+"rows": 126,
 "names": [
 "sample_id",
 "source",
@@ -537,38 +581,53 @@
 "metric",
 "value"
 ],
-"rows": 126,
-"sha256": "93f7a97c9f4ad62dfd68b4dfb9ba8f0143e4be3ca9e793101227f3deb5378ed7"
+"sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
 "ResFinder": {
+"rows": 87,
 "names": [
 "sample_id",
 "gene",
 "predicted_phenotype",
+"cge_predicted_phenotype",
 "identity",
 "overlap",
+"accession",
+"ResFinder_not_in_original_data",
 "status",
 "total_gene_count"
 ],
-"rows": 70,
-"sha256": "3e76b2351b149382c1ae13b460f0ba4061f923413f5623c0e3a3d4db68ec6d53"
+"sha256": "baedab630469e1bfbe59e2d7156c1ecc7edadf0b785f018ed397217775467802"
 },
 "ResFinder_with_metadata": {
+"rows": 87,
 "names": [
 "sample_id",
 "gene",
 "predicted_phenotype",
+"cge_predicted_phenotype",
 "identity",
 "overlap",
+"accession",
+"ResFinder_not_in_original_data",
 "status",
 "source",
 "year",
-"country"
+"country",
+"metadata_schema_not_in_original_data",
+"amr_category",
+"category_note",
+"sulfonamide_in_sample",
+"trimethoprim_in_sample",
+"counted_category",
+"categories_per_sample",
+"hits_without_category",
+"multiresistant"
 ],
-"rows": 70,
-"sha256": "123daa9f084ba7885c6583b2de82c5fcf2e0edf70aad2b33789580288445efd6"
+"sha256": "d491f5bd66b4fbff3c8f63c179ab65594dc5cae6e5fef979f96ac1fe33398f37"
 },
 "ST22_Anchor": {
+"rows": 520,
 "names": [
 "sample_id",
 "source",
@@ -579,14 +638,16 @@
 "Selected_Virulence_Genes",
 "VF_protein",
 "gene",
+"identity",
+"overlap",
 "status",
 "phenotype",
 "virulence_count"
 ],
-"rows": 617,
-"sha256": "98b42b80be15cc63a8df596e02960c9da5e75d1c602956be13b34951ddf7a6dc"
+"sha256": "105faba58226c9c165d5675bd9e1ec20cc16734ba8141d8df5a641a275ad59be"
 },
 "Summary_phenotype_length_fragmentation": {
+"rows": 126,
 "names": [
 "sample_id",
 "ST",
@@ -594,43 +655,45 @@
 "quality_metric",
 "quality_value"
 ],
-"rows": 126,
-"sha256": "735133f3c16c502dab2eefb8eface1e2a44d06d95ffc9514e65e84bdaf2acd71"
+"sha256": "e5492189880a81260cb0170eebc192d5f1d6c0bf160784fddf210eb4260294ce"
 }
 }
 },
 "3_test_no_joins": {
 "plots": {
 "sequence_type_counts": {
+"rows": 42,
 "names": [
 "sample_id",
 "scheme",
-"sequence_type"
+"sequence_type",
+"MLST_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "7bc2989e1c0e151fd74024730aaa9568fda07912904e2530c63a129c8f1b1008"
+"sha256": "2188c4b05268a99af452daeba9634af81217b59e34e0230767a43b5131b47340"
 }
 },
 "t1": {
 "MLST": {
+"rows": 42,
 "names": [
 "sample_id",
 "scheme",
-"sequence_type"
+"sequence_type",
+"MLST_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "7bc2989e1c0e151fd74024730aaa9568fda07912904e2530c63a129c8f1b1008"
+"sha256": "2188c4b05268a99af452daeba9634af81217b59e34e0230767a43b5131b47340"
 }
 },
 "t2": {
 "MLST": {
+"rows": 42,
 "names": [
 "sample_id",
 "scheme",
-"sequence_type"
+"sequence_type",
+"MLST_not_in_original_data"
 ],
-"rows": 42,
-"sha256": "7bc2989e1c0e151fd74024730aaa9568fda07912904e2530c63a129c8f1b1008"
+"sha256": "2188c4b05268a99af452daeba9634af81217b59e34e0230767a43b5131b47340"
 }
 }
 },
