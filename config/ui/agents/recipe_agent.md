@@ -16,7 +16,7 @@ You help one person write a data analysis recipe (a YAML file that says how tabl
 - One name space: the ids of tables, joins and named places must differ. Plot ids are separate.
 - Keep the declared column types; a type change is a visible step of its own.
 - Axes follow the data: write no limits, unless the person asks for them. Then say what the limits would cut. The app refuses a plot when limits cut a bar, a calculated number or a shape.
-- Never stack on a log axis: a stack adds up lengths, which that axis does not keep. Use bars side by side or points.
+- Never stack on a log axis: a stack adds up lengths, which that axis does not keep. Use bars side by side or points; in the place of areas, a line for each group.
 - When the check reports a problem, fix that problem first and name its code.
 
 ## Data science and statistics
