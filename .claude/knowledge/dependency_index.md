@@ -367,7 +367,7 @@
 ## `app/handlers/test_lab_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (test_lab_handlers)`
-- **consumes:** `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
@@ -1112,7 +1112,7 @@
 
 ## `app/testlab/screen.py`
 - **Role:** `info`
-- **provides:** `function:testlab_ui`, `function:testlab_menu_ui`, `function:testlab_right_ui`, `function:earlier_tools_ui`, `constant:RIGHT_SLOT`, `function:testlab_server`
+- **provides:** `function:testlab_ui`, `function:testlab_menu_ui`, `function:testlab_right_ui`, `function:other_tools_ui`, `constant:RIGHT_SLOT`, `function:testlab_server`
 - **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/testlab/settings.py`, `shiny`
 - **consumed_by:** `app/src/ui.py`, `app/src/server.py`, `app/tests/testlab_screen_app.py`, `app/tests/test_testlab_screen_browser.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (sections 3`, `4`, `14)`, `config/ui/theme.css (section 48)`
@@ -1798,6 +1798,10 @@
 - **consumes:** `app/tests/test_audit_add_browser.py (its helpers and fixtures)`, `app/handlers/session_handlers.py`, `app/handlers/trial_handlers.py`, `app/modules/restore_gate.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1706`, `D-0782)`
 
+## `app/tests/test_retired_lab_tools.py`
+- **Role:** `info`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 12)`
+
 ## `app/tests/test_safe_markdown.py`
 - **Role:** `info`
 - **provides:** `test:text_shown_as_plain_formatted_text`
@@ -1976,6 +1980,11 @@
 - **consumes:** `app/handlers/home_theater.py (tables_list_ui`, `_track_table_pick`, `_clear_pick_on_tab`, `_mark_the_list`, `the plot cell holder`, `the greyed T3)`, `app/modules/tables_list.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1397`, `D-1398`, `D-1399`, `D-1400)`, `.claude/design/spaces/HOME.md (the Tables section)`
 
+## `app/tests/test_testlab_bad_data.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `libs/test_lab (through the model)`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 5.1`, `8)`
+
 ## `app/tests/test_testlab_cascade.py`
 - **Role:** `info`
 - **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/tests/testlab_samples.py`
@@ -1990,6 +1999,10 @@
 - **Role:** `info`
 - **consumes:** `app/testlab/model.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 2)`
+
+## `app/tests/test_testlab_downloads_and_defaults.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/choices.py`, `app/testlab/words.py`, `app/handlers/test_lab_handlers.py (read as text)`
 
 ## `app/tests/test_testlab_fix_browser.py`
 - **Role:** `info`
@@ -2025,6 +2038,11 @@
 - **Role:** `info`
 - **consumes:** `app/tests/testlab_screen_app.py`, `app/tests/testlab_samples.py`, `app/testlab/screen.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (sections 4`, `16)`
+
+## `app/tests/test_testlab_switch.py`
+- **Role:** `info`
+- **consumes:** `config/app_features/web-demo.yaml`, `config/app_features/pipeline-static.yaml`, `app/src/bootloader.py`, `app/modules/app_features_validator.py`, `app/src/ui.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 14)`
 
 ## `app/tests/test_testlab_words.py`
 - **Role:** `info`
@@ -2258,50 +2276,6 @@
 - **consumes:** `class:FilesystemConnector`, `utils.deployment_error`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-048`, `ADR-078`
 
-## `libs/id_reconciliation/src/id_reconciliation/__init__.py`
-- **Role:** `info`
-- **provides:** `IDReconciliationEngine`, `IDPair`, `MatchResult`, `PatternSuggestion`
-- **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `app/handlers/test_lab_handlers.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/core.py`
-- **Role:** `info`
-- **provides:** `IDReconciliationEngine`, `detect_many_to_many`, `format_match_table`, `apply_recode_step`
-- **consumes:** `libs/utils/src/utils/id_patterns.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **Role:** `info`
-- **provides:** `IDPair`, `MatchResult`, `IdTransformation`
-- **consumes:** `libs/utils/src/utils/id_patterns.py (PatternSuggestion re-exported for backward compat)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/id_transformation.py`
-- **Role:** `info`
-- **provides:** `save_transformation`, `load_transformation`
-- **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/matcher.py`
-- **Role:** `info`
-- **provides:** `exact_match`, `fuzzy_match_batch`
-- **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/pattern_detector.py`
-- **Role:** `info`
-- **provides:** `detect_patterns`, `apply_pattern`, `suggest_regex (re-exported from utils.id_patterns)`
-- **consumes:** `libs/utils/src/utils/id_patterns.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/recipe_steps.py`
-- **Role:** `info`
-- **provides:** `recipe_steps`
-- **consumes:** `libs/utils/src/utils/action_names.py`
-- **mirrors:** `libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions`, `same result)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`
-- **doc:** `.claude/design/recipe_format_spec.md (7.5`, `7.5.1)`
-
 ## `libs/ingestion/src/ingestion/declared.py`
 - **Role:** `wrangle`
 - **provides:** `function:apply_declared`
@@ -2329,12 +2303,6 @@
 - **consumes:** `test_lab.change_tables (the change tables)`, `test_lab.reading (the strict read with the line of every row)`, `polars`, `hmac`, `hashlib`, `secrets`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_anonymiser.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#9`, `D-1175`, `D-1187`, `D-1194`, `D-1147`
-
-## `libs/test_lab/src/test_lab/aqua_synthesizer.py`
-- **Role:** `info`
-- **provides:** `AquaSynthesizer class (propose_config`, `generate`, `save_config`, `load_config`, `list_scenarios)`
-- **consumes:** `polars`, `numpy`, `random`, `re`, `pathlib`, `datetime`, `argparse`, `yaml`, `typing (stdlib/third-party)`, `libs/utils/src/utils/read_note.py`
-- **consumed_by:** `libs/test_lab/tests/test_synthesizer.py`
 
 ## `libs/test_lab/src/test_lab/assistant.py`
 - **Role:** `info`
@@ -2367,8 +2335,8 @@
 ## `libs/test_lab/src/test_lab/dummy.py`
 - **Role:** `info`
 - **provides:** `function:plan`, `function:make_dummy`, `function:output_files`, `function:read_table`, `function:zip_bytes`, `function:format_plan`, `function:main`, `class:TableIn`, `class:Plan`, `class:Result`, `class:DummyRefused`
-- **consumes:** `test_lab.reading (the one reader of TEST_LAB)`, `pyyaml`, `standard library`
-- **consumed_by:** `app/handlers/test_lab_handlers.py`, `libs/test_lab/tests/test_dummy.py`
+- **consumes:** `test_lab.reading (the one reader of TEST_LAB)`, `utils.read_note`, `pyyaml`, `standard library`
+- **consumed_by:** `app/handlers/test_lab_handlers.py`, `libs/test_lab/tests/test_dummy.py`, `libs/test_lab/tests/test_dummy_comma_file.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#8`, `D-1352`, `D-1353`, `D-1354`, `D-1355`, `D-1159`
 
 ## `libs/test_lab/src/test_lab/extractor.py`
@@ -2376,6 +2344,13 @@
 - **provides:** `XlsxExtractor class (extract) — reads multi-sheet XLSX and writes normalized TSVs`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_extractor.py`
+
+## `libs/test_lab/src/test_lab/mismatches.py`
+- **Role:** `info`
+- **provides:** `class:Mismatch`, `function:find`
+- **consumes:** `-`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_mismatches.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md`
 
 ## `libs/test_lab/src/test_lab/reading.py`
 - **Role:** `info`
@@ -2676,7 +2651,7 @@
 ## `libs/utils/src/utils/formula_check.py`
 - **Role:** `ref`
 - **provides:** `function:formula_problems`, `function:evaluate_formula`, `function:cast_problems`, `function:text_cast_message`, `function:exponent_columns`, `function:function_string_problems`, `function:smoother_formula_problems`, `constant:SMOOTHER_FUNCTIONS`, `function:denied_methods`, `function:member_refusal`, `function:refused_members`, `constant:REFUSED_BY_NAME`, `constant:REFUSED_BY_NAME_SUGGESTION`, `constant:RANDOM_REFUSAL`, `constant:REFUSED_DTYPES`, `constant:MODULE_FUNCTIONS`, `constant:MATH_FUNCTIONS`, `constant:PLOT_FUNCTION_MODULES`, `constant:PLOT_FUNCTION_NAMES`, `constant:PYTHON_MATH_FUNCTIONS`, `constant:MATH_CONSTANTS`, `class:FormulaError`
-- **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`, `libs/id_reconciliation/src/id_reconciliation/core.py`
+- **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 15; check ST06)`
 
 ## `libs/utils/src/utils/from_migration.py`
@@ -2709,7 +2684,7 @@
 - **Role:** `ref`
 - **provides:** `PatternSuggestion`, `detect_patterns`, `apply_pattern`, `suggest_regex`
 - **consumes:** `—  (stdlib only)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/pattern_detector.py`
+- **consumed_by:** `- (no importer since the retirement of the old id tool; a suggestion to remove the module waits for the owner)`
 
 ## `libs/utils/src/utils/join_keys.py`
 - **Role:** `ref`
@@ -2840,7 +2815,7 @@
 - **Role:** `ref`
 - **provides:** `function:read_note`, `function:note_of_file`, `function:require_columns`, `class:ReadNote`, `class:SeparatorMisread`, `constant:SEPARATOR_NAMES`
 - **consumes:** `-`
-- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/utils/tests/test_read_note.py`
+- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/utils/tests/test_read_note.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/knowledge/decision_ledger.md (D-0050`, `D-1000)`
 
 ## `libs/utils/src/utils/recipe_branch.py`
@@ -3379,7 +3354,5 @@
 Pairs with `mirrors:` coupling — must always be edited together:
 
 - `app/modules/orchestrator.py` ↔ `libs/transformer/tests/debug_assembler.py`
-- `libs/id_reconciliation/src/id_reconciliation/recipe_steps.py` ↔ `libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions`
-- `libs/id_reconciliation/src/id_reconciliation/recipe_steps.py` ↔ `same result)`
 - `libs/transformer/tests/debug_assembler.py` ↔ `app/modules/orchestrator.py`
 - `libs/transformer/tests/debug_wrangler.py` ↔ `app/modules/orchestrator.py (Tier 1 wrangling path)`

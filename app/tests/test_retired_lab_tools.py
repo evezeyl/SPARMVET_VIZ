@@ -15,12 +15,16 @@ NOT_CHECKED = {
     "docs/UML/app.mdj",             # edited in StarUML only; the tags to update are listed in the slice report
     "app/tests/test_retired_lab_tools.py",
     "app/tests/test_rename_context.py",   # the sample input of the rename script's rules
+    "assets/scripts/rename_vocabulary_rules.yaml",   # the old and new words of the one-time vocabulary rename
 }
+
+
+TOPS = ("app", "libs", "docs", "config", "assets", "release", "scripts")
 
 
 def _hits(root: Path):
     hits = []
-    for top in ("app", "libs", "docs", "config"):
+    for top in TOPS:
         for path in (root / top).rglob("*"):
             rel = path.relative_to(root).as_posix()
             if not path.is_file() or path.suffix not in TEXT or rel in NOT_CHECKED or "/vendor/" in rel:
@@ -39,7 +43,7 @@ def test_the_retired_lab_tools_are_named_nowhere():
 
 
 def test_the_walk_can_fail(tmp_path):
-    for top in ("app", "libs", "docs", "config"):
+    for top in TOPS:
         (tmp_path / top).mkdir()
-    (tmp_path / "docs" / "x.qmd").write_text("use the AquaSynthesizer\n", encoding="utf-8")
-    assert _hits(tmp_path) == ["docs/x.qmd:1"]
+        (tmp_path / top / "x.md").write_text("use the AquaSynthesizer\n", encoding="utf-8")
+    assert _hits(tmp_path) == [f"{top}/x.md:1" for top in TOPS]

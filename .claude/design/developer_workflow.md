@@ -100,11 +100,10 @@ them (and own the consequences).
 
 | If you want to… | Recommended precursor | Why (the logical dependency) |
 |---|---|---|
-| **Anonymise multiple related files** | Reconcile IDs first | Anonymisation must map the *same original ID to the same anon ID across files* so joins stay valid. Reconciliation verifies the IDs actually align before they are replaced. (Single-file anonymisation needs no precursor.) |
-| **Reconcile messy-format files** | Prepare and check files first | Reconciliation needs clean tabular TSVs; an XLSX or odd-delimiter CSV is converted and checked first. |
-| **Test a data analysis recipe you are building** | Synthesise data | Stress-test data exercises the pipeline's error handling before real data is loaded. |
+| **Anonymise multiple related files** | Prepare and check files first | Anonymisation must map the *same original ID to the same anon ID across files* so joins stay valid. The check shows whether the ids of the files meet before they are replaced. (Single-file anonymisation needs no precursor.) |
+| **Try a data analysis recipe you are building** | Dummy data | Made-up files with the shape of yours let the recipe be run before real data is shared or loaded. |
 
-Reconciliation is therefore *frequently the first optional step* — but it is never mandatory,
+Preparing and checking the files is therefore *frequently the first optional step*, but it is never mandatory,
 and a developer with already-clean, already-aligned data skips it entirely.
 
 ---
@@ -129,8 +128,8 @@ inspect or edit before feeding it onward; nothing auto-runs.
 
 - Each tool runs to completion and returns a downloadable artifact. Between runs it holds no
   state; closing a panel resets it (`rules_test_lab.md §1`).
-- The only persistence is **named files** the user saves explicitly (id transformation,
-  named synthetic scenarios).
+- The only persistence is **named files** the user saves explicitly (the decision record of
+  Prepare and check files, the dummy record and id map).
 - No `reactive.Value` store accumulates state across tools. Linking is via exported files the
   user re-chooses — not an in-memory pipeline engine.
 
