@@ -1169,9 +1169,10 @@ def define_export_server(input, output, session, *,
             _place_nodes_all = _committed_place_nodes_of(_all_steps)
             _set_aside_nodes = set_aside_nodes(_all_steps)
             if _place_nodes_all or _set_aside_nodes:
-                _graph = build_graph(cfg.raw_config)
-                # a step may be written AT a place the audit made for one plot: the recipe as written does not have it, so it is named from the recipe with those places
+                # a step may be written AT a place the audit made for one plot: the recipe as written does not have it, so the names of the places and the plots built from them
+                # are both read from the recipe with those places
                 _named_raw = with_places_for_plots(cfg.raw_config, [n["for_plot"] for n in _place_nodes_all + _set_aside_nodes if n.get("for_plot")])
+                _graph = build_graph(_named_raw)
                 _place_name = place_namer(_named_raw)
                 _place_records = place_step_records(_graph, _place_nodes_all, _named_raw)
                 _set_aside_records = place_step_records(_graph, _set_aside_nodes, _named_raw)
