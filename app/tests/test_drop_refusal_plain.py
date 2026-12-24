@@ -91,7 +91,9 @@ def test_the_table_and_tier_are_named_as_the_lineage_panel_names_them(world):
 def test_several_columns_are_named_each_with_its_reason(world):
     sentence = world.gate.plain_refusal("T1:Virulence_by_ST", ["sequence_type", "Selected_Virulence_Genes"])
     assert sentence.startswith("Cannot drop 'sequence_type', 'Selected_Virulence_Genes' at T1: Samples, their sequence type and virulence genes: ")
-    assert "drawn by the plot Virulence genes by sequence type" in sentence and not NODE_ID.search(sentence)
+    assert "'sequence_type' is read by a later step" in sentence and "'Selected_Virulence_Genes' is read by a later step" in sentence and not NODE_ID.search(sentence)
+    drawn = world.gate.plain_refusal("T3:gene_share_grid", ["gene_axis_text", "tile_count_label"])      # the figure draws the axis text and the number in the tile
+    assert drawn.count("drawn by the plot Virulence genes by sequence type") >= 1 and "'gene_axis_text'" in drawn and "'tile_count_label'" in drawn and not NODE_ID.search(drawn), drawn
 
 
 def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(world):

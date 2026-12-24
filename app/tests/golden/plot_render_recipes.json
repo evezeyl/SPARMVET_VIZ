@@ -3159,10 +3159,7 @@
         "expand": [
          0,
          0.6
-        ],
-        "labels": {
-         "None of the 11 preselected genes": "None of the 11\npreselected\ngenes"
-        }
+        ]
        }
       },
       {
@@ -3178,7 +3175,7 @@
      "mapping": {
       "fill": "share_of_samples_pct",
       "label": "tile_count_label",
-      "x": "Selected_Virulence_Genes",
+      "x": "gene_axis_text",
       "y": "sequence_type_label"
      },
      "taxonomy": {

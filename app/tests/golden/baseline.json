@@ -269,10 +269,11 @@
       "after_the_genes:Int8",
       "samples_with_gene:Float64",
       "share_of_samples_pct:Float64",
-      "tile_count_label:String"
+      "tile_count_label:String",
+      "gene_axis_text:String"
      ],
      "rows": 216,
-     "sha256": "ea64e1508bc65640dd58982e92fe8d8aa855b40efa525da2babc5913e6aa467f"
+     "sha256": "656f6a6e0f73816d6b19230621ab4178d503d339899ad81710d4de77cd19d97c"
     },
     "year_distribution": {
      "columns": [
@@ -597,11 +598,12 @@
       "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
-      "tile_count_label:String"
+      "tile_count_label:String",
+      "gene_axis_text:String"
      ],
      "place": "T3 own",
      "rows": 216,
-     "sha256": "b0bcb50a4548e4063d111e90706d618a7fc9546830c76effcffbdfdba2a1f2b0",
+     "sha256": "f0f0576039288b0ef825cecc384d9380ffc1c671318a3b6dbe956857a8d1fe58",
      "table": "gene_share_grid"
     },
     "year_distribution": {
