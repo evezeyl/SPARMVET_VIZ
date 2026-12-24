@@ -1,0 +1,46 @@
+ui_label: "Every sequence type with every gene of each panel, an empty cell where the gene was not found (for the heatmap)"
+from: resistance_share_by_st
+steps:
+  - action: polars_with_columns
+    comment: "One name for a gene of a panel, so that the panel is kept when the empty cells are made."
+    named_exprs:
+      _panel_gene: pl.col('category_heading') + pl.lit('|') + pl.col('gene')
+  - action: polars_pivot
+    'on': [_panel_gene]
+    index: [sequence_type, sequence_type_label, samples_in_sequence_type]
+    values: [samples_with_gene]
+    aggregate_function: first
+  - action: polars_unpivot
+    index: [sequence_type, sequence_type_label, samples_in_sequence_type]
+    variable_name: _panel_gene
+    value_name: samples_with_gene
+  - action: polars_with_columns
+    named_exprs:
+      category_heading: pl.col('_panel_gene').str.split('|').list.first()
+  - action: polars_with_columns
+    named_exprs:
+      gene: pl.col('_panel_gene').str.split('|').list.last()
+  - action: polars_drop
+    columns: [_panel_gene]
+  - action: polars_with_columns
+    named_exprs:
+      share_of_samples_pct: (pl.col('samples_with_gene') * 100 / pl.col('samples_in_sequence_type')).round(1)
+  - action: polars_with_columns
+    named_exprs:
+      tile_count_label: pl.col('samples_with_gene').cast(pl.String).fill_null('')
+  - action: polars_cast
+    comment: "Keeps the order of the panels."
+    columns: [category_heading]
+    dtype: Categorical
+  - action: polars_with_columns
+    comment: "Non Determined at the bottom, above it the sequence types with most samples at the top."
+    named_exprs:
+      _known: (pl.col('sequence_type') != 'Non Determined').cast(pl.Int8)
+  - action: polars_sort
+    by: [_known, samples_in_sequence_type, sequence_type]
+    maintain_order: true
+  - action: polars_drop
+    columns: [_known]
+  - action: polars_cast
+    columns: [sequence_type_label]
+    dtype: Categorical

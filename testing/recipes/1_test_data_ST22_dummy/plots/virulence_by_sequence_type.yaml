@@ -1,7 +1,7 @@
 ui_label: "Virulence genes by sequence type"
-description: "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result."
+description: "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. An empty cell = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
-from: gene_share_by_st
+from: gene_share_grid
 mapping:
   x: Selected_Virulence_Genes
   y: sequence_type_label
@@ -10,8 +10,8 @@ mapping:
 layers:
 - name: plotnine_geom_tile
   params:
-    color: white
-    size: 0.1
+    color: '#b0b0b0'
+    size: 0.3
 - name: plotnine_geom_text
   params:
     color: white
@@ -22,6 +22,7 @@ layers:
     high: '#08306b'
     limits: [0, 100]
     name: '% of the samples of the ST'
+    na_value: white
 - name: modif_element_text
   params:
     target: axis_text_x
@@ -33,6 +34,10 @@ layers:
     cols: [after_the_genes]
     scales: free_x
     space: free_x
+# The grid lines of the panel are off and every cell, also an empty one, is framed by the border of its tile.
+- name: modif_element_blank
+  params:
+    target: panel_grid
 - name: step_theme_custom
   params:
     strip_text_x:
@@ -46,6 +51,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type
-    subtitle: "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result."
+    subtitle: "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nEmpty cell: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result."
     x: Virulence gene
     y: Sequence type

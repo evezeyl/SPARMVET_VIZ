@@ -81,6 +81,10 @@ steps:
     named_exprs:
       predicted_phenotype: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('predicted_phenotype'))
   - action: polars_with_columns
+    comment: "Its second phenotype column is empty."
+    named_exprs:
+      cge_predicted_phenotype: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('cge_predicted_phenotype'))
+  - action: polars_with_columns
     comment: "Its identity is empty."
     named_exprs:
       identity: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.Float64)).otherwise(pl.col('identity'))

@@ -1,0 +1,57 @@
+"""The heatmap "Genes reported by ResFinder by sequence type" of the demo recipe: its shipped steps on a small made table.
+
+The demo data holds no gene whose drugs belong to two categories, so that case (items 383, 384, 432) is made here.
+"""
+from pathlib import Path
+
+import polars as pl
+import yaml
+
+import transformer.actions  # noqa: F401  (loads the registry)
+from transformer.data_assembler import DataAssembler
+from transformer.data_wrangler import DataWrangler
+
+FOLDER = Path(__file__).resolve().parents[2] / "testing/recipes/1_test_data_ST22_dummy/wrangling"
+
+
+def _steps(tier):
+    return yaml.safe_load((FOLDER / f"ResFinder_by_ST_tier{tier}.yaml").read_text(encoding="utf-8"))["steps"]
+
+
+def _tables():
+    mlst = pl.DataFrame({"sample_id": ["a", "b", "c"], "sequence_type": ["10", "10", "22"]}).lazy()
+    resfinder = pl.DataFrame({
+        "sample_id": ["a", "b", "c"],
+        "gene": ["two", "one", None],
+        "predicted_phenotype": ["unknown[two_1]", "ampicillin", None],
+        # two drugs of two categories, and two drugs of one category (one line, not two)
+        "cge_predicted_phenotype": ["Chlorhexidine, Hydrogen peroxide", "Ampicillin, Amoxicillin", None],
+    }).lazy()
+    reference = pl.DataFrame({
+        "phenotype_key": ["ampicillin", "chlorhexidine", "hydrogen peroxide"],
+        "amr_class": ["Beta-lactams (Penicillins)", "Biocides (QAC)", "Oxidative Stress Agents / Biocides"],
+    }).lazy()
+    return {"MLST": mlst, "ResFinder": resfinder, "AMR_phenotype_reference": reference}
+
+
+def _figure_table():
+    assembled = DataAssembler(_tables(), recipe_id="made", join_id="ResFinder_by_ST").assemble(_steps(1))
+    counted = DataWrangler().run(assembled, _steps(2))
+    return DataWrangler().run(counted, _steps(3)).collect()
+
+
+def test_a_gene_of_two_categories_is_in_both_panels():
+    table = _figure_table()
+    panels = {r["category_heading"] for r in table.filter(pl.col("gene") == "two", pl.col("samples_with_gene") > 0).to_dicts()}
+    assert panels == {"Biocides", "Oxidative Stress Agents /\nBiocides"}
+
+
+def test_every_sample_is_counted_and_an_empty_cell_stays():
+    table = _figure_table()
+    rows = {(r["sequence_type"], r["category_heading"], r["gene"]): r for r in table.to_dicts()}
+    assert rows[("10", "Beta-lactams", "one")]["samples_with_gene"] == 1
+    assert rows[("10", "Beta-lactams", "one")]["share_of_samples_pct"] == 50.0
+    assert rows[("22", "No gene", "No gene reported")]["samples_with_gene"] == 1
+    empty = rows[("22", "Beta-lactams", "one")]
+    assert empty["samples_with_gene"] is None and empty["tile_count_label"] == ""
+    assert table.height == 2 * 4, "two sequence types times four cells (gene in panel)"

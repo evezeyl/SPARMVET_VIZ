@@ -1,0 +1,49 @@
+ui_label: "ResFinder genes by sequence type"
+description: "For each sequence type (ST), the share of its samples in which ResFinder reports each gene (identity above 90, overlap above 80): colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. One panel per antimicrobial category, taken from the recipe's category table by the predicted drug; for a gene predicted unknown[...] by the drugs of the second phenotype column (this figure only; the multi-resistance count does not use it). A gene whose drugs belong to two categories is shown in both. An empty cell = the gene was not found in any sample of that ST. 'No gene reported' is not a gene: ResFinder reports none for the sample. A genotype predicts resistance, it does not prove it."
+taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
+from: resistance_share_grid
+mapping:
+  x: gene
+  y: sequence_type_label
+  fill: share_of_samples_pct
+  label: tile_count_label
+layers:
+- name: plotnine_geom_tile
+  params:
+    color: '#b0b0b0'
+    size: 0.3
+- name: plotnine_geom_text
+  params:
+    color: white
+    size: 7
+- name: plotnine_scale_fill_gradient
+  params:
+    low: '#4292c6'
+    high: '#08306b'
+    limits: [0, 100]
+    name: '% of the samples of the ST'
+    na_value: white
+- name: modif_element_text
+  params:
+    target: axis_text_x
+    angle: 90
+    hjust: 0.5
+- name: modif_facet_grid
+  params:
+    cols: [category_heading]
+    scales: free_x
+    space: free_x
+- name: modif_element_blank
+  params:
+    target: panel_grid
+- name: step_theme_custom
+  params:
+    strip_text_x:
+      name: element_text
+      params: {angle: 90, size: 7}
+- name: plotnine_labs
+  params:
+    title: Genes reported by ResFinder by sequence type
+    subtitle: "Colour: share of the samples of the ST with the gene. Number: how many samples. n = samples of the ST.\nEmpty cell: not found in that ST. A gene with two categories is shown in both."
+    x: Gene
+    y: Sequence type

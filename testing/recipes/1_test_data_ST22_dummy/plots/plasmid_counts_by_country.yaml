@@ -1,10 +1,12 @@
 ui_label: "Plasmid Prevalence by Country"
-description: "Counts SAMPLES, not plasmid hits: each bar is the number of samples in which a plasmid type was found (the best hit per sample and plasmid; a plasmid with identity of 90 or less or overlap of 80 or less is not a hit), one panel per country with the number of samples of the country (all samples of the metadata, 42 in the demo data). A sample with no plasmid hit is not hidden: it counts in the bar 'no plasmid hit' of its country; a sample with no country in the metadata is the panel 'no country'. A sample can have several plasmid types, so the bars of a panel do not add up to the number of samples. The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed."
-from: plasmid_counts
+description: "For each country, the percentage of ALL its samples (also those with no plasmid hit; n in the legend) in which each plasmid type was found (the best hit per sample and plasmid; identity above 90 and overlap above 80). A sample without a plasmid hit counts in the category 'no plasmid hit'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed."
+from: plasmid_share_by_country
 theme: modif_theme_light
 layers:
 - name: plotnine_geom_col
-  params: {}
+  params:
+    width: 0.8
+    position: dodge
 - name: modif_element_text
   params:
     target: axis_text_x
@@ -15,10 +17,11 @@ layers:
 - name: plotnine_labs
   params:
     title: Samples with each plasmid type, by Country
-    caption: "Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'."
+    caption: "Percentage of all samples of the country. A sample can carry several plasmid types,\nso the bars of a country do not add up to 100 %."
     x: Plasmid type
-    y: Number of samples
+    y: Samples of the country (%)
+    fill: Country
 mapping:
   x: plasmid_name
-  y: n_samples
-  facet_by: country_label
+  y: share_of_samples_pct
+  fill: country_label

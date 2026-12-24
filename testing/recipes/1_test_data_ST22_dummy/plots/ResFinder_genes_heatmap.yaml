@@ -5,8 +5,8 @@ from: hits_no_hit_labelled
 layers:
 - name: plotnine_geom_tile
   params:
-    color: white
-    size: 0.1
+    color: '#b0b0b0'
+    size: 0.3
 - name: modif_element_text
   params:
     target: axis_text_x
@@ -20,6 +20,15 @@ layers:
     size: 4
 - name: modif_theme_minimal
   params: {}
+# The grid lines of the panel are off and every cell, also an empty one, is framed by the border of its tile.
+- name: modif_element_blank
+  params:
+    target: panel_grid
+# plotnine gives the colours in alphabetical order: white first, for the empty cells. Data with more than 15 drugs needs more colours here
+# (plotnine refuses the figure otherwise).
+- name: plotnine_scale_fill_manual
+  params:
+    values: ['#FFFFFF', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000', '#882255', '#117733', '#88CCEE', '#AA4499', '#999933', '#661100', '#888888']
 - name: plotnine_labs
   params:
     title: AMR Genes Presence by Category

@@ -118,6 +118,24 @@ data_schemas:
         - action: polars_fill_null
           columns: [gene]
           value: no hit
+        - action: polars_with_columns
+          comment: "The tile of the no hit column has its own colour, so that it is told apart from an empty cell."
+          named_exprs:
+            predicted_phenotype: pl.when(pl.col('gene') == 'no hit').then(pl.lit('no hit')).otherwise(pl.col('predicted_phenotype'))
+        - action: polars_pivot
+          comment: "One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit)."
+          'on': [gene]
+          index: [sample_id]
+          values: [predicted_phenotype]
+          aggregate_function: first
+        - action: polars_unpivot
+          index: [sample_id]
+          variable_name: gene
+          value_name: predicted_phenotype
+        - action: polars_fill_null
+          comment: "A sample without the gene: said in the legend as an empty cell. The bracket sorts it first, so it takes the first colour (white)."
+          columns: [predicted_phenotype]
+          value: (not found)
 
   PlasmidFinder:
     ui_label: "PlasmidFinder"
@@ -385,6 +403,39 @@ joins:
           comment: "Alphabetical order of the country and of the plasmid type (the groups are not ranked)."
           by: [country, plasmid_name]
           maintain_order: true
+    tier3:
+      plasmid_share_by_country:
+        ui_label: "Percentage of the samples of each country that carry each plasmid type"
+        from: plasmid_counts
+        steps:
+        - action: polars_with_columns
+          comment: "The legend text: the country and the number of its samples."
+          named_exprs:
+            country_label: pl.format('{} (n={})', pl.col('country'), pl.col('country_n'))
+        - action: polars_pivot
+          comment: "One column per country: a plasmid type a country does not carry becomes empty, so that every country keeps its place beside the others."
+          'on': [country_label]
+          index: [plasmid_name]
+          values: [n_samples]
+          aggregate_function: first
+        - action: polars_unpivot
+          index: [plasmid_name]
+          variable_name: country_label
+          value_name: n_samples
+        - action: polars_fill_null
+          columns: [n_samples]
+          value: 0
+        - action: polars_with_columns
+          comment: "n of the country, read back from its legend text."
+          named_exprs:
+            country_n: pl.col('country_label').str.extract('n=([0-9]+)').cast(pl.Int64)
+        - action: polars_with_columns
+          comment: "The denominator is ALL samples of the country, also those with no plasmid hit."
+          named_exprs:
+            share_of_samples_pct: (pl.col('n_samples') * 100 / pl.col('country_n')).round(1)
+        - action: polars_sort
+          by: [country_label, plasmid_name]
+          maintain_order: true
 
   MLST_with_metadata:
     ui_label: "MLST with metadata"
@@ -415,21 +466,33 @@ joins:
       hits_by_virulence_count: !include '1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml'
     tier3:
       virulence_genes_per_sample:
-        ui_label: "Virulence genes per sample, one row per sample"
+        ui_label: "Virulence genes per sample, one row per sample and listed gene"
         from: hits_by_virulence_count
         steps:
-        - action: polars_group_by
-          comment: "One row per sample: the number of different virulence genes and the genes themselves, joined into one text, in alphabetical order (Eve, 2026-12-01: the VirulenceFinder results carry no identity or overlap, so the genes of a sample are collected, not filtered by a hit quality)."
-          by: [sample_id]
+        - action: polars_unique
+          comment: "One row per sample and gene: this table has a row per virulence gene AND AMR hit, and a gene is counted once (issue #67)."
+          subset: [sample_id, Selected_Virulence_Genes]
+          keep: first
           maintain_order: true
-          named_aggs:
-            virulence_gene_count: pl.col('Selected_Virulence_Genes').drop_nulls().n_unique()
-            virulence_genes: "pl.col('Selected_Virulence_Genes').drop_nulls().unique().sort().str.join(', ')"
+        - action: polars_with_columns
+          comment: "The number of different listed genes of the sample (a sample with none keeps one row with no gene)."
+          named_exprs:
+            virulence_gene_count: pl.col('Selected_Virulence_Genes').drop_nulls().len().over('sample_id')
+        - action: polars_with_columns
+          comment: "The height of the block of this row: 1 for a gene, 0 for the row of a sample with none (it keeps its place on the axis)."
+          named_exprs:
+            genes_in_block: pl.col('Selected_Virulence_Genes').is_not_null().cast(pl.Int64)
+        - action: polars_fill_null
+          comment: "The row of a sample with none says so. The bracket sorts it before every gene name, so it takes the first colour (white) of the figure."
+          columns: [Selected_Virulence_Genes]
+          value: (none of the listed genes)
         - action: polars_sort
-          comment: "The samples with most genes first; the sample id breaks a tie."
-          by: [virulence_gene_count, sample_id]
-          descending: [true, false]
+          comment: "The samples with most genes first; the sample id and the gene break a tie."
+          by: [virulence_gene_count, sample_id, Selected_Virulence_Genes]
+          descending: [true, false, false]
           maintain_order: true
+        - action: polars_select
+          exprs: ["sample_id", "Selected_Virulence_Genes", "genes_in_block", "virulence_gene_count"]
     labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)", "gene": "AMR Gene", "identity": "ResFinder identity %", "overlap": "ResFinder overlap (coverage) %", "status": "Phenotype Status", "phenotype": "AMR Class / Phenotype"}
 
   Virulence_by_ST:
@@ -439,7 +502,42 @@ joins:
     tier1: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier1.yaml'
     tier2:
       gene_share_by_st: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier2.yaml'
+    tier3:
+      gene_share_grid:
+        ui_label: "Every sequence type with every gene, an empty cell where the gene was not found (for the heatmap)"
+        from: gene_share_by_st
+        steps:
+        - action: polars_pivot
+          comment: "One column per gene: a combination of sequence type and gene that does not exist becomes an empty value, so that its cell is drawn."
+          'on': [Selected_Virulence_Genes]
+          index: [sequence_type_label, samples_in_sequence_type]
+          values: [samples_with_gene]
+          aggregate_function: first
+        - action: polars_unpivot
+          index: [sequence_type_label, samples_in_sequence_type]
+          variable_name: Selected_Virulence_Genes
+          value_name: samples_with_gene
+        - action: polars_with_columns
+          comment: "The column of the samples with no listed gene is drawn right of the genes."
+          named_exprs:
+            after_the_genes: pl.col('Selected_Virulence_Genes').str.starts_with('None of the ').cast(pl.Int8)
+        - action: polars_with_columns
+          named_exprs:
+            share_of_samples_pct: (pl.col('samples_with_gene') * 100 / pl.col('samples_in_sequence_type')).round(1)
+        - action: polars_with_columns
+          named_exprs:
+            tile_count_label: pl.col('samples_with_gene').cast(pl.String).fill_null('')
     labels: {"sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene)"}
+
+  ResFinder_by_ST:
+    ui_label: "Samples, their sequence type and ResFinder genes"
+    description: "One row per sample, resistance gene hit and antimicrobial category, starting from the MLST table so that every sample stays (also one with no hit). The category is that of the predicted drug; for a gene whose predicted phenotype is unknown[...] it is taken from the drugs of the second phenotype column (used for this figure only: the multi-resistance count does not change). The second stage counts, for each sequence type, the different samples that carry each gene against all the samples of that type."
+    from: [MLST, ResFinder, AMR_phenotype_reference]
+    tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier1.yaml'
+    tier2:
+      resistance_share_by_st: !include '1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier2.yaml'
+    tier3:
+      resistance_share_grid: !include '1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier3.yaml'
 
   AR1_MLST_Serotype_Virulence:
     ui_label: "AR1 MLST Serotype Virulence"
@@ -523,6 +621,7 @@ analysis_groups:
       mlst_bar: !include 1_test_data_ST22_dummy/plots/MLST_counts_bar.yaml
       year_distribution: !include 1_test_data_ST22_dummy/plots/year_distribution.yaml
       virulence_by_sequence_type: !include 1_test_data_ST22_dummy/plots/virulence_by_sequence_type.yaml
+      resfinder_by_sequence_type: !include 1_test_data_ST22_dummy/plots/resfinder_by_sequence_type.yaml
 
   Cat 🐱:
     ui_label: "🐱 Cat"
