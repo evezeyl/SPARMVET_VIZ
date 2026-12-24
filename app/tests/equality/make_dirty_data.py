@@ -49,7 +49,7 @@ SCENARIOS = {
 # The part of the shipped recipe that the equality check covers.
 KEEP_SCHEMAS = ("ResFinder", "PlasmidFinder")
 KEEP_ADDITIONAL = ("AMR_phenotype_reference",)
-KEEP_JOINS = ("ResFinder_with_metadata", "PlasmidFinder_with_metadata")
+KEEP_JOINS = ("ResFinder_genes", "ResFinder_with_metadata", "PlasmidFinder_with_metadata")
 KEEP_GROUPS = ("AMR_Insight", "Plasmid_Insight")
 
 

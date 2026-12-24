@@ -25,7 +25,7 @@ SCENARIOS = {
 # Every scenario has the `completion` blocks of the shipped recipe (the staged recipes are a part of it, written by make_dirty_data.py).
 COMPLETED = {"clean", "dirty", "emptied", "dirty_no_null_text"}
 SCHEMA_TABLES = ["metadata_schema", "ResFinder", "PlasmidFinder", "AMR_phenotype_reference"]
-JOIN_TABLES = ["ResFinder_with_metadata", "PlasmidFinder_with_metadata"]
+JOIN_TABLES = ["ResFinder_genes", "ResFinder_with_metadata", "PlasmidFinder_with_metadata"]
 ALL_TABLES = SCHEMA_TABLES + JOIN_TABLES
 PLOTS = reference.PLOT_TARGETS
 # table -> the id of its named T2 that the hand-written side has a counterpart for. A table with no named T2 has no T2 (D-1424): its old "T2" was its T1.

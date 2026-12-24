@@ -14,7 +14,8 @@ from utils.recipe_tiers import plot_entries
 from viz_factory.viz_factory import VizFactory
 
 RECIPE = "testing/recipes/1_test_data_ST22_dummy.yaml"
-NOT_FOUND = "gene not found in the sample"
+NOT_FOUND = "no hit above the applied thresholds"
+NO_GENE = "no AMR gene"      # the column of the samples with no antimicrobial resistance gene
 
 
 def _draw(plot_id: str, table: pl.DataFrame):
@@ -47,19 +48,21 @@ def test_the_virulence_bar_names_more_genes_than_the_list_of_today():
 
 
 def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_new_drug():
-    rows = [("s1", "geneA", "newdrug", 0), ("s1", "no hit", NOT_FOUND, 1), ("s2", "geneA", NOT_FOUND, 0), ("s2", "no hit", "no hit", 1)]
+    rows = [("s1", "geneA", "newdrug", 0), ("s1", NO_GENE, NOT_FOUND, 1), ("s2", "geneA", NOT_FOUND, 0), ("s2", NO_GENE, NO_GENE, 1)]
     table = pl.DataFrame(rows, schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "no_hit_column": pl.Int8},
                          orient="row")
     texts = _draw("amr_heatmap", table)
-    assert {"newdrug", NOT_FOUND, "no hit"} <= set(texts)
-    assert [text for text in texts if "that gene was not found" in text and "no gene at all" in text]
+    assert {"newdrug", NOT_FOUND, NO_GENE} <= set(texts)
+    assert [text for text in texts if "White: no hit above the applied thresholds for this antimicrobial resistance gene" in text
+            and "no antimicrobial resistance gene is reported" in text and "can have removed a hit" in text]
 
 
 def test_a_gene_that_was_found_without_a_phenotype_is_not_shown_as_not_found():
     """The heatmap's own steps on a made table: the white words are for a gene a sample does not have, never for a hit whose phenotype is empty."""
     raw = ConfigManager(RECIPE).raw_config
-    steps = raw["data_schemas"]["ResFinder"]["tier3"]["hits_no_hit_labelled"]["steps"]
-    table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", "geneB"], "predicted_phenotype": [None, "drug"]})
+    steps = raw["joins"]["ResFinder_genes"]["tier3"]["hits_no_hit_labelled"]["steps"]
+    table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", "geneB"], "predicted_phenotype": [None, "drug"],
+                          "gene_kind": ["antimicrobial", "antimicrobial"]})
     built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
     cells = {(row["sample_id"], row["gene"]): row["predicted_phenotype"] for row in built.to_dicts()}
     assert cells == {("s1", "geneA"): "gene found, no phenotype given", ("s1", "geneB"): NOT_FOUND,

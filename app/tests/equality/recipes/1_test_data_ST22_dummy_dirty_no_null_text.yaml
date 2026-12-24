@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.14'
+  version: '1.15'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -34,7 +34,7 @@ data_schemas:
       gene:
         original_name: Gene
         type: String
-        ui_label: AMR Gene
+        ui_label: Gene (ResFinder)
       predicted_phenotype:
         original_name: Predicted Phenotype
         type: String
@@ -156,84 +156,6 @@ data_schemas:
       - action: polars_drop
         columns:
         - _no_hit_above_threshold
-    tier2:
-      hits_by_gene_count:
-        ui_label: Resistance gene hits with the gene count of their sample, most genes first
-        from: ResFinder
-        steps:
-        - action: polars_with_columns
-          named_exprs:
-            total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])
-        - action: polars_sort
-          by:
-          - total_gene_count
-          - sample_id
-          maintain_order: true
-          descending:
-          - true
-          - false
-    tier3:
-      hits_no_hit_labelled:
-        ui_label: Gene hits, an empty gene shown as "no hit" (for the heatmap)
-        from: hits_by_gene_count
-        steps:
-        - action: polars_fill_null
-          columns:
-          - gene
-          value: no hit
-        - action: polars_with_columns
-          comment: The tile of the no hit column has its own colour, so that it is told apart from an empty cell.
-          named_exprs:
-            predicted_phenotype: pl.when(pl.col('gene') == 'no hit').then(pl.lit('no hit')).otherwise(pl.col('predicted_phenotype'))
-        - action: polars_fill_null
-          comment: A gene that was found but has no predicted phenotype is said so, so that it is not read as a gene that was not found (words PROVISIONAL).
-          columns:
-          - predicted_phenotype
-          value: gene found, no phenotype given
-        - action: polars_pivot
-          comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
-          'on':
-          - gene
-          index:
-          - sample_id
-          values:
-          - predicted_phenotype
-          aggregate_function: first
-        - action: polars_unpivot
-          index:
-          - sample_id
-          variable_name: gene
-          value_name: predicted_phenotype
-        - action: polars_fill_null
-          comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
-          columns:
-          - predicted_phenotype
-          value: gene not found in the sample
-        - action: polars_with_columns
-          comment: 'The column of the samples with no hit is a panel of its own; the order of the legend: the two that are not drugs first here.'
-          named_exprs:
-            no_hit_column: (pl.col('gene') == 'no hit').cast(pl.Int8)
-            _legend_rank: pl.when(pl.col('predicted_phenotype') == 'gene not found in the sample').then(0).when(pl.col('predicted_phenotype') == 'no hit').then(1).otherwise(2)
-        - action: polars_sort
-          by:
-          - _legend_rank
-          - predicted_phenotype
-          - sample_id
-          - gene
-          descending:
-          - false
-          - true
-          - false
-          - false
-          maintain_order: true
-        - action: polars_drop
-          columns:
-          - _legend_rank
-        - action: polars_cast
-          comment: Keeps the order of the rows as the order of the colours.
-          columns:
-          - predicted_phenotype
-          dtype: Categorical
   PlasmidFinder:
     ui_label: PlasmidFinder
     description: 'Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result is ''no hit''; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie.'
@@ -362,8 +284,8 @@ data_schemas:
 additional_datasets_schemas:
   AMR_phenotype_reference:
     ui_label: AMR drug categories
-    description: 'Example lookup table: the antimicrobial category of each predicted drug (config/references/amr_phenotypes/README.md). For real use, people provide their own table in the same format.'
-    comment: 'Source of the categories of each row: config/references/amr_phenotypes/README.md. The multi-resistance rule (at least 3 categories, Magiorakos 2012) is in the join ResFinder_with_metadata.'
+    description: 'Example lookup table: the category of each drug or compound and whether it is an antimicrobial or a biocide (config/references/amr_phenotypes/README.md). For real use, people provide their own table in the same format.'
+    comment: 'Source of the categories of each row: config/references/amr_phenotypes/README.md. The rule of predicted multidrug resistance (at least 3 antimicrobial categories, adapted from Magiorakos 2012) is in the join ResFinder_with_metadata.'
     source:
       type: local_tsv
     null_values: []
@@ -377,6 +299,10 @@ additional_datasets_schemas:
         original_name: AMR Category (Class)
         type: String
         ui_label: Antimicrobial category
+      drug_kind:
+        original_name: Kind
+        type: String
+        ui_label: Antimicrobial or biocide
     tier1:
       steps:
       - action: polars_with_columns
@@ -417,9 +343,320 @@ metadata_schema:
   tier1:
     steps: []
 joins:
+  ResFinder_genes:
+    ui_label: ResFinder genes and their kind
+    description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country, and the kind of its gene from the drug table: antimicrobial, biocide (disinfectant and stress-tolerance genes), both, or not in the drug table. The two gene heatmaps start from this table.'
+    from:
+    - ResFinder
+    - metadata_schema
+    - AMR_phenotype_reference
+    tier1:
+      steps:
+      - action: polars_join
+        comment: 'The sample''s source, year and country (left join: every ResFinder line stays).'
+        right_ingredient: metadata_schema
+        'on':
+        - sample_id
+        how: left
+        maintain_order: left_right
+      - action: polars_with_row_index
+        comment: Numbers the lines, to bring them back to one line per hit after the drugs are looked up.
+        name: _hit
+      - action: polars_with_columns
+        comment: 'The drugs of the hit: the predicted drug, or for unknown[...] (ResFinder predicts no antibiotic) the compounds of the second phenotype column. Used only to say the kind of the gene.'
+        named_exprs:
+          _drug: pl.when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.col('predicted_phenotype')).str.split(', ')
+      - action: polars_explode
+        columns:
+        - _drug
+      - action: polars_with_columns
+        comment: The drug name written the same way as in the reference table.
+        named_exprs:
+          _drug_key: pl.col('_drug').str.strip_chars().str.to_lowercase()
+      - action: polars_join
+        comment: 'Whether each drug is an antimicrobial or a biocide, from the reference table (left join: a drug that is not in the table stays).'
+        right_ingredient: AMR_phenotype_reference
+        left_on:
+        - _drug_key
+        right_on:
+        - phenotype_key
+        how: left
+        maintain_order: left_right
+      - action: polars_with_columns
+        comment: Yes when at least one drug of the hit is an antimicrobial.
+        named_exprs:
+          _antimicrobial: (pl.col('drug_kind') == 'antimicrobial').fill_null(False).any().over('_hit')
+      - action: polars_with_columns
+        comment: Yes when at least one drug of the hit is a biocide.
+        named_exprs:
+          _biocide: (pl.col('drug_kind') == 'biocide').fill_null(False).any().over('_hit')
+      - action: polars_with_columns
+        comment: The kind of the gene. A gene whose drugs are in neither class is said so and stays with the antimicrobial resistance genes; no gene, no kind (words PROVISIONAL).
+        named_exprs:
+          gene_kind: pl.when(pl.col('gene').is_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_antimicrobial') & pl.col('_biocide')).then(pl.lit('antimicrobial and biocide')).when(pl.col('_antimicrobial')).then(pl.lit('antimicrobial')).when(pl.col('_biocide')).then(pl.lit('biocide')).otherwise(pl.lit('not in the drug table'))
+      - action: polars_unique
+        comment: Back to one line per hit.
+        subset:
+        - _hit
+        keep: first
+        maintain_order: true
+      - action: polars_drop
+        columns:
+        - _hit
+        - _drug
+        - _drug_key
+        - _antimicrobial
+        - _biocide
+        - phenotype_name
+        - amr_class
+        - drug_kind
+    tier2:
+      hits_by_gene_count:
+        ui_label: Antimicrobial resistance gene hits with the gene count of their sample, most genes first
+        from: ResFinder_genes
+        steps:
+        - action: polars_with_columns
+          comment: True for a line that holds an antimicrobial resistance gene.
+          named_exprs:
+            _shown: (pl.col('gene').is_not_null() & (pl.col('gene_kind') != 'biocide')).fill_null(False)
+        - action: polars_with_row_index
+          comment: Numbers the lines, to find the first line of each sample.
+          name: _line_number
+        - action: polars_with_columns
+          named_exprs:
+            _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
+        - action: polars_with_columns
+          comment: Keeps every such line, and one line of a sample that has none, so that every sample stays.
+          named_exprs:
+            _keep: pl.col('_shown') | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
+        - action: modif_filter
+          column: _keep
+          op: eq
+          value: true
+          na: remove
+        - action: polars_with_columns
+          comment: 'The kept line of a sample that has none is not a hit: its status says no hit, and the values of the hit are emptied below.'
+          named_exprs:
+            status: pl.when(pl.col('_shown')).then(pl.col('status')).otherwise(pl.lit('no hit'))
+        - action: polars_with_columns
+          named_exprs:
+            gene: pl.when(pl.col('_shown')).then(pl.col('gene')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            gene_kind: pl.when(pl.col('_shown')).then(pl.col('gene_kind')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            predicted_phenotype: pl.when(pl.col('_shown')).then(pl.col('predicted_phenotype')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            cge_predicted_phenotype: pl.when(pl.col('_shown')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            identity: pl.when(pl.col('_shown')).then(pl.col('identity')).otherwise(pl.lit(None, dtype=pl.Float64))
+        - action: polars_with_columns
+          named_exprs:
+            overlap: pl.when(pl.col('_shown')).then(pl.col('overlap')).otherwise(pl.lit(None, dtype=pl.Float64))
+        - action: polars_with_columns
+          named_exprs:
+            accession: pl.when(pl.col('_shown')).then(pl.col('accession')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_drop
+          columns:
+          - _shown
+          - _line_number
+          - _first_line_of_sample
+          - _keep
+        - action: polars_with_columns
+          named_exprs:
+            total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])
+        - action: polars_sort
+          by:
+          - total_gene_count
+          - sample_id
+          maintain_order: true
+          descending:
+          - true
+          - false
+      disinfectant_hits:
+        ui_label: Disinfectant and stress-tolerance gene hits (DisinFinder)
+        from: ResFinder_genes
+        steps:
+        - action: polars_with_columns
+          comment: True for a line that holds a disinfectant or stress-tolerance gene.
+          named_exprs:
+            _shown: (pl.col('gene').is_not_null() & pl.col('gene_kind').is_in(['biocide', 'antimicrobial and biocide'])).fill_null(False)
+        - action: polars_with_row_index
+          comment: Numbers the lines, to find the first line of each sample.
+          name: _line_number
+        - action: polars_with_columns
+          named_exprs:
+            _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
+        - action: polars_with_columns
+          comment: Keeps every such line, and one line of a sample that has none, so that every sample stays.
+          named_exprs:
+            _keep: pl.col('_shown') | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
+        - action: modif_filter
+          column: _keep
+          op: eq
+          value: true
+          na: remove
+        - action: polars_with_columns
+          comment: 'The kept line of a sample that has none is not a hit: its status says no hit, and the values of the hit are emptied below.'
+          named_exprs:
+            status: pl.when(pl.col('_shown')).then(pl.col('status')).otherwise(pl.lit('no hit'))
+        - action: polars_with_columns
+          named_exprs:
+            gene: pl.when(pl.col('_shown')).then(pl.col('gene')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            gene_kind: pl.when(pl.col('_shown')).then(pl.col('gene_kind')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            predicted_phenotype: pl.when(pl.col('_shown')).then(pl.col('predicted_phenotype')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            cge_predicted_phenotype: pl.when(pl.col('_shown')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_with_columns
+          named_exprs:
+            identity: pl.when(pl.col('_shown')).then(pl.col('identity')).otherwise(pl.lit(None, dtype=pl.Float64))
+        - action: polars_with_columns
+          named_exprs:
+            overlap: pl.when(pl.col('_shown')).then(pl.col('overlap')).otherwise(pl.lit(None, dtype=pl.Float64))
+        - action: polars_with_columns
+          named_exprs:
+            accession: pl.when(pl.col('_shown')).then(pl.col('accession')).otherwise(pl.lit(None, dtype=pl.String))
+        - action: polars_drop
+          columns:
+          - _shown
+          - _line_number
+          - _first_line_of_sample
+          - _keep
+    tier3:
+      hits_no_hit_labelled:
+        ui_label: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)
+        from: hits_by_gene_count
+        steps:
+        - action: polars_fill_null
+          columns:
+          - gene
+          value: no AMR gene
+        - action: polars_with_columns
+          comment: The tile of the no AMR gene column has its own colour, so that it is told apart from an empty cell.
+          named_exprs:
+            predicted_phenotype: pl.when(pl.col('gene') == 'no AMR gene').then(pl.lit('no AMR gene')).otherwise(pl.col('predicted_phenotype'))
+        - action: polars_fill_null
+          comment: A gene that was found but has no predicted phenotype is said so, so that it is not read as a gene that was not found (words PROVISIONAL).
+          columns:
+          - predicted_phenotype
+          value: gene found, no phenotype given
+        - action: polars_with_columns
+          comment: A gene whose drugs are not in the drug table is said so (words PROVISIONAL).
+          named_exprs:
+            predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
+        - action: polars_pivot
+          comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
+          'on':
+          - gene
+          index:
+          - sample_id
+          values:
+          - predicted_phenotype
+          aggregate_function: first
+        - action: polars_unpivot
+          index:
+          - sample_id
+          variable_name: gene
+          value_name: predicted_phenotype
+        - action: polars_fill_null
+          comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
+          columns:
+          - predicted_phenotype
+          value: no hit above the applied thresholds
+        - action: polars_with_columns
+          comment: 'The column of the samples with no AMR gene is a panel of its own; the order of the legend: the two that are not drugs first here.'
+          named_exprs:
+            no_hit_column: (pl.col('gene') == 'no AMR gene').cast(pl.Int8)
+            _legend_rank: pl.when(pl.col('predicted_phenotype') == 'no hit above the applied thresholds').then(0).when(pl.col('predicted_phenotype') == 'no AMR gene').then(1).otherwise(2)
+        - action: polars_sort
+          by:
+          - _legend_rank
+          - predicted_phenotype
+          - sample_id
+          - gene
+          descending:
+          - false
+          - true
+          - false
+          - false
+          maintain_order: true
+        - action: polars_drop
+          columns:
+          - _legend_rank
+        - action: polars_cast
+          comment: Keeps the order of the rows as the order of the colours.
+          columns:
+          - predicted_phenotype
+          dtype: Categorical
+      disinfectant_genes_per_sample:
+        ui_label: Disinfectant and stress-tolerance genes, one cell per sample and gene (for the heatmap)
+        from: disinfectant_hits
+        steps:
+        - action: polars_fill_null
+          comment: A sample with none of these genes has its tile under the category 'no disinfectant gene' (words PROVISIONAL).
+          columns:
+          - gene
+          value: no disinfectant gene
+        - action: polars_with_columns
+          named_exprs:
+            gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene').then(pl.lit('no disinfectant gene')).otherwise(pl.lit('gene found'))
+        - action: polars_pivot
+          comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
+          'on':
+          - gene
+          index:
+          - sample_id
+          values:
+          - gene_finding
+          aggregate_function: first
+        - action: polars_unpivot
+          index:
+          - sample_id
+          variable_name: gene
+          value_name: gene_finding
+        - action: polars_fill_null
+          comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
+          columns:
+          - gene_finding
+          value: no hit above the applied thresholds
+        - action: polars_with_columns
+          comment: The column of the samples with none of these genes is a panel of its own; the order of the legend.
+          named_exprs:
+            no_hit_column: (pl.col('gene') == 'no disinfectant gene').cast(pl.Int8)
+            _legend_rank: pl.when(pl.col('gene_finding') == 'no hit above the applied thresholds').then(0).when(pl.col('gene_finding') == 'no disinfectant gene').then(1).otherwise(2)
+        - action: polars_sort
+          by:
+          - _legend_rank
+          - gene_finding
+          - sample_id
+          - gene
+          descending:
+          - false
+          - true
+          - false
+          - false
+          maintain_order: true
+        - action: polars_drop
+          columns:
+          - _legend_rank
+        - action: polars_cast
+          comment: Keeps the order of the rows as the order of the colours.
+          columns:
+          - gene_finding
+          dtype: Categorical
+    labels:
+      gene_kind: Gene kind (antimicrobial or biocide)
   ResFinder_with_metadata:
     ui_label: ResFinder with metadata
-    description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country; a left join from the hits, so a sample with no hit keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct categories (categories_per_sample) and the flag multiresistant: Yes when the sample has at least 3 categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. Genotype predicts resistance, it does not prove it.'
+    description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country; a left join from the hits, so a sample with no hit keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it.'
     from:
     - ResFinder
     - metadata_schema
@@ -467,9 +704,9 @@ joins:
         named_exprs:
           trimethoprim_in_sample: (pl.col('amr_category') == 'Trimethoprim (Diaminopyrimidines)').fill_null(False).any().over('sample_id')
       - action: polars_with_columns
-        comment: The category that is counted for the line. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category.
+        comment: 'The category that is counted for the line. A biocide is not an antimicrobial: it counts for nothing. A sulfonamide or trimethoprim line counts as ''Folate pathway inhibitors'' when the sample has both, and as nothing otherwise; every other line counts as its own category.'
         named_exprs:
-          counted_category: pl.when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
+          counted_category: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
       - action: polars_with_columns
         comment: The number of distinct categories counted in the sample (only detected hits have a category). Every line of a sample carries the same number.
         named_exprs:
@@ -479,12 +716,12 @@ joins:
         named_exprs:
           hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
       - action: polars_with_columns
-        comment: Yes for a sample with at least 3 categories (Magiorakos 2012). A sample with no hit has 0 categories and is No.
+        comment: Yes for a sample with at least 3 categories (adapted from Magiorakos 2012). A sample with no hit has 0 categories and is No.
         named_exprs:
-          multiresistant: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
+          predicted_mdr: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
     tier2:
       one_row_per_sample:
-        ui_label: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)
+        ui_label: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)
         from: ResFinder_with_metadata
         steps:
         - action: polars_unique
@@ -494,9 +731,9 @@ joins:
           keep: first
           maintain_order: true
     tier3:
-      multiresistant_per_country:
-        ui_label: Samples per country and multi-resistance status, with 95% interval
-        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_source: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason. The plots stay apart so that a change for one never changes the other.'
+      predicted_mdr_per_country:
+        ui_label: Samples per country and predicted MDR, with 95% interval
+        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in predicted_mdr_per_source: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason. The plots stay apart so that a change for one never changes the other.'
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
@@ -505,10 +742,10 @@ joins:
           - country
           value: no country
         - action: polars_group_by
-          comment: The number of samples of each country that are not multi-resistant (No) and that are (Yes).
+          comment: The number of samples of each country that are not predicted multidrug-resistant (No) and that are (Yes).
           by:
           - country
-          - multiresistant
+          - predicted_mdr
           maintain_order: true
           named_aggs:
             n_samples: pl.len()
@@ -517,9 +754,9 @@ joins:
           named_exprs:
             group_n: pl.col('n_samples').sum().over('country')
         - action: polars_with_columns
-          comment: 'k: the samples of the country that are multi-resistant.'
+          comment: 'k: the samples of the country that are predicted multidrug-resistant.'
           named_exprs:
-            group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('country')
+            group_k: (pl.col('n_samples') * (pl.col('predicted_mdr') == 'Yes')).sum().over('country')
         - action: polars_with_columns
           comment: Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).
           named_exprs:
@@ -531,16 +768,16 @@ joins:
         - action: polars_with_columns
           comment: 'The text of the bar: the country, then k of n with the share and its interval (rounded for reading).'
           named_exprs:
-            group_label: pl.format('{}\n{} of {} multi-resistant\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
+            group_label: pl.format('{}\n{} of {} predicted MDR\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
         - action: polars_sort
           comment: 'The groups are not ranked: alphabetical order of the country, No before Yes.'
           by:
           - country
-          - multiresistant
+          - predicted_mdr
           maintain_order: true
-      multiresistant_per_source:
-        ui_label: Samples per source and multi-resistance status, with 95% interval
-        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in multiresistant_per_country: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason. The plots stay apart so that a change for one never changes the other.'
+      predicted_mdr_per_source:
+        ui_label: Samples per source and predicted MDR, with 95% interval
+        why: 'The two steps that compute the 95% interval (share_low, share_high) are written again in predicted_mdr_per_country: each plot has its own named T3 on the shared table one_row_per_sample, and a repeated step is stated with its reason. The plots stay apart so that a change for one never changes the other.'
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
@@ -549,10 +786,10 @@ joins:
           - source
           value: no source
         - action: polars_group_by
-          comment: The number of samples of each source that are not multi-resistant (No) and that are (Yes).
+          comment: The number of samples of each source that are not predicted multidrug-resistant (No) and that are (Yes).
           by:
           - source
-          - multiresistant
+          - predicted_mdr
           maintain_order: true
           named_aggs:
             n_samples: pl.len()
@@ -561,9 +798,9 @@ joins:
           named_exprs:
             group_n: pl.col('n_samples').sum().over('source')
         - action: polars_with_columns
-          comment: 'k: the samples of the source that are multi-resistant.'
+          comment: 'k: the samples of the source that are predicted multidrug-resistant.'
           named_exprs:
-            group_k: (pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('source')
+            group_k: (pl.col('n_samples') * (pl.col('predicted_mdr') == 'Yes')).sum().over('source')
         - action: polars_with_columns
           comment: Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).
           named_exprs:
@@ -575,12 +812,12 @@ joins:
         - action: polars_with_columns
           comment: 'The text of the bar: the source, then k of n with the share and its interval (rounded for reading).'
           named_exprs:
-            group_label: pl.format('{}\n{} of {} multi-resistant\n({}%, 95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
+            group_label: pl.format('{}\n{} of {} predicted MDR\n({}%, 95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))
         - action: polars_sort
           comment: 'The groups are not ranked: alphabetical order of the source, No before Yes.'
           by:
           - source
-          - multiresistant
+          - predicted_mdr
           maintain_order: true
   PlasmidFinder_with_metadata:
     ui_label: PlasmidFinder with metadata
@@ -678,12 +915,12 @@ joins:
 analysis_groups:
   AMR_Insight:
     ui_label: AMR Profiling Insight
-    description: Which samples are multi-resistant (at least 3 antimicrobial categories), by country and by source.
+    description: Which samples are predicted multidrug-resistant from their genes (at least 3 antimicrobial categories), by country and by source.
     plots:
-      multi_resistance_by_country:
-        ui_label: Multi-Resistance by Country
-        description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; adapted from the standard, which is made for measured resistance; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
-        from: multiresistant_per_country
+      predicted_mdr_by_country:
+        ui_label: Predicted MDR by Country
+        description: 'Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countries are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. A gene predicts resistance, it does not prove it.'
+        from: predicted_mdr_per_country
         theme: modif_theme_light
         layers:
         - name: plotnine_geom_col
@@ -707,27 +944,27 @@ analysis_groups:
             breaks_integer: true
         - name: plotnine_labs
           params:
-            title: Multi-resistant samples (at least 3 antimicrobial categories) by Country
-            caption: 'Multi-resistant: genes predict resistance in at least 3 antimicrobial categories.
+            title: Predicted multidrug resistance (from genes) by Country
+            caption: 'Predicted MDR: genes predict resistance in at least 3 antimicrobial categories
 
-              Sulfonamides and trimethoprim are one category, counted only with genes against both.
+              (rule adapted from Magiorakos et al. 2012; no susceptibility test was done).
 
-              Adapted from Magiorakos et al. 2012 (made for measured resistance); streptomycin and spectinomycin count.
+              Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.
 
-              All samples are counted; a sample with no resistance gene hit is No. The groups are not ranked.
+              Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.
 
-              A genotype predicts resistance, it does not prove it.'
+              All samples counted; no gene hit = No. Groups are not ranked.'
             x: Country
             y: Number of samples
-            fill: Multi-resistant
+            fill: Predicted MDR
         mapping:
           x: group_label
           y: n_samples
-          fill: multiresistant
-      multi_resistance_by_source:
-        ui_label: Multi-Resistance by Source
-        description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; adapted from the standard, which is made for measured resistance; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
-        from: multiresistant_per_source
+          fill: predicted_mdr
+      predicted_mdr_by_source:
+        ui_label: Predicted MDR by Source
+        description: 'Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. A gene predicts resistance, it does not prove it.'
+        from: predicted_mdr_per_source
         theme: modif_theme_light
         layers:
         - name: plotnine_geom_col
@@ -751,23 +988,23 @@ analysis_groups:
             breaks_integer: true
         - name: plotnine_labs
           params:
-            title: Multi-resistant samples (at least 3 antimicrobial categories) by Source
-            caption: 'Multi-resistant: genes predict resistance in at least 3 antimicrobial categories.
+            title: Predicted multidrug resistance (from genes) by Source
+            caption: 'Predicted MDR: genes predict resistance in at least 3 antimicrobial categories
 
-              Sulfonamides and trimethoprim are one category, counted only with genes against both.
+              (rule adapted from Magiorakos et al. 2012; no susceptibility test was done).
 
-              Adapted from Magiorakos et al. 2012 (made for measured resistance); streptomycin and spectinomycin count.
+              Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.
 
-              All samples are counted; a sample with no resistance gene hit is No. The groups are not ranked.
+              Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.
 
-              A genotype predicts resistance, it does not prove it.'
+              All samples counted; no gene hit = No. Groups are not ranked.'
             x: Source
             y: Number of samples
-            fill: Multi-resistant
+            fill: Predicted MDR
         mapping:
           x: group_label
           y: n_samples
-          fill: multiresistant
+          fill: predicted_mdr
   Plasmid_Insight:
     ui_label: Plasmid Dynamics
     description: In how many samples each plasmid type is found, by country.

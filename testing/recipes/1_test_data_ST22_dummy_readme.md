@@ -4,7 +4,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 ## 1. The question this recipe answers
 
-The recipe takes the results of a genome analysis of *E. coli* samples, one set of result files for all samples, and answers four questions:
+The recipe takes the results of a genome analysis of *E. coli* samples, one set of result files for all samples, and answers these questions:
 
 - Is the sequencing and the assembly of each sample good enough to use?
 - Which samples carry genes that predict resistance, and how many samples are predicted multidrug-resistant (from their genes), by country and by source?

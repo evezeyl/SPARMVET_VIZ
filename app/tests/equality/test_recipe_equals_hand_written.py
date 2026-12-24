@@ -1,4 +1,4 @@
-"""Each table the engine builds from the demo recipe `1_test_data_ST22_dummy` (the two hit tables, the metadata, the reference table, their two joins and the three plots that count samples) equals the one written by hand (EQUALITY-CHECK-1; re-pointed on 2026-11-29).
+"""Each table the engine builds from the demo recipe `1_test_data_ST22_dummy` (the two hit tables, the metadata, the reference table, their three joins and the three plots that count samples) equals the one written by hand (EQUALITY-CHECK-1; re-pointed on 2026-11-29).
 
 PROVISIONAL. The hand-written side (`reference_1_test_data_ST22_dummy.py`) is plain Polars and plotnine, written from
 the meaning of the recipe; see `README.md` for the independence rule. Data: the shipped clean files, and a deliberately
@@ -51,12 +51,14 @@ def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     assert dirty("ResFinder_with_metadata").height >= dirty("ResFinder").height
     assert dirty("ResFinder").join(dirty("metadata_schema"), on="sample_id", how="anti").height > 0
     joined = dirty("ResFinder_with_metadata")
+    # the gene kinds: biocide genes, genes not in the drug table; a sample with only biocide genes stays in both gene tables with an empty line
+    assert {"antimicrobial", "biocide", "not in the drug table"} <= set(dirty("ResFinder_genes")["gene_kind"].drop_nulls())
     # the cases of the rule at least 3 antimicrobial categories: a sample with 3 (Yes), unknown[...] values never counted, a drug not in the reference table, a missing phenotype told
-    assert set(joined["multiresistant"]) == {"Yes", "No"}
+    assert set(joined["predicted_mdr"]) == {"Yes", "No"}
     assert {"non-detection", "not in the reference table"} <= set(joined["category_note"].drop_nulls())
     assert joined.filter(pl.col("status") == "Detected", pl.col("predicted_phenotype").is_null()).height > 0
     # a sample with no country in the metadata is a group of its own in the figures
-    assert "no country" in scenarios.hand_plot_table("dirty", "multi_resistance_by_country")["country"].to_list()
+    assert "no country" in scenarios.hand_plot_table("dirty", "predicted_mdr_by_country")["country"].to_list()
 
 
 @pytest.mark.parametrize("scenario", scenarios.SCENARIOS_WITH_PLACES)
