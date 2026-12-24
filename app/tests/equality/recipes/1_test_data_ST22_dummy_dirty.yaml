@@ -11,13 +11,13 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.10'
+  version: '1.11'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
   ResFinder:
     ui_label: ResFinder
-    description: AMR gene detection (Gene detection)
+    description: 'AMR gene detection (Gene detection). The best hit of each gene in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. ResFinder never writes NaN: a sample added without a result is ''no hit''; a line that names a gene without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie.'
     source:
       type: local_tsv
     null_values:
@@ -48,11 +48,23 @@ data_schemas:
         original_name: '%Overlap'
         type: Float64
         ui_label: Overlap %
+      accession:
+        original_name: Accession
+        type: String
+        ui_label: NCBI Accession
     tier1:
       steps:
       - action: polars_with_columns
         named_exprs:
           status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
+      - action: polars_with_columns
+        comment: 'A NaN identity is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
+        named_exprs:
+          identity: pl.col('identity').fill_nan(None)
+      - action: polars_with_columns
+        comment: 'A NaN overlap is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
+        named_exprs:
+          overlap: pl.col('overlap').fill_nan(None)
       - action: polars_with_columns
         comment: 'Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29).'
         named_exprs:
@@ -84,13 +96,23 @@ data_schemas:
         - _first_line_of_sample
         - _keep
         - _line_number
+      - action: polars_with_columns
+        comment: 'An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results.'
+        named_exprs:
+          accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
       - action: polars_sort
-        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties.'
+        comment: 'Best hit first: identity, then overlap, both from the highest; among equal hits the lowest accession in text order (an empty accession comes last); if that is equal too, the first row of the file.'
         by:
         - identity
         - overlap
+        - accession
         descending:
         - true
+        - true
+        - false
+        nulls_last:
+        - false
+        - false
         - true
         maintain_order: true
       - action: polars_unique
@@ -120,6 +142,10 @@ data_schemas:
         comment: Its overlap is empty.
         named_exprs:
           overlap: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.Float64)).otherwise(pl.col('overlap'))
+      - action: polars_with_columns
+        comment: Its accession is empty.
+        named_exprs:
+          accession: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
       - action: polars_drop
         columns:
         - _no_hit_above_threshold
@@ -150,7 +176,7 @@ data_schemas:
           value: no hit
   PlasmidFinder:
     ui_label: PlasmidFinder
-    description: Plasmid detection (Gene detection)
+    description: 'Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result is ''no hit''; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie.'
     source:
       type: local_tsv
     null_values:
@@ -187,6 +213,14 @@ data_schemas:
         named_exprs:
           status: pl.when(pl.col('PlasmidFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
+        comment: 'A NaN identity is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
+        named_exprs:
+          identity: pl.col('identity').fill_nan(None)
+      - action: polars_with_columns
+        comment: 'A NaN overlap is made empty, so such a line does not count as a hit. Shipped example data: 0 rows.'
+        named_exprs:
+          overlap: pl.col('overlap').fill_nan(None)
+      - action: polars_with_columns
         comment: 'Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29).'
         named_exprs:
           _passes_thresholds: pl.col('PlasmidFinder_not_in_original_data') | ((pl.col('identity') > 90) & (pl.col('overlap') > 80))
@@ -217,13 +251,23 @@ data_schemas:
         - _first_line_of_sample
         - _keep
         - _line_number
+      - action: polars_with_columns
+        comment: 'An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results.'
+        named_exprs:
+          accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
       - action: polars_sort
-        comment: 'Best hit first: identity, then overlap, both from the highest; the file order is kept among ties.'
+        comment: 'Best hit first: identity, then overlap, both from the highest; among equal hits the lowest accession in text order (an empty accession comes last); if that is equal too, the first row of the file.'
         by:
         - identity
         - overlap
+        - accession
         descending:
         - true
+        - true
+        - false
+        nulls_last:
+        - false
+        - false
         - true
         maintain_order: true
       - action: polars_unique

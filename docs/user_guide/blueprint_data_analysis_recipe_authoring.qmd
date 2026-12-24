@@ -91,7 +91,7 @@ data_schemas:
 | `tier1` | Yes | The first tier: `steps` is the list of cleaning steps (can be empty `[]`). An optional `data_engine` is its first key; without it the data analysis recipe's `data_engine` applies |
 
 ::: {.callout-warning}
-**Column names must match exactly.** If your TSV has a header `Sample_ID` but your data analysis recipe says `sample_id`, the column will be silently skipped. Use `head -1 yourfile.tsv` to inspect the exact headers before writing `input_fields`.
+**Column names must match exactly.** If your TSV has a header `Sample_ID` but your data analysis recipe says `sample_id`, the app refuses the file and names the column. Use `head -1 yourfile.tsv` to inspect the exact headers before writing `input_fields`.
 :::
 
 ### Missing values: you must say how they are read

@@ -185,6 +185,17 @@ def data_file_lines(records: dict) -> list[str]:
     return lines
 
 
+# EXPORT-PROVENANCE-SILENT (D-0050): a detail of the provenance that could not be read is told on screen and written in the files of the bundle (PROVISIONAL words)
+NOT_RECORDED = "not recorded"
+NOT_RECORDED_HEADING = "Details this export could NOT record (the export was made without them):"
+
+
+def not_recorded_lines(missing: list) -> list[str]:
+    """One line per detail of `prov["not_recorded"]`, the same in README.txt and report.qmd. `why` is an error type or plain words: never the error's own
+    message, which can hold a path of this computer (D-1460)."""
+    return [f"{m['detail']}: {m['why']}" for m in missing or []]
+
+
 def build_export_provenance(
     *,
     now,
@@ -219,6 +230,8 @@ def build_export_provenance(
     naturally overlap — not full adoption, just aligned naming, so a future move to full
     adoption starts from something traceable.
     Headless-safe: takes plain Python objects, no Shiny imports.
+
+    A detail that cannot be read does not stop the export: it is listed in `not_recorded` (for the files of the bundle) and named in `problems` (for the screen).
     """
     import hashlib
     import os
@@ -231,39 +244,58 @@ def build_export_provenance(
     # W1 (D-0961): the app version, polars, plotnine and the commit come from the ONE function that reads them (`app/modules/app_versions.py`); `unknown` when a value cannot be read
     versions = _app_versions.current_versions()
     git_commit = versions["git_commit"]
-    release_version = "n/a"
-    try:
-        release_version = _sp.check_output(
-            ["git", "describe", "--tags", "--always"],
-            stderr=_sp.DEVNULL, text=True, encoding="utf-8",
-        ).strip()
-    except Exception:
-        pass
+    missing: list[dict] = []      # {"detail": what is not in the bundle, "why": error type or plain words}
+
+    already_said: set[str] = set()      # details that have a line of their own on screen: the combined line does not say them twice
+
+    def _missing(detail: str, why, *, said: bool = False) -> None:
+        missing.append({"detail": detail, "why": type(why).__name__ if isinstance(why, BaseException) else why})
+        if said:
+            already_said.add(detail)
+
+    for _key, _label in (("app", "the version of the app"), ("polars", "the version of Polars"), ("plotnine", "the version of plotnine"), ("git_commit", "the git commit of the app")):
+        if versions[_key] == _app_versions.UNKNOWN:
+            _missing(_label, "it could not be read")
+    release_version = _app_versions.release_field("release")      # a release build has no git: it says what it is in VERSION.txt
+    if release_version == _app_versions.UNKNOWN and _app_versions.is_release():      # never the git of a repository around a release
+        release_version = NOT_RECORDED
+        _missing("the release version", "VERSION.txt does not say it")
+    elif release_version == _app_versions.UNKNOWN:
+        release_version = NOT_RECORDED
+        try:
+            release_version = _sp.check_output(
+                ["git", "describe", "--tags", "--always"],
+                stderr=_sp.DEVNULL, text=True, encoding="utf-8",
+            ).strip()
+        except Exception as exc:
+            _missing("the release version (git describe)", exc)
 
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
     sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}
     try:
         import shiny as _shiny
-        sw_versions["shiny"] = getattr(_shiny, "__version__", "unknown")
-    except Exception:
-        pass
+        sw_versions["shiny"] = _shiny.__version__
+    except Exception as exc:
+        _missing("the version of Shiny", exc)
 
     # Data analysis recipe info (EXPORT-AUDIT-COMPLETE-1)
-    data_analysis_recipe_path_str = "n/a"
-    data_analysis_recipe_name = "n/a"
+    data_analysis_recipe_path_str = NOT_RECORDED
+    data_analysis_recipe_name = NOT_RECORDED
     try:
         # W2: the recipe the view RAN, the session's flat copy of its template: `orchestrator.recipe_file`
         _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
             data_analysis_recipe_path_str = recipe_file_words(_mp, getattr(bootloader, "project_root", None))      # D-1460: the path from the project root, else the file name; never an absolute path
             data_analysis_recipe_name = Path(str(_mp)).stem
+        else:
+            _missing("the name and the place of the recipe file", "the app knows no file for this recipe")
         _ran_on = orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None
         if _ran_on is not None:
             # W4a (D-1034): the copy is the file `<template id>.yaml` in the session's own folder; the bundle names it by the session and its hash (a path of this machine is not a reference)
             data_analysis_recipe_path_str = (f"the session's copy of the template, sessions/{_ran_on.session_id}/{Path(_ran_on.path).name} (hash {_ran_on.content_sha256})" if _ran_on.session_id
                                              else f"a copy of the template that is in no session yet (hash {_ran_on.content_sha256})")
-    except Exception:
-        pass
+    except Exception as exc:
+        _missing("the name and the place of the recipe file", exc)
     # which recipe the figures came from, in words a reader can check (W2): the session's flat copy of its template and the day it was taken, written in every bundle
     from app.modules.recipe_copy import run_record
     recipe_run_info = run_record(orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None, data_analysis_recipe_id, data_analysis_recipe_sha)
@@ -278,9 +310,14 @@ def build_export_provenance(
             data_files = data_file_records(orchestrator, data_analysis_recipe_id, {k: str(v) for k, v in (_src or {}).items()})
             data_source_paths = {k: Path(v).name for k, v in (_src or {}).items()}      # D-1460: the file name only, never a machine path
         except Exception as exc:
+            _missing("the data files (names, dates, sha256)", exc, said=True)
             problems.append(notice(
                 "The paths of the data files could not be read, so this export records no data file paths",
                 "reload the page (F5), check that the data folder of the recipe can be read and export again", exc))
+
+    for _table, _rec in sorted(data_files.items()):
+        if _rec.get("sha256") is None:
+            _missing(f"the date and the sha256 of the data file of the table {_table}", "the file could not be read")
 
     # Decision hashes per dataset from Parquet metadata (EXPORT-HASH-2)
     decision_hashes: dict[str, str] = {}
@@ -297,8 +334,8 @@ def build_export_provenance(
                     _h = get_parquet_metadata_hash(str(_pq))
                     if _h:
                         decision_hashes[_ds] = _h
-        except Exception:
-            pass
+        except Exception as exc:
+            _missing("the keys of the stored tables", exc)
 
     # hash of the audit steps and Reshuffle seed pins (it covers the audit steps and the Reshuffle seed pins, D-1330) — the fourth verification leg (ADR-097 decision 3). Confirmed missing
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
@@ -322,6 +359,12 @@ def build_export_provenance(
     uv_lock_sha256 = (
         hashlib.sha256(uv_lock_path.read_bytes()).hexdigest() if uv_lock_path.exists() else None
     )
+
+    unsaid = [m for m in missing if m["detail"] not in already_said]
+    if unsaid:
+        problems.append(notice(
+            "This export was made, but it could not record: " + "; ".join(not_recorded_lines(unsaid)) + ". README.txt, report.qmd and effective_run.yaml of the bundle say so",
+            "if you need these details, check that the app runs from a complete copy and that its files can be read, then export again"))
 
     return {
         "created_at": now.astimezone().isoformat(timespec="seconds"),
@@ -350,6 +393,7 @@ def build_export_provenance(
         "data_source_paths": data_source_paths,
         "data_files": data_files,
         "problems": problems,
+        "not_recorded": missing,
         # ADR-097 decision 3 — the four verification legs (recipe/data above; engine + T3 here):
         "audit_steps_sha256": audit_steps_sha256,
         "engine_fingerprint": engine_fingerprint(),
@@ -1545,6 +1589,7 @@ def define_export_server(input, output, session, *,
                 "contact": _contact["contact"],
                 "contact_source": _contact["contact_source"],
                 "software_versions": prov["software_versions"],
+                **({"not_recorded": prov["not_recorded"]} if prov["not_recorded"] else {}),
                 "data_source_paths": prov["data_source_paths"],
                 # S5: which data the figures came from, in words a reader can check: original name, date, sha256, read from the app's copy or the usual place
                 "data_files": prov.get("data_files", {}),
@@ -1775,6 +1820,8 @@ def define_export_server(input, output, session, *,
                 f"**Data analysis recipe:** {_qc(prov['data_analysis_recipe_name'])} — {_qc(prov['data_analysis_recipe_path'])}  ",
                 f"**Recipe the figures ran on:** {_qc(recipe_run_words(prov['recipe_run']))}  ",
                 "",
+                *([f"**{_qp(NOT_RECORDED_HEADING)}**", "", *[f"- {_qp(_line)}" for _line in not_recorded_lines(prov["not_recorded"])], ""]
+                  if prov["not_recorded"] else []),
                 "> The full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
                 "> Every export is written the same way (it holds the whole session, data files",
@@ -2112,6 +2159,7 @@ def define_export_server(input, output, session, *,
                 f"Release version  : {prov['release_version']}",
                 export_contact_readme_line(_contact),
                 "",
+                *([NOT_RECORDED_HEADING, *[f"  {_line}" for _line in not_recorded_lines(prov["not_recorded"])], ""] if prov["not_recorded"] else []),
                 "Reproducibility",
                 "-" * 40,
                 "See effective_run.yaml (included in this bundle) for the full verification",

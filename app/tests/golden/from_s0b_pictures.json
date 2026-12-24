@@ -1328,9 +1328,9 @@
        "width": 960
       },
       "plasmid_by_country": {
+       "width": 960,
        "height": 600,
-       "rgba_sha256": "90b7be41b4e4a02be5bf3237a29cc8a80602033a253ecd5f7bc9cb68abc14a2d",
-       "width": 960
+       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc"
       }
      }
     },
@@ -1347,9 +1347,9 @@
        "width": 960
       },
       "plasmid_by_country": {
+       "width": 960,
        "height": 600,
-       "rgba_sha256": "90b7be41b4e4a02be5bf3237a29cc8a80602033a253ecd5f7bc9cb68abc14a2d",
-       "width": 960
+       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc"
       }
      }
     },

@@ -10,7 +10,7 @@ The names you give in a recipe can end up as file and folder names in your expor
 |---|---|---|
 | Recipe id (the file name without `.yaml`) | Yes: the recipe file and the names of everything the app stores for it | Latin letters (with accents, such as æ ø å ä ö ü é), digits, `_` and `-`. Not a hyphen first. A digit first is fine (`3_test_no_joins`) |
 | Table id and join id | Yes: the stored tables, and the folders of an export | The same as the recipe id |
-| Plot id | Yes: `plots/<plot id>.png` in an export | A Latin letter first, then small letters, digits, `_` and `-` inside |
+| Plot id | Yes: `<table>/plots/<plot id>.png` in an export | A Latin letter first, then small letters, digits, `_` and `-` inside |
 | Group id | No: it is not a file name | Free text (`Quality Control`, `Cat 🐱`), except what no file name can hold: `< > : " / \ | ? *`, control characters, a space or a dot at the end |
 | `ui_label` (every visible name and title) | No | Free text, any language |
 | Column name | No | Anything a tab-separated header can hold; only a tab or a new line cannot be in a name |

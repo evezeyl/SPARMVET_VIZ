@@ -55,13 +55,14 @@ def test_the_same_columns_are_refused_as_before_only_the_words_changed(world, pl
         assert (old is None) == (new is None), (place, column, old, new)
 
 
-def test_at_the_resfinder_table_six_of_seven_columns_are_refused_with_a_real_reason_and_the_seventh_is_told_with_its_formula(world):
-    """The count of the walk: 1 join key, 5 columns a later step reads or a plot draws. The marker of the ids is read by formulas only: the app does not read them, so the drop is accepted and the
+def test_at_the_resfinder_table_six_of_eight_columns_are_refused_with_a_real_reason_and_the_other_two_are_accepted(world):
+    """The count of the walk: 1 join key, 5 columns a later step reads or a plot draws. `accession` (D-0111: it breaks a tie between two hits) is read only by the sort of this table's own tier 1,
+    which has run before the drop, so the drop is accepted. The marker of the ids is read by formulas only: the app does not read them, so the drop is accepted and the
     warning names the steps (D-0356, D-0927)."""
     place = "T1:ResFinder"
     found = {c: world.gate.plain_refusal(place, [c]) for c in columns_at(world, place)}
     refused = {c: said for c, said in found.items() if said}
-    assert len(found) == 7 and set(found) - set(refused) == {"ResFinder_not_in_original_data"}
+    assert len(found) == 8 and set(found) - set(refused) == {"accession", "ResFinder_not_in_original_data"}
     assert "key of a later join" in refused["sample_id"]
     for column in ("gene", "predicted_phenotype", "identity", "overlap", "status"):
         assert "read by a later step" in refused[column], (column, refused[column])

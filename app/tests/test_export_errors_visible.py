@@ -64,6 +64,9 @@ def _texts(notes, kind):
 def test_data_source_paths_that_cannot_be_read_are_a_problem_of_the_provenance():
     """MUTATION E1 fails here."""
     class Failing:
+        def recipe_file(self, recipe_id):
+            return __file__      # any file: the recipe detail can be read here
+
         def recipe_run(self, recipe_id):
             return None      # the view runs the recipe on disk (S6b)
 
@@ -76,9 +79,12 @@ def test_data_source_paths_that_cannot_be_read_are_a_problem_of_the_provenance()
     assert "data folder cannot be listed" in text and "data file" in text and ". Suggestion:" in text, text
 
 
-def test_data_source_paths_that_can_be_read_are_no_problem():
-    """The control."""
-    prov = _prov(SimpleNamespace(recipe_run=lambda recipe_id: None, get_source_files=lambda recipe_id: {"T": "/data/T.tsv"}))
+def test_data_source_paths_that_can_be_read_are_no_problem(tmp_path):
+    """The control: everything the provenance asks for can be read."""
+    table = tmp_path / "T.tsv"
+    table.write_text("a\n1\n", encoding="utf-8")
+    prov = _prov(SimpleNamespace(recipe_run=lambda recipe_id: None, recipe_file=lambda recipe_id: __file__,
+                                 get_source_files=lambda recipe_id: {"T": str(table)}))
     assert prov["data_source_paths"] == {"T": "T.tsv"} and prov["problems"] == []
 
 

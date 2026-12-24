@@ -36,7 +36,7 @@ FILES = {
 # The columns the recipe declares (`original_name` of the input_fields), in the file's order.
 COLUMNS = {
     "metadata": ["sample_id", "Source", "Year", "Country"],
-    "amr": ["sample_id", "Gene", "Predicted Phenotype", "%Identity", "%Overlap"],
+    "amr": ["sample_id", "Gene", "Predicted Phenotype", "%Identity", "%Overlap", "Accession"],
     "plasmid": ["sample_id", "Plasmid", "%Identity", "%Overlap", "Accession"],
 }
 # Staged recipes: scenario name -> (recipe id, data folder, the recipe's null_values)
@@ -176,24 +176,24 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
         row = pick(role, free)
         row[column] = value
         if role == "identity is NaN":
-            # a NaN is a number: it passes "identity > 90"; the overlap is set so that the row also passes "overlap > 80" and the NaN reaches the join (D-0757)
+            # the computer counts a NaN as larger than every number; the overlap is set above 80 so that only the rule about a NaN identity can remove the row (D-0113)
             row["%Overlap"] = "95"
     pick("sample_id missing (left key of the join)", free)["sample_id"] = ""
     pick("gene missing", free)["Gene"] = ""
     pick("phenotype in capitals", free)["Predicted Phenotype"] = "SULFISOXAZOLE"
     for _ in range(2):
         amr.append({"sample_id": "99999991", "Gene": "sul1", "Predicted Phenotype": "ampicillin",
-                    "%Identity": "95", "%Overlap": "85"})
+                    "%Identity": "95", "%Overlap": "85", "Accession": "AF024602"})
     log.append("- ResFinder: 2 rows appended for sample `99999991`, which is not in the metadata")
     # the multi-resistance rule (at least 3 antimicrobial categories, Magiorakos 2012) needs cases of its own
     for gene, phenotype in (("blaTEM-1B", "ampicillin"), ("tet(A)", "Tetracycline"), ("aac(3)-VIa", " GENTAMICIN ")):
-        amr.append({"sample_id": s_three, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "96", "%Overlap": "90"})
+        amr.append({"sample_id": s_three, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "96", "%Overlap": "90", "Accession": "AF024602"})
     log.append(f"- ResFinder: 3 rows appended for sample `{s_three}`: ampicillin, Tetracycline and ` GENTAMICIN ` (three categories, so multi-resistant; the case and the spaces of the drug name do not matter)")
     for gene, phenotype in (("sul1", "sulfisoxazole"), ("dfrA17", "trimethoprim"), ("qacE", "unknown[qacE_1_X68232]"), ("sitABCD", "unknown[sitABCD_1_AY598030]")):
-        amr.append({"sample_id": s_unknown, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "97", "%Overlap": "88"})
+        amr.append({"sample_id": s_unknown, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "97", "%Overlap": "88", "Accession": "AF024602"})
     log.append(f"- ResFinder: 4 rows appended for sample `{s_unknown}`: sulfisoxazole, trimethoprim and two `unknown[...]` values (two categories and two non-detections: not multi-resistant)")
     for gene, phenotype in (("aph(3')-Ia", "kanamycin"), ("tet(B)", "tetracycline"), ("ant(2'')-Ia", "Amikacin")):
-        amr.append({"sample_id": s_not_in_table, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "94", "%Overlap": "86"})
+        amr.append({"sample_id": s_not_in_table, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "94", "%Overlap": "86", "Accession": "AF024602"})
     log.append(f"- ResFinder: 3 rows appended for sample `{s_not_in_table}`: kanamycin, tetracycline and Amikacin (a drug that is not in the reference table: two categories, one hit with no category)")
 
     # --- PlasmidFinder

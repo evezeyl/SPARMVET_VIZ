@@ -20,7 +20,7 @@ A container is a sealed box that holds the app with its own Python, its librarie
 
 **The box uses nothing of your computer.** Python inside it runs isolated (`python -I`): the Python packages in your own home folder (`~/.local`), a `PYTHONPATH` or `PYTHONHOME` you have set, and any copy of the project on your computer are never loaded, with Podman, Docker and Apptainer alike. The same libraries are used on every computer, so the same data and recipe give the same figures. You can see it yourself: add `--isolation-report` after the image name and the box prints where every library is loaded from, then stops.
 
-So you make **two folders** on your own computer and give them to the box. `my_data` keeps your sessions, the data you upload, the audit logs and the exports. `recipes` keeps your recipes (the demo recipes are put there the first time). Make them in the folder where you will start the app:
+So you make **two folders** on your own computer and give them to the box. `my_data` keeps your sessions, the data you upload, the audit logs and the exports. `recipes` keeps your recipes (demo recipes that are missing are added at every start). Make them in the folder where you will start the app:
 
 ```
 mkdir my_data recipes
@@ -192,7 +192,7 @@ The box has four folders. Only the ones you mount are yours; the rest is the app
       exports/                   # a copy of every export
       logs/                      # console.log, id_logs/, audit_logs/
       tables/
-  recipes/                       # mount it: your recipes; the demo recipes are put there when it is empty
+  recipes/                       # mount it: your recipes; demo recipes that are missing are added at every start
   settings/                      # optional: sparmvet_settings.yaml (or SPARMVET_DEPLOYMENT)
 ```
 
