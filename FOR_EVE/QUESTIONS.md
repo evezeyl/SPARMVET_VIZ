@@ -1245,6 +1245,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **460 (demo figures; do the new figures look right) :** Her answer (Eve, 2026-12-24), changes wanted: (1) multi-resistance by source and by country: more vertical space between the lines of text under the x axis; (2) heatmaps: the grid lines frame the cells instead of running through the middle of each gene; (3) virulence genes per sample: a fill colour, for example by gene, so that the figure is more informative and less dull; (4) plasmids by country: one panel with the bars filled by country, so that countries can be compared. For (4) she chooses (Eve, 2026-12-24): the percentage of the samples of each country, with the number of samples of each country given, in the legend or where it is possible.
 
+**461 (demo data; names from two databases with no licence found) :** Her answer (Eve, 2026-12-24): A, only the names and the GenBank numbers are used, both databases are cited, and the demo data go on. The demo data are there to show what the app can do.
+
 
 
 
