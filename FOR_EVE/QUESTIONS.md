@@ -1187,6 +1187,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **431 (demo recipe; new demo data, choice 2 of 3: the reference entries) :** Her answer (Eve, 2026-12-24): option A, real public reference entries (sequence types with their alleles, gene names and accessions, plasmid names), listed with source, date and licence; the licences are read before publication. Sequence type 22 appears in the data.
 
+**432 (demo recipe; resistance heatmap, items 383 and 384, choice 3 of 3) :** Her answer (Eve, 2026-12-24): option B. Genes whose drugs are only in the second phenotype column (qacE, sitABCD) get their category from it for the heatmap only; the multi-resistance count stays as today. The two-category gene case is tested on a small made table, not shown in the demo (the guide says so).
+
 
 
 
