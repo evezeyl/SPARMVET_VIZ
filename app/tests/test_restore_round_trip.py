@@ -609,7 +609,7 @@ def test_a_reshuffled_plot_is_drawn_as_the_same_picture_after_restore_and_import
     live.step(**T(J2, F("n", "ge", operand=1))[1])
     first = picture(live)
     assert picture(live) == first, "the same figure twice gives the same bytes"
-    live.input.values["plot_reshuffle_btn_pj"] = 1
+    live.input.values["plot_reshuffle_click_pj"] = [RID, live.state()["session_id"]]     # the click carries the recipe and session its button was drawn for
     live.effect("_handle_reshuffle")
     pins = live.state()["plot_overrides"]
     assert pins["subtab_pj"]["random_state"] is not None, live.home.notes
