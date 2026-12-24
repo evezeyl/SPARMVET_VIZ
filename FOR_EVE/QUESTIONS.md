@@ -1377,6 +1377,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **521 (2026-12-24) Priority of the cleaning.** If cleaning can make the work faster, it gets a higher priority. READING, flagged: the cleaning that speeds up comes first (slow and unneeded tests, the old task list, the rules and instructions the agents read at the start); the rest of the cleaning keeps its place.
 
+**522 (2026-12-24) Shorter testing before a merge.** B then A: from now the merges are smaller, with the changes of the page files (JavaScript and style sheet) gathered in one of them; then the script that chooses the browser tests is taught to choose for those files too, with the whole list run after the merge. Before that is used it is checked against recent merges: it must have chosen every test that found a fault.
+
 
 
 
