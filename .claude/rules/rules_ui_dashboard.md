@@ -23,7 +23,7 @@ Design: the gatekeeper ("Confirm and add"): `.claude/design/spaces/HOME.md` sect
 ## 3. App features
 
 Design: the matrix of components by app features file, the definitions of exploration and audit, the flags: `.claude/design/app_features_scoping_guide.md` section 3 (the matrix is checked against the files there); `.claude/rules/rules_app_features_flags.md` keeps the flag rules and the matrix that a test reads.
-**`qa` app features:** Mirrors `developer` flags but sets `automation.ghost_save.enabled: false` for deterministic Playwright runs (no background ghost writes during smoke tests). It is the recommended `SPARMVET_APP_FEATURES` for CI.
+**`qa` app features:** the preset of the automated tests (`rules_verification_testing.md` section 8).
 Design: the selector flag, `testing_mode`, pipeline sets in production mode, the right sidebar layout: `.claude/design/app_features_scoping_guide.md` sections 2 to 4.
 ## 4. Coding Standards & Execution
 
@@ -31,14 +31,9 @@ Design: the state object `home_state`: `.claude/design/spaces/HOME.md`, the sect
 Design: the audit step kinds and the check of an audit recipe (D-0322): `.claude/design/spaces/HOME.md` section 8; `.claude/design/recipe_format_spec.md`.
 Design: the unified theater, the mode and the data choice, one plot area in Audit mode: `.claude/design/spaces/HOME.md` sections 4, 5, 10.
 Design: group tabs and plot sub-tabs: `.claude/design/spaces/HOME.md` section 5.
-- **CSS Layer (The High-Density Shell)**:
-  - **Background**: Body and Theater background MUST use **Neutral Grey (#d1d1d1)** for premium white-card contrast.
-  - **Sidebars**: MUST use **Dark Grey (#c0c0c0)** sidebar backgrounds for visual symmetry.
-  - **Gaps**: All structural gaps (between sidebars, theater, and cards) MUST be standardized at **10px** to balance breathing room with screen utility.
-  - **Density Optimization**: Navigation sidebars MUST use collapsible accordions and ultra-high-density inputs (uppercase labels, <4px margins) to minimize vertical scrolling.
+- **CSS Layer (The High-Density Shell)**: colours, sizes, gaps, buttons and node colours are in `rules_css_style_spec.md` (sections 1, 3 and 4).
+  - **Density Optimization**: Navigation sidebars MUST use collapsible accordions and compact inputs to minimize vertical scrolling.
   - **Alignment**: Primary module headers (e.g., "Pipeline Audit") and theater titles (e.g., "SPARMVET Home") MUST be perfectly centered via flex-alignment.
-  - **Buttons**: Action buttons (e.g., "Reset Sync", "Apply") MUST use the standard **SPARMVET Blue (`#345beb`)** `btn-primary` class unless specifically designated as destructive. Note: `#0d6efd` is Bootstrap's default and must NOT be used — it conflicts with the locked accent colour. Destructive = amber `#ffc107`. Teal `#10a395` = export/ingest actions only.
-  - **Nodes**: The `violet` (#f3e5f5) inherited rows and `yellow` (#fffde7) sandbox rows must strictly maintain the visual standard.
   - **ID Sanitation**: ALL major theater components MUST use dynamic IDs based on the active sidebar module (ADR-036) to ensure complete DOM clearing during module context switches.
 
 ## 5. Architectural Invariants (Gallery & Caching)
@@ -49,9 +44,8 @@ Design: group tabs and plot sub-tabs: `.claude/design/spaces/HOME.md` section 5.
 - **Hierarchical Asset Caching (TBD-02)**: The Bootloader MUST implement a single source of truth static dict for all materialized/parsed assets natively at runtime to prevent repetitive file-IO overhead.
   - Cache Hierarchy Contract: `_asset_cache[data_analysis_recipe_id][dataset_id][plot_id][asset_type]`
 - **Gallery Taxonomy & Indexing (ADR-037)**: The Gallery UI MUST NOT perform direct filesystem scans or YAML parsing for filtering.
-  - Filtering logic MUST rely exclusively on the pre-computed `gallery_index.json` (Pivot-Index).
+  - The index is the sole source and is never edited by hand: `rules_gallery_standards.md` section 5.
   - The UI is responsible for performing set-intersections against the pivot IDs to provide zero-latency responses.
-  - The index MUST be maintained via the `refresh_gallery.py` utility `assets/scripts/refresh_gallery.py`.
 
 ## 6. Headless Playwright Smoke Testing (Mandatory Verification Gate)
 
@@ -101,33 +95,14 @@ PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capp
 PYTHONPATH=. ./.venv/bin/python -c "from app.src.main import app; print('OK')"
 ```
 
-### App features for automated testing
-
-Use `SPARMVET_APP_FEATURES=qa` for all automated runs. The `qa` app features has all flags ON and
-`ghost_save.enabled: false` — deterministic behaviour without auto-saves interfering with
-DOM state. See `config/app_features/qa.yaml`.
-
-### Critical patterns
-
-- **`_wait_shiny(page)`**: always call after any interaction that triggers a Shiny reactive.
-  Uses `document.documentElement.classList.contains('shiny-busy')` — do not skip this.
-- **Group tab selectors**: use `.nav-link:has-text('Quality Control')` (partial text, emoji-safe).
-  Role-based selectors (`get_by_role("tab")`) fail on emoji-containing labels.
-- **`fb_op` select**: `filter_form_ui` re-renders when `fb_col` changes, detaching `fb_op` from DOM.
-  Always call `_wait_shiny()` after column selection before touching operator or value fields.
-- **No runtime app features selector**: `#app_features_selector` does not exist; app features is launch-time
-  config (`SPARMVET_APP_FEATURES`). The old `test_reactive_shell.py` (app features switch, Apply gate label)
-  was removed 2026-11-06; its Apply-gate logic is covered by `test_session_manager.py` and a UI-level
-  test is open as AUDIT-GATE-UI-1.
-- **Libs**: all of `libs/` collects and passes under `pytest libs` (2026-11-06); no lib needs to be
-  excluded any more (`generator_utils` was renamed to `test_lab`, ADR-084).
+The `qa` preset, `_wait_shiny`, the selectors and the other pitfalls of the browser tests: `rules_verification_testing.md` section 8.
 
 ### Decision table
 
 | Test scope | Command |
 |---|---|
 | Fast regression only | `pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q` |
-| Full gate (required before merge) | Add `SPARMVET_APP_FEATURES=qa pytest app/tests/test_shiny_smoke.py -v` |
+| Before a merge | the headless suite and the selected browser files: `rules_verification_testing.md` section 8 |
 | Home Theater change (Phase 24+) | Both above + the app import of the commands above |
 
 ---
