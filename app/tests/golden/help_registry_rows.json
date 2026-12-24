@@ -162,7 +162,7 @@
  },
  {
   "Category": "numeric",
-  "Description": "Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step.",
+  "Description": "Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step. A number exactly halfway goes to the even one (2.5 to 2).",
   "Name": "`polars_round`",
   "Type": "action",
   "YAML Example": "- action: polars_round\n  columns: [identity]\n  decimals: 1"
@@ -813,10 +813,10 @@
  },
  {
   "Category": "annotation",
-  "Description": "Compute a summary function (plotnine default: mean_cl_boot, a random bootstrap interval) for each x group; use to overlay group summaries on geom_point or geom_jitter layers. The app fixes the seed of the bootstrap (default 0), so the same recipe gives the same picture.",
+  "Description": "Compute a summary function (plotnine default: mean_cl_boot, a random bootstrap interval) for each x group; use to overlay group summaries on geom_point or geom_jitter layers. The app fixes the seed of the bootstrap (default 0), so the same recipe gives the same picture. mean_se divides by n and not by n minus 1, so its bar is shorter than the usual standard error.",
   "Name": "`plotnine_stat_summary`",
   "Type": "component",
-  "YAML Example": "layers:\n  - name: plotnine_stat_summary\n    params:\n      fun_data: mean_se"
+  "YAML Example": "layers:\n  - name: plotnine_stat_summary\n    params:\n      fun_data: mean_se  # divides by n, not n minus 1"
  },
  {
   "Category": "distribution",
@@ -946,10 +946,10 @@
  },
  {
   "Category": "distribution",
-  "Description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means. With mean_cl_boot (random) the app fixes the seed (default 0), so the same recipe gives the same picture.",
+  "Description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means. With mean_cl_boot (random) the app fixes the seed (default 0), so the same recipe gives the same picture. mean_se divides by n and not by n minus 1, so its bar is shorter than the usual standard error.",
   "Name": "`plotnine_stat_summary_bin`",
   "Type": "component",
-  "YAML Example": "layers:\n  - name: plotnine_stat_summary_bin\n    params:\n      fun_data: mean_se\n      bins: 20"
+  "YAML Example": "layers:\n  - name: plotnine_stat_summary_bin\n    params:\n      fun_data: mean_se  # divides by n, not n minus 1\n      bins: 20"
  },
  {
   "Category": "annotation",
