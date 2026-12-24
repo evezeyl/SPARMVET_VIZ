@@ -541,7 +541,7 @@ def test_the_line_at_the_top_says_how_many_pairs_were_left_out_for_their_numbers
         (tmp_path / name).write_text(text, encoding="utf-8")
     _read_set(m, {n: tmp_path / n for n in ("meta.tsv", "data.tsv")}, {"meta.tsv": "sample_id", "data.tsv": "sample_id"}, "meta.tsv")
     m.check()
-    assert "1 pair of ids differs only in its numbers, so it is not suggested as similar spellings" in m.summary()
+    assert "2 ids without a match differ only in the numbers from other ids" in m.summary()
 
 
 def test_the_tick_for_typing_errors_in_the_numbers_is_on_at_the_start_and_turning_it_off_is_said(tmp_path):

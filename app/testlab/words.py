@@ -331,7 +331,7 @@ SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
 SIMILAR_HELP = ('The number is how much of two spellings is the same, from 0.50 (about half) to 1.00. Capitals and separators count here: "Ola_Vet" and "ola-vet" are 0.57 alike '
                 '(a difference of capitals or separators only is suggested by another check, at every value). Invisible characters, unusual spaces and end spaces are set aside, and '
                 'words parted by spaces may stand in another order: "north Oslo" and "Oslo north" are 1.00 alike. A lower value gives more suggestions, and more false ones. '
-                'Two ids that differ only in their numbers, such as "sample_001" and "sample_002", are suggested only by the check below; the line at the top says how many pairs were left out. '
+                'Two ids that differ only in their numbers are suggested only by the check below, and a pair that meets it is suggested whatever the number here says. '
                 'It only chooses which pairs are suggested: it changes no value by itself. It does not change the suggestions for the same parts in another order, or for a '
                 'beginning or an ending in front of or behind an id. Decisions you have taken stay.')
 

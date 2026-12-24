@@ -1010,9 +1010,9 @@ def numbered_set(tmp_path):
 
 def test_the_report_says_how_many_pairs_differ_only_in_their_numbers(tmp_path):
     run = Run(numbered_set(tmp_path), clock=TICK)
-    assert similar_of(run) == [] and run.numbers_only() == 1
+    assert similar_of(run) == [] and run.numbers_only() == 2
     run.write(tmp_path / "out")
-    assert "1 pair of ids differs only in its numbers, so it is not suggested as similar spellings" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert "2 ids without a match differ only in the numbers from other ids: no suggestion is made" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
 
 
 def test_a_record_that_decided_a_pair_of_numbers_is_not_applied_and_says_why(tmp_path, monkeypatch):
@@ -1054,9 +1054,9 @@ def test_turning_the_check_off_leaves_the_pair_out_says_so_and_is_recorded_and_r
     run = Run(sources, clock=TICK)
     assert run.numbers_check and len(similar_of(run)) == 1
     run.set_numbers_check(False)
-    assert similar_of(run) == [] and run.numbers_only() == 1
+    assert similar_of(run) == [] and run.numbers_only() == 2
     run.write(tmp_path / "out")
-    assert "The check for a typing error in the numbers is off: 1 pair of ids that differs only in the numbers is left out." in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert "The check for a typing error in the numbers is off: 2 ids without a match differ only in the numbers from other ids, and no suggestion is made for that." in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
     assert yaml.safe_load((tmp_path / "out" / "decisions.yaml").read_text(encoding="utf-8"))["numbers_check"] is False
     other = Run(sources, clock=TICK)
     plan = other.reuse_plan(tmp_path / "out" / "decisions.yaml")
@@ -1090,3 +1090,18 @@ def test_a_replayed_decision_is_not_applied_when_one_of_the_ids_has_a_match_now(
     second = Run([sources[0], src(amr, id_column="id")], clock=TICK)
     (decision,) = second.reuse_plan(tmp_path / "out" / "decisions.yaml").decisions
     assert not decision.applies and "one of them has a match" in decision.reason
+
+
+def test_a_decision_on_a_short_pair_below_the_value_is_not_marked_as_not_asked(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", tsv(["id"], ["S1"], ["zz"]))
+    data = put(d, "data.tsv", tsv(["id"], ["S2"], ["zz"]))
+    run = Run([src(meta, id_column="id", is_metadata=True), src(data, id_column="id")], clock=TICK)
+    (item,) = similar_of(run)
+    run.decide(item.id, assistant.USE, value="S1")
+    assert not run.not_suggested()
+    run.set_similar_threshold(0.9)
+    assert not run.not_suggested()
+    run.set_numbers_check(False)
+    assert len(run.not_suggested()) == 1

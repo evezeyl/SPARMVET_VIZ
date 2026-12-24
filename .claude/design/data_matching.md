@@ -60,7 +60,7 @@ The kinds with examples (round 4 design 5.2; PROVISIONAL examples):
 | separator missing | `S-009` / `S009`; also joins `S1-2` and `S12` |
 | leading zeros | `S001` / `S01` / `S1`; also joins different samples when both exist |
 | one id inside another (`AFFIX`) | `S001` / `S001_R1`; PROVISIONAL, pipelines add suffixes |
-| similar spelling | `oslo-7` / `osol-7`; a guess; a pair that differs only in its numbers, such as `S011` / `S001`, only when neither id has a match and one digit differs or two neighbouring digits are swapped (items 473, 515; TEST_LAB can turn it off, item 517); TEST_LAB lists it as an item (section 3.4); HOME warns of it only for an id with no match in another table (D-1287) |
+| similar spelling | `oslo-7` / `osol-7`; a guess; a pair that differs only in its numbers, such as `S011` / `S001`, only when neither id has a match and one digit differs or two neighbouring digits are swapped (items 473, 515; whatever the similarity value; TEST_LAB can turn it off, item 517); TEST_LAB lists it as an item (section 3.4); HOME warns of it only for an id with no match in another table (D-1287) |
 
 Which values are compared (design 5.2, PROVISIONAL): the id columns of all files form one set (a group may span the metadata and a data table, each member with its files and lines); every other column is grouped within its own column of its own file, so a choice for `NO` in `country` never reaches `NO` in another column.
 

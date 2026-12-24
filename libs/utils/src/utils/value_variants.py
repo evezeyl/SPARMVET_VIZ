@@ -290,7 +290,8 @@ def numbers_pair_suggested(first: str, second: str, first_in: Collection[str], s
 def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[str], group_of: Optional[Mapping[str, Collection[str]]] = None,
                   threshold: Optional[float] = None, cap: Optional[int] = None, numbers_check: bool = True) -> SimilarResult:
     """The similar spellings: ids that are missing from at least one file (table) of the set, against the ids of the other files; the measure is `difflib`'s ratio of
-    the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair of two ids that are both present in
+    the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair that meets `numbers_pair_suggested` is offered whatever
+    the threshold, when `numbers_check` is on. A pair of two ids that are both present in
     every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered. A pair that differs only in its numbers is
     offered only when `numbers_pair_suggested` says so and `numbers_check` is on (the user of TEST_LAB may turn it off); else it is listed in `numbers_only`. Only ids
     with no match in another file are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
@@ -313,6 +314,8 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     key1 = {v: cleaned(v) for v in values}
     key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
     cand_set = set(candidates)
+    # two ids can be a typing error of each other only when they are the same text apart from which digits stand there: a cheap test before the rule
+    shape = {v: _DIGIT.sub("0", k) for v, k in key1.items()} if numbers_check else {}
     out, compared, numbers_only = [], 0, []
     for c in candidates:
         sm = difflib.SequenceMatcher(None, autojunk=False)
@@ -329,7 +332,8 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
             compared += 1
             ratio = 0.0
             sm.set_seq1(key1[o])
-            if sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold:
+            typo = numbers_check and shape[c] == shape[o] and numbers_pair_suggested(c, o, seen_in[c], seen_in[o])
+            if typo or (sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold):
                 ratio = sm.ratio()
             if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted
                 if tok is None:
@@ -337,7 +341,7 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
                     tok.set_seq2(key2[c])
                 tok.set_seq1(key2[o])
                 ratio = max(ratio, tok.ratio())
-            if ratio >= threshold:
+            if typo or ratio >= threshold:
                 first, second = sorted((c, o))
                 if differ_only_in_numbers(first, second) and not (numbers_check and numbers_pair_suggested(first, second, seen_in[first], seen_in[second])):
                     numbers_only.append((first, second))

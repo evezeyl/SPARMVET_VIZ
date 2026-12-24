@@ -104,14 +104,14 @@ _LINE_BREAKS = "\n\r" + chr(0x2028) + chr(0x2029)
 PENDING, ACCEPTED, KEPT = "pending", "accepted", "kept"
 
 
-def numbers_only_line(pairs: int, check: bool = True) -> str:
-    """The one line about the pairs of ids that differ only in their numbers and are left out; with the check for a typing error turned off it says so."""
-    what = "1 pair of ids that differs" if pairs == 1 else f"{pairs:,} pairs of ids that differ"
-    verb = "is" if pairs == 1 else "are"
+def numbers_only_line(ids: int, check: bool = True) -> str:
+    """The one line about the ids without a match that differ only in their numbers from another id and get no suggestion for it; with the check for a typing error turned
+    off it says so."""
+    what = "1 id without a match differs" if ids == 1 else f"{ids:,} ids without a match differ"
+    pairs = f"{what} only in the numbers from other ids"
     if not check:
-        return f"The check for a typing error in the numbers is off: {what} only in the numbers {verb} left out."
-    one = f"{'1 pair of ids differs only in its' if pairs == 1 else f'{pairs:,} pairs of ids differ only in their'} numbers, so {'it is' if pairs == 1 else 'they are'} not suggested as similar spellings"
-    return f"{one} (one of the two ids has a match, or they differ by more than one digit or one swap)."
+        return f"The check for a typing error in the numbers is off: {pairs}, and no suggestion is made for that."
+    return f"{pairs}: no suggestion is made for those pairs (only for one different digit, or two swapped neighbours, between two ids without a match)."
 
 
 class AssistantError(ValueError):
@@ -743,7 +743,8 @@ class Run:
         left = [e for e in self.active_decisions() if e.kind == "LostPartner"]
         asked = {i.id: _signature(i.payload) for i in self.items if isinstance(i.payload, LostPartner)} if left else {}
         pairs = [e.number for e in self.active_decisions()
-                 if e.kind == "SimilarPair" and ((not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold)
+                 if e.kind == "SimilarPair" and ((not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold
+                                                  and not (self._numbers_check and vv.numbers_typing_error(e.names[0][0], e.names[1][0])))
                                                  or (not self._numbers_check and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0])))]
         return frozenset(pairs + [e.number for e in left if asked.get(e.item) != e.signature])
 
@@ -1473,7 +1474,7 @@ class Run:
         return "Not written: " + " ".join(parts) + " Decide them, or save your choices so far."
 
     def numbers_only(self) -> int:
-        """How many pairs of ids are not suggested because they differ only in their numbers (item 473)."""
+        """How many ids without a match are in a pair that differs only in its numbers and is not suggested (items 473, 515)."""
         return self._state().findings.similar.numbers_only
 
     def similar_stop(self) -> Optional[cleaning.Similar]:

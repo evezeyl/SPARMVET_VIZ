@@ -110,3 +110,24 @@ def test_a_pair_below_the_value_is_not_counted():
 def test_leading_zeros_stays_its_own_kind():
     groups, _ = vv.lookalike_groups({"S1": [("a", None)], "S01": [("b", None)]}, ["a", "b"], vv.HOME_KINDS)
     assert [g.kind for g in groups] == ["leading_zeros"]
+
+
+# ---- a likely typing error is a guess of its own, whatever the value of the similar spellings (its rule names no value)
+
+@pytest.mark.parametrize("first,second", [("S1", "S2"), ("S12", "S21"), ("7", "8"), ("A1", "A2")])
+def test_a_short_pair_below_the_value_is_offered_by_the_rule_and_not_when_the_check_is_off(first, second):
+    result = similar(first, second, 1.0)
+    assert offered(result) == [(first, second)] and result.pairs[0].ratio < 1.0 and result.numbers_only == ()
+    off = vv.similar_pairs({first: {"a"}, second: {"b"}}, {"a", "b"}, None, 0.5, 1000, numbers_check=False)
+    assert off.pairs == ()
+
+
+def test_the_value_does_not_bring_in_a_short_pair_that_does_not_meet_the_rule():
+    assert vv.similar_pairs({"S1": {"a", "c"}, "S2": {"b"}}, {"a", "b", "c"}, None, 1.0, 1000).pairs == ()       # S1 has a match
+    assert similar("S1", "S11", 1.0).pairs == () and similar("S12", "S34", 1.0).pairs == ()
+    assert similar("ab", "ac", 1.0).pairs == ()                                                                # no number differs
+
+
+def test_home_warns_of_a_short_pair_that_meets_the_rule():
+    groups, _ = vv.lookalike_groups({"S1": [("a", None)], "S2": [("b", None)]}, ["a", "b"], vv.HOME_KINDS)
+    assert [(g.kind, [m.value for m in g.members]) for g in groups] == [("similar_spelling", ["S1", "S2"])]
