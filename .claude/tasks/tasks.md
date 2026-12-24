@@ -1737,7 +1737,7 @@ Deferred by the owner to her own testing (2026-11-20 evening; no ledger line):
 - [tasks_archive_infrastructure.md](archives/tasks_archive_infrastructure.md)
 - [tasks_archive_integration_qa.md](archives/tasks_archive_integration_qa.md)
 - [tasks_archive_viz_factory.md](archives/tasks_archive_viz_factory.md)
-- Older archive and plan files of this folder are indexed in `.claude/INDEX.md`.
+- Older archive and plan files are in `.claude/tasks/archives/` and `.claude/tasks/outdated/`.
 - [tasks_archive_home_audit.md](tasks_archive_home_audit.md) — HOME audit build and the audit redesign, done items (with the wave 2 move of 2026-11-26)
 - [tasks_archive_backlog.md](tasks_archive_backlog.md) — recipe format, configuration and backlog, done items (with the wave 2 move)
 - [tasks_archive_decisions_2026_11_15.md](tasks_archive_decisions_2026_11_15.md), [tasks_archive_tasks_2026_11_16.md](tasks_archive_tasks_2026_11_16.md), [tasks_archive_tasks_2026_11_17.md](tasks_archive_tasks_2026_11_17.md) — done items of those days (with the wave 2 move)

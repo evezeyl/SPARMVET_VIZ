@@ -56,6 +56,7 @@ REMOVED_NAMES = {
     "audit_parity_coverage.py": "removed: the registry tests of libs/ cover it",
     "audit_library_tests.py": "removed: the headless test gate covers it",
     "STATE_NOW.md": "now tmpAI/coordinator/progress_<date>.md",
+    ".claude/INDEX.md": "removed: search with Grep or Glob",
 }
 
 BUILTIN_AGENTS = {"general-purpose", "explore", "plan", "fork", "claude"}
