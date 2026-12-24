@@ -74,12 +74,15 @@ def release_field(key: str) -> str:
 
 @lru_cache(maxsize=1)
 def git_commit() -> str:
-    """The short commit of the code that runs: `VERSION.txt` of a release, else the checkout's git; `unknown` when it cannot be read. Read once per process: the running code does not change
+    """The short commit of the code that runs: `VERSION.txt` of a release, else the git of the app's own folder; `unknown` when it cannot be read or the folder is no git checkout. Read once per process: the running code does not change
     under it. In a release git is never asked, so that a release unzipped inside another repository never reports that repository's commit."""
     if is_release():
         return release_field("git_commit")
+    app_folder = git_checkout_root()      # as the release name of an export: never the repository around the app's folder
+    if app_folder is None:
+        return UNKNOWN
     try:
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(app_folder), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
         return out or UNKNOWN
     except Exception:       # noqa: BLE001
         return UNKNOWN

@@ -49,7 +49,7 @@ from test_lab import reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 
 # @deps
-# provides: function:separate_outputs, Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
+# provides: function:column_names, function:separate_outputs, Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
 # consumes: test_lab.change_tables (the change tables), test_lab.reading (the strict read with the line of every row), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
 # consumed_by: libs/test_lab/tests/test_anonymiser.py
 #              app/handlers/test_lab_handlers.py (old screen; app/testlab in TL9)
@@ -106,6 +106,16 @@ class FormatRefused(ValueError):
 
 class MappingRefused(ValueError):
     """A mapping file that cannot be used."""
+
+
+def _separator_of(name: str) -> str:
+    return "\t" if Path(name).suffix.lower() in (".tsv", ".txt") else ","
+
+
+def column_names(path: str | Path, name: str) -> list[str]:
+    """The column names of a file, for the choice of the id column. `name` is the user's file name, it decides the separator as in `anonymise`. No type is read from the values, so a column
+    that holds text after many numbers does not stop the reading."""
+    return pl.read_csv(path, separator=_separator_of(name), n_rows=0, infer_schema_length=0).columns
 
 
 def _make_sequential_id(i: int, prefix: str) -> str:
@@ -450,7 +460,7 @@ class Anonymiser:
     @staticmethod
     def _read_table(filepath: Path, id_column: str, *, restoring: bool = False) -> "_Table":
         """Read a prepared copy strictly (UTF-8) through `test_lab.reading` with the line of every row; refuse a missing id with its file and line."""
-        sep = "\t" if filepath.suffix.lower() in (".tsv", ".txt") else ","
+        sep = _separator_of(filepath.name)
         read = reading.read_text(filepath, "utf-8", sep)
         if id_column not in read.headers:
             if restoring:

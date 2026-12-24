@@ -216,6 +216,22 @@ def test_labels_are_made_different_with_the_first_free_number():
     assert sr.default_label("recipe", "2026-12-23", ["recipe (2026-12-23)", "recipe (2026-12-23) (3)"]) == "recipe (2026-12-23) (2)"
 
 
+@pytest.mark.parametrize("typed,taken,want", [
+    ("X (2)", ["X", "X (2)"], "X (3)"),                                  # continues "X": our counter
+    ("X (3)", ["X (2)", "X (3)"], "X (4)"),                              # continues "X (2)"
+    ("X (4)", ["X", "X (3)", "X (4)"], "X (2)"),                         # our counter; the next free number of the name
+    ("X (3)", ["X", "X (3)"], "X (3) (2)"),                              # no "X (2)": it continues nothing, the typed name is kept whole
+    ("X (2)", ["X (2)"], "X (2) (2)"),                                   # no "X"
+    ("Trial (2019)", ["other"], "Trial (2019)"),                         # free: as typed
+    ("Trial (2019)", ["Trial (2019)"], "Trial (2019) (2)"),
+    ("Trial (2019)", ["Trial", "Trial (2019)"], "Trial (2019) (2)"),     # "Trial" alone does not make 2019 a counter
+    ("X (1)", ["X", "X (1)"], "X (1) (2)"),                              # we never write " (1)"
+    ("X (02)", ["X", "X (02)"], "X (02) (2)"),                           # nor a leading zero
+])
+def test_unique_label_counts_on_only_from_a_number_that_continues_a_row(typed, taken, want):
+    assert sr.unique_label(typed, taken) == want
+
+
 def test_unique_label_keeps_a_free_text_numbers_a_clash_and_leaves_an_empty_label():
     assert sr.unique_label("mine", ["other"]) == "mine"
     assert sr.unique_label("mine", ["mine"]) == "mine (2)"

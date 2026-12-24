@@ -292,9 +292,9 @@ def define_server(
         info = _anon_file_info()
         if info is None:
             return []
+        from test_lab.anonymiser import column_names
         try:
-            sep = "\t" if Path(info["name"]).suffix.lower() == ".tsv" else ","
-            return pl.read_csv(info["datapath"], separator=sep, n_rows=0).columns
+            return column_names(info["datapath"], info["name"])
         except Exception:
             return []
 
