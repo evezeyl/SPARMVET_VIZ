@@ -316,7 +316,7 @@ class Watch:
                 if shape and not (bars and type(lay.stat).__name__ in ("stat_count", "stat_bin")):
                     self._refuse_shape(shape, loss)
                 if bars:
-                    self._refuse_bars(loss, "rows", "the bars do not show them")
+                    self._refuse_bars(loss, "row", "the bars do not show them")
                 self._refuse_cut(loss, rows=True)
 
     def stacked(self, layers, scales) -> None:
@@ -355,17 +355,15 @@ class Watch:
                 continue
             holds = _present(before["ymin"]) & _present(before["ymax"]) & (before["ymin"] != before["ymax"]).to_numpy()
             for loss in _Loss.of_each_axis(lay, _BAR_EDGES, before, after, holds, int(holds.sum()), layout):
-                self._refuse_bars(loss, "bars", "plotnine does not draw a bar that is not wholly inside: it would read as 0")
+                self._refuse_bars(loss, "bar", "plotnine does not draw a bar that is not wholly inside: it would read as 0")
 
     def _zoom(self, axis: str) -> str:
         """The zoom that the coordinate of THIS plot can do; a second coordinate would take its place, and turn a flipped plot back. '' when it has none."""
         from plotnine import coord_fixed, coord_flip, coord_trans
         ends, coordinate = f"`{axis}lim`", self.coordinate
-        if isinstance(coordinate, coord_trans):
-            if not isinstance(getattr(coordinate, f"trans_{axis}"), identity_trans):
-                return ""   # plotnine 0.15.4 transforms the two ends of the zoom twice, and shows another part of the axis
-            where = f"{ends} in plotnine_coord_trans, the coordinate of this plot"
-        elif isinstance(coordinate, coord_flip):
+        if isinstance(coordinate, coord_trans):   # plotnine 0.15.4 shows another part of the axis, or none, when the coordinate or the scale transforms it or holds dates
+            return ""
+        if isinstance(coordinate, coord_flip):
             where = f"{ends} in plotnine_coord_flip, the coordinate of this plot"
         elif isinstance(coordinate, coord_fixed):
             where = f"{ends} in the coordinate of this plot, plotnine_coord_fixed or plotnine_coord_equal"
@@ -380,12 +378,12 @@ class Watch:
             fix = f"name every category in the limits of {axis}, or take them out of the recipe"
         else:
             zoom = self._zoom(axis) if zoom_does else ""
-            fix = (f"write `{loss.free_end()}`: that end of the axis then follows the data" if loss.by_rounding and loss.free_end()
+            fix = (f"write `{loss.free_end()}` as the limits of {axis}: that end of the axis then follows the data" if loss.by_rounding and loss.free_end()
                    else f"take the limits of {axis} out of the recipe, so that the axis follows the data") + (f". {zoom}{zoom_does}" if zoom else "")
         return fix + (_FILTER if filter_step and not loss.by_rounding and loss.count < loss.of else "")   # all of them are cut (a bar that starts at 0): no filter helps
 
     def _refuse_shape(self, shape: str, loss: "_Loss") -> None:
-        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) leave out {loss.count:,} of {loss.of:,} rows of {loss.where()}, and {shape} would be "
+        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) leave out {_rows(loss.count, loss.of)} of {loss.where()}, and {shape} would be "
                         "calculated without them" + (": the plot would show a number that is not the number of the data" if loss.numbers else ""),
                         self._follow_the_data(loss, "changes no number"), asked_by=lambda name, params: _writes_limits(name, params, loss.axis))
 
@@ -393,22 +391,22 @@ class Watch:
         """`rows`: rows of the table are past the limits; else an end that plotnine made (the side of a tile, the top of a stack, a point of a curve) is."""
         lay, name = loss.lay, type(loss.lay.geom).__name__
         if name in ONE_PIECE:
-            what = (f"leave out {loss.count:,} of {loss.of:,} rows of {loss.where()}, and" if rows else f"cut what lies {loss.where(named=False)}:") + f" {ONE_PIECE[name]} would not be whole"
+            what = (f"leave out {_rows(loss.count, loss.of)} of {loss.where()}, and" if rows else f"cut what lies {loss.where(named=False)}:") + f" {ONE_PIECE[name]} would not be whole"
         else:
-            mark, many = MARKS[name], "" if loss.of == 1 else "s"
-            what = (f"leave out {loss.count:,} of {loss.of:,} rows ({loss.where(brackets=False)})" if rows else
-                    f"cut {loss.count:,} of {loss.of:,} {mark}{many} ({loss.where(named=False)})") + f": plotnine does not draw {'an' if mark[0] in 'aeiou' else 'a'} {mark} whole when one of its ends is past a limit"
+            mark = MARKS[name]
+            what = (f"leave out {_rows(loss.count, loss.of)} ({loss.where(brackets=False)})" if rows else
+                    f"cut {_rows(loss.count, loss.of, mark)} ({loss.where(named=False)})") + f": plotnine does not draw {'an' if mark[0] in 'aeiou' else 'a'} {mark} whole when one of its ends is past a limit"
         raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) {what}", self._follow_the_data(loss, "takes nothing away", filter_step=rows or not _calculated_shape(lay)),
                         asked_by=lambda name, params: _writes_limits(name, params, loss.axis))
 
-    def _refuse_bars(self, loss: "_Loss", unit: str, so: str) -> None:
+    def _refuse_bars(self, loss: "_Loss", one: str, so: str) -> None:
         if not loss.numbers or loss.by_rounding and loss.free_end():
             fix = self._follow_the_data(loss, "")
         else:
             free = loss.free_end()
             fix = (f"take the limits of {loss.axis} out of the recipe, so that the axis follows the data, or write limits that hold every bar"
                    + (f" (`{free}`: that end follows the data)" if free else "") + (_FILTER if loss.count < loss.of else ""))
-        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) leave out {loss.count:,} of {loss.of:,} {unit} ({loss.where(named=False)}), and {so}", fix,
+        raise FalsePlot(f"the limits written for {loss.axis} ({_ends(loss.scale)}) leave out {_rows(loss.count, loss.of, one)} ({loss.where(named=False)}), and {so}", fix,
                         asked_by=lambda name, params: _writes_limits(name, params, loss.axis))
 
 
@@ -446,20 +444,21 @@ class _Loss:
         return bool(len(past)) and bool((past < 1e-9 * (high - low)).all())
 
     def free_end(self) -> Optional[str]:
-        """`limits: [0, null]`: the limits of the recipe with a free end where the values are; None when they are past both."""
+        """`[0, null]`: the limits of the recipe with a free end where the values are; None when they are past both. No key: a scale writes `limits`, plotnine_lims the axis."""
         below, above = self._sides()
         if below and above or isinstance(self.scale.limits, OneEnd):
             return None
         ends = self.scale.inverse(np.asarray(sorted(self.scale.final_limits)))
-        low, high = (_written(end) for end in sorted(ends))
+        exact = isinstance(self.scale._trans, identity_trans) or not isinstance(ends[0], (float, np.floating))
+        low, high = (_written(end if exact else float(f"{end:.15g}")) for end in sorted(ends))   # a logarithm and back: 5.000000000000001
         reverse = ends[0] > ends[-1]
-        return f"limits: [null, {high}]" if below != reverse else f"limits: [{low}, null]"
+        return f"[null, {high}]" if below != reverse else f"[{low}, null]"
 
     def where(self, named: bool = True, brackets: bool = True) -> str:
         """'v' (at 12): the column and the place of what is lost, in the numbers of the table: the user can write limits that hold them."""
         if self.by_rounding:
             seen = {None: f"at {_written(self.scale.inverse(self._all())[0])}: " + ("the pieces of a stack add up to a little more than the limit, by rounding"
-                                                                                  if self.axis == "y" and _stacks(self.lay) else "past the limit by rounding only")}
+                                                                                  if self.axis == "y" and _stacks(self.lay, next(iter(self.outside.values())).index) else "past the limit by rounding only")}
         elif named:
             seen = {ae: _seen(self.scale, values) for ae, values in self.outside.items()}
         else:
@@ -471,9 +470,14 @@ class _Loss:
         return ", ".join(f"{_named(self.lay, ae)} " + (f"({text})" if brackets else text if self.numbers else f"without {text}") for ae, text in seen.items())
 
 
-def _stacks(lay) -> bool:
+def _stacks(lay, rows) -> bool:
+    """One of these rows is a piece of a stack: another one has the same place."""
     from plotnine import position_stack
-    return isinstance(lay.position, position_stack) and _is_length(lay)
+    return isinstance(lay.position, position_stack) and _is_length(lay) and bool(lay.data.duplicated(["PANEL", "x"], keep=False)[rows].any())
+
+
+def _rows(count: int, of: int, one: str = "row") -> str:
+    return f"{count:,} of {of:,} {one}" + ("" if of == 1 else "s")
 
 
 def _writes_limits(name: str, params: dict, axis: str) -> bool:

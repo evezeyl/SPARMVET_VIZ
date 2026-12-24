@@ -7,11 +7,14 @@
 
 `WAYS` holds one pattern for each way out and what a user does then. A sentence with words that no pattern knows fails here, so a new remedy cannot be written without following it.
 """
+import ast
 import copy
 import datetime
 import math
 import re
+import sys
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,6 +23,7 @@ import pytest
 from matplotlib import pyplot as plt
 from test_false_plot import refusal
 from utils.recipe_check import _bars_on_an_uneven_axis
+from viz_factory import false_plot
 from viz_factory.viz_factory import VizFactory, draw_checked
 
 DATES = [datetime.date(2020, month, 1) for month in (1, 2, 3, 4)]
@@ -98,7 +102,7 @@ def zoomed(case, found):
 def limits_as_written(case, found):
     if not found[1]:
         return []   # only "limits that hold every bar": both ends are passed, and the first remedy is to take them out
-    ends = [None if end == "null" else float(end) for end in re.fullmatch(r"limits: \[(.*), (.*)\]", found[1]).groups()]
+    ends = [None if end == "null" else float(end) for end in re.fullmatch(r"\[(.*), (.*)\]", found[1]).groups()]
     return [(case.new_limits(ends), SAME)]
 
 
@@ -144,8 +148,8 @@ def in_a_colour(case):
 WAYS = [
     (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
     (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
-    (r"or write limits that hold every bar(?: \(`(limits: .*?)`: that end follows the data\))?", limits_as_written),
-    (r"write `(limits: .*?)`: that end of the axis then follows the data", limits_as_written),
+    (r"or write limits that hold every bar(?: \(`(\[.*?\])`: that end follows the data\))?", limits_as_written),
+    (r"write `(\[.*?\])` as the limits of [xy]: that end of the axis then follows the data", limits_as_written),
     (r"name every category in the limits of ([xy]), or take them out of the recipe", every_category),
     (r"To leave rows out on purpose, write a filter step before the plot", rows_left_out),
     (r"write another scale in the recipe \((\w+): `trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0\)( in the place of plotnine_coord_trans)?", another_scale),
@@ -307,13 +311,17 @@ def test_limits_that_cut(case):
     assert ("take the limits" in text or "name every category" in text) and ("filter step" in text) == (case.keep is not None)
 
 
+OWN_SCALES = [case for case in CUT if {"plotnine_scale_y_log10", "plotnine_scale_y_reverse", "plotnine_scale_x_date"} & {one["name"] for one in case.layers}]
+
+
 @pytest.mark.parametrize("coordinate", COORDINATES[1:], ids=on_a_coordinate)
-@pytest.mark.parametrize("case", CUT[:4], ids=repr)
+@pytest.mark.parametrize("case", CUT[:4] + OWN_SCALES, ids=repr)
 def test_limits_that_cut_on_a_coordinate_of_the_plot(case, coordinate):
     """A second coordinate would take the place of the plot's own: a flipped plot would turn back, an axis with a logarithm would become plain."""
+    if case.limits()[0] in coordinate["params"] and case.layers[1]["name"] in ("plotnine_scale_y_reverse", "plotnine_scale_x_date"):
+        pytest.skip("not a plot: a square root of a turned axis or of a date")
     text = follow_every_way(case.with_coordinate(coordinate))
-    axis = case.limits()[0]
-    assert ("use a zoom" in text) == (axis not in coordinate["params"] and case.layers[0]["name"] != "plotnine_geom_col"), "plotnine cannot zoom on an axis that coord_trans transforms"
+    assert ("use a zoom" in text) == (coordinate["name"] != "plotnine_coord_trans" and case.layers[0]["name"] != "plotnine_geom_col"), "a zoom of coord_trans shows what it is asked only on a plain axis"
     assert "coord_cartesian" not in text or coordinate["name"] == "plotnine_coord_cartesian"
 
 
@@ -328,15 +336,25 @@ def test_a_percentage_that_adds_up_to_a_little_more_than_100(scale, name):
     case = Case(table, IN_COLOUR, layer(name), y_limits(0, 100, scale))
     text = refusal(case.plot())
     assert "at 100.00000000000001: the pieces of a stack add up to a little more than the limit, by rounding" in text
-    assert "Fix: write `limits: [0, null]`: that end of the axis then follows the data" in text and "filter" not in text and ("zoom" in text) == (name == "geom_area")
+    assert "Fix: write `[0, null]` as the limits of y: that end of the axis then follows the data" in text and "filter" not in text and ("zoom" in text) == (name == "geom_area")
     follow_every_way(case)
 
 
 def test_one_value_that_passes_its_limit_by_rounding():
     case = Case({"g": list("aab"), "y": [5.0, 100.00000000000001, 7]}, G_Y, layer("geom_boxplot"), y_limits(0, 100))
     assert "'y' (at 100.00000000000001: past the limit by rounding only)" in refusal(case.plot())
-    assert "`limits: [0, null]`" in follow_every_way(case)
+    assert "`[0, null]`" in follow_every_way(case)
     assert "rounding" not in refusal(case.changed(table={**case.table, "y": [5.0, 100.001, 7]}).plot())
+    one_bar = case.changed(layers=[layer("geom_col"), layer("lims", y=[0, 100])], table={"g": list("ab"), "y": [5.0, 100.00000000000001]})
+    assert "(at 100.00000000000001: past the limit by rounding only)" in refusal(one_bar.plot()), "one bar in its place is no stack"
+    follow_every_way(one_bar)
+
+
+@pytest.mark.parametrize("low", [0.07, 0.3, 0.55])
+def test_the_end_that_stays_is_written_as_the_recipe_writes_it(low):
+    """The logarithm and back gives 0.07000000000000002 for the first one."""
+    text = follow_every_way(Case({**SPREAD, "y": [2.0, 7, 8, 9, 10, 200]}, X_Y, layer("geom_col"), y_limits(low, 100, "scale_y_log10"), keep=lambda row: row["y"] < 100))
+    assert f"`[{low}, null]`" in text
 
 
 # --- stacks ----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -346,7 +364,7 @@ COUNTS = {"y": [1.0, 1, 2, 2, 3] * 2, "k": ["u"] * 5 + ["v"] * 5}
 TWICE = {"g": ["a"] * 4, "k": list("uuvv"), "y": [10.0, 20, 100, 200]}
 
 
-@pytest.mark.parametrize("case, ways", [
+STACKS = [
     (Case(PIECES, IN_COLOUR, layer("geom_col"), LOG), "side by side | draw points | plain axis"),
     (Case(PIECES, IN_COLOUR, layer("geom_col", position="fill"), LOG), "side by side | draw points | plain axis"),
     (Case(PIECES, IN_COLOUR, layer("geom_col"), layer("coord_trans", y="sqrt")), "side by side | draw points | plain axis"),
@@ -356,7 +374,10 @@ TWICE = {"g": ["a"] * 4, "k": list("uuvv"), "y": [10.0, 20, 100, 200]}
     (Case(AREAS, {**IN_COLOUR, "x": "x"}, layer("geom_area"), layer("coord_trans", y="log10")), "a line for each group | plain axis"),
     (Case(COUNTS, {"x": "y", "fill": "k"}, layer("geom_histogram", bins=3), LOG), "side by side | plain axis"),             # a count is in no column: there is no point to draw
     (Case(COUNTS, {"x": "y", "fill": "k"}, layer("geom_density", position="stack"), LOG), "plain axis"),
-], ids=repr)
+]
+
+
+@pytest.mark.parametrize("case, ways", STACKS, ids=repr)
 def test_a_stack_names_only_what_draws(case, ways):
     text = follow_every_way(case)
     assert all(way in text for way in ways.split(" | ")) and text.count(" | ") == ways.count(" | "), text
@@ -398,7 +419,7 @@ STACK_WITH_0, STACK_ENDLESS = {**PIECES, "g": ["a", "a", "b", "b"], "k": list("u
 BY_COLOUR = {"x": "g", "y": "g", "color": "y"}
 
 
-@pytest.mark.parametrize("case, words", [
+NO_PLACE = [
     (Case(ZERO, G_Y, layer("geom_point"), LOG, keep=above_0), "write another scale in the recipe (plotnine_scale_y_continuous:"),
     (Case(BELOW, G_Y, layer("geom_point"), LOG, keep=above_0), "write another scale"),
     (Case(ZERO, {"x": "y", "y": "g"}, layer("geom_point"), layer("scale_x_log10"), keep=above_0), "(plotnine_scale_x_continuous:"),
@@ -420,6 +441,27 @@ BY_COLOUR = {"x": "g", "y": "g", "color": "y"}
     (Case(SPREAD, X_Y, layer("geom_smooth", method="lm"), layer("coord_trans", y="log10")), "the statistic is then calculated from the transformed values"),
     (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_point"), y_limits(0, 100, "scale_y_log10")), "write a limit that this axis can hold, above 0, or `null`"),
     (Case({**ZERO, "y": [1.0, 2, 3, 4]}, G_Y, layer("geom_point"), y_limits(-5, None, "scale_y_sqrt")), "write a limit that this axis can hold or `null`"),
-], ids=repr)
+]
+
+
+@pytest.mark.parametrize("case, words", NO_PLACE, ids=repr)
 def test_values_that_an_axis_has_no_place_for(case, words):
     assert words in follow_every_way(case)
+
+
+def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
+    """A new refusal in false_plot.py without a case above fails here: nobody would have followed what it says."""
+    written = [(node.lineno, node.end_lineno) for node in ast.walk(ast.parse(Path(false_plot.__file__).read_text(encoding="utf-8")))
+               if isinstance(node, ast.Raise) and "FalsePlot(" in ast.unparse(node)]
+    reached = set()
+
+    class Seen(false_plot.FalsePlot):
+        def __init__(self, *args, **named):
+            reached.add(sys._getframe(1).f_lineno)
+            super().__init__(*args, **named)
+
+    monkeypatch.setattr(false_plot, "FalsePlot", Seen)
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE)]:
+        refusal(case.plot())
+    without = [first for first, last in written if not reached & set(range(first, last + 1))]
+    assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

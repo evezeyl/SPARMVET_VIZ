@@ -168,7 +168,7 @@ layers:
       limits: [0, null]
 ```
 
-- To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. When the plot already has another coordinate, for example `plotnine_coord_flip`, write `xlim` or `ylim` there: a second coordinate would take its place, and the plot would turn back. An axis that `plotnine_coord_trans` transforms cannot be zoomed. Say in the subtitle that the figure is a zoom.
+- To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. When the plot already has another coordinate, for example `plotnine_coord_flip`, write `xlim` or `ylim` there: a second coordinate would take its place, and the plot would turn back. Write no zoom in `plotnine_coord_trans`: it can show another part of the axis than the numbers say. Say in the subtitle that the figure is a zoom.
 - Pieces of a stack can add up to a little more than 100 by rounding (100.00000000000001), and limits from 0 to 100 then cut the last piece. Write `limits: [0, null]`.
 - Do not stack bars or areas on an axis with a logarithm or a square root. A stack adds up lengths, and such an axis does not keep them: on a log axis, 10 on top of 100 is drawn 25 times shorter than 10 on top of 1. The app refuses the plot. Put bars side by side (`position: dodge`), draw points in the place of bars or a line for each group in the place of areas, or use a plain axis. When several rows have the same colour in the same place, add them up in a step first.
 - Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.

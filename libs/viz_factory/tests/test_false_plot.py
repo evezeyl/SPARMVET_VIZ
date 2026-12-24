@@ -324,7 +324,7 @@ def y_to(top, low=0):
     (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3])], "the limits written for x (1 to 3) cut 2 of 3 tiles (from 0.5 to 3.5)"),        # both ends of the axis count
     (ENDS, [layer("geom_errorbar"), y_to(12, 2)], "leave out 2 of 3 rows ('lo' at 1, 'hi' at 13)"),
     ({"y": "g", "xmin": "lo", "xmax": "hi"}, [layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a", "b"])], "('a', 'b') leave out 1 of 3 rows ('g' without 'c')"),
-    (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=0, ymax=50), y_to(20)], "leave out 1 of 1 rows ('ymax' at 50)"),
+    (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=0, ymax=50), y_to(20)], "leave out 1 of 1 row ('ymax' at 50)"),
     ({"x": "x", "y": "y", "fill": "k"}, [layer("geom_area", position="stack"), layer("geom_area", position="stack"), y_to(12)], None),       # the pieces lie beside one another
 ])
 def test_a_shape_that_the_limits_cut_is_refused_and_named(mapping, layers, words):
