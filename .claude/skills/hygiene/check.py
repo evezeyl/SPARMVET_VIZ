@@ -87,7 +87,7 @@ KNOWN_DESIGN = {
     "moves to spaces/shared/": ["recipe_format_spec", "data_engine", "data_matching", "session_register", "session_workspace",
                                 "export_specification", "design_t3_export_threading", "reproducible_export_design",
                                 "plot_config_cascade", "plot_authoring_model", "app_features_scoping_guide", "current_limits",
-                                "developer_workflow", "engine_boundary_map", "uml_model_plan", "ui_reachability_map"],
+                                "developer_workflow", "engine_boundary_map", "uml_model_plan", "ui_reachability_map", "screen_looks"],
     "merges into the HOME pages": ["home_audit_what_is_true_now", "home_audit_steps", "home_preview_filters", "home_guardrails",
                                    "home_guardrail_gaps"],
     "leaves git": ["home_redesign_intent_and_consequences", "home_stage2_mechanism_spec", "home_audit_reading_guide",
