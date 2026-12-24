@@ -69,6 +69,7 @@ CASES = {
     "ST13": (lambda: order_recipe([order_step("polars_sort", maintain_order=False), order_step("polars_head")]), ORDER_CATALOG),
     "ST14": (lambda: ties_recipe([{"action": "polars_top_k"}]), TIES_CATALOG),
     "PS07": (lambda: with_layer("plotnine_scale_y_continuous", limits=[0, 40]), CATALOGS),
+    "PS08": (lambda: with_layer("plotnine_scale_y_log10"), CATALOGS),
     "ST15": (lambda: sum_recipe([{"action": "polars_sum"}]), SUM_CATALOG),
 }
 

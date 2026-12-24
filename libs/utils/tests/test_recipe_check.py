@@ -1152,3 +1152,53 @@ def test_the_advice_on_an_axis_says_what_is_true_and_one_free_end_is_no_complain
 ])
 def test_what_does_not_fix_a_number_axis_gets_no_advice(name, params):
     assert _fixed_axis_advices(name, params) == []
+
+
+# -- PS08: bars and stacks on an axis that does not keep lengths (FOR_EVE item 485) ------------------------------------------------
+LOG, SQRT = {"name": "plotnine_scale_y_log10"}, {"name": "plotnine_scale_y_continuous", "params": {"trans": "sqrt"}}
+STACK, NO_LENGTH = "a stack adds up lengths, which this axis does not keep", "the length of a bar does not show its value"
+
+
+def _length_advices(layers, **mapping):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"].update(layers=layers, mapping={"x": "id", "y": "v", **mapping})
+    return [p for p in check_recipe(mutated(put)).problems if p.code == "PS08"]
+
+
+def bars(name="plotnine_geom_col", **params):
+    return {"name": name, "params": params}
+
+
+@pytest.mark.parametrize("layers, mapping, words", [
+    ([bars(), LOG], {"fill": "w"}, STACK),
+    ([LOG, bars()], {"fill": "w"}, STACK),                                     # the order of the layers does not matter
+    ([bars(mapping={"fill": "w"}), LOG], {}, STACK),
+    ([bars(position="fill"), SQRT], {"color": "w"}, STACK),
+    ([bars("plotnine_geom_area"), LOG], {"group": "w"}, STACK),
+    ([bars("plotnine_geom_density", position="stack"), LOG], {"fill": "w"}, STACK),
+    ([bars("plotnine_geom_density"), {"name": "modif_position_fill"}, LOG], {"fill": "w"}, STACK),
+    ([bars("plotnine_geom_histogram"), {"name": "plotnine_coord_trans", "params": {"y": "log10"}}], {"fill": "w"}, STACK),
+    ([bars(), LOG], {}, "On a log10 axis " + NO_LENGTH + ", and the bar starts at 1 and not at 0."),
+    ([bars(), LOG], {"fill": "id"}, NO_LENGTH),                                # the colour of x itself: one bar for each place
+    ([bars(position="dodge"), LOG], {"fill": "w"}, NO_LENGTH),
+    ([bars(), {"name": "modif_position_dodge"}, LOG], {"fill": "w"}, NO_LENGTH),
+    ([bars(), SQRT], {}, "On a sqrt axis " + NO_LENGTH + "."),                 # it starts at 0
+])
+def test_bars_and_stacks_on_an_axis_that_does_not_keep_lengths_are_an_advice(layers, mapping, words):
+    found = _length_advices(layers, **mapping)
+    assert [p.severity for p in found] == ["A"] and words in found[0].message
+
+
+@pytest.mark.parametrize("layers, mapping", [
+    ([bars()], {"fill": "w"}),
+    ([bars(), {"name": "plotnine_scale_y_continuous"}], {"fill": "w"}),
+    ([bars(), {"name": "plotnine_scale_y_reverse"}], {"fill": "w"}),
+    ([bars(), {"name": "plotnine_scale_x_log10"}], {"fill": "w"}),             # the lengths are on y
+    ([bars("plotnine_geom_point"), LOG], {"fill": "w"}),
+    ([bars("plotnine_geom_area"), LOG], {}),                                   # one area: a line with colour below it
+    ([bars("plotnine_geom_density"), LOG], {"fill": "w"}),                     # not stacked
+    ([{"name": 5}, "text", bars(position={"a": 1}), {"name": "plotnine_scale_y_continuous", "params": {"trans": ["log10"]}}], {}),   # a broken recipe has its own errors
+])
+def test_other_plots_get_no_advice_about_lengths(layers, mapping):
+    assert _length_advices(layers, **mapping) == []
+

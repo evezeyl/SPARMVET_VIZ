@@ -304,9 +304,9 @@ class _GuardedLayers(Layers):
 class _WatchedLayers(_GuardedLayers):
     """Watched between the steps of plotnine's build as well, for a plot that would show something false (`false_plot.py`)."""
 
-    def __init__(self, layers=(), limits=None):
+    def __init__(self, layers=(), limits=None, plot=None):
         super().__init__(layers, limits)
-        self.watch = Watch()
+        self.watch, self.plot = Watch(), plot
 
     def transform(self, scales):
         self.watch.transform(self, scales, lambda: super(_WatchedLayers, self).transform(scales))
@@ -316,6 +316,7 @@ class _WatchedLayers(_GuardedLayers):
         self.watch.computed(self, plot.scales)
 
     def compute_position(self, layout):
+        self.watch.stacked(self, self.plot.scales, self.plot.coordinates)
         super().compute_position(layout)
         self.watch.edges(self)
 
@@ -406,7 +407,7 @@ class GuardedPlot(ggplot):
         let_free_ends_follow(self)
         if self.refuse_false:
             Watch.written_ends(self.scales)
-        self.layers = (_WatchedLayers if self.refuse_false else _GuardedLayers)(self.layers, self.plot_limits)
+        self.layers = _WatchedLayers(self.layers, self.plot_limits, self) if self.refuse_false else _GuardedLayers(self.layers, self.plot_limits)
         super()._build()
         if self.refuse_false:
             self.layers.watch.cut_after_the_statistic(self.layers, self.layout)

@@ -44,7 +44,7 @@ from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
-from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unseeded_exact
+from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
@@ -234,12 +234,41 @@ def _fixed_axis_words(kind: str, axis: str, ends) -> tuple:
         shown = f"from {ends[0]} to {ends[1]}" if None not in ends else f"from {ends[0]}" if ends[1] is None else f"up to {ends[1]}"
         return (f"The plot is a zoom: it shows the {axis} axis {shown}. What lies outside is not seen, and a bar can be cut without a sign.",
                 "Suggestion: say in the subtitle that the figure is a zoom, or leave the limits out.")
-    lost = "Data past a limit make the app refuse the plot when a bar or a calculated shape (boxplot, mean, smooth line) loses them, and a point past it is not drawn."
+    lost = "Data past a limit make the app refuse the plot when a bar, a calculated shape (boxplot, mean, smooth line) or a shape with a size (area, tile, error bar) loses them, and a point past it is not drawn."
     if None in ends:
         what = f"The {axis} axis starts at {ends[0]}; its {last} follows the data." if ends[1] is None else f"The {axis} axis ends at {ends[1]}; its {first} follows the data."
         return (what if 0 in ends else f"{what} {lost}"), ""
     return (f"The {axis} axis is fixed from {ends[0]} to {ends[1]}, whatever the data are. {lost}",
             "Suggestion: leave the limits out, so that the axis follows the data, unless the range itself has a meaning (0 to 100 for a percentage).")
+
+
+_UNEVEN_AXES = ("log10", "log2", "log", "log1p", "sqrt", "pseudo_log", "symlog", "reciprocal", "exp")   # the same step in the data is not the same length everywhere
+_BARS = ("geom_bar", "geom_col", "geom_histogram", "stat_count", "stat_bin")
+_AREAS = ("geom_area", "geom_density", "geom_ribbon", "stat_density")
+
+
+def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
+    """(number of the layer, the axis, stacked or not) of each layer with bars or a stack, when the y axis of the plot does not keep lengths (PS08)."""
+    named = [(index, plotnine_name_of(one["name"]), one["params"] if isinstance(one.get("params"), dict) else {}) for index, one in enumerate(layers, start=1)
+             if isinstance(one, dict) and isinstance(one.get("name"), str)]
+    axis = next((kind for _, name, params in named
+                 for kind in ((params.get("y"),) if name == "coord_trans" else (params.get("trans"), name.removeprefix("scale_y_")) if name.startswith("scale_y_") else ())
+                 if kind in _UNEVEN_AXES), None)
+    found: list = []
+    for place, (index, name, params) in enumerate(named if axis else []):
+        if name not in _BARS + _AREAS:
+            continue
+        position = position_of(params) or ("position_stack" if name in (*_BARS, "geom_area") else None)   # plotnine's own position when the recipe writes none
+        for _, after, _ in named[place + 1:]:   # a position layer moves the layer before it
+            if is_family(after, "geom", "stat"):
+                break
+            position = after if after.startswith("position_") else position
+        own = params.get("mapping")
+        maps = {**(mapping if isinstance(mapping, dict) else {}), **(own if isinstance(own, dict) else {})}
+        stacked = position in ("position_stack", "position_fill") and any(maps.get(key) not in (None, maps.get("x")) for key in ("fill", "color", "colour", "group"))
+        if name in _BARS or stacked:
+            found.append((index, axis, stacked))
+    return found
 
 
 @dataclass(frozen=True)
@@ -1840,6 +1869,14 @@ class _Check:
         layers = plot.get("layers")
         if isinstance(layers, list):
             self.layers(layers, f"{path}.layers", plot_engine=self.effective_engine("plot_engine", plot))
+            # PS08: lengths on an axis that does not keep them (FOR_EVE item 485; PROVISIONAL words)
+            for index, axis, stacked in _bars_on_an_uneven_axis(layers, plot.get("mapping")):
+                if stacked:
+                    self.add("PS08", f"{path}.layers[{index}]", f"This layer is a stack on a {axis} axis: a stack adds up lengths, which this axis does not keep. The app refuses the plot when two pieces lie on one another.",
+                             "Suggestion: draw bars side by side (`position: dodge`), draw points, or use a plain axis for the stack.", "A")
+                else:
+                    self.add("PS08", f"{path}.layers[{index}]", f"On a {axis} axis the length of a bar does not show its value" + (", and the bar starts at 1 and not at 0." if axis in ("log10", "log2", "log") else "."),
+                             "Suggestion: draw points, or use a plain axis for the bars.", "A")
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")

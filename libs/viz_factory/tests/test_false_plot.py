@@ -1,4 +1,4 @@
-"""A plot that would show something the data does not say is refused and named (FOR_EVE items 445, 446 and 484); a plot that is only cut or has an empty cell is drawn.
+"""A plot that would show something the data does not say is refused and named (FOR_EVE items 445, 446, 484 and 485); a plot that is only cut or has an empty cell is drawn.
 
 # @deps
 # consumes: libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/viz_factory.py
@@ -303,6 +303,111 @@ def test_every_statistic_has_its_place_as_calculated_or_as_one_mark_for_a_row():
     import plotnine
     known = {name.replace("bin2d", "bin_2d") for name in dir(plotnine) if name.startswith("stat_")}
     assert known - {"stat_function"} == {*CALCULATED, *ONE_MARK_FOR_A_ROW} and not set(CALCULATED) & set(ONE_MARK_FOR_A_ROW)
+
+
+# --- 485: a shape with a size that the limits cut or leave out ------------------------------------------------------------------
+# (every registered geom and statistic: test_limits_of_every_component.py)
+THREE = {"x": [1.0, 2, 3], "g": ["a", "b", "c"], "k": ["u", "u", "v"], "y": [2.0, 5, 12], "lo": [1.0, 3, 4], "hi": [3.0, 6, 13]}
+X_Y, ENDS = {"x": "x", "y": "y"}, {"x": "g", "ymin": "lo", "ymax": "hi"}
+
+
+def y_to(top, low=0):
+    return layer("scale_y_continuous", limits=[low, top])
+
+
+@pytest.mark.parametrize("mapping, layers, words", [
+    (X_Y, [layer("geom_area"), y_to(10)], "(0 to 10) leave out 1 of 3 rows of 'y' (at 12), and the area would not be whole"),
+    ({"x": "x", "ymin": "lo", "ymax": "hi"}, [layer("geom_ribbon"), y_to(12)], "1 of 3 rows of 'hi' (at 13), and the ribbon would not be whole"),
+    (ENDS, [layer("geom_errorbar"), y_to(12)], "leave out 1 of 3 error bars ('hi' at 13): plotnine does not draw an error bar that is not wholly inside"),
+    (X_Y, [layer("geom_tile"), y_to(12)], "leave out 1 of 3 tiles (at 13.5): plotnine does not draw a tile that is not wholly inside"),     # its value is inside, its edge is not
+    (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3.5])], "the limits written for x (1 to 3.5) leave out 1 of 3 tiles (at 0.5)"),
+    ({"y": "g", "xmin": "lo", "xmax": "hi"}, [layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a", "b"])], "('a', 'b') leave out 1 of 3 error bars ('g': 'c')"),
+    (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=0, ymax=50), y_to(20)], "leave out 1 of 1 rectangle ('ymax' at 50)"),
+    ({"x": "x", "y": "y", "fill": "k"}, [layer("geom_area", position="stack"), layer("geom_area", position="stack"), y_to(12)], None),       # the pieces lie beside one another
+])
+def test_a_shape_that_the_limits_cut_is_refused_and_named(mapping, layers, words):
+    plot = make(THREE, mapping, *layers)
+    if words is None:
+        return draw(plot)
+    text = refusal(plot)
+    assert words in text and f"layer {len(layers)} (" in text, "the layer that writes the limits is named"
+    assert ("name every category" if "discrete" in str(layers) else "which takes nothing away") in text and "write a filter step" in text
+
+
+def test_the_top_of_a_stacked_area_and_the_end_of_a_calculated_error_bar_are_ends_too():
+    """No row is past the limit: the sum of two is, and the end that a statistic makes is."""
+    two = {"x": [1.0, 2, 1, 2], "k": ["u", "u", "v", "v"], "y": [6.0, 6, 7, 3]}
+    assert "(0 to 10) cut what lies at 13: the area would not be whole" in refusal(make(two, {**X_Y, "fill": "k"}, layer("geom_area"), y_to(10)))
+    assert "1 of 1 error bar (" in refusal(make({"g": ["a"] * 3, "v": [1.0, 5, 9]}, G_V, layer("stat_summary", fun_data="mean_sdl", geom="errorbar"), y_to(9.5)))
+
+
+def test_the_band_of_a_smooth_line_is_an_area_and_its_line_is_a_line():
+    table, line = {"x": [1.0, 2, 3, 4, 5], "y": [1.0, 4, 2, 6, 5]}, dict(method="lm")
+    assert "the band of the smooth line would not be whole" in refusal(make(table, X_Y, layer("geom_smooth", **line), y_to(None)))
+    draw(make(table, X_Y, layer("geom_smooth", se=False, **line), y_to(None)))
+
+
+@pytest.mark.parametrize("mapping, layers", [
+    (X_Y, [layer("geom_area"), y_to(12)]),
+    (X_Y, [layer("geom_tile"), y_to(13.5)]),
+    (ENDS, [layer("geom_errorbar"), y_to(None)]),
+    (ENDS, [layer("geom_errorbar"), layer("coord_cartesian", ylim=[0, 5])]),                                          # a zoom
+    (X_Y, [layer("geom_point"), layer("geom_line"), y_to(10)]),                                                       # points and lines are counted (D-1510)
+    (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=-INF, ymax=INF), y_to(20)]),      # to the edge of the picture
+])
+def test_a_shape_that_is_whole_is_drawn(mapping, layers):
+    draw(make(THREE, mapping, *layers))
+
+
+def test_an_empty_cell_of_a_shape_is_not_cut_by_the_limits():
+    draw(make({**THREE, "hi": [3.0, None, NAN]}, ENDS, layer("geom_errorbar"), y_to(12)))
+
+
+# --- 485: a stack on an axis that does not keep lengths ---------------------------------------------------------------------------
+PIECES, IN_COLOUR = {"g": ["a", "a", "b"], "k": ["u", "v", "u"], "y": [10.0, 100, 110]}, {"x": "g", "y": "y", "fill": "k"}
+
+
+def test_the_same_value_has_another_length_in_a_stack_on_a_log_axis():
+    """Why it is refused: 10 on top of 100 is 0.04 of a step of the axis, and 10 on top of 1 is 1.04. The total is right on every axis."""
+    def length(below, scale):
+        plot = make({"g": ["a", "a"], "k": ["u", "v"], "y": [10.0, below]}, IN_COLOUR, BARS, scale)
+        plot.refuse_false = False
+        plot._build()
+        data = plot.layers[0].data
+        assert scale["name"].endswith("continuous") or data["ymax"].max() == pytest.approx(plot.scales.get_scales("y")._trans.transform(10 + below))
+        return round(float(data["ymax"].max() - data["ymin"].max()), 2)
+    assert (length(100, LOG_Y), length(1, LOG_Y)) == (0.04, 1.04)
+    assert (length(100, layer("scale_y_sqrt")), length(1, layer("scale_y_sqrt"))) == (0.49, 2.32)
+    assert length(100, layer("scale_y_continuous")) == length(1, layer("scale_y_continuous")) == 10
+
+
+@pytest.mark.parametrize("scale, axis", [(LOG_Y, "log10"), (layer("scale_y_continuous", trans="log2"), "log2"), (layer("scale_y_sqrt"), "sqrt"),
+                                         (layer("scale_y_continuous", trans="pseudo_log"), "pseudo_log"), (layer("coord_trans", y="sqrt"), "sqrt")])
+@pytest.mark.parametrize("position", ["stack", "fill"])
+def test_a_stack_on_an_axis_that_does_not_keep_lengths_is_refused(scale, axis, position):
+    text = refusal(make(PIECES, IN_COLOUR, layer("geom_col", position=position), scale))
+    assert f"layer 1 (plotnine_geom_col): this layer stacks its pieces, and a stack adds up lengths, which the {axis} axis of y does not keep" in text
+    assert "side by side (`position: dodge` in the layer), draw points, or use a plain axis" in text
+
+
+def test_a_histogram_of_two_groups_and_a_stacked_area_are_stacks_too():
+    counts = {"v": [1.0, 1, 2, 2, 3] * 2, "k": ["u"] * 5 + ["v"] * 5}
+    assert "stacks its pieces" in refusal(make(counts, {"x": "v", "fill": "k"}, layer("geom_histogram", bins=3), LOG_Y))
+    assert "stacks its pieces" in refusal(make({"x": [1.0, 2, 1, 2], "k": ["u", "u", "v", "v"], "y": [10.0, 10, 100, 100]}, {**X_Y, "fill": "k"}, layer("geom_area"), LOG_Y))
+
+
+@pytest.mark.parametrize("table, layers", [
+    (PIECES, [layer("geom_col", position="dodge"), LOG_Y]),                      # side by side: an advice in BLUEPRINT
+    (PIECES, [BARS, layer("scale_y_continuous")]),
+    (PIECES, [BARS, layer("scale_y_reverse")]),
+    ({"g": ["a", "b"], "k": ["u", "v"], "y": [10.0, 100]}, [BARS, LOG_Y]),       # one piece in each place: no stack
+    ({"g": ["a", "a"], "k": ["u", "v"], "y": [10.0, -100]}, [BARS, layer("scale_y_continuous", trans="pseudo_log")]),   # one up and one down: both start at 0
+    ({"g": ["a", "a"], "k": ["u", "v"], "y": [10.0, 0]}, [BARS, layer("scale_y_sqrt")]),                                # a piece of 0 has no length
+    ({"g": ["a", "a"], "k": ["u", "v"], "y": [10.0, None]}, [BARS, LOG_Y]),
+    (PIECES, [layer("geom_point", position="stack"), LOG_Y]),                    # a point has no length
+])
+def test_what_is_no_stack_of_lengths_is_drawn(table, layers):
+    draw(make(table, IN_COLOUR, *layers))
 
 
 # --- the refusal reaches every place that draws ---------------------------------------------------------------------------------

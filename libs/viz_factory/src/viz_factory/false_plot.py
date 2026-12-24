@@ -14,7 +14,9 @@ plotnine draws these plots without an error, and the picture is false:
   one. In a colour, a 0 on a log scale has the colour of the smallest value and a negative one the colour of a missing value;
 - a bar that the limits of an axis leave out, or cut by a hair: it is not drawn, and reads as zero;
 - a shape that a statistic calculates (a boxplot, a smooth line, a mean) when the limits of an axis leave rows out: plotnine calculates it without them, and the
-  numbers it shows are not the numbers of the data.
+  numbers it shows are not the numbers of the data;
+- an area, a tile, an error bar or another shape with a size that the limits cut or leave out: a hole, or nothing at all, is drawn in its place;
+- pieces stacked on an axis that does not keep lengths (a logarithm): two pieces of the same value are not drawn with the same length.
 
 `Watch` compares what plotnine holds before and after each of its own steps, so none of its rules is copied: a value that was there and has no place after the
 transformation of its scale; a bar that was whole and has no edge after the limits. What is no such case:
@@ -47,6 +49,15 @@ CALCULATED = {"stat_boxplot": "the boxplot", "stat_ydensity": "the violin", "sta
               "stat_ellipse": "the ellipse", "stat_hull": "the hull", "stat_qq_line": "the line"}
 # One mark for each row or place, which stays what it is without the others: such a row is counted and told (`rows_not_drawn.py`), as a point is (D-1510).
 ONE_MARK_FOR_A_ROW = ("stat_identity", "stat_unique", "stat_sum", "stat_sina", "stat_qq")
+
+
+# A shape with a size, in the words of a user, is refused when the limits cut it or leave it out (what the limits do to every component: test_limits_of_every_component.py):
+# one that is drawn as one piece from many places, and a mark of its own, which plotnine does not draw when one of its ends is past a limit.
+ONE_PIECE = {"geom_area": "the area", "geom_ribbon": "the ribbon", "geom_density": "the area", "geom_violin": "the violin", "geom_smooth": "the band of the smooth line",
+             "geom_polygon": "the polygon"}
+MARKS = {"geom_tile": "tile", "geom_raster": "cell", "geom_rect": "rectangle", "geom_bin_2d": "cell", "geom_errorbar": "error bar", "geom_errorbarh": "error bar",
+         "geom_crossbar": "crossbar", "geom_linerange": "line range", "geom_pointrange": "point range", "geom_segment": "segment", "geom_spoke": "segment",
+         "geom_boxplot": "boxplot"}
 
 
 class FalsePlot(Refused):
@@ -135,6 +146,17 @@ def _calculated_shape(lay) -> Optional[str]:
     return None if name in ONE_MARK_FOR_A_ROW else CALCULATED.get(name, f"what {name} calculates")
 
 
+def _shape(lay) -> Optional[str]:
+    name = type(lay.geom).__name__
+    return ONE_PIECE.get(name) or MARKS.get(name)
+
+
+def _keeps_lengths(trans) -> bool:
+    """A piece of a stack has the same length wherever it sits: true on a plain or reversed axis, not with a logarithm or a square root."""
+    low, middle, high = trans.transform(np.array([0.1, 0.2, 0.3]))
+    return bool(np.isclose(middle - low, high - middle))
+
+
 def _padding(lay, ae: str) -> np.ndarray:
     """The two ends that an ECDF adds, at minus and plus infinity: they carry its line to the edges of the picture and are no values."""
     from plotnine import stat_ecdf
@@ -161,8 +183,8 @@ class Watch:
 
     def __init__(self):
         self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
-        self.placed: dict = {}   # layer index -> the position columns of a layer with bars or a calculated shape, on their axes and before any limit
-        self.bars: dict = {}     # layer index -> the four edges of each bar, before the limits
+        self.placed: dict = {}   # layer index -> the position columns of a layer with bars or another shape, on their axes and before any limit
+        self.ends: dict = {}     # layer index -> the ends of each bar or shape, before the limits
 
     # --- values that a scale has no place for
     @staticmethod
@@ -184,8 +206,8 @@ class Watch:
             for scale, ae in _continuous(scales, lay.data):
                 found.look(ae, columns[ae], lay.data[ae], _name_of(scale._trans))
             found.refuse()
-            if _is_bar(lay) or _calculated_shape(lay):
-                self.placed[index] = lay.data[[ae for ae in ("x", "y", *_BAR_EDGES) if ae in lay.data]].copy()
+            if _is_bar(lay) or _shape(lay) or _calculated_shape(lay):
+                self.placed[index] = lay.data[[ae for ae in lay.data if ae in _POSITIONS]].copy()
 
     def computed(self, layers, scales) -> None:
         """After the statistics: a count of 0 on a log axis is a line to the edge. A bar of 0 is no bar."""
@@ -230,7 +252,8 @@ class Watch:
         for index, columns in self.placed.items():
             lay = layers[index]
             shape, bars = _calculated_shape(lay), _is_bar(lay)
-            needed = [ae for ae in columns if bars or ae in lay.stat.REQUIRED_AES | lay.stat.NON_MISSING_AES]
+            reads = lay.stat.REQUIRED_AES | lay.stat.NON_MISSING_AES | ({"y"} if type(lay.stat).__name__ == "stat_density_2d" else set())   # it needs y and does not say so
+            needed = [ae for ae in columns if bars or (ae in reads if shape else ae in lay.geom.REQUIRED_AES)]
             used = columns[needed].notna().all(axis=1).to_numpy()   # a row with an empty cell is not in the calculation anyway
             for ae in needed:
                 lost = _present(columns[ae]) & ~_present(lay.data[ae]) & (used | bars)
@@ -238,17 +261,45 @@ class Watch:
                     continue
                 if shape and not (bars and type(lay.stat).__name__ in ("stat_count", "stat_bin")):
                     self._refuse_shape(shape, lay, lost.sum(), len(columns), ae, columns.loc[lost, ae], layout)
-                self._refuse_bars(lost.sum(), len(columns), "rows", ae, columns.loc[lost, ae], layout, "the bars do not show them")
+                if bars:
+                    self._refuse_bars(lost.sum(), len(columns), "rows", ae, columns.loc[lost, ae], layout, "the bars do not show them")
+                self._refuse_cut(lay, lost.sum(), len(columns), ae, columns.loc[lost, ae], layout, rows=True)
+
+    def stacked(self, layers, scales, coordinates) -> None:
+        """Before the pieces are put on one another: two of them in one place, on an axis where their lengths cannot be compared."""
+        from plotnine import coord_trans, geom_ribbon, position_stack   # geom_area is a geom_ribbon, position_fill a position_stack
+        for index, lay in enumerate(layers):
+            if not isinstance(lay.position, position_stack) or not (_is_bar(lay) or isinstance(lay.geom, geom_ribbon)) or not {"x", "y"} <= set(lay.data):
+                continue
+            kinds = [scale._trans for scale, ae in _continuous(scales, lay.data) if ae == "y" and _is_number_scale(scale)]
+            values = kinds[0].inverse(_numbers(lay.data["y"])) if kinds else _numbers(lay.data["y"])
+            # what is above 0 is stacked upwards and what is below 0 downwards; a piece of 0 has no length
+            pieces = lay.data[["PANEL", "x"]].assign(side=np.sign(values))[np.isfinite(values) & (values != 0)]
+            if not pieces.duplicated().any():
+                continue
+            for trans in kinds + ([coordinates.trans_y] if isinstance(coordinates, coord_trans) else []):
+                if not _keeps_lengths(trans):
+                    raise FalsePlot(f"this layer stacks its pieces, and a stack adds up lengths, which {_place(_name_of(trans), 'y')} does not keep: two pieces of the same value would get "
+                                    "different lengths", "draw them side by side (`position: dodge` in the layer), draw points, or use a plain axis for the stack", layer_index=index)
 
     def edges(self, layers) -> None:
         for index in self.placed:
-            data = layers[index].data
-            if _is_bar(layers[index]) and set(_BAR_EDGES) <= set(data.columns):
-                self.bars[index] = data[list(_BAR_EDGES)].copy()
+            lay = layers[index]
+            if _is_bar(lay) and set(_BAR_EDGES) <= set(lay.data):
+                self.ends[index] = lay.data[list(_BAR_EDGES)].copy()
+            elif _shape(lay):
+                line = {"y"} if type(lay.geom).__name__ == "geom_smooth" else set()   # its line is a line: only the band has a size
+                self.ends[index] = lay.data[[ae for ae in lay.data if ae in _POSITIONS - line]].copy()
 
     def cut_after_the_statistic(self, layers, layout) -> None:
-        for index, before in self.bars.items():
-            after = layers[index].data
+        for index, before in self.ends.items():
+            after, lay = layers[index].data, layers[index]
+            if not _is_bar(lay):
+                for ae in before:
+                    lost = _present(before[ae]) & ~_present(after[ae])
+                    if lost.any():
+                        self._refuse_cut(lay, lost.sum(), len(before), ae, before.loc[lost, ae], layout, rows=False)
+                continue
             holds = _present(before["ymin"]) & _present(before["ymax"]) & (before["ymin"] != before["ymax"]).to_numpy()
             gone = {ae: holds & _present(before[ae]) & ~_present(after[ae]) for ae in _BAR_EDGES}
             for axis in "yx":
@@ -266,6 +317,22 @@ class Watch:
                         "calculated without them" + (": the plot would show a number that is not the number of the data" if numbers else ""),
                         (f"take the limits of {axis} out of the recipe, so that the axis follows the data. To show only a part, use a zoom (plotnine_coord_cartesian with "
                          f"`{axis}lim`), which changes no number" if numbers else f"name every category in the limits of {axis}, or take them out of the recipe")
+                        + ". To leave rows out on purpose, write a filter step before the plot",
+                        asked_by=lambda name, params: _writes_limits(name, params, axis))
+
+    @staticmethod
+    def _refuse_cut(lay, lost: int, of: int, ae: str, outside: pd.Series, layout, *, rows: bool) -> None:
+        """`rows`: rows of the table are past the limits; else an end that plotnine made (the side of a tile, the top of a stack, a point of a curve) is."""
+        axis = "y" if ae in ("lower", "middle", "upper") else ae[0]
+        scale, name = getattr(layout, f"panel_scales_{axis}")[0], type(lay.geom).__name__
+        where, many, numbers = _seen(scale, outside), "" if of == 1 else "s", _is_number_scale(scale)
+        if name in ONE_PIECE:
+            what = (f"leave out {lost:,} of {of:,} rows of {_named(lay, ae)} ({where}), and" if rows else f"cut what lies {where}:") + f" {ONE_PIECE[name]} would not be whole"
+        else:
+            what = (f"leave out {lost:,} of {of:,} {MARKS[name] + many} ({_named(lay, ae) + (' ' if numbers else ': ') if rows else ''}{where}): plotnine does not draw a {MARKS[name]} that is not wholly inside").replace(" a error", " an error")
+        raise FalsePlot(f"the limits written for {axis} ({_ends(scale)}) {what}",
+                        (f"take the limits of {axis} out of the recipe, so that the axis follows the data. To show only a part, use a zoom (plotnine_coord_cartesian with `{axis}lim`), "
+                         "which takes nothing away" if numbers else f"name every category in the limits of {axis}, or take them out of the recipe")
                         + ". To leave rows out on purpose, write a filter step before the plot",
                         asked_by=lambda name, params: _writes_limits(name, params, axis))
 

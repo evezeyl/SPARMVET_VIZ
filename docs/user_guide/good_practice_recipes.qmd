@@ -146,9 +146,15 @@ They break the lineage, or make it uncertain. What the code and the decisions na
 - a join of a kind the app cannot yet follow, and a self-join;
 - reading a column and then dropping it, when another table will give its values: do not declare the column instead.
 
-## Let the axes follow the data
+## Axes
 
-Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app refuses a plot that would then lose a bar, because a missing bar reads as zero. It also refuses a boxplot, a mean, a smooth line or another calculated shape that would be calculated without some rows, because it would show a wrong number. A point past a limit is not drawn.
+Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app then refuses the plot when it would be false:
+
+- a bar is lost: a missing bar reads as zero;
+- a boxplot, a mean, a smooth line or another calculated shape would be calculated without some rows: it would show a wrong number;
+- an area, a tile, an error bar or another shape with a size would be cut: a hole, or nothing at all, would be drawn in its place.
+
+A point past a limit is not drawn, and the plot is not refused.
 
 Write limits only when the range itself has a meaning, for example 0 to 100 for a percentage or -1 to 1 for a correlation.
 
@@ -163,6 +169,8 @@ layers:
 ```
 
 - To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. Say in the subtitle that the figure is a zoom.
+- Do not stack bars or areas on an axis with a logarithm or a square root. A stack adds up lengths, and such an axis does not keep them: on a log axis, 10 on top of 100 is drawn 25 times shorter than 10 on top of 1. The app refuses the plot. Put the bars side by side (`position: dodge`), draw points, or use a plain axis.
+- Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.
 - An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
 
 ## Keep the lineage simple
