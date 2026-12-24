@@ -3205,9 +3205,9 @@
 
 ## `libs/viz_factory/tests/plot_rows_cases.py`
 - **Role:** `plot`
-- **provides:** `function:make`, `function:picture`, `function:layer`, `function:read_count`, `function:removed_by_plotnine`, `function:less_than_plotnine_says`, `constant:TEN`
+- **provides:** `function:make`, `function:picture`, `function:layer`, `function:read_count`, `function:removed_by_plotnine`, `function:less_than_plotnine_says`, `function:outside_their_panel`, `constant:TEN`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/rows_not_drawn.py`
-- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`
+- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`, `libs/viz_factory/tests/test_rows_not_drawn_short_way.py`
 
 ## `libs/viz_factory/tests/record_component_pictures.py`
 - **Role:** `plot`
