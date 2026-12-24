@@ -1317,6 +1317,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **493 (2026-12-24) Dead lines in the settings files (coordinator 44).** Her answer: A, remove them. Nothing is added or changed otherwise.
 
+**494 (2026-12-24) The note about removed samples (coordinator 37).** Her answer: D, names are kept for one group only ("may still be counted in N figures"); the other groups show their numbers, and every name stays under "All places". She proposes that the right panel be built like the left one, with foldable sections, so that long notes have room; the form is being settled with her.
+
 
 
 
