@@ -1193,6 +1193,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **434 (BLUEPRINT; what the Claude helper is sent, long conversations, choice 1 of the sessions plan) :** Her answer (Eve, 2026-12-24): not decided; a study first. Goal: the helper makes, or helps make, recipes with good data science, efficiently and with as few tokens as possible; context is kept; work can take more than one day and needs rounds of refining and testing. First list all the constraints, then study how to reach the goal within them: subscription or API key; the rules and agent instructions; what is stored in the session; work that is not done at once; the caching of context.
 
+**435 (BLUEPRINT; a readable report of the conversation, choice 2 of the sessions plan) :** Her answer (Eve, 2026-12-24): option A only: the session export also holds the full conversation (not a summary) as a readable page; no separate save button.
+
 
 
 
