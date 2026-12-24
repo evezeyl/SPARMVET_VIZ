@@ -2666,7 +2666,7 @@ def define_server(input, output, session, *,
                 saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
                 if saved:
                     with reactive.isolate():
-                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
+                        _notify("This template on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
                                 "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:

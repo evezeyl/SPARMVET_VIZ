@@ -36,7 +36,7 @@ class StoredFileMissing(IngestionError):
         super().__init__(
             f"The data of the table '{ds_id}' in this session is the copy the session holds of the uploaded file '{stored.original_name or stored.rel}' "
             f"({stored.path}), and that copy is no longer there: it was deleted outside the app.",
-            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the recipe's own data.")
+            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the template's own data.")
 
 
 class NoSessionFile(IngestionError):

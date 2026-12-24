@@ -457,9 +457,9 @@ def found_on_disk_notice(session_record: dict) -> str:
     items = session_record["items"]
     shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
     return notice(
-        f"The data file(s) of this recipe were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
+        f"The data file(s) of this template were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
         "This data is opened as another session; the earlier session and its audit steps are as they were, and its steps are not applied to this data",
-        ["to work on the earlier data again, put the original file back and reopen the recipe: the earlier session is found again",
+        ["to work on the earlier data again, put the original file back and choose the template again: the earlier session is found again",
          "or keep working on this data in its own session"])
 
 
@@ -650,7 +650,7 @@ class SessionManager:
             by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
         same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
-        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
+        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session panel).")
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
@@ -1224,7 +1224,7 @@ class SessionSameRegister(SessionImportRefused):
         files = (stored.get("main_data") or {}).get("files") or {}
         data = "; ".join(sr.file_words(files[t]) for t in sorted(files)) or "no data files recorded"
         self.stored_session_id = stored.get("session_id")
-        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data with the same audit steps: "
+        self.text = (f"The zip was refused and nothing was written: you already have a session for this template on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
                      "Use that session, or delete it in the Session panel and import the zip again.")
         super().__init__(self.text)
