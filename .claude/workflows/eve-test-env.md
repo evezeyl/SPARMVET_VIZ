@@ -67,10 +67,10 @@ From 21:00 to 21:54 the watchdog logged MEM 86 to 97 %. Two full headless suites
 - A line that informs (`--watch` through the Monitor tool), instead of a recorder that only wrote a file (D-0287).
 - The steps of section 1, read at the start and at each check-in.
 
-## 7. Browser tests before a merge and the full browser run (D-0798)
+## 7. Browser tests before a merge and the full browser run (D-0798, D-1937, D-1938)
 
-- Before each merge: the full headless suite (about 12 min) and the browser files that `select_browser_tests.py` selects for the change plus the fixed smoke set. The full browser list (about 2 h) may run on `dev` at any time of day (D-1011); at the end of a build the full suite runs once on `dev`. A failure found there stops new merges until it is fixed.
-- **[ADDED by an agent, not Eve's words]** The full browser run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; a selected browser run before a merge is heavy too (one process, never beside another browser run). The coverage recording adds CPU time to the full run only. A browser file that fails in the full run and passes alone is noted with the load at the time before it is called a flake; the first full run is also the first map, and its failures are real findings until shown otherwise.
+- What runs before a merge, when the whole browser list runs and what a failure stops: `rules_verification_testing.md` section 8.
+- **[ADDED by an agent, not Eve's words]** The full browser run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; the browser run before a merge is heavy too. The coverage recording adds CPU time to the full run only. A browser file that fails in the full run and passes alone is noted with the load at the time before it is called a flake; the first full run is also the first map, and its failures are real findings until shown otherwise.
 
 ## 8. The 30-minute timer of the coordinator, and how to reach Eve
 
