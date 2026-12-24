@@ -67,3 +67,14 @@ A script `scripts/audit_<name>.py` with `--help`, `--project-root` and `--output
 |---|---|---|
 | Terms of Claude plans | before each release | `docs/deployment/release_howto.qmd` section 4 |
 | Repository hygiene, old studies included | `/hygiene` | `.claude/skills/hygiene/SKILL.md` |
+
+### Three reviews by an agent
+
+No script can do these: somebody has to read and judge. Run one by asking a `reviewer` or `scout` for it; the report goes to `.claude/logs/audits/audit_<name>_<date>.md` and is triaged as in section 2.
+
+| Review | What the agent compares | It protects | When |
+|---|---|---|---|
+| Documents against behaviour (`doc_sync`) | what `docs/**/*.qmd` and `libs/*/README.md` say the code does, with what it does | a reader is not told of behaviour that is gone | after a large refactor, before a release |
+| Behaviour against the ADRs (`adr_compliance`) | what a grep cannot see: a render that writes a reactive value through a helper, logic in a handler that belongs in a module, a decision on the app features name, an action that returns data unchanged on wrong input instead of an error | the architecture, and no result that changes silently | after a large change of `app/handlers/` or of the actions |
+| App features (`app_features_consistency`) | `.claude/design/app_features_scoping_guide.md`, `config/app_features/*.yaml` and `.claude/rules/rules_app_features_flags.md` | a setup shows what its design says it shows | after a new flag, a new setup or a change of a flag rule |
+
