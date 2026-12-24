@@ -1319,6 +1319,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **494 (2026-12-24) The note about removed samples (coordinator 37).** Her answer: D, names are kept for one group only ("may still be counted in N figures"); the other groups show their numbers, and every name stays under "All places". She proposes that the right panel be built like the left one, with foldable sections, so that long notes have room; the form is being settled with her.
 
+**495 (2026-12-24) The right panel of HOME in Audit mode.** Her answer: A, the whole right panel is built as foldable sections, like the left one (step being added, removed samples, my audit steps, recipe steps). A folded section with a warning keeps the warning colour and the number in its heading; it opens by itself when a step changes it, then stays as the user leaves it. A separate design job: it does not hold back the current merge, and she sees a picture before it is merged.
+
 
 
 
