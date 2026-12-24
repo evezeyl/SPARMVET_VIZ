@@ -31,6 +31,7 @@ from utils.config_loader import ConfigManager
 from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import plot_entries
 from utils.table_keys import clear_data_analysis_recipe_cache
+from viz_factory.checked_plot import plot_warnings
 from viz_factory.viz_factory import VizFactory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -240,12 +241,25 @@ def test_the_column_name_says_the_length_of_the_gene_list_and_every_text_that_na
     folder = ROOT / "testing/recipes" / RECIPE_ID
     steps = yaml.safe_load((folder / "wrangling/Virulence_by_ST_tier2.yaml").read_text(encoding="utf-8"))["steps"]
     assert [s["value"] for s in steps if s["action"] == "polars_fill_null"] == [name]
+    recipe_text = (ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml").read_text(encoding="utf-8")
+    assert f"str.replace('{name}', 'None of the {genes.len()}\\npreselected\\ngenes', literal=True)" in recipe_text, "the axis text writes the same name on three lines"
     plot = yaml.safe_load((folder / f"plots/{PLOT}.yaml").read_text(encoding="utf-8"))
     subtitle = next(layer for layer in plot["layers"] if layer["name"] == "plotnine_labs")["params"]["subtitle"]
     words = f'"{name}" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.'
     assert words in " ".join(subtitle.split("\n")) and words in plot["description"]
     guide = (ROOT / "testing/recipes" / f"{RECIPE_ID}_readme.md").read_text(encoding="utf-8")
     assert guide.count(f"`{name}`") == 2 and "(no listed gene)" not in guide
+
+
+def test_the_axis_writes_the_long_name_on_three_lines_and_nothing_is_told_about_labels(table_no_listed_gene):
+    """The column with no listed gene is read on the axis as three lines; every gene is written as the data writes it; the plot engine has nothing to say about labels."""
+    raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
+    plot = VizFactory().render(table_no_listed_gene.lazy(), plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT]), PLOT)
+    assert not [w.problem for w in plot_warnings(plot) if "do not pair" in w.problem]
+    figure = plot.draw()
+    written = [t.get_text() for axis in figure.axes for t in axis.get_xticklabels()]
+    assert NO_GENE.replace(" preselected genes", "\npreselected\ngenes") in written and NO_GENE not in written
+    assert set(table_no_listed_gene["Selected_Virulence_Genes"].drop_nulls().to_list()) - {NO_GENE} <= set(written)
 
 
 def test_no_gene_of_the_list_or_of_the_data_can_be_taken_for_the_column_name():
@@ -298,6 +312,7 @@ def test_without_that_column_the_figure_has_the_genes_alone():
     frame = pl.DataFrame({
         "sequence_type_label": ["1 (n=2)", "1 (n=2)", "2 (n=1)"],
         "Selected_Virulence_Genes": ["papC", "astA", "papC"],
+        "gene_axis_text": ["papC", "astA", "papC"],
         "share_of_samples_pct": [50.0, 100.0, 100.0],
         "tile_count_label": ["1", "2", "1"],
         "after_the_genes": [0, 0, 0],

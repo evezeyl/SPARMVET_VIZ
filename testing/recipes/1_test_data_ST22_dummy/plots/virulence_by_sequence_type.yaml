@@ -3,7 +3,7 @@ description: "For each sequence type (ST), the share of its samples that carry e
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
 from: gene_share_grid
 mapping:
-  x: Selected_Virulence_Genes
+  x: gene_axis_text
   y: sequence_type_label
   fill: share_of_samples_pct
   label: tile_count_label
@@ -47,12 +47,11 @@ layers:
       name: element_blank
     strip_background:
       name: element_blank
-# The long name is written on several lines so that it leaves room for the rows; the data keeps the name on one line.
+# The long name is written on several lines (the column gene_axis_text of the table) so that it leaves room for the rows.
 - name: plotnine_scale_x_discrete
   params:
     # expand is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
     expand: [0, 0.6]
-    labels: {"None of the 11 preselected genes": "None of the 11\npreselected\ngenes"}
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type

@@ -595,7 +595,11 @@ joins:
         - action: polars_with_columns
           named_exprs:
             tile_count_label: pl.col('tile_count_label').fill_null('')
-    labels: {"sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene)"}
+        - action: polars_with_columns
+          comment: "The text of the gene axis: the name of the column with no listed gene is written on three lines, so that it leaves room for the rows. The gene column keeps the name on one line. The name holds the length of the gene list: change it together with the step that writes it."
+          named_exprs:
+            gene_axis_text: pl.col('Selected_Virulence_Genes').str.replace('None of the 11 preselected genes', 'None of the 11\npreselected\ngenes', literal=True)
+    labels: {"gene_axis_text": "Gene (as written on the axis)", "sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene)"}
 
   ResFinder_by_ST:
     ui_label: "Samples, their sequence type and ResFinder genes"
