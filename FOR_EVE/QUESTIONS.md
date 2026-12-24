@@ -1191,6 +1191,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **433 (BLUEPRINT; sessions, page 1 of the plan) :** Her answer (Eve, 2026-12-24): yes, the plan is good (after asking whether an existing session can be continued: it can, with Open). READING, flagged: building starts after closing and hygiene (401). The three choices of the page are asked separately.
 
+**434 (BLUEPRINT; what the Claude helper is sent, long conversations, choice 1 of the sessions plan) :** Her answer (Eve, 2026-12-24): not decided; a study first. Goal: the helper makes, or helps make, recipes with good data science, efficiently and with as few tokens as possible; context is kept; work can take more than one day and needs rounds of refining and testing. First list all the constraints, then study how to reach the goal within them: subscription or API key; the rules and agent instructions; what is stored in the session; work that is not done at once; the caching of context.
+
 
 
 
