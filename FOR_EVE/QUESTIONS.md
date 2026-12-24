@@ -1339,6 +1339,10 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 Terms read on 2026-12-24 (https://code.claude.com/docs/en/legal-and-compliance, no date on the page): the Claude Code program is used unmodified; each user signs in with their own plan; a developer may not offer the claude.ai login in their own app or route requests through plan sign-ins for users; offering Claude Code inside a product asks for agreement to the Commercial Terms unless agreed otherwise. The page does not say whether an app that starts the program on the user's own computer counts as such a product.
 
+**504 (2026-12-24) What the app provides for Claude.** Decided: the app provides a connector to Claude, not Claude Code. It does not provide the Claude command line program. A user installs that program themselves, or gives an API key. Nobody else may ever use her own Claude program or plan through the app. This is stated clearly to users and deployers.
+
+Being settled with her: the command line route works by the app starting the installed `claude` command on the computer where the app runs.
+
 
 
 
