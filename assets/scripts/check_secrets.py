@@ -35,12 +35,13 @@ from typing import Iterable, List, NamedTuple, Optional, Tuple
 
 ALLOWED_IN_TESTS = frozenset({"sk-should-not-pass", "tok-should-not-pass", "app-key", "other-app-key", "SECRETCONTENT", "SHORTCODEVALUE"})
 # (file, value) pairs looked at one by one, not secrets: the NAME of a settings key; the word shown for an empty cell; a made-up text of a test of hostile sessions; an invented path of
-# a test of a failed write (older commits hold the last three, so a rename would leave the push check red). Only that value in that file is let through.
+# a test of a failed write; the planted value of the hygiene check's test (older commits hold the last four, so a rename would leave the push check red). Only that value in that file is let through.
 NOT_SECRETS = frozenset({
     ("libs/test_lab/src/test_lab/anonymiser.py", "pseudonymisation_secret"),
     ("app/blueprint/form_text.py", "(empty cell)"),
     ("libs/blueprint_arch/tests/test_session_hostile.py", "secret: sentinel-3f9a\\n"),
     ("app/tests/test_testlab_write_fault.py", "/somewhere/of/the/app/out_3/data.tsv"),
+    ("app/tests/test_hygiene_check.py", "hunter2-planted-secret"),
 })
 SKIPPED = ("app/src/www/vendor/",)                     # third-party JavaScript, minified
 SETTINGS_SUFFIXES = (".yaml", ".yml", ".env", ".ini", ".cfg", ".conf", ".toml", ".sh", ".bat", ".cmd", ".ps1", ".properties", "Dockerfile")
