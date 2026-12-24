@@ -91,6 +91,14 @@ session_import:
   max_zip_mb: 500
   max_unpacked_mb: 2048
 
+# ─── Limits of a plot that depend on the computer (optional, key names PROVISIONAL) ───
+# plot_limits.density_rows: the most rows in ONE group of a density, a violin or a sina plot (default 50000; missing values are not counted).
+#   Every row is held in the memory with every point of the curve: 50000 rows take about 1.5 GB for a moment, 100000 rows more than 2 GB.
+#   A plot with a larger group is refused with a message that names the group, its rows and this key; no row is left out.
+#   Raise it only when the computer has the memory for it; lower it on a small one.
+# plot_limits:
+#   density_rows: 50000
+
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.
 # irida:

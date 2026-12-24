@@ -499,6 +499,17 @@ class Bootloader:
                 who="operator",
                 reference=_BOOT_REF,
             ))
+        try:
+            self.get_plot_limits()
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"plot_limits in {self.deployment_path}",
+                fix="Write plot_limits.density_rows as a whole number above 0, or remove the key to use the default.",
+                who="operator",
+                reference=_BOOT_REF,
+            ))
         exit_if_errors(errors)
         required = {"data_analysis_recipes", "user_data", "gallery"}
         missing = required - set(self._resolved_locations.keys())
@@ -819,6 +830,11 @@ class Bootloader:
         """The limits of the growth warning of the stored sessions, from `session_growth:` of the deployment file (PROVISIONAL key; Eve 2026-12-02)."""
         from app.modules.session_growth import growth_limits_from
         return growth_limits_from(self.deployment_config, str(self.deployment_path))
+
+    def get_plot_limits(self) -> dict:
+        """The limits of a plot that depend on the computer, from `plot_limits:` of the deployment file (PROVISIONAL key names); a missing key keeps the library's default."""
+        from app.modules.plot_limits import plot_limits_from
+        return plot_limits_from(self.deployment_config, str(self.deployment_path))
 
     def get_contact(self) -> str | None:
         """The deployment's own contact (ADR-094 fallback tier), or None if not configured."""
