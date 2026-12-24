@@ -1215,6 +1215,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **445 (plots; values the axis has no place for, the coordinator's question 4 point 2) :** Her answer (Eve, 2026-12-24): no false plot is drawn. A plot with such values (0 on a log axis, infinite values) is refused. BLUEPRINT: the message names the column, the number of rows and the fixes in the recipe (another axis such as symlog or sqrt; a filter step; a step that replaces the value). HOME: refused the same way, with "Show these rows" and the removal button, so an audit step with a reason lets the plot be drawn.
 
+**446 (plots; bars lost by axis limits and hidden by a zoom, the coordinator's question 4 point 3) :** Her answer (Eve, 2026-12-24): option B: a plot that loses a bar to the axis limits is refused; and as good practice the axes are drawn from the data, because fixed axes lead to these problems. READING, flagged: a zoom gets a sentence; no removal button for this case; fixed numeric axis limits get an advice in BLUEPRINT and a line in the guidance for recipe makers (not refused as long as nothing is lost). Checked: no shipped recipe or Gallery example fixes numeric axis limits (one sets the order of categories).
+
 
 
 
