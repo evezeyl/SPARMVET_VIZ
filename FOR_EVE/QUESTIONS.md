@@ -1343,6 +1343,8 @@ Terms read on 2026-12-24 (https://code.claude.com/docs/en/legal-and-compliance, 
 
 **505 (2026-12-24) Each user brings their own.** Her answer: A, the app starts the `claude` program the user installed themselves, on their own computer; others never use her program or plan. And always: each user comes with their own command line program or their own API key, no exception; the app only provides the means to connect.
 
+READING, flagged (she is told): coordinator 49 follows from 505. Nothing is built for a shared app with an agreement, because all its users would share one sign-in; the guide says the case is not supported.
+
 
 
 
