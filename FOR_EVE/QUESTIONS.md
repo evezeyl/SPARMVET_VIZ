@@ -1235,6 +1235,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **455 (recipes; rare plot settings with free text, the coordinator's question 12f) :** Her answer (Eve, 2026-12-24): add the package so that adjust_text can be used. The point on qhull_options (its library is already installed) is asked again.
 
+**456 (recipes and release; the package for adjust_text, and qhull_options) :** Her answer (Eve, 2026-12-24): the package is declared in the toml files so that it is required and not missed when a new release is built. qhull_options is checked, and the check is a test.
+
 
 
 
