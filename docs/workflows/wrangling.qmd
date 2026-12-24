@@ -141,7 +141,7 @@ PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests -q
 
 ## Verified Decorator Registry
 
-The full list of atomic decorators (68 today, read from the registry; it grows as the registry expands) is verified by the pytest files listed above. Below is an overview of 41 of them, grouped by category; the complete list is in the Action Gallery linked after the table:
+The full list of atomic decorators (69 today, read from the registry; it grows as the registry expands) is verified by the pytest files listed above. Below is an overview of 42 of them, grouped by category; the complete list is in the Action Gallery linked after the table:
 
 ### Aggregation
 | Action Name | Description |
@@ -220,6 +220,7 @@ The full list of atomic decorators (68 today, read from the registry; it grows a
 | `polars_str_splitn` | Split a text column at `by` into at most `n` parts; the last part keeps the remainder (Polars str.splitn). The result is a struct column: write `target_column` to keep the source, then polars_unnest it and polars_rename the fields (field_0, field_1, ...). |
 | `polars_unnest` | Turn the fields of a struct column into columns (Polars LazyFrame.unnest). |
 | `polars_unpivot` | Wide table to long table (Polars LazyFrame.unpivot). |
+| `step_complete` | Add a line for every combination of the values of the named columns that the table does not have; every other column is empty in an added line. |
 
 ### Selection
 | Action Name | Description |

@@ -10,8 +10,7 @@ from typing import Optional
 import yaml
 
 from app.modules.deployment_error import DeploymentError
-from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYMENT, USERS_ONE, allowed_backends, backends_problem, effective_users,
-                                          helper_off_reason, key_problem, users_problem)
+from app.shared.helper_deployment import BACKEND_API, BACKEND_CLI, backends_problem, helper_off_reason, users_problem
 
 # The slot of the right panel of HOME where the reason of an audit step is written (`sidebar_registry.PANEL_REGISTRY`, gate `t3_sandbox_enabled`).
 AUDIT_SLOT = "audit_stack"
@@ -79,16 +78,31 @@ _NO_EFFECT_WITHOUT: list[tuple[str, str, str]] = [
     ("session_zip_import_enabled", "session_management_enabled", "Session panel"),
 ]
 
+# Rule 9 (D-1880): whoever may upload data may also upload metadata. It holds only while the data upload itself is on, which needs `import_helper_enabled`
+# (without it the data upload is ignored, `_CASCADE_GATES`), so it is a rule of three flags and not one of the pairs of `flag_requirements()`.
+_UPLOAD_HELPER, _UPLOAD_DATA, _UPLOAD_METADATA = "import_helper_enabled", "data_ingestion_enabled", "metadata_ingestion_enabled"
+
 # Requirements that are not a flag needing another flag, said in the comment of the flag (words PROVISIONAL).
 _EXTRA_ON_CLAUSES: dict[str, list[str]] = {
+    # D-1888 (enforced by Bootloader.get_sidebar_config)
+    "test_lab_enabled": ["TEST_LAB brings its right panel (the standard one when none is written for it or it says visible: false)"],
     # Rule 6c
     "t3_sandbox_enabled": [
         f"when interactivity_enabled is on, the right panel of HOME must have a visible {AUDIT_SLOT} slot (else the app does not start)"
     ],
+    # Rule 9
+    _UPLOAD_DATA: [f"when {_UPLOAD_HELPER} is on, {_UPLOAD_METADATA} must be on too (else the app does not start)"],
     # Rule 8 (D-1300)
     "blueprint_agent_enabled": [
         "the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)"
     ],
+}
+
+
+# The same for a flag that is off.
+_EXTRA_OFF_CLAUSES: dict[str, list[str]] = {
+    # Rule 9
+    _UPLOAD_METADATA: [f"{_UPLOAD_DATA} must be off while {_UPLOAD_HELPER} is on (else the app does not start)"],
 }
 
 
@@ -134,6 +148,7 @@ def flag_comment_lines(flag: str) -> list[str]:
     no_effect = [f for f, n, _ in _NO_EFFECT_WITHOUT if n == flag]
     if no_effect:
         off_parts.append(f"{_join(no_effect, 'and')} {'has' if len(no_effect) == 1 else 'have'} no effect")
+    off_parts += _EXTRA_OFF_CLAUSES.get(flag, [])
     lines = []
     if on_parts:
         lines.append("rule, if on: " + "; ".join(on_parts))
@@ -144,7 +159,7 @@ def flag_comment_lines(flag: str) -> list[str]:
 
 def flags_with_rules() -> list[str]:
     """The flags that have a comment line, in a fixed order."""
-    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES) | {f for f, _, _ in _NO_EFFECT_WITHOUT} | {n for _, n, _ in _NO_EFFECT_WITHOUT}
+    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES) | set(_EXTRA_OFF_CLAUSES) | {f for f, _, _ in _NO_EFFECT_WITHOUT} | {n for _, n, _ in _NO_EFFECT_WITHOUT}
     return sorted(names)
 
 
@@ -295,6 +310,19 @@ class AppFeaturesValidator:
                     related=("comparison_mode_enabled", "interactivity_enabled"),
                 ))
 
+        # Rule 9 (D-1880): data upload on with metadata upload off is refused, never changed. Judged on the RESOLVED flags (file plus override). With
+        # import_helper_enabled off nobody may upload data (the flag is ignored, warned below), so the start is not refused. PROVISIONAL words.
+        if features.get(_UPLOAD_HELPER, False) and features.get(_UPLOAD_DATA, False) and not features.get(_UPLOAD_METADATA, False):
+            errors.append(DeploymentError(
+                component="AppFeaturesValidator",
+                problem=f"{_UPLOAD_DATA} is true but {_UPLOAD_METADATA} is false: whoever may upload data must also be able to upload metadata",
+                location=_where(_UPLOAD_DATA, _UPLOAD_METADATA, *([_UPLOAD_HELPER] if _UPLOAD_HELPER in overrides else [])),      # the helper is named when the override switched it on
+                fix=f"Set {_UPLOAD_METADATA}: true, or set {_UPLOAD_DATA}: false.",
+                who="operator",
+                reference=".claude/rules/rules_app_features_flags.md (Rule 9)",
+                related=(_UPLOAD_DATA, _UPLOAD_METADATA),
+            ))
+
         # Rule 5: child flags must not be True when their master gate is False
         # (Soft cascade — bootloader will silently suppress at runtime; warn so operator knows.)
         # A flag that a fatal rule below already names is not warned about as well: the output says one thing (D-0018).
@@ -332,7 +360,7 @@ class AppFeaturesValidator:
                             related=(master,),
                         ))
 
-        # Rule 8 (BP-S16c, D-1146, D-1152, D-1157): the Claude helper's keys. A wrong value is FATAL, never rewritten; the one case that is not (D-1300): the helper on, the command line allowed and `users` not `one` only warns, the Bootloader switches the helper off for the run. The shape of `backends` and `key` is checked whenever they are
+        # Rule 8 (BP-S16c, D-1146, D-1152, D-1157): the Claude helper's keys. A wrong value is FATAL, never rewritten; the one case that is not (D-1300): the helper on, the command line allowed and `users` not `one` only warns, the Bootloader switches the helper off for the run. The shape of `backends` is checked whenever it is
         # written; the rules that depend on who uses the deployment need the deployment file.
         block = template.get("blueprint_agent") or {}
         helper_on = bool(features.get("blueprint_agent_enabled", False)) and not (isinstance(block, dict) and block.get("enabled", True) is False)
@@ -345,8 +373,6 @@ class AppFeaturesValidator:
         if isinstance(block, dict) and "backends" in block and (bad := backends_problem(block["backends"])):
             _helper_error(bad, f"blueprint_agent.backends in {template_path}",
                           f"Write backends: [{BACKEND_CLI}, {BACKEND_API}] (or one of them).", ("backends",))
-        if isinstance(block, dict) and "key" in block and (bad := key_problem(block["key"])):
-            _helper_error(bad, f"blueprint_agent.key in {template_path}", f"Write key: {KEY_DEPLOYMENT} or remove the line.", ("key",))
         if deployment_config is not None:
             if "users" in deployment_config and (bad := users_problem(deployment_config["users"])):
                 _helper_error(bad, "users in the deployment file", "Write users: one or users: many (a missing line counts as many).", ("users",))
@@ -354,10 +380,6 @@ class AppFeaturesValidator:
                 # D-1300: not fatal; the app starts with the helper off (Bootloader) and says why here and in BLUEPRINT
                 warnings.append(why + f" (blueprint_agent in {template_path}"
                                 + ("; the users line is missing, which counts as many)" if "users" not in deployment_config else ")"))
-        if helper_on and isinstance(block, dict) and block.get("key") == KEY_DEPLOYMENT and BACKEND_API not in allowed_backends(block):
-            warnings.append(f"blueprint_agent.key is '{KEY_DEPLOYMENT}' but {BACKEND_API} is not an allowed backend, so the deployment's own key is never used "
-                            f"(in '{template_path}')")
-
         # Print warnings (non-fatal)
         for w in warnings:
             print(f"[AppFeaturesValidator] WARNING: {w}")

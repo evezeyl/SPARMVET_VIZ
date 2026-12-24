@@ -253,8 +253,8 @@ def _set_slider(page: Page, value: str, event: str) -> None:
 
 def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page: Page, tmp_path):
     """Items 413 and 414: it starts at 0.70; dragging sends nothing; the release checks the set once; decisions stay."""
-    meta = b"id\tv\nALPHA-12345\t1\nzz\t2\n"
-    data = b"id\tw\nALPHA-12999\t1\nQLPHAX-12345\t2\nzz\t3\n"
+    meta = b"id\tv\nALPHA-abcde\t1\nzz\t2\n"
+    data = b"id\tw\nALPHA-abjjj\t1\nQLPHAX-abcde\t2\nzz\t3\n"
     _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
     slider, shown, message = page.locator("#tl-similar_range"), page.locator(".spv-tl-similar output"), page.locator(".spv-tl-message")
     expect(slider).to_have_value("0.7")
@@ -264,7 +264,7 @@ def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page
     missing = page.locator(".spv-tl-missing")
     expect(missing).to_contain_text("Information only")
     expect(missing.locator("summary")).to_have_text(["data.tsv lacks 1 id of the other files", "meta.tsv lacks 2 ids of the other files"])
-    page.click("button:has-text('Use QLPHAX-12345 for')")
+    page.click("button:has-text('Use QLPHAX-abcde for')")
     _wait(page)
     page.click("button:has-text('Leave it as it is')")
     _wait(page)
@@ -279,6 +279,23 @@ def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page
     _set_slider(page, "0.65", "change")
     expect(message).to_contain_text("suggested from 0.65")
     expect(slider).to_have_value("0.65")
+    _alive(page)
+
+
+def test_the_tick_for_typing_errors_in_the_numbers_is_on_and_unticking_it_checks_the_set_again(page: Page, tmp_path):
+    """Items 515 and 517: the guess is offered and the limits are said once; without the tick the pair is left out and the line says the check is off."""
+    _upload(page, tmp_path, {"meta.tsv": b"id\tv\nS001\t1\nzz\t2\n", "data.tsv": b"id\tw\nS011\t1\nzz\t3\n"})
+    box = page.get_by_role("checkbox", name="Suggest a likely typing error in the numbers")
+    expect(box).to_be_checked()
+    expect(page.locator(".spv-tl-similar")).to_contain_text("checking the ids stays your task")
+    _to_items(page)
+    expect(page.locator("button:has-text('Use S001 for')")).to_be_visible()
+    box.uncheck()
+    _wait(page)
+    expect(page.locator(".spv-tl-message")).to_contain_text("The check for a typing error in the numbers is now off: 0 new, 1 no longer suggested.")
+    expect(page.locator("button:has-text('Use S001 for')")).to_have_count(0)
+    expect(page.locator("body")).to_contain_text("The check for a typing error in the numbers is off: 2 ids without a match differ only in the numbers")
+    expect(box).not_to_be_checked()
     _alive(page)
 
 
@@ -312,4 +329,27 @@ def test_a_match_says_why_the_shares_are_listed_and_a_repeat_takes_an_optional_r
         page.locator("a:has-text('Download the')").first.click()
     with zipfile.ZipFile(got.value.path()) as zf:
         assert "Your reason: two visits" in zf.read("report.txt").decode("utf-8")
+    _alive(page)
+
+
+def test_the_first_lines_follow_the_encoding_that_is_chosen_and_a_file_without_rows_is_said(page: Page, tmp_path):
+    """Item 520: the lines as read, open beside the choice; another encoding draws them again, and the warning comes and goes with it."""
+    _upload(page, tmp_path, {"meta.tsv": "id\tsted\n1\tTromsøy\n".encode("cp1252")})      # an even number of bytes: UTF-16 reads it
+    card = page.locator(".spv-tl-filecard")
+    preview = card.locator("details", has_text="First 5 lines of meta.tsv")
+    expect(preview).to_have_attribute("open", "open")
+    expect(preview).to_contain_text("proposed, not chosen yet")
+    expect(preview).to_contain_text("Tromsø")
+    encoding = card.locator("select[data-f=enc]")
+    card.locator("select[data-f=sep]").select_option(label="Tab")
+    _wait(page)
+    encoding.select_option("utf-16")
+    _wait(page)
+    expect(card.locator("table.spv-tl-first")).not_to_contain_text("Tromsø")
+    expect(card).to_contain_text("the encoding or the separator may be wrong")
+    encoding.select_option("windows-1252")
+    _wait(page)
+    expect(preview).to_contain_text("read as Windows-1252")
+    expect(preview).to_contain_text("Tromsø")
+    expect(card).not_to_contain_text("may be wrong")
     _alive(page)

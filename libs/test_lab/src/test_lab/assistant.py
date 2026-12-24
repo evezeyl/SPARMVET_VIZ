@@ -104,6 +104,16 @@ _LINE_BREAKS = "\n\r" + chr(0x2028) + chr(0x2029)
 PENDING, ACCEPTED, KEPT = "pending", "accepted", "kept"
 
 
+def numbers_only_line(ids: int, check: bool = True) -> str:
+    """The one line about the ids without a match that differ only in their numbers from another id and get no suggestion for it; with the check for a typing error turned
+    off it says so."""
+    what = "1 id without a match differs" if ids == 1 else f"{ids:,} ids without a match differ"
+    pairs = f"{what} only in the numbers from other ids"
+    if not check:
+        return f"The check for a typing error in the numbers is off: {pairs}, and no suggestion is made for that."
+    return f"{pairs}: no suggestion is made for those pairs (only for one different digit, or two swapped neighbours, between two ids without a match)."
+
+
 class AssistantError(ValueError):
     """A request the assistant refuses, with a plain message (`str(error)`)."""
 
@@ -162,6 +172,7 @@ class LogEntry:
     reason: Optional[str] = None                  # undo: "by the user", or why it was reverted with another
     reused_from: Optional[int] = None
     similar_from: Optional[str] = None            # a "leave it" about an id left alone: the value of the similar spellings when it was taken ("0.70")
+    numbers_from: Optional[bool] = None           # and whether the check for a typing error in the numbers was on then
     why: Optional[str] = None                     # a pair that was suggested for another reason than alike spellings (test_lab.mismatches): the reason it gave
     effects: tuple = ()                           # decide, bulk: (item, _Effect) for each item: what the decision does, made when it was decided
 
@@ -213,6 +224,7 @@ class ReusePlan:
     entries: tuple[LogEntry, ...]
     similar_threshold: float                      # the value of the similar spellings the run has after "Reuse"
     similar_note: str                             # which value the record used, and whether reusing it sets that value
+    numbers_check: bool = True                    # the check for a typing error in the numbers after "Reuse" (the record's own)
 
     @property
     def applies(self) -> int:
@@ -448,7 +460,7 @@ def read_record(record) -> dict:
 
 def _entry_dict(e: LogEntry) -> dict:
     d: dict = {"number": e.number, "time": e.time, "action": e.action}
-    for name in ("item", "category", "kind", "scope", "choice", "value", "line", "signature", "key", "undoes", "reason", "reused_from", "similar_from", "why"):
+    for name in ("item", "category", "kind", "scope", "choice", "value", "line", "signature", "key", "undoes", "reason", "reused_from", "similar_from", "numbers_from", "why"):
         v = getattr(e, name)
         if v is not None:
             d[name] = v
@@ -496,7 +508,7 @@ def _entry_from(d: dict) -> LogEntry:
         signature=d.get("signature"), names=tuple((n["value"], n.get("spelled", ""), tuple((p["table"], p["line"]) for p in n.get("places", []))) for n in d.get("names", [])),
         bulk=tuple((i["item"], i["signature"], i.get("value")) for i in d.get("items", [])), accepted=tuple(d.get("accepted", [])), kept=tuple(d.get("kept", [])),
         key=d.get("key"), undoes=d.get("undoes"), reason=d.get("reason"), reused_from=d.get("reused_from"),
-        similar_from=d.get("similar_from"), why=d.get("why"))
+        similar_from=d.get("similar_from"), numbers_from=d.get("numbers_from"), why=d.get("why"))
 
 
 def _sha256_file(path: Path) -> str:
@@ -649,7 +661,7 @@ class Run:
     """One set check and what the user decided (see the module text). `clock` gives the time of a log entry (default: `utils.timestamps.now_iso`)."""
 
     def __init__(self, sources: Sequence[Source], *, clock: Optional[Callable[[], str]] = None, what: str = "id", similar_cap: Optional[int] = None,
-                 similar_threshold: Optional[float] = None):
+                 similar_threshold: Optional[float] = None, numbers_check: bool = True):
         sources = list(sources)
         if not sources:
             raise AssistantError("Add at least one file.")
@@ -661,6 +673,7 @@ class Run:
         self._what = what
         self._similar_cap = similar_cap          # None: the library's own cap; a test gives a small one
         self._threshold = _checked_threshold(cleaning.SIMILAR_THRESHOLD if similar_threshold is None else similar_threshold)
+        self._numbers_check = bool(numbers_check)
         self._log: list[LogEntry] = []
         self._replaces: tuple[tuple[str, str], ...] = ()
         base = cleaning.findings([s.table for s in self._sources], similar=False, what=what)
@@ -687,11 +700,27 @@ class Run:
         """How alike two spellings must be to be listed as a similar spelling (0 to 1). It changes what is suggested, never a value."""
         return self._threshold
 
-    def _with_threshold(self, value: float) -> "Run":
-        """A copy of the run that asks from `value`, with no state made with another value."""
+    def _with_threshold(self, value: float, numbers_check: Optional[bool] = None) -> "Run":
+        """A copy of the run that asks from `value` (and with the numbers check set, when given), with no state made with another setting."""
         other = self._fork()
         other._threshold, other._cache = value, None
+        if numbers_check is not None:
+            other._numbers_check = numbers_check
         return other
+
+    @property
+    def numbers_check(self) -> bool:
+        """Whether two ids that look like a typing error in their numbers are suggested (`utils.value_variants.numbers_pair_suggested`). It changes what is suggested only."""
+        return self._numbers_check
+
+    def set_numbers_check(self, on: bool) -> None:
+        """Turn the check for a typing error in the numbers on or off. Like the value of the similar spellings: no decision is dropped."""
+        on = bool(on)
+        if on == self._numbers_check:
+            return
+        state = self._with_threshold(self._threshold, on)._state()
+        self._numbers_check, self._cache = on, (len(self._log), state)
+        self._seen, self._previous = {}, None
 
     def set_similar_threshold(self, value: float) -> None:
         """Ask similar spellings from `value`. No decision is dropped: a decision about a question that is not asked at the new value stays in force (and in the copy) and is listed
@@ -714,18 +743,29 @@ class Run:
         left = [e for e in self.active_decisions() if e.kind == "LostPartner"]
         asked = {i.id: _signature(i.payload) for i in self.items if isinstance(i.payload, LostPartner)} if left else {}
         pairs = [e.number for e in self.active_decisions()
-                 if e.kind == "SimilarPair" and not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold]
+                 if e.kind == "SimilarPair" and ((not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold
+                                                  and not (self._numbers_check and vv.numbers_typing_error(e.names[0][0], e.names[1][0])))
+                                                 or (not self._numbers_check and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0])))]
         return frozenset(pairs + [e.number for e in left if asked.get(e.item) != e.signature])
+
+    def not_suggested_by_check(self) -> frozenset:
+        """The part of `not_suggested` that is not asked because the check for a typing error in the numbers is off, at any value of the similar spellings."""
+        if self._numbers_check:
+            return frozenset()
+        return frozenset(e.number for e in self.active_decisions() if e.kind == "SimilarPair" and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0]))
 
     def _asked_at_its_value(self, entry: LogEntry) -> bool:
         """Whether the question a "leave it" answered is still there at the value of the similar spellings it was taken at (so only the value changed, not the question)."""
-        if entry.similar_from is None or float(entry.similar_from) == self._threshold:
+        if entry.similar_from is None:
             return False
         value = float(entry.similar_from)
+        numbers = self._numbers_check if entry.numbers_from is None else entry.numbers_from
+        if value == self._threshold and numbers == self._numbers_check:
+            return False
         # a "leave it" changes no value, so it changes no question: one evaluation serves all of them until a decision that does, or a choice about characters
-        key = (value, tuple(sorted(self.kind_states().items())), tuple(e.number for e in self.active_decisions() if e.kind != "LostPartner"))
+        key = (value, numbers, tuple(sorted(self.kind_states().items())), tuple(e.number for e in self.active_decisions() if e.kind != "LostPartner"))
         if key not in self._asked:
-            items = self._with_threshold(value)._evaluate(confirm=False).findings.items
+            items = self._with_threshold(value, numbers)._evaluate(confirm=False).findings.items
             self._asked[key] = {i.id: i.payload for i in items}
         payload = self._asked[key].get(entry.item)
         return payload is not None and _signature(payload) == entry.signature
@@ -755,7 +795,7 @@ class Run:
         return (tuple(sorted(self.kind_states().items())), tuple(e.number for e in self.active_decisions()))
 
     def _before_key(self, affix: Sequence[LogEntry]) -> tuple:
-        return (self._threshold, tuple(sorted(self.kind_states().items())), tuple((e.item, e.scope, e.value) for e in affix))
+        return (self._threshold, self._numbers_check, tuple(sorted(self.kind_states().items())), tuple((e.item, e.scope, e.value) for e in affix))
 
     def _remember(self, st: _State) -> None:
         """Keep what the state on the screen already says, just before a decision is added to it, so that neither `steps` nor the first press makes it a second time."""
@@ -956,6 +996,7 @@ class Run:
                              value=value if choice in (USE, TYPE, RENAME) and not typed else None, typed=typed, line=line if choice == KEEP_LINE else None,
                              signature=_signature(payload), names=self._names(payload), reused_from=reused_from, effects=((item_id, effect),),
                              similar_from=f"{self._threshold:.2f}" if isinstance(payload, LostPartner) else None,
+                             numbers_from=self._numbers_check if isinstance(payload, LostPartner) else None,
                              why=(payload.why or None) if isinstance(payload, SimilarPair) else None, reason=reason)
         self._settle()
         return entry
@@ -1278,7 +1319,8 @@ class Run:
             else:
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
-        findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap, similar_threshold=self._threshold)
+        findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap, similar_threshold=self._threshold,
+                                     numbers_check=self._numbers_check)
         findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items))
         failed_numbers = {n for n, _ in failed}
         in_force = [e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone and e.number not in failed_numbers]
@@ -1437,6 +1479,10 @@ class Run:
             parts.append(f"The fixes of the characters inside values are not accepted yet ({_n(count.kinds_pending, 'kind')}): accept them, or untick a kind to keep it as written.")
         return "Not written: " + " ".join(parts) + " Decide them, or save your choices so far."
 
+    def numbers_only(self) -> int:
+        """How many ids without a match are in a pair that differs only in its numbers and is not suggested (items 473, 515)."""
+        return self._state().findings.similar.numbers_only
+
     def similar_stop(self) -> Optional[cleaning.Similar]:
         """The stop of the similar-spellings check (item 339): not None when there were too many ids to compare. The check is never skipped: while this holds nothing can be written."""
         similar = self._state().findings.similar
@@ -1571,8 +1617,13 @@ class Run:
             if not missing:
                 lines.append("  none: every file has every id of the other files.")
         active = self.active_decisions()
-        below = self.not_suggested()
+        below, by_check = self.not_suggested(), self.not_suggested_by_check()
         lines += ["", f"Similar spellings were suggested from {self._threshold:.2f} alike (0 to 1)."]
+        left_out = st.findings.similar.numbers_only
+        if left_out:
+            lines.append(numbers_only_line(left_out, self._numbers_check))
+        elif not self._numbers_check:                    # the report is what is kept: without the line a reader thinks number-only differences were checked
+            lines.append("The check for a typing error in the numbers is off.")
         lines += ["", f"Your decisions: {len(active)}"]
         for position, e in enumerate(active, 1):                 # the number the screen shows; the log number is added when it differs
             lines.append("")
@@ -1586,7 +1637,8 @@ class Run:
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                extra_after = " (not asked at the value set now; the decision stays)" if e.number in below else ""
+                why_not = "not asked: the check for a typing error in the numbers is off" if e.number in by_check else "not asked at the value set now"
+                extra_after = f" ({why_not}; the decision stays)" if e.number in below else ""
                 if e.why:
                     extra += f" (suggested: {e.why})"
                 if e.reason:
@@ -1618,6 +1670,7 @@ class Run:
         data: dict = {
             "format": RECORD_FORMAT, "tool": f"test_lab {_tool_version()}", "rules_version": vv.RULES_VERSION, "unicode_version": unicodedata.unidata_version,
             "similar_threshold": f"{self._threshold:.2f}",
+            "numbers_check": self._numbers_check,
             "inputs": self._inputs(st),
             "inside_values": [{"key": iv.key, "name": iv.name, "state": states[iv.key], "cells": iv.cell_count} for iv in self._panel],
             "open": {"items": self.open_count().items_open, "kinds": self.open_count().kinds_pending},
@@ -1660,6 +1713,10 @@ class Run:
         if theirs_value != fork._threshold:
             fork = fork._with_threshold(theirs_value)
             said += " Reusing sets that value."
+        theirs_numbers = bool(data.get("numbers_check", True))
+        if theirs_numbers != fork._numbers_check:
+            fork = fork._with_threshold(fork._threshold, theirs_numbers)
+            said += f" The record had the check for a typing error in the numbers {'on' if theirs_numbers else 'off'}. Reusing sets that."
         st = fork._state()
         entries = [_entry_from(d) for d in data.get("log", [])]
         # the kinds of 5.8: the state the record ended with, for the kinds found here and not yet decided
@@ -1684,7 +1741,10 @@ class Run:
             for item_id, sig, value, kind in parts:
                 fst = fork._state()
                 found = next((it for it in fst.findings.items if it.id == item_id), None)
-                if found is None:
+                if found is None and kind == "SimilarPair" and len(e.names) == 2 and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0]):
+                    why, ok = ("the check for a typing error in the numbers is off" if not fork._numbers_check else
+                               "the two ids differ only in their numbers and are not suggested as one id here: one of them has a match, or they differ by more than one digit or one swap"), False
+                elif found is None:
                     why, ok = "its values are not found again (a file changed, or an earlier choice changed them)", False
                 elif _signature(found.payload) != sig:
                     why, ok = "the item has other values now (a new member or a new value): it is asked again", False
@@ -1698,7 +1758,7 @@ class Run:
                         why, ok = f"it cannot be applied here: {exc}", False
                 decisions.append(ReuseDecision(e.number, kind, e.choice, e.names, ok, why))
         replaces = tuple((o["file"], o["sha256"]) for o in data.get("outputs", []) if o["file"] not in RECORD_FILES)
-        return ReusePlan(len(self._log), tuple(files), missing, kinds, tuple(decisions), note, replaces, tuple(fork._log[len(self._log):]), fork._threshold, said)
+        return ReusePlan(len(self._log), tuple(files), missing, kinds, tuple(decisions), note, replaces, tuple(fork._log[len(self._log):]), fork._threshold, said, fork._numbers_check)
 
     def reuse(self, plan: ReusePlan) -> tuple[LogEntry, ...]:
         """The user's "Reuse": the earlier choices of the plan are applied (each a new log entry naming the earlier number). Refused when the run changed since."""
@@ -1707,8 +1767,9 @@ class Run:
         self._log.extend(plan.entries)
         if plan.replaces:
             self._replaces = plan.replaces
-        if plan.similar_threshold != self._threshold:
-            self._threshold, self._befores, self._seen, self._previous = plan.similar_threshold, {}, {}, None
+        if (plan.similar_threshold, plan.numbers_check) != (self._threshold, self._numbers_check):
+            self._threshold, self._numbers_check = plan.similar_threshold, plan.numbers_check
+            self._befores, self._seen, self._previous = {}, {}, None
         self._cache = None
         return plan.entries + self._settle()
 

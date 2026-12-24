@@ -34,12 +34,13 @@ from pathlib import Path
 from typing import Iterable, List, NamedTuple, Optional, Tuple
 
 ALLOWED_IN_TESTS = frozenset({"sk-should-not-pass", "tok-should-not-pass", "app-key", "other-app-key", "SECRETCONTENT", "SHORTCODEVALUE"})
-# (file, value) pairs looked at one by one, not secrets: the NAME of a settings key; the word shown for an empty cell; a made-up text of a test of hostile sessions (older commits
-# hold the last two, so a rename would leave the push check red). Only that value in that file is let through.
+# (file, value) pairs looked at one by one, not secrets: the NAME of a settings key; the word shown for an empty cell; a made-up text of a test of hostile sessions; an invented path of
+# a test of a failed write (older commits hold the last three, so a rename would leave the push check red). Only that value in that file is let through.
 NOT_SECRETS = frozenset({
     ("libs/test_lab/src/test_lab/anonymiser.py", "pseudonymisation_secret"),
     ("app/blueprint/form_text.py", "(empty cell)"),
     ("libs/blueprint_arch/tests/test_session_hostile.py", "secret: sentinel-3f9a\\n"),
+    ("app/tests/test_testlab_write_fault.py", "/somewhere/of/the/app/out_3/data.tsv"),
 })
 SKIPPED = ("app/src/www/vendor/",)                     # third-party JavaScript, minified
 SETTINGS_SUFFIXES = (".yaml", ".yml", ".env", ".ini", ".cfg", ".conf", ".toml", ".sh", ".bat", ".cmd", ".ps1", ".properties", "Dockerfile")
@@ -77,7 +78,7 @@ def _in_tests(path: str) -> bool:
 def _is_not_a_secret(path: str, match: re.Match, value: str) -> bool:
     name = match.group(0)[:match.start("value") - match.start()].lower()
     if re.search(r"(?:env|var|variable)[\"'\]]*\s*[:=(]?\s*(?::\s*str\s*=\s*)?[rbuf\"' ]*$", name) and re.fullmatch(r"[A-Z][A-Z0-9_]+", value):
-        return True                                             # `api_key_env: "SOME_API_KEY"`: the name of the environment variable that holds the key
+        return True                                             # `token_env: "SOME_TOKEN_NAME"`: the name of the environment variable that holds the value
     if "id-token" in name and value in ("read", "write", "none"):
         return True                                             # a permission of a GitHub workflow
     return len(value) < 3 or (path, value) in NOT_SECRETS or (_in_tests(path) and value in ALLOWED_IN_TESTS)

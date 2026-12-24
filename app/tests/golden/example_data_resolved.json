@@ -438,6 +438,12 @@
    "polars_with_row_index": "libs/transformer/tests/data/polars_with_row_index_test.tsv"
   }
  },
+ "libs/transformer/tests/data/step_complete_data_analysis_recipe.data.yaml": {
+  "recipe_id": "step_complete",
+  "tables": {
+   "step_complete": "libs/transformer/tests/data/step_complete_test.tsv"
+  }
+ },
  "libs/transformer/tests/data/step_top_n_other_data_analysis_recipe.data.yaml": {
   "recipe_id": "step_top_n_other",
   "tables": {

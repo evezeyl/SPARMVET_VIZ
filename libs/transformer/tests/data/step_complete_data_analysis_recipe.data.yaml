@@ -1,0 +1,6 @@
+# Example data of the data analysis template step_complete (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
+recipe_id: step_complete
+tables:
+  step_complete:
+    path: step_complete_test.tsv

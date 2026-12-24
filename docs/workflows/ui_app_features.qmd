@@ -159,12 +159,14 @@ Data ingestion features form their own group. `import_helper_enabled` is the mas
 ```
 import_helper_enabled: true
   └─ data_ingestion_enabled: true   → Multi-file upload, schema association
-  └─ metadata_ingestion_enabled: true → Metadata replacement upload (also standalone — see below)
+  └─ metadata_ingestion_enabled: true → Metadata replacement upload (required with data upload; also alone)
 ```
 
-**`metadata_ingestion_enabled` is semi-independent:** It can be `true` even when `import_helper_enabled: false` — for example, a `pipeline-exploration-advanced` app features can upload corrected metadata but cannot perform general data ingestion. When `import_helper_enabled: false`, the metadata upload appears as a standalone control in Export (not nested under the full ingestion panel).
+**Whoever may upload data may also upload metadata.** `metadata_ingestion_enabled` needs no `import_helper_enabled` and may be on alone (only the metadata can then be replaced). Data upload on (`import_helper_enabled` and `data_ingestion_enabled`) with metadata upload off is refused: the app does not start and names both settings, also when the value comes from the deployment's `app_features_override`.
 
 ## Group D — Developer Features
+
+**TEST_LAB brings its right panel.** The decisions of the open tool and Undo are in that panel, so `test_lab_enabled` shows it in every setup: the standard one where none is written or it says `visible: false`, otherwise yours, with the decisions added if it lacks them.
 
 ```
 test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, Dummy data, Anonymise)
@@ -190,13 +192,14 @@ blueprint_agent:
   enabled: true                # false switches the helper off
   backends: [claude_cli]       # claude_cli, claude_api or both
   model: claude-sonnet-4-6     # model ID
-  api_key_env: ANTHROPIC_API_KEY  # name of the variable that holds the API key (claude_api)
 ```
 
 | Backend | How it connects | Needs |
 |---|---|---|
-| `claude_cli` | Calls the Claude Code command line (`claude`) | Claude Code installed and logged in; `users: one` in the deployment file |
-| `claude_api` | Calls the Anthropic API | an API key |
+| `claude_cli` | Starts the `claude` program the person installed (the app ships none) | the program installed and signed in by that person; `users: one` in the deployment file |
+| `claude_api` | Calls the Anthropic API | the person's own API key, typed in the Claude tab |
+
+The file holds no API key and names none. Each person uses their own: they type it in the Claude tab (it is kept in memory for that visit only), or, where the deployment says `users: one`, the app can remember it in the keyring of the computer. A key in the environment of the app (`ANTHROPIC_API_KEY`) is not used. A file that still has `key` or `api_key_env` is refused at the start. The app is a connector to Claude, not Claude Code, and ships no `claude` program: each person installs that program themselves or types their own API key. Do not let others use your program, plan or key: the app cannot see who reaches it. A sign-in given by variables (gateway, cloud) is not passed to the `claude` program. See the [terms](https://code.claude.com/docs/en/legal-and-compliance) (read on 2026-12-24) and, for what they do not say, [the BLUEPRINT page](blueprint_architect.qmd).
 
 With no block, no `backends` or `enabled: false`, the helper is off and the Claude tab says why. The older key `backend` was removed: the app refuses to start on a file that still has it and names `backends`. The `qa` app features has the helper switched off, so that no test run calls Claude.
 
@@ -211,9 +214,9 @@ With no block, no `backends` or `enabled: false`, the helper is off and the Clau
 | `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal**: the audit requires comparison, sessions and export; comparison requires the audit |
 | `session_management_enabled` | `interactivity_enabled` | — | Soft |
 | `export_enabled` | Nothing (Group A — always safe, even a read-only app features can export) | ✅ | — |
-| `metadata_ingestion_enabled` | Nothing (semi-standalone) | ✅ | — |
+| `metadata_ingestion_enabled` | Nothing (must be on when the data upload is on) | ✅ | — |
 | `import_helper_enabled` | Nothing | ✅ | — |
-| `data_ingestion_enabled` | `import_helper_enabled` | — | Soft |
+| `data_ingestion_enabled` | `import_helper_enabled`; `metadata_ingestion_enabled` | — | Soft for `import_helper_enabled`; **Fatal** for `metadata_ingestion_enabled` |
 | `test_lab_enabled` | Nothing | ✅ | — |
 | `gallery_enabled` | Nothing | ✅ | — |
 | `blueprint_enabled` | Nothing | ✅ | — |
@@ -290,7 +293,6 @@ blueprint_agent:
   enabled: true
   backends: [claude_cli]            # claude_cli, claude_api
   model: "claude-opus-4-7"
-  api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
 
 workspaces:
   home:
@@ -418,9 +420,7 @@ workspaces:
       visible: true
       panels:
         - type: data_analysis_recipe_info
-    right_sidebar:
-      visible: false
-      panels: []
+    # no right_sidebar for test_lab: TEST_LAB brings its own when it is on
 ```
 
 ## Two-layer resolution

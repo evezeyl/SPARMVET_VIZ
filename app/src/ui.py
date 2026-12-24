@@ -89,6 +89,11 @@ def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
     return tab_icon_src or logo_src or NO_ICON
 
 
+def _right_sidebar_wanted() -> bool:
+    """HOME's right panel, or TEST_LAB's, which comes with the lab (D-1888). One element of the page serves both."""
+    return bootloader.get_sidebar_config("home", "right").visible or bootloader.is_enabled("test_lab_enabled")
+
+
 def _testlab_screen() -> list:
     """The CENTRE of the user space TEST_LAB (slices TL9a and TL9b): only the tool that is open in the menu of the left panel. "Prepare and check files" and the other tools (Dummy data, Anonymise)
     are each in the page once, shown by a conditional panel, so what a user did in one stays when she uses another. Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
@@ -248,15 +253,18 @@ app_ui = ui.page_fillable(
                 id="main_layout_inner",
                 style="height:100%; flex:1;"
             )
-            if not bootloader.get_sidebar_config("home", "right").visible
+            if not _right_sidebar_wanted()
             else ui.layout_sidebar(
                 ui.sidebar(
-                    ui.output_ui("recipe_guide_panel_ui"),     # the guide of the recipe, in both modes, above the audit panel (recipe_guide_handlers.py; D-1655)
+                    # the guide of the recipe, in both modes, above the audit panel (recipe_guide_handlers.py; D-1655)
+                    *([ui.output_ui("recipe_guide_panel_ui")] if bootloader.get_sidebar_config("home", "right").visible else []),
                     ui.output_ui("right_sidebar_content_ui"),
                     id="audit_sidebar",
                     bg="#c0c0c0",
                     width=frame_widths.css_width(frame_widths.RIGHT),
                     position="right",
+                    # where only TEST_LAB brings this panel, the other user spaces have no right panel (D-1888; theme.css section 45 hides its button there)
+                    class_=None if bootloader.get_sidebar_config("home", "right").visible else "spv-lab-only-right",
                     # HOME starts in Exploration: closed; the server opens it with the mode (D-0375, D-0385)
                     open="closed"
                 ),
