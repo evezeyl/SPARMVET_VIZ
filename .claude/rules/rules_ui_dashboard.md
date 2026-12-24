@@ -31,7 +31,7 @@ Design: the state object `home_state`: `.claude/design/spaces/HOME.md`, the sect
 Design: the audit step kinds and the check of an audit recipe (D-0322): `.claude/design/spaces/HOME.md` section 8; `.claude/design/recipe_format_spec.md`.
 Design: the unified theater, the mode and the data choice, one plot area in Audit mode: `.claude/design/spaces/HOME.md` sections 4, 5, 10.
 Design: group tabs and plot sub-tabs: `.claude/design/spaces/HOME.md` section 5.
-- **CSS Layer (The High-Density Shell)**: colours, sizes, gaps, buttons and node colours are in `rules_css_style_spec.md` (sections 1, 3 and 4).
+- **CSS Layer (The High-Density Shell)**: colours, sizes, gaps, buttons and node colours are in `rules_css_style_spec.md` (sections 1, 3 and 4); a primary action button has the class `btn-primary`.
   - **Density Optimization**: Navigation sidebars MUST use collapsible accordions and compact inputs to minimize vertical scrolling.
   - **Alignment**: Primary module headers (e.g., "Pipeline Audit") and theater titles (e.g., "SPARMVET Home") MUST be perfectly centered via flex-alignment.
   - **ID Sanitation**: ALL major theater components MUST use dynamic IDs based on the active sidebar module (ADR-036) to ensure complete DOM clearing during module context switches.
