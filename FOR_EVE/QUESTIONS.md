@@ -1279,6 +1279,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **477 (plots; memory limit for very large raster plots and the other large-plot guards) :** Her answer (Eve, 2026-12-24): she cannot judge the number; use a value that works on a standard computer. Reading, flagged: 10 million cells for a raster plot (about 0.9 GB as measured by the coordinator) is kept, and it can be changed in the settings in the same way as the limit of 429.
 
+**478 (outdated rule texts) :** Her answer (Eve, 2026-12-24): a rule that describes what no longer exists is removed, or rewritten where part of it still applies; the agents check it themselves and bring her only what is ambiguous. Checked the same day: the two proposed pages of HOME rule texts only follow what is built or decided, nothing ambiguous found.
+
 
 
 
