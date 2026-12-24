@@ -4,7 +4,7 @@ The `VizFactory (viz_factory.py)` translates simple YAML configurations into hig
 
 > **Blueprint Architect IDE**: Plot components annotated with `ui_schema` are discoverable via the component picker (see §0). The schema drives automatic form generation — labels, widget types, and validation rules are declared once in the decorator.
 
-## 0. Blueprint IDE Component Catalog (ADR-075) {#sec-ui-schema}
+## 0. Blueprint IDE Component Catalog {#sec-ui-schema}
 
 ### What is a component `ui_schema`?
 
@@ -45,7 +45,7 @@ catalog = component_schemas()    # every annotated component: name -> its ui_sch
 | `annotation` | Add context to a plot — labels, reference lines, text |
 | `uncertainty` | Show confidence, error, range — errorbar, ribbon |
 
-### Annotated components (BP-SCHEMA-1)
+### Annotated components
 
 Every registered plot component carries a `ui_schema` dict and appears in the Blueprint IDE
 picker: 263 components are registered (196 `plotnine_*`, 46 `modif_*`, 21 `step_*`). The numbers are
@@ -71,7 +71,7 @@ A few frequently-used examples:
 | `plotnine_geom_tile` | `correlation` | alpha, fill, color, width, height |
 | `plotnine_labs` | `annotation` | title, subtitle, caption, x, y, fill, colour, size, shape, alpha |
 
-The count changes as the registry grows (ADR-035/036 parity mandate): run the lines above for the exact figure.
+The count changes as the registry grows (the goal is the same components as plotnine): run the lines above for the exact figure.
 The `ui_schema` only controls IDE discoverability; every registered component, annotated or not, works
 from YAML data analysis recipes.
 
@@ -120,7 +120,7 @@ def handle_mygeom(p, spec):
 
 ## 1. Anatomy of a Plot Data Analysis Recipe
 
-Every plot entry in the dashboard follows this exact skeleton (ADR-083 grammar-of-graphics format;
+Every plot entry in the dashboard follows this exact skeleton (grammar-of-graphics format;
 canonical reference: `.claude/rules/rules_data_analysis_recipe_structure.md §8`). The content of the plot is
 written in the entry itself (there is no `spec:` key). Aesthetics live under `mapping:`; visual layers live in
 an ordered `layers:` list, each a `{name, params}` pair. The text of the figure (its title too) is written only in

@@ -469,7 +469,7 @@ def _made_place_errors(audit_recipe: dict, original_recipe: dict) -> List[str]:
         elif not all(recipe_tiers.is_audit_step(step) for step in steps):
             errors.append(f"The place '{place_id}' is not in the original recipe and holds a step that is not an audit step: a place the audit makes only holds audit steps.")
         if not (isinstance(place.get("ui_label"), str) and place["ui_label"].strip()):
-            errors.append(f"The place '{place_id}' made by the audit has no ui_label (D-1451).")
+            errors.append(f"The place '{place_id}' made by the audit has no ui_label.")
     return errors
 
 
@@ -526,7 +526,7 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 errors.append(problem if isinstance(problem, key_drop.FaultSentence) else f"The audit {where}: {problem}")   # a fault of the recipe is said alone, in its one set of words
     for place, container, key, _ in _holders(audit_recipe):
         for step in recipe_tiers.audit_before_own(container, key):
-            errors.append(f"The audit step {step.get('id')} of {place} stands before one of the recipe's own steps; an audit step stands after every one of them (D-1294).")
+            errors.append(f"The audit step {step.get('id')} of {place} stands before one of the recipe's own steps; an audit step stands after every one of them.")
     for place, kind in _unread_audit_steps(audit_recipe):
         errors.append(f"An audit step is written at {place}, where no list of steps is read ({kind}): nothing would run it.")
     errors.extend(_made_place_errors(audit_recipe, original_recipe))

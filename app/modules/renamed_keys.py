@@ -99,7 +99,7 @@ RENAMED_SESSION_KEYS = {
 
 MIGRATION_HINT = "python assets/scripts/migrate_config_vocabulary.py"
 
-_REF = "ADR-091 (configuration rename), issue evezeyl/SPARMVET_VIZ#27"
+_REF = "issue evezeyl/SPARMVET_VIZ#27 (configuration rename)"
 
 
 def renamed_env_var_errors(environ) -> list[DeploymentError]:

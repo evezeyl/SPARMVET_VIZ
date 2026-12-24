@@ -61,7 +61,7 @@ def empty_recipes_folder_message(folder, listed, settings_path) -> str:
         ""])
 
 
-_BOOT_REF = "ADR-048 — .claude/rules/rules_runtime_environment.md §1"
+_BOOT_REF = ".claude/rules/rules_runtime_environment.md §1"
 
 
 @dataclass
@@ -143,7 +143,7 @@ class Bootloader:
                 fix="Write show_recipe_name: true (the recipe's name is shown in the HOME banner) or show_recipe_name: false (no recipe banner), "
                     "or delete the key (it is read as true).",
                 who="operator",
-                reference="D-0474",
+                reference="docs/deployment/deployment_guide.qmd",
             )])
 
         # ADR-048 deployment fields (all optional in local dev deployment)
@@ -206,7 +206,7 @@ class Bootloader:
                 location=f"locations.user_data and locations.data_analysis_recipes in {self.deployment_path}",
                 fix="Name a user directory that is not inside the recipes folder, or a recipes folder that does not contain the user directory.",
                 who="operator",
-                reference="D-1144",
+                reference="docs/deployment/deployment_guide.qmd",
             )])
 
         # 1b. The app's own folder in the user's place (session register slice S2, M742): built here, once, creating only what is missing.
@@ -219,7 +219,7 @@ class Bootloader:
                 location=f"locations.user_data in {self.deployment_path}",
                 fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
                 who="operator",
-                reference="D-0720",
+                reference="docs/deployment/deployment_guide.qmd",
             )])
         print(f"[Bootloader] {self.app_root_report.text()}")
 
@@ -383,7 +383,7 @@ class Bootloader:
                 location=f"{where} and the environment",
                 fix="Correct the environment variable or the settings file as the problem says, then start the app again.",
                 who="operator",
-                reference="D-1096, D-1101",
+                reference="docs/deployment/container.qmd",
             )])
             raise
         for key, value in applied.locations.items():
@@ -476,7 +476,7 @@ class Bootloader:
                 location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
                 fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
                 who="operator",
-                reference="D-1007",
+                reference="docs/deployment/deployment_guide.qmd",
             ))
         try:
             self.get_session_import_limits()
@@ -1009,7 +1009,7 @@ class Bootloader:
                     f"Check SPARMVET_APP_FEATURES env var or default_app_features in the deployment."
                 ),
                 who="operator",
-                reference="ADR-026 + config/app_features/",
+                reference="config/app_features/",
             )])
             return {}  # unreachable
 
@@ -1045,7 +1045,7 @@ class Bootloader:
                     f"config/ui/sidebars/."
                 ),
                 who="operator",
-                reference="ADR-026 + config/app_features/",
+                reference="config/app_features/",
             )])
             return {}  # unreachable
 

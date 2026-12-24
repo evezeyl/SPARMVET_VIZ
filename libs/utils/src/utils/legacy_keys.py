@@ -19,7 +19,7 @@ REMOVED_RECIPE_FILE_KEYS = {
 LEGACY_GALLERY_FILES = ("recipe_manifest.yaml", "recipe_meta.md")
 
 MIGRATION_HINT = "python assets/scripts/migrate_config_vocabulary.py"
-_REF = "ADR-091 (configuration rename), issue evezeyl/SPARMVET_VIZ#27"
+_REF = "issue evezeyl/SPARMVET_VIZ#27 (configuration rename)"
 
 
 def renamed_data_analysis_recipe_file_key_errors(raw: dict, where: str) -> list[DeploymentError]:

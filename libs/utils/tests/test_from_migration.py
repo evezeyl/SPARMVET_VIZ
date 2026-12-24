@@ -451,7 +451,7 @@ class TestUnknownRecipes:
         assert out.refused and "name of a table" in out.refused
 
     @pytest.mark.parametrize("change,word", [
-        ({"kind": "named_t3", "from": "J"}, "D-1470"),                   # a named T3 that reads a table skips the named T2
+        ({"kind": "named_t3", "from": "J"}, "a named T3 reads a named T2"),   # a named T3 that reads a table skips the named T2
         ({"from": "A"}, "named T2 reads its own table"),                  # a named T2 that reads another table
     ])
     def test_a_from_that_breaks_the_rules_of_the_levels_is_refused(self, tmp_path, change, word):
@@ -465,14 +465,14 @@ class TestUnknownRecipes:
             "t2b": {"kind": "named_t2", "table": "K", "ui_label": "b", "from": "K", "take": {"plot": "p1"}},
             "t3": {"kind": "named_t3", "table": "J", "ui_label": "c", "from": "t2b", "take": {"plot": "p1"}}}}
         out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2 + JOIN.replace("  J:", "  K:"), PLOT_T3), mapping)
-        assert out.refused and "D-1470" in out.refused
+        assert out.refused and "a named T3 reads a named T2 of its own table" in out.refused
 
     def test_own_steps_in_a_named_t2_when_the_table_has_a_tier_two_are_refused(self, tmp_path):
         mapping = {"places": {
             "t2a": {"kind": "named_t2", "table": "J", "ui_label": "a", "from": "J", "take": {"tier2_of": "J"}},
             "t2b": {"kind": "named_t2", "table": "J", "ui_label": "b", "from": "J", "take": {"plot": "p1"}}}, "plots": {"p1": {"from": "t2b"}}}
         out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT_T3), mapping)
-        assert out.refused and "D-1450" in out.refused
+        assert out.refused and "not a named T2" in out.refused
 
     def test_windows_line_ends_stay_in_every_file(self, tmp_path):
         (tmp_path / "t2.yaml").write_bytes(b"steps:\r\n  - action: polars_unique\r\n    subset: [k]\r\n")

@@ -401,7 +401,7 @@ def tier3_parts(recipe_id: str, raw: dict, place_id: str) -> tuple[dict, str, An
     held = named_place_index(raw).get(source) if isinstance(source, str) else None
     if place_kind(raw, place_id) != PLOT_STEPS and (held is None or held[0] != "tier2"):
         raise DataAnalysisRecipeError(f"The named T3 '{place_id}' of '{recipe_id}' reads {source!r}, which is not a named T2, so it has no table.",
-                                      tip="A named T3 reads a named T2 of its own table (`from:`, D-1470).")
+                                      tip="A named T3 reads a named T2 of its own table (`from:`).")
     # The engine of the tier is chosen before anything is built, also when it has no steps: an engine this app has no library for
     # is refused, never skipped (D-0050), as for the other tiers.
     inner = _engine_input(place, "tier3")

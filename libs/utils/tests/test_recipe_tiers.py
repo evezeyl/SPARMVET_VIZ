@@ -191,7 +191,7 @@ def test_the_places_of_audit_steps_include_a_tier_where_no_tier_reads_them():
 
 def test_the_keys_of_the_removed_form_are_named_once_and_the_refusal_sentence_names_the_new_form():
     assert (OLD_AUDIT_LIST, OLD_AUDIT_REASON) == ("audit_steps", "audit_comment")
-    for word in ("audit_steps", "audit_comment", "D-1280", "steps", "id: audit_<8 hex>_<k>", "comment"):
+    for word in ("audit_steps", "audit_comment", "not used any more", "steps", "id: audit_<8 hex>_<k>", "comment"):
         assert word in TWO_LIST_REMOVED, word
 
 

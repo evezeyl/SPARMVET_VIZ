@@ -497,7 +497,7 @@ class RecipeGraph:
                 return METADATA_NOT_A_PLACE
             if nid not in allowed:
                 return (f"'{nid}' is not a place where a step can be written: it is the file as read, not a table after a tier." if self._nodes[nid].kind == "DS"
-                        else f"'{nid}' is not a place where a step can be written: it is a plot, and an audit step lives at a place, never on a plot (D-1456).")
+                        else f"'{nid}' is not a place where a step can be written: it is a plot, and an audit step lives at a place, never on a plot.")
         for upper in ids:
             below = set(self.below(upper))
             for lower in ids:
@@ -747,7 +747,7 @@ def _joins(raw: dict, schemas: Dict[str, Tuple[str, Any]], problems: List[GraphP
         if not isinstance(body, dict):
             problems.append(GraphProblem(path, "a join is a mapping"))
         elif jid in schemas:
-            problems.append(GraphProblem(path, f"the id {jid!r} names a schema ({schemas[jid][0]}) and a join; an id names one place (D-1463)"))
+            problems.append(GraphProblem(path, f"the id {jid!r} names a schema ({schemas[jid][0]}) and a join; an id names one place"))
         else:
             found[jid] = (path, body)
     return found
@@ -800,18 +800,18 @@ def _named_places(schemas: Dict[str, Tuple[str, Any]], joins: Dict[str, Tuple[st
         for name, place in recipe_tiers.named_places(body, "tier2").items():
             path = f"{table_path}.tier2.{name}"
             if name in taken:
-                problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space (D-1463)"))
+                problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space"))
                 continue
             taken[name] = path
             if place.get("from") != table:
-                problems.append(GraphProblem(f"{path}.from", f"a named T2 reads the table it sits in, {table!r} (D-1515); its from: is {place.get('from')!r}"))
+                problems.append(GraphProblem(f"{path}.from", f"a named T2 reads the table it sits in, {table!r}; its from: is {place.get('from')!r}"))
                 continue
             found[name] = ("T2", table, path, place, f"T1:{table}")
         for_one_plot = recipe_tiers.plot_steps_places(body)
         for name, place in recipe_tiers.named_places(body, "tier3").items():
             path = f"{table_path}.tier3.{name}"
             if name in taken:
-                problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space (D-1463)"))
+                problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space"))
                 continue
             taken[name] = path
             source = place.get("from")
@@ -819,7 +819,7 @@ def _named_places(schemas: Dict[str, Tuple[str, Any]], joins: Dict[str, Tuple[st
                 found[name] = (recipe_tiers.PLOT_STEPS, table, path, place, f"T3:{source}")
                 continue
             if not (isinstance(source, str) and source in found and found[source][0] == "T2" and found[source][1] == table):
-                problems.append(GraphProblem(f"{path}.from", f"a named T3 reads a named T2 of its own table {table!r} (D-1470); its from: is {source!r}"))
+                problems.append(GraphProblem(f"{path}.from", f"a named T3 reads a named T2 of its own table {table!r}; its from: is {source!r}"))
                 continue
             found[name] = ("T3", table, path, place, f"T2:{source}")
     return found
@@ -851,7 +851,7 @@ def _plots(raw: dict, tables: Set[str], named: Dict[str, Tuple[str, str, str, di
             seen[pid] = path
             held = [key for key in ("tier1", "tier2", "tier3", "steps") if key in entry]
             if held:
-                problems.append(GraphProblem(f"{path}.{held[0]}", "a plot holds no steps (D-1426): write them in a named place and set the plot's from: to it"))
+                problems.append(GraphProblem(f"{path}.{held[0]}", "a plot holds no steps: write them in a named place and set the plot's from: to it"))
             source = recipe_tiers.plot_from(entry)
             if source is None:
                 problems.append(GraphProblem(f"{path}.target_dataset" if "target_dataset" in entry else path,

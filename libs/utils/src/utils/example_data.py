@@ -180,7 +180,7 @@ def example_data_text(recipe_id: str, entries: dict, comments: Optional[dict] = 
     template, W5; a pipeline writes the same form, W6). The tables keep the order given. `relative_to` names, in the header, the folder the paths start at (the recipe's own
     folder, D-1148; a pipeline's file says "the project root")."""
     comments = comments or {}
-    lines = [f"# Example data of the data analysis template {recipe_id} (D-1022). Not a recipe: HOME copies each file listed here into a session when the user",
+    lines = [f"# Example data of the data analysis template {recipe_id}. Not a recipe: HOME copies each file listed here into a session when the user",
              f"# chooses to continue on the example data. Paths are relative to {relative_to}.",
              yaml.safe_dump({"recipe_id": recipe_id}, sort_keys=False).rstrip(), "tables:"]
     for table, text in entries.items():

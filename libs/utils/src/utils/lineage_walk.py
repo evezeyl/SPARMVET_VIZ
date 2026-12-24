@@ -573,7 +573,7 @@ class LineageIndex:
         if kind not in STEP_KINDS:
             raise LineageError(f"the kind of step is {kind!r}; it is one of {list(STEP_KINDS)}")
         if candidates is not None and kind != "drop":
-            raise LineageError("the candidate plans are for a drop: a filter changes no plan (D-0325)")
+            raise LineageError("the candidate plans are for a drop: a filter changes no plan")
         if not g.has_node(start.node):
             raise LineageError(f"the recipe has no node {start.node!r}")
         plan = self.plan_end(start.node)

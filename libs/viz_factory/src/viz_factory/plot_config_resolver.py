@@ -439,7 +439,7 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
         factory_id = raw_spec["factory_id"]
         raise VisualizationError(
             f"Plot spec uses removed key 'factory_id' (value: {factory_id!r}). "
-            "factory_id was removed in ADR-083. Use explicit 'geom_*' layer in "
+            "factory_id is not accepted any more. Use explicit 'geom_*' layer in "
             "'layers:' and all aesthetics under 'mapping:'.",
             tip=(
                 f"Replace 'factory_id: {factory_id}' with the appropriate geom layer "
@@ -451,7 +451,7 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
     if flat_aes_found:
         raise VisualizationError(
             f"Plot spec contains flat aesthetic key(s) {flat_aes_found!r} at top level. "
-            "Flat aesthetics were removed in ADR-083. Place all aesthetics under "
+            "Flat aesthetics are not accepted any more. Place all aesthetics under "
             "a 'mapping:' block.",
             tip=(
                 "Use 'mapping: {x: col_name, fill: col_name}' instead of top-level "
@@ -704,7 +704,7 @@ def resolve_plot_config(
             # WHY: the checker refuses these keys, so HOME never gets here; a script or Blueprint's preview can. They did
             # nothing for the picture, and ignoring one would let a recipe look as if it set a font or a legend.
             raise VisualizationError(
-                f"plot_defaults.{key} was removed from the recipe format: the key did nothing (D-0242).",
+                f"plot_defaults.{key} was removed from the recipe format: the key did nothing.",
                 tip=("Remove the key. Set the font, the legend and the panel spacing with a theme layer, for example "
                      "layers: [{name: modif_theme_bw, params: {legend_position: bottom}}]; the axis text of the app is changed "
                      "per axis with an element_text layer."))
