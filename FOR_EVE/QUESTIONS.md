@@ -1219,6 +1219,174 @@ Questions 1 to 5 of the coordinator's page:
 
 **447 (HOME, Audit mode; the Restore guarantee, item 353) :** Her answer (Eve, 2026-12-24): option A: the rule (an audit step is accepted only if a saved session brings it back) is written in the design page and the guardrail page. It is retested for each app version, and the guarantee is noted as holding per app version.
 
+**448 (HOME; saved sessions after an update of the app or its libraries) :** Her answer (Eve, 2026-12-24): option A for now (an older session is refused and the version that made it is kept available). Converter scripts may be needed later, so that work can be run again on a new app. For now only one version is shipped.
+
+**449 (recipes; two plot settings that contradict each other, the coordinator's question 12b) :** Her answer (Eve, 2026-12-24): option A: the recipe is refused and both are named. READING, flagged (part of the question put to her): themes are the exception, the last theme wins with an advice; a recipe of ours that would be refused is corrected first. CHANGED the same day: see 453.
+
+**450 (recipes; a default figure title and a plot that writes only its x title, the coordinator's question 12c) :** Her answer (Eve, 2026-12-24): the recipe maker is responsible; the app follows what the plot library does by default. READING, flagged, from a check: plotnine keeps the title when a later labels setting writes only x, so both are kept (option A).
+
+**451 (recipes; how close recipes stay to the libraries, asked with the coordinator's question 12d) :** Her answer (Eve, 2026-12-24): a recipe is a small language for writing the code that a Shiny app would need with polars and plotnine in Python; the logic of those libraries is not changed, and a good recipe can be written without asking an administrator to reinstall the app for each small change. READING, flagged, not yet confirmed: the library's own settings behave exactly as in the library; a shortcut of the app is at most a plain shortcut and its help says what it does.
+
+**452 (recipes; the app's own "Legend title" shortcut, the coordinator's question 12d) :** Her answer (Eve, 2026-12-24): option A, the shortcut is removed; a recipe uses the library's own settings. Her principle, confirmed with it: the recipe templates follow the logic of the engines that are implemented (polars, plotnine).
+
+**453 (recipes; contradicting plot settings, changes 449) :** Her answer (Eve, 2026-12-24): option B with a warning: the app follows the library, the later setting wins, and a warning says so. READING, flagged: the warning is shown where the recipe is written (BLUEPRINT), naming both settings; HOME shows no recipe advice (425).
+
+**454 (recipes; a legend setting for something the plot does not show, the coordinator's question 12e) :** Her answer (Eve, 2026-12-24): option B: a warning (in BLUEPRINT), the plot is drawn.
+
+**455 (recipes; rare plot settings with free text, the coordinator's question 12f) :** Her answer (Eve, 2026-12-24): add the package so that adjust_text can be used. The point on qhull_options (its library is already installed) is asked again.
+
+**456 (recipes and release; the package for adjust_text, and qhull_options) :** Her answer (Eve, 2026-12-24): the package is declared in the toml files so that it is required and not missed when a new release is built. qhull_options is checked, and the check is a test.
+
+**457 (demo data; are today's demo files real data) :** Her answer (Eve, 2026-12-24): the data are fake, made as dummy data from real data. The run names kept in them are real, and that does not matter. Nothing is removed from the git history for this; the files are replaced in the normal order.
+
+**458 (demo figure, virulence genes by sequence type; one column or two for no genes and no result) :** Her answer (Eve, 2026-12-24): one column, "None of the 11 genes". A sample with no result of the tool also has none of the 11 genes. Reading, flagged: this holds for a sample the tool ran on and reported nothing for; the subtitle keeps saying that such samples are counted in the column. She confirms (Eve, 2026-12-24) that the samples were run through the tool.
+
+**459 (demo data; the grouping of the genes) :** Her answer (Eve, 2026-12-24): B, the serotype is linked to the sequence type, and the rest stays. For the grouping of genes, the gene list with categories that the demo data folder already holds can be used as the example. She says she is not a microbiologist. Reading, flagged: the list is `Virulence_genes_APEC`; it puts iutA, iucC, ompT, hlyF and iroN on the ColV plasmid, which the new data already follow, and it also marks cvaC as on a plasmid.
+
+**460 (demo figures; do the new figures look right) :** Her answer (Eve, 2026-12-24), changes wanted: (1) multi-resistance by source and by country: more vertical space between the lines of text under the x axis; (2) heatmaps: the grid lines frame the cells instead of running through the middle of each gene; (3) virulence genes per sample: a fill colour, for example by gene, so that the figure is more informative and less dull; (4) plasmids by country: one panel with the bars filled by country, so that countries can be compared. For (4) she chooses (Eve, 2026-12-24): the percentage of the samples of each country, with the number of samples of each country given, in the legend or where it is possible.
+
+**461 (demo data; names from two databases with no licence found) :** Her answer (Eve, 2026-12-24): A, only the names and the GenBank numbers are used, both databases are cited, and the demo data go on. The demo data are there to show what the app can do.
+
+**462 (recipes; the app's legend shortcuts, changes 452) :** Her answer (Eve, 2026-12-24): the app's own wrappers stay, and any that was removed and should not have been is restored; they must follow the logic of polars and plotnine. Reading, flagged: `step_guide_title` is kept (452 is no longer applied), the shortcuts keep the kind of legend that plotnine would draw, so a colour bar stays a colour bar; `step_guide_label`, which has never worked, is left as it is until she says. She confirms (Eve, 2026-12-24): the shortcuts are convenient ways to do in one step what plotnine or polars would do; A, keep and fix; `step_guide_label`, which never worked, goes (part of A).
+
+**463 (new behaviours already on dev that had not been confirmed) :** Her answer (Eve, 2026-12-24): accepted: a refused restore leaves the screen as it was; a late plot button does nothing and says so; "+ Add" may ask to press again instead of adding a wrong value; the delete of a session that cannot be done whole deletes nothing and says why; Anonymise refuses when the chosen columns cannot be read; the recipe check refuses unknown legend types and settings that change the plotting library; values out of range are refused and named, finer times are cut in the plot with a note. Not accepted: a metadata update whose ids cannot be checked is let in with a warning; the app must be able to check the ids. Open, she asked for more detail: the upload folder that is a link, the export list of details not recorded, the saved values in BLUEPRINT forms.
+
+**464 (the points of 463 she asked about) :** Her answer (Eve, 2026-12-24): ids: ok, the recipe check refuses a recipe whose metadata does not name its id column; some data files have no ids by design, the metadata does, and that stays allowed. Upload folder that is a link: if the link can be followed, the data go through it; if not, the user is told. Export details that cannot be recorded: this should not happen. BLUEPRINT forms: the form should offer what is needed to write a recipe. Open: what the export does when a detail cannot be recorded.
+
+**465 (export; a detail that cannot be recorded) :** Her answer (Eve, 2026-12-24): the app is installed from a release; our responsibility is that a release holds the elements the app needs; the app must run without the git history; tampering with data or removing components the app needs cannot be prevented and is not our concern. Reading, flagged: nothing new is refused at export, the list of what could not be recorded stays as a safety net, the release is tested to hold the version details, and a missing git history alone is not reported as a failure.
+
+**466 (Data Import; data upload without metadata upload) :** Her answer (Eve, 2026-12-24): whoever may upload data may also upload metadata; the app refuses to start a setup that allows the first and not the second, and names both settings. Metadata upload without data upload stays allowed.
+
+**467 (data files with very old line endings) :** Her answer (Eve, 2026-12-24): no check is built; it is written as a known limit. Nobody is expected to use the old format. An empty table can be a real result and stays accepted.
+
+**468 (data files with very old line endings, changes 467) :** Her answer (Eve, 2026-12-24): A, the app refuses such a file and says why and how to convert it. It replaces 467: it is not only a known limit.
+
+**469 (TEST_LAB, Dummy data and Anonymise; download after a change) :** Her answer (Eve, 2026-12-24): B, after a setting or a file is changed the download is closed, with a line that says something was changed and to run it again.
+
+**470 (TEST_LAB, older text encodings) :** Her answer (Eve, 2026-12-24): A, the choice of encoding stays in "Prepare and check files" only, and it must be ensured that what the conversion writes is usable by the app.
+
+**471 (TEST_LAB; a fault she saw in a first trial) :** Report (Eve, 2026-12-24): after uploading a file again, the screen still used the old files; after a page refresh and a new start it worked. Not reproduced yet.
+
+**472 (plots; points made invisible by the recipe) :** Her answer (Eve, 2026-12-24): A, a point that the recipe makes invisible because it has no value in the colour column is counted as not drawn, with that reason.
+
+**473 (TEST_LAB; ids that differ only in their numbers) :** Her answer (Eve, 2026-12-24): B, such ids are not offered as the same id at all: the format is often alike while the numbers usually mean different samples. For the id warning of HOME she chooses (Eve, 2026-12-24) the same: A, HOME no longer suggests them either. To be checked: HOME still reports an id that has no match.
+
+**474 (TEST_LAB switched on without its right panel) :** Her answer (Eve, 2026-12-24): B, the right panel comes with TEST_LAB. She asks whether the choice of having no right panel still has a purpose in the app as it is now. She adds (Eve, 2026-12-24): the setting files and everything that follows from the choice are changed with it, so that the chain of consequences holds; the panels depend on the workspace.
+
+**475 (TEST_LAB; guessing a search pattern from example ids) :** Her answer (Eve, 2026-12-24): B, it is built into the new tool; it is not dropped with the old one. She adds (Eve, 2026-12-24): it gets a screen of its own in TEST_LAB.
+
+**476 (TEST_LAB rule sentences) :** Her answer (Eve, 2026-12-24): the rules of the removed tools go, and the proposed new sentences are ok, except the one about record files: she first asks what it is for and what it adds. For the sentence on record files she chooses (Eve, 2026-12-24): A, it is kept as one line.
+
+**477 (plots; memory limit for very large raster plots and the other large-plot guards) :** Her answer (Eve, 2026-12-24): she cannot judge the number; use a value that works on a standard computer. Reading, flagged: 10 million cells for a raster plot (about 0.9 GB as measured by the coordinator) is kept, and it can be changed in the settings in the same way as the limit of 429.
+
+**478 (outdated rule texts) :** Her answer (Eve, 2026-12-24): a rule that describes what no longer exists is removed, or rewritten where part of it still applies; the agents check it themselves and bring her only what is ambiguous. Checked the same day: the two proposed pages of HOME rule texts only follow what is built or decided, nothing ambiguous found.
+
+**479 (the workflow and tools the coordinator uses) :** Her answer (Eve, 2026-12-24): yes to the one line of CLAUDE.md (done the same day). She asks that the workflow and tools the coordinator uses also get a hygiene look, so that nothing outdated stays in them.
+
+**480 (hygiene workflow; what it covers) :** Her answer (Eve, 2026-12-24): the hygiene workflow itself covers everything Claude leverages: the instructions, the agents, and the rest of what the coordinator and the agents use, because all of it has to stay in line.
+
+**481 (2026-12-24) Cleaning old studies and design pages.** Decided: part of the hygiene work of the coordinator. The repository is to hold only what is still current, what is planned to be built, and possible future features. For old studies and design pages, check what was built and what was discarded. Feature ideas and feasibility research stay.
+
+READING, flagged: what is still valid moves into its space page first; the rest is removed in one commit that names it (kept in git history), and the mentions of it are fixed. The list of what stays and what goes is shown before anything is removed.
+
+**482 (2026-12-24) The same cleaning is a standing step.** Decided: the check of old studies and design pages (built, discarded, still planned or a possible future feature) is part of the hygiene workflow itself, not only a single pass.
+
+**483 (2026-12-24) The new demo figures (460).** Her answer: B. The new figures replace the old ones after the two odd legend lines are removed ("(not found)" in the resistance heatmap, "(none of the listed genes)" in the virulence genes per sample), if the recipe can do that. The figures are otherwise good.
+
+**484 (2026-12-24) Fixed axis limits that change calculated numbers (coordinator 40).** Her answer: A, refuse the figure, with the reason and what to do. And a good practice note for recipe makers: let the axes fit the data automatically instead of fixing them.
+
+READING, flagged: an axis without limits already fits all the data, so the note says: write no limits on an axis; fix them only when the range itself has a meaning (a percentage from 0 to 100, a correlation from -1 to 1). The note goes where recipe makers read it (documentation, the refusal message, BLUEPRINT advice).
+
+**485 (2026-12-24) Shapes cut by limits and stacked bars on a log axis (coordinator 41), and the guidance.** Her answer: A, refuse them. For 40: the instructions of the Claude helper in BLUEPRINT also say that axes follow the data by default, unless the user specifically asks otherwise. For 40 and 41: BLUEPRINT helps the recipe maker think about this, the helper instructions say it, and it is written in the good practice notes.
+
+READING, flagged: a user who asks for fixed limits gets them only while no data is cut from the calculation or the shape; otherwise the refusal of 40 and 41 applies.
+
+**486 (2026-12-24) The white cell in the legend of the resistance heatmap (coordinator 45).** Her answer: A, keep the legend line with clearer words, for example "gene not found in the sample".
+
+**487 (2026-12-24) Out-of-date instructions (coordinator 42).** Her answer: yes as the coordinator wrote it, with: the old BLUEPRINT page is removed and archived, but the complete and correct design of the current BLUEPRINT must be there first; `tree.txt` belongs to an old rule that is no longer used; `-review` points to the current start page.
+
+**488 (2026-12-24) Tracking the chain of consequences (requested study).** Outdated ways of working are to be reviewed too. The dependency graph and the dependency blocks at the start of files may not be used today; if so they may be removed, with the rules that ask for them. A better way is needed to help the coordinator see what a change affects. She asks how this is usually done (good practice).
+
+**489 (2026-12-24) How to track the chain of consequences (488).** Her answer: A. The coordinator tries, on a few real past changes, whether a dependency graph computed from the code plus a short hand-written list of the links code cannot show (places that must behave the same, a document that describes a file, names looked up as text) finds the consequences. If it does, the dependency blocks, the index and the rules that ask for them are removed.
+
+**490 (2026-12-24) The guard of the coordinator (coordinator 43).** Her answer: A, close the holes, allow notes to the scratch and memory folders, one test per case.
+
+**491 (2026-12-24) Tools on GitHub, and good practice tools for maintaining the app.** Decided and done today, on the fork: Dependabot security updates and CodeQL code scanning are turned on. Later, when needed: regular version updates of packages (when a new release is prepared, so the retest covers them) and the tests run on GitHub (her own learning task, CI-01 and CI-02). Request: find good practice tools that make building, reviewing, correcting and maintaining the app easier, and make them available.
+
+**492 (2026-12-24) Counting multi-resistant samples in the demo (coordinator 46).** Her answer: A, follow the standard the recipe names: sulfonamides and trimethoprim are one category. The text under the figure says it is a prediction from genes, adapted from a standard made for measured resistance. The coordinator checks the penicillin and cephalosporin categories against the standard and reports before changing them.
+
+**493 (2026-12-24) Dead lines in the settings files (coordinator 44).** Her answer: A, remove them. Nothing is added or changed otherwise.
+
+**494 (2026-12-24) The note about removed samples (coordinator 37).** Her answer: D, names are kept for one group only ("may still be counted in N figures"); the other groups show their numbers, and every name stays under "All places". She proposes that the right panel be built like the left one, with foldable sections, so that long notes have room; the form is being settled with her.
+
+**495 (2026-12-24) The right panel of HOME in Audit mode.** Her answer: A, the whole right panel is built as foldable sections, like the left one (step being added, removed samples, my audit steps, recipe steps). A folded section with a warning keeps the warning colour and the number in its heading; it opens by itself when a step changes it, then stays as the user leaves it. A separate design job: it does not hold back the current merge, and she sees a picture before it is merged.
+
+**496 (2026-12-24) The format of the metadata (from coordinator 38).** Decided: the recipe defines the column that links the data and the metadata, so a metadata file that does not follow the format the recipe asks for is refused. The guide of each recipe explains the format of its metadata. (The case of a file with the right format whose values match nothing is being asked.)
+
+**497 (2026-12-24) Metadata whose values match nothing (coordinator 38).** Her answer: C. Where the data files have no id column, an uploaded metadata file is compared on the linking column: when no value matches, the file is refused; when some match, the app says how many; the user decides. This applies the rule of the id check to that column.
+
+**498 (2026-12-24) The Claude helper in BLUEPRINT: what it sees (helper study, question 1).** Her goal: the helper helps build working recipes step by step ("process the data this way, draw this as x and y"). Her answer: B in the form proposed for that goal: the whole recipe, a one-page sheet (goal, choices, reasons), the list of allowed steps and plot types, and the app's test results after every Apply (errors, columns and types; row counts depend on helper question 2). The list and the test results are built first. Claude sees no data values.
+
+**499 (2026-12-24) Combined resistance in the demo count (coordinator 47, part 1).** Her answer: B, the sulfonamide and trimethoprim category counts only when the sample has genes against both drugs. The rule is written in the recipe guide and under the figure. It is written so that it is clear how the count is calculated, step by step.
+
+**500 (2026-12-24) Streptomycin and spectinomycin in the demo count (coordinator 47, part 2).** Her answer: A, they count as aminoglycosides. The guide of the recipe states all of question 47 clearly: a sample is multi-resistant when its genes predict resistance in 3 or more categories; sulfonamides and trimethoprim are one category, counted only with genes against both; the standard named is Magiorakos and others (2012), and the guide says what is adapted: resistance is predicted from genes and not measured, and streptomycin and spectinomycin are counted although the standard does not list them.
+
+**501 (2026-12-24) Row and column counts sent to the Claude helper (helper study, question 2).** Her answer: B, the app asks once per session, showing exactly what would be sent. READING, flagged (part of the suggestion she took): a deployment can turn the sending off in its settings.
+
+**502 (2026-12-24) Text proposed by the Claude helper (helper study, question 3).** Her answer: A, the helper proposes lines for the sheet, which the user accepts one by one, and drafts text for the guide that the user pastes in themselves. The app writes nothing into the guide.
+
+**503 (2026-12-24) A person's own Claude plan (helper study, question 4).** Her answer: A. Use of a Claude plan is disabled on an app shared by several people, unless there is an agreement from Anthropic; it is allowed on a person's own computer. This is stated to users and deployers. We do not ask Anthropic or approve such a use: whoever wants to deploy it that way asks Anthropic. The terms are checked, and checked again regularly.
+
+Terms read on 2026-12-24 (https://code.claude.com/docs/en/legal-and-compliance, no date on the page): the Claude Code program is used unmodified; each user signs in with their own plan; a developer may not offer the claude.ai login in their own app or route requests through plan sign-ins for users; offering Claude Code inside a product asks for agreement to the Commercial Terms unless agreed otherwise. The page does not say whether an app that starts the program on the user's own computer counts as such a product.
+
+**504 (2026-12-24) What the app provides for Claude.** Decided: the app provides a connector to Claude, not Claude Code. It does not provide the Claude command line program. A user installs that program themselves, or gives an API key. Nobody else may ever use her own Claude program or plan through the app. This is stated clearly to users and deployers.
+
+**505 (2026-12-24) Each user brings their own.** Her answer: A, the app starts the `claude` program the user installed themselves, on their own computer; others never use her program or plan. And always: each user comes with their own command line program or their own API key, no exception; the app only provides the means to connect.
+
+READING, flagged (she is told): coordinator 49 follows from 505. Nothing is built for a shared app with an agreement, because all its users would share one sign-in; the guide says the case is not supported.
+
+**506 (2026-12-24) The app enforces the rule for the Claude plan (504).** Her answer: A, the plan route works only when the setting says one user, the app is open to this computer only and the visitor is on this computer; otherwise it is off with one line that says why, and an own API key still works. A security check makes sure it cannot be turned the wrong way. Her aim: to respect Anthropic's terms and to avoid problems for users.
+
+**507 (2026-12-24) Old studies list, the five questions at the end of `tmpAI/reports/old_studies_481.md` (coordinator 48).** Her answers: (1) the working records that open tasks name stay until those tasks are done; then a new hygiene turn makes sure everything still current is clear and documented, and the outdated is removed. (2) The whole picture and lineage scope studies are removed. (3) The built reports of the final reports folder may go, if we have no more use for them. (4) The idea of a separate list of excluded samples is dropped. (5) The list of future features may be added to the future page she keeps.
+
+**508 (2026-12-24) The list of old studies and pages is accepted as written (coordinator 48), and a thorough cleaning is ordered.** Her words as decided: the uncertain points of the report are verified now; we need to know, for the studies, what has been implemented and what has not; the coordinator may run several hygiene tasks to clean this. READING, flagged: before any removal, each study gets a short status per finding (built and checked in the code, planned in a named task, dropped by a decision, or none of these), folders judged only by name are read, and what is none of these comes to her as one list.
+
+**509 (2026-12-24) Helper study, question 5, the first test with real Claude calls.** B: the first step is tested now; the step-by-step building of a recipe is tested later.
+
+**510 (2026-12-24) What the first test of the helper covers (item 509 made precise).** A: the whole first measurement, about 42 calls under 10 dollars (10 calls on the cache, then 32 calls on 8 recipe questions). The two later comparisons wait.
+
+**511 (2026-12-24) What a change affects (coordinator 51).** B with a check: the dependency blocks, their index and generator go; the one line that names the rule or design page stays. These lines are checked for correctness, and this is part of the hygiene work. It must be recorded when the check was done, so that only what needs it is checked again. READING, flagged (the form of the record): one commit id of the last check, kept by the hygiene work; the next run checks only the lines of code files changed since then, and of files whose named page changed; a test fails when a named page does not exist.
+
+**512 (2026-12-24) Coordinator 53.** Part 1: a security correction found by the review of 506; her answer: A; details in tmpAI/reports/helper_local_only_506.md. Part 2: A, in a container the route through the installed Claude program is always off and the app says to use an own API key; this may be revised later.
+
+**513 (2026-12-24) Demo resistance figures and count (coordinator 52).** Her decisions: genes for disinfectants and biocides are probably better on a separate plot, so that the resistance plot holds only resistance to antimicrobials; the data are whole genome sequences only, susceptibility cannot be tested, so the multi-resistance count must be stated and defined as what is done from genome data, not as for measured resistance (another standard may apply). The guide, the recipe and the notes on the figures are reviewed with a data science agent, then the question comes back to her. The look of the figures is good.
+
+**514 (2026-12-24) Resistance heatmap (coordinator 54).** Part 1: A, with her words for the white cells: no hit above the applied thresholds, so that it is clear there can be hits below them. READING, flagged: the text under the figure also says that a cell is white when a step removed the hit. Part 2: A, a new recipe step that completes the combinations of sample and gene and keeps all columns.
+
+**515 (2026-12-24) Ids that differ only in their numbers (coordinator 55; reopens 473 in a limited form).** A: such a pair is offered, as a guess, only when neither id has a match and they differ by one digit or by two swapped digits; HOME's id warning follows the same rule. The limits are stated on the screen: a wrong number that is another real id cannot be detected, nothing is changed unless the user accepts it, and the check of the ids stays the user's responsibility. In the example of the approved text only the words saying that S001 is in every file are changed, since such an id has a match; the example says instead which file lacks it.
+
+**516 (2026-12-24) The older task list.** It is checked: each open task is marked done, replaced or obsolete where that is so, and what is no longer current is then removed. Part of the hygiene work.
+
+**517 (2026-12-24) Ids that differ only in their numbers, addition to 515.** The check for a typing error in the numbers can be turned off by the user in TEST_LAB. READING, flagged: it is on at the start, and HOME's id warning is not given a switch.
+
+**518 (2026-12-24) Resistance figures and count (coordinator 52).** A: the count is named predicted multidrug resistance (from genes) with the new text under the figures; the disinfectant genes get their own plot and the lookup table says which genes are antimicrobial or biocide; the guide says that the count is not comparable with EFSA figures and that without streptomycin and spectinomycin it is 1 of 42 instead of 5; the small faults in titles and texts are corrected. Then the demo figures may be merged.
+
+**519 (2026-12-24) Speed of tests and work.** Her order: find a way to make the tests and the work go faster without losing quality of testing. She adds that there may be some unnecessary work at the start. READING, flagged: she means that the beginning of a task may hold work that is not needed, and it is looked at too.
+
+**520 (2026-12-24) Wrong file encoding in TEST_LAB (coordinator 56).** B: the first lines of each file are shown as read before the download, and a file read with no rows gets a warning.
+
+**521 (2026-12-24) Priority of the cleaning.** If cleaning can make the work faster, it gets a higher priority. READING, flagged: the cleaning that speeds up comes first (slow and unneeded tests, the old task list, the rules and instructions the agents read at the start); the rest of the cleaning keeps its place.
+
+**522 (2026-12-24) Shorter testing before a merge.** B then A: from now the merges are smaller, with the changes of the page files (JavaScript and style sheet) gathered in one of them; then the script that chooses the browser tests is taught to choose for those files too, with the whole list run after the merge. Before that is used it is checked against recent merges: it must have chosen every test that found a fault.
+
+**523 (2026-12-24) When the whole list of browser tests runs (coordinator 59).** Her answer: A, the whole list runs after the merge; and the coordinator chooses the best way to fit it in, also during the day, with no need to wait for the night. It may run several tests at once as long as the computer's resources are watched closely to avoid crashes; she closes the programs that are not needed. READING, flagged: the other parts of A stay as described (before a merge: all tests without a browser, the basic set and the browser files changed or added; `dev` is pushed and a release made only when the whole list is green; a failure stops new merges); tests still go through the memory-limited runner.
+
+**524 (2026-12-24) Which rules agents read at their start (coordinator 60).** Her answer: D. Descriptions move out of the rule files (part of the clean-up); only clearly separate areas are loaded by file path, after a test that it works for agents in a worktree; one builder is measured before and after, and nothing goes further without her yes. The rules stay in force. A description that moves must stay matched with its rule, so it can be found again. READING, flagged: the way to match them is that the rule file keeps its section number with a one-line pointer to the design page, the design page names the rule file and section, numbers are never renumbered or reused, and the hygiene check looks at both directions.
+
+**525 (2026-12-24) Coordinator 57.** Q57 answered: C, A.
+
+**526 (2026-12-24) Before the next release.** Her order: a thorough security check is done before a new release is made, so that the app can be as closed off from the network as possible. READING, flagged: "airgap" means that the app, as far as it can, opens no connection out and accepts none from elsewhere than the user's own computer; what stays connected (for example the Claude helper, when switched on) is listed for her.
+
 
 
 

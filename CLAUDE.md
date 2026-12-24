@@ -86,7 +86,7 @@ If any files are returned, triage them before any other work — see `.claude/wo
 | `rules_data_engine.md` | 3-Tier lifecycle, Anchor/Branch/Leaf, decorator law |
 | `rules_data_analysis_recipe_structure.md` | YAML standards, `!include` structure, basename mirroring |
 | `rules_verification_testing.md` | `@verify` protocol, `tmpAI/` vs `tmp/` governance |
-| `rules_ui_dashboard.md` | UI contract: app features masking, sidebar, the reason gatekeeper of "Add to audit pipeline" |
+| `rules_ui_dashboard.md` | UI contract: app features masking, sidebar, the reason gatekeeper of "Confirm and add" |
 | `rules_documentation_aesthetics.md` | Quarto DRY rules, naming standards for human-facing docs |
 | `rules_asset_scripts.md` | Bootstrappers and synthetic data generators in `assets/` |
 | `rules_app_features_flags.md` | Flag matrix, cascade rules, anti-patterns (Phase 25+) |

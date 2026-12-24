@@ -97,6 +97,7 @@ def test_made_up_values_of_the_tests_are_allowed_in_tests_only():
 @pytest.mark.parametrize(("path", "name", "value"), [
     ("app/blueprint/form_text.py", "EMPTY_TOKEN", "(empty cell)"),
     ("libs/blueprint_arch/tests/test_session_hostile.py", "SECRET", "secret: sentinel-3f9a\\n"),
+    ("app/tests/test_testlab_write_fault.py", "SECRET", "/somewhere/of/the/app/out_3/data.tsv"),
 ])
 def test_an_allowed_pair_lets_through_that_value_in_that_file_only(path, name, value):
     assert check.check_text(path, f'{name} = "{value}"'.encode()) == []
