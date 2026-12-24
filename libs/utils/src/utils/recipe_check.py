@@ -216,7 +216,8 @@ def _fixed_axes(name: str, params: dict) -> list:
     elif scale_aesthetic(name) in ("x", "y"):
         found = [("limits", "limits", scale_aesthetic(name))]
     elif is_family(name, "coord"):
-        found = [("xlim", "zoom", "x"), ("ylim", "zoom", "y")]
+        moved = [axis for axis in ("x", "y") if plotnine_name_of(name) == "coord_trans" and params.get(axis) not in (None, "identity")]
+        found = [(f"{axis}lim", "moved zoom" if axis in moved else "zoom", axis) for axis in ("x", "y")]
     else:
         return []
     written = [(key, kind, axis, params[key]) for key, kind, axis in found if isinstance(params.get(key), (list, tuple)) and len(params[key]) == 2]
@@ -230,6 +231,9 @@ _RANGES_WITH_A_MEANING = ((0, 1), (0, 100), (-1, 1))   # a share, a percentage, 
 def _fixed_axis_words(kind: str, axis: str, ends) -> tuple:
     """(what the numbers do, the suggestion) for one axis. An axis with one free end is no complaint: it follows the data there. PROVISIONAL words."""
     first, last = ("bottom", "top") if axis == "y" else ("left end", "right end")
+    if kind == "moved zoom":   # plotnine 0.15.4 transforms the two ends twice
+        return (f"The plot shows another part of the {axis} axis than the numbers say: plotnine cannot zoom on an axis that plotnine_coord_trans transforms.",
+                "Suggestion: leave the limits out.")
     if kind == "zoom":
         shown = f"from {ends[0]} to {ends[1]}" if None not in ends else f"from {ends[0]}" if ends[1] is None else f"up to {ends[1]}"
         return (f"The plot is a zoom: it shows the {axis} axis {shown}. What lies outside is not seen, and a bar can be cut without a sign.",
@@ -248,12 +252,14 @@ _AREAS = ("geom_area", "geom_density", "geom_ribbon", "stat_density")
 
 
 def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
-    """(number of the layer, the axis, stacked or not) of each layer with bars or a stack, when the y axis of the plot does not keep lengths (PS08)."""
+    """(number of the layer, what it does, the suggestion) of each layer with bars or a stack, when the y axis of the plot does not keep lengths (PS08; FOR_EVE item 485; PROVISIONAL words)."""
     named = [(index, plotnine_name_of(one["name"]), one["params"] if isinstance(one.get("params"), dict) else {}) for index, one in enumerate(layers, start=1)
              if isinstance(one, dict) and isinstance(one.get("name"), str)]
     axis = next((kind for _, name, params in named
                  for kind in ((params.get("y"),) if name == "coord_trans" else (params.get("trans"), name.split("_", 2)[-1]) if scale_aesthetic(name) == "y" else ())
                  if kind in _UNEVEN_AXES), None)
+    in_logarithm = axis in ("log10", "log2", "log")
+    from_0 = in_logarithm and any(name == "coord_trans" and params.get("y") == axis for _, name, params in named)   # a bar starts at 0, which this coordinate has no place for
     found: list = []
     for place, (index, name, params) in enumerate(named if axis else []):
         if name not in _BARS + _AREAS:
@@ -266,8 +272,15 @@ def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
         own = params.get("mapping")
         maps = {**(mapping if isinstance(mapping, dict) else {}), **(own if isinstance(own, dict) else {})}
         stacked = position in ("position_stack", "position_fill") and any(maps.get(key) not in (None, maps.get("x")) for key in ("fill", "color", "colour", "group"))
-        if name in _BARS or stacked:
-            found.append((index, axis, stacked))
+        marks = [] if maps.get("y") is None else ["draw points"] if name in _BARS else ["draw a line for each group (plotnine_geom_line)"]   # no column holds a number that a statistic makes
+        if stacked:
+            ways = (["draw bars side by side (`position: dodge`)"] if name in _BARS and not from_0 else []) + marks
+            found.append((index, f"This layer is a stack on a {axis} axis: a stack adds up lengths, which this axis does not keep. The app refuses the plot when two pieces lie on one another.",
+                          "Suggestion: " + ", ".join([*ways, "or use a plain axis for the stack." if ways else "use a plain axis for the stack."])))
+        elif name in _BARS:
+            starts = "" if not in_logarithm else ", and the app refuses the plot: a bar starts at 0, which plotnine_coord_trans has no place for here." if from_0 else ", and the bar starts at 1 and not at 0."
+            found.append((index, f"On a {axis} axis the length of a bar does not show its value{starts or '.'}",
+                          "Suggestion: " + ", ".join([*marks, "or use a plain axis for the bars." if marks else "use a plain axis for the bars."])))
     return found
 
 
@@ -1882,14 +1895,8 @@ class _Check:
         layers = plot.get("layers")
         if isinstance(layers, list):
             self.layers(layers, f"{path}.layers", plot_engine=self.effective_engine("plot_engine", plot))
-            # PS08: lengths on an axis that does not keep them (FOR_EVE item 485; PROVISIONAL words)
-            for index, axis, stacked in _bars_on_an_uneven_axis(layers, plot.get("mapping")):
-                if stacked:
-                    self.add("PS08", f"{path}.layers[{index}]", f"This layer is a stack on a {axis} axis: a stack adds up lengths, which this axis does not keep. The app refuses the plot when two pieces lie on one another.",
-                             "Suggestion: draw bars side by side (`position: dodge`), draw points, or use a plain axis for the stack.", "A")
-                else:
-                    self.add("PS08", f"{path}.layers[{index}]", f"On a {axis} axis the length of a bar does not show its value" + (", and the bar starts at 1 and not at 0." if axis in ("log10", "log2", "log") else "."),
-                             "Suggestion: draw points, or use a plain axis for the bars.", "A")
+            for index, message, suggestion in _bars_on_an_uneven_axis(layers, plot.get("mapping")):
+                self.add("PS08", f"{path}.layers[{index}]", message, suggestion, "A")
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")

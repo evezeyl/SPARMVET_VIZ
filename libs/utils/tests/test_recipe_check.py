@@ -1139,6 +1139,14 @@ def test_the_advice_on_an_axis_says_what_is_true_and_one_free_end_is_no_complain
     assert len(found) == 1 and words in found[0].message and bool(found[0].fix) == complaint
 
 
+def test_a_zoom_on_an_axis_that_coord_trans_transforms_is_told_as_what_it_is():
+    """plotnine 0.15.4 transforms the two ends twice: `ylim: [2, 20]` with `y: log10` shows about 0.3 to 1.4."""
+    [(severity, key, message)] = _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "ylim": [2, 20]})
+    assert (severity, key) == ("A", "ylim") and "The plot shows another part of the y axis than the numbers say" in message
+    [(_, _, message)] = _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "xlim": [2, 20]})
+    assert "it shows the x axis from 2 to 20" in message, "the other axis can be zoomed"
+
+
 @pytest.mark.parametrize("name, params", [
     ("plotnine_scale_x_discrete", {"limits": ["ST22", "ST45"]}),       # a list of categories
     ("plotnine_scale_x_date", {"limits": ["2020-01-01", "2020-12-31"]}),
@@ -1187,6 +1195,22 @@ def bars(name="plotnine_geom_col", **params):
 def test_bars_and_stacks_on_an_axis_that_does_not_keep_lengths_are_an_advice(layers, mapping, words):
     found = _length_advices(layers, **mapping)
     assert [p.severity for p in found] == ["A"] and words in found[0].message
+
+
+COORD_LOG = {"name": "plotnine_coord_trans", "params": {"y": "log10"}}
+
+
+@pytest.mark.parametrize("layers, mapping, message, fix", [      # that each way draws: test_every_remedy_works.py
+    ([bars(), LOG], {"fill": "w"}, STACK, "draw bars side by side (`position: dodge`), draw points, or use a plain axis for the stack."),
+    ([bars("plotnine_geom_area"), LOG], {"fill": "w"}, STACK, "draw a line for each group (plotnine_geom_line), or use a plain axis for the stack."),
+    ([bars(), COORD_LOG], {"fill": "w"}, STACK, "draw points, or use a plain axis for the stack."),
+    ([bars(), COORD_LOG], {}, "the app refuses the plot: a bar starts at 0", "draw points, or use a plain axis for the bars."),
+    ([bars("plotnine_geom_histogram"), LOG], {"fill": "w", "y": None}, STACK, "draw bars side by side (`position: dodge`), or use a plain axis for the stack."),
+    ([bars("plotnine_geom_bar"), LOG], {"y": None}, NO_LENGTH, "use a plain axis for the bars."),       # a count is in no column
+])
+def test_the_advice_names_only_what_this_layer_can_be(layers, mapping, message, fix):
+    [found] = _length_advices(layers, **mapping)
+    assert message in found.message and found.fix.endswith("Suggestion: " + fix)
 
 
 @pytest.mark.parametrize("layers, mapping", [
