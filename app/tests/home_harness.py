@@ -115,6 +115,9 @@ class Home:
         self.readers, self.outputs, self.effects, self.drawn, self.notes = {}, {}, {}, {}, []
         self.drawn_kw = {}         # plot id -> the keyword arguments of the last draw (the aesthetic override, i.e. the Reshuffle pin)
         self.filter_effects = {}
+        # Speed only. Every `reactive.Value` reads the whole call stack (`inspect.stack()`) to guess the name of the variable that holds it, about 6 s for one HOME. Shiny uses
+        # that name only to label its telemetry (OpenTelemetry), never to run anything, so without it the values behave the same. `monkeypatch` puts the method back after the test.
+        monkeypatch.setattr(reactive.Value, "_try_infer_name", lambda self: None)
         monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
         monkeypatch.setattr(reactive, "Calc", lambda fn: fn)
         monkeypatch.setattr(render, "ui", lambda fn=None, **k: (self.outputs.setdefault(fn.__name__, fn) and fn) if fn else (lambda f: f))
