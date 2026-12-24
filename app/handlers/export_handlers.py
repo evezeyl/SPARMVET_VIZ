@@ -565,9 +565,11 @@ def _embed_png_provenance(
 
     When the keys cannot be written the picture is returned as it was and `on_problem(exc)` is called (D-0050)."""
     try:
-        from PIL import Image, PngImagePlugin
-        import io as _io
-        img = Image.open(_io.BytesIO(png_bytes))
+        from PIL import PngImagePlugin
+        import struct
+        import zlib
+        if png_bytes[:8] != b"\x89PNG\r\n\x1a\n" or png_bytes[12:16] != b"IHDR":
+            raise ValueError("the picture is not a PNG file")
         info = PngImagePlugin.PngInfo()
         fields = {
             "sparmvet:plot_id": plot_id,
@@ -584,9 +586,10 @@ def _embed_png_provenance(
         for k, v in fields.items():
             if v:
                 info.add_itxt(k, v)
-        out = _io.BytesIO()
-        img.save(out, format="PNG", pnginfo=info)
-        return out.getvalue()
+        # the chunks are put in after the header chunk (8 bytes of signature, 25 of IHDR); the picture is not written again, so its pixels,
+        # its resolution mark and what was already written in it stay as they are
+        added = b"".join(struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data)) for kind, data, *_ in info.chunks)
+        return png_bytes[:33] + added + png_bytes[33:]
     except Exception as exc:
         if on_problem is not None:
             on_problem(exc)

@@ -898,6 +898,9 @@ def choice_older_generator(n_rows: str, mode: str) -> str:
 # (PROVISIONAL): the panel "Synthetic Data" holds the dummy data tool, "Anonymisation" is Anonymise.
 ANON_NOTE_BEFORE = ("The result is two folders in one zip: the anonymised files (to share) and the mapping file with the record of the run (to keep). "
                     "Do not send the mapping file. Keep it safely.")
+ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
+ANON_FILE_NAMES = "Your file {name} is in the zip as to_share/anonymised_{stem}.tsv. Its own name is not used there: a file name can hold a real id or a name."   # PROVISIONAL words
+ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose could not be read. Upload the file again and choose them again."   # PROVISIONAL words
 ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mapping file. Keep it safely: it is in the folder `keep_private`."
 
 

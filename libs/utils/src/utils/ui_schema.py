@@ -25,7 +25,7 @@ WIDGETS = (
     "expression",         # a Polars expression as text
     "enum",               # one of `options`, or several when `multi`
     "dtype_picker",       # a Polars dtype name
-    "number",
+    "number",             # with `or_column: true` also the name of a column, as text
     "string",             # plain text, a scalar
     "color",              # hex, name, or a mapping to a column or palette (Blueprint)
     "column_or_literal",  # a column name or a literal value
@@ -108,8 +108,10 @@ def _single_value_problem(param_def: dict, value: Any) -> Optional[str]:
         return "write a single value"
     if widget == "bool" and not isinstance(value, bool):
         return "write true or false"
-    if widget == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
-        return "write a number"
+    if widget == "number":
+        column = bool(param_def.get("or_column"))                   # Polars takes a column name there too
+        if isinstance(value, bool) or not isinstance(value, (int, float, str) if column else (int, float)):
+            return "write a number or a column name" if column else "write a number"
     return None
 
 

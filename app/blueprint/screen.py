@@ -35,15 +35,26 @@ from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, ca
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
 from app.blueprint import words
+from app.blueprint.form_text import LIST_HELP, Control
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
-from utils.recipe_forms import choices as form_choices
-from utils.strict_yaml import dump_plain
 
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
+MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
+
+
+def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
+    """The Shiny input of a form control (`form_text.Control`): what it shows is what `ScreenModel` compares the saved value with."""
+    if control.widget == "textarea":
+        return ui.input_text_area(ns_id, label, value=control.shown, rows=rows, width="100%")
+    if control.widget == "text":
+        return ui.input_text(ns_id, label, value=control.shown, width="100%")
+    make = ui.input_selectize if control.widget == "selectize" else ui.input_select
+    selected = list(control.shown) if control.multi else control.shown
+    return make(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%")
 
 
 def _esc(value: Any) -> str:
@@ -1194,31 +1205,18 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         existing = steps[index] if index is not None and index < len(steps) else None
         if existing is not None and existing.get("action") != action:
             existing = None
-        columns = m.columns_here(sel)
-        form = m.step_form_of(sel, action, existing)
+        form, _, controls = m.step_controls(sel, action, index)
         out: List[Any] = []
         for f in form.fields:
-            if f.kind != "param" and f.key != "comment":
+            control = controls.get(f.key)
+            if control is None:
                 continue
-            wid = f"sp_{f.key}"
-            label = f.label + (" (required)" if f.required else "")
-            value = f.value
-            if f.key == "comment":
-                out.append(ui.input_text(wid, "Comment", value=str(value or ""), width="100%"))
-            elif f.widget == "bool":
-                out.append(ui.input_select(wid, label, choices={"": "Not set", "true": "true", "false": "false"}, selected="" if value is None else str(bool(value)).lower()))
-            elif f.widget == "enum" and f.choices:
-                out.append(ui.input_select(wid, label, choices=list(f.choices), selected=value if value in f.choices else None, multiple=f.multi, width="100%"))
-            elif f.widget == "column_selector" and columns:
-                chosen = value if isinstance(value, list) else ([value] if value else [])
-                out.append(ui.input_selectize(wid, label, choices=list(columns), selected=[v for v in chosen if v in columns], multiple=f.multi, width="100%"))
-            elif f.widget in ("list", "mapping", "any") and value is not None:
-                out.append(ui.input_text_area(wid, label, value=dump_plain(value, default_flow_style=True, sort_keys=False).strip(), rows=2, width="100%"))
-            else:
-                shown = ", ".join(map(str, value)) if isinstance(value, list) else ("" if value is None else str(value))
-                out.append(ui.input_text(wid, label, value=shown, width="100%"))
+            label = "Comment" if f.key == "comment" else f.label + (" (required)" if f.required else "")
+            out.append(control_input_of(f"sp_{f.key}", label, control, rows=2))
             if f.help:
                 out.append(ui.div(f.help, class_="spv-bp-nodenote"))
+            if control.read == "list":
+                out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             for problem in f.problems:
                 out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
         out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
@@ -1245,10 +1243,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         index = editing.get()
         steps = m.steps(sel)
         existing = steps[index] if index is not None and index < len(steps) else None
-        form = m.step_form_of(sel, action, existing if existing and existing.get("action") == action else None)
-        params = (m.catalogs.get("actions") or {}).get(action, {}).get("params", {})
-        values = {f.key: val(f"sp_{f.key}") for f in form.fields if f.kind == "param"}
-        step = build_step(action, values, comment=str(val("sp_comment", "") or ""), params=params)
+        keys = m.step_controls(sel, action, index)[2]
+        got = {key: val(f"sp_{key}", MISSING) for key in keys}
+        step = m.step_from_form(sel, action, index, {k: v for k, v in got.items() if v is not MISSING})
         if existing is not None:
             ok = finish(m.replace_step(sel, index, step), lambda both: m.replace_step(sel, index, step, change_shared=both))
         else:
@@ -1542,32 +1539,20 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         form = m.element_form(sel)
         if form is None:
             return ui.div(*out, ui.div("Choose a part of a table, a join or a plot.", class_="spv-bp-note"))
-        recipe = m.raw()
-        for f in form.fields:
-            wid = f"ef_{f.key}"
+        for f, control in m.element_controls(sel):
             help_line = ui.div(f.help, class_="spv-bp-nodenote") if f.help else ""
             if f.kind == "steps" and sel.kind == "tier":
                 continue                                              # the steps of a named place are edited in the list of steps below
             if sel.holder == "named_t2" and f.key == "from":
                 out.append(ui.div(ui.strong("from: "), str(f.value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
                 continue
-            if f.kind in KINDS_EDITED_IN_A_FORM:
-                value = f.value
-                if f.kind == "bool":
-                    out.append(ui.input_select(wid, f.key, choices={"": "(not set)", "true": "true", "false": "false"}, selected=str(bool(value)).lower() if f.present else ""))
-                elif f.kind == "choice":
-                    options = list(f.choices) if f.choices else list(form_choices(f.choices_from, recipe, m.catalogs) or []) if f.choices_from else []
-                    options = [o if isinstance(o, str) else str(o) for o in options]
-                    out.append(ui.input_select(wid, f.key, choices={"": "(not set)"} | {o: o for o in options}, selected=value if value in options else ""))
-                elif f.kind == "long_text":
-                    out.append(ui.input_text_area(wid, f.key, value=str(value or ""), rows=3, width="100%"))
-                elif f.kind == "text_list":
-                    out.append(ui.input_text(wid, f.key, value=", ".join(map(str, value or [])), width="100%"))
-                else:
-                    out.append(ui.input_text(wid, f.key, value="" if value is None else str(value), width="100%"))
+            if control is not None:
+                out.append(control_input_of(f"ef_{f.key}", f.key, control, rows=3))
             else:
                 out.append(ui.div(ui.strong(f.key + ": "), "kept as written. Change it in the recipe text." if f.present else "not set.", class_="spv-bp-nodenote"))
             out.append(help_line)
+            if control is not None and control.read == "list":
+                out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             for problem in f.problems:
                 out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
         if any(f.kind in KINDS_EDITED_IN_A_FORM for f in form.fields):
@@ -1585,20 +1570,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         sel = sel_of(m) if m else None
         if m is None or sel is None:
             return
-        form = m.element_form(sel)
-        if form is None:
-            return
+        boxes = [f.key for f, control in m.element_controls(sel) if control is not None]
+        got = {key: val(f"ef_{key}", MISSING) for key in boxes}
         made = 0
-        for f in form.fields:
-            if f.kind not in KINDS_EDITED_IN_A_FORM or (sel.holder == "named_t2" and f.key == "from"):
-                continue
-            got = val(f"ef_{f.key}")
-            if got is None or (f.kind == "bool" and got == ""):
-                continue
-            text = [w.strip() for w in str(got).split(",") if w.strip()] if f.kind == "text_list" else got
-            result = m.set_value(sel, f.key, f.kind, text)
+        for key, kind, value in m.changed_values(sel, {k: v for k, v in got.items() if v is not MISSING}):
+            result = m.set_value(sel, key, kind, value)
             if isinstance(result, (Shared, Refused)):
-                finish(result, lambda both, k=f.key, kd=f.kind, t=text: m.set_value(sel, k, kd, t, change_shared=both))
+                finish(result, lambda both, k=key, kd=kind, t=value: m.set_value(sel, k, kd, t, change_shared=both))
                 return
             if result.what != "Nothing changed.":
                 made += 1

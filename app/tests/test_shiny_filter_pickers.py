@@ -407,3 +407,25 @@ def test_between_on_every_kind_adds_nothing_until_both_ends_are_given(page: Page
     page.locator("#filter_add_row").click()
     expect(page.locator("#fb_add_reason")).to_contain_text("Give both values for 'between'", timeout=10_000)
     expect(page.locator("#filter_rows_ui")).to_contain_text("No filters yet")
+
+
+@pytest.mark.parametrize("column", ["start", "day", "span"])
+def test_the_line_of_add_stays_when_the_boxes_of_between_arrive_after_the_click(page: Page, typed_app, column):
+    _open_dialog(page, typed_app, column)
+    expect(page.locator("#fb_col_type")).to_contain_text(f"{column} holds", timeout=10_000)
+    page.evaluate("""()=>{const s=document.querySelector('#fb_op'); s.selectize ? s.selectize.setValue('between') : (s.value='between', $(s).trigger('change'));
+        document.querySelector('#filter_add_row').click();}""")
+    expect(page.locator("#filter_closed_text_ui")).to_contain_text("The range keeps", timeout=20_000)   # the boxes exist and have reported
+    page.wait_for_function("!document.documentElement.classList.contains('shiny-busy')")
+    expect(page.locator("#fb_add_reason")).to_contain_text("Give both values for 'between'", timeout=10_000)
+
+
+def test_add_pressed_right_after_the_column_is_changed_does_not_use_the_value_of_the_old_box(page: Page, typed_app):
+    """A date typed for `start`, the column changed to `stop` and "+ Add" pressed before the box of `stop` is drawn: no row is made with the date of `start`."""
+    _open_dialog(page, typed_app, "start")
+    _choose_op(page, "gt")
+    _set_date(page, "#fb_value input", "2020-01-02")
+    page.evaluate("""()=>{const s=document.querySelector('#fb_col'); s.value='stop'; $(s).trigger('change'); document.querySelector('#filter_add_row').click();}""")
+    expect(page.locator(".shiny-notification", has_text="Press + Add again")).to_be_visible(timeout=20_000)
+    _wait_shiny(page)
+    expect(page.locator("#filter_rows_ui")).to_contain_text("No filters yet")

@@ -18,6 +18,7 @@ Individual tool panel handlers are added by:
 """
 
 import io
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -679,8 +680,15 @@ def define_server(
                 },
                 selected="sequential",
             ),
-            ui.output_ui("tl_anon_prefix_ui"),
-            ui.output_ui("tl_anon_custom_ui"),
+            # shown and hidden by the page, never drawn again: what was typed stays when the pattern changes
+            ui.panel_conditional(
+                "input.tl_anon_pattern !== 'custom'",
+                ui.input_text("tl_anon_prefix", "Prefix", value="ANON", placeholder="e.g. SUBJ"),
+            ),
+            ui.panel_conditional(
+                "input.tl_anon_pattern === 'custom'",
+                ui.input_text("tl_anon_custom_fmt", "Custom format string", value="SUBJ_{:05d}", placeholder="e.g. SUBJ_{:05d} or P{i:03d}"),
+            ),
             ui.input_action_button(
                 "tl_anon_run", "Anonymise",
                 class_="btn btn-primary btn-sm mt-2",
@@ -738,27 +746,6 @@ def define_server(
             ),
         )
 
-    @output
-    @render.ui
-    def tl_anon_prefix_ui():
-        if input.tl_anon_pattern() == "custom":
-            return ui.div()
-        return ui.input_text(
-            "tl_anon_prefix", "Prefix", value="ANON",
-            placeholder="e.g. SUBJ",
-        )
-
-    @output
-    @render.ui
-    def tl_anon_custom_ui():
-        if input.tl_anon_pattern() != "custom":
-            return ui.div()
-        return ui.input_text(
-            "tl_anon_custom_fmt", "Custom format string",
-            value="SUBJ_{:05d}",
-            placeholder="e.g. SUBJ_{:05d} or P{i:03d}",
-        )
-
     @reactive.Calc
     @reactive.event(input.tl_anon_run)
     def _anon_result():
@@ -773,7 +760,7 @@ def define_server(
         try:
             personal = list(input.tl_anon_personal_cols() or [])
         except Exception:
-            personal = []
+            return {"error": words.ANON_PERSONAL_UNREAD}    # never go on without them: the file would look safe with them in it
 
         pattern = input.tl_anon_pattern() or "sequential"
         if pattern == "custom":
@@ -789,27 +776,34 @@ def define_server(
         anon = Anonymiser()
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
+            # the run reads a copy with a neutral name, so that neither the user's file name nor the server's upload name goes into the files
+            source = tmp_path / "in" / f"{words.ANON_DATA_NAME}{Path(info['name']).suffix.lower()}"
+            source.parent.mkdir()
+            shutil.copyfile(info["datapath"], source)
+            out_dir = tmp_path / "out"
+            out_dir.mkdir()
             anon_df, mapping_df = anon.anonymise(
-                info["datapath"],
+                source,
                 id_column=id_col,
                 personal_columns=personal,
                 pattern=pattern,
                 prefix=prefix,
-                out_dir=tmp_path,
+                out_dir=out_dir,
             )
             from test_lab.anonymiser import separate_outputs
-            separate_outputs(tmp_path)                       # two folders and a readme.md (item 347 (4))
+            separate_outputs(out_dir)                       # two folders and a readme.md (item 347 (4))
             import zipfile
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for f in sorted(tmp_path.rglob("*")):
+                for f in sorted(out_dir.rglob("*")):
                     if f.is_file():
-                        zf.write(f, f.relative_to(tmp_path).as_posix())
+                        zf.write(f, f.relative_to(out_dir).as_posix())
             return {
                 "anon_df": anon_df,
                 "mapping_df": mapping_df,
                 "zip_bytes": buf.getvalue(),
                 "stem": Path(info["name"]).stem,
+                "name": info["name"],
             }
 
     @output
@@ -820,11 +814,14 @@ def define_server(
         result = _anon_result()
         if result is None:
             return ui.p("Upload a file first.", class_="text-warning small mt-1")
+        if "error" in result:
+            return ui.p(result["error"], class_="text-danger small mt-1")
         df = result["anon_df"]
         mapping = result["mapping_df"]
         return ui.p(
             f"Anonymised {df.height} rows x {df.width} columns. "
-            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). " + words.ANON_NOTE_AFTER,
+            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). "
+            + words.ANON_FILE_NAMES.format(name=result["name"], stem=words.ANON_DATA_NAME) + " " + words.ANON_NOTE_AFTER,
             class_="text-muted small mt-1",
         )
 
@@ -834,21 +831,21 @@ def define_server(
         if input.tl_anon_run() == 0:
             return None
         result = _anon_result()
-        if result is None:
+        if result is None or "error" in result:
             return None
         return render.DataGrid(result["anon_df"].head(10).to_pandas(), width="100%")
 
     @render.download(filename=lambda: _anon_download_filename())
     async def tl_anon_download():
         result = _anon_result()
-        if result is None:
+        if result is None or "error" in result:
             yield b""
             return
         yield result["zip_bytes"]
 
     def _anon_download_filename():
         result = _anon_result()
-        if result is None:
+        if result is None or "error" in result:
             return "anonymised.zip"
         return f"{result['stem']}_anonymised.zip"
 
