@@ -252,3 +252,24 @@ def test_a_process_that_cannot_be_seen_keeps_its_folder(monkeypatch, tmp_path):
     assert session_data.process_start(4242) == session_data.UNKNOWN_START
     monkeypatch.setattr(session_data.os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError()))        # really gone
     assert session_data.process_start(4242) is None
+
+
+def test_the_start_of_the_app_leaves_an_intake_folder_that_is_a_link_and_says_so(tmp_path, monkeypatch):
+    """The intake folder replaced by a link to another folder: what is in the target is not the app's own, so nothing is removed, and the start text says it once."""
+    from app.src.bootloader import Bootloader
+    from app.tests.fresh_user_data import with_fresh_user_data
+    deployment = with_fresh_user_data("testing/deployments/local.yaml", tmp_path / "work")
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", deployment)
+    with contextlib.redirect_stdout(io.StringIO()):
+        first = Bootloader()
+    intake_root = first.get_app_folder(session_data.INTAKE_FOLDER_KEY)
+    intake_root.rmdir()
+    outside = tmp_path / "outside"
+    (outside / "photos").mkdir(parents=True)
+    (outside / "thesis.txt").write_text("mine", encoding="utf-8")
+    intake_root.symlink_to(outside, target_is_directory=True)
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        Bootloader()
+    assert (outside / "photos").is_dir() and (outside / "thesis.txt").read_text(encoding="utf-8") == "mine"
+    assert said.getvalue().count("is a link to another folder, so it was not cleaned") == 1, said.getvalue()

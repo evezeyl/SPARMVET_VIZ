@@ -94,3 +94,9 @@ def test_a_zip_of_a_session_does_not_read_through_a_junction(manager, junction):
     junction.mark(folder / "linked")
     assert not [n for _, n in session_part_members(folder, KEY) if "not_mine" in n]
     assert "session.json" in _files_of(folder) and not [n for n in _files_of(folder) if "not_mine" in n]
+
+
+def test_the_intake_folder_that_is_a_junction_is_not_cleaned(junction, outside, tmp_path):
+    root = tmp_path / session_data.INTAKE_FOLDER_KEY
+    junction(root, outside)
+    assert session_data.clean_intake(root) == [] and _intact(outside)

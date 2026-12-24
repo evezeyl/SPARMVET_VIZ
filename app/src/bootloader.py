@@ -295,7 +295,11 @@ class Bootloader:
         # a file there was never part of a session (a session holds its own copies in its folder, D-1034).
         try:
             from app.modules.session_data import INTAKE_FOLDER_KEY, clean_intake
-            clean_intake(self.get_app_folder(INTAKE_FOLDER_KEY))
+            from utils.links import is_any_link
+            intake_root = self.get_app_folder(INTAKE_FOLDER_KEY)
+            if is_any_link(intake_root):      # words PROVISIONAL
+                print(f"[Bootloader] The intake folder {intake_root} is a link to another folder, so it was not cleaned: the app does not remove anything through a link.")
+            clean_intake(intake_root)
         except Exception as error:
             print(f"[Bootloader] The leftover intake folders of earlier views could not be cleaned ({type(error).__name__}: {error}); the app starts anyway.")
 

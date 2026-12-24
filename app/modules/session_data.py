@@ -444,10 +444,12 @@ def intake_owner_alive(folder_name: str) -> bool:
 
 def clean_intake(intake_root: Path) -> list[str]:
     """Remove the intake folders that no running process owns (scratch of views of an earlier run, or of a crashed process: a file there was never part of a session); returns the names
-    removed. A folder of a process that still runs (a second app on the same user folder, SESSION-INTAKE-SECOND-PROCESS) is left alone."""
+    removed. A folder of a process that still runs (a second app on the same user folder, SESSION-INTAKE-SECOND-PROCESS) is left alone. When the intake folder itself is a link or a junction,
+    nothing is removed: what a link points to is not the app's own (the start of the app says so)."""
+    from utils.links import is_any_link
     root = Path(intake_root)
     removed: list[str] = []
-    if not root.is_dir():
+    if is_any_link(root) or not root.is_dir():
         return removed
     for child in sorted(root.iterdir()):
         if intake_owner_alive(child.name):
