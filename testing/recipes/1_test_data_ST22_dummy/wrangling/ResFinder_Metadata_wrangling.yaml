@@ -6,9 +6,10 @@ steps:
     how: left
     maintain_order: left_right
 
-  # The multi-resistance flag (Eve, 2026-11-29): a sample is multi-resistant when its detected hits predict resistance in AT LEAST 3 antimicrobial
-  # categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, adapted to resistance predicted from genes; it replaces "more than one distinct phenotype", D-0172). The category of a
-  # drug is the one of the reference table (config/references/amr_phenotypes/README.md). Genotype predicts resistance, it does not prove it.
+  # Predicted multidrug resistance (from genes; Eve, 2026-11-29 and 2026-12-24): a sample is predicted multidrug-resistant when its detected hits predict
+  # resistance in AT LEAST 3 antimicrobial categories (adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on
+  # measured resistance; it replaces "more than one distinct phenotype", D-0172). The category of a drug, and whether it is an antimicrobial or a biocide,
+  # are those of the reference table (config/references/amr_phenotypes/README.md); a biocide is never counted. A gene predicts resistance, it does not prove it.
   - action: polars_with_columns
     comment: "The drug name written the same way as in the reference table: no spaces around it, lower case (the reference table gets the same key in its own tier 1)."
     named_exprs:
@@ -41,9 +42,9 @@ steps:
     named_exprs:
       trimethoprim_in_sample: (pl.col('amr_category') == 'Trimethoprim (Diaminopyrimidines)').fill_null(False).any().over('sample_id')
   - action: polars_with_columns
-    comment: "The category that is counted for the line. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category."
+    comment: "The category that is counted for the line. A biocide is not an antimicrobial: it counts for nothing. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category."
     named_exprs:
-      counted_category: pl.when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
+      counted_category: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
   - action: polars_with_columns
     comment: "The number of distinct categories counted in the sample (only detected hits have a category). Every line of a sample carries the same number."
     named_exprs:
@@ -53,7 +54,7 @@ steps:
     named_exprs:
       hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
   - action: polars_with_columns
-    comment: "Yes for a sample with at least 3 categories (Magiorakos 2012). A sample with no hit has 0 categories and is No."
+    comment: "Yes for a sample with at least 3 categories (adapted from Magiorakos 2012). A sample with no hit has 0 categories and is No."
     named_exprs:
-      multiresistant: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
-# tier2: not needed — one row per hit with the sample's metadata and its multi-resistance flag; the plots count the samples in their own tier 3
+      predicted_mdr: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
+# tier2: not needed — one row per hit with the sample's metadata and its predicted MDR flag; the plots count the samples in their own tier 3

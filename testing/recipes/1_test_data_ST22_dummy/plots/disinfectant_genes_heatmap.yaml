@@ -1,0 +1,60 @@
+ui_label: "Disinfectant genes heatmap"
+description: "Which disinfectant and stress-tolerance genes (DisinFinder, for example qacE and sitABCD) are reported in each sample (identity above 90, overlap above 80). These are not antimicrobial resistance genes: they are not in the resistance heatmap, the figure by sequence type or the number of genes per sample, and they are not counted for predicted multidrug resistance. A gene reported is not proof of tolerance."
+taxonomy: {"family": "Correlation", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Intermediate"}
+from: disinfectant_genes_per_sample
+layers:
+- name: plotnine_geom_tile
+  params:
+    color: '#b0b0b0'
+    size: 0.3
+- name: modif_element_text
+  params:
+    target: axis_text_x
+    angle: 90
+    hjust: 1
+    vjust: 0.5
+    size: 8
+- name: modif_element_text
+  params:
+    target: axis_text_y
+    size: 4
+- name: modif_theme_minimal
+  params: {}
+- name: modif_element_blank
+  params:
+    target: panel_grid
+# The column "no disinfectant gene" is not a gene: a panel of its own, right of the genes; the panel headings are hidden.
+- name: plotnine_scale_x_discrete
+  params:
+    expand: [0, 0.6]
+- name: modif_facet_grid
+  params:
+    cols: [no_hit_column]
+    scales: free_x
+    space: free_x
+- name: step_theme_custom
+  params:
+    plot_caption:
+      name: element_text
+      params: {linespacing: 1.7}
+    strip_text_x:
+      name: element_blank
+    strip_background:
+      name: element_blank
+- name: modif_guide_legend
+  params:
+    mapping: fill
+    reverse: true
+# The colours are named, so that each keeps its colour when a value is not in the data.
+- name: plotnine_scale_fill_manual
+  params:
+    values: {'no hit above the applied thresholds': '#FFFFFF', 'no disinfectant gene': '#BBBBBB', 'gene found': '#0072B2'}
+- name: plotnine_labs
+  params:
+    title: Disinfectant / stress-tolerance genes (DisinFinder)
+    caption: "White: no hit above the applied thresholds for this disinfectant gene in this sample.\nGrey column 'no disinfectant gene': no disinfectant gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit."
+    fill: Disinfectant gene
+mapping:
+  x: gene
+  y: sample_id
+  fill: gene_finding

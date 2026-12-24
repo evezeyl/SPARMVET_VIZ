@@ -1,5 +1,5 @@
 ui_label: "QA Fanout Rows Per Sample"
-description: "EXHIBIT of a known defect (issue 68) - rows are inflated on purpose. Exhibit of a known defect. Each sample has as many rows as its AMR gene hits times its virulence gene rows (a sample with no AMR gene hit counts as one hit), so a sample with more hits weighs more. The defect is shown on purpose."
+description: "EXHIBIT of a known defect (issue 68) - rows are inflated on purpose. Exhibit of a known defect. Each sample has as many rows as its ResFinder gene hits times its virulence gene rows (a sample with no ResFinder hit counts as one hit), so a sample with more hits weighs more. The defect is shown on purpose."
 taxonomy: {"family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Simple"}
 from: joined_rows_per_sample
 mapping:
@@ -16,6 +16,6 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA EXHIBIT: rows per sample after joining two long tables"
-    subtitle: "Inflated on purpose (issue 68): AMR genes x virulence genes"
+    subtitle: "Inflated on purpose (issue 68): ResFinder hits x virulence genes"
     x: Sample
     y: Rows after the join

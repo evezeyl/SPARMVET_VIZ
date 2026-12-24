@@ -22,7 +22,8 @@ Rules (the plan of item 382; "assumed" means a microbiologist has not checked it
   R4  The seven alleles are the PubMLST profile of the type.
   R5  Resistance genes come as fixed sets per sample; {dfrA17, aadA5, qacE, sul1} and
       {blaTEM-1B or -1C, aph(3'')-Ib, aph(6)-Id, sul2} stay together (assumed). 4 samples have no hit, 12 only
-      hits below the limits of the recipe, 11 are multi-resistant.
+      hits below the limits of the recipe, 11 carry genes against 3 or more antimicrobial categories when sulfonamides and
+      trimethoprim count as two (the recipe counts them as one: 5 of 42 are predicted multidrug-resistant).
   R6  A hit is a pinned allele; "Predicted Phenotype" is the first drug of its list that is in the lookup table,
       for the DisinFinder genes unknown[allele]; "CGE Predicted Phenotype" is the whole list.
   R8  Identity >= 80 and overlap >= 60 (ResFinder), identity >= 90 and overlap >= 60 (PlasmidFinder), at most
@@ -65,7 +66,7 @@ L50_SIZES = {4: 3, 5: 2, 6: 3, 7: 6, 8: 5, 9: 6, 10: 2, 11: 3, 12: 4, 13: 4, 14:
 INTEGRON = ["dfrA17", "aadA5", "qacE", "sul1"]
 TRANSPOSON = ["blaTEM-1B", "aph(3'')-Ib", "aph(6)-Id", "sul2"]
 TRANSPOSON_1C = ["blaTEM-1C"] + TRANSPOSON[1:]
-# gene sets with at least one hit above the limits: the first 11 are multi-resistant, the other 15 are not
+# gene sets with at least one hit above the limits: the first 11 carry genes against 3 or more categories (sulfonamides and trimethoprim counted as two), the other 15 do not
 RESISTANCE_STRONG = [
     INTEGRON, INTEGRON, INTEGRON, INTEGRON + ["tet(A)"], INTEGRON + ["tet(A)"], TRANSPOSON, TRANSPOSON,
     TRANSPOSON + ["tet(A)"], INTEGRON + TRANSPOSON, TRANSPOSON_1C + ["sitABCD"], ["blaTEM-1B", "tet(A)", "aac(3)-VIa"],

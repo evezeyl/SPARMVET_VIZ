@@ -21,6 +21,29 @@ steps:
     right_on: [phenotype_key]
     how: left
     maintain_order: left_right
+  # Biocides are not antimicrobials: disinfectant and stress-tolerance genes are not in this figure (they have their own heatmap). The drugs that are
+  # biocides give no line; a sample left with no line keeps one, with no gene, so that every sample stays. A drug that is not in the table stays.
+  - action: polars_with_columns
+    comment: "True for a line of a gene and a drug that is not a biocide."
+    named_exprs:
+      _shown: (pl.col('gene').is_not_null() & (pl.col('drug_kind') != 'biocide').fill_null(True)).fill_null(False)
+  - action: polars_with_row_index
+    comment: "Numbers the lines, to find the first line of each sample."
+    name: _line_number
+  - action: polars_with_columns
+    named_exprs:
+      _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
+  - action: polars_with_columns
+    named_exprs:
+      _keep: pl.col('_shown') | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
+  - action: modif_filter
+    column: _keep
+    op: eq
+    value: true
+    na: remove
+  - action: polars_with_columns
+    named_exprs:
+      gene: pl.when(pl.col('_shown')).then(pl.col('gene')).otherwise(pl.lit(None, dtype=pl.String))
   - action: polars_with_columns
     comment: "A detected gene whose drug is not in the reference table is not hidden."
     named_exprs:

@@ -6,7 +6,7 @@ sample_id:
 gene:
   original_name: "Gene"
   type: String
-  ui_label: "AMR Gene"
+  ui_label: "Gene (ResFinder)"
 predicted_phenotype:
   original_name: "Predicted Phenotype"
   type: String

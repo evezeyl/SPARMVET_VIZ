@@ -1,5 +1,5 @@
 ui_label: "AMR Heatmap"
-description: "Heatmap showing AMR gene presence across samples."
+description: "Which antimicrobial resistance genes ResFinder reports in each sample (identity above 90, overlap above 80), coloured by the predicted drug. Disinfectant and stress-tolerance genes are not here: they have their own heatmap."
 taxonomy: {"family": "Correlation", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Intermediate"}
 from: hits_no_hit_labelled
 layers:
@@ -24,7 +24,7 @@ layers:
 - name: modif_element_blank
   params:
     target: panel_grid
-# The column "no hit" is not a gene: a panel of its own, right of the genes; the panel headings are hidden.
+# The column "no AMR gene" is not a gene: a panel of its own, right of the genes; the panel headings are hidden.
 # The room at the ends of each panel is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
 - name: plotnine_scale_x_discrete
   params:
@@ -43,8 +43,8 @@ layers:
       name: element_blank
     strip_background:
       name: element_blank
-# The colours follow the order of the table's categories: "gene not found in the sample" (white), "no hit" (grey), then the drugs from Z to A;
-# the legend is shown in reverse, so it reads the drugs from A to Z, then "no hit", then "gene not found in the sample".
+# The colours follow the order of the table's categories: "no hit above the applied thresholds" (white), "no AMR gene" (grey), then the drugs from Z to A;
+# the legend is shown in reverse, so it reads the drugs from A to Z, then "no AMR gene", then "no hit above the applied thresholds".
 # Data with more than 14 drugs needs more colours here (plotnine refuses the figure otherwise).
 - name: modif_guide_legend
   params:
@@ -55,8 +55,8 @@ layers:
     values: ['#FFFFFF', '#BBBBBB', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000', '#882255', '#117733', '#88CCEE', '#AA4499', '#999933', '#661100', '#888888']
 - name: plotnine_labs
   params:
-    title: AMR Genes Presence by Category
-    caption: "White: that gene was not found in that sample.\nGrey column 'no hit': no gene at all is reported for the sample (no result, or no hit above the limits)."
+    title: Antimicrobial resistance genes in each sample, coloured by predicted drug
+    caption: "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample.\nGrey column 'no AMR gene': no antimicrobial resistance gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit."
 mapping:
   x: gene
   y: sample_id
