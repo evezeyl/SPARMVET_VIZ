@@ -337,7 +337,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.decide)
     def _decide():
         v = input.decide()
-        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", "")), redraw_refused=False)
+        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", ""), v.get("reason", "")), redraw_refused=False)
 
     @reactive.effect
     @reactive.event(input.decide_bulk)
@@ -604,9 +604,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         buttons = []
         for b in v.buttons:
             extra = f", typed: {typed_js}.value" if b.kind == "typed" else ""
+            if v.reason_label:
+                extra += ", reason: this.closest('.spv-tl-item').querySelector('.spv-tl-reason').value"
             buttons.append(ui.tags.button(b.label, type="button", class_="spv-tl-btn spv-tl-choice", onclick=_send_once(ns("decide"), f"{{item: {item}, key: {json.dumps(b.key)}{extra}}}")))
         if v.typed_label:
             buttons.insert(0, ui.HTML(f'<input type="text" class="spv-tl-typed" placeholder="{_e(v.typed_label)}" aria-label="{_e(v.typed_label)}" value="{_e(v.typed_value)}">'))
+        if v.reason_label:
+            parts.append(ui.HTML(f'<input type="text" class="spv-tl-reason" placeholder="{_e(v.reason_label)}" aria-label="{_e(v.reason_label)}">'))
         parts.append(ui.div(*buttons, class_="spv-tl-row"))
         if v.bulk:
             b = v.bulk
@@ -664,6 +668,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         parts = [f'<div class="spv-tl-lab">{_e(words.MISSING_HEAD)}</div><div class="spv-tl-note">{_e(words.MISSING_NOTE)}</div>']
         if not any(ids for _table, ids in tables):
             parts.append(f'<div class="spv-tl-note">{_e(words.MISSING_NONE)}</div>')
+        parts += [f'<div class="spv-tl-note spv-tl-share">{_e(line)}</div>' for line in model.id_shares()]
         for table, ids in tables:
             if not ids:
                 continue

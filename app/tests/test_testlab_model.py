@@ -12,6 +12,7 @@ Every file here is invented in this test or in `app/tests/testlab_samples.py`.
 import csv
 import hashlib
 import io
+import re
 import zipfile
 from pathlib import Path
 
@@ -491,3 +492,44 @@ def test_a_leave_it_is_kept_and_listed_when_its_question_goes_with_the_value(tmp
     assert "1 decision about something not asked at this value stays" in said
     first, second = m.decisions()
     assert second.text.endswith(words.similar_kept_note()) and m.refusal() is None
+
+
+def test_the_examples_in_the_help_of_the_slider_are_what_the_measure_gives():
+    from test_lab import cleaning
+    said = re.findall(r'"([^"]+)" and "([^"]+)" are (\d\.\d\d) alike', words.SIMILAR_HELP)
+    assert len(said) == 2
+    for one, other, alike in said:
+        assert f"{cleaning.pair_ratio(one, other):.2f}" == alike, (one, other)
+
+
+def test_a_difference_of_capitals_and_separators_is_suggested_at_every_value_as_the_help_says(tmp_path):
+    for name, text in (("a.tsv", "sample_id\nOla_Vet\n"), ("b.tsv", "sample_id\nola-vet\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    m = _model(tmp_path)
+    _read_set(m, {n: tmp_path / n for n in ("a.tsv", "b.tsv")}, {"a.tsv": "sample_id", "b.tsv": "sample_id"})
+    m.set_similar_threshold(1.0)
+    m.check()
+    assert m.item_view() is not None
+
+
+def test_a_reason_can_be_written_for_a_repeated_id_and_is_listed(tmp_path):
+    (tmp_path / "meta.tsv").write_text("sample_id\tfarm\nA\ta\nA\tb\n", encoding="utf-8")
+    m = _model(tmp_path)
+    _read_set(m, {"meta.tsv": tmp_path / "meta.tsv"}, {"meta.tsv": "sample_id"}, "meta.tsv")
+    m.check()
+    view = m.item_view()
+    assert view.reason_label == words.REASON_LABEL
+    m.press(view.item_id, "keep_all", reason="two visits")
+    assert words.decision_reason("two visits") in m.decisions()[0].text
+
+
+def test_the_share_line_of_each_pair_of_files_and_the_match_item(tmp_path):
+    for name, text in (("a.tsv", "sample_id\nVET101\nzz\n"), ("b.tsv", "sample_id\n101\nzz\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    m = _model(tmp_path)
+    _read_set(m, {n: tmp_path / n for n in ("a.tsv", "b.tsv")}, {"a.tsv": "sample_id", "b.tsv": "sample_id"})
+    m.check()
+    assert m.id_shares() == ("1 of 2 ids of a.tsv are in b.tsv.", "1 of 2 ids of b.tsv are in a.tsv.")
+    view = m.item_view()
+    assert view.title == words.TITLE_MISMATCH and view.reason_label == ""
+    assert "`101` with `VET` in front" in view.lines[0]

@@ -156,6 +156,7 @@ class ItemView:
     typed_value: str = ""      # the text of the box when a question was closed with "Go back"
     scope: str = ""            # where a decision can change the files (item 338), said before it is taken
     effects: tuple[str, ...] = ()      # one sentence for each button, in their order: what it would change
+    reason_label: str = ""             # the label of the box for an optional reason; "" when the item takes none
 
 
 @dataclass(frozen=True)
@@ -603,6 +604,12 @@ class PrepareModel:
             return ()
         return tuple((m.table, tuple((vv.spelled(value), holders) for value, holders in m.ids)) for m in missing)
 
+    def id_shares(self) -> tuple[str, ...]:
+        """One line for each file and each other one: how many of its ids the other has. Empty before the check and with one table."""
+        if self._run is None:
+            return ()
+        return tuple(words.id_share(*share) for share in self._run.set_check().shares())
+
     # ---- how alike two spellings must be (items 413, 414) --------------------------------------------------------------------
     @property
     def similar_threshold(self) -> float:
@@ -812,7 +819,8 @@ class PrepareModel:
         title, lines, buttons, typed_label, note = self._describe(run, item)
         bulk = self._bulk(run, payload)
         return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), len(run.active_decisions()), title, tuple(lines), tuple(buttons), typed_label, bulk, note,
-                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item), self._effects(run, item, buttons))
+                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item), self._effects(run, item, buttons),
+                        words.REASON_LABEL if isinstance(payload, Repeat) else "")
 
     @staticmethod
     def _scope_line(run: Run, item) -> str:
@@ -919,7 +927,7 @@ class PrepareModel:
             a, b = p.first, p.second
             buttons = [Button("use:0", words.use_a_for_b(vv.spelled(a.value), vv.spelled(b.value))), Button("use:1", words.use_a_for_b(vv.spelled(b.value), vv.spelled(a.value))),
                        Button("not_same", words.BTN_NOT_SAME)]
-            return words.TITLE_SIMILAR, [cleaning.similar_sentence(p)], buttons, "", ""
+            return words.TITLE_MISMATCH if p.why else words.TITLE_SIMILAR, [cleaning.similar_sentence(p)], buttons, "", ""
         return words.TITLE_ITEM, [str(p)], [], "", ""
 
     def _bulk(self, run: Run, payload) -> Optional[BulkView]:
@@ -1061,7 +1069,7 @@ class PrepareModel:
         _kind, kind, scope, use = hold
         return self._decide_bulk(run, kind, scope, use, meets)
 
-    def press(self, item_id: str, key: str, typed: str = "") -> str:
+    def press(self, item_id: str, key: str, typed: str = "", reason: str = "") -> str:
         """Decide an item with one of its buttons (`ItemView.buttons`); returns a plain sentence of what was decided. A refusal of the library is raised as `FileRefused` with its words.
         An item that is not open (decided already, gone, renumbered: a second click) raises `StaleItem` and changes nothing."""
         run = self._need_run()
@@ -1080,7 +1088,7 @@ class PrepareModel:
             raise FileRefused(words.unknown_choice(key)) from error
         if meets:
             self._ask(item_id, ("item", item_id, key, typed), meets, typed)
-        return self._decide_item(run, item_id, key, typed, meets)
+        return self._decide_item(run, item_id, key, typed, meets, reason)
 
     # ---- what a decision settles besides its own items --------------------------------------------------------------------------
     def _label(self, run: Run, item) -> str:
@@ -1149,7 +1157,7 @@ class PrepareModel:
     def _settled_tail(self, settled: Optional[Settled]) -> str:
         return " " + words.settled_summary(len(settled.gone), len(settled.new)) if settled and (settled.gone or settled.new) else ""
 
-    def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list) -> str:
+    def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list, reason: str = "") -> str:
         p = run.item(item_id).payload
         was = self._ordinals(run)
         try:
@@ -1169,9 +1177,9 @@ class PrepareModel:
                 {"convert": lambda: run.decide(item_id, assistant.CONVERT), "leave": lambda: run.decide(item_id, assistant.LEAVE)}[key]()
             elif isinstance(p, Repeat):
                 if key.startswith("line:"):
-                    run.decide(item_id, assistant.KEEP_LINE, line=int(key[5:]))
+                    run.decide(item_id, assistant.KEEP_LINE, line=int(key[5:]), reason=reason)
                 else:
-                    run.decide(item_id, assistant.KEEP_ALL)
+                    run.decide(item_id, assistant.KEEP_ALL, reason=reason)
             elif isinstance(p, HeaderItem):
                 if key == "rename":
                     run.decide(item_id, assistant.RENAME, value=typed)
@@ -1257,6 +1265,8 @@ class PrepareModel:
                     text = words.decision_typed_one(vv.spelled(e.value), shown)
                 else:
                     text = f"{_choice_words(e)} {shown}".strip()
+            if e.reason:
+                text = f"{text}. {words.decision_reason(vv.spelled(e.reason))}"
             if e.number in below:
                 text = f"{text} {words.similar_kept_note()}"
             out.append(DecisionView(e.number, text, ordinal, settled.get(e.number)))

@@ -300,6 +300,10 @@ MISSING_NONE = "Every file has every id of the other files."
 MISSING_SHOWN = 50
 
 
+def id_share(one: str, other: str, met: int, total: int) -> str:
+    return f"{met} of {total} ids of {one} are in {other}."
+
+
 def missing_file(table: str, count: int) -> str:
     return f"{table} lacks {_n(count, 'id')} of the other files"
 
@@ -311,8 +315,11 @@ def missing_more(count: int) -> str:
 # how alike two spellings must be before they are suggested (items 413 and 414; PROVISIONAL words)
 SIMILAR_LABEL = "How alike must two spellings be to be suggested?"
 SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
-SIMILAR_HELP = ("The number goes from 0.50 (about half the same) to 1.00 (the same after capitals, separators and word order are set aside). A lower value gives more suggestions, "
-                "and more false ones. It only chooses which pairs are suggested: it changes no value by itself. Decisions you have taken stay.")
+SIMILAR_HELP = ('The number is how much of two spellings is the same, from 0.50 (about half) to 1.00. Capitals and separators count here: "Ola_Vet" and "ola-vet" are 0.57 alike '
+                '(a difference of capitals or separators only is suggested by another check, at every value). Invisible characters, unusual spaces and end spaces are set aside, and '
+                'words parted by spaces may stand in another order: "north Oslo" and "Oslo north" are 1.00 alike. A lower value gives more suggestions, and more false ones. '
+                'It only chooses which pairs are suggested: it changes no value by itself. It does not change the suggestions for the same parts in another order, or for a '
+                'beginning or an ending in front of or behind an id. Decisions you have taken stay.')
 
 
 def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -> str:
@@ -327,6 +334,14 @@ def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -
 
 def similar_kept_note() -> str:
     return "(This is not asked at the value set now. The decision stays.)"
+
+TITLE_MISMATCH = "A possible match, a guess"      # ids joined by another rule than alike spellings (test_lab.mismatches)
+REASON_LABEL = "Why keep it this way? (optional, written in the record)"
+
+
+def decision_reason(reason: str) -> str:
+    return f"Your reason: {reason}"
+
 
 TITLE_LOST = "An id is now in no other file"
 BTN_LEAVE_LOST = "Leave it as it is"

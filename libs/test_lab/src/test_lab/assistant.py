@@ -151,6 +151,7 @@ class LogEntry:
     reason: Optional[str] = None                  # undo: "by the user", or why it was reverted with another
     reused_from: Optional[int] = None
     similar_from: Optional[str] = None            # a "leave it" about an id left alone: the value of the similar spellings when it was taken ("0.70")
+    why: Optional[str] = None                     # a pair that was suggested for another reason than alike spellings (test_lab.mismatches): the reason it gave
     effects: tuple = ()                           # decide, bulk: (item, _Effect) for each item: what the decision does, made when it was decided
 
 
@@ -436,7 +437,7 @@ def read_record(record) -> dict:
 
 def _entry_dict(e: LogEntry) -> dict:
     d: dict = {"number": e.number, "time": e.time, "action": e.action}
-    for name in ("item", "category", "kind", "scope", "choice", "value", "line", "signature", "key", "undoes", "reason", "reused_from", "similar_from"):
+    for name in ("item", "category", "kind", "scope", "choice", "value", "line", "signature", "key", "undoes", "reason", "reused_from", "similar_from", "why"):
         v = getattr(e, name)
         if v is not None:
             d[name] = v
@@ -484,7 +485,7 @@ def _entry_from(d: dict) -> LogEntry:
         signature=d.get("signature"), names=tuple((n["value"], n.get("spelled", ""), tuple((p["table"], p["line"]) for p in n.get("places", []))) for n in d.get("names", [])),
         bulk=tuple((i["item"], i["signature"], i.get("value")) for i in d.get("items", [])), accepted=tuple(d.get("accepted", [])), kept=tuple(d.get("kept", [])),
         key=d.get("key"), undoes=d.get("undoes"), reason=d.get("reason"), reused_from=d.get("reused_from"),
-        similar_from=d.get("similar_from"))
+        similar_from=d.get("similar_from"), why=d.get("why"))
 
 
 def _sha256_file(path: Path) -> str:
@@ -655,7 +656,8 @@ class Run:
         self._panel = base.inside_values
         self._sha: dict[str, str] = {}
         self._cache: Optional[tuple[int, _State]] = None
-        self._befores: dict = {}                 # (the choices about characters, the endings taken out) -> `_Before`; shared with the forks
+        self._befores: dict = {}                 # (the value of the similar spellings, the choices about characters, the endings taken out) -> `_Before`; shared with the forks
+        self._asked: dict = {}                   # (another value, the choices, the decisions that change values) -> the questions there are at it (`_asked_at_its_value`)
         self._seen: dict = {}                    # (the fixes, the decisions) -> what there was after them (`steps`); shared with the forks
         self._previous: Optional[tuple] = None   # ((the fixes, the decisions), `_State`) before the last decision: an Undo of it goes back there without a new check
 
@@ -665,7 +667,7 @@ class Run:
         other.__dict__.update(self.__dict__)
         other._log = list(self._log)
         other._cache = self._cache
-        other._seen, other._previous = {}, None    # a fork numbers its own entries: what it sees is its own
+        other._seen, other._previous, other._asked = {}, None, {}    # a fork numbers its own entries: what it sees is its own
         return other
 
     # -- the value of the similar spellings --
@@ -675,9 +677,9 @@ class Run:
         return self._threshold
 
     def _with_threshold(self, value: float) -> "Run":
-        """A copy of the run that asks from `value`, with nothing kept that was made with another value."""
+        """A copy of the run that asks from `value`, with no state made with another value."""
         other = self._fork()
-        other._threshold, other._cache, other._befores = value, None, {}
+        other._threshold, other._cache = value, None
         return other
 
     def set_similar_threshold(self, value: float) -> None:
@@ -688,7 +690,7 @@ class Run:
             return
         other = self._with_threshold(value)
         state = other._state()
-        self._threshold, self._befores, self._cache = value, other._befores, (len(self._log), state)
+        self._threshold, self._cache = value, (len(self._log), state)
         self._seen, self._previous = {}, None
 
     def set_check(self) -> cleaning.SetCheck:
@@ -700,15 +702,22 @@ class Run:
         asked at the value it was taken at. They stay."""
         left = [e for e in self.active_decisions() if e.kind == "LostPartner"]
         asked = {i.id: _signature(i.payload) for i in self.items if isinstance(i.payload, LostPartner)} if left else {}
-        pairs = [e.number for e in self.active_decisions() if e.kind == "SimilarPair" and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold]
+        pairs = [e.number for e in self.active_decisions()
+                 if e.kind == "SimilarPair" and not e.why and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold]
         return frozenset(pairs + [e.number for e in left if asked.get(e.item) != e.signature])
 
     def _asked_at_its_value(self, entry: LogEntry) -> bool:
         """Whether the question a "leave it" answered is still there at the value of the similar spellings it was taken at (so only the value changed, not the question)."""
         if entry.similar_from is None or float(entry.similar_from) == self._threshold:
             return False
-        items = self._with_threshold(float(entry.similar_from))._evaluate(confirm=False).findings.items
-        return any(i.id == entry.item and _signature(i.payload) == entry.signature for i in items)
+        value = float(entry.similar_from)
+        # a "leave it" changes no value, so it changes no question: one evaluation serves all of them until a decision that does, or a choice about characters
+        key = (value, tuple(sorted(self.kind_states().items())), tuple(e.number for e in self.active_decisions() if e.kind != "LostPartner"))
+        if key not in self._asked:
+            items = self._with_threshold(value)._evaluate(confirm=False).findings.items
+            self._asked[key] = {i.id: i.payload for i in items}
+        payload = self._asked[key].get(entry.item)
+        return payload is not None and _signature(payload) == entry.signature
 
     def _before_decisions(self) -> _Before:
         """What each id place had before any decision on an item, with the choices about the characters and the endings and beginnings taken out as they are NOW."""
@@ -735,7 +744,7 @@ class Run:
         return (tuple(sorted(self.kind_states().items())), tuple(e.number for e in self.active_decisions()))
 
     def _before_key(self, affix: Sequence[LogEntry]) -> tuple:
-        return (tuple(sorted(self.kind_states().items())), tuple((e.item, e.scope, e.value) for e in affix))
+        return (self._threshold, tuple(sorted(self.kind_states().items())), tuple((e.item, e.scope, e.value) for e in affix))
 
     def _remember(self, st: _State) -> None:
         """Keep what the state on the screen already says, just before a decision is added to it, so that neither `steps` nor the first press makes it a second time."""
@@ -905,12 +914,14 @@ class Run:
         first = self._append(action="undo_fix", key=key)
         return (first,) + self._settle()
 
-    def decide(self, item_id: str, choice: str, *, value: Optional[str] = None, values: Optional[Mapping[str, str]] = None, line: Optional[int] = None) -> LogEntry:
+    def decide(self, item_id: str, choice: str, *, value: Optional[str] = None, values: Optional[Mapping[str, str]] = None, line: Optional[int] = None,
+               reason: Optional[str] = None) -> LogEntry:
         """Decide one open item (design 5.3). `value`: the form to use (USE), the typed value (TYPE of a single value or an Excel cell), the new header (RENAME);
-        `values`: the typed value of each member (TYPE of a group); `line`: the line to keep (KEEP_LINE)."""
-        return self._decide(item_id, choice, value=value, values=values, line=line, reused_from=None)
+        `values`: the typed value of each member (TYPE of a group); `line`: the line to keep (KEEP_LINE); `reason`: why, in the user's words, for a repeated id
+        only and never required."""
+        return self._decide(item_id, choice, value=value, values=values, line=line, reused_from=None, reason=reason)
 
-    def _decide(self, item_id, choice, *, value, values, line, reused_from) -> LogEntry:
+    def _decide(self, item_id, choice, *, value, values, line, reused_from, reason=None) -> LogEntry:
         st = self._state()
         self._remember(st)
         item = self.item(item_id)
@@ -920,12 +931,16 @@ class Run:
         allowed = _choices_of(payload)
         if choice not in allowed:
             raise AssistantError(f"Item {st.numbers[item_id]} offers {', '.join(allowed)}, not {choice}.")
+        reason = (reason or "").strip() or None
+        if reason and not isinstance(payload, Repeat):
+            raise AssistantError("A reason is written for a repeated id only.")
         effect = self._effect(st, payload, choice, value=value, values=values, line=line)      # validates
         typed = tuple(sorted((values or {}).items())) if choice == TYPE and isinstance(payload, GroupItem) else ()
         entry = self._append(action="decide", item=item_id, category=item.category, kind=type(payload).__name__, choice=choice,
                              value=value if choice in (USE, TYPE, RENAME) and not typed else None, typed=typed, line=line if choice == KEEP_LINE else None,
                              signature=_signature(payload), names=self._names(payload), reused_from=reused_from, effects=((item_id, effect),),
-                             similar_from=f"{self._threshold:.2f}" if isinstance(payload, LostPartner) else None)
+                             similar_from=f"{self._threshold:.2f}" if isinstance(payload, LostPartner) else None,
+                             why=(payload.why or None) if isinstance(payload, SimilarPair) else None, reason=reason)
         self._settle()
         return entry
 
@@ -1533,6 +1548,7 @@ class Run:
         missing = [m for m in st.findings.set_check.missing if m.ids]
         if len(st.findings.set_check.missing) > 1:
             lines += ["", "Ids missing from a file (information, after your decisions):"]
+            lines += [f"  {met} of {total} ids of {one} are in {other}." for one, other, met, total in st.findings.set_check.shares()]
             for m in missing:
                 lines.append(f"  {m.table} lacks {_n(len(m.ids), 'id')} of the other files:")
                 lines += [f"    `{vv.spelled(value)}` (in {', '.join(holders)})" for value, holders in m.ids]
@@ -1555,6 +1571,10 @@ class Run:
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
                 extra_after = " (not asked at the value set now; the decision stays)" if e.number in below else ""
+                if e.why:
+                    extra += f" (suggested: {e.why})"
+                if e.reason:
+                    extra_after += f". Your reason: {vv.spelled(e.reason)}"
                 lines.append(f"{head}: {e.category}: {e.choice}{extra} ({shown}){extra_after}")
         user = sum(1 for r in change_rows if r[10] == "user")
         lines += ["", f"Written: {', '.join(tab.read.name + '.tsv' for tab in st.tabs)}, changes.tsv ({_n(len(change_rows), 'change')}, {user} from your decisions), "
@@ -1656,7 +1676,7 @@ class Run:
                     why, ok = "already decided in this run", False
                 else:
                     try:
-                        fork._decide(item_id, e.choice, value=value, values=dict(e.typed) if e.typed else None, line=e.line, reused_from=e.number)
+                        fork._decide(item_id, e.choice, value=value, values=dict(e.typed) if e.typed else None, line=e.line, reused_from=e.number, reason=e.reason)
                         why, ok = "the same item with the same values", True
                     except AssistantError as exc:
                         why, ok = f"it cannot be applied here: {exc}", False

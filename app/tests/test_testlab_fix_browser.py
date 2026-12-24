@@ -11,6 +11,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # @end_deps
 """
 import os
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -278,4 +279,37 @@ def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page
     _set_slider(page, "0.65", "change")
     expect(message).to_contain_text("suggested from 0.65")
     expect(slider).to_have_value("0.65")
+    _alive(page)
+
+
+def test_a_match_says_why_the_shares_are_listed_and_a_repeat_takes_an_optional_reason(page: Page, tmp_path):
+    meta = b"id\tv\nVET101\t1\nzz\t2\nzz\t3\n"
+    data = b"id\tw\n101\t1\nzz\t2\n"
+    _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
+    _read_and_name_ids(page)
+    page.locator(".spv-tl-filecard:has-text('meta.tsv') input[type=radio]").check()
+    _wait(page)
+    page.click("button:has-text('Check the files')")
+    _wait(page)
+    page.click(".spv-tl-node:has-text('4 Items')")
+    _wait(page)
+    centre = page.locator(".spv-tl-centre")
+    expect(page.locator(".spv-tl-share")).to_have_text(["1 of 2 ids of data.tsv are in meta.tsv.", "1 of 2 ids of meta.tsv are in data.tsv."])
+    reason = page.locator(".spv-tl-reason")
+    expect(reason).to_be_visible()                                   # the repeated id comes first
+    reason.fill("two visits")
+    page.click("button:has-text('Keep both')")
+    _wait(page)
+    expect(centre).to_contain_text("101 with VET in front")
+    expect(reason).to_have_count(0)
+    page.click("button:has-text('Not the same')")
+    _wait(page)
+    page.click(".spv-tl-node:has-text('6 Write')")
+    _wait(page)
+    page.click("button:has-text('Write the corrected copies')")
+    _wait(page)
+    with page.expect_download() as got:
+        page.locator("a:has-text('Download the')").first.click()
+    with zipfile.ZipFile(got.value.path()) as zf:
+        assert "Your reason: two visits" in zf.read("report.txt").decode("utf-8")
     _alive(page)
