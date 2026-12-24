@@ -1275,7 +1275,7 @@ Questions 1 to 5 of the coordinator's page:
 
 **475 (TEST_LAB; guessing a search pattern from example ids) :** Her answer (Eve, 2026-12-24): B, it is built into the new tool; it is not dropped with the old one. She adds (Eve, 2026-12-24): it gets a screen of its own in TEST_LAB.
 
-**476 (TEST_LAB rule sentences) :** Her answer (Eve, 2026-12-24): the rules of the removed tools go, and the proposed new sentences are ok, except the one about record files: she first asks what it is for and what it adds.
+**476 (TEST_LAB rule sentences) :** Her answer (Eve, 2026-12-24): the rules of the removed tools go, and the proposed new sentences are ok, except the one about record files: she first asks what it is for and what it adds. For the sentence on record files she chooses (Eve, 2026-12-24): A, it is kept as one line.
 
 
 
