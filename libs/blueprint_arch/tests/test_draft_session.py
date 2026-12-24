@@ -17,8 +17,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from blueprint_arch.draft_session import (CARD, DraftSession, DraftStore, OutsideIncludes, SessionRefused,
-                                          _member_problem)
+from blueprint_arch.draft_session import CARD, DraftSession, DraftStore, OutsideIncludes, SessionRefused
 from utils.recipe_edit import EditRefused, InsertItem, RemoveKey, SetValue, include_places
 from utils.recipe_factory import Include
 
@@ -376,10 +375,16 @@ def test_a_session_file_of_another_format_or_not_a_zip_is_refused(store, tmp_pat
     assert len(store.list()) == 1
 
 
-def test_a_link_in_a_session_file_is_refused():
+def test_a_link_in_a_session_file_is_refused(store, tmp_path):
+    session = store.new("r1", "R")
+    bad = store.export_session(session.id, tmp_path / "s.zip")
     info = zipfile.ZipInfo("recipe/link.yaml")
     info.external_attr = (0o120777 << 16)
-    assert "is a link" in _member_problem(info)
+    with zipfile.ZipFile(bad, "a") as archive:
+        archive.writestr(info, "/etc/passwd")
+    with pytest.raises(SessionRefused, match="is a link"):
+        store.import_session(bad)
+    assert len(store.list()) == 1
 
 
 # -- the length of the paths (D-1115, D-1117)

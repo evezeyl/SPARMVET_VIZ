@@ -406,6 +406,7 @@ def test_plus_add_stamps_the_row_with_the_view_it_was_built_on(world, monkeypatc
     inputs = {"fb_col": "score", "fb_op": "ge", "fb_value": 3}
     home = Home(world, monkeypatch, view=T2_VIEW, subtab="subtab_p_join", inputs=inputs)
     effects = home.filter_handlers(monkeypatch)
+    home.inputs.update(home.box_sent())      # the page sends back what the drawn value box is for; without it "+ Add" refuses
     with reactive.isolate():
         effects["_filter_add_row"]()
         [row] = home.filters_pending.get()

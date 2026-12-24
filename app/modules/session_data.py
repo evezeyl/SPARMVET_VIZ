@@ -321,10 +321,11 @@ def _record_of(register: Mapping, table: str, metadata_version: str | None = Non
 def prune_intake(intake_dir: Path | None, used: Iterable[Path]) -> list[str]:
     """Remove the data copies of a view's intake folder that the view no longer reads (`used`: the paths its mappings name): they were copied into a session folder. Returns the names
     removed. Scratch only: an error is never raised."""
+    from utils.links import is_any_link
     if intake_dir is None:
         return []
     data = Path(intake_dir) / DATA_FOLDER
-    if not data.is_dir():
+    if not data.is_dir() or is_any_link(data):      # never through a link: the files behind it are not this view's copies
         return []
     keep = {Path(p).resolve() for p in used}
     removed = []
@@ -443,10 +444,12 @@ def intake_owner_alive(folder_name: str) -> bool:
 
 def clean_intake(intake_root: Path) -> list[str]:
     """Remove the intake folders that no running process owns (scratch of views of an earlier run, or of a crashed process: a file there was never part of a session); returns the names
-    removed. A folder of a process that still runs (a second app on the same user folder, SESSION-INTAKE-SECOND-PROCESS) is left alone."""
+    removed. A folder of a process that still runs (a second app on the same user folder, SESSION-INTAKE-SECOND-PROCESS) is left alone. When the intake folder itself is a link or a junction,
+    nothing is removed: what a link points to is not the app's own (the start of the app says so)."""
+    from utils.links import is_any_link
     root = Path(intake_root)
     removed: list[str] = []
-    if not root.is_dir():
+    if is_any_link(root) or not root.is_dir():
         return removed
     for child in sorted(root.iterdir()):
         if intake_owner_alive(child.name):

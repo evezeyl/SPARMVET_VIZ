@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.11'
+  version: '1.12'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:

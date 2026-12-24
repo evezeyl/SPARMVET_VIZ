@@ -729,18 +729,18 @@ Tests: for every action and component the help resolves (no "No description prov
 
 DECIDED: BLUEPRINT is rebuilt as a whole (D-0885), its navigator rebuilt on the recipe graph with no shim (D-0031); a removal leaves a tombstone (rules_legacy_management, agent principle 4).
 
-**DONE at BP-S21 (merged 2026-12-17, commit 74d4059c; ADR-109):** every file of the table below is removed except `new_recipe.py` (still in `libs/blueprint_arch`, to be checked in BLUEPRINT-AFTER-S21); HOME no longer mounts `WrangleStudio`; the `context` field is out of the action entries. The names of the retired modules stay in this page, the ADR log and `.claude/outdated/` only; the table is their tombstone. **Tombstone expires:** 2026-12-24 (D-1038: delete this paragraph and the column of line counts then).
+**DONE at BP-S21** (merged 2026-12-17, ADR-109), except `libs/blueprint_arch/src/blueprint_arch/new_recipe.py`, which is still there.
 
-| Goes | Lines (wc) | Condition before removal (HOME first, F5) |
-|---|---|---|
-| `app/modules/wrangle_studio.py` (WrangleStudio, `apply_logic`, TubeMap screen) | 2,337 | HOME's `home_theater.py:1527, 2899` stops mounting it; `audit_stack.py:262` legacy fallback (`home_state is None`) checked: unreachable then removed with a test, or turned into a HOME task |
-| `app/handlers/blueprint_handlers.py` (incl. `_undo` with no caller, Save that overwrites) | 2,958 | new BLUEPRINT handlers in place |
-| `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, `blueprint_mapper.py` (TubeMap data) | 1,159 + 436 | `export_handlers.py:1955` no longer uses `build_plot_lineage`: the two functions move unchanged out of blueprint_arch (to utils or HOME's export code) with a byte test of the export; replacing them by `lineage_data` is a separate HOME decision |
-| `group_plot_manager.py`, `join_designer.py` (offers `outer`, not an action), `new_recipe.py` | 211 + 191 + 35 | replaced by edits and `recipe_factory.minimal_recipe` |
-| `schema_registry.py` | 149 | `help_registry.py:52, 79` and `server.py:46` read the catalogues from the shared package |
-| `agent_adapter.py`, `agent_context.py`, `agent_tools.py`, `agent_tool_parser.py` | 1,370 | new adapters (S16); `bootloader.py:1256, 1266` builds the new one |
-| `app/modules/blueprint_plot_view.py`, `blueprint_tier_refusal.py`, `plot_defaults_form.py`, `validate_runner.py`, `orchestrator_helpers.blueprint_is_open` | small | each checked by grep for HOME callers first |
-| the TubeMap JavaScript and CSS (grep in `app/src`) | not counted | |
+| Goes | Condition before removal (HOME first, F5) |
+|---|---|
+| `app/modules/wrangle_studio.py` (WrangleStudio, `apply_logic`, TubeMap screen) | HOME's `home_theater.py:1527, 2899` stops mounting it; `audit_stack.py:262` legacy fallback (`home_state is None`) checked: unreachable then removed with a test, or turned into a HOME task |
+| `app/handlers/blueprint_handlers.py` (incl. `_undo` with no caller, Save that overwrites) | new BLUEPRINT handlers in place |
+| `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, `blueprint_mapper.py` (TubeMap data) | `export_handlers.py:1955` no longer uses `build_plot_lineage`: the two functions move unchanged out of blueprint_arch (to utils or HOME's export code) with a byte test of the export; replacing them by `lineage_data` is a separate HOME decision |
+| `group_plot_manager.py`, `join_designer.py` (offers `outer`, not an action), `new_recipe.py` | replaced by edits and `recipe_factory.minimal_recipe` |
+| `schema_registry.py` | `help_registry.py:52, 79` and `server.py:46` read the catalogues from the shared package |
+| `agent_adapter.py`, `agent_context.py`, `agent_tools.py`, `agent_tool_parser.py` | new adapters (S16); `bootloader.py:1256, 1266` builds the new one |
+| `app/modules/blueprint_plot_view.py`, `blueprint_tier_refusal.py`, `plot_defaults_form.py`, `validate_runner.py`, `orchestrator_helpers.blueprint_is_open` | each checked by grep for HOME callers first |
+| the TubeMap JavaScript and CSS (grep in `app/src`) | |
 
 **Stays:** `t3_translator.py` (moves to utils for HOME's audit, S5), `widget_text.py` if the new renderer uses it (verified only that the old screens import it), the tests that state behaviour the new design keeps (save round trip, plot defaults keys) rewritten against the new core.
 
@@ -1009,7 +1009,8 @@ GALLERY has no handoff (ADR-093: a user copies YAML by hand). BLUEPRINT's Galler
 | BLUEPRINT-DUPLICATE-PLOT-ID-SHOWN-WRONG (1217) | D-0534 is replaced by D-0771 and D-1168 (a plot id is unique per recipe; repeats across recipes are allowed); inside one recipe the checker's P07; the old navigator retires with S21 |
 | BLUEPRINT-ID-REUSED-AND-LEFT-OUT-NOT-SHOWN (1227) | a defect of the old navigator (`RecipeStructure.left_out`): retires with S21; whether the checker refuses a table id reused as a join id is to be verified at S18 |
 | BLUEPRINT-PREVIEW-READS-HOME-TABLE (1231) | answered by D-1137: the preview has its own folder and reads no HOME state (S13, test that HOME's folders are untouched and two sessions are isolated) |
-| BLUEPRINT-UNDECLARED-COLUMNS (1269), BLUEPRINT-CAST-TO-INTEGER-WARNING (1274) | D-0374, D-0376: page 4 ("information that Eve decided BLUEPRINT gives"); not built; open (S13, S18) |
+| BLUEPRINT-UNDECLARED-COLUMNS (1269) | closed, not reported (D-1438) |
+| BLUEPRINT-CAST-TO-INTEGER-WARNING (1274) | D-0376: page 4 ("information that Eve decided BLUEPRINT gives"); not built; open (S13, S18) |
 | BLUEPRINT-JOIN-OUTER-OPTION (1303) | the Joint Designer retires (row 20); the join form takes `how` from the specification and the registry, where `outer` is not an action: retires with S21 |
 | BLUEPRINT-AGENT-API-1 (`tasks.md:362`) | the API backend of the helper: answered by D-1143 (the `anthropic` package, API key and CLI login, a toggle); built in S16 and S16b; open until then |
 | TIER3-WORDS-MIXUP-CHECK-1 (`tasks.md:952`) | a documentation task that waits for Eve's choice A, B or C (TIER3-READER-AND-TEXTS-1): the seven mix-ups of the two meanings of T3 in the old texts. The page keeps the two apart (since D-1426 the recipe's tier 3 is a named T3 that a plot reads; HOME has no plot place, a step is written at a named T3 or at "steps for this plot") and the words of 8.2 are read at S17; the task stays open for the old texts |

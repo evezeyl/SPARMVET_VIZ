@@ -93,10 +93,6 @@ In BLUEPRINT the format is written in the box beside the type of the field.
 | `Boolean` | True/False | Resistance flags, pass/fail status |
 | `Enum`, `Decimal` | Fixed list of levels, written in `categories` (it is also the order of axis and legend); exact decimals | Ordered levels (the figshare `predicted_phenotype` is `Enum [S, I, R, NI]`; a value outside the list stops the load); money-like values |
 
-> **REMOVED (data analysis recipe format 1):** the old type words `categorical`, `numeric`, `utf8`, `string`, `character`,
-> `integer`, `float`, `date`, `bool` and `boolean` are refused; the message names the Polars type to write
-> (`Categorical`, `Float64`, `String`, `Int64`, `Date`, `Boolean`). See `rules_data_analysis_recipe_structure.md §9`.
-
 ---
 
 ## 2. Tier Rules (Tiered Structure)
@@ -248,10 +244,6 @@ Asymmetric keys:
   how: left
   maintain_order: left_right
 ```
-
-> **REMOVED (data analysis recipe format 1):** `derive_categories`, `split_and_explode`, `split_column`, `drop_duplicates`,
-> `unique_rows`, `strip_whitespace`, `keep_columns`, `drop_columns`, `fill_nulls`, `replace_values` and `filter_range`
-> are no longer actions. A lookup against a reference table is a `polars_join` with the table as an ingredient.
 
 ---
 

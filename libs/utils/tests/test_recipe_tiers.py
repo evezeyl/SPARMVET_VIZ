@@ -1,16 +1,15 @@
-"""The one reading of a collection's tier-2 list (RECIPE-DATASET-TIER2-1, issue #77, DEC16).
+"""The one reading of the tiers and the places of a recipe (RECIPE-DATASET-TIER2-1, issue #77, DEC16).
 
 Every table has T1, T2 and T3. A collection is a join or a schema that a plot reads directly; its tier-2 list is its
 T2. Before issue #77 the tier-2 list of a schema plotted directly was ignored by the engine (only joins were read).
-The readers of the form before `from:` (`tier2_steps`, `tier3_steps`, `plot_targets`; DEPRECATED, removal FROM-KEYWORD-FORMAT S2, S5,
-S6) are tested on that form until they go; the readers of named places and `from:` are tested at the end of this file.
+The recipes of `_recipe` below still write a tier 2 in the form before named places: the guards that find it (never read it) are tested on it.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_tiers.py -q
 """
 from utils.recipe_tiers import (OLD_AUDIT_LIST, OLD_AUDIT_REASON, TWO_LIST_REMOVED, audit_before_own, audit_step_places, audit_steps_of, author_steps,
                                collection_bodies, collection_bodies_in_order, is_audit_step, is_old_tier_form, join_from, joins_reading, named_place_index, named_places,
-                               old_form_places, place_parts, place_steps, plot_from, tables_hidden_from_joins, plot_targets, step_list, tier2_parts, tier2_steps, tier3_parts,
-                               tier3_steps, without_audit_steps, without_data_engines, without_named_places)
+                               old_form_places, place_parts, place_steps, plot_from, tables_hidden_from_joins, step_list,
+                               without_audit_steps, without_data_engines, without_named_places)
 
 STEP_A = {"action": "modif_filter", "column": "group", "op": "eq", "value": "A", "na": "remove"}
 STEP_B = {"action": "polars_sort", "by": ["group"], "descending": [False], "maintain_order": True}
@@ -31,45 +30,6 @@ def _recipe(*, t_tier2=None, j_tier2=None, targets=("T",), extra=None):
     return raw
 
 
-# -- tier2_steps: the T2 list of one collection ------------------------------------------------
-
-def test_a_schema_plotted_directly_has_its_own_tier2():
-    assert tier2_steps(_recipe(t_tier2=[STEP_A]), "T") == [STEP_A]
-
-
-def test_a_join_has_its_steps_tier2():
-    assert tier2_steps(_recipe(j_tier2=[STEP_B]), "J") == [STEP_B]
-
-
-def test_the_join_does_not_inherit_the_tier2_of_its_ingredient():
-    """A join reads the T1 of its ingredients; the ingredient's own tier 2 belongs to its own T2 only."""
-    assert tier2_steps(_recipe(t_tier2=[STEP_A]), "J") == []
-
-
-def test_empty_or_absent_tier2_means_t2_equals_t1():
-    assert tier2_steps(_recipe(t_tier2=[]), "T") == []
-    assert tier2_steps(_recipe(), "T") == []
-    assert tier2_steps(_recipe(), "J") == []
-
-
-def test_an_unknown_collection_has_no_tier2():
-    assert tier2_steps(_recipe(t_tier2=[STEP_A]), "nope") == []
-    assert tier2_steps({}, "T") == []
-
-
-def test_metadata_and_additional_schemas_are_collections_too():
-    raw = {"metadata_schema": {"tier1": {"steps": []}, "tier2": {"steps": [STEP_A]}},
-           "additional_datasets_schemas": {"X": {"tier1": {"steps": []}, "tier2": {"steps": [STEP_B]}}}}
-    assert tier2_steps(raw, "metadata_schema") == [STEP_A]
-    assert tier2_steps(raw, "X") == [STEP_B]
-
-
-def test_the_list_returned_is_a_new_list():
-    raw = _recipe(t_tier2=[STEP_A])
-    tier2_steps(raw, "T").append("x")
-    assert tier2_steps(raw, "T") == [STEP_A]
-
-
 def test_step_list_reads_the_steps_of_one_tier_of_a_table_or_a_join():
     assert step_list({"tier1": {"steps": [STEP_A]}, "tier2": {"steps": [STEP_B]}}, "tier2") == [STEP_B]
     assert step_list({"tier1": {"steps": [STEP_A]}}, "tier2") == []
@@ -77,13 +37,6 @@ def test_step_list_reads_the_steps_of_one_tier_of_a_table_or_a_join():
     assert step_list(None, "tier1") == []
     assert step_list({"tier1": [STEP_A]}, "tier1") == []  # a tier written as a list is the old shape (refused by the checker, S06/J07)
     assert step_list([STEP_A], "tier1") == []
-
-
-# -- which tier-2 lists are run nowhere ---------------------------------------------------------
-
-def test_plot_targets_lists_what_the_plots_read():
-    assert plot_targets(_recipe(targets=("T", "J"))) == {"T", "J"}
-    assert plot_targets({}) == set()
 
 
 # -- without_named_places: what Tier 1 depends on ---------------------------------------------------
@@ -195,19 +148,6 @@ def test_audit_before_own_finds_the_audit_steps_that_stand_before_an_own_step():
     assert audit_before_own({"tier1": {"steps": [STEP_A, AUDIT_1, STEP_B, AUDIT_2]}}, "tier1") == [AUDIT_1]
     assert audit_before_own({"tier1": {"steps": [AUDIT_1, AUDIT_2, STEP_A]}}, "tier1") == [AUDIT_1, AUDIT_2]
     assert audit_before_own({"tier1": {"steps": [STEP_A]}}, "tier1") == [] and audit_before_own(None, "tier1") == []
-
-
-def test_the_readers_of_a_collection_and_of_a_plot_run_the_steps_as_written():
-    raw = _audit_recipe()
-    assert tier2_steps(raw, "T") == [STEP_A, AUDIT_2] and tier2_parts(raw, "T") == ([STEP_A], [AUDIT_2])
-    assert tier3_steps(raw, "p_T") == [STEP_A, AUDIT_1, AUDIT_2] and tier3_parts(raw, "p_T") == ([STEP_A], [AUDIT_1, AUDIT_2])
-    assert tier2_parts(raw, "J") == ([STEP_B], []) and tier3_parts(raw, "nothing") == ([], [])
-
-
-def test_a_tier_that_holds_only_audit_steps_is_a_tier_with_steps_to_run():
-    raw = _recipe()
-    raw["data_schemas"]["T"]["tier2"] = {"steps": [AUDIT_1]}
-    assert tier2_steps(raw, "T") == [AUDIT_1] and tier2_parts(raw, "T") == ([], [AUDIT_1])
 
 
 def _named_audit_recipe():

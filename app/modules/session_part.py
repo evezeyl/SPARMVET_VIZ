@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from utils.error_notice import notice
+from utils.links import files_below
 from utils.table_keys import audit_steps_hash
 
 SESSION_PART_DIR = "session"      # the folder of the bundle that holds `<session id>/`
@@ -36,7 +37,7 @@ def session_part_members(folder: Path, session_id: str, *, id_log: Path | None =
     folder = Path(folder)
     members: list[tuple[Path, str]] = []
     taken: set[str] = set()
-    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+    for path in files_below(folder):
         name = f"{session_id}/{path.relative_to(folder).as_posix()}"
         members.append((path, name))
         taken.add(name)

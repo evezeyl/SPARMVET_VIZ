@@ -20,6 +20,7 @@ INDEX = json.loads((REPO / "assets/gallery_data/gallery_index.json").read_text(e
 REGISTRY = INDEX["registry"]
 PIVOT = INDEX["pivot"]
 AXES = [name.removeprefix("by_") for name in PIVOT]
+OPENING_WAIT_MS = 90_000  # HOME may still be opening its first recipe when the Gallery is asked for (30 to 49 s measured on a busy computer)
 
 
 def _idle(page: Page, timeout: int = 60_000):
@@ -35,7 +36,7 @@ def _open_gallery(page: Page, url: str):
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     _idle(page)
     page.locator("#sidebar_nav").get_by_text("Gallery", exact=True).first.click()
-    page.wait_for_function("document.querySelectorAll('#gallery_example_select option').length>0", timeout=30_000)
+    page.wait_for_function("document.querySelectorAll('#gallery_example_select option').length>0", timeout=OPENING_WAIT_MS)
     _idle(page)
     page.evaluate("()=>document.querySelectorAll('#gallery_taxonomy_sub_accordion .accordion-button.collapsed')"
                   ".forEach(b=>b.click())")
@@ -121,10 +122,9 @@ def test_first_paint_dropdown_and_picture_agree(page: Page, shiny_app):
             window.__bad.push((p?p.textContent:'no pane').slice(0,60));}
       },5);}""")
     page.locator("#sidebar_nav").get_by_text("Gallery", exact=True).first.click()
-    page.wait_for_timeout(3000)
-    assert page.evaluate("window.__seen") > 0
-    assert page.evaluate("window.__bad") == []  # a blank pane before its first render is not a contradiction
-    page.wait_for_selector("#gallery_preview_img img", timeout=20_000)
+    page.wait_for_function("window.__seen > 0", timeout=OPENING_WAIT_MS)
+    page.wait_for_selector("#gallery_preview_img img", timeout=OPENING_WAIT_MS)
+    assert page.evaluate("window.__bad") == []  # a blank pane before its first render is not a contradiction; read after the picture, so the whole first paint was watched
 
 
 def test_filter_panel_states_the_apply_rule(page: Page, shiny_app):
