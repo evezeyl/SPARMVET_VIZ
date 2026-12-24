@@ -1331,6 +1331,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **500 (2026-12-24) Streptomycin and spectinomycin in the demo count (coordinator 47, part 2).** Her answer: A, they count as aminoglycosides. The guide of the recipe states all of question 47 clearly: a sample is multi-resistant when its genes predict resistance in 3 or more categories; sulfonamides and trimethoprim are one category, counted only with genes against both; the standard named is Magiorakos and others (2012), and the guide says what is adapted: resistance is predicted from genes and not measured, and streptomycin and spectinomycin are counted although the standard does not list them.
 
+**501 (2026-12-24) Row and column counts sent to the Claude helper (helper study, question 2).** Her answer: B, the app asks once per session, showing exactly what would be sent. READING, flagged (part of the suggestion she took): a deployment can turn the sending off in its settings.
+
 
 
 
