@@ -1361,6 +1361,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **513 (2026-12-24) Demo resistance figures and count (coordinator 52).** Her decisions: genes for disinfectants and biocides are probably better on a separate plot, so that the resistance plot holds only resistance to antimicrobials; the data are whole genome sequences only, susceptibility cannot be tested, so the multi-resistance count must be stated and defined as what is done from genome data, not as for measured resistance (another standard may apply). The guide, the recipe and the notes on the figures are reviewed with a data science agent, then the question comes back to her. The look of the figures is good.
 
+**514 (2026-12-24) Resistance heatmap (coordinator 54).** Part 1: A, with her words for the white cells: no hit above the applied thresholds, so that it is clear there can be hits below them. READING, flagged: the text under the figure also says that a cell is white when a step removed the hit. Part 2: A, a new recipe step that completes the combinations of sample and gene and keeps all columns.
+
 
 
 
