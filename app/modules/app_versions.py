@@ -54,6 +54,11 @@ def is_release() -> bool:
     return (_ROOT / RELEASE_FILE).exists()
 
 
+def git_checkout_root() -> Optional[Path]:
+    """The folder of the app when it is a git checkout (a worktree holds a `.git` file), else None: git walks up to any repository around the folder, which is not the app's."""
+    return _ROOT if (_ROOT / ".git").exists() else None
+
+
 def release_field(key: str) -> str:
     """One value of `VERSION.txt` at the root of the app, which the release build writes (`assets/scripts/build_portable_release.py`); `unknown` when the file or the value is not there
     (a checkout has no such file) or says `nogit` (a release built without git)."""

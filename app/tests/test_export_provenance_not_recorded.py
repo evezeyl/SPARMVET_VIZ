@@ -184,3 +184,27 @@ def test_a_release_without_git_unzipped_inside_another_repository_never_takes_it
         app_versions.git_commit.cache_clear()
     assert prov["git_commit"] == app_versions.UNKNOWN and prov["release_version"] == NOT_RECORDED
     assert {"the git commit of the app", "the release version"} <= set(_details(prov))
+
+
+def _repo_with_tag(folder, tag):
+    folder.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", tag], ["tag", tag]):
+        subprocess.run(git + args, cwd=folder, check=True)
+    return folder
+
+
+def test_the_release_name_is_that_of_the_app_not_of_the_folder_it_was_started_from(tmp_path, monkeypatch):
+    app = _repo_with_tag(tmp_path / "app", "app-tag")
+    monkeypatch.setattr(app_versions, "_ROOT", app)
+    monkeypatch.chdir(_repo_with_tag(tmp_path / "elsewhere", "other-tag"))
+    assert _prov()["release_version"] == "app-tag"
+
+
+def test_an_app_folder_that_is_not_a_git_checkout_takes_no_name_from_a_repository_around_it(tmp_path, monkeypatch):
+    outer = _repo_with_tag(tmp_path / "outer", "outer-tag")
+    (outer / "app").mkdir()
+    monkeypatch.setattr(app_versions, "_ROOT", outer / "app")
+    monkeypatch.chdir(outer)
+    prov = _prov()
+    assert prov["release_version"] == NOT_RECORDED and "the release version (git describe)" in _details(prov)
