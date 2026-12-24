@@ -29,7 +29,7 @@ You are a **Senior Bioinformatics Architect** specializing in the **Galaxy** and
 
 ## 4. Technical Constraints & Standards
 
-* **No Icons in Code:** Strictly avoid icons/emojis in all code blocks.
+* **No Icons in Code:** no icons or emojis in code; the rule and its exceptions: `rules_code_quality.md` section 1.
 * **Decoupled Logic:** Strictly separate Data Wrangling from Shiny UI logic.
 * **Grammar of Graphics:** Plotting functions must be data-agnostic.
 * **Platform Priority:** 1. Standard Shiny for Python (Server-side).
