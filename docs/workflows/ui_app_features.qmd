@@ -194,10 +194,10 @@ blueprint_agent:
 
 | Backend | How it connects | Needs |
 |---|---|---|
-| `claude_cli` | Calls the Claude Code command line (`claude`) | Claude Code installed and logged in; `users: one` in the deployment file |
+| `claude_cli` | Starts the `claude` program the person installed (the app ships none) | the program installed and signed in by that person; `users: one` in the deployment file |
 | `claude_api` | Calls the Anthropic API | the person's own API key, typed in the Claude tab |
 
-The file holds no API key and names none. Each person uses their own: they type it in the Claude tab (it is kept in memory for that visit only), or, where the deployment says `users: one`, the app can remember it in the keyring of the computer. A key in the environment of the app (`ANTHROPIC_API_KEY`) is not used. A file that still has `key` or `api_key_env` is refused at the start.
+The file holds no API key and names none. Each person uses their own: they type it in the Claude tab (it is kept in memory for that visit only), or, where the deployment says `users: one`, the app can remember it in the keyring of the computer. A key in the environment of the app (`ANTHROPIC_API_KEY`) is not used. A file that still has `key` or `api_key_env` is refused at the start. The app is a connector to Claude, not Claude Code, and ships no `claude` program: each person installs that program themselves or types their own API key, and nobody uses another person's program, plan or key. See the [terms](https://code.claude.com/docs/en/legal-and-compliance) (read on 2026-12-24) and, for what they do not say, [the BLUEPRINT page](blueprint_architect.qmd).
 
 With no block, no `backends` or `enabled: false`, the helper is off and the Claude tab says why. The older key `backend` was removed: the app refuses to start on a file that still has it and names `backends`. The `qa` app features has the helper switched off, so that no test run calls Claude.
 

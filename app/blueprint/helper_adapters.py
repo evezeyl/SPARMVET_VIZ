@@ -12,8 +12,9 @@ command and refuses when one is missing):
 with the message on standard input, run in a new empty folder. `--setting-sources ""` (D-1150): the person's own CLAUDE.md files, settings and hooks do not
 load and the login is kept; `--system-prompt` replaces the command's own system text; `--tools ""` disables every tool (the command can read, write and run
 nothing) and `--strict-mcp-config` with no config loads no tool server. The old adapter passed `--system`, which `claude` refuses, and had no tool limit
-(F10); it stays until slice S21 and nothing here calls it. The variables `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are taken out of the command's
-environment, so the command line uses the Claude login and never an API key of the environment (the API backend is the other choice of the toggle, D-1143).
+(F10); it stays until slice S21 and nothing here calls it. The command is the one the person installed; the app ships none. Every variable that can give a
+sign-in or a key or send the request elsewhere is taken out of the command's environment (`_removed_from_the_command`), so the command line uses the person's
+own login and never one handed over by the environment of the app (the API backend is the other choice of the toggle, D-1143).
 Whether personal memory stays out is proved by the canary probe (`app/tests/test_blueprint_helper_canary.py`, run on request only).
 
 THE API (`ApiAdapter`). The `anthropic` package is imported only when the API backend is used (a fake client is handed in by the tests; `anthropic` is in the app's requirements and `uv.lock` since S16b). The instructions are the `system` text (cached: the same text for the calls at one place), the message is one user message, and the
@@ -21,12 +22,12 @@ answer is asked in the Proposal form with structured output (`output_config.form
 key typed in the panel or the one in the keyring, `helper_access.ApiKeyHolder`, slice S16b); no key is read from the environment, and without one nothing is sent.
 The library would otherwise read `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` itself, only when no key is given to it; and it adds the headers of
 `ANTHROPIC_CUSTOM_HEADERS` over the key even then, so a header there that signs in is a reason to send nothing. The key is read at each call, never kept by the
-adapter, and never put in an error text.
+adapter, and never put in an error text. It is sent only to `API_ADDRESS`, never to the `ANTHROPIC_BASE_URL` of the environment.
 
 Consumed by: the Claude panel (slice S20) through `app/blueprint/helper_access.py` (the switch and the key, S16b). If deleted: BLUEPRINT has no Claude helper; building recipes is unaffected.
 
 PROVISIONAL (the builder's; the owner has not seen them): `--system-prompt` rather than the design's `--system-prompt-file` (that flag is in the program but not
-in `claude --help`); the time limit (300 s); the empty folder made new for each call; taking the two API variables out of the command's environment;
+in `claude --help`); the time limit (300 s); the empty folder made new for each call; which variables are taken out of the command's environment (so a person's own gateway or cloud sign-in by variable does not work);
 `max_tokens` 16000; reading the command's answer from `structured_output`, else from `result` as JSON text (not checked against a real run: the canary probe
 checks it); no server-side fallback to another model (a refusal is told, nothing goes to a model the person did not choose); every sentence.
 
@@ -55,8 +56,19 @@ from app.blueprint.helper_request import HelperRequest
 # Every flag the command line needs; `available()` checks each in `claude --help`.
 CLI_FLAGS = ("--print", "--output-format", "--json-schema", "--system-prompt", "--tools", "--setting-sources", "--strict-mcp-config",
              "--disable-slash-commands", "--no-session-persistence", "--model")
-# Taken out of the command's environment: with them the command would use an API key instead of the Claude login.
-_KEY_VARIABLES = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+# Taken out of the command's environment (items 504, 505): every variable that can give a sign-in or a key, choose another provider or send the request
+# elsewhere, so that the command uses only the person's own stored login (code.claude.com/docs/en/authentication and .../env-vars, read 2026-12-24).
+# PROVISIONAL: a person's own gateway or cloud sign-in given by a variable therefore does not work. `CLAUDE_CONFIG_DIR` (the person's own folder) stays.
+# Proxy variables (HTTPS_PROXY and others) stay: they carry the request, they give no sign-in.
+_REMOVED_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_SKIP_", "CLAUDE_CODE_OAUTH_", "CLAUDE_CODE_CLIENT_")
+_REMOVED_NAMES = ("AWS_BEARER_TOKEN_BEDROCK", "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR")
+# The only address the API key is sent to; `ANTHROPIC_BASE_URL` of the app's environment is not followed.
+API_ADDRESS = "https://api.anthropic.com"
+
+
+def _removed_from_the_command(name: str) -> bool:
+    upper = name.upper()                                  # Windows does not tell the cases of a variable name apart
+    return upper.startswith(_REMOVED_PREFIXES) or upper in _REMOVED_NAMES
 # One argument of a program may hold at most 128 KiB on Linux (MAX_ARG_STRLEN); the instructions go in one argument.
 _MAX_ARGUMENT_BYTES = 120_000
 _SCHEMA_TEXT = json.dumps(PROPOSAL_SCHEMA, sort_keys=True, separators=(",", ":"))
@@ -110,7 +122,7 @@ class CliAdapter:
         return shutil.which(self.command, path=self.env.get("PATH"))
 
     def _child_env(self) -> dict:
-        return {k: v for k, v in self.env.items() if k not in _KEY_VARIABLES}
+        return {k: v for k, v in self.env.items() if not _removed_from_the_command(k)}
 
     def available(self) -> Availability:
         exe = self._executable()
@@ -177,7 +189,7 @@ class CliAdapter:
 # -- the API -------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _anthropic_client(key: str) -> Any:
-    """The library's client with the person's key and no other sign-in. `key` must not be empty: with none the library reads one from the environment."""
+    """The library's client with the person's key, no other sign-in and the fixed address. `key` must not be empty: with none the library reads one from the environment."""
     if not key:
         raise RuntimeError(_NO_KEY_TEXT)
     extra = [line.split(":", 1)[0].strip().lower() for line in os.environ.get("ANTHROPIC_CUSTOM_HEADERS", "").split("\n")]
@@ -185,7 +197,7 @@ def _anthropic_client(key: str) -> Any:
         raise RuntimeError("The variable ANTHROPIC_CUSTOM_HEADERS of this app holds a sign-in that would replace your own key; the person who sets up the "
                            "app must remove it.")
     import anthropic                                      # only when the API backend is used (ADR-071: off means never imported)
-    return anthropic.Anthropic(api_key=key)
+    return anthropic.Anthropic(api_key=key, base_url=API_ADDRESS)
 
 
 _NO_KEY_TEXT = "No API key has been given."

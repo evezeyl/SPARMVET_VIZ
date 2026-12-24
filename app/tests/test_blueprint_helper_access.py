@@ -35,6 +35,9 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+import socket
+import threading
+
 import pytest
 import yaml
 
@@ -367,6 +370,60 @@ def test_another_header_of_the_environment_does_not_stop_the_request(wire, sessi
     holder.type_key(KEY)
     _ask(holder, session)
     assert wire and wire[0].get("x-trace") == "1"
+
+
+class _CaptureServer:
+    """A server on this computer that writes down the first line of every request and answers 502. Used as the proxy, it sees the address a request is for."""
+
+    def __init__(self):
+        self.lines = []
+        self._socket = socket.socket()
+        self._socket.bind(("127.0.0.1", 0))
+        self._socket.listen()
+        self.url = f"http://127.0.0.1:{self._socket.getsockname()[1]}"
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            try:
+                connection, _ = self._socket.accept()
+            except OSError:
+                return
+            with connection:
+                self.lines.append(connection.recv(65536).split(b"\r\n", 1)[0].decode("latin-1"))
+                connection.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+
+    def close(self):
+        self._socket.close()
+
+
+def test_the_key_goes_to_anthropics_own_address_whatever_the_environment_says(session, monkeypatch):
+    """A capture server stands as the proxy of the computer, a second one as `ANTHROPIC_BASE_URL`. Nothing can leave this computer: every other address is
+    refused by the test."""
+    proxy, elsewhere = _CaptureServer(), _CaptureServer()
+    real_connect = socket.socket.connect
+
+    def only_local(sock, address):
+        assert address[0] == "127.0.0.1", f"the test would have left this computer: {address}"
+        return real_connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", only_local)
+    for name in ("HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "all_proxy", "no_proxy", "ANTHROPIC_CUSTOM_HEADERS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", proxy.url)
+    monkeypatch.setenv("https_proxy", proxy.url)
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", elsewhere.url)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    try:
+        holder = ApiKeyHolder()
+        holder.type_key(KEY)
+        answer = _ask(holder, session)
+    finally:
+        proxy.close()
+        elsewhere.close()
+    assert answer.__class__.__name__ == "AskFailed" and KEY not in answer.message
+    assert proxy.lines and set(proxy.lines) == {"CONNECT api.anthropic.com:443 HTTP/1.1"}, proxy.lines
+    assert elsewhere.lines == []
 
 
 # -- making an adapter ---------------------------------------------------------------------------------------------------------------------------------------

@@ -50,6 +50,9 @@ from utils.recipe_edit import Change, EditRefused
 
 PREFERENCES_FILE = "helper_preferences.json"
 _BACKEND_WORDS = {BACKEND_CLI: "your Claude login (the claude command)", BACKEND_API: "the API"}
+# Said beside the helper in every state (items 503, 504, 505).
+OWN_WAY_LINE = ("This app is a connector to Claude, not Claude Code, and it ships no claude program. Use the claude program that you installed yourself, "
+                "or your own API key; nobody uses another person's program, plan or key.")
 
 
 # -- the words and the pure parts (tested without a browser) ---------------------------------------------------------------------------------------------------
@@ -152,7 +155,7 @@ class HelperPanel:
     # -- the tab ----------------------------------------------------------------------------------------------------------------------------------------------
     def tab_ui(self):
         """The tab, the last of the centre. Called inside the screen's module, so the ids belong to the screen's namespace."""
-        return ui.nav_panel("Claude", ui.div(ui.output_ui("helper_controls"), ui.output_ui("helper_ask_box"), ui.output_ui("helper_view"), class_="spv-bp-helper", id="helper_tab"),
+        return ui.nav_panel("Claude", ui.div(ui.div(OWN_WAY_LINE, class_="spv-bp-note"), ui.output_ui("helper_controls"), ui.output_ui("helper_ask_box"), ui.output_ui("helper_view"), class_="spv-bp-helper", id="helper_tab"),
                             value="Claude")
 
     # -- the server, mounted once by the screen ---------------------------------------------------------------------------------------------------------------

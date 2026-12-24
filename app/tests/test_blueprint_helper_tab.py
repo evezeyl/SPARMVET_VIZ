@@ -11,9 +11,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from shiny import ui
 
 from app.blueprint.check_service import CheckService
-from app.blueprint.helper_access import BACKEND_API, BACKEND_CLI
+from app.blueprint.helper_access import BACKEND_API, BACKEND_CLI, DeploymentHelper
 from app.blueprint.helper_proposal import NotApplicable, Reviewed, apply_reviewed, parse_proposal, review
 from app.blueprint.helper_request import recipe_files_text
 from app.blueprint.helper_tab import HelperPanel, before_sending_sentence, check_after, diff_of, files_summary, proposal_sentence
@@ -99,6 +100,13 @@ class Boot:
 
 
 API = {"backends": [BACKEND_API], "model": "a-model"}
+
+
+def test_the_tab_says_that_each_person_brings_their_own_way_to_claude():
+    """Items 503 to 505: said in the tab itself, whatever the state of the helper."""
+    said = str(ui.navset_tab(HelperPanel(DeploymentHelper(False, reason="off here")).tab_ui()).tagify())
+    assert "a connector to Claude, not Claude Code" in said and "ships no claude program" in said
+    assert "nobody uses another person&#x27;s program" in said or "nobody uses another person's program" in said
 
 
 def test_which_deployments_get_a_tab():

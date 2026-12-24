@@ -1,7 +1,7 @@
 """A key typed in the Claude tab is found in no file the app writes or gives out (D-1143, D-1857).
 
 The whole app runs, on a deployment for several users with the API backend. A made-up key is typed in the Claude tab of BLUEPRINT and used: the real `anthropic`
-library is pointed at an address of this computer where nothing listens, so the question ends in an error and nothing reaches Claude. Then HOME gives an export
+library goes through a proxy of this computer that refuses every connection, so the question ends in an error and nothing reaches Claude. Then HOME gives an export
 bundle and a session zip. The key is searched in both zips (member by member), in every file of the user folder and of the app's home folder, in the server's
 log and in the page. A second made-up key is planted in the environment of the app: it signs nothing in and it is found nowhere either.
 
@@ -19,6 +19,7 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.tests.subprocess_env import app_command, app_env
+from app.tests.test_blueprint_helper_access import _CaptureServer
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_recipe, _open_app, _wait_shiny
 
 REPO = Path(__file__).resolve().parents[2]
@@ -67,11 +68,13 @@ def running(tmp_path):
     features, deployment = _files(tmp_path)
     home = tmp_path / "home"
     home.mkdir()
-    port, closed = _free_port(), _free_port()
+    port, proxy = _free_port(), _CaptureServer()
     env = app_env(SPARMVET_APP_FEATURES=str(features), SPARMVET_DEPLOYMENT=str(deployment), HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
-                  ANTHROPIC_BASE_URL=f"http://127.0.0.1:{closed}", ANTHROPIC_API_KEY=PLANTED, ANTHROPIC_LOG="debug")
-    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS"):
+                  ANTHROPIC_LOG="debug")
+    env["ANTHROPIC_API_KEY"] = PLANTED
+    for name in ("HTTP_PROXY", "ALL_PROXY", "http_proxy", "all_proxy", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_BASE_URL"):
         env.pop(name, None)
+    env.update(HTTPS_PROXY=proxy.url, https_proxy=proxy.url, NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
     log = tmp_path / "server.log"
     with open(log, "w") as out:
         proc = subprocess.Popen(app_command(port), cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
@@ -83,10 +86,11 @@ def running(tmp_path):
                     break
                 except Exception:
                     time.sleep(1)
-            yield url, log, tmp_path
+            yield url, log, tmp_path, proxy
         finally:
             proc.terminate()
             proc.wait(timeout=60)
+            proxy.close()
 
 
 def _nav(page: Page, name: str) -> None:
@@ -95,7 +99,7 @@ def _nav(page: Page, name: str) -> None:
 
 
 def test_a_typed_key_is_in_no_export_no_session_no_log_and_no_page(page: Page, running):
-    url, log, folder = running
+    url, log, folder, proxy = running
     _open_app(page, url)
     _choose_recipe(page, RECIPE)
 
@@ -123,6 +127,7 @@ def test_a_typed_key_is_in_no_export_no_session_no_log_and_no_page(page: Page, r
     page.click("#bp-helper_ask")
     expect(page.locator("#bp-helper_note")).to_contain_text("could not be reached", timeout=90_000)
     assert TYPED not in page.content() and PLANTED not in page.content()
+    assert "CONNECT api.anthropic.com:443 HTTP/1.1" in proxy.lines, "the question was stopped at the proxy of this computer"
 
     # the two things HOME gives out
     _nav(page, "Home")

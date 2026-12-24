@@ -14,3 +14,7 @@ Replaced on 2026-12-24 by D-1857 (no API key of a deployment); live text: .claud
   - (c) `key: deployment` is built from a design PROPOSAL, not a ledger line. Options: keep; another spelling; no `key` key (the variable of `api_key_env` is used whenever it is set).
   - (d) `key: deployment` is ALLOWED on `many` (the multi-user path of the design table, as built) versus refused.
 | Claude, before sending | "Claude (through the API, with the key in ANTHROPIC_API_KEY) will receive: the recipe text (3 files, 210 lines), the 2 problems of the check, the column names and types of table Summary. No data rows. [Show exactly what is sent]" |
+
+## Section 7.2, built state: the environment of the command (replaced 2026-12-24, items 504 and 505; live text: .claude/design/spaces/BLUEPRINT.md 7.2)
+
+Old wording: "with `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` removed from its environment (the CLI uses the login)".

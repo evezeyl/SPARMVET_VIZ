@@ -74,7 +74,7 @@ if sys.argv[1:] == ["--help"]:
     sys.stdout.write(open({help_file!r}).read())
     sys.exit(0)
 record = {{"argv": sys.argv[1:], "stdin": sys.stdin.read(), "cwd": os.getcwd(), "cwd_listing": os.listdir("."),
-          "env_keys": sorted(k for k in os.environ if k.startswith("ANTHROPIC"))}}
+          "env_keys": sorted(os.environ)}}
 with open(log, "a") as handle:
     handle.write(json.dumps(record) + "\\n")
 reply = json.load(open({reply_file!r}))
@@ -151,8 +151,28 @@ def test_the_command_line_gets_the_exact_arguments_and_input(session, fake):
     assert call["stdin"] == request.user_text                                       # the input is the message shown
     assert call["cwd_listing"] == [] and Path(call["cwd"]) != Path.cwd()             # a new empty folder
     assert not Path(call["cwd"]).exists()                                           # and it is gone after the call
-    assert call["env_keys"] == []                                                   # no API key reaches the command line
+    assert not [name for name in call["env_keys"] if name.startswith("ANTHROPIC")]     # no API key reaches the command line
     assert request.system in request.shown() and request.user_text in request.shown()
+
+
+# The variables of the app's environment that can give a sign-in or a key, choose a provider or send the request elsewhere (items 504, 505).
+NOT_FOR_THE_COMMAND = (
+    "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_PROFILE", "ANTHROPIC_CONFIG_DIR",
+    "ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID", "ANTHROPIC_IDENTITY_TOKEN_FILE", "ANTHROPIC_FOUNDRY_API_KEY", "ANTHROPIC_BEDROCK_BASE_URL",
+    "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR", "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
+    "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE", "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
+    "CLAUDE_CODE_CLIENT_CERT", "CLAUDE_CODE_CLIENT_KEY", "AWS_BEARER_TOKEN_BEDROCK",
+)
+
+
+@pytest.mark.parametrize("name", NOT_FOR_THE_COMMAND)
+def test_a_variable_that_signs_in_or_redirects_does_not_reach_the_command(session, fake, name):
+    env = {**fake.env(), name: "PLANTED-VALUE-SENTINEL", "CLAUDE_CONFIG_DIR": "/the/persons/own/folder"}
+    answer = CliAdapter(MODEL, env=env).ask(build_request(session, "x"))
+    assert isinstance(answer, Proposal), answer
+    (call,) = fake.calls()
+    assert name not in call["env_keys"]
+    assert {"CLAUDE_CONFIG_DIR", "PATH"} <= set(call["env_keys"])                    # the person's own folder stays
 
 
 def test_available_reads_the_help_of_the_installed_command(fake, tmp_path):
