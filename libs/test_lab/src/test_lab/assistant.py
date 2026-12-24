@@ -110,7 +110,8 @@ def numbers_only_line(pairs: int, check: bool = True) -> str:
     verb = "is" if pairs == 1 else "are"
     if not check:
         return f"The check for a typing error in the numbers is off: {what} only in the numbers {verb} left out."
-    return f"{what} only in the numbers {verb} left out (one of the two has a match, or they differ by more than one digit or one swap)."
+    one = f"{'1 pair of ids differs only in its' if pairs == 1 else f'{pairs:,} pairs of ids differ only in their'} numbers, so {'it is' if pairs == 1 else 'they are'} not suggested as similar spellings"
+    return f"{one} (one of the two ids has a match, or they differ by more than one digit or one swap)."
 
 
 class AssistantError(ValueError):

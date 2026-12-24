@@ -122,6 +122,7 @@ class FileEntry:
     ticked: tuple[str, ...] = ()
     tables: list = field(default_factory=list)
     replaced_gone: Optional[tuple[str, ...]] = None      # None: not a file that replaced one of the same name; else the choices of the former file that are gone
+    replaced_had_choices: bool = False                   # the file it replaced had at least one choice of the user
 
 
 @dataclass(frozen=True)
@@ -356,7 +357,7 @@ class PrepareModel:
         path = self.scratch / "in" / name
         kept = former.path.read_bytes() if former is not None else None
         if kept == data:
-            former.replaced_gone = ()
+            former.replaced_gone, former.replaced_had_choices = (), self._has_choices(former)
             return former
         path.write_bytes(data)
         try:
@@ -386,6 +387,13 @@ class PrepareModel:
         if not entry.workbook.tables:
             raise FileRefused(words.no_sheet_with_cells(name))
         return entry
+
+    def _has_choices(self, entry: FileEntry) -> bool:
+        """Whether the user chose something that belongs to this file: how it is read, its tabs, an id column or a shared beginning or ending to remove."""
+        ids = [t.label for t in self.tables() if t.id_choice] + list(self._remembered_ids)
+        unticked = entry.kind == "excel" and entry.ticked != tuple(t.sheet for t in entry.workbook.tables)
+        return bool(entry.encoding or entry.separator or unticked or self._affixes
+                    or any(label == entry.name or label.startswith(entry.name + " (") for label in ids))
 
     def _replace(self, former: FileEntry, entry: FileEntry) -> None:
         """Put `entry` in the place of the file of the same name. A choice of the former file is kept only when it still fits the new one; the others are named in `entry.replaced_gone`.
@@ -440,7 +448,7 @@ class PrepareModel:
                     gone.append(words.GONE_METADATA)
         if self._affixes:
             gone.append(words.GONE_AFFIXES)
-        entry.replaced_gone = tuple(gone)
+        entry.replaced_gone, entry.replaced_had_choices = tuple(gone), self._has_choices(former)
         self._files[entry.name] = entry
         self._remembered_ids = remembered
         self._invalidate_read()

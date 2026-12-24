@@ -1012,7 +1012,7 @@ def test_the_report_says_how_many_pairs_differ_only_in_their_numbers(tmp_path):
     run = Run(numbered_set(tmp_path), clock=TICK)
     assert similar_of(run) == [] and run.numbers_only() == 1
     run.write(tmp_path / "out")
-    assert "1 pair of ids that differs only in the numbers is left out" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert "1 pair of ids differs only in its numbers, so it is not suggested as similar spellings" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
 
 
 def test_a_record_that_decided_a_pair_of_numbers_is_not_applied_and_says_why(tmp_path, monkeypatch):

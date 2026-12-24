@@ -543,7 +543,7 @@ def added(count: int) -> str:
 GONE_ENCODING = "the encoding you chose"
 GONE_SEPARATOR = "the separator you chose"
 GONE_METADATA = "which table is the metadata"
-GONE_AFFIXES = "the proposals you took for the ids"
+GONE_AFFIXES = "the shared beginnings or endings you chose to remove from the ids"
 
 
 def gone_sheets(sheets: Sequence[str]) -> str:
@@ -554,9 +554,12 @@ def gone_id(table: str, column: str) -> str:
     return f"the id column `{column}` of {table} (the new file has no such column)"
 
 
-def replaced(name: str, gone: Sequence[str]) -> str:
+def replaced(name: str, gone: Sequence[str], had_choices: bool) -> str:
+    """The line after a file replaced one of its name. The second sentence is there only when the earlier file had a choice of the user."""
     said = f"{name} replaced by the new file."
-    return said + (f" Gone, choose again: {'; '.join(gone)}." if gone else " Your choices still fit and are kept.")
+    if gone:
+        return said + f" No longer kept, choose again: {'; '.join(gone)}."
+    return said + (" Your choices still fit and are kept." if had_choices else "")
 
 
 def could_not_read(name: str, why: str) -> str:

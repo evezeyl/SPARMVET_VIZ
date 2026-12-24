@@ -235,7 +235,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 with open(f["datapath"], "rb") as handle:
                     entry = model.add(f["name"], handle.read())
                 if there:
-                    replaced.append(words.replaced(entry.name, entry.replaced_gone))
+                    replaced.append(words.replaced(entry.name, entry.replaced_gone, entry.replaced_had_choices))
                 else:
                     added += 1
             except (FileRefused,) + LIBRARY_REFUSALS as error:

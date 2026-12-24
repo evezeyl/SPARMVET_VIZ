@@ -273,3 +273,15 @@ def test_the_ticks_set_after_a_replacement_stay(tmp_path):
     _named(m, "b.tsv", FIRST)
     m.read_files()
     assert next(f for f in m.files if f.name == "book.xlsx").ticked == ("y",)
+
+
+def test_the_sentence_about_choices_is_said_only_when_the_earlier_file_had_one(tmp_path):
+    m = _model(tmp_path)
+    m.add("data.tsv", b"sample_id\nA\n")
+    entry = m.add("data.tsv", b"sample_id\nB\n")
+    assert words.replaced(entry.name, entry.replaced_gone, entry.replaced_had_choices) == "data.tsv replaced by the new file."
+    entry = m.add("data.tsv", b"sample_id\nB\n")                                       # the very same bytes again
+    assert words.replaced(entry.name, entry.replaced_gone, entry.replaced_had_choices) == "data.tsv replaced by the new file."
+    m.set_format("data.tsv", "utf-8", "\t")
+    entry = m.add("data.tsv", b"sample_id\nC\n")
+    assert words.replaced(entry.name, entry.replaced_gone, entry.replaced_had_choices) == "data.tsv replaced by the new file. Your choices still fit and are kept."
