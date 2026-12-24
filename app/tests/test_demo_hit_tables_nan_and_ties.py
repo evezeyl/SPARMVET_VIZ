@@ -31,10 +31,10 @@ def schemas():
 
 def _run(schemas, tmp_path, tool, hits):
     """The table of tier 1 of `tool` for the made-up `hits`, each (sample, name, identity text, overlap text, accession)."""
-    header = ["sample_id", TOOLS[tool][0], "%Identity", "%Overlap", "Accession"] + (["Predicted Phenotype"] if tool == "ResFinder" else [])
+    header = ["sample_id", TOOLS[tool][0], "%Identity", "%Overlap", "Accession"] + (["Predicted Phenotype", "CGE Predicted Phenotype"] if tool == "ResFinder" else [])
     lines = ["\t".join(header)]
     for i, hit in enumerate(hits):
-        lines.append("\t".join(list(hit) + ([f"row{i}"] if tool == "ResFinder" else [])))
+        lines.append("\t".join(list(hit) + ([f"row{i}", ""] if tool == "ResFinder" else [])))
     path = tmp_path / f"{tool}.tsv"
     path.write_text("\n".join(lines) + "\n")
     schema = schemas[tool]
@@ -51,7 +51,7 @@ def _rows(table, sample, name_column):
 def test_the_ingestion_reads_the_text_nan_as_a_number_that_is_not_a_number(schemas, tmp_path):
     """The case is real: without a step of the recipe the word NaN arrives as a float NaN, not as an empty cell."""
     path = tmp_path / "r.tsv"
-    path.write_text("sample_id\tGene\t%Identity\t%Overlap\tAccession\tPredicted Phenotype\ns\tg\tNaN\t99\tA1\tx\n")
+    path.write_text("sample_id\tGene\t%Identity\t%Overlap\tAccession\tPredicted Phenotype\tCGE Predicted Phenotype\ns\tg\tNaN\t99\tA1\tx\ty\n")
     with contextlib.redirect_stdout(io.StringIO()):
         frame = ingest(path, "ResFinder", schemas["ResFinder"]).collect()
     assert frame["identity"].is_nan().to_list() == [True]
