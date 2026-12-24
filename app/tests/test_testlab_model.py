@@ -125,6 +125,27 @@ def test_a_wrong_encoding_reads_nothing_and_says_which_file_and_why(tmp_path):
     assert {t.label for t in m.tables()} == {"metadata.tsv", "amr.csv", "lookup.tsv"}
 
 
+def test_several_files_are_each_their_own_table_and_are_written_each_under_its_own_name(tmp_path):
+    """The successor of the removed folder conversion (D-1187): a comma file, a tab file and a text file give three tables and three copies; none is merged with another."""
+    m = _model(tmp_path)
+    m.add("plate.csv", b"id,v\nS1,1\n")
+    m.add("site.tsv", b"id\tw\nS1\t2\nS2\t3\n")
+    m.add("run.txt", b"id;x\nS1;4\nS2;5\nS3;6\n")
+    for f in m.files:
+        m.use_proposal(f.name)
+    m.read_files()
+    assert {t.label: (t.read.name, len(t.read.rows)) for t in m.tables()} == {"plate.csv": ("plate", 1), "site.tsv": ("site", 2), "run.txt": ("run", 3)}
+    for t in m.tables():
+        m.set_id(t.label, "id")
+    m.check()
+    for item in list(m.run.open_items()):
+        m.press(item.id, "leave")
+    m.write()
+    with zipfile.ZipFile(io.BytesIO(m.zip_bytes())) as zf:
+        assert {"plate.tsv", "site.tsv", "run.tsv"} <= set(zf.namelist())
+        assert [len(_tsv(zf, n)) for n in ("plate.tsv", "site.tsv", "run.tsv")] == [2, 3, 4]
+
+
 def test_an_excel_file_is_read_by_sheet(tmp_path):
     openpyxl = pytest.importorskip("openpyxl")
     book = openpyxl.Workbook()
