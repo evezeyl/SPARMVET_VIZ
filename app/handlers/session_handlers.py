@@ -614,6 +614,9 @@ def define_session_server(input, output, session, *,
             _restore_asking(str(answer["session"]), lambda exc: _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
                             "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10))
 
+    # What was typed in each label box and already saved, while the box does not show the stored label yet (a number was added).
+    _label_typed: dict[str, str] = {}
+
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use
     # a single reactive scan over all known sessions to catch clicks.
@@ -659,16 +662,27 @@ def define_session_server(input, output, session, *,
             # Deliberately does NOT bump _session_list_version: the box already shows
             # what the user typed, nothing else in this panel reads the label, and a
             # forced re-render would reset any OTHER session's box mid-edit (R4).
+            # A typed label that another session has is stored with a number (D-1764): the box is
+            # then updated to the stored name, and `_label_typed` keeps this effect from saying
+            # it again before the page sends the new value of the box.
             label_id = f"session_label_input_{safe_sk}"
             label_box = _read_input(label_id, "label", sk)
             if label_box is not _NOT_READ:
                 new_label = (label_box or "").strip()
                 try:
-                    if new_label != session_manager.get_session_label(sk):
-                        session_manager.set_session_label(sk, new_label)
+                    if new_label == session_manager.get_session_label(sk):
+                        _label_typed.pop(sk, None)
+                    elif _label_typed.get(sk) != new_label:
+                        saved = session_manager.set_session_label(sk, new_label)
+                        _label_typed[sk] = new_label
                         # A plain confirmation (PROVISIONAL words): the name is saved on Enter or when the box is left, and nothing else on the card shows it.
+                        if saved is not None and saved != new_label:
+                            ui.update_text(label_id, value=saved)
+                            told = f"Name saved as '{saved}': another session has this name."
+                        else:
+                            told = "Name saved." if new_label else "Name removed."
                         with reactive.isolate():
-                            _notify("Name saved." if new_label else "Name removed.", type="message", duration=4)
+                            _notify(told, type="message", duration=6 if saved != new_label else 4)
                 except Exception as exc:
                     _tell_once("label", sk, new_label, notice(
                         f"The label of the session {sk[:24]} could not be saved",

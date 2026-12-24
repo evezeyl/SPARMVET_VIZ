@@ -225,22 +225,51 @@ def _refuse_years_not_written(action: str, lf: pl.LazyFrame, texts, schema, *, w
             except Exception:  # noqa: BLE001 - the step says what is wrong with its formula
                 continue
         for receiver, value, form in judged:
-            sources = [r for r, _c, _f in readers] if receiver is None else [receiver]
+            calls = [(r, c) for r, c, _f in readers] if receiver is None else [(receiver, value)]
+            sources = [r for r, _c in calls]
             try:
                 read = evaluate_formula(value, schema)
                 year = read.dt.year()
                 written = year.cast(pl.String).str.zfill(4)
                 unwritten = [~evaluate_formula(source, schema).cast(pl.String).str.contains(written, literal=True).fill_null(False) for source in sources]  # empty: not written there
-                rows = lf.select(text=pl.coalesce([evaluate_formula(source, schema).cast(pl.String) for source in sources]), year=year, short=(year < 1000) & pl.all_horizontal(unwritten)) \
+                texts_read = [evaluate_formula(source, schema).cast(pl.String).alias(f"text{i}") for i, source in enumerate(sources)]
+                rows = lf.select(*texts_read, *_own_years(lf, calls, schema), year=year, short=(year < 1000) & pl.all_horizontal(unwritten)) \
                     .filter(pl.col("short")).unique(maintain_order=True).head(3).collect()
             except Exception:  # noqa: BLE001 - not computable on these rows; the step itself says what is wrong with it
                 continue
             if rows.height:
-                shown = ", ".join(f"{row['text']!r} (read as the year {row['year']})" for row in rows.to_dicts())
                 raise TransformationError(
-                    f"step {action}: a date is read from text with the format {form!r}. The data holds the value{'s' if rows.height > 1 else ''} {shown}: "
+                    f"step {action}: a date is read from text with the format {form!r}. {_year_evidence(rows.to_dicts(), len(sources), value, schema)}: "
                     f"{YEAR_NOT_WRITTEN}",
                     tip="Suggestion: write %y in the format if the year has two digits, or correct the data. A year before 1000 is written with four digits (0024).")
+
+
+def _own_years(lf: pl.LazyFrame, calls, schema) -> list:
+    """The year each reading call gives by itself, as columns `own<i>`, for the calls that can be computed on these rows."""
+    found = []
+    for i, (_source, call) in enumerate(calls):
+        try:
+            own = evaluate_formula(call, schema).dt.year().alias(f"own{i}")
+            lf.select(own).collect()
+        except Exception:  # noqa: BLE001 - this call cannot be computed alone; its text is then not shown as the wrong one
+            continue
+        found.append(own)
+    return found
+
+
+def _year_evidence(rows: list, texts_read: int, formula: str, schema) -> str:
+    """The values that were read as a year below 1000. Only a text whose own reading gives that year is quoted: another one (an empty text of another column) would
+    name the wrong value. When none can be told, the columns of `formula` are named and no value (PROVISIONAL words)."""
+    shown = {}
+    for row in rows:
+        for i in range(texts_read):
+            if row.get(f"own{i}") == row["year"]:
+                shown[f"{row[f'text{i}']!r} (read as the year {row['year']})"] = None
+    if shown:
+        return f"The data holds the value{'s' if len(shown) > 1 else ''} {', '.join(shown)}"
+    columns = list(dict.fromkeys(evaluate_formula(formula, schema).meta.root_names()))
+    years = ", ".join(dict.fromkeys(str(row["year"]) for row in rows))
+    return f"The data of the column{'s' if len(columns) > 1 else ''} {', '.join(map(repr, columns))} holds a date read as the year {years}"
 
 
 def _checked(action: str, spec: dict) -> dict:

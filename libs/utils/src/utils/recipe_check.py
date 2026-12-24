@@ -1886,11 +1886,18 @@ class _Check:
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
                         continue
-                    text = text_for_list(name, key, params[key], list_only.get(name, ()))      # a text where plotnine takes a list (same rule as the plot factory)
-                    if text:
-                        self.add("PS04", f"{where}.params.{key}", *text)
+                    self.refuse_text_for_list(name, key, params[key], list_only, where)
+            elif isinstance(params, dict):      # free names (plotnine_lims): the argument names cannot be judged, a text for a list still can
+                for key in params:
+                    self.refuse_text_for_list(name, key, params[key], list_only, where)
         if needs_geom and not has_geom:
             self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
+
+    def refuse_text_for_list(self, name: str, key: str, value: Any, list_only: dict, where: str) -> None:
+        """A text where plotnine takes a list (same rule as the plot factory, `utils.list_params`)."""
+        text = text_for_list(name, key, value, list_only.get(name, ()))
+        if text:
+            self.add("PS04", f"{where}.params.{key}", *text)
 
     def plot_defaults(self, raw: dict) -> None:
         defaults = raw.get("plot_defaults")

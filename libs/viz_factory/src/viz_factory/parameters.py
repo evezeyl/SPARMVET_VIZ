@@ -37,7 +37,9 @@ import types
 import typing
 from typing import Any, Dict, Optional, Tuple
 
+from plotnine import lims as _lims
 from plotnine.geoms.geom import geom as _Geom
+from plotnine.scales import limits as _plotnine_limits
 from plotnine.stats.stat import stat as _Stat
 
 from utils.signature_params import EMPTY, ParameterReadError, read_parameters
@@ -283,6 +285,9 @@ def list_only_parameters(component: str, schema: Dict[str, Any]) -> frozenset:
     wrapped = _wrapped(component, schema)
     if is_layer(wrapped):
         return frozenset()
+    if wrapped is _lims:
+        # its arguments are free names (**kwargs), so there is no annotation: `lims` builds `<aesthetic>lim(value)`, a list of limits, from these classes
+        return frozenset(n[:-len("lim")] for n in vars(_plotnine_limits) if n.endswith("lim") and n != "_lim")
     names = _namespace(wrapped)
     found = set()
     for p in read_parameters(wrapped, component):
