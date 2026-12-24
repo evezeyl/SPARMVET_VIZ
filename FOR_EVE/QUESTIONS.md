@@ -1185,6 +1185,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **430 (demo recipe; new demo data, item 382, choice 1 of 3: the sample ids) :** Her answer (Eve, 2026-12-24): option A, new invented sample ids. Whether today's ids are real internal numbers was not answered.
 
+**431 (demo recipe; new demo data, choice 2 of 3: the reference entries) :** Her answer (Eve, 2026-12-24): option A, real public reference entries (sequence types with their alleles, gene names and accessions, plasmid names), listed with source, date and licence; the licences are read before publication. Sequence type 22 appears in the data.
+
 
 
 
