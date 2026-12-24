@@ -26,7 +26,7 @@ If deleted: the table, the plot and the action do not filter, and the export can
 import datetime
 import re
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, localcontext
-from typing import Any
+from typing import Any, Optional
 
 import polars as pl
 
@@ -56,6 +56,7 @@ _TIME_TEXT = re.compile(r"^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$")
 _TIME_FIX = "write the time as hour:minute:second, for example 10:30:00 (up to nine digits after the second)"
 # A duration as text: a number and a unit, for example "90 min" or "1.5 h" (a Polars Duration keeps one unit: ns, us or ms).
 _DURATION_TEXT = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*(ns|us|ms|s|min|h|d|w)\s*$")
+_FRACTION = re.compile(r"\.(\d+)")
 UNIT_NS = {"ns": 1, "us": 10**3, "ms": 10**6, "s": 10**9, "min": 60 * 10**9, "h": 3600 * 10**9, "d": 86400 * 10**9, "w": 7 * 86400 * 10**9}
 _DURATION_FIX = "write the duration as a number and a unit (ns, us, ms, s, min, h, d or w), for example 90 min or 1.5 h"
 
@@ -414,9 +415,9 @@ def unit_and_zone(dtype: Any) -> tuple:
 
 
 def _wall_clock_in_zone(text: str, zone: str) -> pl.Series:
-    """A wall-clock text read in `zone`; a time that does not exist there (the clock jumps over it) or exists twice (the clock goes back)
-    is refused in plain words, never read as another time and never reported as an unreadable text."""
-    naive = pl.Series([text]).str.to_datetime(time_unit="ns")
+    """A wall-clock text read in `zone`, in microseconds; a time that does not exist there (the clock jumps over it) or exists twice (the clock goes
+    back) is refused in plain words, never read as another time and never reported as an unreadable text."""
+    naive = pl.Series([text]).str.to_datetime(time_unit="us")
     try:
         return naive.dt.replace_time_zone(zone, ambiguous="raise", non_existent="raise")
     except Exception as exc:
@@ -430,15 +431,15 @@ def _wall_clock_in_zone(text: str, zone: str) -> pl.Series:
             "choose a time before or after the change; to pick one of the two, use the list (one of / none of), which holds each time with its offset") from exc
 
 
-def _datetime_values(values: list, dtype: Any) -> pl.Series:
-    """The values as one Series of the column's own dtype (unit and zone), parsed from their exact text.
+def _datetime_counts(values: list, dtype: Any) -> list:
+    """Each value as its exact count in the unit of the column (since 1970, a time of a zone as its instant), a Python whole number: every date that can be typed,
+    also one that a nanosecond column cannot hold (before 1677 or after 2262).
 
-    A text without an offset is a wall-clock time in the zone of the column, an offset text is that instant shown in the zone of
-    the column; an offset on a column with no zone, a value finer than the column's unit and a text that is no date and time are
-    refused in plain words (nothing is cut, nothing is read as UTC by chance).
-    """
+    A text without an offset is a wall-clock time in the zone of the column, an offset text is that instant; an offset on a column with no zone, a value finer
+    than the column's unit and a text that is no date and time are refused in plain words (nothing is cut, nothing is read as UTC by chance). The date is read
+    in microseconds, which hold every year, and the digits below a microsecond are added from the text."""
     unit, zone = unit_and_zone(dtype)
-    parts = []
+    counts = []
     for value in values:
         # PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 7: a value finer than the unit of the column is refused, never cut (below).
         text = value.isoformat() if isinstance(value, datetime.datetime) else str(value).strip()
@@ -449,19 +450,45 @@ def _datetime_values(values: list, dtype: Any) -> pl.Series:
                                    "write the date and time without an offset")
         try:
             if zone is not None and not _OFFSET.search(text):
-                fine = _wall_clock_in_zone(text, zone)
+                read = _wall_clock_in_zone(text, zone)
             else:
-                fine = pl.Series([text]).str.to_datetime(time_unit="ns", time_zone=zone)
+                read = pl.Series([text]).str.to_datetime(time_unit="us", time_zone=zone)
         except FilterValueError:
             raise
         except Exception:
             raise _wrong(value, dtype, _DATETIME_FIX) from None
-        coarse = fine.dt.cast_time_unit(unit)
-        if (coarse.dt.cast_time_unit("ns") != fine).any():
+        fraction = _FRACTION.search(text)
+        below_us = int(fraction.group(1).ljust(9, "0")[6:9]) if fraction else 0
+        ns = read.cast(pl.Int64)[0] * 1000 + below_us
+        if ns % UNIT_NS[unit] != 0:
             raise FilterValueError(f"The value {text!r} is finer than the unit of this column ({unit}); it would be cut",
                                    f"write at most the digits of the unit ({unit})")
-        parts.append(coarse)
-    return pl.concat(parts) if parts else pl.Series([], dtype=pl.Datetime(unit, zone))
+        counts.append(ns // UNIT_NS[unit])
+    return counts
+
+
+def _datetime_values(values: list, dtype: Any) -> pl.Series:
+    """The values as one Series of the column's own dtype (unit and zone); every value must be one the column can hold (`_datetime_counts`)."""
+    unit, zone = unit_and_zone(dtype)
+    return pl.Series(_datetime_counts(values, dtype), dtype=pl.Int64).cast(pl.Datetime(unit, zone))
+
+
+def _beyond_the_column(column: str, op: str, operands: list, dtype: Any, closed: str) -> Optional[pl.Expr]:
+    """The condition on a date and time column when a value is a date the column itself cannot hold (a nanosecond column ends at the year 2262), else None.
+
+    The column and the values are then compared as whole numbers of 128 bits: no date is wrapped round to another one, and every row is judged."""
+    counts = _datetime_counts(operands, dtype)
+    if all(-(2 ** 63) <= count < 2 ** 63 for count in counts):
+        return None
+    col = pl.col(column).to_physical().cast(pl.Int128)
+    bounds = [pl.lit(count, dtype=pl.Int128) for count in counts]
+    if op == "between":
+        return col.is_between(bounds[0], bounds[1], closed=closed)
+    if op in ("in", "not_in"):
+        found = col.is_in(pl.lit(pl.Series(counts, dtype=pl.Int128)).implode())
+        return found if op == "in" else ~found
+    bound = bounds[0]
+    return {"eq": col == bound, "ne": col != bound, "gt": col > bound, "ge": col >= bound, "lt": col < bound, "le": col <= bound}[op]
 
 
 def _time_values(values: list, dtype: Any) -> pl.Series:
@@ -524,6 +551,11 @@ def filter_condition(column: str, op: str, value: Any, dtype: Any, closed: str =
             raw = list(value) if isinstance(value, (list, tuple)) else [value]
             return _decimal_condition(column, op, [_operand(v, dtype, strict) for v in raw], dtype, closed)
         return _decimal_condition(column, op, _operand(value, dtype, strict), dtype, closed)
+    if kind == "datetime":
+        listed = list(value) if isinstance(value, (list, tuple)) else [value]
+        beyond = _beyond_the_column(column, op, [_operand(v, dtype, strict) for v in listed], dtype, closed)
+        if beyond is not None:
+            return beyond
     if op == "between":
         operands = [_operand(v, dtype, strict) for v in value]
         if kind in _AS_SERIES:

@@ -1,5 +1,7 @@
 """Export bundle records the contact of the recipe and where it came from (EXPORT-CONTACT-1, D-0208)."""
-from app.modules.data_analysis_recipe_validator import export_contact_readme_line, export_contact_record
+import pytest
+
+from app.modules.data_analysis_recipe_validator import export_contact_readme_line, export_contact_record, resolve_contact
 
 
 def test_contact_from_the_recipe():
@@ -45,3 +47,10 @@ def test_a_newline_inside_the_contact_stays_one_readme_line_and_yaml_keeps_the_t
     assert r["contact"] == "Eve Z\n  eve@x.org"
     line = export_contact_readme_line(r)
     assert "\n" not in line and line == "Contact          : Eve Z eve@x.org (from the recipe (info.contact))"
+
+
+@pytest.mark.parametrize("written", ["   ", "\n\t", ""])
+def test_a_blank_contact_in_a_recipe_gives_the_deployment_contact_in_home(written):
+    assert resolve_contact({"contact": written}, "dep@x.org") == "dep@x.org"
+    assert resolve_contact({"contact": written}, "  ") is None
+    assert resolve_contact({"contact": " a@lab.org\n"}, "dep@x.org") == "a@lab.org"

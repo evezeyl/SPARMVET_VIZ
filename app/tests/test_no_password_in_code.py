@@ -94,6 +94,16 @@ def test_made_up_values_of_the_tests_are_allowed_in_tests_only():
     assert check.check_text("app/tests/test_x.py", f'token = "{MADE_UP}"'.encode()) != []
 
 
+@pytest.mark.parametrize(("path", "name", "value"), [
+    ("app/blueprint/form_text.py", "EMPTY_TOKEN", "(empty cell)"),
+    ("libs/blueprint_arch/tests/test_session_hostile.py", "SECRET", "secret: sentinel-3f9a\\n"),
+])
+def test_an_allowed_pair_lets_through_that_value_in_that_file_only(path, name, value):
+    assert check.check_text(path, f'{name} = "{value}"'.encode()) == []
+    assert len(check.check_text(path, f'{name} = "{MADE_UP}"'.encode())) == 1
+    assert len(check.check_text("app/x.py", f'{name} = "{value}"'.encode())) == 1
+
+
 def test_binary_and_vendored_files_are_not_read():
     line = f'password = "{MADE_UP}"'.encode()
     assert check.check_text("a.bin", b"\0" + line) == []

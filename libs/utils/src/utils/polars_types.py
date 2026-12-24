@@ -6,13 +6,14 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
+# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, function:decimal_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/ingestion/src/ingestion/declared.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
 """
 import datetime
 import io
+import re
 from functools import lru_cache
 from typing import Any, Dict, Optional, Sequence, Tuple
 
@@ -79,12 +80,53 @@ def dtype_with_parameters(name: str, field: dict):
     return cls()
 
 
+def decimal_problem(field: dict) -> Optional[str]:
+    """Why a Decimal field does not say how many digits to keep, in a few words; None when it does (Eve, 2026-12-23, item 417: never rounded silently).
+
+    `scale` (digits after the point) is required; `precision` (digits in all, 1 to 38, the default) is not."""
+    def whole(value) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool)
+
+    scale, precision = field.get("scale"), field.get("precision")
+    if scale is None:
+        return "no number of decimals (scale) is written"
+    if not whole(scale) or scale < 0:
+        return f"scale is {scale!r}, not a whole number from 0"
+    if precision is not None and not (whole(precision) and 1 <= precision <= 38):
+        return f"precision is {precision!r}, not a whole number from 1 to 38"
+    if scale > (precision if precision is not None else 38):
+        return f"scale is {scale}, more than the {precision if precision is not None else 38} digits the number can hold"
+    return None
+
+
+def times_finer_than_microseconds(df: pl.DataFrame) -> Tuple[str, ...]:
+    """The Time columns that hold digits below one microsecond: Python and pandas keep no such digit (TIME-NANOSECONDS-DRAW-1), so what shows or draws them
+    must keep the digits as text or say what is cut."""
+    return tuple(name for name, dtype in df.schema.items()
+                 if dtype == pl.Time and bool((df[name].cast(pl.Int64) % 1000 != 0).any()))
+
+
+def exact_times_as_text(df: pl.DataFrame) -> pl.DataFrame:
+    """`df` for a table on the screen: a Time column with digits below one microsecond is shown as text, so that every digit is shown."""
+    names = times_finer_than_microseconds(df)
+    return df.with_columns(pl.col(n).dt.to_string("%H:%M:%S%.f") for n in names) if names else df
+
+
 def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:
     """The names of a table that a text such as `*` or `^n.*$`, written where a step lists its columns, takes: the engine's own answer, in the order of the table; none when the engine refuses the text."""
     try:
         return tuple(pl.LazyFrame(schema={name: pl.Null for name in names}).select(pl.col(pattern)).collect_schema().names())
     except Exception:  # noqa: BLE001 - not a pattern the engine knows: the step itself fails on it, with or without the column
         return ()
+
+
+def columns_named(listed: Sequence[str], names: Sequence[str]) -> Tuple[str, ...]:
+    """The columns a step really takes from its list: each entry that is a pattern (`*`, `^a.*$`) replaced by the names it matches among `names`; any other
+    entry, and a pattern that matches none of them, stays as written."""
+    found: list = []
+    for entry in listed:
+        found.extend(columns_taken(entry, names) or (entry,))
+    return tuple(dict.fromkeys(found))
 
 
 def _reads_back(type_name: str, form: str, moment: datetime.datetime) -> bool:
@@ -107,6 +149,19 @@ def _reads_back(type_name: str, form: str, moment: datetime.datetime) -> bool:
         return False
 
 
+def _clock_problem(type_name: str, form: str) -> Optional[str]:
+    """What is wrong with the clock part of a format the engine cannot read, when that is what is wrong: a 12-hour hour without AM or PM, or an hour without
+    minutes. The date part being complete or not is not judged here."""
+    codes = set(re.findall(r"%[-_0#:.]*([A-Za-z+%])", form)) - {"%"}
+    if type_name == "Date" or codes & {"R", "T", "X", "r", "c", "s"} or "+" in codes:
+        return None
+    if codes & {"I", "l"} and not codes & {"p", "P"}:
+        return f"the format {form!r} has an hour on the 12-hour clock (%I) without %p (AM or PM)"
+    if codes & {"H", "k", "I", "l"} and "M" not in codes:
+        return f"the format {form!r} has an hour without the minutes (%M)"
+    return None
+
+
 def format_problem(type_name: str, form: Any) -> Optional[str]:
     """Why `form` cannot be the `format` of a column of the type `type_name` (Date, Datetime or Time), in a few words; None when it can.
 
@@ -119,5 +174,17 @@ def format_problem(type_name: str, form: Any) -> Optional[str]:
         return "the format is empty or is not a text"
     if all(_reads_back(type_name, form, moment) for moment in _FORMAT_PROBES):
         return None
+    clock = _clock_problem(type_name, form)
+    if clock is not None:
+        return clock
     needs = "the hour and the minute" if type_name == "Time" else "the year, the month and the day"
     return f"the format {form!r} cannot give {needs}"
+
+
+def decimal_cast_refusal(columns: Any) -> tuple:
+    """(what is wrong, what to write) for a type step to Decimal (ST19 and the run): the step has no place to write how many decimals to keep, and the app does
+    not choose it (items 417, 418)."""
+    named = ", ".join(repr(column) for column in columns) if isinstance(columns, list) else repr(columns)
+    return (f"polars_cast cannot turn the column {named} into Decimal: the step has no place to write the number of decimals, and the app does not choose it",
+            "declare the column as Decimal with precision and scale in input_fields (a value with more decimals is then refused), or write a polars_with_columns "
+            "step such as pl.col('x').cast(pl.Decimal(10, 2)), which rounds the decimals beyond the number you write")

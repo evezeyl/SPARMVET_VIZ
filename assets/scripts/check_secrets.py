@@ -34,7 +34,13 @@ from pathlib import Path
 from typing import Iterable, List, NamedTuple, Optional, Tuple
 
 ALLOWED_IN_TESTS = frozenset({"sk-should-not-pass", "tok-should-not-pass", "app-key", "other-app-key", "SECRETCONTENT", "SHORTCODEVALUE"})
-NOT_SECRETS = frozenset({("libs/test_lab/src/test_lab/anonymiser.py", "pseudonymisation_secret")})      # (file, value): the NAME of a settings key, not its value
+# (file, value) pairs looked at one by one, not secrets: the NAME of a settings key; the word shown for an empty cell; a made-up text of a test of hostile sessions (older commits
+# hold the last two, so a rename would leave the push check red). Only that value in that file is let through.
+NOT_SECRETS = frozenset({
+    ("libs/test_lab/src/test_lab/anonymiser.py", "pseudonymisation_secret"),
+    ("app/blueprint/form_text.py", "(empty cell)"),
+    ("libs/blueprint_arch/tests/test_session_hostile.py", "secret: sentinel-3f9a\\n"),
+})
 SKIPPED = ("app/src/www/vendor/",)                     # third-party JavaScript, minified
 SETTINGS_SUFFIXES = (".yaml", ".yml", ".env", ".ini", ".cfg", ".conf", ".toml", ".sh", ".bat", ".cmd", ".ps1", ".properties", "Dockerfile")
 

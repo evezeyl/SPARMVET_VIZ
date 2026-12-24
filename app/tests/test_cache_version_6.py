@@ -61,17 +61,18 @@ def test_the_notice_is_the_one_sentence_the_review_session_proposed_PROVISIONAL(
 # --- a stored table of another version is not served and is removed when it is found -----------------------------------------
 
 
-def test_a_table_stored_under_version_5_is_not_served_and_is_rebuilt_with_the_mark_of_version_6(tmp_path, monkeypatch):
-    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
+@pytest.mark.parametrize("old", ["5", "7"])      # 7: before the stricter read and run of items 409, 417, 418 (version 8)
+def test_a_table_stored_under_an_old_version_is_not_served_and_is_rebuilt_with_the_current_mark(tmp_path, monkeypatch, old):
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", old)
     w = World(tmp_path)
     assert len(w.build()) == 3
     old_key = w.stored_key()
-    monkeypatch.undo()                          # the app is now version 6
+    monkeypatch.undo()                          # the app is now the current version
     clear_data_analysis_recipe_cache()
     assert w.anchor.exists()
     rows = w.build()
     assert len(rows) == 3
-    assert w.stored_key() != old_key, "the table of version 5 was served"
+    assert w.stored_key() != old_key, f"the table of version {old} was served"
     assert get_parquet_metadata_hash(str(w.anchor), CACHE_VERSION_META) == table_keys.ENGINE_CACHE_VERSION
 
 

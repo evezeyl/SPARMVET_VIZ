@@ -19,6 +19,7 @@ from __future__ import annotations
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/design/spaces/HOME.md section 6
 # @end_deps
 
+import json
 import logging
 
 from shiny import reactive, render, ui
@@ -40,6 +41,7 @@ from utils.missing_values import dialog_lines, na_choice_texts
 from utils.na_choice import default_na, na_of
 
 _log = logging.getLogger(__name__)
+BOX_NOT_DRAWN = "No filter was added: the value box for this column and operator was not drawn yet. Press + Add again."   # words PROVISIONAL
 
 
 def _time_boxes(suffix: str, d: dict):
@@ -495,6 +497,20 @@ def define_filter_audit_server(input, output, session, *,
     @output
     @render.ui
     def filter_value_ui():
+        """The value box, and hidden beside it the column and kind it is drawn for: the page sends that back with the new box, so "+ Add" knows whose value it holds."""
+        box = _value_box()
+        with reactive.isolate():
+            _lf, types, disc = _dialog_table_now()
+            col = _selected_column(types)
+            kind = value_box_kind(types.get(col), col in disc, safe_input(input, "fb_op", None))
+        if kind is None:
+            return box
+        return ui.TagList(box, ui.div(ui.input_text("fb_box_for", label=None, value=_box_token(col, kind)), style="display:none"))
+
+    def _box_token(col, kind) -> str:
+        return json.dumps([col, kind])
+
+    def _value_box():
         """The value widget for the chosen column and operator; reads fb_col and fb_op, never the widget it mounts.
 
         List of values: from the whole column. Number box: the range of the whole column. Two number boxes and the four
@@ -685,12 +701,16 @@ def define_filter_audit_server(input, output, session, *,
             return ui.div(id="fb_add_reason")
         return ui.tags.small(text, class_="d-block spv-text-meta spv-field-error", id="fb_add_reason", role="alert")
 
+    _reason_about: dict = {"seen": None}
+
     @reactive.Effect
     def _clear_add_reason():
-        """The line goes when the user changes what it is about: the column, the operator or an end (R3: idempotent)."""
-        _selected = (safe_input(input, "fb_col", None), safe_input(input, "fb_op", None),
-                     safe_input(input, "fb_value_lo", None), safe_input(input, "fb_value_hi", None),
-                     safe_input(input, "fb_value_lo_raw", None), safe_input(input, "fb_value_hi_raw", None))
+        """The line goes when the user changes what it is about: the column, the operator or an end (R3: idempotent). A box that is not mounted equals an empty box, so
+        boxes that arrive after the click and report their first, empty values are no change."""
+        now = tuple(safe_input(input, key, "") for key in ("fb_col", "fb_op", "fb_value_lo", "fb_value_hi", "fb_value_lo_raw", "fb_value_hi_raw"))
+        if now == _reason_about["seen"]:
+            return
+        _reason_about["seen"] = now
         with reactive.isolate():
             if _add_reason.get():
                 _add_reason.set("")
@@ -870,6 +890,13 @@ def define_filter_audit_server(input, output, session, *,
         raw = safe_input(input, "fb_value", None)  # a list of texts, a number or a text, by the widget that was mounted
         kind = kind_of(dtype)
         widget = value_widget_for(dtype, discrete_axis, op) if dtype is not None else "text"
+        box_kind = value_box_kind(dtype, discrete_axis, op)
+        # A change of column or operator followed at once by "+ Add": the values the server holds are those of the box before. An absent end of `between` is told by its own line.
+        ends = ("fb_value_lo", "fb_value_hi", "fb_h_lo", "fb_h_hi")
+        if box_kind is not None and safe_input(input, "fb_box_for", None) != _box_token(col, box_kind) and (
+                op != "between" or any(safe_input(input, k, None) not in (None, "") for k in ends)):
+            _notify(BOX_NOT_DRAWN, type="warning", duration=8)
+            return
 
         def _boxes(suffix: str):
             """What the controls of a date, date and time, time or duration hold, as the text the rule reads (an empty box is a plain error)."""

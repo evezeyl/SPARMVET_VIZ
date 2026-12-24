@@ -96,6 +96,7 @@ from app.handlers.id_warning_handlers import define_server as define_id_warning_
 from app.handlers.result_lines_handlers import define_result_lines_server
 from app.handlers.opening_handlers import define_server as define_opening_server, opening_cover_text, opening_waits
 from utils.missing_values import column_missing_words
+from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.viz_factory import show_draw_errors
@@ -706,9 +707,12 @@ def define_server(input, output, session, *,
             raise RuntimeError(f"The table '{picked}' reads no source table, so there is no Source view for it." if picked
                                else f"The plot '{plot_id}' reads no source table, so there is no Source view for it.")
         data_analysis_recipe_id = _open_recipe_id()
-        # the key holds the recipe's own hash too (review F1): after an edit of how a source table is declared the table is read again
+        # the key holds the recipe's own hash too (review F1): after an edit of how a source table is declared the table is read again.
+        # It holds the file that is read too: the kept table is a lazy read of that path, and the same bytes move to another path (the intake
+        # copy of a first use, then the session's own copy, the first one removed)
         keys = _data_analysis_recipe_keys()
-        key = (data_analysis_recipe_id, table, keys.data_batch_hash, keys.data_analysis_recipe_sha256)
+        key = (data_analysis_recipe_id, table, keys.data_batch_hash, keys.data_analysis_recipe_sha256,
+               str(orchestrator.locate_dataset_file(data_analysis_recipe_id, table, {})))
         if key not in _source_memo:
             if len(_source_memo) >= 8:
                 _source_memo.clear()
@@ -1141,6 +1145,26 @@ def define_server(input, output, session, *,
         if warning:
             _notify(warning, type="warning", duration=12)
 
+    def _drawn_for() -> list:
+        """The recipe and session a button of a plot cell is drawn for. It travels with the click (RESHUFFLE-AFTER-RECIPE-SWITCH): the click is judged against what is open when
+        it is processed, and the two can differ when the recipe was changed just before."""
+        return [_open_recipe_id(), (home_state.get() if home_state is not None else {}).get("session_id") or ""]
+
+    def _click_script(input_id: str) -> str:
+        return f"Shiny.setInputValue({json.dumps(input_id)}, {json.dumps(_drawn_for())}, {{priority: 'event'}})"
+
+    def _click_is_for_what_is_open(clicked, p_id: str, not_done: str) -> bool:
+        """True when the recipe and session of the click are the ones open now; else one line says that nothing was written."""
+        try:
+            now = _drawn_for()
+        except NoRecipeChosen:
+            now = None
+        if now is not None and list(clicked) == now and _steps_recipe["id"] in (None, now[0]):
+            return True
+        _notify(f"{not_done} was not done for the plot '{p_id}': the recipe or session changed while your click was on its way. Nothing was changed. "
+                f"Click again on the plot shown now.", type="warning", duration=12)      # PROVISIONAL words
+        return False
+
     def _make_group_plot_handler(p_id: str):
         """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
         this_subtab = f"subtab_{p_id}"
@@ -1331,6 +1355,8 @@ def define_server(input, output, session, *,
         _reshuffle_output_id = f"plot_reshuffle_{_bid(p_id)}"
         _reshuffle_btn_id = f"plot_reshuffle_btn_{_bid(p_id)}"
         _unpin_btn_id = f"plot_unpin_btn_{_bid(p_id)}"
+        _reshuffle_click_id = f"plot_reshuffle_click_{_bid(p_id)}"      # what the button sends when clicked: the recipe and session it was drawn for
+        _unpin_click_id = f"plot_unpin_click_{_bid(p_id)}"
 
         def _seeds_in_use():
             """The seed of every random layer of this plot as it is drawn (plot_seeds.seed_in_use: the resolver's
@@ -1362,15 +1388,16 @@ def define_server(input, output, session, *,
                 class_="btn-outline-secondary btn-sm",
                 style="font-size:0.7em; padding:1px 6px;",
                 title=RESHUFFLE_TITLE,
+                onclick=_click_script(_reshuffle_click_id),
             )
 
         @reactive.Effect
-        @reactive.event(getattr(input, _reshuffle_btn_id, lambda: None))
+        @reactive.event(getattr(input, _reshuffle_click_id, lambda: None))
         def _handle_reshuffle():
             if home_state is None or not _in_audit():
                 return
             try:
-                clicks = getattr(input, _reshuffle_btn_id)()
+                clicked = getattr(input, _reshuffle_click_id)()
             except SilentException:
                 return          # the button is not drawn yet: nothing was clicked
             except Exception as exc:
@@ -1378,7 +1405,7 @@ def define_server(input, output, session, *,
                     f"The Reshuffle click of the plot '{p_id}' could not be read, so the arrangement was not changed",
                     "reload the page (F5) and click Reshuffle again", exc), type="error", duration=10)
                 return
-            if not clicks:
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Reshuffle'"):
                 return
             new_seed = secrets.randbits(31)
             hs = home_state.get()
@@ -1404,17 +1431,18 @@ def define_server(input, output, session, *,
                 parts.append(ui.input_action_button(
                     _unpin_btn_id, "Remove the pinned seed", class_="btn-link btn-sm spv-view-note",
                     style="padding:0 6px;",
-                    title="Remove this audit step: the plot goes back to the seed of the recipe."))
+                    title="Remove this audit step: the plot goes back to the seed of the recipe.",
+                    onclick=_click_script(_unpin_click_id)))
             return ui.div(*parts, class_="spv-view-badge-row")
 
         @reactive.Effect
-        @reactive.event(getattr(input, _unpin_btn_id, lambda: None))
+        @reactive.event(getattr(input, _unpin_click_id, lambda: None))
         def _handle_unpin():
             """The way back from Reshuffle: remove the pinned seed (the audit step) of this plot."""
             if home_state is None:
                 return
             try:
-                clicks = getattr(input, _unpin_btn_id)()
+                clicked = getattr(input, _unpin_click_id)()
             except SilentException:
                 return          # the button is not drawn yet: nothing was clicked
             except Exception as exc:
@@ -1422,7 +1450,7 @@ def define_server(input, output, session, *,
                     f"The click on 'Remove the pinned seed' of the plot '{p_id}' could not be read, so the seed stays pinned",
                     "reload the page (F5) and click again", exc), type="error", duration=10)
                 return
-            if not clicks:
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Remove the pinned seed'"):
                 return
             hs = home_state.get()
             overrides = dict(hs.get("plot_overrides", {}))
@@ -1790,6 +1818,7 @@ def define_server(input, output, session, *,
         # again (a return from another user space, a recipe change) does not put them back: "All rows" and the folded data panel (HOME-RETURN-STATE).
         with reactive.isolate():
             _all_rows_now = bool(safe_input(input, "preview_all_rows", False))
+            _all_rows_seen = safe_input(input, "preview_all_rows_click", 0)
             # `open=None` of an accordion opens its FIRST panel; an empty list closes all (the folded state must be written as the empty list)
             _data_panel_open = ["data_panel"] if accordion_open(input, "acc_home_data", "data_panel", True) else []
         data_preview_section = ui.div(
@@ -1805,7 +1834,8 @@ def define_server(input, output, session, *,
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
                         # the switch sits inside the panel's header button; app/src/www/preview_switch.js keeps its click from folding the panel
-                        ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
+                        ui.div(ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
+                               data_click_of="preview_all_rows", data_seen_click=str(_all_rows_seen)),
                         class_="d-flex align-items-center justify-content-between w-100 pe-3",
                     ),
                     # Phase 21-F-3: Column selector above the DataGrid
@@ -2193,13 +2223,14 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
         with reactive.isolate():
             _cur_data_view = _exploration_view()        # the choice in force: what the rows, the label and the filters read
+            seen = _clicks_seen.get("data_view", 0)
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
             selected=_cur_data_view if _cur_data_view in data_choices else None, inline=True)
         return ui.div(
             ui.div(
                 ui.tags.span("Table to view:", class_="fw-semibold me-3 spv-strip-label"),
-                radios,
+                ui.div(radios, data_click_of="data_view", data_seen_click=str(seen)),
                 class_="d-flex align-items-center",
             ),
             ui.output_ui("source_table_ui"),
@@ -2220,9 +2251,13 @@ def define_server(input, output, session, *,
             if mode in ("exploration", "audit") and (mode == "exploration" or _audit_available()) and home_mode.get() != mode:
                 home_mode.set(mode)
 
+    # STRIP-CLICK-1: the count of the last click the app has taken from each control; each draw of the control carries it, and the page (keep_click.js) puts back a later click
+    _clicks_seen: dict[str, int] = {}
+
     @reactive.Effect
     def _track_data_view_input():
         view = safe_input(input, "data_view", None)
+        _clicks_seen["data_view"] = safe_input(input, "data_view_click", 0)
         with reactive.isolate():
             if (view == "SRC" or place_path.is_choice(view)) and data_view.get() != view:
                 data_view.set(view)
@@ -2230,6 +2265,7 @@ def define_server(input, output, session, *,
     @reactive.Effect
     def _track_source_table_input():
         pick = safe_input(input, "source_table", None)
+        _clicks_seen["source_table"] = safe_input(input, "source_table_click", 0)
         with reactive.isolate():
             if pick and source_table.get() != pick:
                 source_table.set(pick)
@@ -2411,10 +2447,11 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.small("No source table feeds this plot.", class_="text-muted"), class_="d-flex align-items-center")
         with reactive.isolate():
             picked = source_table.get()
+            seen = _clicks_seen.get("source_table", 0)
         return ui.div(
             ui.tags.span("Source table:", class_="fw-semibold me-3 spv-strip-label"),
             ui.input_select("source_table", label=None, choices=tables, selected=picked if picked in tables else tables[0]),
-            class_="d-flex align-items-center",
+            class_="d-flex align-items-center", data_click_of="source_table", data_seen_click=str(seen),
         )
 
     @output
@@ -2931,7 +2968,7 @@ def define_server(input, output, session, *,
                     df = df.select(visible_cols)
 
             # summary off: the grid counts the table it is handed (the first 100 rows), so "of 100" would read as the table's total; the badge says the size (D-0488)
-            return render.DataGrid(df, filters=False, height="300px", summary=False)
+            return render.DataGrid(exact_times_as_text(df), filters=False, height="300px", summary=False)
         except Exception as e:
             if isinstance(e, AUDIT_ERRORS):
                 _report_plot_exception(e, "T3Audit", "audit steps of the data preview")

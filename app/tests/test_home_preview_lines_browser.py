@@ -42,6 +42,7 @@ def _find_big_table(page: Page) -> int:
             if hit:
                 return int(hit.group(1))
         set_view(page, "SRC")
+        expect(page.locator("#source_table option").first).to_be_attached(timeout=30_000)      # the list is drawn by the app after the choice; a loop over no list proves nothing
         for table in page.locator("#source_table option").evaluate_all("els => els.map(e => e.value)"):
             set_source(page, table)
             hit = SHOWING.search(_badge_text(page))

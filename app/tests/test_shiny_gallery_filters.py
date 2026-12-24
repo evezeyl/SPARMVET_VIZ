@@ -12,12 +12,15 @@ import json
 from pathlib import Path
 
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports the fixture
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 REPO = Path(__file__).resolve().parents[2]
 INDEX = json.loads((REPO / "assets/gallery_data/gallery_index.json").read_text(encoding="utf-8"))
 REGISTRY = INDEX["registry"]
 PIVOT = INDEX["pivot"]
+AXES = [name.removeprefix("by_") for name in PIVOT]
+OPENING_WAIT_MS = 90_000  # HOME may still be opening its first recipe when the Gallery is asked for (30 to 49 s measured on a busy computer)
 
 
 def _idle(page: Page, timeout: int = 60_000):
@@ -33,7 +36,7 @@ def _open_gallery(page: Page, url: str):
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     _idle(page)
     page.locator("#sidebar_nav").get_by_text("Gallery", exact=True).first.click()
-    page.wait_for_function("document.querySelectorAll('#gallery_example_select option').length>0", timeout=30_000)
+    page.wait_for_function("document.querySelectorAll('#gallery_example_select option').length>0", timeout=OPENING_WAIT_MS)
     _idle(page)
     page.evaluate("()=>document.querySelectorAll('#gallery_taxonomy_sub_accordion .accordion-button.collapsed')"
                   ".forEach(b=>b.click())")
@@ -52,10 +55,30 @@ def _only(page: Page, axis: str, value: str):
     _idle(page)
 
 
-def _apply(page: Page):
-    page.locator("#btn_apply_gallery_filters").click()
+def _matching(page: Page) -> set:
+    """The ids the list must hold after Apply for the ticks now in the page: a group with nothing ticked does not filter, the groups intersect."""
+    wanted = set(REGISTRY)
+    for axis in AXES:
+        ticked = _ticked(page, axis)
+        if ticked:
+            wanted &= {rid for term in ticked for rid in PIVOT[f"by_{axis}"].get(term, [])}
+    return wanted
+
+
+def _apply(page: Page, clicks: str = "document.querySelector('#btn_apply_gallery_filters').click();"):
+    """Press Apply (`clicks`: all the clicks, made in one page task) and wait for the answer: the list of the ticks, up to 15 s.
+
+    A marker option goes into the list in the same task. The answer replaces the options, so the marker tells a list that was not answered yet from one that was."""
+    page.evaluate("()=>{document.querySelector('#gallery_example_select').add(new Option('waiting','__waiting'));" + clicks + "}")
+    wanted = sorted(_matching(page))
+    try:
+        page.wait_for_function(
+            "w=>{const o=[...document.querySelectorAll('#gallery_example_select option')].map(x=>x.value); return JSON.stringify(o.sort())===JSON.stringify(w);}",
+            arg=wanted, timeout=15_000)
+    except PlaywrightTimeout:
+        shown = [value for value in _options(page) if value != "__waiting"]
+        raise AssertionError(f"the list never changed: {len(shown)} options after 15 s, {len(wanted)} expected") from None
     _idle(page)
-    page.wait_for_timeout(500)
 
 
 def _selected(page: Page) -> str:
@@ -99,10 +122,9 @@ def test_first_paint_dropdown_and_picture_agree(page: Page, shiny_app):
             window.__bad.push((p?p.textContent:'no pane').slice(0,60));}
       },5);}""")
     page.locator("#sidebar_nav").get_by_text("Gallery", exact=True).first.click()
-    page.wait_for_timeout(3000)
-    assert page.evaluate("window.__seen") > 0
-    assert page.evaluate("window.__bad") == []  # a blank pane before its first render is not a contradiction
-    page.wait_for_selector("#gallery_preview_img img", timeout=20_000)
+    page.wait_for_function("window.__seen > 0", timeout=OPENING_WAIT_MS)
+    page.wait_for_selector("#gallery_preview_img img", timeout=OPENING_WAIT_MS)
+    assert page.evaluate("window.__bad") == []  # a blank pane before its first render is not a contradiction; read after the picture, so the whole first paint was watched
 
 
 def test_filter_panel_states_the_apply_rule(page: Page, shiny_app):
@@ -122,11 +144,9 @@ def test_tick_right_after_select_all_is_not_wiped(page: Page, shiny_app):
     expected = len(PIVOT["by_geom"]["geom_line"])
     for _ in range(10):
         # all three clicks in one page task: no server answer can arrive between them
-        page.evaluate("""()=>{document.querySelector('#gallery_all_geom').click();
+        _apply(page, """document.querySelector('#gallery_all_geom').click();
             document.querySelector("input[name=gallery_filter_geom][value='geom_line']").click();
-            document.querySelector('#btn_apply_gallery_filters').click();}""")
-        _idle(page)
-        page.wait_for_timeout(300)
+            document.querySelector('#btn_apply_gallery_filters').click();""")
         assert len(_options(page)) == expected
         assert _ticked(page, "geom") == ["geom_line"]
         page.locator("#gallery_all_geom").check(force=True)
@@ -159,8 +179,9 @@ def test_apply_that_excludes_the_example_says_so(page: Page, shiny_app):
     _apply(page)
     assert _selected(page) != rid
     assert _selected(page) in PIVOT["by_difficulty"][other]
-    note = page.inner_text("#gallery_preview_img")
-    assert REGISTRY[rid]["name"] in note and "does not match" in note
+    pane = page.locator("#gallery_preview_img")                       # drawn after the new choice has reached the app
+    expect(pane).to_contain_text("does not match", timeout=15_000)
+    expect(pane).to_contain_text(REGISTRY[rid]["name"])
 
 
 def _all_ticked_count(page: Page) -> int:

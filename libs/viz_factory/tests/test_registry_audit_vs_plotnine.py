@@ -474,8 +474,6 @@ def run_layers(mapping, layers):
 
 
 DEFECTS = {
-    "theme_seaborn offers base_size and refuses it": ("modif_theme_seaborn", {"base_size": 12}),
-    "theme_matplotlib offers base_size and refuses it": ("modif_theme_matplotlib", {"base_size": 12}),
     "theme_seaborn style cannot be reached": ("modif_theme_seaborn", {"style": "whitegrid"}),
     "theme_seaborn context cannot be reached": ("modif_theme_seaborn", {"context": "talk"}),
     "theme_matplotlib rc cannot be reached": ("modif_theme_matplotlib", {"rc": {"axes.grid": True}}),

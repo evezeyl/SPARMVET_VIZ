@@ -7,10 +7,23 @@ steps:
       status: pl.when(pl.col('PlasmidFinder_not_in_original_data')).then(pl.lit('no hit')).otherwise(pl.lit('Detected'))
 
   # The best hit per sample and plasmid is kept BEFORE the table is joined (Eve, 2026-11-29, D-0757): only hits with identity above 90 and overlap
-  # (coverage) above 80 stay; the hits are sorted by identity, then overlap, both from the highest; the first line of each sample and plasmid is kept.
+  # (coverage) above 80 stay; the hits are sorted by identity, then overlap, both from the highest, then by accession from the lowest (the tie rule of ResFinder, D-0111); the first line of each sample and plasmid is kept.
   # A line the app added for an entity with no PlasmidFinder result (the marker is true) is not a hit: it passes the thresholds, a real hit with no identity or no overlap does not (na: remove).
   # A sample whose hits ALL fail the thresholds keeps exactly ONE line, with the plasmid name, the identity and the overlap empty and the status
   # "no hit" (D-0776, D-0777; the wording of the status is PROVISIONAL).
+  # NaN means "not a number". PlasmidFinder never writes it, and a sample without a hit has no line in its file. A processing step may add the samples that have no
+  # result, with empty or NaN fields: such a sample is "no hit", as when the app adds the line. A line that names a plasmid but has no identity or overlap is
+  # not expected: it does not count as a hit; look at it. The computer counts a NaN as larger than every number, so it would pass "above 90" and be sorted
+  # first (D-0113). It is made empty here, so it fails the thresholds like any empty value; a sample whose hits are all like this keeps its one "no hit"
+  # line (D-0776), which dropping the rows here would lose. Rows with a NaN in the shipped example data: 0.
+  - action: polars_with_columns
+    comment: "A NaN identity is made empty, so such a line does not count as a hit. Shipped example data: 0 rows."
+    named_exprs:
+      identity: pl.col('identity').fill_nan(None)
+  - action: polars_with_columns
+    comment: "A NaN overlap is made empty, so such a line does not count as a hit. Shipped example data: 0 rows."
+    named_exprs:
+      overlap: pl.col('overlap').fill_nan(None)
   - action: polars_with_columns
     comment: "Marks the lines that stay: an added line (not a hit) or a hit with identity above 90 and overlap above 80 (thresholds chosen by Eve 2026-11-29)."
     named_exprs:
@@ -38,10 +51,15 @@ steps:
     na: remove
   - action: polars_drop
     columns: [_passes_thresholds, _first_line_of_sample, _keep, _line_number]
+  - action: polars_with_columns
+    comment: "An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results."
+    named_exprs:
+      accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
   - action: polars_sort
-    comment: "Best hit first: identity, then overlap, both from the highest; the file order is kept among ties."
-    by: [identity, overlap]
-    descending: [true, true]
+    comment: "Best hit first: identity, then overlap, both from the highest; among equal hits the lowest accession in text order (an empty accession comes last); if that is equal too, the first row of the file."
+    by: [identity, overlap, accession]
+    descending: [true, true, false]
+    nulls_last: [false, false, true]
     maintain_order: true
   - action: polars_unique
     comment: "One line per sample and plasmid: the best hit, because the table is sorted best first."

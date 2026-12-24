@@ -301,7 +301,7 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 | `field` | `type` | choice of the Polars types a text file can hold (`utils.polars_types.text_dtype_names`) |
 | | `ui_label`, `original_name` | texts |
 | | `categories` | ordered list (for Enum) |
-| | `precision`, `scale` | numbers (Decimal) |
+| | `scale` (required), `precision` | numbers (Decimal). The fields table has a box for `scale`; its placeholder says how many digits after the point the data file has, and nothing is written from it |
 | | `format`, `time_unit`, `time_zone` | texts and choices (dates) |
 | | `is_entity_id` | yes/no, with one line saying why it matters (D-0500; the words are O5, open) |
 | | `null_values`, `strip` | as on the schema, marked "override" |

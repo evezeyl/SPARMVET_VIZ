@@ -26,9 +26,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import yaml
 from utils.strict_yaml import load_no_shortcuts
@@ -36,6 +37,7 @@ from datetime import date
 
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.draft_reader import DraftTableReader
+from app.blueprint.form_text import Control, element_control, param_control, parse_list, parse_text, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
@@ -49,9 +51,9 @@ from utils.field_suggest import columns_not_imported, not_imported_sentence, rea
 from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
-                               delete_field, prefill_input_fields, set_field_format, set_field_type)
-from utils.recipe_check import actions_at
-from utils.recipe_forms import Form, form_of, place_actions, place_engine, step_form
+                               delete_field, prefill_input_fields, same_recipe, set_field_format, set_field_scale, set_field_type)
+from utils.recipe_check import actions_at, spec
+from utils.recipe_forms import Form, choices, form_of, place_actions, place_engine, step_form
 
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
@@ -159,10 +161,6 @@ def _plural(n: int, one: str, many: str) -> str:
 
 # -- the form values -> the value of a step -------------------------------------------------------------------------------------------------------------------
 
-def _words(text: str) -> List[str]:
-    return [w.strip() for w in text.replace("\n", ",").split(",") if w.strip()]
-
-
 def coerce_param(widget: str, multi: bool, text: Any) -> Any:
     """The value a widget's text stands for, or None when nothing was written (the parameter is then left out; the checker says what is missing, D-0009). A list or a
     mapping is written as YAML text. A text that is not valid YAML for such a widget is returned as the text, and the checker judges it."""
@@ -180,7 +178,7 @@ def coerce_param(widget: str, multi: bool, text: Any) -> Any:
     if not text.strip():
         return None
     if widget in ("column_selector", "enum", "dtype_picker"):
-        return _words(text) if multi else text.strip()
+        return parse_list(text) if multi else text.strip()
     if widget == "number":
         try:
             return int(text)
@@ -194,7 +192,10 @@ def coerce_param(widget: str, multi: bool, text: Any) -> Any:
             return load_no_shortcuts(text)
         except yaml.YAMLError:
             return text
-    return text.strip() if widget in ("string", "expression", "color", "column_or_literal") else text
+    if widget in ("string", "expression", "color", "column_or_literal"):
+        exact = parse_text(text)
+        return exact if exact != text else text.strip()                 # a quoted text keeps the spaces inside its quotes
+    return text
 
 
 def build_step(action: str, values: Dict[str, Any], *, comment: str = "", params: Dict[str, dict]) -> dict:
@@ -613,10 +614,69 @@ class ScreenModel:
         return self._apply(edit, f"Add step {step.get('action', '')} to {sel.label[0].lower() + sel.label[1:]}", change_shared)
 
     def replace_step(self, sel: Selection, index: int, step: dict, *, change_shared: bool = False) -> Result:
+        """Change one step. Only the keys that differ are written (one edit, one undo): the other lines of the step stay as they are written, comments included."""
         steps = self.steps(sel)
         if not 0 <= index < len(steps):
             return Refused(f"The {sel.label.lower()} has {_plural(len(steps), 'step', 'steps')}; there is no step {index + 1}.")
-        return self._apply(SetValue(sel.steps_path + (index,), step), f"Change step {index + 1} of {sel.label[0].lower() + sel.label[1:]}", change_shared)
+        path = sel.steps_path + (index,)
+        old = steps[index]
+        what = f"Change step {index + 1} of {sel.label[0].lower() + sel.label[1:]}"
+        if not isinstance(old, dict) or old.get("action") != step.get("action"):
+            return self._apply(SetValue(path, step), what, change_shared)
+        edits: List[Any] = [RemoveKey(path + (k,)) for k in old if k not in step]
+        for k, v in step.items():
+            if k not in old:
+                edits.append(AddKey(path, k, v))
+            elif not same_recipe(old[k], v):
+                edits.append(SetValue(path + (k,), v))
+        if not edits:
+            return Done("Nothing changed.")
+        return self._apply(edits[0] if len(edits) == 1 else Compound(tuple(edits), what), what, change_shared)
+
+    def step_controls(self, sel: Selection, action: str, index: Optional[int]) -> Tuple[Form, Optional[dict], Dict[str, Control]]:
+        """The form of a step, the step it changes (None: a new one) and one control per box of the form, by key."""
+        steps = self.steps(sel)
+        existing = steps[index] if index is not None and index < len(steps) else None
+        if existing is not None and existing.get("action") != action:
+            existing = None
+        form = self.step_form_of(sel, action, existing)
+        columns = self.columns_here(sel)
+        controls: Dict[str, Control] = {}
+        for f in form.fields:
+            if f.kind == "param":
+                controls[f.key] = param_control(f.widget, f.multi, f.value, f.choices or (), columns)
+            elif f.key == "comment":
+                text = str(f.value or "")
+                controls[f.key] = Control("textarea" if "\n" in text else "text", text, "text")
+        return form, existing, controls
+
+    def step_from_form(self, sel: Selection, action: str, index: Optional[int], got: Mapping[str, Any]) -> dict:
+        """The step the form stands for. `got`: {key: what the box holds}; a key that is not there, or a box that still shows what it showed, leaves the step as
+        it is written."""
+        form, existing, controls = self.step_controls(sel, action, index)
+        widgets = {f.key: (f.widget, f.multi) for f in form.fields if f.kind == "param"}
+        step: Dict[str, Any] = dict(existing) if existing is not None else {"action": action}
+        for key, control in controls.items():
+            if key not in got or untouched(control, got[key]):
+                continue
+            text = got[key]
+            if key == "comment":
+                value: Any = str(text or "").strip() or None
+            elif control.read == "choice":
+                value = (list(text or ()) or None) if control.multi else (text or None)
+                if widgets[key][0] == "bool" and value is not None:
+                    value = value == "true"
+            elif control.read == "list":
+                value = parse_list(str(text or "")) or None
+            elif control.read == "yaml":
+                value = coerce_param("any", False, text)
+            else:
+                value = coerce_param(*widgets[key], text)
+            if value is None:
+                step.pop(key, None)
+            else:
+                step[key] = value
+        return step
 
     def delete_step(self, sel: Selection, index: int, *, change_shared: bool = False) -> Result:
         steps = self.steps(sel)
@@ -641,6 +701,35 @@ class ScreenModel:
         value = self._at(raw, sel.path) if sel.path else raw
         return form_of(sel.element, value, recipe=raw, catalogs=self.catalogs, path=dotted(sel.path), problems=self.report_problems())
 
+    def element_controls(self, sel: Selection) -> List[Tuple[Any, Optional[Control]]]:
+        """[(field, control)] of the form of an element; the control is None for a key that no box edits."""
+        form = self.element_form(sel)
+        if form is None:
+            return []
+        recipe = self.raw()
+        out: List[Tuple[Any, Optional[Control]]] = []
+        for f in form.fields:
+            control = None
+            if f.kind in KINDS_EDITED_IN_A_FORM and not (sel.holder == "named_t2" and f.key == "from"):
+                options = f.choices or (choices(f.choices_from, recipe, self.catalogs) if f.choices_from else None) or ()
+                control = element_control(f.kind, f.value, options)
+            out.append((f, control))
+        return out
+
+    def changed_values(self, sel: Selection, got: Mapping[str, Any]) -> List[Tuple[str, str, Any]]:
+        """[(key, kind, value)] of the boxes the user changed, in the order of the form. `got`: {key: what the box holds}."""
+        out = []
+        for f, control in self.element_controls(sel):
+            if control is None or f.key not in got or untouched(control, got[f.key]):
+                continue
+            value = got[f.key]
+            if control.read == "list":
+                value = parse_list(str(value or ""))
+            elif value is None:
+                value = ""
+            out.append((f.key, f.kind, value))
+        return out
+
     def set_value(self, sel: Selection, key: str, kind: str, text: Any, *, change_shared: bool = False) -> Result:
         """Set one key of an element from what the form holds. Only the kinds a text field can hold (`KINDS_EDITED_IN_A_FORM`) are written here; the others are edited as
         steps, fields or in the recipe text. An empty text removes an optional key that is there."""
@@ -657,15 +746,19 @@ class ScreenModel:
             except ValueError:
                 return Refused(f"The key {key} is a whole number; '{text}' is not.")
         elif kind == "text_list":
-            value = text if isinstance(text, list) else _words(str(text))
+            value = text if isinstance(text, list) else parse_list(str(text))
         else:
             value = str(text) if text is not None else ""
         path = sel.path + (key,)
-        if (value == "" or value == []) and present and kind in ("text", "long_text", "text_list"):
-            edit: Any = RemoveKey(path)
+        required = key in spec()["elements"].get(sel.element or "", {}).get("required", ())
+        if value == [] and present and required and kind == "text_list":
+            edit: Any = SetValue(path, value)                       # a required list that is cleared is "none", not a missing key
+            what = f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
+        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice"):
+            edit = RemoveKey(path)
             what = f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}"
         elif present:
-            if body.get(key) == value:
+            if same_recipe(body.get(key), value):
                 return Done("Nothing changed.")
             edit, what = SetValue(path, value), f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
         elif value == "" or value == []:
@@ -682,7 +775,7 @@ class ScreenModel:
         rows = []
         for name, spec_ in (fields.items() if isinstance(fields, dict) else []):
             spec_ = spec_ if isinstance(spec_, dict) else {}
-            rows.append({"name": str(name), "type": str(spec_.get("type", "")), "format": spec_.get("format"), "original_name": spec_.get("original_name"), "is_entity_id": spec_.get("is_entity_id") is True})
+            rows.append({"name": str(name), "type": str(spec_.get("type", "")), "format": spec_.get("format"), "scale": spec_.get("scale"), "original_name": spec_.get("original_name"), "is_entity_id": spec_.get("is_entity_id") is True})
         return rows
 
     def type_names(self) -> Tuple[str, ...]:
@@ -706,6 +799,36 @@ class ScreenModel:
         except EditRefused as error:
             return Refused(error.reason + ". Nothing was changed.")
         return self._apply(edit, f"Set the format of {name} in table {sel.ident}", change_shared)
+
+    def set_field_scale(self, sel: Selection, name: str, scale: str, *, change_shared: bool = False) -> Result:
+        row = next((r for r in self.fields_of(sel) if r["name"] == name), None)
+        if row is None:
+            return Refused(f"The table {sel.ident} has no field {name}. Nothing was changed.")
+        body = self._at(self.raw(), sel.path)["input_fields"][name]
+        present = isinstance(body, dict) and "scale" in body
+        try:
+            edit = set_field_scale(sel.path, name, scale, present=present)
+        except EditRefused as error:
+            return Refused(error.reason + ". Nothing was changed.")
+        return self._apply(edit, f"Set the scale of {name} in table {sel.ident}", change_shared)
+
+    def data_decimals(self, sel: Selection, name: str) -> Optional[int]:
+        """The most digits after the point that the data file holds in the column of the field `name`; None when the file or a value does not give one answer
+        (no file, no value, a value that is not a plain number). A proposal for the box only: nothing is written from it."""
+        row = next((r for r in self.fields_of(sel) if r["name"] == name), None)
+        path = self.table_file(sel.ident)
+        if row is None or path is None:
+            return None
+        header = row["original_name"] or name
+        try:
+            cells = read_text_table(path)[header].to_list()
+        except Exception:  # noqa: BLE001 - no file that can be read, or no such column: no proposal (the data check reports the file)
+            return None
+        texts = [str(c).strip() for c in cells if c is not None and str(c).strip()]
+        parts = [re.fullmatch(r"[+-]?(?:\d+(?:\.(\d*))?|\.(\d+))", text) for text in texts]
+        if not parts or any(part is None for part in parts):
+            return None
+        return max(len((part.group(1) or part.group(2) or "").rstrip("0")) for part in parts)
 
     def delete_field(self, sel: Selection, name: str, *, change_shared: bool = False) -> Result:
         return self._apply(delete_field(sel.path, name), f"Delete the field {name} of table {sel.ident}", change_shared)
@@ -880,6 +1003,15 @@ class ScreenModel:
             return Refused("The recipe text is read-only in this deployment.")
         if name.endswith(".data.yaml"):
             return Refused("The example-data file is changed by uploading a data file, not in the text.")
+        old = next((t for n, t in self.files() if n == name), None)
+        if old is not None:
+            # a text area sends one kind of new line and drops a first one: neither is a change the user made
+            sent = text.replace("\r\n", "\n")
+            if sent == old or (old.startswith("\n") and sent == old[1:]):
+                return Done("Nothing changed.")
+            text = "\n" + sent if old.startswith("\n") and not sent.startswith("\n") else sent
+            if b"\r\n" in (self.session.recipe_folder / name).read_bytes():
+                text = text.replace("\n", "\r\n")
         return self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
 
     # -- preview -------------------------------------------------------------------------------------------------------------------------------------------
@@ -945,7 +1077,7 @@ class ScreenModel:
         return Done(what + ".", tuple(change.notes))
 
     def _shared(self, edit: Any, shared: SharedFragment) -> Shared:
-        path = getattr(edit, "path", ())
+        path = getattr(edit.edits[0] if isinstance(edit, Compound) else edit, "path", ())
         place_words = tuple(dotted(p) for p in shared.places) + tuple(f"{r.name}: {dotted(p)}" for r, ps in shared.others.items() for p in ps)
         own: Optional[Tuple[Any, ...]] = None
         new_file = ""

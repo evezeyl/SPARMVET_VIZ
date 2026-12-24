@@ -44,7 +44,7 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:set_field_scale, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
@@ -59,6 +59,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -1201,6 +1202,59 @@ def _sha(data: Optional[bytes]) -> Optional[str]:
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 
+_SHA_FORM = re.compile(r"[0-9a-f]{64}")
+
+
+def _plain_rel(rel: Any) -> bool:
+    """True for a file or folder name as the journal writes one: relative, `/` between its parts, no empty, `.` or `..` part,
+    no backslash, drive or null character. One file has then one spelling."""
+    if not isinstance(rel, str) or "\x00" in rel or "\\" in rel or re.match(r"[A-Za-z]:", rel):
+        return False
+    try:
+        rel.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return all(part not in ("", ".", "..") for part in rel.split("/"))
+
+
+def _lies_in(path: Path, folder: Path) -> bool:
+    """True when `path`, with every link followed, is below `folder`."""
+    return os.path.realpath(path).startswith(os.path.realpath(folder).rstrip(os.sep) + os.sep)
+
+
+def _no_key_twice(pairs: List[Tuple[str, Any]]) -> dict:
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise ValueError("a key appears twice")
+    return found
+
+
+def _damaged(detail: str) -> EditRefused:
+    return EditRefused(f"The edit history (journal) is damaged or was changed by hand: {detail}. Nothing was changed.")
+
+
+def _event_problem(event: Any) -> Optional[str]:
+    """Why one line of a journal is not a line the journal wrote, or None."""
+    if not isinstance(event, dict) or event.get("event") not in ("change", "undo", "redo"):
+        return "it is not a change, an undo or a redo"
+    if type(event.get("n")) is not int or not isinstance(event.get("time"), str):
+        return "it has no number or no time"
+    if event["event"] != "change":
+        return None
+    files, folders = event.get("files"), event.get("folders", [])
+    if not isinstance(event.get("what"), str) or not isinstance(event.get("origin"), str) or not isinstance(files, dict) or not isinstance(folders, list):
+        return "a part of the change is missing"
+    for rel in [*files, *folders]:
+        if not _plain_rel(rel):
+            return f"it names {str(rel)[:200]!r}, which is not a file or folder inside the recipe's folder"
+    if len({rel.casefold() for rel in files}) != len(files):
+        return "it names one file twice"
+    for shas in files.values():
+        if not (isinstance(shas, list) and len(shas) == 2 and all(x is None or (isinstance(x, str) and _SHA_FORM.fullmatch(x)) for x in shas)):
+            return "a kept text is not named by its SHA-256"
+    return None
+
+
 class Journal:
     """The edit list of a folder of recipe files, on disk: every change written, the texts before and after kept by SHA-256.
 
@@ -1208,7 +1262,11 @@ class Journal:
     (`journal.jsonl`, one line per event, and `texts/<sha256>`). The events are only appended: a change, an undo of the
     last change, a redo. Undo puts the texts before back byte for byte (a file the change made is deleted); redo puts the
     texts after back; a new change after an undo clears the redo list. Undo and redo compare the SHA-256 of every file
-    with the journal first: a file changed outside the journal is never overwritten, and nothing is changed."""
+    with the journal first: a file changed outside the journal is never overwritten, and nothing is changed.
+
+    The journal on disk is not trusted (it may come with a session from somebody else, or be changed by hand): every line is
+    checked before it is used, a file or folder it names lies inside `root` also after links are followed, and a kept text is
+    read only from `store` and only when its content has the SHA-256 it is named by."""
 
     def __init__(self, root: Union[str, Path], store: Union[str, Path], clock: Callable[[], str] = now_iso) -> None:
         self.root = Path(os.path.normpath(Path(root).absolute()))
@@ -1219,9 +1277,48 @@ class Journal:
 
     # reading the state
     def _events(self) -> List[dict]:
-        if not self._log.exists():
+        """The lines of the journal, each checked, in an order that can have happened; `EditRefused` at the first that is not."""
+        if not os.path.lexists(self._log):
             return []
-        return [json.loads(line) for line in self._log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if not _lies_in(self._log, self.store) or not self._log.is_file():
+            raise _damaged("journal.jsonl is not a file of the journal's folder")
+        try:
+            text = self._log.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise _damaged(f"journal.jsonl cannot be read ({type(error).__name__})")
+        events: List[dict] = []
+        done = undone = 0
+        # split at "\n" only: a written line may hold other line separators inside a text (U+2028)
+        for number, line in enumerate(text.split("\n"), 1):
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line, object_pairs_hook=_no_key_twice)
+            except (ValueError, RecursionError):
+                raise _damaged(f"line {number} cannot be read")
+            problem = _event_problem(event)
+            if problem is None:
+                kind = event["event"]
+                if (kind == "undo" and not done) or (kind == "redo" and not undone):
+                    problem = f"there is nothing to {kind} at this point"
+                elif kind == "change":
+                    done, undone = done + 1, 0
+                else:
+                    step = -1 if kind == "undo" else 1
+                    done, undone = done + step, undone - step
+            if problem:
+                raise _damaged(f"line {number}: {problem}")
+            events.append(event)
+        return events
+
+    def check(self, *, texts: bool = False) -> List[dict]:
+        """The lines of the journal when they can all be used, else `EditRefused`; with `texts`, also every kept text a change
+        names is there with the SHA-256 it is named by. Nothing is written."""
+        events = self._events()
+        if texts:
+            for sha in {s for e in events if e["event"] == "change" for shas in e["files"].values() for s in shas}:
+                self._text(sha)
+        return events
 
     def _state(self) -> Tuple[List[dict], List[dict], bool]:
         """(the changes in force, the changes that can be redone, whether undone changes were dropped by a new change)."""
@@ -1255,27 +1352,50 @@ class Journal:
     def _rel(self, file: Path) -> str:
         file = Path(os.path.normpath(Path(file).absolute()))
         try:
-            return file.relative_to(self.root).as_posix()
-        except ValueError:
+            rel = file.relative_to(self.root).as_posix()
+            self._path(rel)
+        except (ValueError, EditRefused):
             raise EditRefused(f"the file {file} is outside the folder of this journal ({self.root})")
+        return rel
+
+    def _path(self, rel: str) -> Path:
+        """The file or folder `rel` of the journal's root; refused when it is not below the root, also after links are followed."""
+        path = self.root / rel
+        if not _plain_rel(rel) or not _lies_in(path, self.root):
+            raise _damaged(f"{rel[:200]!r} is not inside the recipe's folder")
+        return path
 
     def _keep(self, data: Optional[bytes]) -> None:
         if data is None:
             return
+        if not _lies_in(self._texts, self.store):
+            raise _damaged("the folder of the kept texts leads outside the journal")
         self._texts.mkdir(parents=True, exist_ok=True)
         target = self._texts / _sha(data)
         if not target.exists():
             _write_bytes(target, data)
 
     def _text(self, sha: Optional[str]) -> Optional[bytes]:
-        return None if sha is None else (self._texts / sha).read_bytes()
+        if sha is None:
+            return None
+        path = self._texts / sha
+        if not _SHA_FORM.fullmatch(sha) or not _lies_in(path, self.store) or not path.is_file():
+            raise _damaged(f"the kept text {sha[:200]!r} is not there")
+        data = path.read_bytes()
+        if _sha(data) != sha:
+            raise _damaged(f"the kept text {sha} does not have the content it is named by")
+        return data
 
     def _current(self, rel: str) -> Optional[str]:
-        path = self.root / rel
-        return _sha(path.read_bytes()) if path.exists() else None
+        path = self._path(rel)
+        if not path.exists():
+            return None
+        if not path.is_file():
+            raise _damaged(f"{rel!r} is not a file")
+        return _sha(path.read_bytes())
 
     def _put(self, rel: str, data: Optional[bytes]) -> None:
-        path = self.root / rel
+        path = self._path(rel)
         if data is None:
             if path.exists():
                 path.unlink()
@@ -1307,8 +1427,12 @@ class Journal:
 
     def _append(self, event: dict) -> None:
         self.store.mkdir(parents=True, exist_ok=True)
-        with open(self._log, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+        with open(self._log, "a+b") as handle:
+            if handle.seek(0, os.SEEK_END):
+                handle.seek(-1, os.SEEK_END)
+                if handle.read(1) != b"\n":          # a last line that lost its newline: the new line is never joined to it
+                    handle.write(b"\n")
+            handle.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
 
@@ -1322,9 +1446,9 @@ class Journal:
             self._keep(fc.before)
             self._keep(fc.after)
         made = self._folders_to_make(rel for rel, fc in files.items() if fc.after is not None)
+        events = self._events()          # read before anything is written: a damaged journal stops the change
         for rel, fc in files.items():
             self._put(rel, fc.after)
-        events = self._events()
         line = {"event": "change", "n": sum(1 for e in events if e["event"] == "change") + 1, "time": self.clock(),
                 "origin": origin, "what": change.what,
                 "files": {rel: [_sha(fc.before), _sha(fc.after)] for rel, fc in files.items()}}
@@ -1338,10 +1462,13 @@ class Journal:
         for rel, shas in entry["files"].items():
             if self._current(rel) != shas[expected]:
                 raise EditRefused(f"The file {rel} was changed outside BLUEPRINT; {word} stopped. Nothing was changed.")
-        for rel, shas in entry["files"].items():
-            self._put(rel, self._text(shas[side]))
-        if side == 0:
-            self._drop_folders(entry.get("folders", ()))
+        texts = {rel: self._text(shas[side]) for rel, shas in entry["files"].items()}      # all of them, before anything is written
+        folders = entry.get("folders", []) if side == 0 else []
+        for folder in folders:
+            self._path(folder)
+        for rel, data in texts.items():
+            self._put(rel, data)
+        self._drop_folders(folders)
         self._append({"event": word, "n": entry["n"], "time": self.clock()})
         return entry
 
@@ -1422,6 +1549,20 @@ def set_field_format(table_path: Sequence[PathPart], field: str, form: str, *, p
             raise EditRefused(f"The field {field} has no format to remove")
         return RemoveKey(path + ("format",))
     return SetValue(path + ("format",), text) if present else AddKey(path, "format", text)
+
+
+def set_field_scale(table_path: Sequence[PathPart], field: str, scale: str, *, present: bool) -> Edit:
+    """The edit that writes how many digits after the point the Decimal `field` keeps (`scale`); an empty text removes the key. `present`: the field has the key now.
+    A text that is not a whole number is refused here; what a number cannot be is said by the checker (FD08)."""
+    path = tuple(table_path) + ("input_fields", field)
+    text = str(scale).strip()
+    if not text:
+        if not present:
+            raise EditRefused(f"The field {field} has no scale to remove")
+        return RemoveKey(path + ("scale",))
+    if not text.isdigit():
+        raise EditRefused(f"The scale of {field} is a whole number (the digits after the point), not {text!r}")
+    return SetValue(path + ("scale",), int(text)) if present else AddKey(path, "scale", int(text))
 
 
 def delete_field(table_path: Sequence[PathPart], field: str) -> RemoveKey:

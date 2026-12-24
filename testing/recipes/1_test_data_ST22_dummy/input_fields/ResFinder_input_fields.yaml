@@ -19,3 +19,7 @@ overlap:
   original_name: "%Overlap"
   type: Float64
   ui_label: "Overlap %"
+accession:
+  original_name: "Accession"
+  type: String
+  ui_label: "NCBI Accession"

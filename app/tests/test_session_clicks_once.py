@@ -264,7 +264,7 @@ def test_delete_all_that_fails_says_what_was_and_was_not_deleted(tmp_path, monke
         assert len(errors) == 1, live.notes
         text = errors[0]
         assert "1 session(s) were deleted" in text and keys[1][:24] in text and "folder is locked" in text, text
-        assert "1 session(s) are still there" in text or "are still there" in text, text
+        assert "1 could not be deleted" in text, text
         assert ". Suggestion:" in text, text
         assert [s["session_id"] for s in live.manager.list_all_sessions()] == [keys[1]], "what the text says is what is on disk"
     asyncio.run(scenario())
@@ -291,4 +291,4 @@ def test_the_manager_reports_what_it_deleted_before_the_failure(tmp_path):
     manager.delete_session = lambda key: (_ for _ in ()).throw(OSError("locked")) if key == keys[1] else real(key)
     with pytest.raises(SessionDeleteError) as caught:
         manager.delete_all_sessions()
-    assert caught.value.deleted == [keys[0]] and caught.value.failed_key == keys[1] and caught.value.not_attempted == []
+    assert caught.value.deleted == [keys[0]] and [k for k, _ in caught.value.failed] == [keys[1]]

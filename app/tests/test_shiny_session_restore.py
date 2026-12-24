@@ -272,11 +272,22 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
             sm.delete_session(key)
 
 
+def _view_of(page: Page) -> dict:
+    """What the user sees of HOME: the recipe in the selector, the mode, the group tabs and the open one."""
+    return page.evaluate("""() => ({
+        recipe: document.querySelector('#data_analysis_recipe_id')?.value,
+        mode: document.querySelector('#home_mode input:checked')?.value,
+        tabs: [...document.querySelectorAll('#home_groups_nav .nav-link')].map(e => e.textContent.trim()),
+        open: document.querySelector('#home_groups_nav .nav-link.active')?.textContent.trim(),
+    })""")
+
+
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
                     reason="Session panel only present for interactive app features files")
-def test_restore_of_a_session_of_another_recipe_goes_on_to_the_other_checks_and_is_refused_once_on_its_data(page: Page, shiny_app: ShinyAppProc, tmp_path):
+def test_restore_of_a_session_of_another_recipe_goes_on_to_the_other_checks_and_is_refused_once_on_its_data_and_the_view_stays(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """Eve 2026-12-21: a session of another recipe is no longer refused for its recipe: its Restore goes on to the checks that decide whether it may run (here the data: the seeded session holds a
-    file of its own, so it is refused once), no 'Session restored', and the steps of the session do not reach the view. The view has moved to the session's recipe (the selector follows the session)."""
+    file of its own, so it is refused once), no 'Session restored', and the steps of the session do not reach the view. RESTORE-REFUSAL-LEAVES-VIEW: every check is made before anything is
+    switched, so the view is as it was before the click: the same recipe in the selector, the same plot tab, the same mode, the same audit steps."""
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
     sm = SessionManager(bootloader.get_location("user_data"))
@@ -295,10 +306,14 @@ def test_restore_of_a_session_of_another_recipe_goes_on_to_the_other_checks_and_
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
         before = _reasons(page)
         restored_before = _seen(page, "Session restored")
+        view_before = _view_of(page)
         _show_card(page, "restore_refused", button)
         page.locator(button).click()
-        _notices(page, "refused restore", "was not restored: its data could not be compared", 1)
+        _notices(page, "refused restore", "was not restored: ", 1)
         _free(page, "refused restore")
+        page.wait_for_timeout(2000)      # a switch of the recipe would reach the selector within this
+        _free(page, "refused restore, settled")
+        assert _view_of(page) == view_before, "a refused Restore changed the view"
         assert _seen(page, "Session restored") == restored_before, "a refused session was reported as restored"
         assert SAVED_REASON not in _reasons(page), "the audit steps of the session reached the view although the restore was refused"
         seen = " ".join(page.evaluate("() => window.__seenNotices"))

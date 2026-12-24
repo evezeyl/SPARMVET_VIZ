@@ -724,3 +724,57 @@ def test_a_part_of_the_steps_of_a_copy_is_tried_without_the_place_that_only_the_
     assert "audit_for_q" not in str(tried) and plot_from_of(tried, "q") == "A", "the made place and the plot's new from: are not there"
     whole = without_empty_made_places(with_audit_steps(base_of(audit.recipe), steps), base)
     assert "audit_for_q" in str(whole) and integrity_errors(whole, base) == [], "a made place that holds its step stays"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# AUDIT-FALSE-LINE-ORIGINAL-STEP-REMOVED: the line "An original step was removed" is said only when a step is gone
+# ---------------------------------------------------------------------------------------------------------------------
+
+REMOVED = "An original step was removed"
+
+
+@pytest.mark.parametrize("place", ["T1:A", "T2:ab_t2", "T3:ab_t3"])
+def test_an_original_that_holds_audit_steps_is_refused_without_saying_a_step_was_removed(place):
+    """An audit recipe of an export taken as a recipe: it is refused as not being an original, and no step of it is said to be removed (none is)."""
+    exported = original()
+    put_audit(exported, place, written(FILTER_V, "audit_99999999_1"))
+    audit = start(exported)
+    add_step(audit, place, FILTER_W, WHY)
+    errors = integrity_errors(audit.recipe, exported)
+    assert any("already holds audit steps" in e for e in errors), errors
+    assert not any(REMOVED in e for e in errors), errors
+
+
+@pytest.mark.parametrize("place", ["T1:A", "T2:ab_t2", "T3:ab_t3"])
+def test_no_removed_line_for_sound_or_added_steps(place):
+    """Steps added after, two equal own steps, an audit step equal to an own step, and an own step written after an audit step or before it: none of them is a removal."""
+    base = original()
+    container, key = holder(base, place)
+    container[key]["steps"].extend([copy.deepcopy(FILTER_V), copy.deepcopy(FILTER_V)])
+    audit = start(base)
+    add_step(audit, place, FILTER_V, WHY)
+    add_step(audit, place, FILTER_V, WHY)
+    assert integrity_errors(audit.recipe, base) == []
+    for extra_at in (0, None):
+        damaged = copy.deepcopy(audit.recipe)
+        held, k = holder(damaged, place)
+        held[k]["steps"].insert(extra_at if extra_at is not None else len(held[k]["steps"]), copy.deepcopy(FILTER_W))
+        errors = integrity_errors(damaged, base)
+        assert any("A step that is not an audit step was added" in e for e in errors), errors
+        assert not any(REMOVED in e for e in errors), errors
+
+
+def test_a_step_in_a_plot_entry_is_not_said_to_be_a_removed_step():
+    base = original()
+    damaged = copy.deepcopy(base)
+    damaged["analysis_groups"]["g"]["plots"]["u"]["tier3"] = {"steps": [written(FILTER_V, ID1)]}
+    errors = integrity_errors(damaged, base)
+    assert errors and not any(REMOVED in e for e in errors), errors
+
+
+def test_a_step_that_is_really_gone_is_still_said():
+    base = original()
+    damaged = copy.deepcopy(base)
+    container, key = holder(damaged, "T2:ab_t2")
+    del container[key]["steps"][0]
+    assert any(REMOVED in e for e in integrity_errors(damaged, base))

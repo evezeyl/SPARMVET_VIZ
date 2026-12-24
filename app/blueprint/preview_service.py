@@ -59,6 +59,7 @@ from app.shared.engines import PlotEngines
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
+from utils.links import is_any_link
 from utils.recipe_tiers import join_from, named_place_index, plot_entries
 from utils.table_keys import DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 
@@ -193,7 +194,7 @@ class PreviewService:
         folder = session.folder / PREVIEW_DIR
         own = Path(os.path.realpath(session.folder))
         real = Path(os.path.realpath(folder))
-        if folder.is_symlink() or not real.is_relative_to(own) or real == own:
+        if is_any_link(folder) or not real.is_relative_to(own) or real == own:
             raise ValueError(f"The preview folder of the session '{session.name}' does not lie inside the session's own folder ({folder} is {real}); "
                              "the preview writes nowhere else. Remove the link and open the session again.")
         return folder

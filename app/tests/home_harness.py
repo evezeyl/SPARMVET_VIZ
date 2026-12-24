@@ -11,7 +11,9 @@ that a test can call them without a browser. The mode, the data choice and the s
 `ViewWorld` is a recipe with two source tables (T with a tier-1 step, M), a join J of them with a tier-2 step, and four plots: on a table
 (`p_table`), on a join (`p_join`), on a join with its own tier-3 steps (`p_steps`), and `p_nojoin_t2` (a plot on T, a table without tier-2 steps).
 """
+import html
 import json
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -106,6 +108,13 @@ analysis_groups:
         clear_data_analysis_recipe_cache()
 
 
+def box_sent(drawn) -> dict:
+    """The `fb_box_for` input a browser takes from the drawn value box of the filter (`filter_value_ui`): the column and kind of box it was drawn for. Without it "+ Add" refuses."""
+    found = re.search(r'id="fb_box_for"[^>]*?value="([^"]*)"', str(drawn))
+    assert found, f"the value box holds no `fb_box_for`: {drawn}"
+    return {"fb_box_for": html.unescape(found.group(1))}
+
+
 class Home:
     """`define_server` with fakes. `readers` holds what HOME hands to the filter handlers and the export; `outputs` the render functions by id."""
 
@@ -115,6 +124,9 @@ class Home:
         self.readers, self.outputs, self.effects, self.drawn, self.notes = {}, {}, {}, {}, []
         self.drawn_kw = {}         # plot id -> the keyword arguments of the last draw (the aesthetic override, i.e. the Reshuffle pin)
         self.filter_effects = {}
+        # Speed only. Every `reactive.Value` reads the whole call stack (`inspect.stack()`) to guess the name of the variable that holds it, about 6 s for one HOME. Shiny uses
+        # that name only to label its telemetry (OpenTelemetry), never to run anything, so without it the values behave the same. `monkeypatch` puts the method back after the test.
+        monkeypatch.setattr(reactive.Value, "_try_infer_name", lambda self: None)
         monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
         monkeypatch.setattr(reactive, "Calc", lambda fn: fn)
         monkeypatch.setattr(render, "ui", lambda fn=None, **k: (self.outputs.setdefault(fn.__name__, fn) and fn) if fn else (lambda f: f))
@@ -214,6 +226,11 @@ class Home:
         self.filter_effects = {}
         handlers.define_filter_audit_server(mock.MagicMock(), self._output, mock.MagicMock(), **kw)
         return self.filter_effects
+
+    def box_sent(self) -> dict:
+        """What the page sends back when the value box of the filter is drawn: the hidden `fb_box_for` of the REAL `filter_value_ui` (needs `filter_handlers`)."""
+        with reactive.isolate():
+            return box_sent(self.outputs["filter_value_ui"]())
 
     def entry(self, plot_id: str) -> dict:
         return self.cfg.raw_config["analysis_groups"]["g"]["plots"][plot_id]

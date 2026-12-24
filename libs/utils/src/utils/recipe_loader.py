@@ -19,7 +19,7 @@ compares them on every shipped recipe).
 # @deps
 # provides: function:load_recipe, function:check_recipe_file, class:RecipeReadCache
 # consumes: libs/utils/src/utils/strict_yaml.py, libs/utils/src/utils/config_loader.py (project_root_of, include_refusal), libs/utils/src/utils/recipe_check.py
-# consumed_by: libs/utils/tests/test_recipe_loader.py, libs/utils/tests/test_recipe_loader_cache.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumed_by: libs/utils/tests/test_recipe_loader.py, libs/utils/tests/test_recipe_loader_cache.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, app/src/bootloader.py (_recipe_files)
 # doc: .claude/design/recipe_format_spec.md (sections 5.2, 6.1; checks T01, T02, T07, T10, T11, T13)
 # @end_deps
 """
@@ -98,10 +98,13 @@ def _sha_of(path: str) -> Optional[str]:
 
 
 def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Path]] = None,
-                cache: Optional[RecipeReadCache] = None) -> Tuple[Optional[dict], List[Problem]]:
+                cache: Optional[RecipeReadCache] = None,
+                opened: Optional[List[str]] = None) -> Tuple[Optional[dict], List[Problem]]:
     """Read a recipe file and its fragments; returns (the recipe or None, the problems of reading it).
 
-    `cache`: see `RecipeReadCache`; the result is the same with or without it."""
+    `cache`: see `RecipeReadCache`; the result is the same with or without it.
+    `opened`: a list that receives the path of every include target the loader reads or looks for (also a missing or broken one, never a refused one);
+    it is filled as the files are read, so it holds them also when the load raises."""
     path = Path(path)
     problems: List[Problem] = []
     root = os.path.realpath(str(include_root)) if include_root else project_root_of(path)
@@ -126,12 +129,16 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
                    else f"put the fragment inside the project ({root}) and write its path relative to the recipe")
             problems.append(_problem("T11", f"!include {name}", f"the include target is {refusal}", fix))
             return {}
+        if opened is not None:
+            opened.append(target)
         if cache is None:
             return read(name, target, resolved)
         key = (resolved, str(base), root)
         entry = cache._entries.get(key)
         if entry is not None and all(sha(p) == s for p, s in entry.deps.items()):
             cache.reused += 1
+            if opened is not None:
+                opened.extend(p for p in entry.deps if p != resolved)
             for collected in reading:
                 collected.update(entry.deps)
             problems.extend(entry.problems)

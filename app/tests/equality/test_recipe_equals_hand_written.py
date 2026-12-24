@@ -40,7 +40,13 @@ def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     assert clean("ResFinder").height == 57 and clean("PlasmidFinder").height == 84  # the best hit rule keeps 41 of 70 and 79 of 163 hits (D-0757), plus one line for each sample with no hit above threshold (D-0776) and for the samples the file lacks
     assert dirty("metadata_schema").null_count().row(0) != (0, 0, 0, 0)  # missing values in the metadata
     assert dirty("metadata_schema").filter(pl.col("sample_id").is_not_null())["sample_id"].is_duplicated().any()
-    assert dirty("ResFinder").filter(pl.col("identity").is_nan()).height > 0  # a NaN is kept by a > filter
+    # the files hold NaN hits, which the computer counts as above every threshold; none of them may reach a table (D-0113), so none can be a best hit or be counted
+    files = scenarios.files_of("dirty")
+    for key, table, column in (("amr", "ResFinder", "identity"), ("amr", "ResFinder", "overlap"), ("plasmid", "PlasmidFinder", "overlap")):
+        read = pl.read_csv(files[key], separator="\t", infer_schema=False)
+        assert read[f"%{column.capitalize()}"].str.to_lowercase().eq("nan").sum() > 0, (table, column)
+        for name in (table, f"{table}_with_metadata"):
+            assert dirty(name)[column].is_nan().sum() == 0, (name, column)
     # the left join with the metadata (D-0586, D-0633) loses no row of ResFinder: a key with no match stays with empty metadata, a duplicated key adds rows
     assert dirty("ResFinder_with_metadata").height >= dirty("ResFinder").height
     assert dirty("ResFinder").join(dirty("metadata_schema"), on="sample_id", how="anti").height > 0

@@ -36,9 +36,7 @@ T2 or a T3 of the recipe) it is written, and (mandatory) *why* you made the chan
 
 ## Why this matters for publication
 
-When you submit a paper, a reviewer or editor may ask: "Why did you remove sample S2?" Without the audit pipeline, your answer is "I remember… I think it was the contamination." With the audit pipeline, the answer is in the exported report:
-
-> ⚠️ **[Primary key affected]** Excluded sample `S2` from all plots (reason: poor sequencing quality, see lab notebook entry 2026-04-12).
+When you submit a paper, a reviewer or editor may ask: "Why did you remove sample S2?" Without the audit pipeline, your answer is "I remember… I think it was the contamination." With the audit pipeline, the answer is in the export: each step is listed with what it did, where it was written, why, the rows and samples it removed, the plots it changes and the date.
 
 Every removal is named, dated, and justified. You take responsibility for the decision; the report makes that responsibility visible.
 
@@ -73,7 +71,7 @@ In Audit mode a bar called **Create an audit step** sits above the data preview.
 
 - **Where it is tried.** At the place shown. If you chose other places in **Path of the data**, the place shown must be one of them (otherwise the app says "First clicked shown, N other places not shown. Select individually to show. Nothing was tried.", and tries nothing), and the step is then tried at **all** the places you chose. If the condition does not fit one of them (the column is not there, or has another type), the app names that place and tries nothing.
 - **What you see.** A small panel under the Filters buttons says, for each place, how many rows the step removes **there** ("removes no row" is said plainly: it may mean you chose the wrong place), and what is built from those places (a count and a list, each marked "table changed" or "no row changed"; this is information, not something to tick). Press **Show** beside a place or a reached item to look at it with the step tried. While the app counts, a line says so.
-- **The three states, always in words.** "Original Recipe", "Audited: Steps applied to Recipe" and "TRIAL: Nothing applied, saved, nor exported." (the words of `audit_place_view.py:74-76`; they are provisional) The table, the title, the badge, the band above the table and the figure all say which one you are looking at. An item the step does not change says "The step you are trying does not change this."
+- **The three states, always in words.** "Original Recipe", "Audited: Steps applied to Recipe" and "TRIAL: Nothing applied, saved, nor exported." The table, the title, the badge, the band above the table and the figure all say which one you are looking at. An item the step does not change says "The step you are trying does not change this."
 - **Compare beside a trial.** With Compare on, the left pane is "Before this step" (your applied steps as they are now), the right pane is the trial, and a switch lets you show the original on the left instead.
 - **When a trial ends.** Press **Discard**, or it ends by itself, with one plain notice, when you change the condition, change the places chosen, leave Audit mode, open another recipe, restore a session, or add or remove a step.
 
@@ -83,7 +81,7 @@ The flow reads from left to right: build the step and press **Try** on the left,
 
 - **One act per place.** Look at the table at a place (use **Show**), then press **Confirm and add** there: it records "User verified" with the time and your initials and writes the step at **that place only**. The other places stay pending and unchanged. The button stays disabled, with one line that says why, until there is a reason.
 - **The rest is tried again.** After each add the effect at the places still pending is computed again on the new state (the first place is audited now), and a notice says so. The reason is then locked: the same at every place. When the last place is written the trial ends and the condition you built is cleared.
-- **Leaving with places pending.** If you press **Discard** when some places are written and others are not, the app asks once: "2 places have no step. Leave them out?". Any other end of the trial names the places that have no step. A decision written at only some places is flagged in the audit panel and in the export, because the tables and figures built from the places without the step keep the rows it removes elsewhere.
+- **Leaving with places pending.** If you press **Discard**, a new **Try** or a session **Restore** when some places are written and others are not, the app first asks: "2 places have no step. Leave them out?". Any other end of the trial names the places that have no step. A decision written at only some places is flagged in the audit panel and in the export, because the tables and figures built from the places without the step keep the rows it removes elsewhere.
 - **If something goes wrong,** nothing is applied: the notice says so and you try the step again.
 - **The audit log and the export.** Each add and each removal is a record of the **audit log** of the session (who, when, why, the place, the rows before and after, and the ids of the removed rows, all of them). The export holds the log (`audit_log.jsonl` and its readable view `audit_log.md`), and for each decision the places written and not written (`audit_steps.yaml`, `decisions`, the README and the report).
 - **Remove a step** with the bin on its card, as always; it is removed at that place only, the session is saved without it, so a Restore does not bring it back.
@@ -163,9 +161,9 @@ The reason isn't just for others — it's for you in six months when you're resp
 
 ## Primary keys — extra care needed
 
-A **primary key** is a column that links your tables together. In a typical SPARMVET project the primary key is `sample_id`; in long-format AMR data, gene identifiers can also serve as join keys. SPARMVET takes as the entity key the column that your recipe declares with `is_entity_id: true`, and a column that a join of the recipe equates with it; "remove from all the data" is offered only for such a key, and a recipe that declares none gets no such option. The block on dropping a key column (below) uses the columns that a later join reads as keys, declared or not, and follows them through renames, never by name alone. Two warnings judge by the column name: HOME's warning on a filter of a key column takes the names of the join key columns, and "remove from all the data", when asked for a column with no place, judges the column by its name. See [Good Practice for Writing Recipes](good_practice_recipes.qmd), "Declare the ID key".
+A **primary key** is a column that links your tables together. In a typical SPARMVET project it is `sample_id`; in long-format AMR data, gene identifiers can also be join keys. The warning on a filter goes by the column name: it appears for a column that has the name of a join key of the recipe. The block on dropping a column (below) is different: it follows the column through renames to the joins that read it later. See [Good Practice for Writing Recipes](good_practice_recipes.qmd), "Declare the ID key".
 
-When you target a primary key with an audit decision, SPARMVET applies extra rules:
+When you target a primary key with an audit step, two rules apply:
 
 ### Dropping a primary-key column is **blocked where a later join still uses it**
 
@@ -175,21 +173,19 @@ If your need is to *anonymize* the IDs in the published report (e.g. the journal
 
 ### Filtering rows on a primary key is **allowed** (with a warning)
 
-You *can* filter on a primary-key column — for example `sample_id == "S2"` to keep only that sample. SPARMVET keeps the node as a regular `filter_row` and **does not silently convert it** to an exclusion. The semantics are: the operator does exactly what it says (`eq` keeps the matched value; `ne`/`not_in` excludes it).
+You *can* filter on a primary-key column — for example `sample_id == "S2"` to keep only that sample. The step stays a row filter; the app **does not turn it** into an exclusion. The semantics are: the operator does exactly what it says (`eq` keeps the matched value; `ne`/`not_in` excludes it).
 
-A ⚠️ **Primary key** banner is added to the node automatically, on the card of the step in the right-sidebar audit panel, to remind you that this decision changes which samples flow into joined plots downstream.
+The panel of the trial says that the step targets a join key, and a ⚠️ **Primary key** line is shown on the card of the step in the right panel, to remind you that this decision changes which samples flow into joined plots downstream.
 
 If your intent is *exclusion* ("remove S2 from everything"), use `ne` or `not_in` directly — the audit will then read as "rows removed where `sample_id == S2`" which is exactly the right framing for a methods section.
 
 > Earlier behaviour (pre-2026-04-30) silently converted `eq`/`in` on a PK to `ne`/`not_in` — that turned "select X" into "remove X" without a clear UI cue and was confusing. The current rule is: **the operator is the truth**; the warning is the safety rail.
 
-### The primary-key warning is permanent
+### The primary-key warning stays on the card
 
-Every audit node that targeted a primary key carries a `⚠️ Primary key — Primary ID/Key alignment` banner in the audit panel. The same warning persists into the exported report:
+Every added step that targeted a primary key carries a `⚠️ Primary key — Primary ID/Key alignment` line on its card in the right panel. The exported report does not repeat this line.
 
-> ⚠️ **[Primary key affected]** Excluded sample `S2` from all plots…
-
-This is **not** an error or a complaint — it's a marker for you and your readers: "this decision changes which samples appear across joined plots; the user owns this decision". It's expected to be present in many real audit reports.
+This is **not** an error or a complaint — it's a marker for you and your readers: "this decision changes which samples appear across joined plots; the user owns this decision".
 
 ## When *not* to use a primary-key exclusion
 
@@ -202,7 +198,7 @@ Don't do that. The correct framing is: *filter on the `value` column where `valu
 - **Wrong**: "Excluded sample S2." → reader thinks S2 was a bad sample.
 - **Right**: "Filtered to similarity ≥ 90." → reader understands S2 simply had no similarities meeting the threshold.
 
-The first hides analytical context the reader needs. The second is honest. SPARMVET's automatic conversion of primary-key filters to exclusions only triggers when you explicitly target the key column — so as long as you build your filter on the `value` column instead, no conversion happens.
+The first hides analytical context the reader needs. The second is honest.
 
 ## Use cases summary
 
@@ -218,7 +214,7 @@ You discover S2 was mis-labelled or contaminated upstream. It shouldn't be in an
 
 **Case C — Long-format value filter (not a sample-ID exclusion).**
 Your long-format table has rows like `(sample, gene, similarity)`. You want similarity ≥ 90.
-→ Build the filter on the `similarity` column, not on `sample`; write it at the place that plot reads, with "Only `<plot>`" if other plots read that place too. No primary-key warning fires (similarity isn't a join key). If S2 ends up with no rows, the audit correctly says "filtered to similarity ≥ 90" rather than "excluded S2".
+→ Build the filter on the `similarity` column, not on `sample`; write it at the place that plot reads, with "Only `<plot>`" if other plots read that place too. No primary-key warning appears (similarity isn't a join key). If S2 ends up with no rows, the audit correctly says "filtered to similarity ≥ 90" rather than "excluded S2".
 
 ## Saving and restoring your work
 
@@ -228,10 +224,10 @@ Nothing is restored or loaded by itself. When you choose a template, the app lis
 
 The panel has these actions (the words are as built):
 
-- **Restore**: loads the newest save of the session. It is refused, and nothing is applied, when the session was made on other main data (the app names each table that differs, with its file name and date). A session of another recipe is not refused: it runs on its own copy of its recipe, and the recipe selector moves to it. A different metadata file is not a refusal: the app restores and gives a notice.
-- **Export session (.zip)**: downloads the session folder (its register and its saves, no data) for archiving or sharing.
-- **Import session (.zip)**: loads a session zip, one exported by another person or another machine. If the app already has a session for the same recipe content and the same data, the import is refused and the app names the stored session: use it, or delete it and import again. You are asked to choose Replace, Keep both or Cancel only when the same session key comes with different data.
-- **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove the session and its saves. The copies of data you uploaded that only this session used are removed too, and the dialog names them with their size.
+- **Restore**: loads the newest save of the session. When a trial is written at some places and pending at others, it asks first. It is refused, and nothing is applied, when the session was made on other main data (the app names each table that differs, with its file name and date). A session of another recipe is not refused: it runs on its own copy of its recipe, and the recipe selector moves to it. A different metadata file is not a refusal: the app restores and gives a notice.
+- **Export session (.zip)**: downloads the whole session folder for archiving or sharing: the register, every save, the session's copy of the recipe, **the copies of your data files** and the logs. Check that you may share the data before you send the file.
+- **Import session (.zip)**: loads a session zip, one exported by another person or another machine. A session counts as one you already have when it has the same recipe, the same data files and the same audit steps. A different metadata file does not make it a different session. Such an import is refused; the app names the stored session, and that session can be used. A session with other audit steps is not refused for this. You are asked to choose Replace, Keep both or Cancel when the zip has the same session key as a stored session but is not such a duplicate. Replace removes the stored session.
+- **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove for good the session folder (your audit steps, its copy of the recipe and its copies of the data files), its audit log and its log of ids. Your own original files are not touched. Exports you made before stay. Deleting a session does not erase every copy of the data: the app keeps its own copy of each export (folder `SPARMVET-VIZ_APP/exports`) and the tables it has built (`tables`, `audit_tables`). If the data must be erased, ask the person who runs the app to remove these too.
 
 **Do not edit the files of a session or of an export by hand.** Every save records a checksum of its audit steps. At Restore and when you import a session .zip, a save whose audit steps do not match their checksum, or a save that has no checksum (for example one written by an older version), is refused with a plain line, and nothing is applied or written. To work again, restore from a copy of the session folder or start a new session.
 
@@ -288,7 +284,7 @@ The choice is carried to the audit step, the export and the report ("between 90 
 | `eq`      | `=`    | selectize multi-pick    | (auto-promoted to `in` when multiple values selected) |
 | `ne`      | `≠`    | selectize multi-pick    | (auto-promoted to `not_in` when multiple values selected) |
 
-Set-membership comparisons cast both sides to string, so a numeric column declared `discrete` (via `plotnine_scale_x_discrete` in the data analysis recipe) still works with the selectize picker.
+`in` and `not_in` compare values in the type of the column (numbers as numbers, dates as dates); only a Categorical column, or a column of unknown type, is compared as text.
 
 ### Auto-promotion rules
 
@@ -299,17 +295,13 @@ The filter row stores a single `op` field but the underlying logic adapts when t
 
 This is intentional — picking multiple values from the selectize implies set membership.
 
-### Type coercion (defensive)
+### A value of another type
 
-Numeric column + string operand (e.g. user typed `"2022"` for a Float64 year column) — the apply-time coercion converts the string to the column's native dtype. Both filter paths (data preview and plot render) do this identically.
+A value held as text for a number, date or true/false column (for example a step saved earlier) is read in the type of the column: `"2022"` becomes the number 2022 for a number column. A value that cannot be read in that type is refused with a message; it is never guessed.
 
-If a string operand reaches a numeric column despite the dtype-aware widgets, a warning fires in the server log:
+### Rows with no value
 
-```
-[filter] ⚠️ string operand on numeric column 'year' (Float64); coercing '2022'
-```
-
-This means the widget bypassed its own type contract; not user-facing but worth flagging in dev.
+Under each filter the box **Keep the rows with no value in this column** says what happens to rows that are empty in that column, with the number of such rows. It starts ticked for "not equal" and "none of" and unticked for the others. Check it before you add the step.
 
 ### Regression test
 

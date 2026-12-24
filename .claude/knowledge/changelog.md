@@ -10,6 +10,11 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 - A proposed date field (new recipe, "Propose the fields") carries `format: '%Y-%m-%d'`; dates that also fit year-day-month are proposed as `String`. BLUEPRINT's field table has a box for `format`.
 - The Gallery examples `point_simple` and `point_faceted` write `%Y-%m-%d` (pictures unchanged).
 
+- ⚠️ 🔑 **Every `Decimal` field states `scale`** (new check FD08). A recipe without it is refused, and a value with more digits after the point than `scale` is refused by name when read (before: `1.234` became `1` without a word). BLUEPRINT's field table has a box for it.
+- ⚠️ A number too large for its Float type (`1e400`) and a date outside what `time_unit: ns` can hold are refused by name; before they became infinite, or another date.
+- ⚠️ 🔑 **Text becomes a date only with a written format, in formulas and type steps too** (item 418). `str.to_date()`, `str.strptime` and a cast of a text column to `Date`, `Datetime` or `Time` (formula or `polars_cast`) are refused, at the recipe check (ST06, ST18) and at the run. Write the format: declare the column with `type: Date` and `format`, or use `pl.col('x').str.to_date('%d/%m/%Y')`.
+- ⚠️ The same rule holds for the steps of a join, for column patterns (`^wo.*$`) and for `Enum` text; a formula with `%Y` that reads `24` as the year 24 is refused at the run; a type step to `Decimal` is refused (new check ST19); a typed filter gives the right rows for every date (before, a date after 2262 or before 1677 was wrapped on a nanosecond column). Stored tables are built once again (cache version 8).
+- A table with times finer than a microsecond can be drawn: the picture cuts them to microseconds and says so; the data preview shows every digit (TIME-NANOSECONDS-DRAW-1).
 ---
 
 ## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517)

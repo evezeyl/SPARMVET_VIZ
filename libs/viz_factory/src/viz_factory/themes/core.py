@@ -195,8 +195,8 @@ def handle_theme_538(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["theme_matplotlib"]}],
     "plotnine": "modified",
     "allow_extra_params": False,
-    "params": _THEME_BASE_PARAMS,
-    "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+    "params": {},
+    "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
     "yaml_example": "layers:\n  - name: modif_theme_matplotlib",
 })
 def handle_theme_matplotlib(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -211,8 +211,8 @@ def handle_theme_matplotlib(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["theme_seaborn"]}],
     "plotnine": "modified",
     "allow_extra_params": False,
-    "params": _THEME_BASE_PARAMS,
-    "description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+    "params": {},
+    "description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
     "yaml_example": "layers:\n  - name: modif_theme_seaborn",
 })
 def handle_theme_seaborn(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -243,8 +243,8 @@ def handle_theme_tufte(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["theme_xkcd"]}],
     "plotnine": "modified",
     "allow_extra_params": False,
-    "params": _THEME_BASE_PARAMS,
-    "description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only \u2014 not for scientific publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+    "params": {"base_size": _THEME_BASE_PARAMS["base_size"]},
+    "description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only \u2014 not for scientific publications. Differs from plotnine: `base_size` goes to the theme (it takes no `base_family`); every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
     "yaml_example": "layers:\n  - name: modif_theme_xkcd",
 })
 def handle_theme_xkcd(p: ggplot, spec: Dict[str, Any]) -> ggplot:
