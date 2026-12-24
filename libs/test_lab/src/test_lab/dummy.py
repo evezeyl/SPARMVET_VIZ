@@ -60,6 +60,7 @@ from typing import Optional, Sequence
 import yaml
 
 from test_lab import reading
+from utils.portable_names import fold_key
 from utils.read_note import SeparatorMisread, require_columns
 
 RECORD_FIRST_LINE = "# NOT a data analysis recipe. Record of one run of the TEST_LAB dummy data tool; read by TEST_LAB only."
@@ -184,7 +185,7 @@ def _check(tables: Sequence[TableIn]) -> None:
     seen: set = set()
     copies: dict = {}
     for t in tables:
-        other = copies.setdefault(dummy_name(t.name).casefold(), t.name)
+        other = copies.setdefault(fold_key(dummy_name(t.name)), t.name)
         if other != t.name:
             raise DummyRefused(f"{other} and {t.name} would both be written under one name, {dummy_name(t.name)}. Give the files different names.")
         if t.name in seen:

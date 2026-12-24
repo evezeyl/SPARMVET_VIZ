@@ -188,6 +188,15 @@ Where a user removes samples, the rule for the user, which the author should kno
 - A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
 - To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
 
+## Error bars
+
+Say under a figure what its error bar is. Two things are easy to mix up:
+
+- `fun_data: mean_se` computes the standard deviation dividing by n instead of n minus 1. Its bar is shorter than the usual standard error: about 18 % shorter for 3 values and 2 % for 30.
+- `fun_data: mean_cl_normal` draws a 95 % confidence interval of the mean. It is wider than a standard error and is not the same thing.
+
+For the usual standard error, compute it in a step of the recipe (the standard deviation divided by the square root of the count) and draw it with `plotnine_geom_errorbar`, so that the number is in a table that can be read.
+
 ## Write a guide for the reader
 
 The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe**. A recipe without a guide works; HOME then says that you wrote none.

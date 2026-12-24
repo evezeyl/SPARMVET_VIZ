@@ -113,3 +113,8 @@ def test_no_id_sentence():
 def test_the_anonymise_notes_say_not_to_send_the_mapping_file_before_and_after_the_run():
     assert "Do not send the mapping file. Keep it safely." in words.ANON_NOTE_BEFORE
     assert "Do not send the mapping file. Keep it safely" in words.ANON_NOTE_AFTER
+
+
+def test_the_anonymiser_says_that_the_mapping_file_puts_the_ids_back():
+    text = next(t[2] for t in words.OTHER_TOOLS if t[0] == "anonymise")
+    assert "mapping file can put the real ids back" in text and "BLUEPRINT" not in text

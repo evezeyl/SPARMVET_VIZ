@@ -152,7 +152,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("libs/ingestion/src/ingestion/excel_handler.py", _P, TABLE_LIBRARY, "reads Excel sheets into Polars tables"),
     ("libs/ingestion/src/ingestion/ingestor.py", _P, TABLE_LIBRARY, "reads data files into Polars tables with the declared types"),
     ("libs/test_lab/src/test_lab/anonymiser.py", _P, TABLE_LIBRARY, "anonymises the IDs of Polars tables"),
-    ("libs/test_lab/src/test_lab/extractor.py", _P, TABLE_LIBRARY, "extracts tables from workbooks into Polars"),
     ("libs/test_lab/src/test_lab/reading.py", _P, TABLE_LIBRARY, "trims the cells of a user's file with Polars' own strip, the call HOME's recipes make"),
     ("libs/viz_gallery/src/viz_gallery/example_recipe.py", _P, TABLE_LIBRARY, "builds a gallery example recipe and reads its data with Polars"),
     ("libs/viz_gallery/src/viz_gallery/gallery_manager.py", _P, TABLE_LIBRARY, "checks the gallery examples and reads their data with Polars"),

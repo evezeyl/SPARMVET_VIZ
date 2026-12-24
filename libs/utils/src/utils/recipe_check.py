@@ -1329,6 +1329,10 @@ class _Check:
             if name == action_names.CAST and step.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(step.get("columns"))
                 self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
+            if name == action_names.CAST and step.get("strict") is False:
+                # ST20: what `strict: false` empties is counted nowhere (PROVISIONAL words)
+                self.add("ST20", f"{where}.strict", "With strict: false a value that cannot be converted becomes empty, and nothing counts it or names it.",
+                         "Suggestion: leave strict out, so that the step stops and names the values that cannot be converted. Suggestion: correct or clean those values first.", "A")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:
@@ -1957,6 +1961,13 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
+            if isinstance(params, dict) and params.get("fun_data") == "mean_se":
+                # PS09: the standard error of plotnine is kept as it is, and said (D-0278 point 2; PROVISIONAL words)
+                self.add("PS09", f"{where}.params.fun_data", "mean_se computes the standard deviation dividing by n instead of n minus 1, so its error bar is shorter "
+                         "than the usual standard error: about 18 % shorter for 3 values and 2 % for 30.",
+                         "Suggestion: did you mean the usual standard error, because it divides by n minus 1 (compute it in a step of the recipe as the standard "
+                         "deviation divided by the square root of the count, and draw it with plotnine_geom_errorbar)? Suggestion: for a 95 % confidence interval "
+                         "of the mean, which is wider and is not a standard error, write fun_data: mean_cl_normal.", "A")
             unseeded = unseeded_exact(name, params if isinstance(params, dict) else {}, self.recipe_seed_written)
             if unseeded:   # D-1603: an exact random component writes its seed; the modified one brings its own
                 self.add("PS04", f"{where}.params.random_state", unseeded[0], unseeded[1])
