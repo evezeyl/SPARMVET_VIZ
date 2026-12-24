@@ -210,7 +210,7 @@ def _plotnine_note(name: str, kinds: dict) -> str:
 
 
 def _fixed_axes(name: str, params: dict) -> list:
-    """(argument, "limits" or "zoom", axis, value) of each number that a layer writes as an end of the x or y axis. A list of categories or dates is none."""
+    """(argument, "limits" or "zoom", axis, value) of each number that a layer writes as an end of the x or y axis. A list of categories or dates is none, and so are the limits of a range that has a meaning."""
     if plotnine_name_of(name) == "lims":
         found = [(key, "limits", key) for key in ("x", "y")]
     elif scale_aesthetic(name) in ("x", "y"):
@@ -219,8 +219,27 @@ def _fixed_axes(name: str, params: dict) -> list:
         found = [("xlim", "zoom", "x"), ("ylim", "zoom", "y")]
     else:
         return []
-    return [(key, kind, axis, params[key]) for key, kind, axis in found if isinstance(params.get(key), (list, tuple))
-            and any(isinstance(end, (int, float)) and not isinstance(end, bool) for end in params[key])]
+    written = [(key, kind, axis, params[key]) for key, kind, axis in found if isinstance(params.get(key), (list, tuple)) and len(params[key]) == 2]
+    return [(key, kind, axis, ends) for key, kind, axis, ends in written if any(isinstance(end, (int, float)) and not isinstance(end, bool) for end in ends)
+            and not (kind == "limits" and tuple(ends) in _RANGES_WITH_A_MEANING)]
+
+
+_RANGES_WITH_A_MEANING = ((0, 1), (0, 100), (-1, 1))   # a share, a percentage, a correlation: such limits get no advice (FOR_EVE item 484)
+
+
+def _fixed_axis_words(kind: str, axis: str, ends) -> tuple:
+    """(what the numbers do, the suggestion) for one axis. An axis with one free end is no complaint: it follows the data there. PROVISIONAL words."""
+    first, last = ("bottom", "top") if axis == "y" else ("left end", "right end")
+    if kind == "zoom":
+        shown = f"from {ends[0]} to {ends[1]}" if None not in ends else f"from {ends[0]}" if ends[1] is None else f"up to {ends[1]}"
+        return (f"The plot is a zoom: it shows the {axis} axis {shown}. What lies outside is not seen, and a bar can be cut without a sign.",
+                "Suggestion: say in the subtitle that the figure is a zoom, or leave the limits out.")
+    lost = "A bar that goes past a limit makes the app refuse the plot, and a point past it is not drawn."
+    if None in ends:
+        what = f"The {axis} axis starts at {ends[0]}; its {last} follows the data." if ends[1] is None else f"The {axis} axis ends at {ends[1]}; its {first} follows the data."
+        return (what if 0 in ends else f"{what} {lost}"), ""
+    return (f"The {axis} axis is fixed from {ends[0]} to {ends[1]}, whatever the data are. {lost}",
+            "Suggestion: leave the limits out, so that the axis follows the data, unless the range itself has a meaning (0 to 100 for a percentage).")
 
 
 @dataclass(frozen=True)
@@ -1860,13 +1879,8 @@ class _Check:
             if isinstance(name, str) and isinstance(layer.get("params"), dict):
                 # PS07: numbers fix an axis (FOR_EVE item 446; PROVISIONAL reading and words). The data decide whether something is lost, so this is an advice
                 for key, kind, axis, value in _fixed_axes(name, layer["params"]):
-                    what = f"The {axis} axis is fixed to {list(value)}, whatever the data are." if kind == "limits" else \
-                        f"The plot is a zoom to {list(value)} on the {axis} axis."
-                    lost = " A bar that goes past a limit makes the app refuse the plot, and a point past it is not drawn." if kind == "limits" else \
-                        " What lies outside is not seen, and a bar can be cut without a sign."
-                    self.add("PS07", f"{where}.params.{key}", what + lost,
-                             "Suggestion: leave the limits out, so that the axis follows the data." if kind == "limits" else
-                             "Suggestion: say in the subtitle that the figure is a zoom, or leave the limits out.", "A")
+                    message, suggestion = _fixed_axis_words(kind, axis, value)
+                    self.add("PS07", f"{where}.params.{key}", message, suggestion, "A")
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):

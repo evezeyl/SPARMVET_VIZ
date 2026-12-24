@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:FalsePlot, class:Watch
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), plotnine
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
 # @end_deps
@@ -18,7 +18,9 @@ plotnine draws these plots without an error, and the picture is false:
 transformation of its scale; a bar that was whole and has no edge after the limits. What is no such case:
 
 - a missing value (the cell is empty): it is counted and told (`rows_not_drawn.py`), and so are points outside the limits;
-- an infinite value written in the recipe itself (`annotate`, a layer with its own data): it means "to the edge of the picture";
+- an infinite value written in the recipe itself (`annotate`, a layer with its own data): it means "to the edge of the picture", where the axis has such an edge
+  (a log axis has none for minus infinity: plotnine leaves the shape out, so that is refused);
+- an infinite value that a statistic makes itself (an ECDF starts at minus infinity): only the values of the table and of the recipe count;
 - a bin of a histogram with no rows on a log axis: there is no bar, and none is drawn.
 """
 from __future__ import annotations
@@ -29,9 +31,11 @@ import numpy as np
 import pandas as pd
 from utils.component_names import plotnine_name_of, scale_aesthetic
 
+from viz_factory.axis_limits import in_words, without_a_place
 from viz_factory.errors import Refused
 
 _BAR_EDGES = ("xmin", "xmax", "ymin", "ymax")
+_POSITIONS = {"x", "y", *_BAR_EDGES, "xend", "yend", "xintercept", "yintercept", "lower", "middle", "upper"}
 
 
 class FalsePlot(Refused):
@@ -58,7 +62,7 @@ def _kinds(values: np.ndarray) -> str:
 
 
 # PROVISIONAL words
-_OTHER_AXIS = "use another scale in the recipe (`trans: symlog` or `trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0)"
+_OTHER_AXIS = "use another scale in the recipe (`trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0)"
 _STEP = ("write a step before the plot (a filter that leaves these rows out, or a step that replaces the value). In Audit mode of HOME, an audit step that leaves "
          "these rows out lets the plot be drawn")
 
@@ -92,7 +96,7 @@ class _NoPlace:
         if not bad.any():
             return
         values = _numbers(before)[bad]
-        if _own_data(self.lay) and np.isinf(values).all():
+        if _own_data(self.lay) and np.isinf(_numbers(after)[bad]).all() and np.isinf(values).all():
             return
         self.infinite_only &= bool(np.isinf(values).all())
         who = "the recipe writes a value for" if _own_data(self.lay) else f"{bad.sum():,} of {len(before):,} rows hold a value in"
@@ -106,6 +110,20 @@ class _NoPlace:
             raise FalsePlot(what, "write another value in this layer, or " + _OTHER_AXIS, layer_index=self.index)
         fix = "look where the infinite value comes from (a division by 0?), and " + _STEP if self.infinite_only else f"{_OTHER_AXIS}, or {_STEP}"
         raise FalsePlot(what, fix, layer_index=self.index)
+
+
+def _calculates(lay, ae: str) -> bool:
+    """The statistic of the layer makes the values of this aesthetic; they are not in the table."""
+    from plotnine import aes
+    return ae in aes(**lay.stat.DEFAULT_AES)._calculated | lay.mapping._calculated
+
+
+def _padding(lay, ae: str) -> np.ndarray:
+    """The two ends that an ECDF adds, at minus and plus infinity: they carry its line to the edges of the picture and are no values."""
+    from plotnine import stat_ecdf
+    if not isinstance(lay.stat, stat_ecdf) or "x" not in lay.data:
+        return np.zeros(len(lay.data), dtype=bool)
+    return np.isinf(_numbers(lay.data["x"]))
 
 
 def _is_bar(lay) -> bool:
@@ -126,10 +144,22 @@ class Watch:
     """What the layers hold after each step of plotnine, kept until the next step can be compared with it."""
 
     def __init__(self):
+        self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
         self.placed: dict = {}   # layer index -> the position columns of a bar layer, on their axes and before any limit
         self.bars: dict = {}     # layer index -> the four edges of each bar, before the limits
 
     # --- values that a scale has no place for
+    @staticmethod
+    def written_ends(scales) -> None:
+        for scale in scales:
+            bad = without_a_place(scale)
+            if bad:
+                ae, trans = scale.aesthetics[0], _name_of(scale._trans)
+                known = [_shown(value) for value in bad if np.isfinite(value)]
+                raise FalsePlot(f"the recipe writes {'the limit ' + ' and '.join(known) if known else 'a limit'} for {ae}, and {_place(trans, ae)} has no place for it",
+                                "write a limit that this axis can hold" + (", above 0," if trans.startswith("log") else "") + " or `null` for an end that follows the data",
+                                asked_by=lambda name, params, ae=ae: _writes_limits(name, params, ae))
+
     def transform(self, layers, scales, transform) -> None:
         before = [{ae: lay.data[ae].copy() for _, ae in _continuous(scales, lay.data)} for lay in layers]
         transform()
@@ -143,13 +173,11 @@ class Watch:
 
     def computed(self, layers, scales) -> None:
         """After the statistics: a count of 0 on a log axis is a line to the edge. A bar of 0 is no bar."""
-        from plotnine import aes
         for index, lay in enumerate(layers):
-            calculated = aes(**lay.stat.DEFAULT_AES)._calculated | lay.mapping._calculated
             for scale, ae in _continuous(scales, lay.data):
-                if ae not in calculated or (_is_bar(lay) and ae in ("x", "y")):
+                if not _calculates(lay, ae) or (_is_bar(lay) and ae in ("x", "y")):
                     continue
-                endless = np.isinf(_numbers(lay.data[ae]))
+                endless = np.isinf(_numbers(lay.data[ae])) & ~_padding(lay, ae)
                 if endless.any():
                     raise FalsePlot(f"{endless.sum():,} of {len(lay.data):,} values that the statistic calculates for {ae} are 0 or infinite, and "
                                     f"{_place(_name_of(scale._trans), ae)} has no place for them", _OTHER_AXIS, layer_index=index)
@@ -160,22 +188,29 @@ class Watch:
         if not isinstance(plot.coordinates, coord_trans):
             return
         for index, lay in enumerate(plot.layers):
-            found = _NoPlace(index, lay)
+            found, table = _NoPlace(index, lay), self.table.get(index, lay.data)
             for scale, trans in ((plot.layout.panel_scales_x[0], plot.coordinates.trans_x), (plot.layout.panel_scales_y[0], plot.coordinates.trans_y)):
-                own = [ae for ae in scale.aesthetics if ae in lay.data]
-                mapped = [ae for ae in own if ae in lay.mapping]
-                for ae in mapped:
-                    found.look(ae, lay.data[ae], trans.transform(lay.data[ae]), _name_of(trans))
+                for ae in scale.aesthetics:
+                    if ae in lay.mapping and ae in table:
+                        found.look(ae, table[ae], trans.transform(table[ae]), _name_of(trans))
                 if found.clauses:
                     continue
-                start = next((ae for ae in own if ae not in mapped and (_present(lay.data[ae]) & (_numbers(lay.data[ae]) == 0) & ~_finite(trans.transform(lay.data[ae]))).any()), None)
-                if start is not None:
-                    raise FalsePlot(f"the shapes of this layer start at 0, and {_place(_name_of(trans), ae=start[0])} (plotnine_coord_trans) has no place for 0: the picture would be empty",
-                                    "write `trans` in the scale of the axis (plotnine_scale_y_continuous) and not in plotnine_coord_trans, or draw points", layer_index=index)
+                for ae in scale.aesthetics:
+                    if ae not in lay.data:
+                        continue
+                    bad = _finite(lay.data[ae]) & ~_finite(trans.transform(lay.data[ae]))   # already infinite (the ends of an ECDF): no value
+                    if not bad.any():
+                        continue
+                    where = f"{_place(_name_of(trans), ae)} (plotnine_coord_trans)"
+                    if ae in _BAR_EDGES or not _calculates(lay, ae):
+                        raise FalsePlot(f"the shapes of this layer {'start at' if ae in _BAR_EDGES else 'reach'} {_shown(_numbers(lay.data[ae])[bad][0])}, and {where} has no place for it: the picture would be empty",
+                                        "write `trans` in the scale of the axis (plotnine_scale_y_continuous) and not in plotnine_coord_trans, or draw points", layer_index=index)
+                    raise FalsePlot(f"{bad.sum():,} of {len(bad):,} values that the statistic calculates for {ae} have no place on {where}", _OTHER_AXIS, layer_index=index)
             found.refuse()
 
     # --- bars that the limits leave out
     def cut_before_the_statistic(self, layers, layout) -> None:
+        self.table = {index: lay.data[[ae for ae in lay.data if ae in _POSITIONS]].copy() for index, lay in enumerate(layers)}
         for index, columns in self.placed.items():
             lay = layers[index]
             for ae, before in columns.items():
@@ -220,7 +255,7 @@ def _shown(value) -> str:
 def _ends(scale) -> str:
     from plotnine.scales.scale_continuous import scale_continuous
     if isinstance(scale, scale_continuous):
-        return " to ".join(_shown(end) for end in scale.inverse(np.asarray(scale.final_limits)))
+        return in_words(scale, _shown)
     return _first(scale.final_limits)
 
 

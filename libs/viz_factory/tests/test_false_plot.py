@@ -71,9 +71,10 @@ def test_a_value_without_a_place_is_refused_with_its_column_and_the_number_of_ro
 
 
 def test_the_fix_names_an_axis_that_holds_0_and_that_axis_draws():
-    assert "`trans: symlog` or `trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0" in refusal(make(values(0, 1, 10), XY, POINTS, LOG_Y))
-    draw(make(values(-5, 0, 1, 100), XY, POINTS, layer("scale_y_continuous", trans="symlog")))
-    draw(make(values(-5, 0, 0.3, 0.6), XY, POINTS, layer("scale_y_continuous", trans="pseudo_log")))
+    text = refusal(make(values(0, 1, 10), XY, POINTS, LOG_Y))
+    assert "`trans: pseudo_log` holds 0 and values below 0, `trans: sqrt` holds 0" in text and "symlog" not in text, "symlog fails in plotnine when the values are small"
+    for numbers in [(-5, 0, 1, 100), (-5, 0, 0.3, 0.6), (0, 1, 2, 3), (0, 1, 2, 5, 8)]:
+        draw(make(values(*numbers), XY, POINTS, layer("scale_y_continuous", trans="pseudo_log")))
     draw(make(values(0, 1, 10), XY, POINTS, layer("scale_y_continuous", trans="sqrt")))
 
 
@@ -82,7 +83,7 @@ def test_the_fix_names_an_axis_that_holds_0_and_that_axis_draws():
 def test_an_infinite_value_has_no_place_on_any_scale_and_another_scale_is_no_fix(bad, mapping):
     text = refusal(make(values(1, 2, bad), mapping, POINTS))
     assert "1 of 3 rows hold a value in 'conc'" in text and "(1 is infinite)" in text
-    assert "a division by 0?" in text and "symlog" not in text
+    assert "a division by 0?" in text and "pseudo_log" not in text
 
 
 def test_two_columns_are_both_named():
@@ -100,6 +101,7 @@ def test_two_columns_are_both_named():
     (values(1, 10, 50), {"x": "n", "y": "n", "color": "conc"}, [POINTS, layer("scale_color_continuous", limits=[0, 10])]),
     ({"d": [datetime.date(2024, 1, d) for d in (1, 5, 9)], "y": [1, 2, 3]}, {"x": "d", "y": "y"}, [POINTS]),
     (values(1, 2, 3), XY, [POINTS, layer("annotate", geom="rect", xmin=0, xmax=1, ymin=-INF, ymax=INF, alpha=0.2)]),   # "to the edge", written on purpose
+    (values(1, 2, 3), XY, [POINTS, layer("annotate", geom="rect", xmin=0, xmax=1, ymin=1, ymax=INF, alpha=0.2), LOG_Y]),
 ])
 def test_what_is_not_false_is_drawn(table, mapping, layers):
     draw(make(table, mapping, *layers))
@@ -109,6 +111,62 @@ def test_a_value_written_in_a_layer_of_the_recipe_is_told_as_such():
     text = refusal(make(values(1, 2, 3), XY, POINTS, layer("geom_hline", yintercept=0), LOG_Y))
     assert "layer 2 (plotnine_geom_hline): the recipe writes a value for 'yintercept' that the log10 axis of y has no place for (1 is 0)" in text
     assert "write another value in this layer" in text
+
+
+def test_minus_infinity_written_in_a_layer_is_no_edge_of_a_log_axis():
+    """plotnine leaves the whole shape out there, without a word."""
+    text = refusal(make(values(1, 2, 3), XY, POINTS, layer("annotate", geom="rect", xmin=0, xmax=1, ymin=-INF, ymax=INF, alpha=0.2), LOG_Y))
+    assert "layer 2 (plotnine_annotate): the recipe writes a value for 'ymin' that the log10 axis of y has no place for (1 is infinite)" in text
+
+
+@pytest.mark.parametrize("transformed", [{"y": "sqrt"}, {"y": "reverse"}, {"x": "log10"}, {"x": "sqrt", "y": "sqrt"}])
+def test_the_infinite_ends_that_an_ecdf_makes_itself_are_no_values_of_the_table(transformed):
+    draw(make(values(1, 2, 3, 4), {"x": "conc"}, layer("stat_ecdf"), layer("coord_trans", **transformed)))
+
+
+def test_a_coordinate_system_refuses_the_values_of_the_table_and_an_ecdf_that_starts_at_0():
+    ecdf = layer("stat_ecdf")
+    assert "1 of 4 rows hold a value in 'conc' that the log10 axis of x has no place for (1 is 0)" in refusal(make(values(0, 1, 2, 3), {"x": "conc"}, ecdf, layer("coord_trans", x="log10")))
+    text = refusal(make(values(1, 2, 3), {"x": "conc"}, ecdf, layer("coord_trans", y="log10")))
+    assert "that the statistic calculates for y have no place on the log10 axis of y (plotnine_coord_trans)" in text, "the picture would be empty"
+    draw(make(values(1, 2, 3), {"x": "conc"}, ecdf, LOG_Y))
+
+
+# --- limits with one end that follows the data ----------------------------------------------------------------------------------
+@pytest.mark.parametrize("scale, limits, shown", [
+    ("scale_y_continuous", [0, None], (0, 10)), ("scale_y_continuous", [None, 100], (1, 100)),
+    ("scale_y_log10", [0.1, None], (-1, 1)), ("scale_y_log10", [None, 100], (0, 2)),
+    ("scale_y_sqrt", [0, None], (0, 10 ** 0.5)), ("scale_y_sqrt", [None, 100], (1, 10)),
+    ("scale_y_reverse", [0, None], (-10, 0)), ("scale_y_reverse", [None, 100], (-100, -1)),
+])
+@pytest.mark.parametrize("bars", [False, True])
+def test_a_free_end_follows_the_data_on_every_axis(scale, limits, shown, bars):
+    """plotnine transforms the free end a second time: down to 1e-246 on a log axis, and most of the data cut off on a square root axis."""
+    if bars and "log" not in scale:
+        shown = (min(shown[0], 0), max(shown[1], 0))        # a bar starts at 0
+    figure = draw_checked(make(values(1, 5, 10), BY_G if bars else XY, BARS if bars else POINTS, layer(scale, limits=limits, expand=[0, 0])))
+    assert figure.axes[0].get_ylim() == pytest.approx(shown)
+    plt.close(figure)
+
+
+def test_a_free_end_of_a_date_axis_follows_the_data():
+    days = [datetime.date(2024, 1, d) for d in (1, 5, 9)]
+    for limits in ([days[0], None], [None, days[2]]):
+        figure = draw_checked(make({"d": days, "y": [1, 2, 3]}, {"x": "d", "y": "y"}, POINTS, layer("scale_x_date", limits=limits, expand=[0, 0])))
+        assert figure.axes[0].get_xlim() == pytest.approx((19723, 19731))
+        plt.close(figure)
+
+
+def test_a_cut_at_one_written_end_is_told_with_that_end_only():
+    assert "the limits written for y (from 3) leave out 1 of 3 rows (at 1)" in refusal(make(values(1, 5, 10), BY_G, BARS, layer("scale_y_log10", limits=[3, None])))
+    assert "the limits written for y (up to 6) leave out 1 of 3 rows (at 10)" in refusal(make(values(1, 5, 10), BY_G, BARS, layer("scale_y_continuous", limits=[None, 6])))
+
+
+@pytest.mark.parametrize("limits", [[0, None], [0, 100], [None, 0], [-5, 100]])
+def test_a_limit_that_the_axis_has_no_place_for_is_refused_and_not_drawn_down_to_nothing(limits):
+    text = refusal(make(values(1, 5, 10), XY, POINTS, layer("scale_y_log10", limits=limits)))
+    assert "layer 2 (plotnine_scale_y_log10): the recipe writes " in text and "for y, and the log10 axis of y has no place for it" in text
+    assert "write a limit that this axis can hold, above 0, or `null` for an end that follows the data" in text and (0 not in limits or "the limit 0 " in text)
 
 
 def test_a_count_of_0_is_no_bar_but_would_be_a_line_to_the_edge():

@@ -150,8 +150,18 @@ They break the lineage, or make it uncertain. What the code and the decisions na
 
 Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app refuses a plot that would then lose a bar, because a missing bar reads as zero, and it does not draw a point that is past a limit.
 
+To keep zero on the axis and let the other end follow the data, write `null` for that end:
+
+```yaml
+layers:
+  - name: plotnine_geom_point
+  - name: plotnine_scale_y_continuous
+    params:
+      limits: [0, null]
+```
+
 - To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. Say in the subtitle that the figure is a zoom.
-- An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: symlog`, `trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
+- An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
 
 ## Keep the lineage simple
 

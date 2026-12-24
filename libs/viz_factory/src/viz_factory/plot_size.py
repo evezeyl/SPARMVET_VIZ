@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:GuardedPlot, class:TooBig, class:Kind, constant:KINDS
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/false_plot.py (Watch), plotnine, mizani
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/false_plot.py (Watch), libs/viz_factory/src/viz_factory/axis_limits.py, plotnine, mizani
 # consumed_by: libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -33,11 +33,13 @@ from datetime import datetime, timezone
 from typing import Callable, Iterator, Mapping, NamedTuple, Optional
 
 import numpy as np
+import pandas as pd
 from mizani.breaks import breaks_date_width
 from plotnine import ggplot
 from plotnine.layer import Layers
 from utils.component_names import scale_aesthetic
 
+from viz_factory.axis_limits import let_free_ends_follow
 from viz_factory.errors import Refused
 from viz_factory.false_plot import Watch
 
@@ -85,7 +87,7 @@ class Need(NamedTuple):
     unit: str
     why: Callable[[], str]   # asked only for a plot that is refused
     fix: str
-    subject: str = "it needs"
+    subject: str | Callable[[], str] = "it needs"   # a function: asked only for a plot that is refused
     part: str = "panels and layers"
 
 
@@ -107,7 +109,8 @@ def refuse_too_big(needs: list, asked_by: Callable[[str, dict], bool] = lambda n
         total = sum(need.count for _, need in mine) if limit.added_up else worst.count
         if total > most:
             parts = f" in the largest of {len(mine)} {worst.part}, {in_words(total)} in all" if limit.added_up and len(mine) > 1 else ""
-            raise TooBig(f"{worst.subject} {in_words(worst.count)} {worst.unit}{parts}, and the app draws at most {in_words(most)}: {worst.why()}",
+            subject = worst.subject if isinstance(worst.subject, str) else worst.subject()
+            raise TooBig(f"{subject} {in_words(worst.count)} {worst.unit}{parts}, and the app draws at most {in_words(most)}: {worst.why()}",
                          worst.fix + (_WHO_CHANGES_IT.format(limit.setting) if limit.setting else ""), layer_index=index, asked_by=asked_by)
 
 
@@ -230,20 +233,20 @@ def _group_in_words(panel: _Panel, group) -> str:
     from plotnine.scales.scale_discrete import scale_discrete
     first, names = panel.data[panel.data["group"] == group].iloc[0], []
     if isinstance(panel.scales.x, scale_discrete) and "x" in panel.lay.mapping:
-        names.append(str(panel.scales.x.final_limits[int(first["x"]) - 1]))
-    names += [str(first[ae]) for ae in ("color", "fill", "linetype") if isinstance(first.get(ae), str)]
-    names += [str(value) for value in panel.named]
-    return "the largest group" + (f" ({', '.join(repr(name) for name in dict.fromkeys(names))})" if names else "")
+        names.append(panel.scales.x.final_limits[int(first["x"]) - 1])
+    names += [first[ae] for ae in ("color", "fill", "linetype") if ae in panel.lay.mapping and (isinstance(first.get(ae), str) or pd.isna(first.get(ae)))]
+    words = dict.fromkeys("no value" if pd.isna(name) else repr(str(name)) for name in [*names, *panel.named])
+    return "the largest group" + (f" ({', '.join(words)})" if words else "")
 
 
 def _density(panel: _Panel, value: str = "x") -> Iterator[Need]:
-    rows = panel.data[panel.data[value].notna()].groupby("group", observed=True).size()
+    rows = panel.data.dropna(subset=[ae for ae in ("x", value) if ae in panel.data]).groupby("group", observed=True).size()
     if not len(rows):
         return
     yield Need("density rows", int(rows.max()), "rows to calculate a density from",
                lambda: "every row is held in the memory with every point of the curve, for one group at a time",
                "draw a histogram (plotnine_geom_histogram), a frequency line (plotnine_geom_freqpoly) or a boxplot (plotnine_geom_boxplot), which read each row once",
-               subject=f"{_group_in_words(panel, rows.idxmax())} has")
+               subject=lambda: f"{_group_in_words(panel, rows.idxmax())} has")
 
 
 def _violin(panel: _Panel) -> Iterator[Need]:
@@ -400,6 +403,9 @@ class GuardedPlot(ggplot):
 
     def _build(self):
         _count_the_dates(self)
+        let_free_ends_follow(self)
+        if self.refuse_false:
+            Watch.written_ends(self.scales)
         self.layers = (_WatchedLayers if self.refuse_false else _GuardedLayers)(self.layers, self.plot_limits)
         super()._build()
         if self.refuse_false:

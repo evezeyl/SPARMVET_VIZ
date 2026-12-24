@@ -1122,6 +1122,21 @@ def test_numbers_that_fix_an_axis_are_an_advice(name, params, keys):
     found = _fixed_axis_advices(name, params)
     assert [key for _, key, _ in found] == keys and {severity for severity, _, _ in found} == {"A"}
     assert all(("zoom" in message) == (name == "plotnine_coord_cartesian") for _, _, message in found)
+    assert not any("None" in message or "[" in message for _, _, message in found), "no Python in a line for the user"
+
+
+@pytest.mark.parametrize("name, params, words, complaint", [
+    ("plotnine_scale_y_continuous", {"limits": [0, 40]}, "The y axis is fixed from 0 to 40, whatever the data are.", True),
+    ("plotnine_scale_y_continuous", {"limits": [0, None]}, "The y axis starts at 0; its top follows the data.", False),
+    ("plotnine_scale_x_continuous", {"limits": [0, None]}, "The x axis starts at 0; its right end follows the data.", False),
+    ("plotnine_scale_y_log10", {"limits": [None, 100]}, "The y axis ends at 100; its bottom follows the data. A bar that goes past a limit", False),
+    ("plotnine_coord_cartesian", {"ylim": [5, None]}, "it shows the y axis from 5.", True),
+])
+def test_the_advice_on_an_axis_says_what_is_true_and_one_free_end_is_no_complaint(name, params, words, complaint):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
+    found = [p for p in check_recipe(mutated(put)).problems if p.code == "PS07"]
+    assert len(found) == 1 and words in found[0].message and bool(found[0].fix) == complaint
 
 
 @pytest.mark.parametrize("name, params", [
@@ -1129,6 +1144,8 @@ def test_numbers_that_fix_an_axis_are_an_advice(name, params, keys):
     ("plotnine_scale_x_date", {"limits": ["2020-01-01", "2020-12-31"]}),
     ("plotnine_scale_fill_gradient", {"limits": [0, 100]}),       # not an axis
     ("plotnine_scale_y_continuous", {"limits": [None, None]}),
+    ("plotnine_scale_y_continuous", {"limits": [0, 100]}),       # a percentage: the range has a meaning
+    ("plotnine_lims", {"x": [-1, 1], "y": [0, 1]}),              # a correlation, a share
     ("plotnine_scale_y_continuous", {"breaks": [0, 40]}),
     ("plotnine_lims", {"fill": [0, 40]}),
     ("plotnine_scale_y_continuous", None),

@@ -76,6 +76,25 @@ def test_the_line_says_what_to_write_instead_and_who_can_change_the_limit():
     draw(make(groups(a=21), BY_X, layer("geom_boxplot")))
 
 
+MISSING = pl.DataFrame({"g": [None] * 21 + ["b"] * 5, "v": [float(i % 7) for i in range(26)]})
+
+
+@pytest.mark.parametrize("name", ["density", "violin", "sina"])
+def test_a_group_without_a_category_is_named_as_no_value(name):
+    mapping, density = DENSITIES[name]
+    assert "the largest group (no value) has 21 rows" in refusal(make(MISSING, mapping, density))
+
+
+@pytest.mark.parametrize("density", [layer("geom_violin"), layer("stat_ydensity"), layer("geom_sina", random_state=1, method="density")])
+def test_a_largest_group_that_the_limits_leave_out_breaks_nothing(density):
+    """Its place on the axis is empty then, and it is not calculated either: only what is calculated counts."""
+    plot = make(groups(a=30, b=5), BY_X, density, layer("scale_x_discrete", limits=["b"]))
+    try:
+        draw(plot)
+    except VisualizationError as error:
+        assert "leave out 30 of 35 rows" in str(error)
+
+
 def test_the_rows_of_a_group_count_and_not_the_sum():
     draw(make(groups(a=20, b=20, c=20), ALONG_X, layer("geom_density")))
     assert "has 60 rows" in refusal(make(groups(a=20, b=20, c=20), {"x": "v"}, layer("geom_density")))
