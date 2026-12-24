@@ -77,7 +77,7 @@ NOT_USED = "not_used"  # a statistic is calculated without it
 class Loss:
     """Rows lost for one cause. `rows` are positions (from 0) in the table the plot is drawn from, after its filters."""
     cause: str
-    aesthetics: tuple[str, ...]   # what had no usable value, for example ("y",)
+    aesthetics: tuple[str, ...]   # what had no usable value, for example ("y",); "facet" for a column that chooses the panel
     columns: tuple[str, ...]      # the column (or formula) mapped to it, in the same order
     rows: tuple[int, ...]
 
@@ -180,6 +180,7 @@ _FIXED_SUMMARIES = {"mean_cl_normal", "mean_sdl", "median_hilow", "mean_se"}   #
 _X = ("x", "xmin", "xmax", "xend", "xintercept")
 _Y = ("y", "ymin", "ymax", "yend", "yintercept", "lower", "middle", "upper")
 _POSITION = frozenset(_X + _Y)
+_FACET = "facet "   # with the name of its column: what gives a row its panel is no aesthetic, but it can be empty too
 _STYLE = ("color", "fill", "shape", "size", "linetype", "alpha", "stroke")
 _WATCHED = _POSITION | set(_STYLE) | {"label", "width", "height", "angle", "radius", "sample", "weight", "slope", "intercept"}
 # Where a column that plotnine computes comes from, to name the column the author mapped.
@@ -412,7 +413,7 @@ class _Layer:
 
     def with_every_value(self, rows: np.ndarray) -> bool:
         """Is there a row that has every value the statistic needs? Then the statistic must have seen it."""
-        lacks = np.zeros(len(rows), dtype=bool)
+        lacks = self.blame.lost[rows] > 0   # a row without a panel never gets there
         for name in self.stat_needs.intersection(self.blame.state):
             lacks |= self.blame.state[name][rows] > 0
         return not lacks.all()
@@ -538,6 +539,7 @@ def _hook_layer(layer: _Layer) -> None:
         _reached(layer, "compute_aesthetics")
         compute_aesthetics(plot)
         layer.present = np.unique(layer.ids())
+        _rows_without_a_panel(layer, plot)
         layer.look(NO_VALUE, infinite=INFINITE)
 
     def watched_statistic(layout):
@@ -575,6 +577,28 @@ def _hook_layer(layer: _Layer) -> None:
     lay.compute_position = watched_position
     if layer.stat != "stat_identity":
         stat.compute_panel, stat.compute_group = watched_panel, watched_group
+
+
+def _facet_columns(facet) -> list:
+    """The variables that choose the panel of a row (facet_wrap has `vars`, facet_grid `rows` and `cols`)."""
+    return [*getattr(facet, "vars", ()), *getattr(facet, "rows", ()), *getattr(facet, "cols", ())]
+
+
+def _rows_without_a_panel(layer: _Layer, plot) -> None:
+    """With `drop: false` plotnine makes the panels from the categories, and an empty value is none of them: its row has no
+    panel, before anything else happens to it. A row that a margin draws as well has one."""
+    data = layer.lay.data
+    if "PANEL" not in data:
+        return
+    without = np.setdiff1d(layer.present, layer.ids()[data["PANEL"].notna().to_numpy()])
+    if not len(without):
+        return
+    table = plot.data.set_index(ROW).loc[without]
+    names = [name for name in dict.fromkeys(_facet_columns(plot.facet)) if name in table]
+    empty = np.array([table[name].isna().to_numpy(dtype=bool) for name in names]).reshape(len(names), len(without))
+    for pattern in np.unique(empty, axis=1).T:
+        by = tuple(_FACET + name for name, on in zip(names, pattern) if on)
+        layer.blame.lose(without[(empty.T == pattern).all(axis=1)], set(), otherwise=NO_VALUE if by else OTHER, by=by)
 
 
 def _hook_layout(layout, followed: list) -> None:
@@ -881,6 +905,9 @@ def _losses(layer: _Layer, groups) -> tuple:
 
 def _loss(layer: _Layer, cause: str, aesthetics: tuple, rows: np.ndarray) -> Loss:
     """The loss in the author's words: the aesthetics she mapped, not the ones plotnine computed from them."""
+    if aesthetics and aesthetics[0].startswith(_FACET):
+        columns = tuple(name.removeprefix(_FACET) for name in aesthetics)
+        return Loss(cause=cause, aesthetics=("facet",) * len(columns), columns=columns, rows=_numbers(rows))
     mapping = layer.lay.mapping
     named: list[str] = []
     for name in aesthetics:
@@ -1193,11 +1220,15 @@ def nothing_can_be_lost(plot) -> bool:
         return False
     if type(plot.facet).__name__ not in _PROVEN_FACETS or ROW in plot.data.columns or _limits_written(plot):
         return False
+    if any(name not in plot.data.columns or _state_of(plot.data[name]).any() for name in _facet_columns(plot.facet)):
+        return False   # with `drop: false` a row whose facet value is empty has no panel
     return all(_draws_all(scale) for scale in plot.scales) and all(_draws_every_row(lay, plot) for lay in plot.layers)
 
 
 def _draws_all(scale) -> bool:
     """A scale of an axis or of a colour, without a transformation: an empty colour is drawn grey, an empty shape is not drawn."""
+    if {"color", "fill"} & set(scale.aesthetics) and str(getattr(scale, "na_value", None)).lower() in ("none", "nan", ""):
+        return False   # a value without a colour gets none at all; an identity scale draws what the cell says, "none" as well
     return (set(scale.aesthetics) <= _POSITION | {"color", "fill", "ymin_final", "ymax_final"}
             and type(getattr(scale, "_trans", None)).__name__ in ("NoneType", "identity_trans", "reverse_trans")
             and getattr(scale, "na_translate", True) is True)

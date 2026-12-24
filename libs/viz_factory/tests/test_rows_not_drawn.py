@@ -169,6 +169,107 @@ def test_the_short_way_does_not_answer_for_what_can_lose_rows_without_an_empty_v
     assert not nothing_can_be_lost(make(TEN, mapping, layer(name)))
 
 
+# --- the variables of a facet: what chooses the panel can be empty too -----------------------------------------------------
+_KEYS = ["a", "a", None, None, "b", "b"]
+FACETS = table(x=X1TO6, y=X1TO6, y4=[1.0, 2, 3, None, 5, 6], full=list("aabbab"), text=_KEYS, number=[1.0, 1, None, None, 2, 2],
+               whole=[1, 1, None, None, 2, 2], late=["p", None, None, "q", "p", "q"]).with_columns(
+    pl.col("text").cast(pl.Categorical).alias("category"), pl.col("text").cast(pl.Enum(["a", "b", "z"])).alias("ordered"),
+    pl.col("full").cast(pl.Enum(["a", "b", "z"])).alias("complete"), pl.col("late").cast(pl.Categorical))
+SIDES = {"wrap": lambda name, **more: layer("facet_wrap", facets=name, **more), "rows": lambda name, **more: layer("facet_grid", rows=name, **more),
+         "columns": lambda name, **more: layer("facet_grid", cols=name, **more)}
+SAME = {"x": "x", "y": "y"}
+
+
+@pytest.mark.parametrize("side", SIDES)
+@pytest.mark.parametrize("drop", [True, False])
+@pytest.mark.parametrize("name", ["text", "category", "ordered", "number", "whole"])
+def test_a_row_with_an_empty_facet_value_has_a_panel_or_is_said(side, drop, name):
+    """With `drop: false` plotnine makes the panels from the categories, and an empty value is none of them."""
+    plot = make(FACETS, SAME, layer("geom_point"), SIDES[side](name, drop=drop))
+    assert not nothing_can_be_lost(plot)
+    count = rows_not_drawn(plot)
+    if side != "wrap" and name in ("number", "whole"):   # plotnine cannot make this grid: the draw is refused, so is the count
+        assert not count.known
+        with pytest.raises(Exception, match="facet_grid"):
+            picture(plot)
+        return
+    lost = not drop and name in ("category", "ordered")
+    assert read_count(count.layers[0]) == ({("no_value", (name,)): [2, 3]} if lost else {})
+    assert outside_their_panel(plot) == (4 if lost else 6, 0), "the picture"
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_the_short_way_answers_for_a_complete_facet_with_every_category(side):
+    plot = make(FACETS, SAME, layer("geom_point"), SIDES[side]("complete", drop=False))
+    assert nothing_can_be_lost(plot) and read_count(rows_not_drawn(plot).layers[0]) == {} and outside_their_panel(plot) == (6, 0)
+
+
+def test_the_facet_column_that_is_empty_is_the_one_named():
+    plot = make(FACETS, SAME, layer("geom_point"), layer("facet_grid", rows="category", cols="late", drop=False))
+    assert read_count(rows_not_drawn(plot).layers[0]) == {
+        ("no_value", ("late",)): [1], ("no_value", ("category", "late")): [2], ("no_value", ("category",)): [3]}
+    assert outside_their_panel(plot) == (3, 0)
+
+
+def test_no_panel_comes_before_an_empty_value():
+    """The panel is given first, so it is the cause of row 3, which has no y either; each row has one cause."""
+    plot = make(FACETS, {"x": "x", "y": "y4"}, layer("geom_point"), SIDES["wrap"]("category", drop=False))
+    assert read_count(rows_not_drawn(plot).layers[0]) == {("no_value", ("category",)): [2, 3]}
+
+
+@pytest.mark.parametrize("name, mapping", [("geom_bar", {"x": "full"}), ("geom_histogram", {"x": "x"}), ("geom_boxplot", {"x": "full", "y": "y"}),
+                                           ("geom_smooth", SAME), ("geom_line", SAME), ("stat_unique", SAME), ("geom_count", SAME)])
+def test_a_statistic_never_sees_a_row_without_a_panel(name, mapping):
+    params = {"geom_histogram": {"bins": 3}, "geom_smooth": {"method": "lm", "se": False}}.get(name, {})
+    count = rows_not_drawn(make(FACETS, mapping, layer(name, **params), SIDES["wrap"]("category", drop=False)))
+    assert count.known, count.why_unknown
+    assert read_count(count.layers[0]) == {("no_value", ("category",)): [2, 3]}
+
+
+def test_a_margin_draws_a_row_that_has_no_panel_of_its_own():
+    plot = make(FACETS, SAME, layer("geom_point"), layer("facet_grid", rows="category", margins=True, drop=False))
+    assert read_count(rows_not_drawn(plot).layers[0]) == {} and outside_their_panel(plot) == (10, 0)   # 4 in their panel, 6 in the margin
+
+
+def test_a_table_whose_facet_values_are_all_empty_gives_no_plot_and_no_count():
+    empty = FACETS.with_columns(pl.lit(None).cast(pl.Enum(["a", "b"])).alias("category"))
+    plot = make(empty, SAME, layer("geom_point"), SIDES["wrap"]("category", drop=False))
+    assert not nothing_can_be_lost(plot) and not rows_not_drawn(plot).known
+    with pytest.raises(Exception, match="facet_wrap|concatenate"):
+        picture(plot)
+
+
+# Every other variable of a plot, one by one: the short way reads it (True, and the picture has every mark) or leaves it to the count.
+OTHER_VARIABLES = {   # name: (mapping, layers, does the short way answer)
+    "the group": ({**SAME, "group": "full"}, [layer("geom_point")], True),
+    "a group with empty values": ({**SAME, "group": "text"}, [layer("geom_point")], False),
+    "a colour with empty values": ({**SAME, "color": "text"}, [layer("geom_point")], False),
+    "a weight": ({"x": "full", "weight": "y"}, [layer("geom_bar")], False),
+    "a size": ({**SAME, "size": "y"}, [layer("geom_point")], False),
+    "a label": ({**SAME, "label": "full"}, [layer("geom_text")], False),
+    "free axes and free panels": (SAME, [layer("geom_point"), layer("facet_grid", rows="full", scales="free", space="free")], True),
+    "free axes, each value alone in its panel": (SAME, [layer("geom_point"), layer("facet_wrap", facets="x", scales="free")], True),
+    "facet margins": (SAME, [layer("geom_point"), layer("facet_grid", rows="full", margins=True)], True),
+    "facet labels": (SAME, [layer("geom_point"), layer("facet_wrap", facets="full"), layer("step_facet_labeller", labeller="label_both")], True),
+    "a colour scale": ({**SAME, "color": "x"}, [layer("geom_point"), layer("scale_color_gradient", low="red", high="blue")], True),
+    "a colour for no value of none": (
+        {**SAME, "color": "full"}, [layer("geom_point"), layer("scale_color_manual", values={"a": "red"}, na_value="none")], False),
+    "a colour for no value of null": (
+        {**SAME, "color": "full"}, [layer("geom_point"), layer("scale_color_manual", values={"a": "red"}, na_value=None)], False),
+    "a colour taken from the cell": ({**SAME, "color": "full"}, [layer("geom_point"), layer("scale_color_identity")], False),
+}
+
+
+@pytest.mark.parametrize("name", OTHER_VARIABLES)
+def test_the_short_way_reads_or_leaves_every_other_variable(name):
+    mapping, layers, answers = OTHER_VARIABLES[name]
+    plot = make(FACETS, mapping, *layers)
+    assert nothing_can_be_lost(plot) is answers
+    if answers:
+        marks, lost = outside_their_panel(plot)
+        assert (marks, lost) == (12 if "margins" in name else 6, 0) and read_count(rows_not_drawn(plot).layers[0]) == {}
+
+
 # --- complete tables that lose rows all the same: found by the review of the first version ------------------------------
 SHARES = table(s=["s1", "s1", "s2", "s2"], g=list("abab"), n=[0.0, 0, 3, 7])
 ONE_ALONE = table(g=list("aaab"), y=[1.0, 2, 4, 3])
