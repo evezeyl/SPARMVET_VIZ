@@ -107,7 +107,7 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
     # 3 Inside values: kinds offered ticked
     page.click(".spv-tl-node:has-text('3 Inside')")
     _wait(page)
-    expect(page.locator(".spv-tl-centre input[type=checkbox][checked], .spv-tl-centre input[type=checkbox]:checked")).to_have_count(2)
+    expect(page.locator(".spv-tl-centre input[type=checkbox][data-key]:checked")).to_have_count(2)
     page.locator(".spv-tl-centre .spv-tl-primary").click()
     _wait(page)
 
