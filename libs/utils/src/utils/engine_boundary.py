@@ -197,6 +197,5 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("assets/scripts/viz_rename_table.py", _G, NAMES_AS_DATA, "the table of old plot component names and the plotnine names that replace them"),
     ("assets/scripts/migrate_plot_specs.py", _G, NAMES_AS_DATA, "maps the old plot shorthand to plotnine geom layer names and writes them into recipes"),
     ("libs/utils/src/utils/recipe_factory.py", _G, NAMES_AS_DATA, "writes a plot entry whose default layer is the plotnine geom_bar"),
-    ("scripts/audit_parity_coverage.py", _PG, NAMES_AS_DATA, "compares the Polars and plotnine public names with the registered ones"),
     ("scripts/audit_package_deps.py", _PG, NAMES_AS_DATA, "names Polars and plotnine as the packages that carry a parity rule"),
 ))

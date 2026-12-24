@@ -100,6 +100,11 @@ gh release create release-2026-12-demo --title "SPARMVET-VIZ demo, December 2026
 
 3. Give the testers the link of the release page and [Try SPARMVET-VIZ on your own computer](portable_release.qmd).
 
+4. Terms of Claude plans: a deployment that is allowed today can stop being allowed. Read
+   <https://code.claude.com/docs/en/legal-and-compliance> again, compare it with what the
+   [deployment guide](deployment_guide.qmd) says about `users: one` and `users: many`, correct the guide when they
+   differ, and write the day here. **Last read: 2026-12-24.**
+
 A GitHub release file can be up to 2 GB, the zips are well under it.
 
 # 5. Change what the release does

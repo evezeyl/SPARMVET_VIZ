@@ -2,19 +2,18 @@
 
 We use a "Bottom-Up" testing approach to ensure the robustness of the dashboard components. All tests should be placed in their respective `tests/` directories as defined in the [Development Rules](development_rules.qmd).
 
-## 1. Library Tests: Engines vs. Orchestrators
+## 1. Library Tests
 
-Testing is structured into **Engines** (isolated runners) and **Orchestrators** (full-suite validation).
+The automatic tests are the pytest files (`test_*.py`) of each library and of the app. **Engines** are isolated runners for one part, used by hand.
 
 ### Component Debuggers (The Engines)
 `libs/{lib}/tests/debug_{component}.py`
-Specialized runners for isolated logic (e.g., `debug_wrangler.py` for Layer 1 decorators). The Orchestrator MUST use these Engines to perform the actual execution.
+Specialized runners for isolated logic (e.g., `debug_wrangler.py` for Layer 1 decorators).
 
-### Global Library Wrapper (The Orchestrator)
-`libs/{lib}/tests/{lib}_integrity_suite.py`
-A high-level runner that programmatically discovers actions and dispatches them to the appropriate 'Engine' for verification. This suite does not contain the testing logic itself.
+### Before a push
 
-Before pushing any components or architectural changes, you MUST run the Integrity Suites. These suites programmatically discover every loaded decorator and run a **1:1:1 Evidence Loop** (matching TSV + YAML against an artifact):
+Run the pytest files of what you changed; before a merge the whole headless suite (`rules_verification_testing.md` section 8).
+
 ```bash
 # Validating Layer 1 and 2 DataFrame construction:
 PYTHONPATH=. .venv/bin/python -m pytest libs/transformer/tests -q
@@ -22,7 +21,6 @@ PYTHONPATH=. .venv/bin/python -m pytest libs/transformer/tests -q
 # Validating all registered Graph Factory components (the example of each one is drawn and checked):
 PYTHONPATH=. .venv/bin/python -m pytest libs/viz_factory/tests -q
 ```
-Any failures here are summarized in `.txt` reports sent to `tmp/` and immediately breach the build contract.
 
 ### Fast Overview: Testing & Debugging Engines
 
@@ -40,10 +38,8 @@ Any failures here are summarized in `.txt` reports sent to `tmp/` and immediatel
 ## 2. Ingestion & Adapter Tests
 These tests verify that external data is handled securely and that "dirty data" is caught early.
 
-`libs/ingestion/tests/` has no `pytest` tests of its own today — only the headless
-`ingestion_integrity_suite.py` and `debug_ingestor.py` CLI runners (`./.venv/bin/python
-libs/ingestion/tests/ingestion_integrity_suite.py`). The pytest-collected ingestion check is
-`app/tests/test_import_test_files.py`, which exercises `DataIngestor`/`ingest_file` (the check of the Data Import panel)
+`libs/ingestion/tests/` holds the `pytest` tests of the reading of the files; `debug_ingestor.py` is a command-line runner for one file.
+`app/tests/test_import_test_files.py` exercises `DataIngestor`/`ingest_file` (the check of the Data Import panel)
 against the shipped test uploads:
 
 Run command: `PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_import_test_files.py`

@@ -7,7 +7,6 @@ EVE_WORK/
 presentation/
 
 # --- Generated / stale snapshots ---
-tree.txt
 manifest.json
 .claude/conversations/
 

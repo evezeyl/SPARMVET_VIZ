@@ -42,7 +42,7 @@ history. All current development is Claude Code.
   in `.claude/knowledge/architecture_decisions.md` — the single source of truth for *why* the code
   looks the way it does, not just *what* it does.
 - **Automated audits:** scheduled scripts (`scripts/audit_*.py`, see
-  `.claude/workflows/audit_routine_registry.md`) check things a human reviewer would otherwise have
+  `.claude/workflows/audits.md`) check things a human reviewer would otherwise have
   to catch by hand — dependency health, documentation-vs-code drift, task-vs-code drift, config
   consistency, UML-model-vs-code consistency, and more. Reports land in `.claude/logs/audits/` and
   are triaged (fixed or explicitly accepted) before being marked processed — nothing is left

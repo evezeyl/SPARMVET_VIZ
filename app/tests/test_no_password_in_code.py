@@ -98,11 +98,20 @@ def test_made_up_values_of_the_tests_are_allowed_in_tests_only():
     ("app/blueprint/form_text.py", "EMPTY_TOKEN", "(empty cell)"),
     ("libs/blueprint_arch/tests/test_session_hostile.py", "SECRET", "secret: sentinel-3f9a\\n"),
     ("app/tests/test_testlab_write_fault.py", "SECRET", "/somewhere/of/the/app/out_3/data.tsv"),
+    ("app/tests/test_typed_key_stays_out_browser.py", "SECRET", "PLANTED"),
 ])
 def test_an_allowed_pair_lets_through_that_value_in_that_file_only(path, name, value):
     assert check.check_text(path, f'{name} = "{value}"'.encode()) == []
     assert len(check.check_text(path, f'{name} = "{MADE_UP}"'.encode())) == 1
     assert len(check.check_text("app/x.py", f'{name} = "{value}"'.encode())) == 1
+
+
+def test_the_allowed_constant_name_in_an_environment_assignment_is_narrow():
+    path = "app/tests/test_typed_key_stays_out_browser.py"
+    line = lambda value: f"env.update(ANTHROPIC_API_KEY={value}, LOG='debug')".encode()
+    assert check.check_text(path, line("PLANTED")) == []
+    assert len(check.check_text(path, line("PLANTED2"))) == 1
+    assert len(check.check_text("app/tests/test_x.py", line("PLANTED"))) == 1
 
 
 def test_binary_and_vendored_files_are_not_read():

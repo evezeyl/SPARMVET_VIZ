@@ -11,7 +11,7 @@ All agent intelligence lives under `.claude/`. This file is the entry point.
 | Term | Meaning |
 |---|---|
 | **User space** | HOME, BLUEPRINT, TEST_LAB, GALLERY — user-facing areas of the app |
-| **Code module** | A Python file that implements part of a user space (e.g. `wrangle_studio.py`) |
+| **Code module** | A Python file that implements part of a user space (e.g. `home_theater.py`) |
 | **Data analysis recipe** | A YAML file that defines how data becomes plots: the inputs, the tier steps, the joins and the plots |
 | **App features** | A named set of feature flags that decides what the user may do (a file in `config/app_features/`) |
 
@@ -38,7 +38,7 @@ Apply this to existing tasks in `.claude/tasks/tasks.md` when reviewing them. Ne
 
 When one session coordinates other agents (subagents started with the Agent tool). How to start and use it: `.claude/workflows/agent_dispatch_howto.md`. The agents are defined in `.claude/agents/` (model, effort and tools are fixed there).
 
-- **A session becomes the coordinator when it runs `-coordinate`, whatever its model** (Eve, 2026-11-14, changed 2026-11-25: she chooses Fable or Opus in the drop-down). A Fable session runs `-coordinate` by itself as its first action; an Opus session needs it typed. Once in coordinator mode you work as the `coordinator` agent (`.claude/agents/coordinator.md`): you plan, order, dispatch, review reports, merge, report. You do not write code or tests, do not run test suites or audits, do not read large files, do not edit records. You do it yourself only: answer Eve, plan, write a brief, read up to 100 lines to write it, a one-line fix, a merge, a `git` command. Everything else goes to a worker, and when unsure you delegate. Bash is for git only (`git status`, `log`, `diff --stat`, `worktree add`, `merge`, `branch`); a test suite, an audit, a script, `shiny run` or `quarto` is always run by the `reviewer` or a builder, and the hook refuses it otherwise. A session that has not run `-coordinate` is not a coordinator and works as usual. No dispatched agent is ever Fable; the panel viewpoints run on Sonnet unless the call names `model: opus` (explicit choice of Eve; when a brief does not name the model of a panel viewpoint, ask Eve).
+- **A session becomes the coordinator when it runs `-coordinate`, whatever its model** (Eve, 2026-11-14, changed 2026-11-25: she chooses Fable or Opus in the drop-down). A Fable session runs `-coordinate` by itself as its first action; an Opus session needs it typed. Once in coordinator mode you work as the `coordinator` agent (`.claude/agents/coordinator.md`): you plan, order, dispatch, review reports, merge, report. You do not write code or tests, do not run test suites or audits, do not read large files, do not edit records. You do it yourself only: answer Eve, plan, write a brief, read up to 100 lines to write it, a one-line fix, a merge, a `git` command. Everything else goes to a worker, and when unsure you delegate. Bash is for git (`git status`, `log`, `diff --stat`, `worktree add`, `merge`, `branch`) and the status line `machine_monitor.py`; a test suite, an audit, a script, `shiny run` or `quarto` is always run by the `reviewer` or a builder, and the hook refuses it otherwise. A session that has not run `-coordinate` is not a coordinator and works as usual. No dispatched agent is ever Fable; the panel viewpoints run on Sonnet unless the call names `model: opus` (explicit choice of Eve; when a brief does not name the model of a panel viewpoint, ask Eve).
 - **Start independent tasks together, in one message**, and give each worker its model (the `builder`, `builder-opus`, `scout`, `scribe`, `reviewer` agents carry it) and the effort of its tag. Wait for the reports; never repeat a running worker's job.
 - **Only the coordinator may be a Fable model, and only one Fable agent runs at a time.** A dispatched agent is never Fable. Reason: three Fable workers used the whole session quota in one batch, the work stopped until the quota came back, and the coordinator was blocked too.
 - **A dispatched agent runs on the model and effort of its task tag** (the table above; `haiku` or `sonnet` for almost everything). An `opus` worker only when the tag says `opus`, and then one at a time.
@@ -75,7 +75,7 @@ Superseded content is not current context: `.claude/outdated/` is an archive, le
 ```bash
 grep -rL "^Status: PROCESSED" .claude/logs/audits/*.md 2>/dev/null
 ```
-If any files are returned, triage them before any other work — see `.claude/workflows/audit_triage_protocol.md` for the full protocol.
+If any files are returned, triage them before any other work — see `.claude/workflows/audits.md`.
 
 ### 3.2 Rules & Governance (`.claude/rules/`) — read when relevant
 
@@ -106,14 +106,9 @@ If any files are returned, triage them before any other work — see `.claude/wo
 | `brief_templates.md` | The coordinator fills these in for every brief (builder, reviewer, scout, scribe, panel); Eve's page for starting a session: `FOR_EVE/HOW_TO_COORDINATE.md` |
 | `agent_principles.md` | Eve's standing principles for every agent (verify, reproducible science, inform not choose, no half fixes) |
 | `design_review_personas.md` | The review method with personas (checker, scientist, data scientist, developer; others proposed) <!-- audit:allow-old-word --> |
-| `audit_triage_protocol.md` | How to read audit reports and convert findings to tasks |
+| `audits.md` | Running the audits and turning their reports into tasks |
 | `implementation_workflow_transformer.md` | Implementing new wrangling decorators / T1 logic |
 | `viz_factory_implementation.md` | Registering geoms, scales, themes |
-| `ui_data_analysis_recipe_integration_testing.md` | UI testing gate — read before any UI test run |
-| `transformer_testing.md` | Using `debug_assembler.py` / `debug_wrangler.py` |
-| `verification_protocol.md` | Manual `@verify` gate steps |
-| `ingestion_testing.md` | Ingestion pipeline testing |
-| `viz_factory_testing.md` | VizFactory testing |
 
 ### 3.4 Knowledge & Architecture (`.claude/knowledge/`)
 
@@ -188,7 +183,7 @@ Activate when: data analysis recipe design, scientist-first interview, data grai
 | `-coordinate` | Coordinator mode (section 2.1): run `mkdir -p tmpAI/coordinator && touch tmpAI/coordinator/<this session's id>` (the id is the UUID folder name in the scratchpad path), then work only as the coordinator. The hook now refuses this session's Edit and Write outside `tmpAI/`. |
 | `-researcher <persona>` | Research session, no coordinator: this session works as the persona `<persona>` (`scientist`, `architect`, `developer`, `user`: read `.claude/agents/panel-<persona>.md` and `.claude/workflows/agent_principles.md`), uses web search and the repository, one round, at most 250 words per answer plus a source list, writes the result to `tmpAI/panel/<topic>/<persona>.md`, never edits repository files. The model is the one Eve chose in the drop-down. <!-- audit:allow-old-word --> |
 | `-solo` | Leave coordinator mode: remove `tmpAI/coordinator/<this session's id>` and work as a normal session. |
-| `-review` | Review session (Eve's interactive partner: relays her decisions, asks one question at a time): read `.claude/workflows/review_session.md`, then `tmpAI/start/REVIEW_START.md`, and work as they say. It never edits `CLAUDE.md`, the guard hook or the agent lists without Eve's yes. |
+| `-review` | Review session (Eve's interactive partner: relays her decisions, asks one question at a time): read `.claude/workflows/review_session.md`, then `tmpAI/start/QUESTIONS_SESSION_START.md`, and work as they say. It never edits `CLAUDE.md`, the guard hook or the agent lists without Eve's yes. |
 
 ---
 

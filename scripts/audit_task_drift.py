@@ -78,7 +78,7 @@ def extract_task_paths(tasks_path: Path) -> list[tuple[int, str, str]]:
             if ext in IGNORE_EXTENSIONS:
                 continue
             # Only check paths that look like relative project paths
-            if raw.startswith(("libs/", "app/", "config/", "scripts/", "docs/", ".claude/")):
+            if raw.startswith(("libs/", "app/", "config/", "scripts/", "assets/", "docs/", ".claude/")):
                 results.append((lineno, raw, line.strip()))
     return results
 
@@ -155,7 +155,7 @@ def render_report(
     lines += [
         "## References",
         "- `.claude/tasks/tasks.md` — sole source of truth for current work",
-        "- Routine 4 (Task-to-code drift) in `.claude/workflows/audit_routine_registry.md`",
+        "- `.claude/workflows/audits.md`",
     ]
 
     return "\n".join(lines)
