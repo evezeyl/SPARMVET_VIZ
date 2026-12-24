@@ -1259,6 +1259,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **467 (data files with very old line endings) :** Her answer (Eve, 2026-12-24): no check is built; it is written as a known limit. Nobody is expected to use the old format. An empty table can be a real result and stays accepted.
 
+**468 (data files with very old line endings, changes 467) :** Her answer (Eve, 2026-12-24): A, the app refuses such a file and says why and how to convert it. It replaces 467: it is not only a known limit.
+
 
 
 
