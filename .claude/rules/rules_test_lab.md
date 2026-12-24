@@ -16,7 +16,7 @@
 5. **`libs/test_lab/` imports only `utils`** of the repository's libraries (the exception of `rules_runtime_environment.md` section 4 still names `ingestion`; it is not used).
 6. **NEVER persist T3-style ghost state in TEST_LAB.** Tools are stateless. Only named files the user saves persist (decision records, the dummy data record and id map). No ghost saves, no `_autosave_*.json`.
 7. **NEVER mount TEST_LAB UI without `test_lab_enabled: true`.** Positive inclusion (ADR-071): the TEST_LAB panel must not exist in the DOM unless the flag is active.
-8. **NEVER use `sys.path.append/insert` in `libs/test_lab/` tests.** All imports resolve via `pip install -e` (ADR-011/016).
+8. **NEVER use `sys.path.append/insert` in `libs/test_lab/` tests.** All imports resolve via `pip install -e` (ADR-011/016; the rule for every test: `rules_runtime_environment.md` section 3).
 
 ---
 
@@ -61,6 +61,8 @@ TEST_LAB compares ids across a set of files with the one id column the user name
 ---
 
 ## 6. Two-Category Law for TEST_LAB (ADR-045 applied)
+
+The law: `rules_app_structure.md` section 1. Where each side lives in TEST_LAB:
 
 | Category | Where it lives | Rule |
 |---|---|---|
