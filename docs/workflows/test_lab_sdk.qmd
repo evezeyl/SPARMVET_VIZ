@@ -36,6 +36,8 @@ To correct a file, add it again under the same name: the new file replaces the o
 - **Command**: `python -m test_lab.dummy FILE [FILE ...] --out-dir DIR --id-column FILE COLUMN [--group FILE COL COL] [--invent FILE COL] [--lines FILE N] [--seed N] [--keep-id-map] [--ids-from MAP] [--dry-run]` (`--help` explains each option). The same function is behind the **Dummy data** section of TEST_LAB.
 
 ### Stage D: Anonymise (`test_lab.anonymiser`)
+In the **Dummy data** and **Anonymise** sections of TEST_LAB the download closes after any change of a setting or a file, with the line "Something was changed. Run it again to get the files." It stays closed until you run the tool again, also when you put the setting back.
+
 Replaces the ids of a set of prepared copies by codes and writes a mapping file. It is a pseudonymiser: the other columns are not changed.
 
 ## GUI Integration (shipped)

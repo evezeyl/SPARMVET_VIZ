@@ -6,6 +6,7 @@ The app empties a file box after each upload, so the same path chosen again (a f
 # consumes: app/testlab/screen.py, app/testlab/model.py, app/handlers/test_lab_handlers.py, app/handlers/data_import_handlers.py, app/tests/testlab_screen_app.py
 # @end_deps
 """
+import re
 from pathlib import Path
 
 import pytest
@@ -69,6 +70,16 @@ def _open_tool(page: Page, app: ShinyAppProc, tool: str, box: str) -> None:
     page.wait_for_selector(box, state="attached", timeout=60_000)
 
 
+def _gives_no_file(page: Page, url: str) -> None:
+    """The server refuses the request after its headers are sent, so the client sees a broken answer or an empty one; never the zip."""
+    try:
+        body = page.request.get(url).body()
+    except Exception as broken:      # Playwright: "aborted" when the connection is closed before the answer ends
+        assert "abort" in str(broken) or "socket hang up" in str(broken), broken
+        return
+    assert body == b"", f"the server gave {len(body)} bytes for a download that no longer matches the settings"
+
+
 @pytest.mark.parametrize("tool, box, run, status, button, columns", [
     ("Anonymise", "#tl_anon_file", "#tl_anon_run", "#tl_anon_status_ui", "#tl_anon_download", "#tl_anon_columns_ui"),
     ("Dummy data", "#tl_dummy_files", "#tl_dummy_generate", "#tl_dummy_status_ui", "#tl_dummy_download", "#tl_dummy_options_ui"),
@@ -81,8 +92,9 @@ def test_a_new_file_takes_away_the_result_of_the_former_one(page: Page, shiny_ap
     page.click(run)
     expect(page.locator(button)).to_be_visible(timeout=60_000)
     _wait_shiny(page)
+    expect(page.locator(button)).to_have_attribute("href", re.compile("/download/"))      # the address is set after the button appears
     url = page.locator(button).evaluate("e => e.href")
-    assert page.request.get(url).status == 200
+    assert page.request.get(url).body().startswith(b"PK"), url
 
     _write(tmp_path / "a", "data.tsv", "isolate\tnew\nA1\t7\nA2\t8\n")      # the same path, corrected on disk; no click on the run button
     _pick(page, box, path)
@@ -93,8 +105,7 @@ def test_a_new_file_takes_away_the_result_of_the_former_one(page: Page, shiny_ap
     expect(page.locator(status)).to_have_text("")
     if tool == "Anonymise":
         expect(page.locator("#tl_anon_preview_table")).not_to_contain_text("ANON")
-    with pytest.raises(Exception, match="aborted"):      # the link of the former result gives no file
-        page.request.get(url).body()
+    _gives_no_file(page, url)      # the link of the former result
 
     page.click(run)
     expect(page.locator(button)).to_be_visible(timeout=60_000)

@@ -27,7 +27,7 @@ from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
 from shiny.types import SilentException
 
-from app.testlab import choices, words
+from app.testlab import choices, outdated, words
 from utils.error_notice import notice
 
 _log = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ def define_server(
     # ── Dummy data with shared ids (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355) ──
     # All the logic is `test_lab.dummy` (pure, seeded). Here: the files and the choices go in, the plan and the zip come out; nothing is kept between runs.
 
-    group_slots = 3
+    group_slots = choices.GROUP_SLOTS
 
     def _closed_download(label, why):
         return ui.div(ui.tags.button(label, type="button", class_="btn btn-default spv-tl-btn spv-tl-primary", disabled=True), ui.p(why, class_="text-muted small mt-1"), class_="mt-1 spv-tl-closed-download")
@@ -80,6 +80,7 @@ def define_server(
             ui.input_checkbox("tl_dummy_keep_map", "Also give the id map (real id, fake id). It holds REAL ids: keep it with your real data, do not share it.", value=False),
             ui.output_ui("tl_dummy_plan_ui"),
             ui.input_action_button("tl_dummy_generate", "Generate dummy data", class_="btn btn-primary btn-sm mt-2"),
+            ui.p(words.CLOSES_ON_CHANGE, class_="text-muted small mt-1"),
             ui.output_ui("tl_dummy_status_ui"),
             ui.output_ui("tl_dummy_download_ui"),
             class_="p-2",
@@ -196,28 +197,40 @@ def define_server(
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in p.warnings],
         )
 
-    def _uploaded(name):
-        """The server copies behind a file box, by which one upload is told from another (every upload gets a new path)."""
-        return tuple(f["datapath"] for f in (_dummy_value(name) or ()))
+    # ── Is the download still made from what is on the screen? (item 469) ─────
+    # The one comparison is `app/testlab/outdated.py`. A run that was once found changed stays closed until the next run, also when the setting is put back.
+    _changed_run = {"dummy": reactive.Value(0), "anonymise": reactive.Value(0)}      # the number of the run that a change closed
 
-    def _dummy_settings():
-        """What a run of Dummy data was made from, to compare with what is on the screen now."""
-        return (_uploaded("tl_dummy_files"), _uploaded("tl_dummy_ids_from"))
+    def _settings(tool):
+        return outdated.snapshot(tool, _dummy_value)
 
-    def _anon_settings():
-        return (_uploaded("tl_anon_file"),)
+    def _is_outdated(tool, button, result):
+        run = input[button]()
+        if run == 0:
+            return False
+        differs = result()["made_from"] != _settings(tool)      # also before the effect below has run: a download request that arrives now is refused
+        return _changed_run[tool].get() == run or differs
 
     def _dummy_outdated():
-        """True when the last run is not made from what is on the screen: its status and files are then taken away."""
-        return input.tl_dummy_generate() != 0 and _dummy_result()["made_from"] != _dummy_settings()
+        return _is_outdated("dummy", "tl_dummy_generate", _dummy_result)
 
     def _anon_outdated():
-        return input.tl_anon_run() != 0 and _anon_result()["made_from"] != _anon_settings()
+        return _is_outdated("anonymise", "tl_anon_run", _anon_result)
+
+    def _close_on_change(tool, button, result):
+        @reactive.Effect
+        def _():
+            run = input[button]()
+            if run and result()["made_from"] != _settings(tool):
+                with reactive.isolate():
+                    known = _changed_run[tool].get()
+                if known != run:
+                    _changed_run[tool].set(run)
 
     @reactive.Calc
     @reactive.event(input.tl_dummy_generate)
     def _dummy_result():
-        made_from = _dummy_settings()
+        made_from = _settings("dummy")
         return {**_dummy_make(), "made_from": made_from}
 
     def _dummy_make():
@@ -321,6 +334,7 @@ def define_server(
                 class_="btn btn-primary btn-sm mt-2",
             ),
             ui.p(words.ANON_NOTE_BEFORE, class_="text-muted small mt-1"),
+            ui.p(words.CLOSES_ON_CHANGE, class_="text-muted small mt-1"),
             ui.output_ui("tl_anon_status_ui"),
             ui.output_data_frame("tl_anon_preview_table"),
             ui.output_ui("tl_anon_download_ui"),
@@ -377,7 +391,7 @@ def define_server(
     @reactive.Calc
     @reactive.event(input.tl_anon_run)
     def _anon_result():
-        made_from = _anon_settings()
+        made_from = _settings("anonymise")
         made = _anon_make()
         return {**(made if made is not None else {"nothing": True}), "made_from": made_from}
 
@@ -504,6 +518,9 @@ def define_server(
     async def tl_anon_download():
         _refuse_outdated(_anon_outdated())
         yield _anon_result()["zip_bytes"]      # the button is there only when this exists; never an empty file
+
+    _close_on_change("dummy", "tl_dummy_generate", _dummy_result)
+    _close_on_change("anonymise", "tl_anon_run", _anon_result)
 
     # ── end TL-UI-ANON-1 ─────────────────────────────────────────────────
 
