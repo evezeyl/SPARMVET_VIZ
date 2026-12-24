@@ -1327,6 +1327,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **498 (2026-12-24) The Claude helper in BLUEPRINT: what it sees (helper study, question 1).** Her goal: the helper helps build working recipes step by step ("process the data this way, draw this as x and y"). Her answer: B in the form proposed for that goal: the whole recipe, a one-page sheet (goal, choices, reasons), the list of allowed steps and plot types, and the app's test results after every Apply (errors, columns and types; row counts depend on helper question 2). The list and the test results are built first. Claude sees no data values.
 
+**499 (2026-12-24) Combined resistance in the demo count (coordinator 47, part 1).** Her answer: B, the sulfonamide and trimethoprim category counts only when the sample has genes against both drugs. The rule is written in the recipe guide and under the figure.
+
 
 
 
