@@ -1251,6 +1251,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **463 (new behaviours already on dev that had not been confirmed) :** Her answer (Eve, 2026-12-24): accepted: a refused restore leaves the screen as it was; a late plot button does nothing and says so; "+ Add" may ask to press again instead of adding a wrong value; the delete of a session that cannot be done whole deletes nothing and says why; Anonymise refuses when the chosen columns cannot be read; the recipe check refuses unknown legend types and settings that change the plotting library; values out of range are refused and named, finer times are cut in the plot with a note. Not accepted: a metadata update whose ids cannot be checked is let in with a warning; the app must be able to check the ids. Open, she asked for more detail: the upload folder that is a link, the export list of details not recorded, the saved values in BLUEPRINT forms.
 
+**464 (the points of 463 she asked about) :** Her answer (Eve, 2026-12-24): ids: ok, the recipe check refuses a recipe whose metadata does not name its id column; some data files have no ids by design, the metadata does, and that stays allowed. Upload folder that is a link: if the link can be followed, the data go through it; if not, the user is told. Export details that cannot be recorded: this should not happen. BLUEPRINT forms: the form should offer what is needed to write a recipe. Open: what the export does when a detail cannot be recorded.
+
 
 
 
