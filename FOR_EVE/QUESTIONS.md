@@ -1285,6 +1285,10 @@ Questions 1 to 5 of the coordinator's page:
 
 **480 (hygiene workflow; what it covers) :** Her answer (Eve, 2026-12-24): the hygiene workflow itself covers everything Claude leverages: the instructions, the agents, and the rest of what the coordinator and the agents use, because all of it has to stay in line.
 
+**481 (2026-12-24) Cleaning old studies and design pages.** Decided: part of the hygiene work of the coordinator. The repository is to hold only what is still current, what is planned to be built, and possible future features. For old studies and design pages, check what was built and what was discarded. Feature ideas and feasibility research stay.
+
+READING, flagged: what is still valid moves into its space page first; the rest is removed in one commit that names it (kept in git history), and the mentions of it are fixed. The list of what stays and what goes is shown before anything is removed.
+
 
 
 
