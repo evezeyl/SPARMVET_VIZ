@@ -28,7 +28,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.audit_places import effective_place
 from app.modules.incomplete_removal import (
     HOW_SENTENCE, LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, FIGURES_NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, PLACES_NAMED, RIGHT_SENTENCE, START_HEADING, Block, Condition, Figure, FigureRows, Part, NotChecked,
-    check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of)
+    check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of, storable)
 from app.tests.test_audit_view import RECIPE_ID, World
 
 IDS = ["S1", "S2", "S3"]
@@ -281,6 +281,94 @@ def test_a_count_from_a_table_that_cannot_be_read_is_not_said_to_be_clean():
     numbers = lambda n: pl.DataFrame({"sample_id": [1, 2]}).lazy() if n == "T2:b" else sim.table(n, [_step(place="T1:J")]).lazy()      # "S2" cannot be read as a number
     (got,) = sim.check([_step(place="T1:J")], place=numbers)
     assert got.unknown == ("Pb",) and got.totals_clean == ("Pa",)
+
+
+# ------------------------------------------------------------- a total and a join: the side the rows come from must have the column before "does not count them" is said
+
+_BY_GENE = {"action": "polars_group_by", "by": ["gene"], "maintain_order": True, "named_aggs": {"n": "pl.len()"}}
+
+
+class Joined(Sim):
+    """E joined with S (`first` is the base, `how` the kind of join), counted by gene inside the join (`group`) or in a named tier 2 table. `val` is a column of S alone, S2 the sample with "z"."""
+
+    def __init__(self, first="E", how="left", group=True):
+        recipe = _recipe({"Pj": "J" if group else "g"})
+        second = "S" if first == "E" else "E"
+        join = {"action": "polars_join", "right_ingredient": second, "how": how, "on": "sample_id"}
+        if how is None:
+            del join["how"]
+        recipe["joins"]["J"] = {"from": [first, second], "tier1": {"steps": [join, *([_BY_GENE] if group else [])]}}
+        if not group:
+            recipe["joins"]["J"]["tier2"] = {"g": {"ui_label": "g", "from": "J", "steps": [_BY_GENE]}}
+        super().__init__(recipe, s=pl.DataFrame({"sample_id": IDS, "val": ["a", "z", "a"]}))
+        self.first, self.second, self.how, self.group = first, second, how, group
+
+    def table(self, place, nodes):
+        if place in ("T1:S", "T1:E"):
+            return super().table(place, nodes)
+        if place == "T2:g":
+            return self._cut(self.table("T1:J", nodes).group_by("gene", maintain_order=True).agg(pl.len().alias("n")), place, nodes)
+        joined = self.table(f"T1:{self.first}", nodes).join(self.table(f"T1:{self.second}", nodes), on="sample_id", how=self.how or "inner")
+        if self.group:
+            joined = joined.group_by("gene", maintain_order=True).agg(pl.len().alias("n"))
+        return self._cut(joined, place, nodes)
+
+
+def _without_z(place="T1:S"):
+    return [_step(column="val", value=("z",), place=place)]
+
+
+@pytest.mark.parametrize("group", [True, False])
+def test_a_total_of_rows_from_a_side_without_the_column_is_not_said_to_leave_the_removed_rows_out(group):
+    sim = Joined(group=group)
+    assert int(sim.figure("Pj", _without_z())["n"].sum()) == 3          # the count itself: the row of E that belongs to S2 is still counted
+    (got,) = sim.check(_without_z())
+    assert got.totals_clean == () and got.unknown == ("Pj",) and got.counted == ()
+    assert "does not count" not in _text(_note([got]))
+
+
+@pytest.mark.parametrize("first", ["E", "S"])      # S first: the base has the column, so only the other side of the join can stop a total from being clean
+@pytest.mark.parametrize("how", [None, "inner", "full"])      # None: the step has no `how`, which is an inner join
+def test_a_join_whose_two_sides_both_bring_rows_needs_the_column_on_both(how, first):
+    (got,) = Joined(first=first, how=how).check(_without_z())
+    assert got.totals_clean == () and got.unknown == ("Pj",)
+
+
+@pytest.mark.parametrize("first, how", [("S", "left"), ("E", "right")])
+def test_a_side_that_only_adds_columns_does_not_stop_a_total_from_being_clean(first, how):
+    sim = Joined(first=first, how=how)
+    assert int(sim.figure("Pj", _without_z())["n"].sum()) == 2
+    (got,) = sim.check(_without_z())
+    assert got.totals_clean == ("Pj",) and got.unknown == ()
+
+
+def test_a_step_written_at_the_join_leaves_its_totals_without_the_rows():
+    sim = Joined(group=False)
+    assert int(sim.figure("Pj", _without_z("T1:J"))["n"].sum()) == 2
+    (got,) = sim.check(_without_z("T1:J"))
+    assert got.totals_clean == ("Pj",) and got.unknown == ()
+
+
+def test_an_answer_that_comes_from_a_read_fault_is_not_one_to_keep():
+    sim = Counts()
+
+    class Broken(RuntimeError):
+        pass
+
+    nodes = [_step(place="T1:J")]
+
+    def place(node):
+        if node == "T2:b":
+            raise Broken(node)
+        return sim.table(node, nodes).lazy()
+
+    assert storable(sim.check(nodes, faults=(Broken,)))
+    assert not storable(sim.check(nodes, place=place, faults=(Broken,)))
+
+    def figure(plot):
+        raise Broken(plot)
+
+    assert not storable(sim.check(nodes, figure=figure, faults=(Broken,)))
 
 
 def test_a_renamed_column_is_followed_by_the_lineage_and_said():

@@ -42,7 +42,7 @@ app/
     ├── home_theater.py              ← Home mode: tabs, plots, data preview, sidebar dispatch
     ├── audit_stack.py               ← the Pipeline Audit panel: the steps added, their reasons, remove
     ├── filter_and_audit_handlers.py ← Filter builder: the condition, Apply (Exploration), Try (Audit mode)
-    ├── trial_handlers.py ← the one way to create an audit step: Try, the marks, the reason, Confirm and add
+    ├── trial_handlers.py ← the one way to create an audit step: Try, the reason, Confirm and add
     ├── export_handlers.py           ← Export bundle (ADR-043/047)
     ├── session_handlers.py          ← Session save/restore/import/delete
     ├── data_import_handlers.py      ← Data Import panel (upload, assign, metadata replace)

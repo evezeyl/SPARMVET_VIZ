@@ -15,6 +15,10 @@ from app.modules.session_manager import make_audit_step
 from app.tests.test_audit_view import RECIPE_ID, World
 
 PLACES = [("T1:ResFinder", "identity"), ("T2:hits_by_gene_count", "identity"), ("T3:hits_no_hit_labelled", "identity")]
+# The name each place has in a message: the name HOME gives it (D-1766), with the `ui_label` the recipe files write.
+TOLD = {"T1:ResFinder": "T1: ResFinder",
+        "T2:hits_by_gene_count": "T2: Resistance gene hits with the gene count of their sample, most genes first (of ResFinder)",
+        "T3:hits_no_hit_labelled": 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'}
 RAW_WORDS = ("Traceback", "polars.exceptions", "ColumnNotFoundError", "ComputeError", "SchemaError")
 
 
@@ -34,7 +38,7 @@ def test_a_column_that_is_not_there_is_one_plain_line_naming_the_column_and_the_
     result = PlaceTrial(world.orch, world.audit(), tmp_path / "audit_trial").try_step(RECIPE_ID, [], tried(place, "no_such_column_here", 1), world.plans)
     assert result.error and "no_such_column_here" in result.error, result
     assert not any(w in result.error for w in RAW_WORDS), result.error
-    assert place.split(":")[1].replace("_", " ") in result.error.replace("_", " ") or place.split(":")[1] in result.error, result.error
+    assert f" at {TOLD[place]} cannot be applied: " in result.error, result.error
 
 
 @pytest.mark.parametrize("place,column", PLACES)

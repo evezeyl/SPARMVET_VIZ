@@ -104,7 +104,7 @@ Not built, and not decided by this page:
 - What pandas belongs to when no plot is drawn (the help grid).
 - User-facing texts that name an engine (about 200 lines in code, hundreds in the documentation pages): not recorded by this stage.
 - Helper scripts under `tests/` folders: the test does not walk `tests/` folders, so a script there that imports an engine is not listed.
-- Four imports of an engine library that are never used were found and left in place, because removing them is a code change: `libs/transformer/src/transformer/registry.py` (polars), `libs/id_reconciliation/src/id_reconciliation/matcher.py` (polars), `libs/utils/src/utils/hashing.py` (polars, inside a function), `assets/scripts/recipe_pictures.py` (polars, inside a function). Each is in the list with the words "does not use" in its mark.
+- Three imports of an engine library that are never used were found and left in place, because removing them is a code change: `libs/transformer/src/transformer/registry.py` (polars), `libs/utils/src/utils/hashing.py` (polars, inside a function), `assets/scripts/recipe_pictures.py` (polars, inside a function). Each is in the list with the words "does not use" in its mark.
 
 ## 7. Her principle (2026-11-21)
 

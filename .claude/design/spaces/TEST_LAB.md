@@ -589,7 +589,8 @@ Order rule (as BLUEPRINT's plan): the shared pieces and HOME's small changes fir
 | TL-D | Records | section 12 last paragraph | not built | this page is the first step; the ADR, the rules and the user book follow |
 | TB2 | the stack tool, step B (headless) | section 10 | built 2026-12-12 (branch `task/tb2-repeated-ids`, not on dev) | `libs/test_lab/src/test_lab/batches.py` (`read_combined`, `analyse`, `Choices`, `write_choices`, `choices_log_text`, `read_record`); `libs/test_lab/tests/test_batches_ids.py` |
 | TB1 | the stack tool, step A (headless) | section 10 | built 2026-12-12 (branch `task/tb1-stack-batches`) | `libs/test_lab/src/test_lab/batches.py` (`propose_types`, `stack`, `log_text`, `write_stacked`); `libs/test_lab/tests/test_batches.py` |
-| TB-W, TB3, TB-D | the stack tool: words, screen, documentation | section 10 | not built | TB2 (step B) is built, see the row above; TB-W done 2026-12-19; tasks TB3 and TB-D open |
+| TB-W | the stack tool: words | section 10 | done 2026-12-19 | - |
+| TB3, TB-D | the stack tool: screen, documentation | section 10 | not built | TB2 (step B) is built, see the row above; tasks TB3 and TB-D open |
 
 ### 16.3 TL9a: the first working screen, what is built and what is not (2026-12-20; branch `task/testlab-screen`)
 

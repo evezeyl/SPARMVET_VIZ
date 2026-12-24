@@ -603,7 +603,7 @@ What these tests cannot see: what a real model answers (beyond the canary probe)
 
 | Level | Who decides | Where it is set | When off |
 |---|---|---|---|
-| 1. Deployment (D-1146) | whoever deploys the app | app features: `features.blueprint_agent_enabled` and the `blueprint_agent:` block (ADR-076 section 2; `rules_app_features_flags.md` Group D; validator Rule 7: the agent needs `blueprint_enabled`). Which backends are allowed: today one key `backend` (`claude_cli`, `claude_api`, `local`, `disabled`; verified `developer.yaml:50-57`); proposed a list `backends: [claude_api, claude_cli]` (PROPOSAL; changes the form of an ADR-076 key, CONFIRM) | positive inclusion (ADR-071): no Claude panel in the page, no adapter made, `anthropic` never imported, `claude` never called |
+| 1. Deployment (D-1146) | whoever deploys the app | app features: `features.blueprint_agent_enabled` and the `blueprint_agent:` block (ADR-076 section 2; `rules_app_features_flags.md` Group D; validator Rule 7: the agent needs `blueprint_enabled`). Which backends are allowed: the list `backends: [claude_api, claude_cli]` (the only key read, `app/shared/helper_deployment.py`; a file that still has the older `backend` is refused at start) | positive inclusion (ADR-071): no Claude panel in the page, no adapter made, `anthropic` never imported, `claude` never called |
 | 2. User (D-1143), only inside an allowed deployment | the person | the panel: a switch on/off and, when both backends are allowed, a toggle API key / Claude login; kept in the user's settings | the panel shows only the switch; no adapter is called |
 
 The building code (`recipe_edit`, the session, the forms, the preview, the checks, the export) imports nothing of the adapters (a rule of the boundary test, S1 style); the adapters are made by the screen only when both levels are on.
@@ -612,7 +612,7 @@ The building code (`recipe_edit`, the session, the forms, the preview, the check
 
 | Where the key comes from | Allowed when | Held where | Used by |
 |---|---|---|---|
-| the deployment's environment variable (`api_key_env`, ADR-076) | the deployment says so (`key: deployment`, PROPOSAL) | the server process | everyone of that deployment; the panel says "This app's own key is used" |
+| the deployment's environment variable (`api_key_env`, ADR-076) | built today: the deployment says so (`key: deployment`). DECIDED, not built (D-1857): no shared key, this row goes (task HELPER-NO-SHARED-KEY-443) | the server process | everyone of that deployment; the panel says "This app's own key is used" |
 | typed by the person in the panel (a password field) | the API backend is allowed | only in the memory of that person's server session (a Python object, never bound to an output, never sent back to the browser) | that person, until the session ends |
 | the system keyring (KDE Wallet, Secret Service), "Remember on this computer" | only on a deployment for one user (desktop, standalone) | the keyring of the account that runs the app | that account |
 
@@ -649,6 +649,7 @@ What these tests do not catch: a key copied by the person into a recipe comment 
 - **PROVISIONAL choices of the builder, for Eve (S16c), each with its options:**
   - (a) DECIDED (D-1300, Eve 2026-12-13, option b): CLI allowed on `many` or without the line: the app starts with the helper off and says why (start text and the Claude tab of BLUEPRINT, D-1390); built. The other Rule 8 refusals (a wrong `users`, `backends` or `key` value) stay fatal; the ledger does not say otherwise.
   - (b) `users` at the top level of the deployment file (as built) versus inside the `blueprint_agent:` block. The ledger (D-1157) says only "a deployment declares".
+  - ANSWERED by D-1857 (2026-12-24): a deployment never gives a shared key; `key: deployment` goes (not built). (c) and (d) below are history of that question.
   - (c) `key: deployment` is built from a design PROPOSAL, not a ledger line. Options: keep; another spelling; no `key` key (the variable of `api_key_env` is used whenever it is set).
   - (d) `key: deployment` is ALLOWED on `many` (the multi-user path of the design table, as built) versus refused.
   - (e) The older key `backend` is removed (2026-12-24): only `backends` is read.
