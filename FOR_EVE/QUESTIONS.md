@@ -1237,6 +1237,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **456 (recipes and release; the package for adjust_text, and qhull_options) :** Her answer (Eve, 2026-12-24): the package is declared in the toml files so that it is required and not missed when a new release is built. qhull_options is checked, and the check is a test.
 
+**457 (demo data; are today's demo files real data) :** Her answer (Eve, 2026-12-24): the data are fake, made as dummy data from real data. The run names kept in them are real, and that does not matter. Nothing is removed from the git history for this; the files are replaced in the normal order.
+
 
 
 
