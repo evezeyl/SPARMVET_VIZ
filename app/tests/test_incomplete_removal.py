@@ -295,6 +295,8 @@ class Joined(Sim):
         recipe = _recipe({"Pj": "J" if group else "g"})
         second = "S" if first == "E" else "E"
         join = {"action": "polars_join", "right_ingredient": second, "how": how, "on": "sample_id"}
+        if how is None:
+            del join["how"]
         recipe["joins"]["J"] = {"from": [first, second], "tier1": {"steps": [join, *([_BY_GENE] if group else [])]}}
         if not group:
             recipe["joins"]["J"]["tier2"] = {"g": {"ui_label": "g", "from": "J", "steps": [_BY_GENE]}}
@@ -306,7 +308,7 @@ class Joined(Sim):
             return super().table(place, nodes)
         if place == "T2:g":
             return self._cut(self.table("T1:J", nodes).group_by("gene", maintain_order=True).agg(pl.len().alias("n")), place, nodes)
-        joined = self.table(f"T1:{self.first}", nodes).join(self.table(f"T1:{self.second}", nodes), on="sample_id", how=self.how)
+        joined = self.table(f"T1:{self.first}", nodes).join(self.table(f"T1:{self.second}", nodes), on="sample_id", how=self.how or "inner")
         if self.group:
             joined = joined.group_by("gene", maintain_order=True).agg(pl.len().alias("n"))
         return self._cut(joined, place, nodes)
@@ -325,9 +327,10 @@ def test_a_total_of_rows_from_a_side_without_the_column_is_not_said_to_leave_the
     assert "does not count" not in _text(_note([got]))
 
 
-@pytest.mark.parametrize("how", ["inner", "full"])
-def test_a_join_whose_two_sides_both_bring_rows_needs_the_column_on_both(how):
-    (got,) = Joined(how=how).check(_without_z())
+@pytest.mark.parametrize("first", ["E", "S"])      # S first: the base has the column, so only the other side of the join can stop a total from being clean
+@pytest.mark.parametrize("how", [None, "inner", "full"])      # None: the step has no `how`, which is an inner join
+def test_a_join_whose_two_sides_both_bring_rows_needs_the_column_on_both(how, first):
+    (got,) = Joined(first=first, how=how).check(_without_z())
     assert got.totals_clean == () and got.unknown == ("Pj",)
 
 
