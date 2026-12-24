@@ -7,7 +7,7 @@ steps:
     maintain_order: left_right
 
   # The multi-resistance flag (Eve, 2026-11-29): a sample is multi-resistant when its detected hits predict resistance in AT LEAST 3 antimicrobial
-  # categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; it replaces "more than one distinct phenotype", D-0172). The category of a
+  # categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, adapted to resistance predicted from genes; it replaces "more than one distinct phenotype", D-0172). The category of a
   # drug is the one of the reference table (config/references/amr_phenotypes/README.md). Genotype predicts resistance, it does not prove it.
   - action: polars_with_columns
     comment: "The drug name written the same way as in the reference table: no spaces around it, lower case (the reference table gets the same key in its own tier 1)."
@@ -30,10 +30,24 @@ steps:
     comment: "Why a detected hit has no category (visible, never hidden): a value unknown[...] is a NON-DETECTION (ResFinder found a marker but predicts no antibiotic: never a drug, never counted); another drug that is not in the reference table is told so."
     named_exprs:
       category_note: "pl.when(pl.col('status') != 'Detected').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_not_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.lit('non-detection')).otherwise(pl.lit('not in the reference table'))"
+  # Sulfonamides and trimethoprim are ONE category (folate pathway inhibitors): the standard names the combination of the two drugs. It counts for a sample only
+  # when the genes of the sample predict resistance to BOTH; one of the two alone counts for no category. The genes can be different lines of the sample.
   - action: polars_with_columns
-    comment: "The number of distinct antimicrobial categories predicted in the sample (only detected hits have a category). Every line of a sample carries the same number."
+    comment: "Yes on every line of a sample that has a gene predicting resistance to a sulfonamide (the category Sulfonamides of the reference table)."
     named_exprs:
-      categories_per_sample: pl.col('amr_category').drop_nulls().n_unique().over('sample_id')
+      sulfonamide_in_sample: (pl.col('amr_category') == 'Sulfonamides').fill_null(False).any().over('sample_id')
+  - action: polars_with_columns
+    comment: "Yes on every line of a sample that has a gene predicting resistance to trimethoprim."
+    named_exprs:
+      trimethoprim_in_sample: (pl.col('amr_category') == 'Trimethoprim (Diaminopyrimidines)').fill_null(False).any().over('sample_id')
+  - action: polars_with_columns
+    comment: "The category that is counted for the line. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category."
+    named_exprs:
+      counted_category: pl.when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
+  - action: polars_with_columns
+    comment: "The number of distinct categories counted in the sample (only detected hits have a category). Every line of a sample carries the same number."
+    named_exprs:
+      categories_per_sample: pl.col('counted_category').drop_nulls().n_unique().over('sample_id')
   - action: polars_with_columns
     comment: "The number of detected hits of the sample that have no category: non-detections and drugs that are not in the reference table (shown with the figure, not hidden)."
     named_exprs:

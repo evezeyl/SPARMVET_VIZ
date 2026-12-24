@@ -1,4 +1,4 @@
-Written for recipe version: 1.13
+Written for recipe version: 1.14
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -47,9 +47,30 @@ A **place** is a table of the map "Path of the data" where you can look at the d
 1. **ResFinder (T1).** Weak hits are removed: a hit stays when its identity is above 90 **and** its overlap is above 80. A line whose identity or overlap is empty, or is `NaN` ("not a number"), does not pass either, so it is never the best hit. ResFinder and PlasmidFinder never write `NaN`, and a sample without a hit has no line in their files. A processing step may add the samples that have no result, with empty or `NaN` fields: such a sample is `no hit`, as when the app adds the line. A line that names a gene or plasmid but has no identity or overlap is not expected: it does not count as a hit; look at it. The shipped example data has no `NaN`. *Reason for 90 and 80: no justification given* (the recipe says only that Eve chose them on 2026-11-29).
 2. The best hit of each gene in each sample is kept: the highest identity, then the highest overlap, then the lowest accession (compared as text), then the first row of the file. A hit without an accession (empty, only spaces, or `-`) is not expected; it loses a tie against a hit that has one. Such an accession is shown as empty in ResFinder (T1) and the tables built from it; the Source table and your file keep what was written. A sample with no hit left (case (b) above) keeps one line with the status `no hit`. On that line the gene, the identity and the overlap are empty. A sample that is absent from the file (case (a)) also has the status `no hit`, and its marker column is true.
 3. **ResFinder with metadata (T1).** Each hit gets the source, year and country of its sample, and the antimicrobial category of its drug. A predicted phenotype `unknown[...]` is not a drug and is never counted.
-4. `categories_per_sample` is the number of different categories in the sample. `multiresistant` is Yes from **3 categories**. *Reason: the definition of Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x.* That definition is made for the results of susceptibility tests in the laboratory, on isolates tested against all or nearly all drugs of each category. Here the limit of 3 categories is applied to **predicted** resistance (genes), as the description of the figure says. Genes predict resistance, they do not prove it.
+4. `categories_per_sample` is the number of different categories counted in the sample, and `multiresistant` is Yes from 3. The whole rule is in "When is a sample multi-resistant?" below.
 5. **Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only) (T2).** One row for each sample. Do not filter on a gene here: only the first hit of each sample is left.
 6. **Samples per country and multi-resistance status, with 95% interval (T3)** and **Samples per source and multi-resistance status, with 95% interval (T3)**. The samples are counted, and each share gets a 95% interval (Wilson method; Wilson 1927, z = 1.96). *Reason for this interval: no justification given.* A sample with no country, or no source, is shown as its own group, `no country` or `no source`. There is no `sample_id` any more, so a sample cannot be removed here.
+
+### When is a sample multi-resistant?
+
+1. **A sample is multi-resistant when its genes predict resistance in 3 or more antimicrobial categories.** A category counts once, however many genes or drugs of it the sample has. Only hits that passed the limits of ResFinder (T1) count.
+2. **Which gene gives which category.** ResFinder gives each hit a predicted drug (the column `Predicted Phenotype`). The category of the drug is in the table **AMR drug categories** of the recipe (file `config/references/amr_phenotypes/test_amr_categories_phenotype.tsv`). A predicted phenotype `unknown[...]` is not a drug and counts for nothing. A drug that is not in the table counts for nothing, and the line says so (`category_note`). In the demo data:
+
+| Genes | Predicted drug | Category counted |
+|---|---|---|
+| `aac(3)-VIa` | gentamicin | Aminoglycosides |
+| `aadA5` | spectinomycin | Aminoglycosides |
+| `ant(3'')-Ia`, `aph(3'')-Ib`, `aph(6)-Id` | streptomycin | Aminoglycosides |
+| `blaTEM-1B`, `blaTEM-1C` | amoxicillin | Beta-lactams (Penicillins & 1st Gen Cephalosporins) |
+| `tet(A)` | doxycycline | Tetracyclines |
+| `sul1`, `sul2` | sulfamethoxazole | Folate pathway inhibitors, only with rule 3 |
+| `dfrA17` | trimethoprim | Folate pathway inhibitors, only with rule 3 |
+| `qacE`, `sitABCD` | `unknown[...]` | none |
+
+3. **Sulfonamides and trimethoprim are one category, `Folate pathway inhibitors`, and it counts only when the sample has genes against both.** A sulfonamide gene alone, or a trimethoprim gene alone, counts for no category. The two genes can be on different lines. No gene of the demo data predicts both drugs; if your table of categories gives one drug the category `Folate pathway inhibitors` (the combination), a hit of that drug counts as both. In the table ResFinder with metadata (T1) you can see this step by step: `sulfonamide_in_sample`, `trimethoprim_in_sample`, `counted_category`, then `categories_per_sample`.
+4. **The standard** is Magiorakos et al. 2012 (doi 10.1111/j.1469-0691.2011.03570.x): multidrug-resistant means not susceptible to at least one agent in three or more categories.
+5. **What is adapted.** The standard is made for resistance **measured** in the laboratory, on isolates tested against all or nearly all drugs of each category. Here resistance is **predicted from genes**: genes predict resistance, they do not prove it. Streptomycin and spectinomycin are counted (as aminoglycosides) although the standard does not list them. The table of categories also keeps penicillins and first-generation cephalosporins in one category, where the standard has two; in the demo data this changes no count.
+6. **A worked example.** Sample `60582851` has `aadA5` (spectinomycin), `dfrA17` (trimethoprim), `sul1` (sulfamethoxazole), `tet(A)` (doxycycline) and `qacE` (`unknown`). Counted: Aminoglycosides, Folate pathway inhibitors (it has both `sul1` and `dfrA17`), Tetracyclines. `qacE` counts for nothing. That is 3 categories: **multi-resistant**. Sample `76742796` has `blaTEM-1B`, `aph(3'')-Ib`, `aph(6)-Id` and `sul2`. Counted: Beta-lactams and Aminoglycosides; `sul2` counts for nothing, because there is no trimethoprim gene. That is 2 categories: **not** multi-resistant.
 
 The heatmap of resistance genes takes another way: ResFinder (T1), then **Resistance gene hits with the gene count of their sample, most genes first (T2)**, then **Gene hits, an empty gene shown as "no hit" (for the heatmap) (T3)**. It does not pass through the table with the metadata, so it has no country, no source and no year to filter on.
 

@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.13'
+  version: '1.14'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -459,9 +459,21 @@ joins:
         named_exprs:
           category_note: pl.when(pl.col('status') != 'Detected').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_not_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.lit('non-detection')).otherwise(pl.lit('not in the reference table'))
       - action: polars_with_columns
-        comment: The number of distinct antimicrobial categories predicted in the sample (only detected hits have a category). Every line of a sample carries the same number.
+        comment: Yes on every line of a sample that has a gene predicting resistance to a sulfonamide (the category Sulfonamides of the reference table).
         named_exprs:
-          categories_per_sample: pl.col('amr_category').drop_nulls().n_unique().over('sample_id')
+          sulfonamide_in_sample: (pl.col('amr_category') == 'Sulfonamides').fill_null(False).any().over('sample_id')
+      - action: polars_with_columns
+        comment: Yes on every line of a sample that has a gene predicting resistance to trimethoprim.
+        named_exprs:
+          trimethoprim_in_sample: (pl.col('amr_category') == 'Trimethoprim (Diaminopyrimidines)').fill_null(False).any().over('sample_id')
+      - action: polars_with_columns
+        comment: The category that is counted for the line. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category.
+        named_exprs:
+          counted_category: pl.when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
+      - action: polars_with_columns
+        comment: The number of distinct categories counted in the sample (only detected hits have a category). Every line of a sample carries the same number.
+        named_exprs:
+          categories_per_sample: pl.col('counted_category').drop_nulls().n_unique().over('sample_id')
       - action: polars_with_columns
         comment: 'The number of detected hits of the sample that have no category: non-detections and drugs that are not in the reference table (shown with the figure, not hidden).'
         named_exprs:
@@ -670,7 +682,7 @@ analysis_groups:
     plots:
       multi_resistance_by_country:
         ui_label: Multi-Resistance by Country
-        description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
+        description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; adapted from the standard, which is made for measured resistance; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
         from: multiresistant_per_country
         theme: modif_theme_light
         layers:
@@ -696,9 +708,15 @@ analysis_groups:
         - name: plotnine_labs
           params:
             title: Multi-resistant samples (at least 3 antimicrobial categories) by Country
-            caption: 'All samples of the metadata are counted; a sample with no resistance gene hit counts as No.
+            caption: 'Multi-resistant: genes predict resistance in at least 3 antimicrobial categories.
 
-              A genotype predicts resistance, it does not prove it. The groups are not ranked.'
+              Sulfonamides and trimethoprim are one category, counted only with genes against both.
+
+              Adapted from Magiorakos et al. 2012 (made for measured resistance); streptomycin and spectinomycin count.
+
+              All samples are counted; a sample with no resistance gene hit is No. The groups are not ranked.
+
+              A genotype predicts resistance, it does not prove it.'
             x: Country
             y: Number of samples
             fill: Multi-resistant
@@ -708,7 +726,7 @@ analysis_groups:
           fill: multiresistant
       multi_resistance_by_source:
         ui_label: Multi-Resistance by Source
-        description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
+        description: 'Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; adapted from the standard, which is made for measured resistance; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.'
         from: multiresistant_per_source
         theme: modif_theme_light
         layers:
@@ -734,9 +752,15 @@ analysis_groups:
         - name: plotnine_labs
           params:
             title: Multi-resistant samples (at least 3 antimicrobial categories) by Source
-            caption: 'All samples of the metadata are counted; a sample with no resistance gene hit counts as No.
+            caption: 'Multi-resistant: genes predict resistance in at least 3 antimicrobial categories.
 
-              A genotype predicts resistance, it does not prove it. The groups are not ranked.'
+              Sulfonamides and trimethoprim are one category, counted only with genes against both.
+
+              Adapted from Magiorakos et al. 2012 (made for measured resistance); streptomycin and spectinomycin count.
+
+              All samples are counted; a sample with no resistance gene hit is No. The groups are not ranked.
+
+              A genotype predicts resistance, it does not prove it.'
             x: Source
             y: Number of samples
             fill: Multi-resistant

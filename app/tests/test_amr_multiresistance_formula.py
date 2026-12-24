@@ -3,6 +3,8 @@
 Rule written in the recipe (Eve, 2026-11-29; it replaces "more than one distinct predicted phenotype", D-0172): a sample is multi-resistant when its detected hits predict
 resistance in AT LEAST 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). The category of a drug is the one of the reference table
 `config/references/amr_phenotypes/test_amr_categories_phenotype.tsv`. A predicted phenotype `unknown[...]` is a non-detection: never a drug, never counted.
+Sulfonamides and trimethoprim are ONE category, `Folate pathway inhibitors`, counted only for a sample with genes against both (Eve, 2026-12-24, items 492, 499); streptomycin and
+spectinomycin keep counting (item 500).
 A drug that is not in the table has no category: it is not counted, and it is told (`category_note`, `hits_without_category`), never hidden.
 
 This file runs the real shipped steps on small made-up tables where the rule decides the answer, then compares the engine on the shipped data with a plain-Polars
@@ -35,7 +37,7 @@ RAW = ROOT / "testing/data/1_test_data_ST22_dummy"
 
 # the categories used by the made-up tables below, as the reference table spells them (capital letters: the key is made lower case by the recipe)
 CATEGORY_OF = {"Ampicillin": "Beta-lactams", "Gentamicin": "Aminoglycosides", "Kanamycin": "Aminoglycosides", "Streptomycin": "Aminoglycosides",
-               "Tetracycline": "Tetracyclines", "Trimethoprim": "Trimethoprim", "Sulfisoxazole": "Sulfonamides"}
+               "Tetracycline": "Tetracyclines", "Trimethoprim": "Trimethoprim (Diaminopyrimidines)", "Sulfisoxazole": "Sulfonamides"}
 
 
 def _steps(path=FRAGMENT):
@@ -127,6 +129,23 @@ def test_the_threshold_decides_the_answer():
     assert _flags({"two": ["Ampicillin", "Tetracycline"], "three": ["Ampicillin", "Tetracycline", "Gentamicin"]}) == {"two": {"No"}, "three": {"Yes"}}
 
 
+def test_sulfonamides_and_trimethoprim_count_as_one_category_only_together():
+    """Items 492 and 499: one of the two alone counts for no category; both together count as ONE, also from two lines of the sample."""
+    table = _table({
+        "sul_only": ["Sulfisoxazole"], "dfr_only": ["Trimethoprim"], "both": ["Sulfisoxazole", "Trimethoprim"],
+        "both_and_two": ["Sulfisoxazole", "Ampicillin", "Trimethoprim", "Gentamicin"],
+        "sul_and_two": ["Sulfisoxazole", "Ampicillin", "Gentamicin"],
+        "dfr_and_two": ["Trimethoprim", "Ampicillin", "Gentamicin"],
+        "both_and_one": ["Sulfisoxazole", "Trimethoprim", "Ampicillin"],
+    })
+    got = {r["sample_id"]: (r["categories_per_sample"], r["multiresistant"]) for r in table.to_dicts()}
+    assert got == {"sul_only": (0, "No"), "dfr_only": (0, "No"), "both": (1, "No"), "both_and_two": (3, "Yes"), "sul_and_two": (2, "No"),
+                   "dfr_and_two": (2, "No"), "both_and_one": (2, "No")}
+    lines = table.filter(pl.col("sample_id") == "both")
+    assert set(lines["counted_category"]) == {"Folate pathway inhibitors"} and set(lines["amr_category"]) == {"Sulfonamides", "Trimethoprim (Diaminopyrimidines)"}
+    assert table.filter(pl.col("sample_id") == "sul_only")["counted_category"].to_list() == [None]
+
+
 # -- the shipped data: the engine against plain Polars written here ---------------------------------------------------------
 
 def _best_hits() -> pl.DataFrame:
@@ -147,7 +166,9 @@ def _plain_counts(threshold: int = 3):
     for sample, phenotype in zip(_best_hits()["sample_id"], _best_hits()["Predicted Phenotype"]):
         if phenotype is not None and phenotype.strip().lower() in category:
             categories[sample].add(category[phenotype.strip().lower()])
-    return {s: (len(c), len(c) >= threshold) for s, c in categories.items()}
+    pair = {"Sulfonamides", "Trimethoprim (Diaminopyrimidines)"}
+    counted = {s: (c - pair) | ({"Folate pathway inhibitors"} if pair <= c else set()) for s, c in categories.items()}
+    return {s: (len(c), len(c) >= threshold) for s, c in counted.items()}
 
 
 @pytest.fixture(scope="module")
@@ -170,28 +191,28 @@ def test_shipped_data_the_engine_equals_the_plain_count_per_sample(engine):
     assert table.height == len(plain) == 42
     assert {s: (n, n >= 3) for s, n in zip(table["sample_id"], table["categories_per_sample"])} == plain
     assert {s: flag == "Yes" for s, flag in zip(table["sample_id"], table["multiresistant"])} == {s: m for s, (_, m) in plain.items()}
-    assert sum(m for _, m in plain.values()) == 1, "1 of the 42 samples has 3 categories (before 2026-11-29: 8 of 38 with the old rule)"
+    assert sum(m for _, m in plain.values()) == 5, "5 of the 42 samples have 3 categories (11 if sulfonamides and trimethoprim counted as two)"
 
 
 def test_shipped_data_the_old_rule_and_the_threshold_would_give_other_numbers():
-    """The rule moves the answer: with a threshold of 2 the demo has 6 samples, with 1 it has 21 (it was 8 of 38 with 'more than one distinct phenotype')."""
-    assert sum(m for _, m in _plain_counts(3).values()) == 1
-    assert sum(m for _, m in _plain_counts(2).values()) == 6
-    assert sum(m for _, m in _plain_counts(1).values()) == 21
+    """The rule moves the answer: with a threshold of 2 the demo has 12 samples, with 1 it has 24."""
+    assert sum(m for _, m in _plain_counts(3).values()) == 5
+    assert sum(m for _, m in _plain_counts(2).values()) == 12
+    assert sum(m for _, m in _plain_counts(1).values()) == 24
 
 
 def test_shipped_data_the_hits_without_a_category_are_the_non_detections_and_are_shown(engine):
     t1 = engine["t1"]
     detected = t1.filter(pl.col("status") == "Detected")
-    assert detected.height == _best_hits().height == 41
+    assert detected.height == _best_hits().height == 71
     note = detected.filter(pl.col("category_note").is_not_null())
-    assert note.height == 8 and set(note["category_note"]) == {"non-detection"}
+    assert note.height == 13 and set(note["category_note"]) == {"non-detection"}
     assert all(p.startswith("unknown[") for p in note["predicted_phenotype"])
     assert t1.filter(pl.col("status") == "no hit")["category_note"].null_count() == t1.filter(pl.col("status") == "no hit").height
 
 
 def test_shipped_data_every_drug_of_the_demo_has_a_category(engine):
-    """The reference table was completed for the drugs of the demo data (kanamycin, sulfisoxazole): no antibiotic is left without a category."""
+    """The reference table was completed for the drugs of the demo data (kanamycin, sulfisoxazole for the dirty data): no antibiotic is left without a category."""
     t1 = engine["t1"]
     assert t1.filter(pl.col("category_note") == "not in the reference table").height == 0
 
@@ -240,11 +261,16 @@ def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no
     plasmid = (plasmid.with_columns(pl.col("%Identity").cast(pl.Float64), pl.col("%Overlap").cast(pl.Float64))
                .filter((pl.col("%Identity") > 90) & (pl.col("%Overlap") > 80)).select("sample_id", "Plasmid").unique())
     meta = pl.read_csv(RAW / "test_metadata_20260307_105756.tsv", separator="\t", infer_schema_length=0)
+    size = dict(meta.group_by("Country").len().iter_rows())
+    assert sum(size.values()) == 42
     plain = plasmid.join(meta, on="sample_id").group_by("Country", "Plasmid").agg(pl.col("sample_id").n_unique().alias("n")).sort("Country", "Plasmid")
-    shown = table.filter(pl.col("plasmid_name") != "no plasmid hit").select("country", "plasmid_name", "n_samples").sort("country", "plasmid_name")
-    assert shown.rows() == plain.rows(), "the number of samples with each plasmid type, one sample counted once"
-    assert set(table["country_n"]) == {4, 10, 28} and table.group_by("country").agg(pl.col("country_n").first())["country_n"].sum() == 42
-    # a sample with no plasmid hit (the absent one and the ones whose hits are all below the thresholds) stays visible as its own bar
+    expected = [(f"{c} (n={size[c]})", p, n) for c, p, n in plain.iter_rows()]
+    shown = (table.filter((pl.col("plasmid_name") != "no plasmid hit") & (pl.col("n_samples") > 0))
+             .select("country_label", "plasmid_name", "n_samples").sort("country_label", "plasmid_name"))
+    assert shown.rows() == expected, "the number of samples with each plasmid type, one sample counted once"
+    assert table["share_of_samples_pct"].to_list() == [int(k * 1000 / n + 0.5) / 10 for k, n in zip(table["n_samples"], table["country_n"])]
+    assert set(table["country_n"]) == set(size.values())
+    # a sample with no plasmid hit (the absent one and the ones whose hits are all below the thresholds) stays visible as its own category
     no_hit = table.filter(pl.col("plasmid_name") == "no plasmid hit")
     with_hit = set(plasmid["sample_id"])
     assert no_hit["n_samples"].sum() == 42 - len(with_hit) == 5
@@ -259,4 +285,4 @@ def test_the_plots_say_what_they_count():
         text = (plots / f"{name}.yaml").read_text()
         assert "Counts SAMPLES, not resistance gene hits" in text and "at least 3 antimicrobial categories" in text
         assert "own tier 3" in text and "does not prove" in text and "not ranked" in text and "95% Wilson" in text
-    assert "Counts SAMPLES, not plasmid hits" in (plots / "plasmid_counts_by_country.yaml").read_text()
+    assert "percentage of ALL its samples" in (plots / "plasmid_counts_by_country.yaml").read_text()

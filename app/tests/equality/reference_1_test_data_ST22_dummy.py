@@ -177,10 +177,22 @@ def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFr
         if r["amr_category"] is not None:
             categories[r["sample_id"]].add(r["amr_category"])
         without[r["sample_id"]] = without.get(r["sample_id"], 0) + (note is not None)
-    per_sample = [len(categories[r["sample_id"]]) for r in rows]
-    # Step 8: multiresistant = Yes when the sample has at least 3 categories (Magiorakos et al. 2012), else No.
+    # Sulfonamides and trimethoprim are ONE category, "Folate pathway inhibitors", counted only when the sample has both (Eve's items 492, 499): alone, a line of either counts for nothing.
+    pair = {"Sulfonamides", "Trimethoprim (Diaminopyrimidines)"}
+    both = {sample: pair <= found for sample, found in categories.items()}
+    counted = [("Folate pathway inhibitors" if both[r["sample_id"]] else None) if r["amr_category"] in pair else r["amr_category"] for r in rows]
+    per_counted: dict = {}
+    for r, category in zip(rows, counted):
+        per_counted.setdefault(r["sample_id"], set())
+        if category is not None:
+            per_counted[r["sample_id"]].add(category)
+    per_sample = [len(per_counted[r["sample_id"]]) for r in rows]
+    # multiresistant = Yes when the sample has at least 3 categories (Magiorakos et al. 2012), else No.
     return t.with_columns(
         pl.Series("category_note", notes, dtype=pl.String),
+        pl.Series("sulfonamide_in_sample", ["Sulfonamides" in categories[r["sample_id"]] for r in rows], dtype=pl.Boolean),
+        pl.Series("trimethoprim_in_sample", ["Trimethoprim (Diaminopyrimidines)" in categories[r["sample_id"]] for r in rows], dtype=pl.Boolean),
+        pl.Series("counted_category", counted, dtype=pl.String),
         pl.Series("categories_per_sample", per_sample, dtype=pl.UInt32),
         pl.Series("hits_without_category", [without[r["sample_id"]] for r in rows], dtype=pl.UInt32),
         pl.Series("multiresistant", ["Yes" if n >= 3 else "No" for n in per_sample], dtype=pl.String))
@@ -365,8 +377,11 @@ def reference_place(place: str, files: dict[str, Path], null_values: list[str], 
     return sample_counts_table(plot_id, base)
 
 
-CAPTION = ("All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\n"
-           "A genotype predicts resistance, it does not prove it. The groups are not ranked.")
+CAPTION = ("Multi-resistant: genes predict resistance in at least 3 antimicrobial categories.\n"
+           "Sulfonamides and trimethoprim are one category, counted only with genes against both.\n"
+           "Adapted from Magiorakos et al. 2012 (made for measured resistance); streptomycin and spectinomycin count.\n"
+           "All samples are counted; a sample with no resistance gene hit is No. The groups are not ranked.\n"
+           "A genotype predicts resistance, it does not prove it.")
 
 
 def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
