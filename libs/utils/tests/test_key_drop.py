@@ -80,7 +80,7 @@ def test_a_drop_that_leaves_a_table_without_a_column_is_refused_at_the_place_lat
     later = F.recipe({"T": F.schema(["a", "b"], [{"action": "polars_cast", "columns": ["a"], "dtype": "String"}])}, {}, {"P": {**plot, "mapping": {}}})
     later["data_schemas"]["T"]["tier2"] = {"small": {"from": "T", "ui_label": "Small table", "steps": [{"action": "polars_drop", "columns": ["b"]}]}}
     said = key_drop.DropGate(later).plain_refusal("T1:T", ["a"])
-    assert "no column would be left in T2: Small table, which is built from it. " in said and said.endswith(last)
+    assert "no column would be left in T2: Small table (of T), which is built from it. " in said and said.endswith(last)
 
     audit = start_audit(recipe, "1a2b3c4d")
     add_step(audit, "T1:T", {"action": "polars_drop", "columns": ["a"]}, "why")
@@ -93,8 +93,8 @@ def test_the_sentence_calls_a_step_by_its_label_where_the_app_gives_one():
     recipe = F.recipe({"T": F.schema(["a", "b"])}, {}, {"P": {**F.plot("T"), "mapping": {}}})
     recipe["data_schemas"]["T"]["tier2"] = {"t2": {"from": "T", "ui_label": "Two", "steps": [{"action": "polars_cast", "columns": ["^a$"], "dtype": "String"}]}}
     plans = setup(recipe, {"T": F.table(a=["x"], b=["y"])})[1]
-    assert "the step 'cast' (T2: Two) chooses" in key_drop.DropGate(recipe, plans, action_labels={"polars_cast": "cast"}).plain_refusal("T1:T", ["a"])
-    assert "the step 'polars_cast' (T2: Two) chooses" in key_drop.DropGate(recipe, plans).plain_refusal("T1:T", ["a"])
+    assert "the step 'cast' (T2: Two (of T)) chooses" in key_drop.DropGate(recipe, plans, action_labels={"polars_cast": "cast"}).plain_refusal("T1:T", ["a"])
+    assert "the step 'polars_cast' (T2: Two (of T)) chooses" in key_drop.DropGate(recipe, plans).plain_refusal("T1:T", ["a"])
 
 
 def test_a_formula_is_not_read_and_the_one_warning_names_every_later_step_that_holds_one_in_the_order_of_the_recipe():
@@ -107,10 +107,10 @@ def test_a_formula_is_not_read_and_the_one_warning_names_every_later_step_that_h
     gate = key_drop.DropGate(recipe, setup(recipe, {"T": F.table(a=["x"], b=["y"])})[1], action_labels={"polars_group_by": "group rows"})
     steps = gate.formula_steps("T1:T", ["a"])
     assert gate.plain_refusal("T1:T", ["a"]) is None and gate.later_use_problem("T1:T", ["a"]) is None and gate.notes("T1:T", ["a"]) == ()
-    assert steps == ("'polars_with_columns' (T2: Two)", "'group rows' (T2: Three)") and gate.formula_steps("T1:T", ["a", "a"]) == steps
+    assert steps == ("'polars_with_columns' (T2: Two (of T))", "'group rows' (T2: Three (of T))") and gate.formula_steps("T1:T", ["a", "a"]) == steps
     assert gate.formula_steps("T2:t3", ["a"]) == () and gate.formula_steps("T1:T", "a") is None and gate.formula_steps("T1:none", ["a"]) is None and key_drop.DropGate({}).formula_steps("T1:T", ["a"]) is None
     said = key_drop.drop_warning(steps)
-    assert "cannot see whether a formula reads the dropped column" in said and "These later steps hold a formula: 'polars_with_columns' (T2: Two), 'group rows' (T2: Three)." in said
+    assert "cannot see whether a formula reads the dropped column" in said and "These later steps hold a formula: 'polars_with_columns' (T2: Two (of T)), 'group rows' (T2: Three (of T))." in said
     assert "The result can change or a step can fail. Look at the result of Try before you add the step." in said
     assert "This later step holds a formula: 'x' (Y)." in key_drop.drop_warning(["'x' (Y)", "'x' (Y)"]) and "No later step with a formula was found." in key_drop.drop_warning([])
 
@@ -283,8 +283,8 @@ def test_the_refusal_names_the_step_and_the_plot_the_walk_reads_downstream_witho
     F.add_plot(recipe, "R", F.plot("A", tier3=[F.unpivot(["val"], ["sample_id"])]))             # an unpivot the walk does not read: `year` is not named by it, so the app loses it there
     _, real = setup(recipe, tables)
     said = key_drop.key_drop_problem(recipe, "T1:A", ["year"], real)
-    assert said and "it reaches step 1 of T3: R own steps (polars_unpivot), a step the app cannot read" in said
-    assert "step 1 of T2: A second tier (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said and "'P2'" not in said
+    assert said and "it reaches step 1 of T3: R own steps (of A) (polars_unpivot), a step the app cannot read" in said
+    assert "step 1 of T2: A second tier (of A) (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said and "'P2'" not in said
     assert "will stop" not in said and "cannot be drawn" not in said and "may fail" not in said and "will fail" not in said
 
 
@@ -331,7 +331,7 @@ def test_a_column_that_a_later_step_or_a_plot_reads_is_refused_with_what_reads_i
     recipe, real = _used_chain()
     gate = key_drop.DropGate(recipe, real)
     said = gate.later_use_problem("T1:A", ["year"])
-    assert said and "the column 'year' at T1: A" in said and "step 1 of T2: A second tier (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said
+    assert said and "the column 'year' at T1: A" in said and "step 1 of T2: A second tier (of A) (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said
     assert "Cannot drop" in said and "Choose another place" in said
     assert "the plot 'P3' draws 'year'" in gate.later_use_problem("P:P3", ["year"]), "the plot's own table too: it draws the column"
     assert gate.later_use_problem("T2:A_t2", ["year"]) and gate.later_use_problem("T1:A", ["val", "year"]).count("the column") == 2

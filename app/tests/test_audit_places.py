@@ -83,10 +83,10 @@ def test_the_steps_changing_a_place_are_those_at_it_and_above_it(graph):
 
 def test_the_records_name_a_place_as_home_does(graph):
     r = raw()
-    assert place_name(r, "T1:T") == "T1: Table T" and place_name(r, "T3:t3a") == "T3: First three of A"
+    assert place_name(r, "T1:T") == "T1: Table T" and place_name(r, "T3:t3a") == "T3: First three of A (of T)"
     assert place_name(r, "T2:gone") == "T2:gone", "a place the recipe does not have keeps its id"
     records = place_step_records(graph, [node("T3:t3a", "x1"), node("T1:J", "x2")], r)
-    assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "T3: First three of A", ["p_3", "p_3b"]), ("x2", "T1: Join J", ["p_j"])]
+    assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "T3: First three of A (of T)", ["p_3", "p_3b"]), ("x2", "T1: Join J", ["p_j"])]
 
 
 def test_a_step_at_a_named_t3_is_written_into_that_place_and_nowhere_else():

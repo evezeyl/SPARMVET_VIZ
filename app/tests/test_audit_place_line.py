@@ -23,13 +23,13 @@ def _text(tag) -> str:
 
 
 def test_a_step_at_a_plot_says_the_tier_and_the_label():
-    assert _text(_place_banner("T3:year_distribution_t3", {"T3:year_distribution_t3": ["year_distribution"]}, RAW)) == "Written at T3: Year Distribution 1 plot is built from there: year_distribution."
+    assert _text(_place_banner("T3:year_distribution_t3", {"T3:year_distribution_t3": ["year_distribution"]}, RAW)) == "Written at T3: Year Distribution (of MLST_with_metadata) 1 plot is built from there: year_distribution."
 
 
 def test_a_step_at_a_table_says_the_tier_the_table_and_how_many_plots():
     text = _text(_place_banner("T1:ResFinder", {"T1:ResFinder": ["a", "b", "c"]}, RAW))
     assert text == "Written at T1: ResFinder results 3 plots are built from there: a, b, c."
-    assert _text(_place_banner("T2:mlst_t2", {"T2:mlst_t2": ["p"]}, RAW)) == "Written at T2: mlst_t2 1 plot is built from there: p."
+    assert _text(_place_banner("T2:mlst_t2", {"T2:mlst_t2": ["p"]}, RAW)) == "Written at T2: mlst_t2 (of MLST_with_metadata) 1 plot is built from there: p."
 
 
 def test_a_table_no_plot_reads_says_that_no_figure_changes():

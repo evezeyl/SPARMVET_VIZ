@@ -159,7 +159,7 @@ def test_the_error_of_a_failed_audit_step_is_one_line_without_the_engines_plan_w
     engine_text = w.audit_built(audit).error
     assert engine_text and "Resolved plan" in engine_text and "\n" in engine_text, "the premise: the engine's own text carries its plan"
     text = str(run_error(w, audit))
-    assert text.startswith("The audit step audit_1a2b3c4d_1 at T3: Q_t3 cannot be applied: ") and '"nope"' in text
+    assert text.startswith("The audit step audit_1a2b3c4d_1 at T3: Q_t3 (of T) cannot be applied: ") and '"nope"' in text
     assert "Resolved plan" not in text and "\n" not in text and len(text) < 600, text
 
 
@@ -170,7 +170,7 @@ def test_a_drop_before_an_unpivot_that_names_the_column_is_refused_and_the_engin
     facts = w.facts("T1:T", "a")
     assert facts.uncertain and [(r.code, r.get("action")) for r in facts.unfollowed] == [("step_not_read", "polars_unpivot")]
     said = key_drop.key_drop_problem(w.original.raw, "T1:T", ["a"], w.plans)
-    assert "it reaches step 1 of T2: T_t2 (polars_unpivot), a step the app cannot read" in said and "'a'" in said
+    assert "it reaches step 1 of T2: T_t2 (of T) (polars_unpivot), a step the app cannot read" in said and "'a'" in said
     assert refusal(w, "T1:T", "a") == said
     the_run_refuses_a_hand_made_drop(w, "T1:T", "a")
     built = w.drop_built("T1:T", "a")
@@ -405,7 +405,7 @@ def test_a_formula_that_takes_every_column_after_a_drop_the_app_cannot_follow_is
                    {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert unsure.facts("T1:T", "q2").uncertain, "q2 also flows into the plot R, whose unpivot the walk does not read"
     said = refusal(unsure, "T1:T", "q2")
-    assert "step 1 of T3: R_t3 (polars_unpivot)" in said
+    assert "step 1 of T3: R_t3 (of T) (polars_unpivot)" in said
     assert unsure.drop_built("T1:T", "q2").tables["T2:T_t2"]["total"].to_list() == [101, 202, 303]
 
 
@@ -664,7 +664,7 @@ def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_
     error = run_error(w, audit)
     text = str(error)
     assert isinstance(error, AuditRunError) and error.step_id == "audit_1a2b3c4d_1" and error.place == "T2:T_t2"
-    assert text.startswith("The audit step audit_1a2b3c4d_1 at T2: T_t2 cannot be applied: ") and "T3: Q_t3" in text and '"c"' in text, text
+    assert text.startswith("The audit step audit_1a2b3c4d_1 at T2: T_t2 (of T) cannot be applied: ") and "T3: Q_t3 (of T)" in text and '"c"' in text, text
     assert_one_line_without_plan(text)
 
 
@@ -695,6 +695,6 @@ def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_pla
     with pytest.raises(AuditCopyError) as raised:
         add_step(audit, "T1:T", step_drop("b"), "because", plans=w.plans)
     text = str(raised.value)
-    assert text.startswith("The recipe is at fault, not an audit step: the place T3: Q_t3 cannot be built") and '"nope"' in text, "the engine's own failure is the recipe's fault, said as the export says it"
-    assert "The drop of the column 'b' at T1: T cannot be judged because T3: Q_t3 cannot be built" in text
+    assert text.startswith("The recipe is at fault, not an audit step: the place T3: Q_t3 (of T) cannot be built") and '"nope"' in text, "the engine's own failure is the recipe's fault, said as the export says it"
+    assert "The drop of the column 'b' at T1: T cannot be judged because T3: Q_t3 (of T) cannot be built" in text
     assert_one_line_without_plan(text)

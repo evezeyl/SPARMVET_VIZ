@@ -57,8 +57,8 @@ def test_without_audit_steps_the_export_is_made_and_the_place_has_its_error_file
 
 
 def said_as(node):
-    """HOME's name of a place of these worlds in a message (D-1766): "T2: Unread" for the named T2 `u2`, "T1: <table>" for a table."""
-    return {"T2:u2": "T2: Unread", "T1:metadata_schema": "T1: metadata schema"}.get(node, node.replace(":", ": "))
+    """HOME's name of a place of these worlds in a message (D-1766): "T2: Unread (of C)" for the named T2 `u2`, "T1: <table>" for a table."""
+    return {"T2:u2": "T2: Unread (of C)", "T1:metadata_schema": "T1: metadata schema"}.get(node, node.replace(":", ": "))
 
 
 @pytest.mark.parametrize("place", ["T1:T", "T1:C", "T2:c_t2"])
@@ -171,7 +171,7 @@ def test_the_notice_names_the_faulty_place_above_the_step_not_only_the_place_tha
     """The step is at T3 below the unread-by-plot T2 `u2` that is faulty: the notice names `T2:u2`, the place that does not build, not `T3:v3` that was read."""
     archive = exported(tmp_path, monkeypatch, [step("T3:v3", reason="keep the higher scores")], t3_below=True)
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
-    assert "the place T2: Unread cannot be built" in text, text
+    assert "the place T2: Unread (of C) cannot be built" in text, text
     assert "T3: Below u2 cannot be built" not in text
 
 

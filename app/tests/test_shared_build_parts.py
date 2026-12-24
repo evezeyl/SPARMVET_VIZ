@@ -338,7 +338,7 @@ def test_a_tier3_step_that_cannot_be_applied_is_named_by_the_shared_frames_as_ho
     home = _home_error(world.tier3)
     assert shared.value.tip == home.tip
     # the engine's own words carry the plan of the query it was given (a stored file for HOME, a plain frame here): the sentence up to the column is the same
-    sentence = "T3: P three cannot be applied: step 2 ('polars_drop') failed: "
+    sentence = "T3: P three (of C) cannot be applied: step 2 ('polars_drop') failed: "
     assert str(shared.value).startswith(sentence) and str(home).startswith(sentence)
     assert "no_such_column" in str(shared.value) and "no_such_column" in str(home)
 

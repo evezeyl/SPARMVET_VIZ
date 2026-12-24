@@ -119,7 +119,7 @@ def test_the_suggestion_of_where_the_drop_can_be_written_is_one_plain_sentence_w
     assert gate.ways_out("T1:T", "q2") == (("T3:P_t3", "q2"),)
     said = gate.plain_refusal("T1:T", ["q2"])
     assert said.startswith("Cannot drop 'q2' at T1: T: it cannot YET be followed to the end by the app: ")
-    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the last place before a plot instead, for example T3: P_t3." in said
+    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the last place before a plot instead, for example T3: P_t3 (of T)." in said
     assert said.endswith("A drop written there removes the column for that plot only; the column stays in the other tables and plots.")
     assert not NODE_ID.search(said) and "T3:R" not in said and "R_t3" not in said, said
 

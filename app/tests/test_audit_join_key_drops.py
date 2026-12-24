@@ -229,7 +229,7 @@ def test_the_trial_of_a_drop_blames_the_recipe_only_when_the_engine_failed_on_th
     assert message.endswith("Nothing was tried.")
     if recipe_is_at_fault:
         assert message.startswith("The recipe is at fault, not an audit step: the place T2:u2 cannot be built (column z not found).") and "cannot YET" not in message
-        assert "The drop of the column 'year' at T3: Steps of p1 cannot be judged because T2:u2 cannot be built" in message
+        assert "The drop of the column 'year' at T3: Steps of p1 (of J) cannot be judged because T2:u2 cannot be built" in message
     else:
         assert "The recipe is at fault" not in message and "cannot YET be followed to the end by the app" in message
 
@@ -348,7 +348,7 @@ def test_split_refuses_a_stored_drop_the_app_cannot_follow_with_the_real_sentenc
     assert [n["params"]["column"] for n in at(kept, "p1")] == ["source"]
     (item,) = refused
     assert (item["place"], item["column"], item["reason"]) == ("T3:p1", "year", "why")
-    assert item["problem"].startswith("The app cannot YET follow the column 'year' at T3: Steps of p1 to the end") and "the drop is not written" in item["problem"]
+    assert item["problem"].startswith("The app cannot YET follow the column 'year' at T3: Steps of p1 (of J) to the end") and "the drop is not written" in item["problem"]
 
 
 def test_split_does_not_change_its_argument_and_a_drop_the_rule_allows_stays(monkeypatch):

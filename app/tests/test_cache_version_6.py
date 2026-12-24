@@ -145,7 +145,7 @@ def test_a_tier2_is_not_stored_when_its_engine_changes_during_its_build(tmp_path
     with change_when_the_tier2_file_is_about_to_be_written(w, the_author_names_another_engine_on_tier2):
         w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first, on_inputs_changed=told.append)
     assert not tier2_path_for(w.anchor, "C_t2").exists()
-    assert [c.text for c in told] == ["the steps of T2: C two changed"]
+    assert [c.text for c in told] == ["the steps of T2: C two (of C) changed"]
 
 
 def test_a_table_of_the_current_version_and_key_is_still_served_not_rebuilt(tmp_path):
