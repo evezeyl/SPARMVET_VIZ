@@ -39,4 +39,4 @@ def test_the_way_the_message_names_gives_a_copy_that_both_tools_read(tmp_path):
     out.mkdir()
     anonymised, _mapping = Anonymiser().anonymise(copy, id_column="pr\u00f8ve_id", personal_columns=[], out_dir=out)
     assert anonymised.columns == ["anon_pr\u00f8ve_id", "by"] and anonymised["by"].to_list() == ["Troms\u00f8", "Bod\u00f8"]
-    assert words.ENTRY in words.NOT_UTF8
+    assert words.ENTRY in words.NOT_UTF8 and "unzip" in words.NOT_UTF8      # the copies come as a zip

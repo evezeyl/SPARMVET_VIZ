@@ -3,7 +3,7 @@
 # the data is uploaded during the demo, so the file names NO default recipe and NO default data.
 # The app does not read this comment block (D-0479: a deployment has no name key).
 # Default app features: developer (decided by the owner)
-# Default recipe: none (the app opens the first recipe that passes the load gate; the selector is visible)
+# Default recipe: none (HOME opens with no recipe chosen; the selector is visible)
 # User spaces: HOME and GALLERY only. BLUEPRINT and TEST_LAB are locked off by app_features_override below.
 #
 # Start with:

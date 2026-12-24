@@ -967,3 +967,32 @@ def test_a_record_holds_the_value_a_leave_it_was_taken_at_and_a_replay_sets_the_
     second = Run(sources, clock=TICK)
     second.reuse(second.reuse_plan(run.record_text()))
     assert second.similar_threshold == 0.75 and second.refusal() is None
+
+
+# --- what the screen reads of the tables (TESTLAB-RUN-STATE-ACCESSOR) -----------------------------------------------------------------
+
+def test_tables_now_gives_each_table_as_the_copies_would_hold_it_without_the_removed_rows(tmp_path):
+    d, sources, originals = mixed_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    tables = {table.label: table for table in run.tables_now()}
+    meta, amr = tables["meta.tsv"], tables["amr.csv"]
+    assert meta.headers == ("sample_id", "country") and meta.id_column == 0 and meta.is_metadata and not amr.is_metadata
+    decide_mixed(run)
+    written = run.write(tmp_path / "out")
+    assert written
+    now = {table.label: table for table in run.tables_now()}
+    for label, copy_name in (("meta.tsv", "meta.tsv"), ("amr.csv", "amr.tsv")):
+        headers, rows = copy_cells(tmp_path / "out" / copy_name)
+        assert (now[label].headers, list(now[label].rows)) == (headers, rows), label
+
+
+def test_tables_now_cannot_change_the_run(tmp_path):
+    d, sources, originals = mixed_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    table = run.tables_now()[0]
+    assert isinstance(table.headers, tuple) and isinstance(table.rows, tuple) and all(isinstance(row, tuple) for row in table.rows)
+
+
+def test_no_code_outside_the_library_reads_the_private_state_of_a_run():
+    app = Path(__file__).resolve().parents[3] / "app"
+    assert [p.relative_to(app).as_posix() for p in app.rglob("*.py") if "tests" not in p.parts and "._state().tabs" in p.read_text(encoding="utf-8")] == []

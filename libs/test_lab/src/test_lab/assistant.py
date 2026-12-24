@@ -121,6 +121,17 @@ class Source:
 
 
 @dataclass(frozen=True)
+class TableNow:
+    """One table as the copies would hold it with the decisions in force: its label, its column names, the position of its id column (-1: it has none), its rows
+    (the removed ones left out) and whether it is a metadata table. A copy: changing it changes nothing in the run."""
+    label: str
+    headers: tuple
+    id_column: int
+    rows: tuple
+    is_metadata: bool
+
+
+@dataclass(frozen=True)
 class Glance:
     """What there was after some of the decisions of a run: every item, and the ids of those not answered."""
     items: tuple
@@ -780,6 +791,11 @@ class Run:
         return tuple((n, glances[k], glances[k + 1]) for k, n in enumerate(numbers))
 
     # -- views --
+    def tables_now(self) -> tuple[TableNow, ...]:
+        """Every table, in the order of the sources, as it is now (`TableNow`)."""
+        return tuple(TableNow(t.label, tuple(t.headers), t.idcol, tuple(tuple(row) for row, alive in zip(t.rows, t.alive) if alive), t.source.table.is_metadata)
+                     for t in self._state().tabs)
+
     @property
     def sources(self) -> tuple[Source, ...]:
         return self._sources

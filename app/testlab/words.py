@@ -277,7 +277,7 @@ WRITE_FAULT = "The corrected copies were not written: {reason}"                 
 WRITE_FAULT_DISK_FULL = "free some space on the disk, then click Write again"
 WRITE_FAULT_OTHER = "click Write again; if it fails again, report this message"
 NOT_UTF8 = ("{file} is not UTF-8 text, and this tool cannot read another encoding. Suggestion: open 'Prepare and check files', add the file, choose its encoding there, "
-            "write the corrected copies, and use the copy here")          # PROVISIONAL (until question 32 is answered)
+            "write the corrected copies, unzip the downloaded zip, and use the copy from it here")          # PROVISIONAL (until question 32 is answered)
 DOWNLOAD_CLOSED_FAILED = "Nothing to download: no file was made. The reason is above."
 WRITE_BUTTON = "Write the corrected copies"
 NEXT_ITEM = "Next item"

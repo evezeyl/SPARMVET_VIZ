@@ -107,9 +107,30 @@ def times_finer_than_microseconds(df: pl.DataFrame) -> Tuple[str, ...]:
 
 
 def exact_times_as_text(df: pl.DataFrame) -> pl.DataFrame:
-    """`df` for a table on the screen: a Time column with digits below one microsecond is shown as text, so that every digit is shown."""
-    names = times_finer_than_microseconds(df)
-    return df.with_columns(pl.col(n).dt.to_string("%H:%M:%S%.f") for n in names) if names else df
+    """`df` for a table on the screen: a time, a duration or a date and time (also inside a list) with digits below one microsecond is shown as text, so that every
+    digit is shown (Python, and with it the grid, keeps none below a microsecond)."""
+    shown = []
+    for name, dtype in df.schema.items():
+        inner = dtype.inner if isinstance(dtype, pl.List) else dtype
+        column = df[name].explode() if isinstance(dtype, pl.List) else df[name]
+        if not _holds_nanoseconds(column, inner):
+            continue
+        if inner == pl.Time:
+            text = lambda expr: expr.dt.to_string("%H:%M:%S%.f")
+        elif inner == pl.Duration:
+            text = lambda expr: expr.dt.to_string("polars")
+        else:
+            form = "%Y-%m-%dT%H:%M:%S%.f" + ("%:z" if inner.time_zone else "")
+            text = lambda expr, form=form: expr.dt.to_string(form)
+        shown.append(pl.col(name).list.eval(text(pl.element())) if isinstance(dtype, pl.List) else text(pl.col(name)))
+    return df.with_columns(shown) if shown else df
+
+
+def _holds_nanoseconds(column: pl.Series, dtype) -> bool:
+    """True when a value of the column has digits below one microsecond. A Time counts nanoseconds always; a duration and a date and time only in the unit `ns`."""
+    if not (dtype == pl.Time or (dtype in (pl.Duration, pl.Datetime) and dtype.time_unit == "ns")):
+        return False
+    return bool((column.to_physical() % 1000 != 0).any())
 
 
 def columns_taken(pattern: str, names: Sequence[str]) -> Tuple[str, ...]:

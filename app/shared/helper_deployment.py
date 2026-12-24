@@ -7,7 +7,7 @@ One place that reads and judges the three keys, so that the startup validator (`
   line (the login of the account that runs the app) is not offered on `many`: the app starts with the helper OFF for the run and says why (D-1300; it no longer
   refuses to start, `helper_off_reason`).
 - `backends` (in the block `blueprint_agent:` of the app features file, D-1157): the list of the allowed backends, `claude_cli` and/or `claude_api`.
-  Absent: the one backend the older key `backend` names, as before (the old chat panel still reads `backend` until slice S21 retires it).
+  Absent: no backend is allowed. The older key `backend` is removed: a file that still has it is refused at start (`app/modules/renamed_keys.py`).
 - `key` (in the same block; PROVISIONAL, the form of the design is a proposal that Eve has not confirmed): `deployment` says that the deployment's own key
   (the variable `api_key_env`) is used. Absent: no deployment key.
 
@@ -68,15 +68,11 @@ def key_problem(value: Any) -> str:
 
 
 def allowed_backends(block: Optional[Mapping[str, Any]]) -> Tuple[str, ...]:
-    """The backends the block allows, in the order of BACKENDS. `backends` when present and valid; else the one the older key `backend` names (none for
-    `disabled`, `local`, a missing or an unknown name). A `backends` that is not valid allows none."""
+    """The backends the block allows, in the order of BACKENDS: the ones `backends` names. A missing line or a list that is not valid allows none."""
     config = dict(block or {})
-    if "backends" in config:
-        if backends_problem(config["backends"]):
-            return ()
-        return tuple(b for b in BACKENDS if b in config["backends"])
-    backend = config.get("backend")
-    return (backend,) if backend in BACKENDS else ()
+    if "backends" not in config or backends_problem(config["backends"]):
+        return ()
+    return tuple(b for b in BACKENDS if b in config["backends"])
 
 
 def helper_off_reason(block: Optional[Mapping[str, Any]], users_value: Any, helper_on: bool) -> str:

@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Iterable, List, NamedTuple, Optional, Tuple
 
 ALLOWED_IN_TESTS = frozenset({"sk-should-not-pass", "tok-should-not-pass", "app-key", "other-app-key", "SECRETCONTENT", "SHORTCODEVALUE"})
-# (file, value) pairs looked at by a person, not secrets: the NAME of a settings key; the word shown for an empty cell; a made-up text of a test of hostile sessions (older commits
+# (file, value) pairs looked at one by one, not secrets: the NAME of a settings key; the word shown for an empty cell; a made-up text of a test of hostile sessions (older commits
 # hold the last two, so a rename would leave the push check red). Only that value in that file is let through.
 NOT_SECRETS = frozenset({
     ("libs/test_lab/src/test_lab/anonymiser.py", "pseudonymisation_secret"),

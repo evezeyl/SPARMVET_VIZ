@@ -33,7 +33,7 @@ import yaml
 
 from utils.config_loader import include_refusal, project_root_of
 from utils.recipe_check import Problem, Result, check_recipe
-from utils.strict_yaml import DuplicateKeyError, ShortcutError, _StrictLoader
+from utils.strict_yaml import DuplicateKeyError, ShortcutError, _StrictLoader, include_loader
 
 
 class _IncludedDict(dict):
@@ -117,9 +117,6 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
             shas[resolved] = _sha_of(resolved)
         return shas[resolved]
 
-    class Loader(_StrictLoader):
-        pass
-
     def include(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
         name = loader.construct_scalar(node)
         target = os.path.join(base, name)
@@ -177,7 +174,7 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
             return {}
         return _IncludedDict(content) if isinstance(content, dict) else content
 
-    Loader.add_constructor("!include", include)
+    Loader = include_loader(include, _StrictLoader)
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:

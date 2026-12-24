@@ -4,7 +4,7 @@ Two recipes with the same plot id (D-0771, D-1168): the demo and a copy of it. I
 the page, is clicked: the app processes the choice first and the click after it, as for a user who clicks before the page has been drawn again.
 
 What the design expects (D-0561): the click was made on the demo's plot, so nothing is written for the copy (its plot shows its own seed, not a pinned one), nothing is written into the
-session of the demo after the view left it (its pin, or its absence, is as it was), and one line says that the click was not applied.
+session of the demo after the view left it (its pin, or its absence, is as it was), and one line says that the click was not done.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_reshuffle_after_recipe_switch_browser.py -q
 """
@@ -22,7 +22,7 @@ from app.tests.test_shiny_seed_places import (BRINGS_ITS_OWN, LOCAL, PID, SHINY_
 from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
 
 DEMO, COPY = "1_test_data_ST22_dummy", "2_copy_of_the_demo"
-NOT_APPLIED = "was not applied"
+NOT_APPLIED = "was not done for the plot"
 PINNED = re.compile(r"seed \d+, pinned in the audit Remove the pinned seed")
 OWN = "seed 0, default (nothing written in the recipe)"
 
@@ -95,7 +95,7 @@ def test_a_click_made_just_after_a_change_of_recipe_writes_nothing_and_says_so(b
             assert seed_line(page) == expected_copy, "the click made on the demo's plot wrote into the copy"
             page.locator("#data_analysis_recipe_id").select_option(DEMO)
             _open_the_plot_again(page)
-            assert seed_line(page) == demo_line, "the click that was not applied changed the demo"
-            assert said, "nothing said that the click was not applied"
+            assert seed_line(page) == demo_line, "the click that was not done changed the demo"
+            assert said, "nothing said that the click was not done"
         finally:
             page.close()

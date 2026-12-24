@@ -13,7 +13,7 @@ from app.testlab.model import FileRefused, PrepareModel
 from app.tests.testlab_samples import write_nothing_to_decide
 
 
-SECRET = "/somewhere/of/the/app/out_3/data.tsv"
+APP_PATH = "/somewhere/of/the/app/out_3/data.tsv"
 
 
 @pytest.mark.parametrize("number, said, suggestion", [
@@ -35,7 +35,7 @@ def test_a_fault_while_writing_is_told_and_offers_nothing(tmp_path, monkeypatch,
     assert model.zip_bytes()
 
     def full(folder):
-        raise OSError(number, said, SECRET)
+        raise OSError(number, said, APP_PATH)
 
     monkeypatch.setattr(PrepareModel, "_zip", staticmethod(full))
     with pytest.raises(FileRefused) as refused:
@@ -43,7 +43,7 @@ def test_a_fault_while_writing_is_told_and_offers_nothing(tmp_path, monkeypatch,
     text = str(refused.value)
     assert f"were not written: {said}" in text and f"Suggestion: {suggestion}" in text
     assert ("free some space" in text) == (number != errno.EACCES), "free space is named only for a full disk or quota"
-    assert SECRET not in text and "\n" not in text
+    assert APP_PATH not in text and "\n" not in text
     assert model.written() is None
     with pytest.raises(FileRefused) as nothing:
         model.zip_bytes()

@@ -25,9 +25,9 @@ from pathlib import Path
 from typing import Optional, Union
 
 import yaml
-from utils.strict_yaml import NoShortcutLoader, load_no_shortcuts
+from utils.strict_yaml import NoShortcutLoader, include_loader
 from utils.step_migration import old_action_hint
-from utils.config_loader import ConfigManager
+from utils.config_loader import ConfigManager, include_refusal, project_root_of
 from utils.fix_text import with_fix
 from utils.table_keys import load_error_text
 
@@ -113,6 +113,13 @@ class _TolerantLoader(NoShortcutLoader):
 
 
 _TolerantLoader.add_multi_constructor("!", lambda loader, suffix, node: None)
+
+
+class _IncludePath(str):
+    """The path an `!include` names, not yet read."""
+
+
+_header_loader = include_loader(lambda loader, node: _IncludePath(loader.construct_scalar(node)), _TolerantLoader)
 
 
 def load_uploaded_recipe(path: Union[str, Path]) -> tuple[Optional[dict], list[str]]:
@@ -201,18 +208,34 @@ def read_data_analysis_recipe_header(path: Union[str, Path]) -> Optional[dict]:
     HOME's load gate (ADR-094) rejects a data analysis recipe whose structure or data fails
     validation — but the rejection message still needs to show *who to contact*, and the
     `info.contact` convention (data_analysis_recipe_info.py) lives in the same file as the
-    broken part. A plain `yaml.safe_load` (no `!include` resolution, no ConfigManager, no
-    engine involvement) reads what it can; a YAML file broken badly enough that even this
-    fails returns None rather than raising — the caller falls back to the deployment contact.
+    broken part. A read with no ConfigManager and no engine involvement reads what it can; a YAML
+    file broken badly enough that even this fails returns None rather than raising — the caller
+    falls back to the deployment contact. No other `!include` is followed; an `info:` that IS an
+    include is read, inside the project only (the border of every include, check T11).
     """
     try:
         with open(path, "r", encoding="utf-8") as f:
-            raw = load_no_shortcuts(f.read())
+            raw = yaml.load(f.read(), Loader=_header_loader)
     except Exception:
         return None
     if not isinstance(raw, dict):
         return None
-    return {"id": raw.get("id"), "info": raw.get("info") if isinstance(raw.get("info"), dict) else {}}
+    info = raw.get("info")
+    if isinstance(info, _IncludePath):
+        info = _included_info(path, info)
+    return {"id": raw.get("id"), "info": info if isinstance(info, dict) else {}}
+
+
+def _included_info(path: Union[str, Path], name: str):
+    """The content of the file an `info: !include` names, or None when it is refused or cannot be read."""
+    resolved, refusal = include_refusal(Path(path).parent, name, project_root_of(path))
+    if refusal:
+        return None
+    try:
+        with open(resolved, "r", encoding="utf-8") as f:
+            return yaml.load(f.read(), Loader=_TolerantLoader)
+    except Exception:
+        return None
 
 
 def _clean_contact(value) -> Optional[str]:
