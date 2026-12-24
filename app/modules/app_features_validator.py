@@ -84,6 +84,8 @@ _UPLOAD_HELPER, _UPLOAD_DATA, _UPLOAD_METADATA = "import_helper_enabled", "data_
 
 # Requirements that are not a flag needing another flag, said in the comment of the flag (words PROVISIONAL).
 _EXTRA_ON_CLAUSES: dict[str, list[str]] = {
+    # D-1888 (enforced by Bootloader.get_sidebar_config)
+    "test_lab_enabled": ["TEST_LAB brings its right panel (the standard one when none is written for it or it says visible: false)"],
     # Rule 6c
     "t3_sandbox_enabled": [
         f"when interactivity_enabled is on, the right panel of HOME must have a visible {AUDIT_SLOT} slot (else the app does not start)"

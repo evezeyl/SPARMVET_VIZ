@@ -166,6 +166,8 @@ import_helper_enabled: true
 
 ## Group D — Developer Features
 
+**TEST_LAB brings its right panel.** The decisions of the open tool and Undo are in that panel, so `test_lab_enabled` shows it in every setup: the standard one where none is written or it says `visible: false`, otherwise yours, with the decisions added if it lacks them.
+
 ```
 test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, Dummy data, Anonymise)
 gallery_enabled: true/false     ← Gallery browser (independent)
@@ -418,9 +420,7 @@ workspaces:
       visible: true
       panels:
         - type: data_analysis_recipe_info
-    right_sidebar:
-      visible: false
-      panels: []
+    # no right_sidebar for test_lab: TEST_LAB brings its own when it is on
 ```
 
 ## Two-layer resolution

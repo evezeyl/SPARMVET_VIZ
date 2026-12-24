@@ -85,7 +85,7 @@ Design (where the metadata upload appears in the Data Import panel, by flag): `.
 `test_lab_enabled` is the gate for the **Test Lab** (renamed from "Dev Studio" in Phase 25-A).
 
 ```
-test_lab_enabled: true/false         ← GATE for Test Lab
+test_lab_enabled: true/false         ← GATE for Test Lab (brings its right panel)
 
 gallery_enabled: true/false          ← INDEPENDENT (can enable without the Test Lab)
 
@@ -94,6 +94,8 @@ blueprint_enabled: true/false        ← GATE for Blueprint Architect
   ├─ data_analysis_recipe_edit_enabled           ← YAML escape hatch in Blueprint IDE (editable mode)
   └─ blueprint_agent_enabled         ← BLUEPRINT AI Agent helper (ADR-076)
 ```
+
+**TEST_LAB brings its right panel (D-1888).** Problem: with the flag alone the screen spoke of undoing a decision and the panel with the decisions and Undo was missing. Context: the panels of a user space are written per file, and the flag can come from the deployment's override alone. It protects: whoever has TEST_LAB can see and undo every decision. Rule: with `test_lab_enabled` on, a right panel that is not written or says `visible: false` is the standard one (the start text says when `visible: false` is not followed); no shipped file says TEST_LAB has no right panel.
 
 Design (`gallery_enabled` independent; the escape hatch editable only with `data_analysis_recipe_edit_enabled`; the agent panel and the `blueprint_agent:` block): `.claude/design/app_features_scoping_guide.md` sections 3.1 and 7. The rules stay in the cascades 4 and 5 below.
 

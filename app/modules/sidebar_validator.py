@@ -173,7 +173,7 @@ class SidebarValidator:
                     # Gate-disabled panels are silently skipped — designed behavior per ADR-073.
                     # No announcement needed; the two-layer resolution is the contract.
 
-                    if not visible and panels:
+                    if not visible and panels and (ws, side) != ("test_lab", "right"):      # that panel comes with TEST_LAB whatever it says (Bootloader, D-1888)
                         print(
                             f"[SidebarValidator] NOTE: [{app_features_id}] "
                             f"{loc_key} has visible:false but "

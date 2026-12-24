@@ -17,6 +17,7 @@ flags:
   # rule, if on: blueprint_enabled must be on (else the app does not start); the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)
   blueprint_agent_enabled: false
   # Can the user access the Test Lab (data utilities)?
+  # rule, if on: TEST_LAB brings its right panel (the standard one when none is written for it or it says visible: false)
   test_lab_enabled: false
   # rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
   # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
@@ -76,8 +77,5 @@ workspaces:
       panels: []
   test_lab:
     left_sidebar:
-      visible: false
-      panels: []
-    right_sidebar:
       visible: false
       panels: []
