@@ -95,6 +95,7 @@ class LayerCount:
     kind: str
     losses: tuple[Loss, ...] = ()
     marks: Optional[int] = None          # how many marks the statistic made (None: every row is its own mark)
+    #                                      (a dot plot: the stack of one group in one bin is ONE mark, not each dot of it)
     marks_are_curve_points: bool = False  # the marks are the points of one curve, not things a reader can count
     marks_lost: tuple[MarksLost, ...] = ()
     at_edge: tuple[Loss, ...] = ()

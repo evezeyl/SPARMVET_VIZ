@@ -541,3 +541,11 @@ def test_a_plain_plotnine_plot_is_counted_too():
 def test_a_copy_of_a_plot_gives_the_same_count():
     plot = make(TEN, XY, layer("geom_line"))
     assert rows_not_drawn(copy.deepcopy(plot)) == rows_not_drawn(plot)
+
+
+def test_a_mark_of_a_dot_plot_is_a_stack_of_dots():
+    """Two dots at 1 and one at 3 are two marks and three rows: a sentence that says "2 dots" would be wrong."""
+    plot = make(table(x=[1.0, 1, 3]), {"x": "x"}, layer("geom_dotplot", binwidth=1, position="fill"))
+    one = rows_not_drawn(plot).layers[0]   # filling needs a height, and a dot has none: no dot is drawn
+    assert [(lost.marks, lost.rows) for lost in one.marks_lost] == [(2, (0, 1, 2))]
+    assert removed_by_plotnine(plot) == [(0, 3)] and less_than_plotnine_says(plot, rows_not_drawn(plot)) == []

@@ -105,7 +105,8 @@ def less_than_plotnine_says(plot, count, copies=1):
     followed = [index for index, lay in enumerate(plot.layers) if lay._data is None and counting.GEOMS[type(lay.geom).__name__] != "nothing"]
     for index, one in zip(followed, count.layers, strict=True):
         by_stat, after = said[index]
-        marks = sum(lost.marks for lost in one.marks_lost)
+        # plotnine counts the dots of a dot plot, the count their stacks: the rows behind the stacks are the dots
+        marks = sum(len(lost.rows) if one.stat == "stat_bindot" else lost.marks for lost in one.marks_lost)
         enough = len(one.rows) * copies >= by_stat + after if one.stat in counting._TRACED else (
             len(one.rows) * copies >= by_stat and marks >= after)
         if not enough:
