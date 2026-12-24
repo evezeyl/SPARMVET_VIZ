@@ -8,6 +8,12 @@ from utils.component_names import scale_aesthetic
 
 SHOWN = 8   # pairs or names written in one message
 
+# @deps
+# provides: function:unpaired_labels
+# consumes: libs/utils/src/utils/component_names.py
+# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/tests/test_label_pairing.py
+# @end_deps
+
 
 def _columns(aesthetic: str, mapping: dict, steps) -> list:
     """The columns mapped to this aesthetic, by the plot and by the layers that write their own mapping."""
