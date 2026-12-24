@@ -29,7 +29,7 @@ OPERATOR_FILES = {
     # the from: migration and its golden check: the operator's own recipes and mapping file; the reader of the recipes and of the scalars of one recipe
     "libs/utils/src/utils/from_migration.py", "assets/scripts/migrate_from_keyword.py", "assets/scripts/golden_vs_s0.py",
     # a configuration file the user names on the command line of a script or tool of their own
-    "libs/ingestion/src/ingestion/excel_handler.py", "libs/test_lab/src/test_lab/extractor.py",
+    "libs/ingestion/src/ingestion/excel_handler.py",
     # reads a recipe text in order to edit it; it refuses anchors and aliases itself, with its own sentence (EditRefused, "edit it as text")
     "libs/utils/src/utils/recipe_edit.py",
     # the loaders themselves

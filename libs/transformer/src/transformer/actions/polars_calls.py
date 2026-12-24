@@ -492,7 +492,7 @@ _expr("polars_shift", ["Expr", "shift"], "Shift the values down by `n` rows (Pol
 _expr("polars_cum_sum", ["Expr", "cum_sum"], "Running sum (Polars Expr.cum_sum). The sum of an Int32 or UInt32 column wraps around above about 2 thousand million (4 for UInt32) with no error: cast to Int64 first.", "- action: polars_cum_sum\n  columns: [count]\n  reverse: false")
 _expr("polars_cum_count", ["Expr", "cum_count"], "Running count of non-null values (Polars Expr.cum_count).", "- action: polars_cum_count\n  columns: [count]\n  reverse: false")
 _expr("polars_interpolate", ["Expr", "interpolate"], "Fill nulls between values by interpolation (Polars Expr.interpolate).", "- action: polars_interpolate\n  columns: [reading]\n  method: linear")
-_expr("polars_round", ["Expr", "round"], "Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step.", "- action: polars_round\n  columns: [identity]\n  decimals: 1")
+_expr("polars_round", ["Expr", "round"], "Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step. A number exactly halfway goes to the even one (2.5 to 2).", "- action: polars_round\n  columns: [identity]\n  decimals: 1")
 _expr("polars_str_replace_all", ["Expr", "str", "replace_all"], "Replace every match of a pattern in a text column (Polars str.replace_all).",
       "- action: polars_str_replace_all\n  columns: [name]\n  pattern: '_'\n  value: '-'\n  literal: true")
 _expr("polars_str_extract", ["Expr", "str", "extract"], "Extract a group of a regular expression (Polars str.extract).",

@@ -8,6 +8,7 @@
 The real sizes run in one process of their own whose memory is limited, so that a missing guard fails a test and never stops the machine.
 The rules are tested with small limits, on plots that are harmless without the guard. The raster has its own file (`test_raster_grid_too_big.py`).
 """
+import dataclasses
 import datetime
 import json
 import subprocess
@@ -48,7 +49,7 @@ def draw(plot):
 @pytest.fixture
 def at_most(monkeypatch):
     def limit(kind, most):
-        monkeypatch.setitem(plot_size.KINDS, kind, plot_size.Kind(most, plot_size.KINDS[kind].added_up))
+        monkeypatch.setitem(plot_size.KINDS, kind, dataclasses.replace(plot_size.KINDS[kind], most=most))
     return limit
 
 
@@ -56,7 +57,7 @@ def at_most(monkeypatch):
 def counted(monkeypatch):
     """Every need that is counted, as (kind, count)."""
     seen, judge = [], plot_size.refuse_too_big
-    monkeypatch.setattr(plot_size, "refuse_too_big", lambda needs, *more: (seen.extend((need.kind, need.count) for _, need in needs), judge(needs, *more)))
+    monkeypatch.setattr(plot_size, "refuse_too_big", lambda needs, *more, **named: (seen.extend((need.kind, need.count) for _, need in needs), judge(needs, *more, **named)))
     return seen
 
 
@@ -138,6 +139,7 @@ LOGS = pl.DataFrame({"v": [1.0, 10, 100, 1e6]})
 @pytest.mark.parametrize("table, scales", [(ONE_TO_TEN, []), (LOGS, [layer("scale_x_log10")]), (ONE_TO_TEN, [layer("scale_x_continuous", limits=[-20, 50])])])
 def test_the_bins_that_are_counted_are_no_fewer_than_the_bins_that_are_made(params, table, scales, counted):
     built = make(table, {"x": "v"}, layer("geom_histogram", **params), *scales)
+    built.refuse_false = False   # one of the cases loses a wide bar to the limits: here only the bins are counted
     built._build()
     count, made = dict(counted)["bins"], len(built.layers[0].data)
     assert made - 2 * bool(params.get("pad")) <= count <= made + 4, "plotnine's own `pad` adds two empty bins"
