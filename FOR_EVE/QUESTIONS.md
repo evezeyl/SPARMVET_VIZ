@@ -1247,6 +1247,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **461 (demo data; names from two databases with no licence found) :** Her answer (Eve, 2026-12-24): A, only the names and the GenBank numbers are used, both databases are cited, and the demo data go on. The demo data are there to show what the app can do.
 
+**462 (recipes; the app's legend shortcuts, changes 452) :** Her answer (Eve, 2026-12-24): the app's own wrappers stay, and any that was removed and should not have been is restored; they must follow the logic of polars and plotnine. Reading, flagged: `step_guide_title` is kept (452 is no longer applied), the shortcuts keep the kind of legend that plotnine would draw, so a colour bar stays a colour bar; `step_guide_label`, which has never worked, is left as it is until she says.
+
 
 
 
