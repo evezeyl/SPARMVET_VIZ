@@ -1289,6 +1289,8 @@ Questions 1 to 5 of the coordinator's page:
 
 READING, flagged: what is still valid moves into its space page first; the rest is removed in one commit that names it (kept in git history), and the mentions of it are fixed. The list of what stays and what goes is shown before anything is removed.
 
+**482 (2026-12-24) The same cleaning is a standing step.** Decided: the check of old studies and design pages (built, discarded, still planned or a possible future feature) is part of the hygiene workflow itself, not only a single pass.
+
 
 
 
