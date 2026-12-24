@@ -127,6 +127,21 @@ def test_no_number_on_a_documentation_page():
     assert not found, "\n".join(found)
 
 
+# The files the app reads and shows as they are: the help of each user space (`home_theater.py`), and per Gallery
+# example its guidance page and its recipe, shown with its comments (`gallery_handlers.py`).
+SHOWN_AS_TEXT = ("app/src/help/*.md", "assets/gallery_data/*/example_meta.md", "assets/gallery_data/*/data_analysis_recipe.yaml")
+
+
+def test_no_number_in_a_file_the_app_shows_as_text():
+    found = []
+    for pattern in SHOWN_AS_TEXT:
+        files = sorted(ROOT.glob(pattern))
+        assert files, pattern
+        found += [f"{p.relative_to(ROOT).as_posix()}:{hit}" for p in files
+                  for hit in page_findings(p.read_text(encoding="utf-8"), developer=False)]
+    assert not found, "\n".join(found)
+
+
 def test_the_developer_pages_named_here_exist():
     assert not [name for name in DEVELOPER_PAGES if not (ROOT / name).is_file()]
 
