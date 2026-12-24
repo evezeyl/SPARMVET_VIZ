@@ -15,6 +15,7 @@ import yaml
 
 from utils import location_overrides as lo
 from app.src.bootloader import Bootloader
+from utils.strict_yaml import include_loader
 
 REPO = Path(__file__).resolve().parents[2]
 SETTINGS = "settings file /x/sparmvet_settings.yaml"
@@ -216,8 +217,11 @@ def test_no_shipped_settings_or_deployment_file_names_raw_data():
     files = [*(REPO / "release").glob("*.yaml"), *(REPO / "release" / "examples").glob("*.yaml"), *(REPO / "testing" / "deployments").glob("*.yaml"),
              *(REPO / "config" / "deployment").glob("*/*.yaml")]
     assert files
-    named = [str(f.relative_to(REPO)) for f in files if "raw_data" in ((yaml.safe_load(f.read_text()) or {}).get("locations") or {})]
-    assert named == []
+    # an `!include` is kept as its name, not followed: release/app_features_release.yaml is globbed too, and its includes are written for the folder the build copies it to
+    loader = include_loader(lambda held, node: held.construct_scalar(node), yaml.SafeLoader)
+    locations = {str(f.relative_to(REPO)): (yaml.load(f.read_text(encoding="utf-8"), Loader=loader) or {}).get("locations") or {} for f in files}
+    assert all(isinstance(held, dict) for held in locations.values()), locations      # an included block of folders would not be looked into
+    assert [name for name, held in locations.items() if "raw_data" in held] == []
 
 
 # ---- the recipes folder must be writable (D-1098) ---------------------------------------------------------------------------------------------------------------------
