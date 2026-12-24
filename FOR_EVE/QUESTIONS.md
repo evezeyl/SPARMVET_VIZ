@@ -1225,6 +1225,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **450 (recipes; a default figure title and a plot that writes only its x title, the coordinator's question 12c) :** Her answer (Eve, 2026-12-24): the recipe maker is responsible; the app follows what the plot library does by default. READING, flagged, from a check: plotnine keeps the title when a later labels setting writes only x, so both are kept (option A).
 
+**451 (recipes; how close recipes stay to the libraries, asked with the coordinator's question 12d) :** Her answer (Eve, 2026-12-24): a recipe is a small language for writing the code that a Shiny app would need with polars and plotnine in Python; the logic of those libraries is not changed, and a good recipe can be written without asking an administrator to reinstall the app for each small change. READING, flagged, not yet confirmed: the library's own settings behave exactly as in the library; a shortcut of the app is at most a plain shortcut and its help says what it does.
+
 
 
 
