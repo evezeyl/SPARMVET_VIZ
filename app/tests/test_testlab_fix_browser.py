@@ -243,3 +243,35 @@ def test_unticking_a_fix_that_touches_the_removed_ending_asks_on_the_inside_step
     expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
     expect(page.locator(".spv-tl-message")).to_contain_text("no longer reaches 1 row")
     _alive(page)
+
+
+def _set_slider(page: Page, value: str, event: str) -> None:
+    page.locator("#tl-similar_range").evaluate("(el, a) => { el.value = a[0]; el.dispatchEvent(new Event(a[1], {bubbles: true})); }", [value, event])
+    _wait(page)
+
+
+def test_the_slider_sends_its_value_only_on_release_and_goes_back_when_the_value_is_refused(page: Page, tmp_path):
+    """Items 413 and 414: it starts at 0.70; dragging sends nothing; the release checks the set once; a refused value is said and the slider shows the value still used."""
+    meta = b"id\tv\nALPHA-12345\t1\nzz\t2\n"
+    data = b"id\tw\nALPHA-12999\t1\nQLPHAX-12345\t2\nzz\t3\n"
+    _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
+    slider, shown, message = page.locator("#tl-similar_range"), page.locator(".spv-tl-similar output"), page.locator(".spv-tl-message")
+    expect(slider).to_have_value("0.7")
+    expect(shown).to_have_text("0.70")
+    expect(page.locator(".spv-tl-similar")).to_contain_text("A lower value gives more suggestions")
+    _to_items(page)
+    page.click("button:has-text('Use QLPHAX-12345 for')")
+    _wait(page)
+    page.click("button:has-text('Leave it as it is')")
+    _wait(page)
+    _set_slider(page, "0.75", "input")                                        # being dragged: the number moves, nothing is sent
+    expect(shown).to_have_text("0.75")
+    expect(message).not_to_contain_text("would be undone")
+    _set_slider(page, "0.75", "change")                                       # released
+    expect(message).to_contain_text("decision 2 would be undone")
+    expect(slider).to_have_value("0.7")
+    expect(shown).to_have_text("0.70")
+    _set_slider(page, "0.65", "change")
+    expect(message).to_contain_text("suggested from 0.65")
+    expect(slider).to_have_value("0.65")
+    _alive(page)

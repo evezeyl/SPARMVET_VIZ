@@ -418,3 +418,75 @@ def test_the_record_has_a_blank_line_between_decisions_and_each_has_its_log_numb
     for i, l in enumerate(lines):
         if l.startswith("  Decision "):
             assert lines[i - 1] == "" or lines[i - 1].startswith("Your decisions"), "a blank line before each decision"
+
+
+# --- how alike two spellings must be (items 413 and 414) ---------------------------------------------------------------------------
+NEAR_IDS = ("ALPHA-12345", "ALPHA-12999")          # 0.73 alike: suggested from 0.7, not from 0.75
+
+
+def _near(tmp_path) -> PrepareModel:
+    folder = tmp_path / "near"
+    folder.mkdir()
+    (folder / "meta.tsv").write_text(f"sample_id\tfarm\n{NEAR_IDS[0]}\ta\nzz\tb\n", encoding="utf-8")
+    (folder / "data.tsv").write_text(f"sample_id\tvalue\n{NEAR_IDS[1]}\t1\nzz\t2\n", encoding="utf-8")
+    m = _model(tmp_path)
+    for name in ("meta.tsv", "data.tsv"):
+        m.add_path(folder / name)
+        m.use_proposal(name)
+    m.read_files()
+    m.set_id("meta.tsv", "sample_id")
+    m.set_id("data.tsv", "sample_id")
+    m.set_metadata("meta.tsv")
+    return m
+
+
+def test_the_value_starts_at_0_7_and_is_kept_from_before_the_check(tmp_path):
+    m = _near(tmp_path)
+    assert m.similar_threshold == 0.7
+    assert m.set_similar_threshold("0.75") == ""                    # the slider sends text; before the check nothing is checked
+    m.check()
+    assert m.similar_threshold == 0.75 and m.item_view() is None
+    said = m.set_similar_threshold("0.7")
+    assert "suggested from 0.70" in said and "1 new, 0 no longer suggested" in said
+    assert m.item_view().title == words.TITLE_SIMILAR
+
+
+def test_a_decision_stays_in_the_list_and_in_the_copy_when_its_pair_is_no_longer_suggested(tmp_path):
+    m = _near(tmp_path)
+    m.check()
+    view = m.item_view()
+    use = next(b for b in view.buttons if b.key.startswith("use"))
+    m.press(view.item_id, use.key)
+    said = m.set_similar_threshold(0.75)
+    assert "1 decision about a pair below this value stays" in said
+    (decision,) = m.decisions()
+    assert decision.text.endswith(words.similar_kept_note())
+    m.write()
+    with zipfile.ZipFile(io.BytesIO(m.zip_bytes())) as zf:
+        meta, data = _tsv(zf, "meta.tsv"), _tsv(zf, "data.tsv")
+    assert meta[1][0] == data[1][0] and meta[1][0] in NEAR_IDS                  # the copies still hold the decision
+
+
+def test_a_value_that_would_undo_a_decision_is_refused_with_its_number_and_the_value_stays(tmp_path):
+    folder = tmp_path / "three"
+    folder.mkdir()
+    (folder / "meta.tsv").write_text(f"sample_id\n{NEAR_IDS[0]}\nzz\n", encoding="utf-8")
+    (folder / "data.tsv").write_text(f"sample_id\n{NEAR_IDS[1]}\nQLPHAX-12345\nzz\n", encoding="utf-8")
+    m = _model(tmp_path)
+    for name in ("meta.tsv", "data.tsv"):
+        m.add_path(folder / name)
+        m.use_proposal(name)
+    m.read_files()
+    m.set_id("meta.tsv", "sample_id")
+    m.set_id("data.tsv", "sample_id")
+    m.set_metadata("meta.tsv")
+    m.check()
+    view = m.item_view()                                             # the closer pair comes first: take the data spelling
+    assert "QLPHAX-12345" in str(view)
+    m.press(view.item_id, next(b for b in view.buttons if b.label.startswith("Use QLPHAX-12345 for")).key)
+    lost = m.item_view()
+    assert lost.title == words.TITLE_LOST
+    m.press(lost.item_id, lost.buttons[0].key)
+    with pytest.raises(FileRefused, match="decision 2 would be undone"):
+        m.set_similar_threshold(0.75)
+    assert m.similar_threshold == 0.7 and len(m.decisions()) == 2

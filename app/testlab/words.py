@@ -289,6 +289,32 @@ TITLE_SHOWN_STORED = "Shown and stored differ"
 TITLE_XLS = "An old .xls file"
 TITLE_DAMAGE = "Excel damage"
 TITLE_SIMILAR = "Similar spelling, a guess"
+
+# how alike two spellings must be before they are suggested (items 413 and 414; PROVISIONAL words)
+SIMILAR_LABEL = "How alike must two spellings be to be suggested?"
+SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
+SIMILAR_HELP = ("The number goes from 0.50 (about half the same) to 1.00 (the same after capitals, separators and word order are set aside). A lower value gives more suggestions, "
+                "and more false ones. It only chooses which pairs are suggested: it changes no value by itself. Decisions you have taken stay.")
+
+
+def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -> str:
+    """The one result line after the value was changed: what is suggested now, and that the decisions stay."""
+    text = f"Similar spellings are now suggested from {value:.2f}."
+    if more or fewer:
+        text += f" {_n(open_now, 'similar pair')} to decide ({more} new, {fewer} no longer suggested)."
+    if kept:
+        text += f" {_n(kept, 'decision')} about a pair below this value {'stays' if kept == 1 else 'stay'}: see the list of decisions."
+    return text
+
+
+def similar_kept_note() -> str:
+    return "(This pair is below the value set now, so it is not suggested any more. The decision stays.)"
+
+
+def similar_refused(value: float, decisions: Sequence) -> str:
+    named = ", ".join(str(n) for n in decisions)
+    return f"Not changed: at {value:.2f}, decision {named} would be undone, because its question is only asked at the value used now. Undo it yourself first if you want this value."
+
 TITLE_LOST = "An id is now in no other file"
 BTN_LEAVE_LOST = "Leave it as it is"
 

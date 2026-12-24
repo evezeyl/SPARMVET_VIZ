@@ -25,6 +25,7 @@ from openpyxl import Workbook
 
 import independent_applier
 from ingestion.ingestor import ingest_file
+from utils import value_variants as vv
 from test_lab import assistant, cleaning
 from test_lab.change_tables import tsv_line
 from test_lab.assistant import AssistantError, Run, Source, WriteRefused, read_record
@@ -834,3 +835,116 @@ def test_a_repeat_made_by_the_end_spaces_and_then_a_merge_names_both(tmp_path):
     (rep,) = [i for i in run.open_items() if i.category == "repeat"]
     assert rep.payload.lines == (2, 3, 4)
     assert rep.payload.created_by == ("trim", "decision") and rep.payload.decisions == (entry.number,)
+
+
+# --- how alike two spellings are before they are suggested (D-1193; the value the user sets) -----------------------------------------
+
+NEAR, FAR, CLOSE = "ALPHA-12345", "ALPHA-12999", "QLPHAX-12345"      # 0.73 alike to NEAR, and 0.87 alike to NEAR
+
+
+def near_set(tmp_path, *extra):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", tsv(["id"], [NEAR], ["zz"]))
+    data = put(d, "data.tsv", tsv(["id"], [FAR], *[[x] for x in extra], ["zz"]))
+    return [src(meta, id_column="id", is_metadata=True), src(data, id_column="id")], {"meta.tsv": meta, "data.tsv": data}
+
+
+def similar_of(run):
+    return [i for i in run.open_items() if i.category == "similar"]
+
+
+def test_the_lab_suggests_from_0_7_and_homes_warning_is_as_it_was(tmp_path):
+    sources, _files = near_set(tmp_path)
+    assert 0.7 < cleaning.pair_ratio(NEAR, FAR) < 0.75
+    run = Run(sources, clock=TICK)
+    assert run.similar_threshold == cleaning.SIMILAR_THRESHOLD == 0.7
+    assert [(i.payload.first.value, i.payload.second.value) for i in similar_of(run)] == [(NEAR, FAR)]
+    assert vv.SIMILAR_THRESHOLD == 0.75                                       # HOME's id warning takes this one and no other
+    assert not vv.similar_pairs({NEAR: {"a"}, FAR: {"b"}}, {"a", "b"}).pairs
+
+
+def test_a_pair_comes_and_goes_with_the_value_and_a_wrong_value_is_refused(tmp_path):
+    sources, _files = near_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    run.set_similar_threshold(0.75)
+    assert run.similar_threshold == 0.75 and not similar_of(run) and run.refusal() is None
+    run.set_similar_threshold(0.7)
+    assert len(similar_of(run)) == 1 and run.refusal() is not None
+    for bad in (-0.1, 0, 1.5, "much", None, True, float("nan")):
+        with pytest.raises(AssistantError):
+            run.set_similar_threshold(bad)
+    assert run.similar_threshold == 0.7
+
+
+@pytest.mark.parametrize("choice", [assistant.USE, assistant.NOT_SAME])
+def test_a_decision_about_a_pair_that_is_no_longer_suggested_stays_and_is_listed(tmp_path, choice):
+    sources, files = near_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    (pair,) = similar_of(run)
+    entry = run.decide(pair.id, choice, value=FAR if choice == assistant.USE else None)
+    assert run.not_suggested() == frozenset()
+    run.set_similar_threshold(0.75)
+    assert [e.number for e in run.active_decisions()] == [entry.number]
+    assert run.not_suggested() == {entry.number}
+    out = tmp_path / "out"
+    proof(run, out, files)
+    assert copy_cells(out / "meta.tsv")[1][0] == ((FAR,) if choice == assistant.USE else (NEAR,))
+    report = (out / "report.txt").read_text(encoding="utf-8")
+    assert "Similar spellings were suggested from 0.75 alike" in report
+    assert "below the value set now, so not suggested any more" in report
+    run.set_similar_threshold(0.7)
+    assert run.not_suggested() == frozenset() and [e.number for e in run.active_decisions()] == [entry.number]
+
+
+def test_a_value_that_would_undo_a_leave_it_is_refused_and_nothing_changes(tmp_path):
+    sources, _files = near_set(tmp_path, CLOSE)
+    run = Run(sources, clock=TICK)
+    (first,) = [i for i in similar_of(run) if i.payload.second.value == CLOSE]
+    run.decide(first.id, assistant.USE, value=CLOSE)
+    (lost,) = [i for i in run.open_items() if i.category == "lost_partner"]      # it is asked because of the 0.73 pair
+    left = run.decide(lost.id, assistant.LEAVE)
+    before = run.record_text()
+    with pytest.raises(assistant.ThresholdRefused) as stop:
+        run.set_similar_threshold(0.75)
+    assert stop.value.numbers == (left.number,)
+    assert run.similar_threshold == 0.7 and run.is_decided(lost.id) and run.record_text() == before
+
+
+def test_the_value_is_recorded_and_set_again_by_a_reuse(tmp_path):
+    sources, _files = near_set(tmp_path)
+    first = Run(sources, clock=TICK, similar_threshold=0.85)
+    record = read_record(first.record_text())
+    assert record["similar_threshold"] == "0.85"
+    second = Run(sources, clock=TICK)
+    plan = second.reuse_plan(first.record_text())
+    assert plan.similar_threshold == 0.85 and "0.85" in plan.similar_note and "Reusing sets that value" in plan.similar_note
+    assert second.similar_threshold == 0.7                       # reading the record changes nothing
+    second.reuse(plan)
+    assert second.similar_threshold == 0.85 and not similar_of(second)
+
+
+def test_an_old_record_with_no_value_says_it_was_made_with_0_75(tmp_path):
+    sources, _files = near_set(tmp_path)
+    old = read_record(Run(sources, clock=TICK).record_text())
+    del old["similar_threshold"]
+    second = Run(sources, clock=TICK)
+    plan = second.reuse_plan(old)
+    assert plan.similar_threshold == 0.75
+    assert "holds no value" in plan.similar_note and "0.75" in plan.similar_note
+    second.reuse(plan)
+    assert second.similar_threshold == 0.75 and not similar_of(second)
+
+
+def test_a_record_whose_value_would_undo_a_decision_taken_here_does_not_set_it(tmp_path):
+    sources, _files = near_set(tmp_path, CLOSE)
+    theirs = Run(sources, clock=TICK, similar_threshold=0.75)
+    mine = Run(sources, clock=TICK)
+    (first,) = [i for i in similar_of(mine) if i.payload.second.value == CLOSE]
+    mine.decide(first.id, assistant.USE, value=CLOSE)
+    (lost,) = [i for i in mine.open_items() if i.category == "lost_partner"]
+    mine.decide(lost.id, assistant.LEAVE)
+    plan = mine.reuse_plan(theirs.record_text())
+    assert plan.similar_threshold == 0.7 and "would undo decisions you took" in plan.similar_note
+    mine.reuse(plan)
+    assert mine.similar_threshold == 0.7 and mine.is_decided(lost.id)

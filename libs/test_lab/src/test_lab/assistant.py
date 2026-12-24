@@ -44,7 +44,7 @@ value is a design detail of this module, listed as PROVISIONAL above. The capita
 Consumed by: `app/testlab` (TL9). If deleted: TEST_LAB cannot write a corrected copy.
 """
 # @deps
-# provides: class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, constant:CHOICES, constant:RECORD_FIRST_LINE
+# provides: class:ThresholdRefused, class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, constant:CHOICES, constant:RECORD_FIRST_LINE
 # consumes: test_lab.affixes (find, strip), test_lab.change_tables (the change tables), test_lab.cleaning (findings, fix_value, inside_keys, Table), test_lab.reading (Automatic, Read, header_items, rules), utils.value_variants (cleaned, spelled, STRIP_SET, RULES_VERSION), utils.timestamps (now_iso), pyyaml (safe_load of a record), standard library
 # consumed_by: libs/test_lab/tests/test_assistant.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#5, .claude/design/studies/testlab_2026-12/round4/design.md#13, D-1175, D-1179, D-1180, D-1186, D-1187, D-1189, D-1192, D-1193
@@ -110,6 +110,14 @@ class AssistantError(ValueError):
 
 class WriteRefused(AssistantError):
     """The copy is not written (an item is open, a kind of 5.8 is not accepted, the folder is not new or empty, two copies would have one name)."""
+
+
+class ThresholdRefused(AssistantError):
+    """A value for the similar spellings that would undo decisions of the user: `numbers` are their log numbers. Nothing was changed."""
+
+    def __init__(self, numbers: tuple, value: float):
+        super().__init__(f"Not changed: at {value:.2f} the decision number {', '.join(str(n) for n in numbers)} would be undone. Undo it yourself first if you want this value.")
+        self.numbers, self.value = numbers, value
 
 
 @dataclass(frozen=True)
@@ -197,6 +205,8 @@ class ReusePlan:
     note: Optional[str]
     replaces: tuple[tuple[str, str], ...]
     entries: tuple[LogEntry, ...]
+    similar_threshold: float                      # the value of the similar spellings the run has after "Reuse"
+    similar_note: str                             # which value the record used, and whether reusing it sets that value
 
     @property
     def applies(self) -> int:
@@ -296,6 +306,21 @@ def _choices_of(payload) -> tuple[str, ...]:
     if isinstance(payload, ColumnItem) and not payload.convertible:
         return (LEAVE,)
     return CHOICES[kind]
+
+
+def _checked_threshold(value) -> float:
+    try:
+        number = -1.0 if isinstance(value, bool) else float(value)
+    except (TypeError, ValueError):
+        number = -1.0
+    if not 0.0 < number <= 1.0:
+        raise AssistantError(f"How alike two spellings must be is a number above 0 and at most 1, not `{value}`.")
+    return round(number, 2)
+
+
+def _recorded_threshold(data: dict) -> float:
+    """The value a record was made with; a record without it was made with the fixed value of then."""
+    return _checked_threshold(data["similar_threshold"]) if "similar_threshold" in data else cleaning.SIMILAR_THRESHOLD_BEFORE
 
 
 def typed_problem(value: str) -> Optional[str]:
@@ -616,7 +641,8 @@ def _lost_partners(before: _Before, tabs: list, open_items: Sequence, apart: set
 class Run:
     """One set check and what the user decided (see the module text). `clock` gives the time of a log entry (default: `utils.timestamps.now_iso`)."""
 
-    def __init__(self, sources: Sequence[Source], *, clock: Optional[Callable[[], str]] = None, what: str = "id", similar_cap: Optional[int] = None):
+    def __init__(self, sources: Sequence[Source], *, clock: Optional[Callable[[], str]] = None, what: str = "id", similar_cap: Optional[int] = None,
+                 similar_threshold: Optional[float] = None):
         sources = list(sources)
         if not sources:
             raise AssistantError("Add at least one file.")
@@ -627,6 +653,7 @@ class Run:
         self._clock = clock or timestamps.now_iso
         self._what = what
         self._similar_cap = similar_cap          # None: the library's own cap; a test gives a small one
+        self._threshold = _checked_threshold(cleaning.SIMILAR_THRESHOLD if similar_threshold is None else similar_threshold)
         self._log: list[LogEntry] = []
         self._replaces: tuple[tuple[str, str], ...] = ()
         base = cleaning.findings([s.table for s in self._sources], similar=False, what=what)
@@ -645,6 +672,36 @@ class Run:
         other._cache = self._cache
         other._seen, other._previous = {}, None    # a fork numbers its own entries: what it sees is its own
         return other
+
+    # -- the value of the similar spellings --
+    @property
+    def similar_threshold(self) -> float:
+        """How alike two spellings must be to be listed as a similar spelling (0 to 1). It changes what is suggested, never a value."""
+        return self._threshold
+
+    def _with_threshold(self, value: float) -> "Run":
+        """A copy of the run that asks from `value`, with nothing kept that was made with another value."""
+        other = self._fork()
+        other._threshold, other._cache, other._befores = value, None, {}
+        return other
+
+    def set_similar_threshold(self, value: float) -> None:
+        """Ask similar spellings from `value`. No decision is ever dropped: a decision about a pair that is not suggested any more stays in the log and in the copy, and when a decision
+        would be undone by the new value (a "leave it" whose question is only asked at the value used now) the value is NOT changed and `ThresholdRefused` names the decisions."""
+        value = _checked_threshold(value)
+        if value == self._threshold:
+            return
+        other = self._with_threshold(value)
+        state = other._state()
+        if state.failed:
+            raise ThresholdRefused(tuple(sorted({n for n, _why in state.failed})), value)
+        self._threshold, self._befores, self._cache = value, other._befores, (len(self._log), state)
+        self._seen, self._previous = {}, None
+
+    def not_suggested(self) -> frozenset:
+        """The log numbers of the decisions in force about a similar pair that is below the value asked from now: they stay, and are listed."""
+        return frozenset(e.number for e in self.active_decisions()
+                         if e.kind == "SimilarPair" and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold)
 
     def _before_decisions(self) -> _Before:
         """What each id place had before any decision on an item, with the choices about the characters and the endings and beginnings taken out as they are NOW."""
@@ -1181,7 +1238,7 @@ class Run:
             else:
                 for _item_id, eff in e.effects:
                     self._apply(tabs, eff, e.number, record, check_only=False)
-        findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap)
+        findings = cleaning.findings(self._recheck_tables(tabs), ticked=frozenset(), what=self._what, similar_cap=self._similar_cap, similar_threshold=self._threshold)
         findings = replace(findings, items=tuple(self._repeat_causes(i, tabs, changes) for i in findings.items))
         failed_numbers = {n for n, _ in failed}
         in_force = [e for e in self._log if e.action in ("decide", "bulk", "affix") and e.number not in undone and e.number not in failed_numbers]
@@ -1464,6 +1521,8 @@ class Run:
                 what = "fixed" if states[iv.key] == ACCEPTED else "kept as written"
                 lines.append(f"  {iv.name}: {_n(iv.cell_count, 'cell')}, {what}")
         active = self.active_decisions()
+        below = self.not_suggested()
+        lines += ["", f"Similar spellings were suggested from {self._threshold:.2f} alike (0 to 1)."]
         lines += ["", f"Your decisions: {len(active)}"]
         for position, e in enumerate(active, 1):                 # the number the screen shows; the log number is added when it differs
             lines.append("")
@@ -1477,7 +1536,8 @@ class Run:
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                lines.append(f"{head}: {e.category}: {e.choice}{extra} ({shown})")
+                extra_after = " (below the value set now, so not suggested any more; the decision stays)" if e.number in below else ""
+                lines.append(f"{head}: {e.category}: {e.choice}{extra} ({shown}){extra_after}")
         user = sum(1 for r in change_rows if r[10] == "user")
         lines += ["", f"Written: {', '.join(tab.read.name + '.tsv' for tab in st.tabs)}, changes.tsv ({_n(len(change_rows), 'change')}, {user} from your decisions), "
                       f"id_changes.tsv ({_n(len(id_rows), 'id')}), decisions.yaml.", "Your original files are not changed."]
@@ -1503,6 +1563,7 @@ class Run:
         states = self.kind_states()
         data: dict = {
             "format": RECORD_FORMAT, "tool": f"test_lab {_tool_version()}", "rules_version": vv.RULES_VERSION, "unicode_version": unicodedata.unidata_version,
+            "similar_threshold": f"{self._threshold:.2f}",
             "inputs": self._inputs(st),
             "inside_values": [{"key": iv.key, "name": iv.name, "state": states[iv.key], "cells": iv.cell_count} for iv in self._panel],
             "open": {"items": self.open_count().items_open, "kinds": self.open_count().kinds_pending},
@@ -1539,6 +1600,17 @@ class Run:
         if data.get("unicode_version") != unicodedata.unidata_version:
             notes.append(f"the record used the rules of Unicode {data.get('unicode_version')}; this app uses {unicodedata.unidata_version}")
         note = ("Note: " + "; ".join(notes) + ": the items may differ.") if notes else None
+        theirs_value = _recorded_threshold(data)
+        said = (f"The record suggested similar spellings from {theirs_value:.2f}." if "similar_threshold" in data else
+                f"The record holds no value for the similar spellings: it was made with {theirs_value:.2f}, the fixed value then.")
+        if theirs_value != fork._threshold:
+            other = fork._with_threshold(theirs_value)
+            if other._state().failed:
+                said += f" It is not set here, because it would undo decisions you took: {fork._threshold:.2f} stays."
+            else:
+                fork = other
+                said += " Reusing sets that value."
+        st = fork._state()
         entries = [_entry_from(d) for d in data.get("log", [])]
         # the kinds of 5.8: the state the record ended with, for the kinds found here and not yet decided
         rec_state: dict[str, str] = {}
@@ -1576,7 +1648,7 @@ class Run:
                         why, ok = f"it cannot be applied here: {exc}", False
                 decisions.append(ReuseDecision(e.number, kind, e.choice, e.names, ok, why))
         replaces = tuple((o["file"], o["sha256"]) for o in data.get("outputs", []) if o["file"] not in RECORD_FILES)
-        return ReusePlan(len(self._log), tuple(files), missing, kinds, tuple(decisions), note, replaces, tuple(fork._log[len(self._log):]))
+        return ReusePlan(len(self._log), tuple(files), missing, kinds, tuple(decisions), note, replaces, tuple(fork._log[len(self._log):]), fork._threshold, said)
 
     def reuse(self, plan: ReusePlan) -> tuple[LogEntry, ...]:
         """The user's "Reuse": the earlier choices of the plan are applied (each a new log entry naming the earlier number). Refused when the run changed since."""
@@ -1585,6 +1657,8 @@ class Run:
         self._log.extend(plan.entries)
         if plan.replaces:
             self._replaces = plan.replaces
+        if plan.similar_threshold != self._threshold:
+            self._threshold, self._befores, self._seen, self._previous = plan.similar_threshold, {}, {}, None
         self._cache = None
         return plan.entries + self._settle()
 

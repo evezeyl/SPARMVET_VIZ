@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from test_lab import affixes, assistant, cleaning, reading
-from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, WriteRefused, Written
+from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, ThresholdRefused, WriteRefused, Written
 from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, LostPartner, Repeat, SimilarPair, SingleItem, Table
 from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWholeNumbers
 from utils import path_length
@@ -259,6 +259,7 @@ class PrepareModel:
         self._windows = windows
         self._clock = clock
         self._similar_cap = similar_cap          # None: the library's cap (`SIMILAR_CAP`); a test gives a small one
+        self._threshold = cleaning.SIMILAR_THRESHOLD      # how alike two spellings must be to be suggested; the user sets it, it stays when the files are changed
         self._files: dict[str, FileEntry] = {}
         self._run: Optional[Run] = None
         self._written: Optional[tuple[int, Written, bytes, str]] = None      # (log length when written, what, zip bytes, the words)
@@ -577,7 +578,7 @@ class PrepareModel:
                 table = Table(reading.automatic(t.read), id_column=id_column, is_metadata=(t.label == meta))
                 sources.append(Source(entry.path, table))
         try:
-            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap)
+            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap, similar_threshold=self._threshold)
             for table, side, text in self._affixes:
                 self._run.remove_affix(table, side, text)         # the user's own first decisions: before the findings, so the check and the cap see the ids as they will be
             self._run.items                                  # the findings are made here, so that a refusal comes now
@@ -591,6 +592,39 @@ class PrepareModel:
         self._affixes = []
         self._ticks = None
         return self._run
+
+    # ---- how alike two spellings must be (items 413, 414) --------------------------------------------------------------------
+    @property
+    def similar_threshold(self) -> float:
+        return self._threshold
+
+    def set_similar_threshold(self, value) -> str:
+        """Suggest similar spellings from `value` (0 to 1). Before the check it is only kept; after it the set is checked again. Returns the result line ("" before the check). Refused,
+        with nothing changed, when a decision would be undone by it (`ThresholdRefused`)."""
+        try:
+            value = round(float(value), 2)
+        except (TypeError, ValueError):
+            raise FileRefused(words.STALE) from None
+        run = self._run
+        if run is None:
+            self._threshold = value
+            return ""
+        if value == run.similar_threshold:
+            return ""
+        before = {i.id for i in run.open_items() if i.category == "similar"}
+        ordinals = self._ordinals(run)
+        try:
+            run.set_similar_threshold(value)
+        except ThresholdRefused as error:
+            raise FileRefused(words.similar_refused(value, [ordinals[n] for n in error.numbers])) from error
+        except AssistantError as error:
+            raise FileRefused(str(error)) from error
+        self._threshold = value
+        self._written = None
+        self._current = ""
+        self._drop_question()
+        now = {i.id for i in run.open_items() if i.category == "similar"}
+        return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested()))
 
     def unlock(self) -> None:
         """"Change the files": the decisions are dropped, the choices of the files (encoding, separator, id column) stay."""
@@ -1199,6 +1233,7 @@ class PrepareModel:
         """The decisions in force, each with its number (Undo takes the number)."""
         run = self._need_run()
         settled = self._settled_now(run)
+        below = run.not_suggested()
         out = []
         for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
@@ -1215,6 +1250,8 @@ class PrepareModel:
                     text = words.decision_typed_one(vv.spelled(e.value), shown)
                 else:
                     text = f"{_choice_words(e)} {shown}".strip()
+            if e.number in below:
+                text = f"{text} {words.similar_kept_note()}"
             out.append(DecisionView(e.number, text, ordinal, settled.get(e.number)))
         return tuple(out)
 

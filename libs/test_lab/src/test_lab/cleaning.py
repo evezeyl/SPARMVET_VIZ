@@ -84,7 +84,8 @@ _PLAIN_SCRIPTS = ("LATIN", "GREEK", "CYRILLIC")
 
 CATEGORY_ORDER = ("group_strong", "group_medium", "group_weak", "single", "column", "repeat", "header", "excel", "similar", "lost_partner")
 FIELD_KINDS = (vv.INVISIBLE_OR_FORM, vv.CAPITALS, vv.DASH, vv.SEPARATOR_KIND)      # the strong and medium kinds; the weak ones are patterns of ids
-SIMILAR_THRESHOLD = vv.SIMILAR_THRESHOLD
+SIMILAR_THRESHOLD = 0.7                                                                # the value TEST_LAB starts from (answers 413 and 414 of FOR_EVE/QUESTIONS.md); the user changes it. HOME's warning keeps its own (`vv.SIMILAR_THRESHOLD`)
+SIMILAR_THRESHOLD_BEFORE = 0.75                                                        # the fixed value of the records written before the value was recorded
 SIMILAR_CAP = vv.SIMILAR_CAP                                                           # candidate pairs looked at; more is not compared and the findings say so
 FEW_VALUES = 20
 MISSING_WORDS = ("na", "n/a", "nan", "null", "none", "-", "--", "?", ".")        # compared in lower case; an empty cell is not a word
@@ -662,12 +663,18 @@ def _single_items(scope: str, table: Optional[str], column: Optional[str], place
     return out
 
 
-def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set], cap: Optional[int] = None) -> Similar:
+def pair_ratio(first: str, second: str) -> float:
+    """How alike two spellings are (0 to 1), by the measure of the similar spellings (`utils.value_variants.similar_pairs`), whatever the value the user asks from."""
+    found = vv.similar_pairs({first: {"1"}, second: {"2"}}, {"1", "2"}, None, 0.0, 1 << 62).pairs
+    return found[0].ratio if found else 0.0
+
+
+def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set], cap: Optional[int] = None, threshold: Optional[float] = None) -> Similar:
     """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files. The rule is the one function
     `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id."""
     found_in = {v: frozenset(p[0] for p in places) for v, places in ids.items()}
     cap = SIMILAR_CAP if cap is None else cap
-    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD, cap)
+    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD if threshold is None else threshold, cap)
     universe = frozenset(all_tables)
     if result.skipped:
         missing_somewhere = {v for v, t in found_in.items() if t != universe}
@@ -680,14 +687,15 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
     return Similar(pairs, result.compared)
 
 
-def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None) -> Findings:
+def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None,
+             similar_threshold: Optional[float] = None) -> Findings:
     """The findings of the set check over `tables` (design 5): the facts of each table, the kinds of 5.8 with counts, the groups of ids across all the files, the groups
     inside each column, the single values with a problem, the problems of whole columns, the repeats made by the trim or a fix, the similar spellings, the headers for
     the user to decide; and `items`, the things to decide in order. Pure: it reads the cells it is given and returns values.
 
     `ticked` are the keys of the fixes of 5.8 the id findings are made after (default: the default ticks of `Findings.inside_values`); `similar` False leaves the similar
     spellings out; `what` is the word the weak kinds use ("Possibly the same id"); `similar_cap` is the number of candidate pairs the similar check looks at (default `SIMILAR_CAP`; a test
-    gives a small one, so that no huge file is made). Raises CleaningInputError for tables that cannot be checked."""
+    gives a small one, so that no huge file is made); `similar_threshold` is how alike two spellings must be (default `SIMILAR_THRESHOLD`; the user's value). Raises CleaningInputError for tables that cannot be checked."""
     tables = list(tables)
     idx = _check(tables)
     # the cells after the trim, one list for each column
@@ -842,7 +850,7 @@ def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None,
             repeats.append(Repeat(_hash("repeat", t.label, v), t.label, v, tuple(auto.lines[i] for i in rows), tuple(dict.fromkeys(raw_ids)), tuple(created),
                                   not differing, differing, True))
     # ---- similar spellings
-    sim = _similar(id_places, labels, group_of, similar_cap) if similar else Similar()
+    sim = _similar(id_places, labels, group_of, similar_cap, similar_threshold) if similar else Similar()
     # ---- the information of each table
     table_findings = []
     for ti, t in enumerate(tables):

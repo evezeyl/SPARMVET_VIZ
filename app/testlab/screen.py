@@ -131,6 +131,7 @@ def testlab_ui():
                 ui.div(ui.div(words.TOOL_TITLE, class_="spv-tl-intro-title"), ui.div(words.TOOL_INTRO, class_="spv-tl-note"),
                        *[ui.div(t, class_="spv-tl-note spv-tl-intro-step") for t in words.TOOL_STEPS],
                        ui.div(words.TOOL_PROMISE, class_="spv-tl-note"), ui.div(words.UNDO_HELP, class_="spv-tl-note"), class_="spv-tl-intro"),
+                ui.panel_conditional(f"{when('files')} || {when('items')}", ui.output_ui("similar_box")),
                 ui.panel_conditional(when("files"), ui.div(
                     ui.input_file("files", words.FILE_BOX, multiple=True, accept=accept, button_label=words.FILE_BUTTON, placeholder=words.FILE_PLACEHOLDER),
                     ui.output_ui("files_view"))),
@@ -160,6 +161,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     message: reactive.Value[tuple[str, str]] = reactive.Value(("", ""))      # (kind "ok" or "bad", the one result line of the last action)
     confirm_unlock = reactive.Value(False)
     errors: reactive.Value[dict] = reactive.Value({})
+    similar_redraw = reactive.Value(0)          # goes up only when the slider must show the model's value again (a refused value); the slider is never redrawn by what it sends (R4)
 
     def ns(name: str) -> str:
         return session.ns(name)
@@ -291,6 +293,12 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     def _check():
         if attempt(lambda: model.check(), words.CHECKED):
             step.set("automatic")
+
+    @reactive.effect
+    @reactive.event(input.similar)
+    def _similar_value():
+        if not attempt(lambda: model.set_similar_threshold(input.similar())):
+            similar_redraw.set(similar_redraw.get() + 1)
 
     @reactive.effect
     @reactive.event(input.change_files)
@@ -488,6 +496,18 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         if v.taken:
             parts.append(ui.div(words.affix_taken(p.table, p.side, p.text, p.count), class_="spv-tl-note"))
         return ui.div(*parts, ui.div(button, class_="spv-tl-row"))
+
+    @render.ui
+    def similar_box():
+        similar_redraw.get()
+        low, high, step_size = words.SIMILAR_RANGE
+        value = model.similar_threshold
+        # `input` moves the number beside the slider while it is dragged; `change` (the release) is the only event that is sent, so the set is checked once
+        send = _CHECKING + _send(ns("similar"), "this.value")
+        return ui.HTML(f'<div class="spv-tl-similar"><label class="spv-tl-lab" for="{_e(ns("similar_range"))}">{_e(words.SIMILAR_LABEL)}</label> '
+                       f'<input type="range" id="{_e(ns("similar_range"))}" min="{low}" max="{high}" step="{step_size}" value="{value}" '
+                       f'oninput="this.nextElementSibling.textContent=Number(this.value).toFixed(2);" onchange="{_e(send)}">'
+                       f'<output class="spv-tl-lab">{value:.2f}</output><div class="spv-tl-note">{_e(words.SIMILAR_HELP)}</div></div>')
 
     @render.ui
     def files_view():
