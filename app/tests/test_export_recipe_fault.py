@@ -172,7 +172,7 @@ def test_the_notice_names_the_faulty_place_above_the_step_not_only_the_place_tha
     archive = exported(tmp_path, monkeypatch, [step("T3:v3", reason="keep the higher scores")], t3_below=True)
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "the place T2: Unread (of C) cannot be built" in text, text
-    assert "T3: Below u2 cannot be built" not in text
+    assert "T3: Below u2 (of C) cannot be built" not in text
 
 
 # ------------------------------------------------------------------------------------------------------------------ HOME agrees with the export (the real audit run)

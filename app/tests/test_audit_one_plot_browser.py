@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
 # The place the plot `mlst_bar` reads (its `from:`): a named T2. A step for the plot is written there, never at the figure (D-1456); `utils.place_names` words, as the audit panel writes them.
 MLST_PLACE = "T2:samples_with_era"
-MLST_WORDS = "T2: Samples of 2023 to 2025 with their era (Early / Recent) (of MLST)"
+MLST_WORDS = "T2: Samples of 2023 to 2025 with their era (Early / Recent) (of MLST_with_metadata)"
 
 
 @pytest.fixture(scope="module")

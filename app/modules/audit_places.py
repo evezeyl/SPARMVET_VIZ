@@ -229,7 +229,7 @@ def place_step_records(graph: RecipeGraph, nodes: Iterable[dict], raw: Any) -> L
     """One record per committed node written at a place, in commit order, for `audit_steps.yaml`, the README and the report: id, place (as a node id and in words), the plot it was
     started from, the action it is (`node_type`) with its parameters, the reason, the date it was APPLIED (`applied_at`; `created_at`, the staging time, for a step stored before that key existed) and the plots built from the place (`plots`), and, for a step added with "Confirm and add", `user_verified`, `verified_at`, `verified_by`, `decision_places` and the rows and columns before and after at the place (D-0782). A place the graph does not have lists no plot."""
     records: List[Dict[str, Any]] = []
-    name_of = place_namer(raw, graph)      # `raw`: the recipe the graph was built from; the place is named as HOME names it (D-1704)
+    name_of = place_namer(raw, graph)      # `raw`: the recipe the graph was built from, with the places the audit made when a step is written at one; the place is named as HOME names it (D-1704)
     for node in nodes:
         place = node.get("place") or ""
         records.append({

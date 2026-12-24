@@ -46,6 +46,7 @@ from app.modules.export_names import bundle_label, figure_id, folder_names, plot
 from app.modules import export_places as _ep
 from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
+from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
 from app.shared.build import tier1_path_for
 from typing import Callable
@@ -1165,8 +1166,11 @@ def define_export_server(input, output, session, *,
             _set_aside_nodes = set_aside_nodes(_all_steps)
             if _place_nodes_all or _set_aside_nodes:
                 _graph = build_graph(cfg.raw_config)
-                _place_records = place_step_records(_graph, _place_nodes_all, cfg.raw_config)
-                _set_aside_records = place_step_records(_graph, _set_aside_nodes, cfg.raw_config)
+                # a step may be written AT a place the audit made for one plot: the recipe as written does not have it, so it is named from the recipe with those places
+                _named_raw = with_places_for_plots(cfg.raw_config, [n["for_plot"] for n in _place_nodes_all + _set_aside_nodes if n.get("for_plot")])
+                _place_name = place_namer(_named_raw)
+                _place_records = place_step_records(_graph, _place_nodes_all, _named_raw)
+                _set_aside_records = place_step_records(_graph, _set_aside_nodes, _named_raw)
                 _place_plot_ids = {p for rec in _place_records for p in rec["plots"]}
         _set_aside_pairs = [(str(r["id"]), str(r["place"])) for r in _set_aside_records]
 
