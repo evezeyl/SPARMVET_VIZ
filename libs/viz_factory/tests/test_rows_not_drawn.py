@@ -13,7 +13,7 @@ import copy
 import numpy as np
 import polars as pl
 import pytest
-from plot_rows_cases import INF, NAN, TEN, XY, layer, make, picture, read_count
+from plot_rows_cases import INF, NAN, TEN, XY, layer, less_than_plotnine_says, make, picture, read_count, removed_by_plotnine
 from viz_factory import rows_not_drawn as counting
 from viz_factory.rows_not_drawn import nothing_can_be_lost, rows_not_drawn
 
@@ -114,6 +114,12 @@ CASES = {
     "a line range with an empty size has no line": (
         table(x=[1.0, 2, 3], s=[1.0, None, 2]), {"x": "x", "ymin": "x", "ymax": "x", "size": "s"}, [layer("geom_linerange")], "rows",
         {("no_value", ("s",)): [1]}),
+    "a line range has no use for the y of the plot": (   # often mapped once for all layers; plotnine draws every range
+        TEN, {**XY, "ymin": "x", "ymax": "cn"}, [layer("geom_linerange")], "rows", {("no_value", ("cn",)): [1]}),
+    "a density has no use for the y of the plot": (TEN, XY, [layer("geom_density")], "not_used", {}),
+    "a cumulative curve has no use for the y of the plot": (TEN, XY, [layer("stat_ecdf")], "not_used", {}),
+    "an infinite y that a line range has no use for": (
+        INFINITE, {**XY, "ymin": "x", "ymax": "x"}, [layer("geom_errorbar")], "rows", {}),
     "a tile with an empty width": (
         table(x=[1.0, 2, 3], w=[1.0, None, 1]), {"x": "x", "y": "x", "width": "w"}, [layer("geom_tile")], "rows",
         {("no_value", ("w",)): [1]}),
@@ -137,6 +143,13 @@ def test_the_rows_that_are_not_drawn(name):
 
 
 @pytest.mark.parametrize("name", list(CASES))
+def test_the_count_says_no_less_than_plotnine(name):
+    data, mapping, layers, _, _ = CASES[name]
+    plot = make(data, mapping, *layers)
+    assert less_than_plotnine_says(plot, rows_not_drawn(plot), copies=2 if "margin" in name else 1) == []
+
+
+@pytest.mark.parametrize("name", list(CASES))
 def test_the_short_way_never_says_nothing_when_something_is_lost(name):
     data, mapping, layers, _, _ = CASES[name]
     plot = make(data, mapping, *layers)
@@ -156,6 +169,59 @@ def test_the_short_way_does_not_answer_for_what_can_lose_rows_without_an_empty_v
     assert not nothing_can_be_lost(make(TEN, mapping, layer(name)))
 
 
+# --- complete tables that lose rows all the same: found by the review of the first version ------------------------------
+SHARES = table(s=["s1", "s1", "s2", "s2"], g=list("abab"), n=[0.0, 0, 3, 7])
+ONE_ALONE = table(g=list("aaab"), y=[1.0, 2, 4, 3])
+LOST_ALTHOUGH_COMPLETE = {   # name: (table, mapping, layers, rows lost, (marks lost, the rows behind them) or None)
+    "shares of a sample whose values are all 0": (
+        SHARES, {"x": "s", "y": "n", "fill": "g"}, [layer("geom_col", position="fill")], (0, 1), None),
+    "shares of a sample whose weights are all 0": (
+        SHARES, {"x": "s", "weight": "n", "fill": "g"}, [layer("geom_bar", position="fill")], (), (2, (0, 1))),
+    "shares of a sample whose weights cancel": (
+        table(s=["s1", "s1", "s2", "s2"], g=list("aaab"), n=[-2.0, 2, 3, 7]), {"x": "s", "weight": "n", "fill": "g"},
+        [layer("geom_bar", position="fill")], (), (1, (0, 1))),
+    "a histogram as shares whose weights are 0 in one bin": (
+        table(x=[1.0, 1, 9, 9], g=list("abab"), n=[0.0, 0, 3, 7]), {"x": "x", "weight": "n", "fill": "g"},
+        [layer("geom_histogram", breaks=[0, 5, 10], position="fill")], (), (2, None)),
+    "an error bar of a group with one value": (
+        ONE_ALONE, {"x": "g", "y": "y"}, [layer("geom_errorbar", stat="summary", fun_data="mean_sdl")], (), (1, (3,))),
+}
+
+
+@pytest.mark.parametrize("name", list(LOST_ALTHOUGH_COMPLETE))
+def test_a_complete_table_that_loses_rows_all_the_same(name):
+    data, mapping, layers, rows, marks = LOST_ALTHOUGH_COMPLETE[name]
+    plot = make(data, mapping, *layers)
+    assert sum(removed_by_plotnine(plot)[0]) > 0, "plotnine removes something here, so there is something to find"
+    count = rows_not_drawn(plot)
+    assert count.known, count.why_unknown
+    assert count.layers[0].rows == rows
+    lost = count.layers[0].marks_lost
+    assert (sum(one.marks for one in lost), lost[0].rows) == marks if marks else lost == ()
+    assert less_than_plotnine_says(plot, count) == []
+    assert not nothing_can_be_lost(plot)
+
+
+def test_a_box_is_drawn_whatever_the_y_of_its_group_is():
+    """plotnine leaves an empty y beside every box as soon as one group has a single value; no box needs it."""
+    plot = make(ONE_ALONE, {"x": "g", "y": "y"}, layer("geom_boxplot"))
+    one = rows_not_drawn(plot).layers[0]
+    assert plot.layers[0].geom.REQUIRED_AES.isdisjoint({"y"})
+    assert one.losses == () and one.marks == 2 and one.marks_lost == ()
+
+
+def test_a_weight_of_0_that_is_drawn_is_not_lost():
+    """A stacked bar of height 0 has its place on the page, as a column whose value is 0 has."""
+    one = rows_not_drawn(make(SHARES, {"x": "s", "weight": "n", "fill": "g"}, layer("geom_bar"))).layers[0]
+    assert one.losses == () and one.marks_lost == () and one.marks == 4
+
+
+def test_an_empty_bin_of_weighted_rows_is_no_mark():
+    data = table(x=[1.0, 1, 9, 9], n=[0.0, 0, 3, 7])
+    one = rows_not_drawn(make(data, {"x": "x", "weight": "n"}, layer("geom_histogram", breaks=[0, 2, 5, 10]))).layers[0]
+    assert one.marks == 2 and one.marks_lost == ()
+
+
 # --- what is kept apart: how these are told is not decided (current_limits.md), so none is in the losses --------------
 def test_a_zero_on_a_log_axis_is_drawn_at_the_edge_and_said_apart():
     one = rows_not_drawn(make(ZERO, XY, layer("geom_point"), layer("scale_y_log10"))).layers[0]
@@ -169,6 +235,11 @@ def test_an_infinite_value_is_drawn_at_the_edge_and_said_apart():
     assert read_count(one) == NO_Y
 
 
+def test_an_infinite_y_that_no_range_uses_is_not_at_an_edge():
+    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"))).layers[0]
+    assert one.at_edge == () and one.losses == ()
+
+
 def test_the_points_a_zoom_hides_are_said_apart():
     one = rows_not_drawn(make(TEN, XY, layer("geom_point"), layer("coord_cartesian", ylim=[2, 8]))).layers[0]
     assert one.hidden_by_zoom == (0, 1, 8)
@@ -178,6 +249,13 @@ def test_the_points_a_zoom_hides_are_said_apart():
 def test_a_zoom_on_flipped_axes_hides_the_same_points():
     one = rows_not_drawn(make(TEN, XY, layer("geom_point"), layer("coord_flip", ylim=[2, 8]))).layers[0]
     assert one.hidden_by_zoom == (0, 1, 8)
+
+
+def test_an_axis_made_shorter_hides_points_as_a_zoom_does():
+    plot = make(TEN, {"x": "x", "y": "x"}, layer("geom_point"), layer("scale_y_continuous", expand=[-0.2, 0]))   # shows 2.8 to 8.2
+    one = rows_not_drawn(plot).layers[0]
+    assert one.losses == () and one.hidden_by_zoom == (0, 1, 8, 9)
+    assert not nothing_can_be_lost(plot)
 
 
 def test_a_zoom_says_nothing_about_a_statistic():
@@ -276,6 +354,13 @@ def unknown(plot):
     return count.why_unknown
 
 
+def not_watched(plot):
+    """The short way knows nothing of a plotnine that changed: that is why it answers for one version only."""
+    count = rows_not_drawn(plot)
+    assert not count.known and count.layers == ()
+    return count.why_unknown
+
+
 def test_a_geom_that_was_not_studied_is_not_counted(monkeypatch):
     monkeypatch.delitem(counting.GEOMS, "geom_point")
     assert "geom_point" in unknown(make(TEN, XY, layer("geom_point")))
@@ -296,13 +381,133 @@ def test_a_build_that_fails_is_not_counted(monkeypatch):
     assert "the inside of plotnine changed" in rows_not_drawn(make(TEN, XY, layer("geom_point"))).why_unknown
 
 
-def test_random_points_with_limits_are_not_counted_after_the_draw():
-    layers = layer("modif_geom_jitter", height=2, width=0), layer("scale_y_continuous", limits=[1, 10])
-    plot = make(TEN, XY, *layers)
+# every place the count watches, and how a new plotnine could pass it by: the class calls its own method, not the copy's
+WATCHED_PLACES = {
+    "compute_aesthetics": ("layer", "Layers", "compute_aesthetics"), "setup_data": ("layer", "Layers", "setup_data"),
+    "compute_statistic": ("layer", "Layers", "compute_statistic"), "compute_position": ("layer", "Layers", "compute_position"),
+}
+
+
+@pytest.mark.parametrize("place", list(WATCHED_PLACES))
+@pytest.mark.parametrize("name", ["geom_point", "geom_smooth"])
+def test_a_place_of_a_layer_that_is_passed_by_is_not_counted(place, name, monkeypatch):
+    from plotnine.layer import Layers
+    from plotnine.layer import layer as plotnine_layer
+
+    own = getattr(plotnine_layer, place)
+    monkeypatch.setattr(Layers, place, lambda self, *args: [own(one, *args) for one in self] and None)
+    assert place in not_watched(make(TEN, XY, layer(name, **({"method": "lm"} if name == "geom_smooth" else {}))))
+
+
+@pytest.mark.parametrize("place", ["compute_panel", "compute_group"])
+@pytest.mark.parametrize("name, mapping, params", [
+    ("geom_smooth", XY, {"method": "lm"}), ("geom_histogram", {"x": "x"}, {"bins": 5}), ("geom_sina", {"x": "g", "y": "x"}, {"random_state": 1}),
+    ("stat_summary", {"x": "g", "y": "x"}, {"fun_data": "mean_se"}), ("geom_count", XY, {}), ("stat_unique", XY, {})])
+def test_a_place_of_a_statistic_that_is_passed_by_is_not_counted(place, name, mapping, params, monkeypatch):
+    from plotnine.stats.stat import stat as plotnine_stat
+
+    plot = make(TEN, mapping, layer(name, **params))
+    kind = type(plot.layers[0].stat)
+    own_panel, own_group = kind.compute_panel, kind.compute_group
+    if place == "compute_panel":
+        def compute_layer(self, data, layout, own_layer=plotnine_stat.compute_layer):
+            self.__dict__["compute_panel"] = lambda data, scales: own_panel(self, data, scales)
+            return own_layer(self, data, layout)
+
+        monkeypatch.setattr(kind, "compute_layer", compute_layer)
+    elif name in ("stat_summary", "geom_count", "stat_unique"):
+        assert rows_not_drawn(plot).known, "these work on a whole panel, never group by group"
+        return
+    else:
+        def compute_panel(self, data, scales):
+            self.__dict__["compute_group"] = lambda data, scales: own_group(self, data, scales)
+            return own_panel(self, data, scales)
+
+        monkeypatch.setattr(kind, "compute_panel", compute_panel)
+    assert place in not_watched(plot)
+
+
+@pytest.mark.parametrize("place", ["train_position", "map_position"])
+def test_a_place_of_the_axes_that_is_passed_by_is_not_counted(place, monkeypatch):
+    from plotnine.facets.layout import Layout
+
+    own_setup, own = Layout.setup, getattr(Layout, place)
+
+    def setup(self, *args):
+        self.__dict__[place] = lambda *given: own(self, *given)
+        return own_setup(self, *args)
+
+    monkeypatch.setattr(Layout, "setup", setup)
+    assert place in not_watched(make(TEN, XY, layer("geom_point")))
+
+
+def test_steps_in_another_order_are_not_counted(monkeypatch):
+    """The causes are read from the order of the steps, so another order is a build that was not studied."""
+    from plotnine.layer import Layers
+
+    own = Layers.setup_data
+    monkeypatch.setattr(Layers, "setup_data", lambda self: (own(self), own(self)) and None)
+    assert "setup_data" in not_watched(make(TEN, XY, layer("geom_point")))
+
+
+def test_a_table_whose_rows_all_lack_a_value_is_counted():
+    """No panel reaches the statistic then: that is no place passed by."""
+    nothing = table(x=[1.0, 2], y=[None, None]).with_columns(pl.col("y").cast(pl.Float64))
+    assert read_count(rows_not_drawn(make(nothing, {"x": "y"}, layer("geom_histogram", bins=3), layer("lims", x=[0, 3]))).layers[0]) == {
+        ("no_value", ("y",)): [0, 1]}
+
+
+CUT_JITTER = layer("modif_geom_jitter", height=2, width=0), layer("scale_y_continuous", limits=[1, 10])
+
+
+def test_shifted_points_with_limits_are_the_same_after_the_draw(monkeypatch):
+    """plotnine copies the generator of this position for every build, so the points counted are the points of the picture."""
+    kept, make_copy = [], counting._copy_to_watch
+    monkeypatch.setattr(counting, "_copy_to_watch", lambda one: kept.append(make_copy(one)) or kept[-1])
+    plot = make(TEN, XY, *CUT_JITTER)
     first = rows_not_drawn(plot)
-    assert first.known and read_count(first.layers[0])[("no_value", ("y",))] == [3, 5]
+    assert first.known and {cause for cause, _ in read_count(first.layers[0])} == {"no_value", "outside_limits"}
     picture(plot)
-    assert "before drawing" in unknown(plot)
+    assert rows_not_drawn(plot) == first
+    before, after = (one.layers[0].data["y"].to_numpy(dtype=float) for one in kept)
+    assert np.array_equal(before, after, equal_nan=True)
+
+
+@pytest.mark.parametrize("name, mapping, params", [
+    ("geom_sina", {"x": "g", "y": "x"}, {"random_state": 1}),
+    ("geom_point", {"x": "g", "y": "x", "fill": "g"}, {"position": "jitterdodge", "random_state": 1}),
+    ("stat_summary", {"x": "g", "y": "x"}, {"fun_data": "mean_cl_boot", "random_state": 1}),
+    ("stat_summary_bin", {"x": "x", "y": "x"}, {"fun_data": "mean_cl_boot", "bins": 1, "random_state": 1})])
+def test_what_a_draw_moves_is_not_counted_after_it(name, mapping, params, monkeypatch):
+    """With limits another place can be a place outside them. The first half shows that the refusal has a reason."""
+    kept, make_copy = [], counting._copy_to_watch
+    monkeypatch.setattr(counting, "_copy_to_watch", lambda one: kept.append(make_copy(one)) or kept[-1])
+    free = make(TEN, mapping, layer(name, **params))
+    rows_not_drawn(free), picture(free), rows_not_drawn(free)
+    before, after = (one.layers[0].data.select_dtypes("number") for one in kept)
+    assert not before.equals(after)
+    for cut in (layer("scale_y_continuous", limits=[1, 9]), layer("coord_cartesian", ylim=[1, 9])):
+        plot = make(TEN, mapping, layer(name, **params), cut)
+        assert rows_not_drawn(plot).known
+        picture(plot)
+        assert "before drawing" in unknown(plot)
+
+
+def test_a_summary_without_random_samples_is_counted_after_the_draw():
+    plot = make(TEN, {"x": "g", "y": "x"}, layer("stat_summary", fun_data="mean_se"), layer("scale_y_continuous", limits=[1, 9]))
+    first = rows_not_drawn(plot)
+    picture(plot)
+    assert first.known and rows_not_drawn(plot) == first
+
+
+def test_shifted_points_without_a_seed_are_not_counted_after_the_draw():
+    """A plain plotnine plot can have no seed (a recipe cannot): the next build then shifts the points anew."""
+    from plotnine import aes, geom_jitter, ggplot, scale_y_continuous
+
+    plot = ggplot(TEN.to_pandas(), aes("x", "y")) + geom_jitter(height=2) + scale_y_continuous(limits=(1, 10))
+    assert rows_not_drawn(plot).known
+    plot.figure = None   # what a draw leaves on the plot
+    assert "before drawing" in rows_not_drawn(plot).why_unknown
 
 
 @pytest.mark.parametrize("name, mapping", [("geom_boxplot", {"x": "g", "y": "x"}), ("geom_density", {"x": "x"}), ("geom_violin", {"x": "g", "y": "x"}),

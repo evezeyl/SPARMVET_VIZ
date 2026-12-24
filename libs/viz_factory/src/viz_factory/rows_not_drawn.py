@@ -4,7 +4,7 @@
 # @deps
 # provides: function:rows_not_drawn, function:nothing_can_be_lost, class:PlotCount, class:LayerCount, class:Loss, class:MarksLost
 # consumes: plotnine, pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py
-# consumed_by: libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py
+# consumed_by: libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513)
 # @end_deps
 
@@ -14,7 +14,8 @@ truth is: in plotnine's own build. `rows_not_drawn` copies the plot, gives every
 through the build of the copy, and looks at each stage which numbers are gone. The plot itself is never built, changed
 or drawn here; the hooks sit on the objects of the copy, never on plotnine's classes.
 They hang on plotnine's internals (`ggplot._build` and the methods of a layer, a statistic and the layout): when an upgrade
-changes one, the test that compares the watched build with plotnine's own fails. Nothing shows the count yet (slices S2 to S6).
+changes one, the test that compares the watched build with plotnine's own fails, and a step that the build passes by, or
+takes in another order, gives no count (`_STEPS`). Nothing shows the count yet (slices S2 to S6).
 
 What a caller gets (`PlotCount`), layer by layer, and what is kept apart because it is not the same thing:
 
@@ -43,6 +44,7 @@ import pandas as pd
 
 ROW = "spv_row_number"      # the number of the row (or of the mark, after a statistic that traces rows)
 SOURCE = "spv_source_group"  # which group of rows a computed mark came from
+HELD = "spv_holds_rows"      # does a computed bin hold any row (a bin of rows with weight 0 does, its count does not tell)
 
 # The causes. One row has one cause: the first thing that happened to it.
 NO_VALUE = "no_value"            # the cell is empty (null or NaN)
@@ -154,7 +156,12 @@ _EMPTY_WEIGHT_SPOILS = {"stat_boxplot", "stat_density", "stat_ydensity", "stat_s
 POSITIONS = {"position_identity", "position_stack", "position_fill", "position_dodge", "position_dodge2",
              "position_jitter", "position_jitterdodge", "position_nudge"}
 COORDS = {"coord_cartesian", "coord_fixed", "coord_flip", "coord_trans"}
-_RANDOM = {"position_jitter", "position_jitterdodge", "stat_sina"}   # their place on the page is drawn at random
+_NOT_BY_GROUP = {"stat_unique", "stat_sum", "stat_summary"}   # they work on a whole panel; every other statistic group by group
+# The steps of plotnine's build, for each layer. The cause of a loss is read from the step at which the value went, so a
+# build that passes one by, repeats one or changes their order is not a build that was studied.
+_STEPS = ("compute_aesthetics", "train_position", "map_position", "compute_statistic", "setup_data", "compute_position",
+          "train_position", "map_position")
+_FIXED_SUMMARIES = {"mean_cl_normal", "mean_sdl", "median_hilow", "mean_se"}   # the others draw random samples of the values
 
 _X = ("x", "xmin", "xmax", "xend", "xintercept")
 _Y = ("y", "ymin", "ymax", "yend", "yintercept", "lower", "middle", "upper")
@@ -195,14 +202,33 @@ def _refuse_what_was_not_studied(plot) -> None:
             need("statistic", lay.stat, STATS)
             need("position", lay.position, POSITIONS)
     need("coordinate system", plot.coordinates, COORDS)
-    drawn = hasattr(plot, "figure")
-    if drawn and _limits_written(plot) and any(type(part).__name__ in _RANDOM for lay in plot.layers for part in (lay.position, lay.stat)):
-        # drawing moved the random generator on: a second build puts the points elsewhere, so other points cross the limits
-        raise _CannotCount("the plot has randomly placed points and limits, and it is already drawn: count it before drawing it")
+    if hasattr(plot, "figure") and _limits_written(plot) and any(_moved_by_a_draw(lay) for lay in plot.layers):
+        raise _CannotCount("the plot has randomly placed marks and limits, and it is already drawn: count it before drawing it")
+
+
+def _moved_by_a_draw(lay) -> bool:
+    """Would a second build put the marks of this layer elsewhere, because the draw used up a part of the random numbers?
+
+    plotnine copies the generator of `position_jitter` for every build, so jittered points stay where they were."""
+    stat, position = type(lay.stat).__name__, type(lay.position).__name__
+    if stat == "stat_sina" or position == "position_jitterdodge":
+        return True
+    if stat in ("stat_summary", "stat_summary_bin"):
+        params = lay.stat.params
+        own = any(params.get(name) for name in ("fun_y", "fun_ymin", "fun_ymax"))
+        return not own and params.get("fun_data") not in _FIXED_SUMMARIES
+    return position == "position_jitter" and not lay.position.params["random_state"]   # no seed: the generator all share
 
 
 def _limits_written(plot) -> bool:
-    return any(getattr(scale, "limits", None) is not None for scale in plot.scales)
+    return _zoom_written(plot) or any(getattr(scale, "limits", None) is not None for scale in plot.scales)
+
+
+def _zoom_written(plot) -> bool:
+    """Does the page show less than the axes hold: limits of the coordinate system, or an axis that is made shorter (`expand` below 0)?"""
+    zoom = getattr(plot.coordinates, "limits", None)
+    return (zoom is not None and (zoom.x is not None or zoom.y is not None)) or any(
+        min(getattr(scale, "expand", None) or (0,)) < 0 for scale in plot.scales)
 
 
 # --- the cause of a missing value, for every row and aesthetic --------------------------------------------------------
@@ -318,6 +344,8 @@ class _Layer:
     mark_source: Optional[np.ndarray] = None
     exact: Optional[pd.DataFrame] = None            # mark -> row, for the statistics with one mark for each x
     marks: Optional[np.ndarray] = None              # the marks a reader can see (an empty bin is none)
+    steps: list = field(default_factory=list)       # the steps of the build this layer went through
+    by_group: bool = False                          # did the statistic work on a group of the panel it is at
 
     @property
     def traced(self) -> bool:
@@ -331,12 +359,20 @@ class _Layer:
 
     @property
     def stat_needs(self) -> set:
-        needed = set(self.lay.stat.REQUIRED_AES) | set(self.lay.stat.NON_MISSING_AES) | {"x", "y"}
-        return needed | ({"weight"} if self.stat in _EMPTY_WEIGHT_IS_ZERO else set())
+        # plotnine's list for stat_density_2d has only x. A y that the others do not ask for (a density under points) takes no row away
+        more = {"y"} if self.stat == "stat_density_2d" else {"weight"} if self.stat in _EMPTY_WEIGHT_IS_ZERO else set()
+        return set(self.lay.stat.REQUIRED_AES) | set(self.lay.stat.NON_MISSING_AES) | more
 
     def ids(self) -> np.ndarray:
         data = self.lay.data
         return data[ROW].to_numpy(dtype=int) if ROW in data else _no_ids(data, self.geom)
+
+    def with_every_value(self, rows: np.ndarray) -> bool:
+        """Is there a row that has every value the statistic needs? Then the statistic must have seen it."""
+        lacks = np.zeros(len(rows), dtype=bool)
+        for name in self.stat_needs.intersection(self.blame.state):
+            lacks |= self.blame.state[name][rows] > 0
+        return not lacks.all()
 
     def rows_of(self, tokens: np.ndarray) -> np.ndarray:
         if self.token_of is None:
@@ -417,11 +453,22 @@ def _watch(plot, total: int) -> PlotCount:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")   # the real draw gives plotnine's warnings; twice would mislead
             watched._build()
+            for layer in followed:
+                _reached(layer, "end")
             empty_panels = _empty_panels(watched.layout)
             layers = tuple(_count_layer(layer, watched, empty_panels, *names[layer.index]) for layer in followed)
     finally:
         np.random.set_state(random_state)
     return PlotCount(known=True, rows=total, layers=layers, empty_panels=tuple(sorted(empty_panels)))
+
+
+def _reached(layer: _Layer, step: str) -> None:
+    """The build is at `step` for this layer. A step that comes too early means that the one before it was not watched, and
+    then a number would say "nothing lost" out of ignorance; the word "end" is what follows the last step."""
+    expected = (*_STEPS, "end")[len(layer.steps)] if len(layer.steps) <= len(_STEPS) else "end"
+    if step != expected:
+        raise _CannotCount(f"plotnine's build is not the one that was studied: {expected} was expected and {step} was reached")
+    layer.steps.append(step)
 
 
 def _names_of_layers(plot) -> list:
@@ -445,26 +492,32 @@ def _hook_layer(layer: _Layer) -> None:
     compute_position, compute_panel, compute_group = lay.compute_position, stat.compute_panel, stat.compute_group
 
     def watched_aesthetics(plot):
+        _reached(layer, "compute_aesthetics")
         compute_aesthetics(plot)
         layer.present = np.unique(layer.ids())
         layer.look(NO_VALUE, infinite=INFINITE)
 
     def watched_statistic(layout):
+        _reached(layer, "compute_statistic")
         before = layer.ids()
         if layer.stat in _EMPTY_WEIGHT_SPOILS and layer.blame.state.get("weight", np.zeros(1)).any():
             raise _CannotCount(f"a weight of {layer.geom} is empty or infinite, and what {layer.stat} does with it was not studied")
         compute_statistic(layout)
         if layer.stat == "stat_identity" or not len(before):
             return
+        if not layer.entered and layer.with_every_value(before):
+            raise _CannotCount(f"compute_panel of {layer.stat} was not reached in the build")
         _after_statistic(layer, before)
 
     def watched_setup():
+        _reached(layer, "setup_data")
         before = layer.ids()
         setup_data()
         layer.gone(before)
         layer.look(OTHER, inherit=True)
 
     def watched_position(layout):
+        _reached(layer, "compute_position")
         before = layer.ids()
         compute_position(layout)
         layer.gone(before)
@@ -486,6 +539,8 @@ def _hook_layout(layout, followed: list) -> None:
     trained = []
 
     def watched_train(layers, scales):
+        for layer in followed:
+            _reached(layer, "train_position")
         if not trained:   # only the transformation of the axes happened since the aesthetics were computed
             for layer in followed:
                 layer.look(AXIS)
@@ -493,6 +548,8 @@ def _hook_layout(layout, followed: list) -> None:
         train(layers, scales)
 
     def watched_map(layers):
+        for layer in followed:
+            _reached(layer, "map_position")
         outside = [_outside_limits(layer.lay.data, layout) for layer in followed]
         map_position(layers)
         for layer, mask in zip(followed, outside):
@@ -548,7 +605,10 @@ def _panel(layer: _Layer, compute_panel, data: pd.DataFrame, scales):
     outside = _outside_bins(layer.lay.stat, data, scales)
     if outside.any():
         layer.empty.append((rows[outside], OUTSIDE_BINS))
+    layer.by_group = False
     result = compute_panel(data, scales)
+    if not layer.by_group and layer.stat not in _NOT_BY_GROUP and len(data):
+        raise _CannotCount(f"compute_group of {layer.stat} was not reached in the build")
     if keys is None or not len(result):
         return result
     # which line of the result stands for which row: the lines with equal keys (an empty cell equals an empty cell)
@@ -566,6 +626,9 @@ def _panel(layer: _Layer, compute_panel, data: pd.DataFrame, scales):
 
 def _group(layer: _Layer, compute_group, data: pd.DataFrame, scales):
     """One group of a statistic. Whether it gave nothing is judged here: a statistic may rename its groups later."""
+    if not layer.links:
+        raise _CannotCount(f"compute_panel of {layer.stat} was not reached in the build")
+    layer.by_group = True
     rows, groups, _ = layer.links
     of_group = rows[groups == data["group"].iloc[0]]
     order = None
@@ -574,6 +637,7 @@ def _group(layer: _Layer, compute_group, data: pd.DataFrame, scales):
         if len(data) != len(of_group):
             raise _CannotCount(f"the rows of a group of {layer.stat} could not be followed")
     few = len(of_group) < 2
+    bins_of_rows = _bins_of_rows(layer.lay.stat, compute_group, data, scales) if "weight" in data else None
     result = compute_group(data, scales)
     if not len(result):
         layer.empty.append((of_group, ONE_VALUE if few else OTHER))
@@ -588,9 +652,21 @@ def _group(layer: _Layer, compute_group, data: pd.DataFrame, scales):
         layer.exact = pairs if layer.exact is None else pd.concat([layer.exact, pairs], ignore_index=True)
         return result
     result = result.copy()
+    if bins_of_rows is not None:
+        if len(bins_of_rows) != len(result):
+            raise _CannotCount(f"the bins of {layer.stat} change with the weights")
+        result[HELD] = bins_of_rows
     result[SOURCE] = float(len(layer.sources))
     layer.sources.append(of_group)
     return result
+
+
+def _bins_of_rows(stat, compute_group, data: pd.DataFrame, scales) -> Optional[np.ndarray]:
+    """For each bin of a weighted histogram: does it hold a row? The bins are made once more without the weights, because a
+    weighted bin whose sum is 0 looks like an empty one. None for the statistics that have no such bins."""
+    if type(stat).__name__ not in ("stat_bin", "stat_bin_2d"):
+        return None
+    return compute_group(data.drop(columns="weight"), scales)["count"].to_numpy() != 0
 
 
 def _outside_bins(stat, data: pd.DataFrame, scales) -> np.ndarray:
@@ -655,7 +731,10 @@ def _after_statistic(layer: _Layer, before: np.ndarray) -> None:
     layer.mark_source = np.full(size, -1, dtype=int)
     if source is not None:
         layer.mark_source[ids] = source.astype(int)
-    seen = data["count"].to_numpy() != 0 if "count" in data and len(data) else np.ones(len(data), dtype=bool)
+    held = data.pop(HELD).to_numpy(dtype=bool) if HELD in data else None
+    seen = np.ones(len(data), dtype=bool)   # every bar, box and point of a curve was made from rows, whatever its value is
+    if layer.stat in ("stat_bin", "stat_bin_2d", "stat_bindot") and len(data):
+        seen = held if held is not None else data["count"].to_numpy() != 0
     layer.marks = np.unique(ids[seen])
     layer.mark_blame = _Blame(size)
     lay.data = data
@@ -801,11 +880,12 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     in_empty = np.isin(panels, sorted(empty_panels))
     no_panel = np.isnan(panels)
     no_place, at_infinity = _after_coord(final, plot.coordinates)
-    places = [name for name in final.columns if name in _POSITION]
-    needed = [name for name in places if name in layer.needed or (name in ("x", "y") and layer.draws != _RIBBON)]
+    # the places this geom uses: an empty or infinite y that a line range or a box has no use for takes nothing away
+    places = [name for name in no_place if name in layer.needed or (layer.draws == _RUG and name in ("x", "y"))]
+    at_infinity = {name: at_infinity[name] for name in places}
     has_place = np.ones(len(final), dtype=bool)
     if layer.draws != _RUG:
-        for name in needed:
+        for name in places:
             has_place &= ~no_place[name]
     flat = _flat_at_the_edge(final, at_infinity) if layer.geom in _RECTANGLES else np.zeros(len(final), dtype=bool)
     no_width = final["size"].isna().to_numpy() if layer.geom in _LINES_ONLY else np.zeros(len(final), dtype=bool)
@@ -826,7 +906,7 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
 
     without = ~has_place & ~in_empty
     coord_took = np.zeros(len(final), dtype=bool)
-    for name in needed:
+    for name in places:
         coord_took |= no_place[name] & final[name].notna().to_numpy()
     blame.lose(rows_of(ids[without & ~coord_took]), layer.needed | {"x", "y"})
     blame.lose(rows_of(ids[without & coord_took]), set(), otherwise=AXIS)
@@ -984,10 +1064,9 @@ def _rug_ticks(layer: _Layer, final: pd.DataFrame, no_place: dict, visible: np.n
 
 
 def _hidden_by_zoom(final: pd.DataFrame, plot, panels: np.ndarray, places: list) -> np.ndarray:
-    """The marks that lie wholly outside the part of the page that a zoom of the coordinate system shows."""
+    """The marks that lie wholly outside the part of the page that is shown."""
     hidden = np.zeros(len(final), dtype=bool)
-    limits = getattr(plot.coordinates, "limits", None)
-    if limits is None or (limits.x is None and limits.y is None):
+    if not _zoom_written(plot):
         return hidden
     for panel in np.unique(panels[~np.isnan(panels)]):
         here = np.flatnonzero(panels == panel)
@@ -1006,39 +1085,79 @@ def _hidden_by_zoom(final: pd.DataFrame, plot, panels: np.ndarray, places: list)
 
 
 # --- the short way ----------------------------------------------------------------------------------------------------
-# With no empty value, no limits, no zoom and no transformed axis, these draw every row. The lines are not here (a group
-# of one value has no line), nor the shapes that need two values, nor the raster (an uneven grid loses tiles).
-_SAFE_GEOMS = {name for name, draws in GEOMS.items() if draws in (_MARK, _RUG, _NOTHING)} - {"geom_violin"}
-_SAFE_STATS = _TRACED | {"stat_count", "stat_bin", "stat_bin_2d", "stat_bindot", "stat_boxplot", "stat_summary", "stat_summary_bin"}
+# What is PROVEN to draw every row of a table without an empty or infinite value: these statistics with these geoms and
+# positions, and nothing else. The proof is a walk over everything a recipe can write, on tables made to lose rows
+# (tests/test_rows_not_drawn_short_way.py). What is not listed is not "unsafe", it is not proven, and the answer is False.
+# Not here on purpose: `position_fill` (an x whose values are all 0 has no share), the summaries (a group of one value has
+# no interval), the lines and areas (a group of one value has no line), the densities, the raster (an uneven grid), any
+# weight (a sum of 0 has no share), a rug (it draws nothing on a side that is not mapped), and what plotnine cannot build for
+# a panel with one row (tiles of a two-dimensional histogram, the density at each point).
+_IN_PLACE = {"position_identity"}
+_AS_BARS = _IN_PLACE | {"position_stack", "position_dodge", "position_dodge2"}
+_AS_POINTS = _IN_PLACE | {"position_jitter", "position_nudge"}
+_PROVEN = {   # (statistic, geom): positions
+    **{("stat_identity", geom): _AS_BARS for geom in ("geom_bar", "geom_col")},
+    **{("stat_identity", geom): _AS_POINTS for geom in ("geom_point", "geom_jitter", "geom_text", "geom_label")},
+    **{("stat_identity", geom): _IN_PLACE for geom in ("geom_rect", "geom_tile", "geom_segment", "geom_spoke", "geom_linerange",
+                                                       "geom_errorbarh", "geom_crossbar", "geom_pointrange")},
+    ("stat_identity", "geom_errorbar"): _IN_PLACE | {"position_dodge", "position_dodge2"},
+    ("stat_count", "geom_bar"): _AS_BARS, ("stat_bin", "geom_histogram"): _AS_BARS, ("stat_bin", "geom_bar"): _AS_BARS,
+    ("stat_boxplot", "geom_boxplot"): _IN_PLACE | {"position_dodge", "position_dodge2"},
+    ("stat_bindot", "geom_dotplot"): _IN_PLACE, ("stat_qq", "geom_qq"): _IN_PLACE,
+    ("stat_sum", "geom_count"): _IN_PLACE, ("stat_sum", "geom_point"): _IN_PLACE,
+}
+_PROVEN_FACETS = {"facet_null", "facet_wrap", "facet_grid"}
+_PROVEN_COORDS = {"coord_cartesian", "coord_fixed", "coord_flip"}
+_PROVEN_WITH = "0.15.4"   # the plotnine of the walk: run it again before this number is raised
+_LARGEST = 1e100          # beyond it a sum or a square of values can become infinite
 
 
 def nothing_can_be_lost(plot) -> bool:
-    """True when a look at the columns and the settings proves that every row is drawn, so that no build has to be watched."""
-    try:
-        _refuse_what_was_not_studied(plot)
-    except _CannotCount:
-        return False
+    """True when a look at the columns and the settings proves that every row is drawn, so that no build has to be watched.
+
+    False says nothing about the plot: it only means "not proven here", and `rows_not_drawn` has the answer."""
+    import plotnine
+
     coord = plot.coordinates
-    if type(coord).__name__ == "coord_trans" or coord.limits.x is not None or coord.limits.y is not None:
+    if plotnine.__version__ != _PROVEN_WITH or plot.data is None or type(coord).__name__ not in _PROVEN_COORDS:
         return False
-    for scale in plot.scales:
-        if getattr(scale, "limits", None) is not None or not set(scale.aesthetics) <= _POSITION | {"color", "fill", "ymin_final", "ymax_final"}:
-            return False
-        if type(getattr(scale, "_trans", None)).__name__ not in ("NoneType", "identity_trans", "reverse_trans"):
-            return False
-        if getattr(scale, "na_translate", True) is not True:
-            return False
-    columns = set()
-    for lay in plot.layers:
-        if lay._data is not None or GEOMS[type(lay.geom).__name__] == _NOTHING:
-            continue
-        if type(lay.geom).__name__ not in _SAFE_GEOMS or type(lay.stat).__name__ not in _SAFE_STATS:
-            return False
-        if lay.stat.params.get("breaks") is not None or lay.geom.aes_params.get("weight") is not None:
-            return False
-        for mapping in ((plot.mapping, lay.mapping) if lay.inherit_aes else (lay.mapping,)):
-            for name, mapped in mapping.items():
-                if not isinstance(mapped, str) or mapped not in plot.data.columns or name in ("shape", "linetype", "size", "alpha"):
-                    return False   # a formula can make an empty value; a shape scale can run out of shapes
-                columns.add(mapped)
-    return not any(_state_of(plot.data[name]).any() for name in columns)
+    if type(plot.facet).__name__ not in _PROVEN_FACETS or ROW in plot.data.columns or _limits_written(plot):
+        return False
+    return all(_draws_all(scale) for scale in plot.scales) and all(_draws_every_row(lay, plot) for lay in plot.layers)
+
+
+def _draws_all(scale) -> bool:
+    """A scale of an axis or of a colour, without a transformation: an empty colour is drawn grey, an empty shape is not drawn."""
+    return (set(scale.aesthetics) <= _POSITION | {"color", "fill", "ymin_final", "ymax_final"}
+            and type(getattr(scale, "_trans", None)).__name__ in ("NoneType", "identity_trans", "reverse_trans")
+            and getattr(scale, "na_translate", True) is True)
+
+
+def _draws_every_row(lay, plot) -> bool:
+    geom, stat = type(lay.geom).__name__, type(lay.stat).__name__
+    if GEOMS.get(geom) == _NOTHING:
+        return True
+    if lay._data is not None:
+        return geom in GEOMS   # it draws no row of the table
+    if type(lay.position).__name__ not in _PROVEN.get((stat, geom), ()):
+        return False
+    if lay.stat.params.get("breaks") is not None or None in lay.geom.aes_params.values() or not all(
+            _finite(params) for params in (lay.geom.aes_params, lay.geom.params, lay.stat.params, lay.position.params)):
+        return False
+    for mapping in ((plot.mapping, lay.mapping) if lay.inherit_aes else (lay.mapping,)):
+        for name, mapped in mapping.items():
+            if not isinstance(mapped, str) or mapped not in plot.data.columns or name in ("shape", "linetype", "size", "alpha", "weight"):
+                return False   # a formula can make an empty value, a shape scale can run out of shapes, weights can cancel
+            column = plot.data[mapped]
+            if _state_of(column).any() or (column.dtype.kind in "fiu" and column.abs().max() > _LARGEST):
+                return False
+    return True
+
+
+def _finite(written) -> bool:
+    """No number that is empty or infinite among the written settings (a line whose size is nothing is not seen)."""
+    if isinstance(written, dict):
+        return all(_finite(value) for value in written.values())
+    if isinstance(written, (list, tuple)):
+        return all(_finite(value) for value in written)
+    return not isinstance(written, (float, np.floating)) or bool(np.isfinite(written))
