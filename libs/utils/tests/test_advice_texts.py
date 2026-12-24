@@ -24,6 +24,30 @@ def sentences(text):
     return [s for s in SENTENCE_END.split(text.strip()) if s]
 
 
+def with_layer(name, **params):
+    raw = valid()
+    raw["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
+    return raw
+
+
+SUMMARY_CATALOGS = {**CATALOGS, "components": CATALOGS["components"] | {"plotnine_stat_summary"},
+                    "component_arguments": {**CATALOGS["component_arguments"], "plotnine_stat_summary": {"fun_data", "random_state"}}}
+CAST_CATALOGS = {**CATALOGS, "actions": {**CATALOGS["actions"], "polars_cast": {"params": {"columns": {"widget": "column_selector", "multi": True, "required": True},
+                 "dtype": {"widget": "string", "required": True}, "strict": {"widget": "boolean", "required": False}}}}}
+
+
+def mean_se_layer():
+    raw = valid()
+    raw["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": "plotnine_stat_summary", "params": {"fun_data": "mean_se", "random_state": 1}})
+    return raw
+
+
+def loose_cast():
+    raw = valid()
+    raw["data_schemas"]["A"].setdefault("tier1", {"steps": []})["steps"].append({"action": "polars_cast", "columns": ["id"], "dtype": "String", "strict": False})
+    return raw
+
+
 def without(raw, *path):
     node = raw
     for key in path[:-1]:
@@ -60,8 +84,12 @@ CASES = {
     "J12": (self_join, CATALOGS),
     "D01": (lambda: set_description(valid(), "The join ... (issue"), CATALOGS),
     "J13": (float_key, CATALOGS),
+    "PS09": (mean_se_layer, SUMMARY_CATALOGS),
+    "ST20": (loose_cast, CAST_CATALOGS),
     "ST13": (lambda: order_recipe([order_step("polars_sort", maintain_order=False), order_step("polars_head")]), ORDER_CATALOG),
     "ST14": (lambda: ties_recipe([{"action": "polars_top_k"}]), TIES_CATALOG),
+    "PS07": (lambda: with_layer("plotnine_scale_y_continuous", limits=[0, 40]), CATALOGS),
+    "PS08": (lambda: with_layer("plotnine_scale_y_log10"), CATALOGS),
     "ST15": (lambda: sum_recipe([{"action": "polars_sum"}]), SUM_CATALOG),
 }
 

@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:GuardedPlot, class:TooBig, class:Kind, constant:KINDS
-# consumes: libs/viz_factory/src/viz_factory/errors.py (CannotAct), plotnine, mizani
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/false_plot.py (Watch), libs/viz_factory/src/viz_factory/axis_limits.py, plotnine, mizani
 # consumed_by: libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -16,7 +16,7 @@ is refused with one line. No value is dropped and no width is chosen for the use
 
 Where it looks (plotnine's own code runs in between and is not copied; a count that plotnine alone knows is an upper bound):
 
-- before the statistics are computed (`_GuardedLayers`): bins in one and in two directions;
+- before the statistics are computed (`_GuardedLayers`): bins in one and in two directions, and the rows of one group of a density;
 - when the breaks of a date axis or legend are asked for (`_CountedDates`);
 - after the build and before the draw: the grid of a raster.
 
@@ -30,23 +30,28 @@ import math
 import warnings
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Callable, Iterator, NamedTuple, Optional
+from typing import Callable, Iterator, Mapping, NamedTuple, Optional
 
 import numpy as np
+import pandas as pd
 from mizani.breaks import breaks_date_width
 from plotnine import ggplot
 from plotnine.layer import Layers
 from utils.component_names import scale_aesthetic
 
-from viz_factory.errors import CannotAct
+from viz_factory.axis_limits import let_free_ends_follow
+from viz_factory.errors import Refused
+from viz_factory.false_plot import Watch
 
 
 @dataclass(frozen=True)
 class Kind:
     """The most of one kind of thing that the app makes for a plot. `added_up`: all groups, panels and layers are held or worked through together; otherwise
-    each one is made and given back before the next, and the largest counts."""
+    each one is made and given back before the next, and the largest counts.
+    `setting`: the key of the deployment file that changes it (`app/modules/plot_limits.py`), for a limit that depends on the computer; None: it is fixed here."""
     most: int
     added_up: bool
+    setting: Optional[str] = None
 
 
 # PROVISIONAL limits, written here only. Measured 2026-12-24 for one plot of 150 rows, on a busy machine; the app before the draw holds 0.2 GB. The reason
@@ -65,44 +70,48 @@ KINDS = {
     "grid cells": Kind(2_000_000, added_up=True),
     # Breaks of a date axis or legend, a line and a label for each: 370 breaks 7 s, 1,800 breaks 23 s, 3,650 breaks (one a day for ten years) 0.6 GB in 49 s.
     "axis breaks": Kind(10_000, added_up=False),
+    # Rows of one group of a density or violin: statsmodels holds every row times every point of the curve (1,024), and gives it back before the next group.
+    # 40,000 rows 1.2 GB, 50,000 rows 1.5 GB (10 groups of them 1.6 GB; with `n: 2048` 2.7 GB), 100,000 rows killed at 2 GB. Eve's number (item 429).
+    "density rows": Kind(50_000, added_up=False, setting="density_rows"),
 }
 
 
-class TooBig(CannotAct):
-    """A plot needs more of one kind of thing than the app makes. `layer_index`: the layer that asks for the most; None when a scale or a guide asks, and
-    `asked_by(name, params)` tells whether it is that component."""
-
-    def __init__(self, what: str, fix: str, *, layer_index: Optional[int] = None, asked_by: Callable[[str, dict], bool] = lambda name, params: False):
-        self.layer_index, self.asked_by = layer_index, asked_by
-        super().__init__(what, fix)
+class TooBig(Refused):
+    """A plot needs more of one kind of thing than the app makes."""
 
 
 class Need(NamedTuple):
-    """What one group, panel or layer needs. The line reads: `subject` needs `count` `unit` ..., and the app makes at most ...: `why()`. Fix: `fix`."""
+    """What one group, panel or layer needs. The line reads: `subject` `count` `unit` ..., and the app makes at most ...: `why()`. Fix: `fix`."""
     kind: str
     count: float
     unit: str
     why: Callable[[], str]   # asked only for a plot that is refused
     fix: str
-    subject: str = "it"
+    subject: str | Callable[[], str] = "it needs"   # a function: asked only for a plot that is refused
     part: str = "panels and layers"
+
+
+# PROVISIONAL words
+_WHO_CHANGES_IT = ". Whoever set up the app can change the limit: `plot_limits.{}` in the deployment file"
 
 
 def in_words(count: float) -> str:
     return f"{math.ceil(count):,}" if count < 10 ** 12 else "more than a million million"
 
 
-def refuse_too_big(needs: list, asked_by: Callable[[str, dict], bool] = lambda name, params: False) -> None:
-    """`needs`: (index of the layer or None, Need) of all layers. The one that needs the most is named."""
+def refuse_too_big(needs: list, asked_by: Callable[[str, dict], bool] = lambda name, params: False, limits: Optional[Mapping[str, int]] = None) -> None:
+    """`needs`: (index of the layer or None, Need) of all layers. The one that needs the most is named. `limits`: what the deployment changes in `KINDS`."""
     for kind in dict.fromkeys(need.kind for _, need in needs):
         mine = [(index, need) for index, need in needs if need.kind == kind]
         index, worst = max(mine, key=lambda one: one[1].count)
         limit = KINDS[kind]
+        most = (limits or {}).get(kind, limit.most)
         total = sum(need.count for _, need in mine) if limit.added_up else worst.count
-        if total > limit.most:
+        if total > most:
             parts = f" in the largest of {len(mine)} {worst.part}, {in_words(total)} in all" if limit.added_up and len(mine) > 1 else ""
-            raise TooBig(f"{worst.subject} needs {in_words(worst.count)} {worst.unit}{parts}, and the app draws at most {in_words(limit.most)}: {worst.why()}",
-                         worst.fix, layer_index=index, asked_by=asked_by)
+            subject = worst.subject if isinstance(worst.subject, str) else worst.subject()
+            raise TooBig(f"{subject} {in_words(worst.count)} {worst.unit}{parts}, and the app draws at most {in_words(most)}: {worst.why()}",
+                         worst.fix + (_WHO_CHANGES_IT.format(limit.setting) if limit.setting else ""), layer_index=index, asked_by=asked_by)
 
 
 # --- before the statistics: bins, in one and in two directions ---------------------------------------------------------
@@ -111,6 +120,7 @@ class _Panel(NamedTuple):
     stat: object    # a copy of the layer's statistic, its parameters completed by plotnine (`setup_params`)
     scales: object  # the x and y scales of the panel, trained: the axis after its transformation
     data: object    # the rows of the panel
+    named: list     # the facet values of the panel
 
     def rows(self, at_least: int = 1):
         """The number of rows of each group that has enough of them for this statistic (plotnine leaves the others out)."""
@@ -218,8 +228,35 @@ def _cells_of_bins(panel: _Panel) -> Iterator[Need]:
                ("look at the smallest and the largest value and at any limit in the recipe, or " if wide else "") + "write fewer `bins` or a larger `binwidth` in this layer (one number, or one for x and one for y)")
 
 
+def _group_in_words(panel: _Panel, group) -> str:
+    """Which group it is, by its place on the x axis, its colour and its panel, as far as they are names."""
+    from plotnine.scales.scale_discrete import scale_discrete
+    first, names = panel.data[panel.data["group"] == group].iloc[0], []
+    if isinstance(panel.scales.x, scale_discrete) and "x" in panel.lay.mapping:
+        names.append(panel.scales.x.final_limits[int(first["x"]) - 1])
+    names += [first[ae] for ae in ("color", "fill", "linetype") if ae in panel.lay.mapping and (isinstance(first.get(ae), str) or pd.isna(first.get(ae)))]
+    words = dict.fromkeys("no value" if pd.isna(name) else repr(str(name)) for name in [*names, *panel.named])
+    return "the largest group" + (f" ({', '.join(words)})" if words else "")
+
+
+def _density(panel: _Panel, value: str = "x") -> Iterator[Need]:
+    rows = panel.data.dropna(subset=[ae for ae in ("x", value) if ae in panel.data]).groupby("group", observed=True).size()
+    if not len(rows):
+        return
+    yield Need("density rows", int(rows.max()), "rows to calculate a density from",
+               lambda: "every row is held in the memory with every point of the curve, for one group at a time",
+               "draw a histogram (plotnine_geom_histogram), a frequency line (plotnine_geom_freqpoly) or a boxplot (plotnine_geom_boxplot), which read each row once",
+               subject=lambda: f"{_group_in_words(panel, rows.idxmax())} has")
+
+
+def _violin(panel: _Panel) -> Iterator[Need]:
+    yield from _density(panel, "y")
+
+
 def _sina(panel: _Panel) -> Iterator[Need]:
     yield from _bins(panel, "y", kind="sorting bins")
+    if panel.stat.params["method"] == "density":
+        yield from _density(panel, "y")
 
 
 def _summary_bins(panel: _Panel) -> Iterator[Need]:
@@ -228,7 +265,8 @@ def _summary_bins(panel: _Panel) -> Iterator[Need]:
 
 def _counters() -> list:
     import plotnine as p9
-    return [(p9.stat_bin, _bins), (p9.stat_bindot, _dot_bins), (p9.stat_sina, _sina), (p9.stat_summary_bin, _summary_bins), (p9.stat_bin_2d, _cells_of_bins)]
+    return [(p9.stat_bin, _bins), (p9.stat_bindot, _dot_bins), (p9.stat_sina, _sina), (p9.stat_summary_bin, _summary_bins), (p9.stat_bin_2d, _cells_of_bins),
+            (p9.stat_ydensity, _violin), (p9.stat_density, _density)]   # a violin is a density of plotnine's too: it comes first
 
 
 def _statistic_needs(lay, layout) -> Iterator[Need]:
@@ -246,15 +284,44 @@ def _statistic_needs(lay, layout) -> Iterator[Need]:
             return   # plotnine refuses these parameters itself, in the next step, and that error is explained as every other
         if not stat.REQUIRED_AES <= set(lay.data.columns):
             return   # the same
+        facets = layout.layout.set_index("PANEL").drop(columns=["ROW", "COL", "SCALE_X", "SCALE_Y", "AXIS_X", "AXIS_Y"], errors="ignore")
         for panel, data in lay.data.groupby("PANEL", observed=True):
-            yield from counter(_Panel(lay, stat, layout.get_scales(panel), data))
+            yield from counter(_Panel(lay, stat, layout.get_scales(panel), data, list(facets.loc[panel])))
 
 
 class _GuardedLayers(Layers):
     """The layers of a plot, counted just before plotnine computes their statistics: the values are on the axes then, and no bin exists yet."""
 
+    def __init__(self, layers=(), limits=None):
+        super().__init__(layers)
+        self.limits = limits
+
     def compute_statistic(self, layout):
-        refuse_too_big([(index, need) for index, lay in enumerate(self) for need in _statistic_needs(lay, layout)])
+        refuse_too_big([(index, need) for index, lay in enumerate(self) for need in _statistic_needs(lay, layout)], limits=self.limits)
+        super().compute_statistic(layout)
+
+
+class _WatchedLayers(_GuardedLayers):
+    """Watched between the steps of plotnine's build as well, for a plot that would show something false (`false_plot.py`)."""
+
+    def __init__(self, layers=(), limits=None, plot=None):
+        super().__init__(layers, limits)
+        self.watch, self.plot = Watch(getattr(plot, "coordinates", None)), plot
+
+    def transform(self, scales):
+        self.watch.transform(self, scales, lambda: super(_WatchedLayers, self).transform(scales))
+
+    def map_statistic(self, plot):
+        super().map_statistic(plot)
+        self.watch.computed(self, plot.scales)
+
+    def compute_position(self, layout):
+        self.watch.stacked(self, self.plot.scales)
+        super().compute_position(layout)
+        self.watch.edges(self)
+
+    def compute_statistic(self, layout):
+        self.watch.cut_before_the_statistic(self, layout)
         super().compute_statistic(layout)
 
 
@@ -269,7 +336,7 @@ def _raster_needs(built) -> list:
     return [(index, Need("raster cells", columns * rows, "cells",
                          lambda columns=columns, rows=rows, lay=lay: f"it has one cell for every smallest step between two values, {in_words(columns)} along {axis_of(lay, 'x')} and {in_words(rows)} along {axis_of(lay, 'y')}",
                          "round the values in the recipe to an even grid (rows that fall in one cell hide each other), or use plotnine_geom_tile with a "
-                         "written width and height: it draws every row and needs no grid", subject="the raster", part="grids"))
+                         "written width and height: it draws every row and needs no grid", subject="the raster needs", part="grids"))
             for index, lay in enumerate(built.layers) if isinstance(lay.geom, geom_raster) for columns, rows in raster_grids(lay, built)]
 
 
@@ -300,20 +367,21 @@ def _without_zone(limit):
 
 class _CountedDates(breaks_date_width):
     """`date_breaks: 1 second` over ten years: plotnine makes the list of all dates before it drops one. Counted when plotnine asks, with the limits it asks for."""
+    limits: Optional[Mapping[str, int]] = None   # of `refuse_too_big`; `ends` below are the ends of the axis
 
-    def __call__(self, limits):
+    def __call__(self, ends):
         from mizani._datetime.utils import as_datetime, as_relativedelta
         start = datetime(2000, 1, 1)
         try:
-            low, high = as_datetime([np.datetime64(_without_zone(limit)).astype("datetime64[us]").astype(datetime) for limit in limits])
+            low, high = as_datetime([np.datetime64(_without_zone(end)).astype("datetime64[us]").astype(datetime) for end in ends])
             step, span = (start + as_relativedelta(self.width) - start).total_seconds(), (high - low).total_seconds()
         except (TypeError, ValueError, AttributeError, OverflowError):   # no dates, or no width that mizani reads: it says so itself
             step, span = 0, 0
         if step > 0:
             refuse_too_big([(None, Need("axis breaks", span / step + 2, "breaks", lambda: f"one break every {self.width} from {low:%Y-%m-%d} to {high:%Y-%m-%d}",
-                                        f"write a larger step in `{self.key}`, and look at the first and the last date", subject=f"the scale of {self.aesthetic}"))],
-                           lambda name, params: scale_aesthetic(name) == self.aesthetic)
-        return super().__call__(limits)
+                                        f"write a larger step in `{self.key}`, and look at the first and the last date", subject=f"the scale of {self.aesthetic} needs"))],
+                           lambda name, params: scale_aesthetic(name) == self.aesthetic, self.limits)
+        return super().__call__(ends)
 
 
 def _count_the_dates(plot) -> None:
@@ -322,16 +390,26 @@ def _count_the_dates(plot) -> None:
             written = getattr(scale, part, None)
             if type(written) is breaks_date_width:
                 counted = _CountedDates(written.width, written.offset)
-                counted.aesthetic, counted.key = scale.aesthetics[0], key
+                counted.aesthetic, counted.key, counted.limits = scale.aesthetics[0], key, plot.plot_limits
                 setattr(scale, part, counted)
 
 
 # --- the plot itself --------------------------------------------------------------------------------------------------------
 class GuardedPlot(ggplot):
-    """A ggplot that is counted while plotnine builds and draws it."""
+    """A ggplot that is counted while plotnine builds and draws it, and refused when it is too big or would show something false.
+    `plot_limits`: {kind of `KINDS`: number}, the limits that the deployment changes; the app hands them in, this library reads no file (ADR-011)."""
+
+    plot_limits: Optional[Mapping[str, int]] = None
+    refuse_false = True   # False on the copy that `rows_not_drawn` builds: it counts what such a plot loses, and shows no picture
 
     def _build(self):
         _count_the_dates(self)
-        self.layers = _GuardedLayers(self.layers)
+        let_free_ends_follow(self)
+        if self.refuse_false:
+            Watch.written_ends(self.scales)
+        self.layers = _WatchedLayers(self.layers, self.plot_limits, self) if self.refuse_false else _GuardedLayers(self.layers, self.plot_limits)
         super()._build()
-        refuse_too_big(_raster_needs(self))
+        if self.refuse_false:
+            self.layers.watch.cut_after_the_statistic(self.layers, self.layout)
+            self.layers.watch.coordinates(self)
+        refuse_too_big(_raster_needs(self), limits=self.plot_limits)

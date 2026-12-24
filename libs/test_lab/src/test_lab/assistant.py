@@ -66,6 +66,7 @@ from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row
 from test_lab.cleaning import ColumnItem, GroupItem, Linked, LostPartner, Repeat, SimilarPair, SingleItem
 from test_lab.reading import Damage, HeaderItem, ShownStored, XlsWholeNumbers
 from utils import timestamps
+from utils.portable_names import fold_key
 from utils.strict_yaml import load_no_shortcuts
 from utils import value_variants as vv
 
@@ -1498,18 +1499,20 @@ class Run:
         if out.exists() and (not out.is_dir() or any(out.iterdir())):
             raise WriteRefused(f"Not written: the folder {out} is not empty. Choose a new or empty folder; your files are never written over.")
         st = self._state()
-        names = {}
+        names = {}        # `fold_key` of each copy -> the table: names that differ only by capitals or the Unicode form are one name (D-1286)
+        records = {fold_key(n) for n in RECORD_FILES}
         for tab in st.tabs:
             name = tab.read.name + ".tsv"
-            if name in RECORD_FILES:
+            if fold_key(name) in records:
                 raise WriteRefused(f"Not written: the copy of {tab.label} would be called {name}, the name of a record file. Rename the file and add it again.")
-            if name in names:
-                raise WriteRefused(f"Not written: {names[name]} and {tab.label} would both be written as {name}. Rename one of the files and add it again.")
-            names[name] = tab.label
+            if fold_key(name) in names:
+                raise WriteRefused(f"Not written: {names[fold_key(name)]} and {tab.label} would both be written as {name} (capitals and the way an accented letter "
+                                   "is stored do not make two names). Rename one of the files and add it again.")
+            names[fold_key(name)] = tab.label
             if len(set(tab.headers)) != len(tab.headers):
                 raise WriteRefused(f"Not written: {tab.label} would hold two columns with the same name. Rename one.")
         originals = {s.path.resolve() for s in self._sources}
-        if any((out / n).resolve() in originals for n in list(names) + list(RECORD_FILES)):
+        if any((out / n).resolve() in originals for n in [t.read.name + ".tsv" for t in st.tabs] + list(RECORD_FILES)):
             raise WriteRefused("Not written: a written file would replace one of your files. Choose another folder.")
         contents, change_rows, id_rows = self._outputs(st)
         made_dir = not out.exists()

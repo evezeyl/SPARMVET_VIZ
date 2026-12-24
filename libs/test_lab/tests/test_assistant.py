@@ -1133,3 +1133,15 @@ def test_a_decision_on_a_short_pair_below_the_value_is_not_marked_as_not_asked(t
     assert not run.not_suggested()
     run.set_numbers_check(False)
     assert len(run.not_suggested()) == 1
+
+
+def test_copy_names_that_differ_only_by_capitals_are_refused(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    a = put(d, "A.csv", "id,v\nS1,x\n")
+    b = put(d, "a.tsv", "id\tv\nS2\ty\n")
+    run = Run([src(a, separator=",", id_column="id"), src(b, id_column="id")], clock=TICK)
+    decide_all(run)
+    with pytest.raises(WriteRefused, match="two names"):
+        run.write(tmp_path / "out")
+    assert not (tmp_path / "out").exists() or not list((tmp_path / "out").iterdir())

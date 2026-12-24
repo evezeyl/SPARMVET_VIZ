@@ -47,6 +47,7 @@ import yaml
 
 from test_lab import reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
+from utils.portable_names import fold_key
 
 # @deps
 # provides: function:column_names, function:separate_outputs, Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
@@ -285,6 +286,13 @@ class Anonymiser:
           "config"         -> dict (audit config; holds no secret)
         """
         filepaths = [Path(p) for p in filepaths]
+        copies: dict[str, str] = {}      # the copy `anonymised_<stem>.tsv` of each file: one name twice would keep only one file's rows (D-1286)
+        for fp in filepaths:
+            key = fold_key(f"{fp.stem}.tsv")
+            if key in copies:
+                raise ValueError(f"{copies[key]} and {fp.name} would both be written under one name, anonymised_{fp.stem}.tsv (capitals do not make two names). "
+                                 "Give the files different names. Nothing was written.")
+            copies[key] = fp.name
         personal_columns_in = personal_columns
         per_file = self._personal_per_file(filepaths, personal_columns)
         personal_columns = list(dict.fromkeys(c for fp in filepaths for c in per_file[fp.name]))

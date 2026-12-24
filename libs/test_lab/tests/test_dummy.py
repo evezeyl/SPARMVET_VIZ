@@ -1044,3 +1044,9 @@ def test_an_empty_seed_text_gives_the_plan_without_a_search(monkeypatch):
     calls = _count_resolves(monkeypatch)
     plan(_two_files_with_shared_ids(), seed=dummy.parse_seed(""))
     assert len(calls) == 1
+
+
+def test_two_names_stored_in_another_unicode_form_are_one_name():
+    twins = [table("å.tsv", ["id"], [("s1",)], id_column="id"), table("a\u030a.tsv", ["id"], [("s1",)], id_column="id")]
+    with pytest.raises(DummyRefused, match="one name"):
+        plan(twins)
