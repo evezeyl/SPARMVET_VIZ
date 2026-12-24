@@ -1,5 +1,5 @@
 """D-1347 in the browser: a completion marker the recipe wrote that cannot be used (here: the marker of an earlier table) does not refuse the recipe; the app picks another
-column name and HOME SHOWS the advice that names it (the user is informed, not silently changed).
+column name. HOME does not show the advice of the checker (BLUEPRINT tells it to the recipe's author: `test_checker_advice_visible.py`).
 
 The recipe is a staged copy of the demo recipe (`app/tests/gate_stage.py`, removed at the end): the marker of its second table is set to the marker of its first one.
 Run under qa: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_marker_advice_browser.py -q
@@ -15,7 +15,7 @@ CLASHING = "Summary_quality"       # the table whose marker is set to the one of
 CLASH_MARKER = "Summary_not_in_original_data"
 
 
-def test_a_marker_that_clashes_is_replaced_and_home_shows_the_advice_naming_the_chosen_column(page: Page, tmp_path, monkeypatch):
+def test_a_marker_that_clashes_is_replaced_and_home_opens_the_recipe_without_an_advice_box(page: Page, tmp_path, monkeypatch):
     original_stage = g.stage
 
     def stage_with_clash(blueprint=False, deployment_extra=None):
@@ -37,8 +37,6 @@ def test_a_marker_that_clashes_is_replaced_and_home_shows_the_advice_naming_the_
         # not refused: the recipe is in the list and its content is on the page
         assert g.STAGE in g.selector_options(page)
         expect(page.locator("body")).to_contain_text(g.LABEL, timeout=30_000)
-        # and the advice is shown, with the column the app chose
-        notes = page.locator("#recipe_gate_notes_ui")
-        expect(notes).to_contain_text("[E06]", timeout=30_000)
-        expect(notes).to_contain_text(f"the app uses the column name '{chosen}'")
-        expect(notes).to_contain_text(CLASHING)
+        # and no advice box: the advice is for the author
+        expect(page.locator("#recipe_gate_notes_ui")).not_to_contain_text("[E06]")
+        expect(page.locator("#recipe_gate_notes_ui")).not_to_contain_text("Advice")

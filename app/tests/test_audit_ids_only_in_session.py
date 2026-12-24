@@ -102,10 +102,10 @@ def test_a_hand_typed_audit_of_in_the_recipes_folder_is_refused_with_a_plain_lin
     gate.get_location = lambda key: str(tmp_path)
     gate.get_contact = lambda: None
     gate.data_lookup = None
-    problems, advices, contact = gate._gate_one(str(path))
+    problems, contact = gate._gate_one(str(path))
     assert len(au05(problems)) == 1 and PLAIN in str(au05(problems)[0]) and "info.audit_of" in str(au05(problems)[0])
-    available, rejected, notes = {}, {}, {}
-    gate._apply_gate("r", str(path), available, rejected, notes)
+    available, rejected = {}, {}
+    gate._apply_gate("r", str(path), available, rejected)
     assert "r" not in available and "r" in rejected and any("AU05" in line and PLAIN in line for line in rejected["r"]["problems"])
 
 

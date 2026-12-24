@@ -105,14 +105,14 @@ def test_going_back_to_the_empty_choice_forgets_the_recipe_shown(monkeypatch):
 
 
 def test_the_notes_list_the_unavailable_recipes_the_reason_the_contact_and_the_replacement():
-    html = str(gate_notes({"r": {"problems": ["[ST02] unknown action", "p2", "p3"], "contact": None}}, {}, ("r", "a")))
+    html = str(gate_notes({"r": {"problems": ["[ST02] unknown action", "p2", "p3"], "contact": None}}, ("r", "a")))
     assert "'r' was open and no longer passes its checks" in html and "shows 'a' instead" in html
     assert "1 recipe(s) unavailable" in html and "[ST02] unknown action" in html and " ..." in html
     assert "not configured for this deployment" in html
 
 
 def test_the_notes_are_empty_when_everything_passes():
-    assert "unavailable" not in str(gate_notes({}, {}, None))
+    assert "unavailable" not in str(gate_notes({}, None))
 
 
 def test_a_recipe_that_is_not_available_gives_an_empty_stand_in_and_is_never_read():
@@ -265,9 +265,9 @@ def test_d1_a_listed_recipe_whose_data_is_not_usable_is_never_read():
 
 
 def test_d1_the_notes_name_the_warnings_of_the_data_and_never_tell_a_data_problem():
-    notes = str(gate_notes({}, {}, None, {"empty": ["The table 'A' has no rows."]}))
+    notes = str(gate_notes({}, None, {"empty": ["The table 'A' has no rows."]}))
     assert "Warnings about the data" in notes and "has no rows" in notes and "empty" in notes
-    assert "Waiting for data" not in str(gate_notes({}, {}, None))
+    assert "Waiting for data" not in str(gate_notes({}, None))
     assert "opens by itself" not in notes
 
 

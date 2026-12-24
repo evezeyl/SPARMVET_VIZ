@@ -78,6 +78,8 @@ def entry_text(entry: Dict[str, Any]) -> str:
             f"Metadata: {'yes' if ids['has_metadata'] else 'none'}. Check of the equal sets after the completion: {ids['check_3']}."]
     for t in ids["tables"]:
         parts = [f"{t['table']} ({t['kind']}): {t['rows']} line(s), {t['distinct_ids']} distinct id(s)"]
+        if t.get("marker_not_as_written"):
+            parts.append(t["marker_not_as_written"].rstrip("."))
         if t["lines_with_no_usable_id"]:
             parts.append(f"{t['lines_with_no_usable_id']} line(s) with no usable id (numbers: {', '.join(str(n) for n in t.get('lines_with_no_usable_id_numbers', []))})")
         if t["ids_added"]["count"]:

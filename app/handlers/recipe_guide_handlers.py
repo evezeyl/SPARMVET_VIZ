@@ -1,14 +1,14 @@
-"""The guide of the recipe on the page of HOME: the button "?Recipe" above the Info panel, the guide in the right panel, "Open larger" as a pop-up (D-1635, D-1655, D-1658, D-0084).
+"""The guide of the recipe on the page of HOME: the button "?Recipe" above the Info panel, the guide in the right panel, "Open larger" as a movable window that does not block the page (D-1635, D-1655, D-1658, D-0084, item 321).
 
 @deps
-provides: function:define_recipe_guide_server, function:guide_card_ui, constant:ACCORDION_ID, input:recipe_guide_fold, function:guide_button_ui, function:guide_page_ui, function:without_relative_links, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
+provides: function:guide_window_ui, output:recipe_guide_window_ui, function:define_recipe_guide_server, function:guide_card_ui, constant:ACCORDION_ID, input:recipe_guide_fold, function:guide_button_ui, function:guide_page_ui, function:without_relative_links, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
 consumes: app/modules/recipe_guide_view.py (page_view, status_line, GuideView), app/shared/safe_markdown.py (the one way text of a guide becomes markup), app/modules/gallery_listing.py (external_links_new_tab), app/modules/frame_widths.py (HOME, GUIDE_MODAL_SIZE), app/modules/recipe_start.py (recipe_choice)
-consumed_by: app/handlers/home_theater.py, app/src/ui.py (the slot recipe_guide_panel_ui), app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_browser.py
+consumed_by: app/handlers/home_theater.py, app/src/ui.py (the slot recipe_guide_panel_ui and the window guide_window_ui), app/src/www/guide_window.js (opens, moves and closes the window), app/tests/test_recipe_guide_window_browser.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_browser.py
 doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/home_guardrails.md
 @end_deps
 
 The button stands in the shell of the left panel and is never drawn again by the guide; the line under it and the page are outputs of their own that only read (contract section 14, R1, R4). They follow the
-chosen recipe in both modes. In a setup with no right panel the button opens the pop-up. The page is the author's text, the notices of the app about it, and the places and steps read from the recipe itself
+chosen recipe in both modes. In a setup with no right panel the button opens the pop-up (a modal, since there is no panel to read beside). The page is the author's text, the notices of the app about it, and the places and steps read from the recipe itself
 (D-1637). A guide is text from somebody else: it reaches the page only through `safe_markdown`. PROVISIONAL: every sentence and the layout.
 """
 from __future__ import annotations
@@ -65,6 +65,22 @@ def guide_page_ui(view):
             class_="spv-guide-outline") if view.outline else None,
         ui.div(view.outline_problem, class_="spv-guide-note") if view.outline_problem else None,
         class_="spv-guide-page")
+
+
+WINDOW_ID = "recipe_guide_window"
+
+
+def guide_window_ui():
+    """The window of "Open larger" (item 321): a browser `dialog` in the page shell, shown without blocking the page by `app/src/www/guide_window.js`. Its content is the output
+    `recipe_guide_window_ui`, which only reads; position and size live in the browser. The title bar is the handle (a focus stop: arrow keys move the window)."""
+    return ui.tags.dialog(
+        ui.div(
+            ui.tags.span("Recipe guide", id="recipe_guide_window_title", class_="spv-guide-win-name"),
+            ui.tags.button("Close", type="button", class_="btn spv-guide-btn spv-guide-win-close", title="Close the guide window (Escape)"),
+            class_="spv-guide-win-title", tabindex="0", title="Drag to move the window; with the keyboard, the arrow keys move it (Shift: further)",
+            aria_label="Recipe guide window: the title bar. Drag it, or use the arrow keys, to move the window."),
+        ui.div(ui.output_ui("recipe_guide_window_ui"), class_="spv-guide-win-body"),
+        id=WINDOW_ID, class_="spv-guide-win", aria_labelledby="recipe_guide_window_title")
 
 
 ACCORDION_ID = "recipe_guide_accordion"
@@ -127,6 +143,14 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
             expanded = guide_expanded.get()
         return guide_card_ui(guide_page_ui(_view()), expanded=expanded, audit=home_mode.get() == "audit")
 
+    @output(suspend_when_hidden=False)      # the dialog is hidden when closed: Shiny would never draw the text for a window that is opened by the page alone
+    @render.ui
+    def recipe_guide_window_ui():
+        """The text of the movable window (item 321): the same page as the panel, drawn from the chosen recipe; it mounts no control, so a redraw loses nothing (contract section 14, R1, R4)."""
+        if safe_input(input, "sidebar_nav", frame_widths.HOME) != frame_widths.HOME:
+            return None
+        return guide_page_ui(_view())
+
     @reactive.Effect
     @reactive.event(input.recipe_guide_fold)
     def _remember_fold():
@@ -149,11 +173,6 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
         guide_open.set(True)
         guide_expanded.set(True)      # the button asks to read the guide: it is shown open
         ui.update_sidebar("audit_sidebar", show=True)      # also when the user folded the panel by hand while the guide was open
-
-    @reactive.Effect
-    @reactive.event(input.recipe_guide_larger)
-    def _open_larger():
-        _pop_up()
 
     @reactive.Effect
     @reactive.event(input.recipe_guide_close)

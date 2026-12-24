@@ -57,10 +57,6 @@ def service():
     return CheckService(name_check=name_problem)
 
 
-def gate_advices(path: Path) -> tuple:
-    return tuple(a.text() for a in gate.checker_advices(path))
-
-
 def _no_file_words(text: str) -> str:
     """HOME reads where there are no sessions and says "has no data file:"; a draft is a session of its own and says "has no data file in this session:" (design section 4).
     Only these words are replaced; the rest of the message stays and is compared."""
@@ -100,7 +96,7 @@ def test_what_home_would_say_is_the_gate_of_home_on_every_recipe(cases, service)
         opened += 1
         theirs = check_data_analysis_recipe_data(path, with_ids=False)
         assert [_data_key(p) for p in verdict.data_problems] == [_data_key(p) for p in theirs.problems], name
-        assert list(verdict.warnings) == list(gate_advices(path)) + list(theirs.warnings), name      # the whole list: an extra or a missing advice fails
+        assert list(verdict.warnings) == list(theirs.warnings), name      # HOME shows no advice of the checker: the data warnings only
     assert refused >= 5 and opened >= 30, (refused, opened)      # the record has refused recipes (faulty variants) and many that open
 
 
@@ -141,15 +137,14 @@ def test_home_only_rules_are_in_the_verdict_and_not_in_the_build_check(tmp_path,
     assert [str(p) for p in verdict.problems] == [str(p) for p in _home_problems(path)]
 
 
-def test_a_refused_verdict_keeps_the_advices_as_warnings_and_no_data_problems(cases, service, monkeypatch):
-    """The slots of HomeVerdict are named: a refusal has no data problems, its advices are in `warnings`, a failed check sets `check_failed`."""
-    monkeypatch.setattr(cs, "advice_warnings", lambda path: ("an advice",))
+def test_a_refused_verdict_has_no_warnings_and_no_data_problems(cases, service, monkeypatch):
+    """The slots of HomeVerdict are named: a refusal has no data problems, a failed check sets `check_failed`; no advice of the checker is in either."""
     bad = service.home_would_say(next(p for n, p in cases.items() if n.endswith("v_unknown_action")))
-    assert bad.refused and bad.data_problems == () and bad.warnings == ("an advice",) and bad.check_failed is None
+    assert bad.refused and bad.data_problems == () and bad.warnings == () and bad.check_failed is None
     ok = cases["testing/recipes/3_test_no_joins.yaml"]
     monkeypatch.setattr(cs, "check_data", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     failed = service.home_would_say(ok)
-    assert failed.refused and failed.data_problems == () and "an advice" in failed.warnings and "boom" in failed.check_failed
+    assert failed.refused and failed.data_problems == () and failed.warnings == () and "boom" in failed.check_failed
 
 
 def test_the_words_of_the_verdict(cases, service):

@@ -31,7 +31,7 @@ from shiny import reactive, render, ui
 
 from app.modules.audit_places import effective_place
 from app.modules.audit_shown import request_to_show
-from utils.lineage_layout import view_data
+from utils.lineage_layout import HOME_DY, view_data
 from app.modules.reader_fault import reader_fault_for
 from app.shared.notices import make_notifier
 from app.modules.orchestrator_helpers import accordion_open
@@ -104,7 +104,7 @@ def define_server(input, output, session, *,
         elif not found.nodes:
             body = ui.div("The recipe has no table or plot to draw.", class_="text-muted")
         else:
-            payload = view_data(found)
+            payload = view_data(found, dy=HOME_DY)
             # the places chosen are remembered by the page across a return to HOME; the recipe id is part of its key, so places chosen in recipe A are not kept for recipe B that has the same node ids
             payload["recipe_id"] = str((active_cfg().raw_config or {}).get("id") or "")
             body = ui.div(ui.div(ui.tags.script(_safe_json(payload), type="application/json"), class_="spv-lineage", id="lineage_root"))

@@ -1,8 +1,8 @@
 """Every reader of an advice shows "what happens. Suggestion: ..." with exactly one period (D-0099, D-0183, fix round 2026-11-16).
 
-An advice has two fields, the problem and its tip (the remedy). Four readers show them: the command line (`Problem.text()` of the
-checker), HOME's recipe choice panel (the gate notes, `Bootloader._gate_one`), Blueprint's Validate (`validate_advice_entries`)
-and the upload reports. Before, each built the sentence itself: HOME joined problem and tip with a space, so a text that the
+An advice has two fields, the problem and its tip (the remedy). The readers that show them: the command line (`Problem.text()` of the
+checker), the audit of the shipped recipes (`DataAnalysisRecipeProblem.text()` of `checker_advices`) and BLUEPRINT (`Finding.text()`).
+Before, each built the sentence itself: the problem and the tip were joined with a space, so a text that the
 checker wrote without a final period read "...the result is empty Suggestion: remove the step", and J13 (which wrote its own
 period) read ".. Suggestion:". The one function is `utils.fix_text.with_fix`; no reader builds the sentence.
 
@@ -17,11 +17,9 @@ from pathlib import Path
 
 import pytest
 
-import app.src.bootloader as bootloader_module
-from app.shared.gate import SHOWN_ADVICES, checker_advices, validate_advice_entries
+from app.blueprint.check_service import CheckService
+from app.shared.gate import SHOWN_ADVICES, checker_advices
 from app.shared.catalogues import checker_catalogs
-from app.src.bootloader import Bootloader
-from app.tests.test_data_analysis_recipe_load_gate import _deployment, clean_launch_env  # noqa: F401
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 from utils.recipe_loader import check_recipe_file
 
@@ -86,72 +84,41 @@ def test_the_command_line_text_has_one_period_before_suggestion(tmp_path, code):
         one_sentence(text)
 
 
-class _Gate:
-    """What `Bootloader._gate_one` needs of a bootloader, for a recipe that was already checked (the data is not under test here)."""
-    data_lookup = None
-
-    def get_location(self, key):
-        return Path(".")
+def _blueprint(path, code):
+    return [f.text() for f in CheckService(name_check=None).build_check(path).findings if f.code == code]
 
 
 @pytest.mark.parametrize("code", sorted(RECIPES))
-def test_homes_gate_note_has_one_period_before_suggestion(tmp_path, monkeypatch, code):
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False, name_check=None: [])
-    problems, advices, contact = Bootloader._gate_one(_Gate(), str(written(tmp_path, code)))
-    assert problems == [] and contact is None
-    mine = [text for text in advices if text.startswith(f"[{code}]")]
-    assert mine
-    for text in mine:
+def test_blueprints_finding_has_one_period_before_suggestion(tmp_path, code):
+    texts = _blueprint(written(tmp_path, code), code)
+    assert texts
+    for text in texts:
         one_sentence(text)
 
 
 @pytest.mark.parametrize("code", sorted(RECIPES))
-def test_blueprints_validate_entry_has_one_period_before_suggestion(tmp_path, code):
-    entries = validate_advice_entries([{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(written(tmp_path, code))])
-    mine = [text for heading, text in entries if text.startswith(f"[{code}]")]
-    assert mine and all(len(entry) == 2 for entry in entries)
-    for text in mine:
+def test_the_audit_text_has_one_period_before_suggestion(tmp_path, code):
+    texts = [a.text() for a in checker_advices(written(tmp_path, code)) if a.problem.startswith(f"[{code}]")]
+    assert texts
+    for text in texts:
         one_sentence(text)
 
 
-@pytest.mark.parametrize("code", sorted(RECIPES))
-def test_home_and_blueprint_show_the_same_string(tmp_path, monkeypatch, code):
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False, name_check=None: [])
-    path = written(tmp_path, code)
-    home = Bootloader._gate_one(_Gate(), str(path))[1]
-    blueprint = [text for _, text in validate_advice_entries([{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(path)])]
-    assert home == blueprint
-
-
-def test_the_anti_case_word_for_word_on_the_three_readers(tmp_path, monkeypatch):
+def test_the_anti_case_word_for_word_on_the_readers(tmp_path):
     """The anti-join of a table with itself, as each reader shows it."""
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False, name_check=None: [])
     path = written(tmp_path, "J12")
     what = ("[J12] The join of 'A' with itself on the same key ['a'] with how 'anti' keeps only the rows whose key is missing, "
             "because a missing key never matches. If no row has a missing key, the result is empty. ")
     fix = ("Suggestion: remove the step if you did not mean this. Suggestion: to find the rows of 'A' that have no partner in another table, "
            "write that other table as right_ingredient.")
-    home = Bootloader._gate_one(_Gate(), str(path))[1]
-    assert home == [what + fix]
+    assert [a.text() for a in checker_advices(path) if a.problem.startswith("[J12]")] == [what + fix]
     result = check_recipe_file(path, "run", catalogs=checker_catalogs())
     assert [p.text() for p in result.advices if p.code == "J12"] == ["joins.AA.tier1.steps[1] : " + what + fix]
-    entries = validate_advice_entries([{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(path)])
-    assert [(heading, text) for heading, text in entries if text.startswith("[J12]")] == [("Advice: joins.AA.tier1.steps[1]", what + fix)]
+    (mine,) = _blueprint(path, "J12")
+    assert mine.endswith(fix) and what[len("[J12] "):] in mine, mine
 
 
 def test_no_reader_builds_the_sentence_itself():
     """The readers call `with_fix` (or a method that does); none joins a problem and a tip with an f-string."""
-    boot = (ROOT / "app" / "src" / "bootloader.py").read_text()
-    assert "a.tip" not in boot and "a.text()" in boot
     validator = (ROOT / "app" / "modules" / "data_analysis_recipe_validator.py").read_text() + (ROOT / "app" / "shared" / "gate.py").read_text()      # the readers of the advice moved to the gate (BP-S9)
-    assert "fix_label" not in validator and validator.count("with_fix(") >= 6
-
-
-def test_the_real_bootloader_lists_the_anti_advice_of_a_recipe_in_the_deployment(tmp_path, monkeypatch):
-    dep, root = _deployment(tmp_path)
-    write_tiny(root / "data_analysis_recipes", tiny(joins=JOIN_ANTI, recipe_id="selfjoin"))
-    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
-    notes = Bootloader().data_analysis_recipe_advices
-    assert list(notes) == ["selfjoin"] and len(notes["selfjoin"]) == 1
-    for text in notes["selfjoin"]:
-        one_sentence(text)
+    assert "fix_label" not in validator and validator.count("with_fix(") >= 5

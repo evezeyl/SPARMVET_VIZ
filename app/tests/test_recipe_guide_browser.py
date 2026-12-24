@@ -72,12 +72,12 @@ def test_the_guide_in_both_modes_the_pop_up_and_nothing_of_it_runs(browser: Brow
             expect(card.locator(".spv-guide-place", has_text="ResFinder (T1)").first).to_be_visible()
 
             page.locator("#recipe_guide_larger").click()
-            pop_up = page.locator(".modal-dialog")
-            expect(pop_up).to_contain_text("Which samples carry the gene?")
-            expect(pop_up).to_be_visible()      # the text is in the page before the pop-up has faded in
-            assert pop_up.bounding_box()["width"] > 2 * card.bounding_box()["width"]
-            pop_up.get_by_role("button", name="Close").click()
-            expect(pop_up).to_have_count(0)
+            window = page.locator("#recipe_guide_window")
+            expect(window).to_contain_text("Which samples carry the gene?")
+            expect(window).to_be_visible()
+            assert window.bounding_box()["width"] > 2 * card.bounding_box()["width"]
+            window.get_by_role("button", name="Close").click()      # the movable window: app/tests/test_recipe_guide_window_browser.py
+            expect(window).not_to_be_visible()
 
             set_mode(page, "audit")
             expect(page.locator("#audit_nodes_header_ui")).to_be_visible(timeout=60_000)

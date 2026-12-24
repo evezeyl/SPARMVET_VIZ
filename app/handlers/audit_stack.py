@@ -44,6 +44,7 @@ from utils.place_names import place_name as shown_place
 from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
+from app.modules import incomplete_removal
 
 # Node type display config: (icon, label)
 _NODE_META = {
@@ -229,6 +230,14 @@ def define_server(input, output, session, *,
     _graph_memo: dict = {}
     _tiers_drawn: dict = {"existing": None}     # the tier panels of the last draw (plain memory of the render, nothing reads it reactively)
 
+    _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe
+
+    @reactive.effect
+    @reactive.event(input.audit_incomplete_open)
+    def _remember_open_place_list():
+        told = input.audit_incomplete_open()
+        (_open_place_lists.add if told.get("open") else _open_place_lists.discard)(told.get("key"))
+
     def _user_open_tiers():
         """The tier panels the page says are open, or None when it has not said yet. Read isolated: the answer is only kept, so a click on a tier must not draw the panel again (R4). An empty
         selection is an answer (the user folded every tier)."""
@@ -371,6 +380,49 @@ def define_server(input, output, session, *,
                 return ui.span()
             return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
+        def _figure(figure):
+            """The name of a figure as a button: a click shows that figure, the same request as "Show" on its line in "Path of the data"."""
+            return ui.tags.button(figure.name, type="button", class_="spv-audit-figure", title=f"Show {figure.name}", **{"data-place": f"P:{figure.plot}",
+                                  "onclick": "Shiny.setInputValue('lineage_show', {place: this.dataset.place, t: Date.now()}, {priority: 'event'})"})
+
+        def _incomplete_div(here: bool):
+            """The note "incomplete removal" under the counts line (questions 322, 367, 368 and 412, D-1650): for each committed row condition, the figures that still hold rows it removes and where to
+            act, or that no checked figure does; ids that look like a removed one remain. The note informs and blocks nothing. The full list is a native `details` element (keyboard reachable); whether the user has it
+            open is told by the page (`audit_incomplete_open`) and read isolated, so it stays as the user left it when the panel is drawn again. The fault of a reader is told and no sentence is made up."""
+            if not open_recipe or not open_recipe.get("incomplete"):      # also while a figure is shown: a click on a figure named in the note must not remove the note
+                return ui.span()
+            try:
+                note = open_recipe["incomplete"](table_place, here)
+            except Exception as exc:
+                _reader_fault(exc, "audit_stack.incomplete", "the check for an incomplete removal is not given", TOLD_BY_THE_TABLE)
+                return ui.span()
+            if not note:
+                return ui.span()
+            line = lambda text: ui.div(text, class_="spv-text-sm spv-audit-incomplete", role="status")
+            full = ui.span()
+            if note.listed:
+                key = str(active_cfg().raw_config.get("id") or "")      # the list is the same on every table of the recipe
+                full = ui.tags.details(
+                    ui.tags.summary("All places"),
+                    *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(_figure(item), item.tail) if isinstance(item, incomplete_removal.Figure) else ui.tags.li(item) for item in items]))
+                      for head, items in note.listed],
+                    class_="spv-audit-places", open="" if key in _open_place_lists else None,
+                    **{"data-key": key, "ontoggle": "Shiny.setInputValue('audit_incomplete_open', {key: this.dataset.key, open: this.open, at: Date.now()}, {priority: 'event'})"})
+            def box(block):
+                parts = [ui.div(block.title, class_="spv-audit-incomplete-title")] if block.title else []
+                for part in block.parts:
+                    parts.append(ui.div(
+                        ui.div(part.head, class_="spv-audit-incomplete-head") if part.head and not part.places else None,
+                        *[ui.div(t) for t in part.lines],
+                        ui.div(ui.span(part.head, class_="spv-audit-incomplete-head"), " " + part.places_line()) if part.places else None,
+                        *[ui.div(_figure(f), part.rest() if i == len(part.figures) - 1 else "") for i, f in enumerate(part.figures)],
+                        *[ui.div(t) for t in part.after],
+                        class_="spv-audit-incomplete-part"))
+                return ui.div(*parts, class_="spv-text-sm spv-audit-incomplete", role="status")
+
+            return ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
+                          class_="spv-audit-incomplete-block")
+
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
         # a TABLE shown (slice 3b): the heading names the table as every message does ("T1: ResFinder", D-1766); the plot's name otherwise
@@ -387,6 +439,7 @@ def define_server(input, output, session, *,
                 ui.h6(f"My Adjustments — {plot_name}"),
                 ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
                 _samples_div(),
+                _incomplete_div(False),      # also where no step reaches the table shown: the note does not vanish with the view (412)
                 _tier_accordion(raw_now, graph, shown_places, {}, _open_tiers, active_cfg().raw_config),
                 class_="spv-audit-mine",
             )
@@ -483,7 +536,7 @@ def define_server(input, output, session, *,
             )
 
         orphan_block = ui.div(ui.h6("Steps that cannot be placed"), *orphan_cards, class_="spv-audit-orphans") if orphan_cards else ui.span()
-        return ui.div(adj_header, _samples_div(), orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
+        return ui.div(adj_header, _samples_div(), _incomplete_div(True), orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step at one place (D-0780)

@@ -10,7 +10,7 @@ is kept per recipe and data batch (the same fingerprints read before: the quiet 
 kept in the log file itself, so a new session on the same data finds it; that a click that could not be written is said in the warning, never hidden.
 
 # @deps
-# provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
+# provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
 # consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/design/export_specification.md
@@ -23,7 +23,7 @@ from typing import List, Optional
 import yaml
 
 from app.modules.id_check_run import IdCheckRun
-from utils.id_completion import added_line_words, lookalike_lines
+from utils.id_completion import added_line_words, lookalike_lines, marker_line
 from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, lookalike_fingerprint, read_log, record_read
 
 READ_IN_APP = "read in the app"
@@ -54,12 +54,19 @@ def warning_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> 
     offered (`test_lab_offered`). Then the faults of the checks and of the log itself."""
     if run is None:
         return []
-    lines: List[str] = difference_lines(run, test_lab_offered)
+    lines: List[str] = difference_lines(run, test_lab_offered) + marker_lines(run)
     if run.error:
         lines.append(f"The checks of the ids could not be made: {run.error}")
     if run.log_warning:
         lines.append(run.log_warning)
     return lines
+
+
+def marker_lines(run: Optional[IdCheckRun]) -> List[str]:
+    """One line for each table whose marker column has another name than the recipe writes (D-1347). Not a difference of the ids."""
+    if run is None or run.report is None:
+        return []
+    return [marker_line(t) for t in run.report.tables if t.marker_reason]
 
 
 def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> List[str]:
@@ -151,8 +158,10 @@ def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_off
             out.append("The ids of the tables were not equal; the log of the ids (id_log.yaml) lists them:")
         elif run.error:
             out.append("The checks of the ids could not be made, so it is not known whether the ids of the tables are equal:")
-        else:
+        elif run.log_warning:
             out.append("The ids of the tables are equal in every table of the recipe, but the log of the ids (id_log.yaml) could not be written:")
+        else:
+            out.append("The ids of the tables are equal in every table of the recipe; the log of the ids (id_log.yaml) has this note:")
         out += [f"- {line}" for line in findings]
     else:
         out.append("The ids are equal in every table of the recipe; the log of the ids (id_log.yaml) says so.")

@@ -32,7 +32,7 @@ Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a sou
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:lookalike_lines, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# provides: function:lookalike_lines, function:marker_line, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
 # consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
@@ -73,6 +73,7 @@ class Participant:
     id_column: str
     marker: str
     meaning: str
+    marker_reason: Optional[str] = None      # why `marker` is not the name the recipe writes (D-1347), else None
 
 
 def declared_id_columns(schema: Any) -> List[str]:
@@ -267,7 +268,7 @@ def participants(raw: dict, spec: Optional[dict] = None) -> List[Participant]:
     out = []
     for table, kind, schema in candidate_tables(raw):
         block = schema[COMPLETION]
-        out.append(Participant(table, kind, declared_id_columns(schema)[0], chosen[table][0], block[MEANING]))
+        out.append(Participant(table, kind, declared_id_columns(schema)[0], chosen[table][0], block[MEANING], chosen[table][1]))
     return out
 
 
@@ -375,6 +376,7 @@ class TableReport:
     missing_from_table: Optional[Tuple[str, ...]]
     added: Tuple[str, ...]
     after_difference: Tuple[str, ...]
+    marker_reason: Optional[str] = None      # why `marker` is not the name the recipe writes (D-1347), else None
 
 
 @dataclass(frozen=True)
@@ -405,6 +407,8 @@ class IdReport:
                    "rows": t.rows,
                    "distinct_ids": t.distinct_ids, "lines_with_no_usable_id": t.no_id_lines,
                    "ids_added": {"count": len(t.added), "ids": list(t.added)}}
+            if t.marker_reason:
+                out["marker_not_as_written"] = marker_line(t)
             if t.no_id_lines:
                 out["lines_with_no_usable_id_numbers"] = list(t.no_id_line_numbers)
                 if t.no_id_lines > len(t.no_id_line_numbers):
@@ -452,7 +456,7 @@ def build_report(parts: Sequence[Participant], read: Sequence[TableIds], complet
             difference = tuple(sorted(now.symmetric_difference(union)))
         reports.append(TableReport(
             p.table, p.kind, p.id_column, p.marker, p.meaning, t.rows, len(t.ids), len(t.no_id_lines), t.no_id_lines[:LISTED_NO_ID_LINES],
-            not_in_metadata, missing_from_table, tuple(i for i in union if i not in own), difference))
+            not_in_metadata, missing_from_table, tuple(i for i in union if i not in own), difference, p.marker_reason))
     where: Dict[str, List[vv.Place]] = {}
     for t in read:
         for i in t.ids:
@@ -476,6 +480,12 @@ def lookalike_lines(report: IdReport, ending: str) -> List[str]:
     return lines
 
 
+def marker_line(table: TableReport) -> str:
+    """The one plain line about a marker the app named otherwise than the recipe (D-1347: said visibly): the reason, which names the written name, and the name used. PROVISIONAL words."""
+    reason = table.marker_reason or ""
+    return f"{reason[:1].upper()}{reason[1:]}, so the app used the column name {table.marker!r} for the added lines of {table.table}."
+
+
 def _shown(ids: Sequence[str], limit: int = 12) -> str:
     """Up to `limit` ids, then how many more."""
     head = ", ".join(ids[:limit])
@@ -488,6 +498,8 @@ def report_lines(report: IdReport) -> List[str]:
     A finding is a warning: the recipe is never refused for it (D-0581). The meaning of a line added to a table is the one the recipe states."""
     lines: List[str] = []
     for t in report.tables:
+        if t.marker_reason:
+            lines.append(marker_line(t))
         if t.no_id_lines:
             lines.append(f"In {t.table}: {t.no_id_lines} line(s) have no usable id (line numbers {_shown([str(n) for n in t.no_id_line_numbers])}); they stay as they are "
                          "and are not completed.")

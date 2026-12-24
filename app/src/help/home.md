@@ -46,6 +46,9 @@ The right panel (Pipeline Audit) lists the audit steps you added for what you sh
 
 The side panels follow the window width. To change a panel's width, drag the grip on its edge (double-click it to go back to the default width). The width is kept in this browser, on this machine, as a share of the window; the centre always keeps at least half of the window.
 
+### Removing samples or ids (Audit mode)
+When you remove samples or ids, do it as early as possible: in the first table that holds them. Everything built from that table then follows. A sample can be in several tables: repeat it for each. Check in "Path of the data" which figures a place reaches. Keeping them in one figure can be right, for example for quality control.
+
 ### The seed line and Reshuffle
 A plot with a random layer (for example jitter) shows a line with its plot: the seed and where it comes from, for example "seed 0, written in the recipe". The same data and recipe then give the same picture everywhere. In **Audit** mode, a plot whose seed is written nowhere also has **Reshuffle**: it draws another arrangement and pins it as an audit step; **Remove the pinned seed** goes back. A seed written in the recipe is kept, so those plots have no Reshuffle.
 

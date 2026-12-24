@@ -57,6 +57,15 @@ def test_the_data_of_the_map_is_the_shared_layout_of_the_shared_lineage(demo):
     assert {p for p in places_of(raw) if p.startswith("T3:")} <= ids
 
 
+def test_the_rows_of_blueprints_map_are_17_apart(demo):
+    """HOME's map has its own, wider rows (`HOME_DY`, room for the "shown" mark); a change for HOME does not move BLUEPRINT's map."""
+    columns = {}
+    for x, y in map_view(demo.raw()).payload["layouts"][""].values():
+        columns.setdefault(x, []).append(y)
+    steps = [b - a for ys in columns.values() for a, b in zip(sorted(ys), sorted(ys)[1:])]
+    assert steps and min(steps) == 17 and all(step % 17 == 0 for step in steps), steps
+
+
 def test_a_map_that_cannot_be_laid_out_says_so_in_plain_words_and_does_not_raise(demo):
     view = map_view(demo.raw())
     assert view.payload is not None or view.problem.startswith("The map cannot be drawn")

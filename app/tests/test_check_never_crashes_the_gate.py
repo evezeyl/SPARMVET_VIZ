@@ -81,7 +81,7 @@ def test_the_gate_rejects_a_recipe_the_check_fails_on_and_does_not_raise(tmp_pat
     gate.get_location = lambda key: str(tmp_path)
     gate.get_contact = lambda: None
     gate.data_lookup = None
-    problems, advices, contact = gate._gate_one(str(path))
+    problems, contact = gate._gate_one(str(path))
     assert problems and "[CHECK]" in str(problems[0]) and "boom on this shape" in str(problems[0])
 
 
@@ -92,7 +92,7 @@ def test_the_gate_rejects_a_recipe_with_a_bad_join_key(tmp_path):
     gate.get_location = lambda key: str(tmp_path)
     gate.get_contact = lambda: None
     gate.data_lookup = None
-    problems, _, _ = gate._gate_one(str(path))
+    problems, _ = gate._gate_one(str(path))
     assert any("[J05]" in str(p) for p in problems)
 
 

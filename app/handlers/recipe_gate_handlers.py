@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:define_server (HOME's load gate follower, GATE-GAP-1), function:usable_config, function:view_data_status (W2: the checks of the session's copy), function:tell_tables_rebuilt, function:follow_gate, function:gate_notes
-consumes: the shared reactive.Value shown_recipe (made by server.py, also written by app/handlers/opening_handlers.py), app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version, recheck_changed_data_analysis_recipes, data_analysis_recipe_gate_version, data_status, available/rejected recipes), app/modules/data_analysis_recipe_validator.py (home_advice_entries)
+consumes: the shared reactive.Value shown_recipe (made by server.py, also written by app/handlers/opening_handlers.py), app/src/bootloader.py (take_stored_tables_notice: the one-time notice of the cache version, recheck_changed_data_analysis_recipes, data_analysis_recipe_gate_version, data_status, available/rejected recipes)
 consumed_by: app/src/server.py
 doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/rules/ui_implementation_contract.md#14
 @end_deps
@@ -20,7 +20,6 @@ from types import SimpleNamespace
 
 from shiny import reactive, render, ui
 
-from app.shared.gate import home_advice_entries
 from app.shared.notices import make_notifier
 from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
 
@@ -97,10 +96,10 @@ def gate_notes_text(switched):
     return f"'{switched[0]}' was open and no longer passes its checks: HOME shows '{switched[1]}' instead."
 
 
-def gate_notes(rejected, advices, switched, warnings=None):
+def gate_notes(rejected, switched, warnings=None):
     """The notes under the selector: the recipe that was replaced, the recipes that have a bug and why (D-0766), the warnings of the data of the
-    chosen recipe (a table with no rows, D-0745: `warnings` is {recipe: [sentences]}), the advices. A data problem is never told here: it is told in HOME's own area
-    for the recipe that was chosen (D-0760)."""
+    chosen recipe (a table with no rows, D-0745: `warnings` is {recipe: [sentences]}). A data problem is never told here: it is told in HOME's own area
+    for the recipe that was chosen (D-0760). The advices of the checker are not told in HOME: they are for the recipe's author, in BLUEPRINT."""
     blocks = []
     if switched:
         blocks.append(ui.tags.small(
@@ -127,17 +126,6 @@ def gate_notes(rejected, advices, switched, warnings=None):
                 *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
                 class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
               for name, texts in sorted(warnings.items())],
-        ))
-    entries = home_advice_entries(advices)
-    if entries:
-        blocks.append(ui.div(
-            ui.tags.small("Advice (these recipes load and run):", class_="text-muted d-block mt-2 mb-1",
-                          style="font-size: 0.68rem;"),
-            *[ui.div(
-                ui.tags.div(name, style="font-size: 0.72rem; font-weight: 600;"),
-                *[ui.tags.div(text, style="font-size: 0.68rem;") for text in texts],
-                class_="spv-gate-box", style="margin: 2px 0 6px 0; padding: 4px 6px; background: #fff3cd; border-radius: 3px;")
-              for name, texts in entries],
         ))
     return ui.div(*blocks)
 
@@ -299,5 +287,4 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
             texts = list((view_data_status(bootloader, orchestrator, shown) if orchestrator is not None else bootloader.data_status(shown)).warnings)
             if texts:
                 warnings = {shown: texts}
-        return gate_notes(bootloader.rejected_data_analysis_recipes,
-                          getattr(bootloader, "data_analysis_recipe_advices", {}), _switched.get(), warnings)
+        return gate_notes(bootloader.rejected_data_analysis_recipes, _switched.get(), warnings)

@@ -293,7 +293,7 @@ def joins_reading(raw: dict, table_id: str) -> List[str]:
 
 
 def tier2_unseen_words(table_id: str) -> str:
-    """The one information line (D-1367, D-1380; words PROVISIONAL) of a table whose own tier 2 a join does not read; BLUEPRINT's form and HOME's check (advice S12) both show it."""
+    """The one information line (D-1367, D-1380; words PROVISIONAL) of a table whose own tier 2 a join does not read; BLUEPRINT shows it, in its tier 2 form and as advice S12; HOME shows no advice."""
     return f"This step changes table {table_id}'s own result. Joins that use table {table_id} read its T1, so they will not see it."
 
 
