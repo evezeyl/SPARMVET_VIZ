@@ -1373,6 +1373,10 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **519 (2026-12-24) Speed of tests and work.** Her order: find a way to make the tests and the work go faster without losing quality of testing. She adds that there may be some unnecessary work at the start. READING, flagged: she means that the beginning of a task may hold work that is not needed, and it is looked at too.
 
+**520 (2026-12-24) Wrong file encoding in TEST_LAB (coordinator 56).** B: the first lines of each file are shown as read before the download, and a file read with no rows gets a warning.
+
+**521 (2026-12-24) Priority of the cleaning.** If cleaning can make the work faster, it gets a higher priority. READING, flagged: the cleaning that speeds up comes first (slow and unneeded tests, the old task list, the rules and instructions the agents read at the start); the rest of the cleaning keeps its place.
+
 
 
 
