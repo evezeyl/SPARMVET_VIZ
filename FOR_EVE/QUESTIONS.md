@@ -1293,6 +1293,10 @@ READING, flagged: what is still valid moves into its space page first; the rest 
 
 **483 (2026-12-24) The new demo figures (460).** Her answer: B. The new figures replace the old ones after the two odd legend lines are removed ("(not found)" in the resistance heatmap, "(none of the listed genes)" in the virulence genes per sample), if the recipe can do that. The figures are otherwise good.
 
+**484 (2026-12-24) Fixed axis limits that change calculated numbers (coordinator 40).** Her answer: A, refuse the figure, with the reason and what to do. And a good practice note for recipe makers: let the axes fit the data automatically instead of fixing them.
+
+READING, flagged: an axis without limits already fits all the data, so the note says: write no limits on an axis; fix them only when the range itself has a meaning (a percentage from 0 to 100, a correlation from -1 to 1). The note goes where recipe makers read it (documentation, the refusal message, BLUEPRINT advice).
+
 
 
 
