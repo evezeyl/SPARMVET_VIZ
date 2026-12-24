@@ -158,7 +158,7 @@ def needs_reapply(nodes: Iterable[dict], metadata_sha256: Optional[str]) -> bool
 
 
 def stamp(nodes: Iterable[dict], metadata_sha256: Optional[str]) -> List[dict]:
-    """The nodes with the hash of the metadata they were measured on (a step added with "Add to audit pipeline" is measured on the metadata the view reads)."""
+    """The nodes with the hash of the metadata they were measured on (a step added with "Confirm and add" is measured on the metadata the view reads)."""
     return [{**n, MEASURED_ON: metadata_sha256 or ""} for n in nodes]
 
 

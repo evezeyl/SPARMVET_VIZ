@@ -9,7 +9,7 @@ Entry point:
 
 Concern: the recipe's own tier 2 steps (violet), the audit steps that were ADDED to the audit pipeline (the cards of "My Adjustments": the place line, "User verified", the
 reason, the bin) and the processing issues. FLOW-3 (2026-11-27): the panel has no staged ("pending") card, no reason box, no Apply button and no Pending badge; a step is created
-in ONE way (Try, then "Add to audit pipeline", `trial_handlers.py`), always with its reason, and the right panel only lists and removes the steps that were added (D-0662, D-0672).
+in ONE way (Try, then "Confirm and add", `trial_handlers.py`), always with its reason, and the right panel only lists and removes the steps that were added (D-0662, D-0672).
 
 Two-Category Law (ADR-045): This file contains @render.* and @reactive.*
 decorators only. It MUST NOT be imported by non-Shiny contexts.
@@ -19,7 +19,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete
-# consumes: app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Add to audit pipeline), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (place_line, plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py)
+# consumes: app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Confirm and add), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (place_line, plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py)
 # consumed_by: app/src/server.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
@@ -419,7 +419,7 @@ def define_server(input, output, session, *,
                 place_banner = ui.div(ui.div(ORPHAN_LINE.format(place=place or "none"), class_="spv-audit-place spv-audit-place-missing", role="status"))
             else:
                 place_banner = _place_banner(place, reach_of, _raw_of_open_recipe())
-            # a step added with "Add to audit pipeline" says whether its place was user verified (PROVISIONAL words)
+            # a step added with "Confirm and add" says whether its place was user verified (PROVISIONAL words)
             verified_text = verified_card_line(node)
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
             reason_line = ui.div(f"Reason: {reason}", class_="spv-audit-reason") if reason else ui.span()

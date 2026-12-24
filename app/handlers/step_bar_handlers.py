@@ -12,7 +12,7 @@ WHAT THE USER SEES (Audit mode only), in the order she meets it:
     3. ONE quiet information line (`.spv-stepbar-info`, D-1491): the step being built in words (the staged condition, or the columns of the column drop), and the one plain sentence that says
        which place will hold the step and which plots it reaches (`app/modules/step_reach.py`); when a figure is shown, the line says so and one button shows the table the plot reads;
     4. the column drop's own button Try, beside the table (`step_bar_drop_actions_ui`; D-1490), with the line that says why it is off;
-    5. the fold-out of the answer (`trial_panel_ui`: the places, the marks "User verified", "Discard"); it is folded with its summary line. The reason and "Add to audit pipeline" are in the
+    5. the fold-out of the answer (`trial_panel_ui`: the places, "Discard"); it is folded with its summary line. The reason and "Confirm and add" are in the
        right panel (`trial_entry_ui`, D-1491).
 There is no switch between the kinds of step any more: the button that is pressed names the kind (a condition: Try in the Filters panel; a column drop: Try beside the table), one at a time (D-0672).
 In Exploration the bar does not exist (its output is empty: no region, no landmark) and the Filters panel holds the form and its Apply.
