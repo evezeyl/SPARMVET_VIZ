@@ -78,7 +78,7 @@ def action_step_top_n_other(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFr
     "The values of a column are those present in the table at this step; every other column is empty in an added line. The lines of the table stay "
     "first and unchanged; the added lines follow, ordered by the named columns in the order listed (numbers and dates ascending, text in the order "
     "of its characters with capitals before small letters, an Enum in its own order). An empty value in a named column is not a value: it makes no "
-    "combination and its line stays. Repeated combinations are kept. The table can grow up to the product of the numbers of values. A count made "
+    "combination and its line stays. NaN (not a number) in a number column is a value, not an empty one: it gets lines like any other value. Repeated combinations are kept. The table can grow up to the product of the numbers of values. A count made "
     "after this step counts the added lines too; `new_column` names a true/false column that tells them.",
     "- action: step_complete\n  columns: [sample_id, gene]\n  new_column: added_line",
     {"columns": {"widget": "column_selector", "multi": True, "label": "Columns whose combinations must all have a line", "required": True,

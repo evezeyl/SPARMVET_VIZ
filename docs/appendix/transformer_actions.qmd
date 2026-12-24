@@ -461,6 +461,7 @@ Kind: composite.
 - `new_column` (optional): the name of a new true/false column, true on the added lines. Left out, no column is added, and only the empty values tell an added line.
 - An added line holds the combination in the named columns and is empty (null) in every other column. This includes columns an earlier join brought in (metadata): complete before that join when the added lines need them.
 - An empty value in a named column is not a value: it makes no combination, and its line stays as it is.
+- NaN (not a number) in a number column is a value, not an empty one: it gets lines like any other value.
 - Repeated combinations are kept; nothing is added for them.
 - Order: the lines of the table first, unchanged and in their order; then the added lines, ordered by the named columns in the order listed (numbers and dates ascending, text in the order of its characters with capitals before small letters, an Enum in its own order).
 - The table can grow up to the product of the numbers of values (500 samples and 300 genes give 150,000 lines). Nothing is refused or warned when the step runs.

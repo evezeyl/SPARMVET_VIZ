@@ -41,8 +41,8 @@ OVER_ROWS_SENTENCE = ("A value computed from all the rows before this place (a m
                       "The value is not computed again.")                                   # D-0820, PROVISIONAL
 AFTER_KEEP_SENTENCE = ("This place comes after a step that keeps only some of the rows (head, sample or unique). Removing rows here does not bring other rows in "
                        "in their place.")                                                    # D-0821, PROVISIONAL
-AFTER_COMPLETE_SENTENCE = ("This place comes after a step that added a line for every missing combination (step_complete). The lines are not made again here: "
-                           "a value that only the rows you remove had keeps its empty lines, and a combination you remove here gets no empty line.")   # PROVISIONAL
+AFTER_COMPLETE_SENTENCE = ("A recipe step before this place added a line for each missing combination. After your removal these lines are not made again: "
+                           "a combination that you remove here gets no line, and your condition also acts on the added lines (their other columns are empty).")   # PROVISIONAL
 
 _JOIN_ACTIONS = frozenset({action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE})
 

@@ -196,7 +196,7 @@ PARAMETER_HELP: Dict[str, Dict[str, str]] = {
         "offset": "The number the first row gets (0 if left out).",
     },
     "step_complete": {
-        "columns": "The columns whose combinations must all have a line, for example the sample and the gene. The values are those present in the table.",
+        "columns": "The columns whose combinations must all have a line, for example the sample and the gene. The values are those present in the table; an empty value is not one of them, NaN (not a number) in a number column is.",
         "new_column": "The name of a new column that is true on the lines this step adds and false on the others. Left out, no column is added.",
     },
     "step_top_n_other": {

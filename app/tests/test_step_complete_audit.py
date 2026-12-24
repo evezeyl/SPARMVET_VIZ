@@ -17,6 +17,7 @@ from utils.recipe_graph import build_graph
 from utils.remove_from_all import apply as remove_apply
 from utils.remove_from_all import describe as remove_describe
 
+from app.blueprint.map_panel import map_view
 from app.modules.audit_readers import AFTER_COMPLETE_SENTENCE, readers_notice
 from app.tests.uncertain_drop_world import AUD, World, step_drop
 
@@ -50,7 +51,7 @@ def _condition(column: str, op: str, value, na: str = "remove") -> dict:
 
 
 def _new_errors(world: World, audit) -> set:
-    """What the check of a session's copy (profile `audit`, the recipe alone) says of the copy and did not say of the original."""
+    """What the check with the profile `audit` (the recipe alone, no plan of the engine) says of the copy and did not say of the original."""
     said = {(p.code, p.path, p.message) for p in check_recipe(world.original.raw, profile="audit").errors}
     return {(p.code, p.path, p.message) for p in check_recipe(audit.recipe, profile="audit").errors} - said
 
@@ -90,12 +91,29 @@ def test_remove_from_all_reaches_the_place_of_the_hits_and_the_sample_does_not_c
     assert _cells(tables["T1:hits"], "sample_id") == {("s1",), ("s2",)}
 
 
-def test_a_removal_after_the_completion_keeps_the_empty_lines_of_the_other_samples_and_the_app_says_so(tmp_path):
+# what the sentence of the panel says, on the table itself: a condition written after the completion (at the place of the hits, whose own step completes)
+ALL_PAIRS = {(s, g) for s in ("s1", "s2", "s3") for g in ("blaTEM", "sul2", "tetA")}
+FOUND = {("s1", "blaTEM"), ("s1", "sul2"), ("s2", "blaTEM"), ("s3", "tetA")}
+
+
+@pytest.mark.parametrize("condition, left", [
+    # by the gene: tetA, found in s3 only, keeps no line at all, not even the added ones of s1 and s2
+    (_condition("gene", "ne", "tetA"), {pair for pair in ALL_PAIRS if pair[1] != "tetA"}),
+    # by another column: the added lines have no identity, so the choice of the condition takes them out ...
+    (_condition("identity", "ge", 85, "remove"), {("s1", "blaTEM"), ("s1", "sul2")}),
+    # ... or keeps them; the two combinations removed here (s2 blaTEM, s3 tetA) get no empty line
+    (_condition("identity", "ge", 85, "keep"), ALL_PAIRS - {("s2", "blaTEM"), ("s3", "tetA")}),
+    # by the sample: the other samples keep the empty lines of tetA, which only the removed sample had
+    (_condition("sample_id", "ne", "s3"), {pair for pair in ALL_PAIRS if pair[0] != "s3"}),
+], ids=["gene", "identity remove", "identity keep", "sample"])
+def test_a_removal_after_the_completion_does_what_the_sentence_says(tmp_path, condition, left):
     world = _world(tmp_path, "hits")
-    table = _built(world, world.copy_with("T1:hits", _condition("sample_id", "ne", "s3")))["T1:J"]
-    assert _cells(table, "sample_id", "gene", "identity") == {
-        ("s1", "blaTEM", 99), ("s1", "sul2", 90), ("s1", "tetA", None),
-        ("s2", "blaTEM", 80), ("s2", "sul2", None), ("s2", "tetA", None)}
+    before = _cells(world.original_built().tables["T1:J"], "sample_id", "gene")
+    assert before == ALL_PAIRS
+    table = _built(world, world.copy_with("T1:hits", condition))["T1:J"]
+    assert _cells(table, "sample_id", "gene") == left and table.height == len(left)
+    # no line is made again: a pair that was found and is removed here has no line, and the lines with no identity are lines the step had added
+    assert _cells(table.filter(pl.col("identity").is_null()), "sample_id", "gene") <= ALL_PAIRS - FOUND
     notice = readers_notice(build_graph(world.original.raw), ["T1:hits", "T1:J"], lambda node: node)
     assert [line for line in notice if AFTER_COMPLETE_SENTENCE in line] == [f"T1:hits: {AFTER_COMPLETE_SENTENCE}", f"T1:J: {AFTER_COMPLETE_SENTENCE}"]
 
@@ -135,8 +153,14 @@ def test_a_column_the_step_does_not_name_can_be_dropped_with_the_engine_and_with
     audit = world.copy_with(place, step_drop(column))
     table = _built(world, audit)["T1:J"]
     assert column not in table.columns and table.height == 9
-    # the check of a session's copy has the recipe alone: it must not refuse what HOME wrote with the engine's plan
+    # a caller with the recipe alone reads the names only: it must say the same as the engine's plan
     assert _new_errors(world, audit) == set()
+
+
+def test_the_map_of_blueprint_gives_the_columns_behind_the_step(tmp_path):
+    view = map_view(_world(tmp_path, "hits").original.raw)
+    said = [line for node in view.payload["nodes"] for line in node["detail"]]
+    assert any("columns at this place" in line for line in said) and not any("could not give the columns" in line for line in said), said
 
 
 @pytest.mark.parametrize("column", ["sample_id", "gene"])

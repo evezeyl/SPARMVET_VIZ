@@ -62,8 +62,8 @@ def _after(graph: RecipeGraph, nid: str, k: int, step: Any, before: Union[Plan, 
     if isinstance(before, PlanFailure):
         return PlanFailure(before.sentence, nid, k, CAUSE_LIMIT)
     if isinstance(step, dict) and step.get("action") == action_names.COMPLETE:
-        # it adds lines only, so the names after it are the names before it and the marker; without this a drop that HOME wrote with the
-        # engine's plan is refused by every caller that has the recipe alone (the check of a session's copy). The walk's list (D-0351) is not widened.
+        # it adds lines only, so the names after it are the names before it and `new_column`. Without this, a reader of the recipe alone cannot give the columns of any place
+        # behind the step: BLUEPRINT's map (`app/blueprint/map_panel.py`) says so there, and the drop rule without a plan of the engine refuses. The walk's list (D-0351) is not widened.
         marker = step.get("new_column")
         added = (marker,) if isinstance(marker, str) and not before.has(marker) else ()
         return Plan.of((name, UNKNOWN_TYPE) for name in (*before.names, *added))

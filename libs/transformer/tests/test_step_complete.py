@@ -12,7 +12,7 @@ from polars.testing import assert_frame_equal
 
 import transformer.actions  # noqa: F401
 from ingestion.ingestor import ingest
-from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
+from transformer.actions.base import ACTION_SCHEMAS, AVAILABLE_WRANGLING_ACTIONS
 from transformer.data_wrangler import DataWrangler
 from utils.errors import TransformationError
 
@@ -137,6 +137,14 @@ def test_an_empty_value_makes_no_combination_and_its_line_stays():
     # s3 has no gene and g3 has no sample: both count as values of their column (3 samples x 3 genes, minus s1/g1 and s2/g2)
     assert added.height == 7
     assert ("s3", "g3") in added.select("sample", "gene").rows()
+
+
+def test_nan_is_a_value_and_gets_lines_and_an_empty_value_does_not():
+    frame = pl.DataFrame({"a": [1.0, float("nan"), None], "b": ["x", "y", "x"]})
+    added = _complete(frame, columns=["a", "b"], new_column="m").filter("m")
+    assert added.height == 2 and added.filter(pl.col("a").is_nan())["b"].to_list() == ["x"]
+    assert added.filter(pl.col("a") == 1.0)["b"].to_list() == ["y"] and added["a"].null_count() == 0
+    assert "NaN" in ACTION_SCHEMAS["step_complete"]["description"]
 
 
 def test_a_column_with_only_empty_values_adds_nothing():
