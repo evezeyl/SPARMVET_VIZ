@@ -299,8 +299,6 @@ def handle_fill_cmap(p: ggplot, spec: Dict[str, Any]) -> ggplot:
 def _viridis_colour_map(spec: Dict[str, Any]) -> Dict[str, Any]:
     """The colour map of a viridis scale is written `option` (or `cmap_name`), never both: plotnine refuses `option`."""
     spec = dict(spec)
-    if spec.get("guide") == "none":     # plotnine reads the text "none" of a scale as a guide name; None means no guide
-        spec["guide"] = None
     if "cmap_name" in spec and "option" in spec:
         raise ValueError("Write either `option` or `cmap_name` for the colour map of a viridis scale, not both.")
     if "cmap_name" not in spec:
@@ -1199,7 +1197,8 @@ def handle_linetype_identity(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["scale_stroke_identity"]}],
     "plotnine": "exact",
     "allow_extra_params": False,
-    "overlay": _SCALE_IDENTITY_OVERLAY,
+    "overlay": {**_SCALE_IDENTITY_OVERLAY,      # a legend of the stroke identity scale always fails in plotnine
+                "guide": {"widget": "enum", "label": "Guide type", "options": ["none"]}},
     "description": "Use literal numeric stroke widths from a data column; bypasses range mapping.",
     "yaml_example": "layers:\n  - name: plotnine_scale_stroke_identity",
 })
