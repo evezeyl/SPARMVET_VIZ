@@ -50,7 +50,7 @@ class _Boot:
 
 def test_the_plot_slots_of_home_carry_the_entry_with_its_content():
     slots = dict(_collect_all_group_plot_ids(_Boot()))
-    assert len(slots) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
+    assert len(slots) == 22   # 2026-12-24: resistance genes by sequence type, disinfectant genes
     for p_id, entry in slots.items():
         assert entry is not None, f"{p_id}: the plot entry must be handed over, not a missing `spec`"
         assert "spec" not in entry and entry.get("ui_label") and entry.get("from") and "target_dataset" not in entry and entry.get("layers")
