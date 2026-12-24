@@ -244,10 +244,13 @@ def define_session_server(input, output, session, *,
         active_key, _applies, _metadata = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
-            ui.download_button(
-                "session_export_active",
-                "💾 Export session (.zip)",
-                class_="btn-outline-primary btn-sm w-100 mb-1",
+            ui.div(
+                ui.download_button(
+                    "session_export_active",
+                    "💾 Export session (.zip)",
+                    class_="btn-outline-primary btn-sm w-100 mb-1",
+                ),
+                ui.tags.small("The data files go into the zip.", class_="text-muted d-block mb-1"),   # D-1792; PROVISIONAL words
             )
             if active_key
             else ui.div()
