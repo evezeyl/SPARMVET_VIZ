@@ -55,6 +55,7 @@ def _open_tool(page: Page, app: ShinyAppProc, tool: str, ready: str) -> None:
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
     page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    _wait_shiny(page, timeout=120_000)          # HOME may still be opening its recipe: the shorter waits below are for one action
     page.locator("#nav_sidebar").get_by_role("button", name=tool, exact=True).click()
     page.wait_for_selector(ready, state="attached", timeout=60_000)
 

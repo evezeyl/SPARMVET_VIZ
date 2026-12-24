@@ -47,6 +47,8 @@ def _open_test_lab(page: Page, shiny_app: ShinyAppProc) -> None:
     page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
     page.wait_for_selector("#tl-menu .accordion-button", timeout=OPENING_WAIT_MS)
+    # The menu is there while HOME still opens its recipe (measured: 34 s): wait for the end of that here, not in the shorter waits of a single action.
+    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=OPENING_WAIT_MS)
 
 
 def _choose(page: Page, tool: str) -> None:

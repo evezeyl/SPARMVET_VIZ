@@ -11,7 +11,7 @@ The three panels are the frame's own (the same left and right panels and widths 
 which opens to its steps, then Dummy data and Anonymise), CENTRE only the tool that is open, RIGHT only the decisions with Undo and "Save my choices so far". Each piece is a module UI of the same
 module id (`testlab_menu_ui`, `testlab_ui`, `testlab_right_ui`), served by the one `testlab_server`. Each tool can be used alone, in any order; choosing a tool loses nothing of another.
 
-What this slice does not draw (the top bar shows only what works): the other entries (Dummy data, Anonymise, Recipe ids, Stack batches), step 5 "Check for HOME" and the check against a recipe,
+What this slice does not draw (the top bar shows only what works): the other entries (Dummy data, Anonymise, Recipe ids, Stack batches), step 5 "Check that HOME accepts the copies" and the check against a recipe,
 "Look for similar spellings", the reuse of a saved record.
 
 Imports only libraries, `app/shared` and `app/testlab` (`test_import_boundary`, rules T1 to T4).
