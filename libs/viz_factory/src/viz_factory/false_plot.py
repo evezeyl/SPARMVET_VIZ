@@ -12,7 +12,9 @@ plotnine draws these plots without an error, and the picture is false:
 
 - a value that a scale has no place for: a 0 on a log axis is half a point on the edge, a negative value is not there, an infinite value sits at the largest
   one. In a colour, a 0 on a log scale has the colour of the smallest value and a negative one the colour of a missing value;
-- a bar that the limits of an axis leave out, or cut by a hair: it is not drawn, and reads as zero.
+- a bar that the limits of an axis leave out, or cut by a hair: it is not drawn, and reads as zero;
+- a shape that a statistic calculates (a boxplot, a smooth line, a mean) when the limits of an axis leave rows out: plotnine calculates it without them, and the
+  numbers it shows are not the numbers of the data.
 
 `Watch` compares what plotnine holds before and after each of its own steps, so none of its rules is copied: a value that was there and has no place after the
 transformation of its scale; a bar that was whole and has no edge after the limits. What is no such case:
@@ -36,6 +38,15 @@ from viz_factory.errors import Refused
 
 _BAR_EDGES = ("xmin", "xmax", "ymin", "ymax")
 _POSITIONS = {"x", "y", *_BAR_EDGES, "xend", "yend", "xintercept", "yintercept", "lower", "middle", "upper"}
+
+
+# What a statistic calculates from many rows, in the words of a user. A statistic that is in neither list is told by its own name and refused like these.
+CALCULATED = {"stat_boxplot": "the boxplot", "stat_ydensity": "the violin", "stat_density": "the density", "stat_density_2d": "the density", "stat_pointdensity": "the number of neighbours of each point",
+              "stat_smooth": "the smooth line", "stat_quantile": "the quantile lines", "stat_summary": "the summary", "stat_summary_bin": "the summary",
+              "stat_count": "the counts", "stat_bin": "the counts", "stat_bin_2d": "the counts", "stat_bindot": "the counts", "stat_ecdf": "the cumulative curve",
+              "stat_ellipse": "the ellipse", "stat_hull": "the hull", "stat_qq_line": "the line"}
+# One mark for each row or place, which stays what it is without the others: such a row is counted and told (`rows_not_drawn.py`), as a point is (D-1510).
+ONE_MARK_FOR_A_ROW = ("stat_identity", "stat_unique", "stat_sum", "stat_sina", "stat_qq")
 
 
 class FalsePlot(Refused):
@@ -118,6 +129,12 @@ def _calculates(lay, ae: str) -> bool:
     return ae in aes(**lay.stat.DEFAULT_AES)._calculated | lay.mapping._calculated
 
 
+def _calculated_shape(lay) -> Optional[str]:
+    """What the statistic of the layer calculates from many rows, in words; None when each row keeps its own mark."""
+    name = type(lay.stat).__name__
+    return None if name in ONE_MARK_FOR_A_ROW else CALCULATED.get(name, f"what {name} calculates")
+
+
 def _padding(lay, ae: str) -> np.ndarray:
     """The two ends that an ECDF adds, at minus and plus infinity: they carry its line to the edges of the picture and are no values."""
     from plotnine import stat_ecdf
@@ -132,9 +149,8 @@ def _is_bar(lay) -> bool:
 
 
 def _continuous(scales, data: pd.DataFrame) -> Iterator[tuple]:
-    from plotnine.scales.scale_continuous import scale_continuous
     for scale in scales:
-        if isinstance(scale, scale_continuous):
+        if _is_number_scale(scale):
             for ae in scale.aesthetics:
                 if ae in data:
                     yield scale, ae
@@ -145,7 +161,7 @@ class Watch:
 
     def __init__(self):
         self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
-        self.placed: dict = {}   # layer index -> the position columns of a bar layer, on their axes and before any limit
+        self.placed: dict = {}   # layer index -> the position columns of a layer with bars or a calculated shape, on their axes and before any limit
         self.bars: dict = {}     # layer index -> the four edges of each bar, before the limits
 
     # --- values that a scale has no place for
@@ -168,8 +184,8 @@ class Watch:
             for scale, ae in _continuous(scales, lay.data):
                 found.look(ae, columns[ae], lay.data[ae], _name_of(scale._trans))
             found.refuse()
-            if _is_bar(lay):
-                self.placed[index] = {ae: lay.data[ae].copy() for ae in ("x", "y", *_BAR_EDGES) if ae in lay.data}
+            if _is_bar(lay) or _calculated_shape(lay):
+                self.placed[index] = lay.data[[ae for ae in ("x", "y", *_BAR_EDGES) if ae in lay.data]].copy()
 
     def computed(self, layers, scales) -> None:
         """After the statistics: a count of 0 on a log axis is a line to the edge. A bar of 0 is no bar."""
@@ -208,20 +224,26 @@ class Watch:
                     raise FalsePlot(f"{bad.sum():,} of {len(bad):,} values that the statistic calculates for {ae} have no place on {where}", _OTHER_AXIS, layer_index=index)
             found.refuse()
 
-    # --- bars that the limits leave out
+    # --- rows and bars that the limits leave out
     def cut_before_the_statistic(self, layers, layout) -> None:
         self.table = {index: lay.data[[ae for ae in lay.data if ae in _POSITIONS]].copy() for index, lay in enumerate(layers)}
         for index, columns in self.placed.items():
             lay = layers[index]
-            for ae, before in columns.items():
-                lost = _present(before) & ~_present(lay.data[ae])
-                if lost.any():
-                    self._refuse_bars(lost.sum(), len(before), "rows", ae, before[lost], layout, "the bars do not show them")
+            shape, bars = _calculated_shape(lay), _is_bar(lay)
+            needed = [ae for ae in columns if bars or ae in lay.stat.REQUIRED_AES | lay.stat.NON_MISSING_AES]
+            used = columns[needed].notna().all(axis=1).to_numpy()   # a row with an empty cell is not in the calculation anyway
+            for ae in needed:
+                lost = _present(columns[ae]) & ~_present(lay.data[ae]) & (used | bars)
+                if not lost.any():
+                    continue
+                if shape and not (bars and type(lay.stat).__name__ in ("stat_count", "stat_bin")):
+                    self._refuse_shape(shape, lay, lost.sum(), len(columns), ae, columns.loc[lost, ae], layout)
+                self._refuse_bars(lost.sum(), len(columns), "rows", ae, columns.loc[lost, ae], layout, "the bars do not show them")
 
     def edges(self, layers) -> None:
         for index in self.placed:
             data = layers[index].data
-            if set(_BAR_EDGES) <= set(data.columns):
+            if _is_bar(layers[index]) and set(_BAR_EDGES) <= set(data.columns):
                 self.bars[index] = data[list(_BAR_EDGES)].copy()
 
     def cut_after_the_statistic(self, layers, layout) -> None:
@@ -234,6 +256,18 @@ class Watch:
                 if lost.any():
                     edges = pd.concat([before.loc[lost, axis + "min"], before.loc[lost, axis + "max"]])
                     self._refuse_bars(lost.sum(), int(holds.sum()), "bars", axis, edges, layout, "plotnine does not draw a bar that is not wholly inside: it would read as 0")
+
+    @staticmethod
+    def _refuse_shape(shape: str, lay, lost: int, of: int, ae: str, outside: pd.Series, layout) -> None:
+        axis = ae[0]
+        scale = getattr(layout, f"panel_scales_{axis}")[0]
+        numbers = _is_number_scale(scale)
+        raise FalsePlot(f"the limits written for {axis} ({_ends(scale)}) leave out {lost:,} of {of:,} rows of {_named(lay, ae)} ({_seen(scale, outside)}), and {shape} would be "
+                        "calculated without them" + (": the plot would show a number that is not the number of the data" if numbers else ""),
+                        (f"take the limits of {axis} out of the recipe, so that the axis follows the data. To show only a part, use a zoom (plotnine_coord_cartesian with "
+                         f"`{axis}lim`), which changes no number" if numbers else f"name every category in the limits of {axis}, or take them out of the recipe")
+                        + ". To leave rows out on purpose, write a filter step before the plot",
+                        asked_by=lambda name, params: _writes_limits(name, params, axis))
 
     @staticmethod
     def _refuse_bars(lost: int, of: int, unit: str, ae: str, outside: pd.Series, layout, so: str) -> None:
@@ -252,17 +286,20 @@ def _shown(value) -> str:
     return f"{float(value):,.6g}" if isinstance(value, (int, float, np.number)) else str(value)
 
 
-def _ends(scale) -> str:
+def _is_number_scale(scale) -> bool:
     from plotnine.scales.scale_continuous import scale_continuous
-    if isinstance(scale, scale_continuous):
+    return isinstance(scale, scale_continuous)
+
+
+def _ends(scale) -> str:
+    if _is_number_scale(scale):
         return in_words(scale, _shown)
     return _first(scale.final_limits)
 
 
 def _seen(scale, outside: pd.Series) -> str:
     """Where the bars are, in the numbers of the table: the user can write limits that hold them."""
-    from plotnine.scales.scale_continuous import scale_continuous
-    if not isinstance(scale, scale_continuous):
+    if not _is_number_scale(scale):
         return _first(dict.fromkeys(outside))
     values = _numbers(outside)
     values = values[np.isfinite(values)]

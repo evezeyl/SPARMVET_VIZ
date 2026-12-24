@@ -234,7 +234,7 @@ def _fixed_axis_words(kind: str, axis: str, ends) -> tuple:
         shown = f"from {ends[0]} to {ends[1]}" if None not in ends else f"from {ends[0]}" if ends[1] is None else f"up to {ends[1]}"
         return (f"The plot is a zoom: it shows the {axis} axis {shown}. What lies outside is not seen, and a bar can be cut without a sign.",
                 "Suggestion: say in the subtitle that the figure is a zoom, or leave the limits out.")
-    lost = "A bar that goes past a limit makes the app refuse the plot, and a point past it is not drawn."
+    lost = "Data past a limit make the app refuse the plot when a bar or a calculated shape (boxplot, mean, smooth line) loses them, and a point past it is not drawn."
     if None in ends:
         what = f"The {axis} axis starts at {ends[0]}; its {last} follows the data." if ends[1] is None else f"The {axis} axis ends at {ends[1]}; its {first} follows the data."
         return (what if 0 in ends else f"{what} {lost}"), ""

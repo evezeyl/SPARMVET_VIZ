@@ -1129,7 +1129,7 @@ def test_numbers_that_fix_an_axis_are_an_advice(name, params, keys):
     ("plotnine_scale_y_continuous", {"limits": [0, 40]}, "The y axis is fixed from 0 to 40, whatever the data are.", True),
     ("plotnine_scale_y_continuous", {"limits": [0, None]}, "The y axis starts at 0; its top follows the data.", False),
     ("plotnine_scale_x_continuous", {"limits": [0, None]}, "The x axis starts at 0; its right end follows the data.", False),
-    ("plotnine_scale_y_log10", {"limits": [None, 100]}, "The y axis ends at 100; its bottom follows the data. A bar that goes past a limit", False),
+    ("plotnine_scale_y_log10", {"limits": [None, 100]}, "The y axis ends at 100; its bottom follows the data. Data past a limit make the app refuse the plot", False),
     ("plotnine_coord_cartesian", {"ylim": [5, None]}, "it shows the y axis from 5.", True),
 ])
 def test_the_advice_on_an_axis_says_what_is_true_and_one_free_end_is_no_complaint(name, params, words, complaint):

@@ -148,7 +148,9 @@ They break the lineage, or make it uncertain. What the code and the decisions na
 
 ## Let the axes follow the data
 
-Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app refuses a plot that would then lose a bar, because a missing bar reads as zero, and it does not draw a point that is past a limit.
+Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app refuses a plot that would then lose a bar, because a missing bar reads as zero. It also refuses a boxplot, a mean, a smooth line or another calculated shape that would be calculated without some rows, because it would show a wrong number. A point past a limit is not drawn.
+
+Write limits only when the range itself has a meaning, for example 0 to 100 for a percentage or -1 to 1 for a correlation.
 
 To keep zero on the axis and let the other end follow the data, write `null` for that end:
 

@@ -1,4 +1,4 @@
-"""A plot that would show something the data does not say is refused and named (FOR_EVE items 445 and 446); a plot that is only cut or has an empty cell is drawn.
+"""A plot that would show something the data does not say is refused and named (FOR_EVE items 445, 446 and 484); a plot that is only cut or has an empty cell is drawn.
 
 # @deps
 # consumes: libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/viz_factory.py
@@ -12,6 +12,7 @@ import polars as pl
 import pytest
 from matplotlib import pyplot as plt
 from utils.errors import VisualizationError
+from viz_factory.false_plot import CALCULATED, ONE_MARK_FOR_A_ROW
 from viz_factory.rows_not_drawn import rows_not_drawn
 from viz_factory.viz_factory import VizFactory, draw_checked, show_draw_errors
 
@@ -223,6 +224,85 @@ def test_the_limits_of_plot_defaults_are_named_where_they_are_written():
 ])
 def test_bars_that_are_all_there_are_drawn(table, mapping, bars, more):
     draw(make(table, mapping, bars, more))
+
+
+# --- 484: rows that the limits leave out of a calculated shape ------------------------------------------------------------------
+SAMPLES = {"g": ["a"] * 8 + ["b"] * 8, "v": [1.0, 1, 1, 2, 2, 3, 8, 9] * 2, "w": [1.0, 2, 3, 4, 5, 6, 7, 8] * 2}
+G_V, W_V = {"x": "g", "y": "v"}, {"x": "w", "y": "v"}
+MEAN = {"fun_data": "mean_se", "random_state": 0}
+Y_TO_8, X_TO_6 = layer("scale_y_continuous", limits=[0, 8]), layer("scale_x_continuous", limits=[0, 6])
+SHAPES = {
+    "boxplot": (layer("geom_boxplot"), G_V, "the boxplot"), "its statistic": (layer("stat_boxplot"), G_V, "the boxplot"),
+    "violin": (layer("geom_violin"), G_V, "the violin"), "smooth": (layer("geom_smooth", method="lm"), W_V, "the smooth line"),
+    "summary": (layer("stat_summary", **MEAN), G_V, "the summary"), "bars of means": (layer("geom_bar", stat="summary", **MEAN), G_V, "the summary"),
+    "line of means": (layer("geom_line", stat="summary", **MEAN), W_V, "the summary"), "quantiles": (layer("geom_quantile"), W_V, "the quantile lines"),
+    "ellipse": (layer("stat_ellipse"), W_V, "the ellipse"), "hull": (layer("stat_hull"), W_V, "the hull"), "cells": (layer("geom_bin_2d", bins=4), W_V, "the counts"),
+}
+
+
+@pytest.mark.parametrize("name", list(SHAPES))
+def test_a_calculated_shape_that_loses_rows_to_the_limits_is_refused(name):
+    shape, mapping, words = SHAPES[name]
+    text = refusal(make(SAMPLES, mapping, shape, Y_TO_8))
+    assert text.startswith("Plot 'p', layer 2 (plotnine_scale_y_continuous): the limits written for y (0 to 8) leave out 2 of 16 rows of 'v' (at 9), and "
+                           f"{words} would be calculated without them")
+    for fix in ("take the limits of y out of the recipe", "a zoom (plotnine_coord_cartesian with `ylim`), which changes no number", "write a filter step before the plot"):
+        assert fix in text
+    draw(make(SAMPLES, mapping, shape, layer("coord_cartesian", ylim=[0, 8])))
+
+
+@pytest.mark.parametrize("shape, mapping, words", [
+    (layer("geom_smooth", method="lm"), W_V, "leave out 4 of 16 rows of 'w' (from 7 to 8), and the smooth line"),
+    (layer("geom_density"), {"x": "v"}, "leave out 4 of 16 rows of 'v' (from 8 to 9), and the density"),
+    (layer("stat_ecdf"), {"x": "v"}, "leave out 4 of 16 rows of 'v' (from 8 to 9), and the cumulative curve"),
+    (layer("geom_freqpoly", bins=4), {"x": "v"}, "leave out 4 of 16 rows of 'v' (from 8 to 9), and the counts"),
+])
+def test_the_limits_of_x_count_too(shape, mapping, words):
+    assert "the limits written for x (0 to 6) " + words in refusal(make(SAMPLES, mapping, shape, X_TO_6))
+
+
+@pytest.mark.parametrize("limits, where", [
+    ({"more": [layer("lims", y=[0, 8])]}, "layer 2 (plotnine_lims)"),
+    ({"defaults": {"layers": [Y_TO_8]}}, "plot_defaults layer 1 (plotnine_scale_y_continuous)"),
+    ({"more": [layer("scale_y_continuous", limits=[None, 8])]}, "the limits written for y (up to 8)"),
+])
+def test_the_limits_are_found_wherever_they_are_written(limits, where):
+    assert where in refusal(make(SAMPLES, G_V, layer("geom_boxplot"), *limits.get("more", []), plot_defaults=limits.get("defaults", {})))
+
+
+def test_a_category_that_the_limits_leave_out_is_told_as_a_category():
+    text = refusal(make(SAMPLES, G_V, layer("geom_boxplot"), layer("scale_x_discrete", limits=["b"])))
+    assert "the limits written for x ('b') leave out 8 of 16 rows of 'g' ('a'), and the boxplot would be calculated without them. Fix: name every category" in text
+    assert "zoom" not in text
+    draw(make(SAMPLES, G_V, layer("geom_boxplot"), layer("scale_x_discrete", limits=["b", "a"])))
+
+
+@pytest.mark.parametrize("table, mapping, layers", [
+    (SAMPLES, G_V, [layer("geom_boxplot"), layer("scale_y_continuous", limits=[0, 9])]),     # every row is inside
+    (SAMPLES, G_V, [layer("geom_boxplot"), layer("scale_y_continuous", limits=[0, None])]),
+    ({"g": ["a"] * 5, "v": [1.0, 2, 3, None, NAN]}, G_V, [layer("geom_boxplot"), Y_TO_8]),   # an empty cell keeps its own rule
+    ({"g": ["a"] * 4 + [None], "v": [1.0, 2, 3, 4, 5]}, G_V, [layer("geom_boxplot"), Y_TO_8]),
+    (SAMPLES, W_V, [layer("geom_count"), Y_TO_8]),                                           # one mark for a place: a point (D-1510)
+    (SAMPLES, G_V, [layer("geom_sina", random_state=1), Y_TO_8]),
+    (SAMPLES, {"sample": "v"}, [layer("geom_qq"), Y_TO_8]),
+    (SAMPLES, W_V, [layer("geom_line"), Y_TO_8]),
+])
+def test_what_is_calculated_from_every_row_and_points_are_drawn(table, mapping, layers):
+    draw(make(table, mapping, *layers))
+
+
+def test_a_row_without_a_category_is_not_a_row_that_the_limits_leave_out():
+    """Its value is past the limit too, and it was never in the calculation: only the other row counts."""
+    table = {"w": [1.0, 2, 3, 4, None], "v": [1.0, 2, 3, 9, 9]}
+    assert "leave out 1 of 5 rows of 'v' (at 9)" in refusal(make(table, W_V, layer("geom_smooth", method="lm"), Y_TO_8))
+    draw(make({"w": [1.0, 2, 3, 4, None], "v": [1.0, 2, 3, 4, 9]}, W_V, layer("geom_smooth", method="lm"), Y_TO_8))
+
+
+def test_every_statistic_has_its_place_as_calculated_or_as_one_mark_for_a_row():
+    """A new statistic of plotnine must be looked at and put in one of the two lists (until then it is refused under its own name)."""
+    import plotnine
+    known = {name.replace("bin2d", "bin_2d") for name in dir(plotnine) if name.startswith("stat_")}
+    assert known - {"stat_function"} == {*CALCULATED, *ONE_MARK_FOR_A_ROW} and not set(CALCULATED) & set(ONE_MARK_FOR_A_ROW)
 
 
 # --- the refusal reaches every place that draws ---------------------------------------------------------------------------------
