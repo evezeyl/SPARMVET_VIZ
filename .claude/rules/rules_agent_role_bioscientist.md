@@ -16,11 +16,11 @@ deps:
 
 ## ⛔ ABSOLUTE PROHIBITIONS (read before anything else)
 
-1. **NEVER use shorthand YAML syntax for wrangling or assembly steps.** Every step MUST use the `action:` key with a registered action name (`polars_<name>`, `modif_<name>`, `step_<name>`; D-0036). Shorthand like `- join: {...}` or `- mutate: [...]` is refused by the checker (ST01), and an old name without its prefix is refused with the new name (ST02). See §7 of `rules_data_analysis_recipe_structure.md` for the full canonical format.
+1. **NEVER use shorthand YAML syntax for wrangling or assembly steps.** The canonical form and the refusals: `rules_data_analysis_recipe_structure.md` section 7.
 2. **NEVER use `dataset_id:` as a join key.** The correct key is `right_ingredient:`.
 3. **NEVER use bare `on:` as a YAML key.** `on` is a YAML boolean (`True`). Always write it as `'on':` (quoted single-tick, or double-quoted).
 4. **NEVER write multiple column expressions in a single `polars_with_columns` step.** Each column gets its own step: `- action: polars_with_columns`, `named_exprs: {col_name: "pl.expr"}` (the old `mutate` is refused with the new name).
-5. **NEVER use `position:` or `labels:` as flat plot spec keys.** They must appear as named entries in the `layers:` list. See §8 of `rules_data_analysis_recipe_structure.md`.
+5. **NEVER use `position:` or `labels:` as flat plot spec keys.** They are written in `layers:`, as named layers or in the `params` of a geom. See §8 of `rules_data_analysis_recipe_structure.md`.
 6. **NEVER modify any `.py` file** — not even to fix a typo, add a comment, or change an import. All Python changes go through a `@dasharch` handoff (see §4-B). No exceptions.
 7. **NEVER generate YAML until the Scientist-First Interview is complete** (see §2).
 8. **NEVER invent YAML keys that are not documented in the rule files listed in §1.**
@@ -153,46 +153,11 @@ steps:
 
 ### 3-C. Plot specs (in `plots/<plot_id>.yaml`)
 
-`factory_id` is refused by the recipe check (P01, unknown key; D-1222).
-
-Use grammar-of-graphics format (ADR-083): explicit `plotnine_geom_*` layer first, all aesthetics under `mapping:`.
-
-```yaml
-ui_label: "Multi-Resistance by Country"   # the short name of the tab (there is no `spec:` key, D-0237, D-0253)
-from: AMR_Profile_Joint
-mapping:
-  x: Year
-  fill: Multiresistant
-  facet_by: Country
-theme: modif_theme_light
-layers:
-  - name: plotnine_geom_bar
-    params: {}
-  - name: modif_position_dodge
-    params: {}
-  - name: plotnine_labs
-    params:
-      title: "Multi-Resistance by Country"
-      fill: "Multiresistant"
-      x: "Year"
-```
-
-**`position` and `labels` as flat keys are NOT supported.** They are written in `layers:`, as named layers or in the `params` of a geom. See registered components in `libs/viz_factory/src/viz_factory/`.
-
-`from:` names a table, a joined table or a named place of the recipe (case-sensitive). A plot only draws: it holds no steps (F06).
+The form of a plot entry, with an example: `rules_data_analysis_recipe_structure.md` section 8.
 
 ### 3-D. `analysis_groups` (top-level in master data analysis recipe)
 
-```yaml
-analysis_groups:
-  AMR_Insight:
-    ui_label: "AMR Profiling Insight"
-    plots:
-      multi_resistance_by_country: !include 1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml   # the file holds the whole plot entry
-```
-
-- `plot_id`: snake_case only, no spaces, no emoji. `group_id`: free text, except characters no file name can hold (D-1305; `rules_data_analysis_recipe_structure.md` section 8).
-- `plot_id` must be **unique within its recipe** (D-0771, D-1168); two recipes may use the same plot ids (there is no check across recipes since 2026-12-11).
+The form of `analysis_groups`, the group and plot ids and the `!include` of a plot: `rules_data_analysis_recipe_structure.md` section 8.
 
 ### 3-E. The published columns: the last `polars_select`
 
