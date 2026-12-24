@@ -1241,6 +1241,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **458 (demo figure, virulence genes by sequence type; one column or two for no genes and no result) :** Her answer (Eve, 2026-12-24): one column, "None of the 11 genes". A sample with no result of the tool also has none of the 11 genes. Reading, flagged: this holds for a sample the tool ran on and reported nothing for; the subtitle keeps saying that such samples are counted in the column. She confirms (Eve, 2026-12-24) that the samples were run through the tool.
 
+**459 (demo data; the grouping of the genes) :** Her answer (Eve, 2026-12-24): B, the serotype is linked to the sequence type, and the rest stays. For the grouping of genes, the gene list with categories that the demo data folder already holds can be used as the example. She says she is not a microbiologist. Reading, flagged: the list is `Virulence_genes_APEC`; it puts iutA, iucC, ompT, hlyF and iroN on the ColV plasmid, which the new data already follow, and it also marks cvaC as on a plasmid.
+
 
 
 
