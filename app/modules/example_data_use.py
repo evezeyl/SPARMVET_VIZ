@@ -119,8 +119,9 @@ def follow_example_session(orchestrator, session_manager, recipe_id: str, regist
 
 
 def can_replace(tables, *, data_on: bool, meta_on: bool) -> bool:
-    """Whether the question may offer "Replace it": the Data Import panel can take a file for every table of the example data (`tables`). Data files alone are not enough
-    when the example data holds the metadata: its upload is off, and the metadata would wait for a file that cannot be given."""
+    """Whether the question may offer "Replace it". With the metadata upload on: always, whether or not data files can be uploaded (with it alone, only the metadata can then
+    be given). With only the data upload on: when the example data (`tables`) holds no metadata, because a metadata table would wait for a file that cannot be given.
+    With both off: never."""
     return meta_on or (data_on and METADATA_ID not in tables)
 
 
