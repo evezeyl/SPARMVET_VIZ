@@ -1161,6 +1161,8 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 #nav_sidebar .accordion-title { min-width: 0; overflow-wrap: anywhere; }
 #audit_sidebar .spv-audit-card-row { flex-wrap: wrap; }
 #audit_sidebar .spv-audit-card-row > .text-danger { white-space: nowrap; }
+/* a heading of this panel may name a table (one long word with no space): it wraps inside the panel; `min-width: 0` lets it shrink where it stands in a row */
+#audit_sidebar h6 { min-width: 0; overflow-wrap: anywhere; }
 
 /* The right panel's toggle (the small chevron at its top left) takes a strip of its own, so that it never lies over the first title; the buttons of
    an accordion in it are made narrower in padding so that their chevron stays inside a 170 px panel (seen in BLUEPRINT and TEST_LAB at a 1100 px
