@@ -3152,7 +3152,7 @@
 - **Role:** `plot`
 - **provides:** `function:rows_not_drawn`, `function:nothing_can_be_lost`, `class:PlotCount`, `class:LayerCount`, `class:Loss`, `class:MarksLost`
 - **consumes:** `plotnine`, `pandas`, `numpy`, `libs/viz_factory/src/viz_factory/checked_plot.py`
-- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`
+- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`, `libs/viz_factory/tests/test_rows_not_drawn_short_way.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
 
 ## `libs/viz_factory/src/viz_factory/scales/core.py`
@@ -3205,7 +3205,7 @@
 
 ## `libs/viz_factory/tests/plot_rows_cases.py`
 - **Role:** `plot`
-- **provides:** `function:make`, `function:picture`, `function:layer`, `function:read_count`, `constant:TEN`
+- **provides:** `function:make`, `function:picture`, `function:layer`, `function:read_count`, `function:removed_by_plotnine`, `function:less_than_plotnine_says`, `constant:TEN`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/rows_not_drawn.py`
 - **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`
 
@@ -3299,6 +3299,11 @@
 ## `libs/viz_factory/tests/test_rows_not_drawn_components.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`, `libs/viz_factory/tests/test_every_yaml_example_renders.py (a table and a recipe for each component)`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
+
+## `libs/viz_factory/tests/test_rows_not_drawn_short_way.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
 
 ## `libs/viz_factory/tests/test_theme_custom_loud.py`
