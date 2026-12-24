@@ -1211,6 +1211,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **443 (BLUEPRINT; whose plan and key the Claude helper uses, and the model) :** Her answer (Eve, 2026-12-24): the model is chosen in the app. Each user uses their own plan and brings their own API key. A deployment never gives a key that is shared by all: that is a no. This changes the earlier design in which a deployment can provide its own key.
 
+**444 (BLUEPRINT; the helper study, step 2) :** Her instruction (Eve, 2026-12-24): start the study. It includes what needs to be sent with each question; perhaps the whole recipe is needed, but that has to be established, not assumed.
+
 
 
 
