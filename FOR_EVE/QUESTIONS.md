@@ -1329,6 +1329,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **499 (2026-12-24) Combined resistance in the demo count (coordinator 47, part 1).** Her answer: B, the sulfonamide and trimethoprim category counts only when the sample has genes against both drugs. The rule is written in the recipe guide and under the figure. It is written so that it is clear how the count is calculated, step by step.
 
+**500 (2026-12-24) Streptomycin and spectinomycin in the demo count (coordinator 47, part 2).** Her answer: A, they count as aminoglycosides. The guide of the recipe states all of question 47 clearly: a sample is multi-resistant when its genes predict resistance in 3 or more categories; sulfonamides and trimethoprim are one category, counted only with genes against both; the standard named is Magiorakos and others (2012), and the guide says what is adapted: resistance is predicted from genes and not measured, and streptomycin and spectinomycin are counted although the standard does not list them.
+
 
 
 
