@@ -161,7 +161,6 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     message: reactive.Value[tuple[str, str]] = reactive.Value(("", ""))      # (kind "ok" or "bad", the one result line of the last action)
     confirm_unlock = reactive.Value(False)
     errors: reactive.Value[dict] = reactive.Value({})
-    similar_redraw = reactive.Value(0)          # goes up only when the slider must show the model's value again (a refused value); the slider is never redrawn by what it sends (R4)
 
     def ns(name: str) -> str:
         return session.ns(name)
@@ -297,8 +296,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.effect
     @reactive.event(input.similar)
     def _similar_value():
-        if not attempt(lambda: model.set_similar_threshold(input.similar())):
-            similar_redraw.set(similar_redraw.get() + 1)
+        attempt(lambda: model.set_similar_threshold(input.similar()))
 
     @reactive.effect
     @reactive.event(input.change_files)
@@ -499,7 +497,6 @@ def testlab_server(input, output, session, settings: TestLabSettings):
 
     @render.ui
     def similar_box():
-        similar_redraw.get()
         low, high, step_size = words.SIMILAR_RANGE
         value = model.similar_threshold
         # `input` moves the number beside the slider while it is dragged; `change` (the release) is the only event that is sent, so the set is checked once

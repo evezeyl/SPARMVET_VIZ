@@ -250,8 +250,8 @@ def _set_slider(page: Page, value: str, event: str) -> None:
     _wait(page)
 
 
-def test_the_slider_sends_its_value_only_on_release_and_goes_back_when_the_value_is_refused(page: Page, tmp_path):
-    """Items 413 and 414: it starts at 0.70; dragging sends nothing; the release checks the set once; a refused value is said and the slider shows the value still used."""
+def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page: Page, tmp_path):
+    """Items 413 and 414: it starts at 0.70; dragging sends nothing; the release checks the set once; decisions stay."""
     meta = b"id\tv\nALPHA-12345\t1\nzz\t2\n"
     data = b"id\tw\nALPHA-12999\t1\nQLPHAX-12345\t2\nzz\t3\n"
     _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
@@ -266,11 +266,12 @@ def test_the_slider_sends_its_value_only_on_release_and_goes_back_when_the_value
     _wait(page)
     _set_slider(page, "0.75", "input")                                        # being dragged: the number moves, nothing is sent
     expect(shown).to_have_text("0.75")
-    expect(message).not_to_contain_text("would be undone")
+    expect(message).not_to_contain_text("suggested from")
     _set_slider(page, "0.75", "change")                                       # released
-    expect(message).to_contain_text("decision 2 would be undone")
-    expect(slider).to_have_value("0.7")
-    expect(shown).to_have_text("0.70")
+    expect(message).to_contain_text("suggested from 0.75")
+    expect(message).to_contain_text("1 decision about something not asked at this value stays")
+    expect(page.locator(".spv-tl-centre, .spv-tl-right").first).to_be_visible()
+    expect(slider).to_have_value("0.75")
     _set_slider(page, "0.65", "change")
     expect(message).to_contain_text("suggested from 0.65")
     expect(slider).to_have_value("0.65")

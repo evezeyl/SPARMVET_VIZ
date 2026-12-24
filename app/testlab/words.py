@@ -303,17 +303,12 @@ def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -
     if more or fewer:
         text += f" {_n(open_now, 'similar pair')} to decide ({more} new, {fewer} no longer suggested)."
     if kept:
-        text += f" {_n(kept, 'decision')} about a pair below this value {'stays' if kept == 1 else 'stay'}: see the list of decisions."
+        text += f" {_n(kept, 'decision')} about something not asked at this value {'stays' if kept == 1 else 'stay'}: see the list of decisions."
     return text
 
 
 def similar_kept_note() -> str:
-    return "(This pair is below the value set now, so it is not suggested any more. The decision stays.)"
-
-
-def similar_refused(value: float, decisions: Sequence) -> str:
-    named = ", ".join(str(n) for n in decisions)
-    return f"Not changed: at {value:.2f}, decision {named} would be undone, because its question is only asked at the value used now. Undo it yourself first if you want this value."
+    return "(This is not asked at the value set now. The decision stays.)"
 
 TITLE_LOST = "An id is now in no other file"
 BTN_LEAVE_LOST = "Leave it as it is"

@@ -44,7 +44,7 @@ value is a design detail of this module, listed as PROVISIONAL above. The capita
 Consumed by: `app/testlab` (TL9). If deleted: TEST_LAB cannot write a corrected copy.
 """
 # @deps
-# provides: class:ThresholdRefused, class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, constant:CHOICES, constant:RECORD_FIRST_LINE
+# provides: class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, constant:CHOICES, constant:RECORD_FIRST_LINE
 # consumes: test_lab.affixes (find, strip), test_lab.change_tables (the change tables), test_lab.cleaning (findings, fix_value, inside_keys, Table), test_lab.reading (Automatic, Read, header_items, rules), utils.value_variants (cleaned, spelled, STRIP_SET, RULES_VERSION), utils.timestamps (now_iso), pyyaml (safe_load of a record), standard library
 # consumed_by: libs/test_lab/tests/test_assistant.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#5, .claude/design/studies/testlab_2026-12/round4/design.md#13, D-1175, D-1179, D-1180, D-1186, D-1187, D-1189, D-1192, D-1193
@@ -112,13 +112,6 @@ class WriteRefused(AssistantError):
     """The copy is not written (an item is open, a kind of 5.8 is not accepted, the folder is not new or empty, two copies would have one name)."""
 
 
-class ThresholdRefused(AssistantError):
-    """A value for the similar spellings that would undo decisions of the user: `numbers` are their log numbers. Nothing was changed."""
-
-    def __init__(self, numbers: tuple, value: float):
-        super().__init__(f"Not changed: at {value:.2f} the decision number {', '.join(str(n) for n in numbers)} would be undone. Undo it yourself first if you want this value.")
-        self.numbers, self.value = numbers, value
-
 
 @dataclass(frozen=True)
 class Source:
@@ -157,6 +150,7 @@ class LogEntry:
     undoes: Optional[int] = None                  # undo
     reason: Optional[str] = None                  # undo: "by the user", or why it was reverted with another
     reused_from: Optional[int] = None
+    similar_from: Optional[str] = None            # a "leave it" about an id left alone: the value of the similar spellings when it was taken ("0.70")
     effects: tuple = ()                           # decide, bulk: (item, _Effect) for each item: what the decision does, made when it was decided
 
 
@@ -442,7 +436,7 @@ def read_record(record) -> dict:
 
 def _entry_dict(e: LogEntry) -> dict:
     d: dict = {"number": e.number, "time": e.time, "action": e.action}
-    for name in ("item", "category", "kind", "scope", "choice", "value", "line", "signature", "key", "undoes", "reason", "reused_from"):
+    for name in ("item", "category", "kind", "scope", "choice", "value", "line", "signature", "key", "undoes", "reason", "reused_from", "similar_from"):
         v = getattr(e, name)
         if v is not None:
             d[name] = v
@@ -489,7 +483,8 @@ def _entry_from(d: dict) -> LogEntry:
         choice=d.get("choice"), value=d.get("value"), typed=tuple((t["member"], t["typed"]) for t in d.get("typed", [])), line=d.get("line"),
         signature=d.get("signature"), names=tuple((n["value"], n.get("spelled", ""), tuple((p["table"], p["line"]) for p in n.get("places", []))) for n in d.get("names", [])),
         bulk=tuple((i["item"], i["signature"], i.get("value")) for i in d.get("items", [])), accepted=tuple(d.get("accepted", [])), kept=tuple(d.get("kept", [])),
-        key=d.get("key"), undoes=d.get("undoes"), reason=d.get("reason"), reused_from=d.get("reused_from"))
+        key=d.get("key"), undoes=d.get("undoes"), reason=d.get("reason"), reused_from=d.get("reused_from"),
+        similar_from=d.get("similar_from"))
 
 
 def _sha256_file(path: Path) -> str:
@@ -686,22 +681,30 @@ class Run:
         return other
 
     def set_similar_threshold(self, value: float) -> None:
-        """Ask similar spellings from `value`. No decision is ever dropped: a decision about a pair that is not suggested any more stays in the log and in the copy, and when a decision
-        would be undone by the new value (a "leave it" whose question is only asked at the value used now) the value is NOT changed and `ThresholdRefused` names the decisions."""
+        """Ask similar spellings from `value`. No decision is dropped: a decision about a question that is not asked at the new value stays in force (and in the copy) and is listed
+        (`not_suggested`)."""
         value = _checked_threshold(value)
         if value == self._threshold:
             return
         other = self._with_threshold(value)
         state = other._state()
-        if state.failed:
-            raise ThresholdRefused(tuple(sorted({n for n, _why in state.failed})), value)
         self._threshold, self._befores, self._cache = value, other._befores, (len(self._log), state)
         self._seen, self._previous = {}, None
 
     def not_suggested(self) -> frozenset:
-        """The log numbers of the decisions in force about a similar pair that is below the value asked from now: they stay, and are listed."""
-        return frozenset(e.number for e in self.active_decisions()
-                         if e.kind == "SimilarPair" and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold)
+        """The log numbers of the decisions in force that are about something not asked at the value used now: a similar pair below it, or a "leave it" whose question is only
+        asked at the value it was taken at. They stay."""
+        left = [e for e in self.active_decisions() if e.kind == "LostPartner"]
+        asked = {i.id: _signature(i.payload) for i in self.items if isinstance(i.payload, LostPartner)} if left else {}
+        pairs = [e.number for e in self.active_decisions() if e.kind == "SimilarPair" and cleaning.pair_ratio(e.names[0][0], e.names[1][0]) < self._threshold]
+        return frozenset(pairs + [e.number for e in left if asked.get(e.item) != e.signature])
+
+    def _asked_at_its_value(self, entry: LogEntry) -> bool:
+        """Whether the question a "leave it" answered is still there at the value of the similar spellings it was taken at (so only the value changed, not the question)."""
+        if entry.similar_from is None or float(entry.similar_from) == self._threshold:
+            return False
+        items = self._with_threshold(float(entry.similar_from))._evaluate(confirm=False).findings.items
+        return any(i.id == entry.item and _signature(i.payload) == entry.signature for i in items)
 
     def _before_decisions(self) -> _Before:
         """What each id place had before any decision on an item, with the choices about the characters and the endings and beginnings taken out as they are NOW."""
@@ -917,7 +920,8 @@ class Run:
         typed = tuple(sorted((values or {}).items())) if choice == TYPE and isinstance(payload, GroupItem) else ()
         entry = self._append(action="decide", item=item_id, category=item.category, kind=type(payload).__name__, choice=choice,
                              value=value if choice in (USE, TYPE, RENAME) and not typed else None, typed=typed, line=line if choice == KEEP_LINE else None,
-                             signature=_signature(payload), names=self._names(payload), reused_from=reused_from, effects=((item_id, effect),))
+                             signature=_signature(payload), names=self._names(payload), reused_from=reused_from, effects=((item_id, effect),),
+                             similar_from=f"{self._threshold:.2f}" if isinstance(payload, LostPartner) else None)
         self._settle()
         return entry
 
@@ -1168,8 +1172,9 @@ class Run:
         self._cache = (len(self._log), st)
         return st
 
-    def _evaluate(self, lost: bool = True) -> _State:
-        """The state the log makes of the files. `lost` False: without the items of the ids left alone (the states of `_before_decisions`, which those items are judged against)."""
+    def _evaluate(self, lost: bool = True, confirm: bool = True) -> _State:
+        """The state the log makes of the files. `lost` False: without the items of the ids left alone (the states of `_before_decisions`, which those items are judged against).
+        `confirm` False: without reverting any "leave it" (used to look at the questions of another value)."""
         seq = iter(range(1 << 62))
         tabs: list[_Tab] = []
         changes: list[_Change] = []
@@ -1260,7 +1265,8 @@ class Run:
         decided = _answered(said, sig_of)
         numbers = {it.id: n for n, it in enumerate(findings.items, 1)}
         for e in self._log:                # "Leave it" on an id that was left alone has no meaning once that item is gone or asks something else: it is reverted, with its entry
-            if lost and e.action == "decide" and e.kind == "LostPartner" and e.number not in undone and e.number not in failed_numbers and sig_of.get(e.item) != e.signature:
+            if (confirm and lost and e.action == "decide" and e.kind == "LostPartner" and e.number not in undone and e.number not in failed_numbers
+                    and sig_of.get(e.item) != e.signature and not self._asked_at_its_value(e)):
                 failed.append((e.number, "the id it was about is not left alone any more, or its question changed"))
         return _State(tabs, changes, findings, failed, decided, numbers)
 
@@ -1536,7 +1542,7 @@ class Run:
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                extra_after = " (below the value set now, so not suggested any more; the decision stays)" if e.number in below else ""
+                extra_after = " (not asked at the value set now; the decision stays)" if e.number in below else ""
                 lines.append(f"{head}: {e.category}: {e.choice}{extra} ({shown}){extra_after}")
         user = sum(1 for r in change_rows if r[10] == "user")
         lines += ["", f"Written: {', '.join(tab.read.name + '.tsv' for tab in st.tabs)}, changes.tsv ({_n(len(change_rows), 'change')}, {user} from your decisions), "
@@ -1604,12 +1610,8 @@ class Run:
         said = (f"The record suggested similar spellings from {theirs_value:.2f}." if "similar_threshold" in data else
                 f"The record holds no value for the similar spellings: it was made with {theirs_value:.2f}, the fixed value then.")
         if theirs_value != fork._threshold:
-            other = fork._with_threshold(theirs_value)
-            if other._state().failed:
-                said += f" It is not set here, because it would undo decisions you took: {fork._threshold:.2f} stays."
-            else:
-                fork = other
-                said += " Reusing sets that value."
+            fork = fork._with_threshold(theirs_value)
+            said += " Reusing sets that value."
         st = fork._state()
         entries = [_entry_from(d) for d in data.get("log", [])]
         # the kinds of 5.8: the state the record ended with, for the kinds found here and not yet decided

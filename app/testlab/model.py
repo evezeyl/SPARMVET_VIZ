@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 from test_lab import affixes, assistant, cleaning, reading
-from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, ThresholdRefused, WriteRefused, Written
+from test_lab.assistant import RECORD_FILES, AssistantError, Run, Source, WriteRefused, Written
 from test_lab.cleaning import CleaningInputError, ColumnItem, GroupItem, LostPartner, Repeat, SimilarPair, SingleItem, Table
 from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWholeNumbers
 from utils import path_length
@@ -599,8 +599,8 @@ class PrepareModel:
         return self._threshold
 
     def set_similar_threshold(self, value) -> str:
-        """Suggest similar spellings from `value` (0 to 1). Before the check it is only kept; after it the set is checked again. Returns the result line ("" before the check). Refused,
-        with nothing changed, when a decision would be undone by it (`ThresholdRefused`)."""
+        """Suggest similar spellings from `value` (0 to 1). Before the check it is only kept; after it the set is checked again. Returns the result line ("" before the check). No decision is
+        dropped by it."""
         try:
             value = round(float(value), 2)
         except (TypeError, ValueError):
@@ -612,11 +612,8 @@ class PrepareModel:
         if value == run.similar_threshold:
             return ""
         before = {i.id for i in run.open_items() if i.category == "similar"}
-        ordinals = self._ordinals(run)
         try:
             run.set_similar_threshold(value)
-        except ThresholdRefused as error:
-            raise FileRefused(words.similar_refused(value, [ordinals[n] for n in error.numbers])) from error
         except AssistantError as error:
             raise FileRefused(str(error)) from error
         self._threshold = value

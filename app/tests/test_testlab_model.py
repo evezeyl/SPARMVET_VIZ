@@ -458,7 +458,7 @@ def test_a_decision_stays_in_the_list_and_in_the_copy_when_its_pair_is_no_longer
     use = next(b for b in view.buttons if b.key.startswith("use"))
     m.press(view.item_id, use.key)
     said = m.set_similar_threshold(0.75)
-    assert "1 decision about a pair below this value stays" in said
+    assert "1 decision about something not asked at this value stays" in said
     (decision,) = m.decisions()
     assert decision.text.endswith(words.similar_kept_note())
     m.write()
@@ -467,7 +467,7 @@ def test_a_decision_stays_in_the_list_and_in_the_copy_when_its_pair_is_no_longer
     assert meta[1][0] == data[1][0] and meta[1][0] in NEAR_IDS                  # the copies still hold the decision
 
 
-def test_a_value_that_would_undo_a_decision_is_refused_with_its_number_and_the_value_stays(tmp_path):
+def test_a_leave_it_is_kept_and_listed_when_its_question_goes_with_the_value(tmp_path):
     folder = tmp_path / "three"
     folder.mkdir()
     (folder / "meta.tsv").write_text(f"sample_id\n{NEAR_IDS[0]}\nzz\n", encoding="utf-8")
@@ -487,6 +487,7 @@ def test_a_value_that_would_undo_a_decision_is_refused_with_its_number_and_the_v
     lost = m.item_view()
     assert lost.title == words.TITLE_LOST
     m.press(lost.item_id, lost.buttons[0].key)
-    with pytest.raises(FileRefused, match="decision 2 would be undone"):
-        m.set_similar_threshold(0.75)
-    assert m.similar_threshold == 0.7 and len(m.decisions()) == 2
+    said = m.set_similar_threshold(0.75)
+    assert "1 decision about something not asked at this value stays" in said
+    first, second = m.decisions()
+    assert second.text.endswith(words.similar_kept_note()) and m.refusal() is None

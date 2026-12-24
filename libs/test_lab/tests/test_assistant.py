@@ -892,23 +892,44 @@ def test_a_decision_about_a_pair_that_is_no_longer_suggested_stays_and_is_listed
     assert copy_cells(out / "meta.tsv")[1][0] == ((FAR,) if choice == assistant.USE else (NEAR,))
     report = (out / "report.txt").read_text(encoding="utf-8")
     assert "Similar spellings were suggested from 0.75 alike" in report
-    assert "below the value set now, so not suggested any more" in report
+    assert "not asked at the value set now" in report
     run.set_similar_threshold(0.7)
     assert run.not_suggested() == frozenset() and [e.number for e in run.active_decisions()] == [entry.number]
 
 
-def test_a_value_that_would_undo_a_leave_it_is_refused_and_nothing_changes(tmp_path):
-    sources, _files = near_set(tmp_path, CLOSE)
+def left_alone(tmp_path):
+    """A run with a "leave it" whose question exists only while the 0.73 pair is suggested; returns (run, files, the two decisions)."""
+    sources, files = near_set(tmp_path, CLOSE, "ZZ")                 # `ZZ` beside `zz`: one more item, for a decision taken later
     run = Run(sources, clock=TICK)
     (first,) = [i for i in similar_of(run) if i.payload.second.value == CLOSE]
-    run.decide(first.id, assistant.USE, value=CLOSE)
-    (lost,) = [i for i in run.open_items() if i.category == "lost_partner"]      # it is asked because of the 0.73 pair
-    left = run.decide(lost.id, assistant.LEAVE)
-    before = run.record_text()
-    with pytest.raises(assistant.ThresholdRefused) as stop:
-        run.set_similar_threshold(0.75)
-    assert stop.value.numbers == (left.number,)
-    assert run.similar_threshold == 0.7 and run.is_decided(lost.id) and run.record_text() == before
+    taken = run.decide(first.id, assistant.USE, value=CLOSE)
+    (lost,) = [i for i in run.open_items() if i.category == "lost_partner"]
+    return run, files, taken, run.decide(lost.id, assistant.LEAVE)
+
+
+def test_a_leave_it_whose_question_goes_with_the_value_is_kept_and_listed(tmp_path):
+    run, files, taken, left = left_alone(tmp_path)
+    run.set_similar_threshold(0.75)
+    assert run.similar_threshold == 0.75
+    (capitals,) = [i for i in run.open_items() if i.category.startswith("group")]
+    later = run.decide(capitals.id, assistant.USE, value="zz")                                  # a decision after the change settles the run
+    assert [e.number for e in run.active_decisions()] == [taken.number, left.number, later.number]
+    assert not [e for e in run.log if e.action == "undo"]                                       # not reverted: no "undo" entry was written
+    assert run.not_suggested() == {left.number}
+    out = tmp_path / "out"
+    proof(run, out, files)
+    assert "not asked at the value set now" in (out / "report.txt").read_text(encoding="utf-8")
+    run.set_similar_threshold(0.7)
+    assert run.not_suggested() == frozenset() and run.is_decided(left.item)
+
+
+def test_a_leave_it_that_is_kept_at_another_value_is_still_reverted_when_its_cause_is_undone(tmp_path):
+    run, _files, taken, left = left_alone(tmp_path)
+    run.set_similar_threshold(0.75)
+    run.undo(taken.number)
+    assert left.number not in [e.number for e in run.active_decisions()]
+    run.set_similar_threshold(0.7)
+    assert [i for i in run.open_items() if i.category == "lost_partner"] == []
 
 
 def test_the_value_is_recorded_and_set_again_by_a_reuse(tmp_path):
@@ -936,15 +957,13 @@ def test_an_old_record_with_no_value_says_it_was_made_with_0_75(tmp_path):
     assert second.similar_threshold == 0.75 and not similar_of(second)
 
 
-def test_a_record_whose_value_would_undo_a_decision_taken_here_does_not_set_it(tmp_path):
-    sources, _files = near_set(tmp_path, CLOSE)
-    theirs = Run(sources, clock=TICK, similar_threshold=0.75)
-    mine = Run(sources, clock=TICK)
-    (first,) = [i for i in similar_of(mine) if i.payload.second.value == CLOSE]
-    mine.decide(first.id, assistant.USE, value=CLOSE)
-    (lost,) = [i for i in mine.open_items() if i.category == "lost_partner"]
-    mine.decide(lost.id, assistant.LEAVE)
-    plan = mine.reuse_plan(theirs.record_text())
-    assert plan.similar_threshold == 0.7 and "would undo decisions you took" in plan.similar_note
-    mine.reuse(plan)
-    assert mine.similar_threshold == 0.7 and mine.is_decided(lost.id)
+def test_a_record_holds_the_value_a_leave_it_was_taken_at_and_a_replay_sets_the_records_value(tmp_path):
+    run, _files, _taken, left = left_alone(tmp_path)
+    run.set_similar_threshold(0.75)
+    record = read_record(run.record_text())
+    assert [e.get("similar_from") for e in record["log"]] == [None, "0.70"]
+    (tmp_path / "again").mkdir()
+    sources, _f = near_set(tmp_path / "again", CLOSE)
+    second = Run(sources, clock=TICK)
+    second.reuse(second.reuse_plan(run.record_text()))
+    assert second.similar_threshold == 0.75 and second.refusal() is None
