@@ -46,6 +46,11 @@ def _wait(page: Page) -> None:
     page.wait_for_timeout(300)
 
 
+def _expect_no_right_panel(page: Page) -> None:
+    """In HOME of this setup the panel takes no width: it is closed, not only empty."""
+    page.wait_for_function("() => { const e = document.getElementById('audit_sidebar'); return !!e && e.getBoundingClientRect().width < 1; }", timeout=30_000)
+
+
 def _decide_one_and_undo(page: Page, files: dict) -> None:
     page.set_input_files("#tl-files", [str(p) for p in files.values()])
     _wait(page)
@@ -103,6 +108,7 @@ def test_the_flag_alone_gives_the_right_panel_and_undo_works(page: Page, tmp_pat
             _wait(page)
             toggle = page.locator("button.collapse-toggle[aria-controls='audit_sidebar']")
             expect(toggle).to_be_hidden()                                              # HOME of this setup has no right panel
+            _expect_no_right_panel(page)
             page.locator("#sidebar_nav").get_by_text("Test Lab").first.click(timeout=OPENING_WAIT_MS)
             expect(page.locator("#nav_sidebar #tl-steps_nav .spv-tl-node").first).to_be_visible(timeout=60_000)
             expect(page.locator("#audit_sidebar #tl-right_view")).to_be_visible(timeout=60_000)
@@ -112,6 +118,7 @@ def test_the_flag_alone_gives_the_right_panel_and_undo_works(page: Page, tmp_pat
             _wait(page)
             expect(toggle).to_be_hidden()
             expect(page.locator("#audit_sidebar #tl-right_view")).to_be_hidden()
+            _expect_no_right_panel(page)
         finally:
             proc.terminate()
             try:

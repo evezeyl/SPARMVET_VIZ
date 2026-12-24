@@ -106,7 +106,8 @@ def test_the_tab_says_that_each_person_brings_their_own_way_to_claude():
     """Items 503 to 505: said in the tab itself, whatever the state of the helper."""
     said = str(ui.navset_tab(HelperPanel(DeploymentHelper(False, reason="off here")).tab_ui()).tagify())
     assert "a connector to Claude, not Claude Code" in said and "ships no claude program" in said
-    assert "nobody uses another person&#x27;s program" in said or "nobody uses another person's program" in said
+    assert "Do not let others use your program, plan or key: this app cannot see who reaches it." in said
+    assert "A sign-in given by variables (gateway, cloud) is not passed on." in said
 
 
 def test_which_deployments_get_a_tab():

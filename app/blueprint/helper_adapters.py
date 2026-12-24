@@ -56,19 +56,20 @@ from app.blueprint.helper_request import HelperRequest
 # Every flag the command line needs; `available()` checks each in `claude --help`.
 CLI_FLAGS = ("--print", "--output-format", "--json-schema", "--system-prompt", "--tools", "--setting-sources", "--strict-mcp-config",
              "--disable-slash-commands", "--no-session-persistence", "--model")
-# Taken out of the command's environment (items 504, 505): every variable that can give a sign-in or a key, choose another provider or send the request
-# elsewhere, so that the command uses only the person's own stored login (code.claude.com/docs/en/authentication and .../env-vars, read 2026-12-24).
-# PROVISIONAL: a person's own gateway or cloud sign-in given by a variable therefore does not work. `CLAUDE_CONFIG_DIR` (the person's own folder) stays.
-# Proxy variables (HTTPS_PROXY and others) stay: they carry the request, they give no sign-in.
-_REMOVED_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_SKIP_", "CLAUDE_CODE_OAUTH_", "CLAUDE_CODE_CLIENT_")
-_REMOVED_NAMES = ("AWS_BEARER_TOKEN_BEDROCK", "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR")
+# The command gets only the person's own stored sign-in (items 504, 505): every variable named CLAUDE* or ANTHROPIC* is taken out of its environment, except the two
+# it needs (the person's own folder, and the shell it uses on Windows). Whole families rather than single names, so that a name of a later program version is
+# covered too; the rest of the environment (path, home, language, proxy, temporary folder, certificates) stays, so that the program runs as it does for the
+# person. PROVISIONAL: a sign-in given by variables (gateway, cloud) is therefore not passed on.
+_REMOVED_PREFIXES = ("ANTHROPIC", "CLAUDE")
+_KEPT_NAMES = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH")
+_REMOVED_NAMES = ("AWS_BEARER_TOKEN_BEDROCK",)        # a sign-in of another provider, outside the two families
 # The only address the API key is sent to; `ANTHROPIC_BASE_URL` of the app's environment is not followed.
 API_ADDRESS = "https://api.anthropic.com"
 
 
 def _removed_from_the_command(name: str) -> bool:
     upper = name.upper()                                  # Windows does not tell the cases of a variable name apart
-    return upper.startswith(_REMOVED_PREFIXES) or upper in _REMOVED_NAMES
+    return upper in _REMOVED_NAMES or (upper.startswith(_REMOVED_PREFIXES) and upper not in _KEPT_NAMES)
 # One argument of a program may hold at most 128 KiB on Linux (MAX_ARG_STRLEN); the instructions go in one argument.
 _MAX_ARGUMENT_BYTES = 120_000
 _SCHEMA_TEXT = json.dumps(PROPOSAL_SCHEMA, sort_keys=True, separators=(",", ":"))

@@ -162,17 +162,20 @@ NOT_FOR_THE_COMMAND = (
     "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR", "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",
     "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE", "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
     "CLAUDE_CODE_CLIENT_CERT", "CLAUDE_CODE_CLIENT_KEY", "AWS_BEARER_TOKEN_BEDROCK",
+    "CLAUDE_CODE_SESSION_ACCESS_TOKEN", "CLAUDE_SESSION_INGRESS_TOKEN_FILE", "CLAUDE_CODE_API_BASE_URL", "CLAUDE_CODE_HOST_AUTH_ENV_VAR",
+    "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST",
+    "CLAUDE_A_NAME_OF_A_LATER_VERSION", "ANTHROPIC_A_NAME_OF_A_LATER_VERSION",      # invented: the whole families are taken out
 )
 
 
 @pytest.mark.parametrize("name", NOT_FOR_THE_COMMAND)
 def test_a_variable_that_signs_in_or_redirects_does_not_reach_the_command(session, fake, name):
-    env = {**fake.env(), name: "PLANTED-VALUE-SENTINEL", "CLAUDE_CONFIG_DIR": "/the/persons/own/folder"}
+    env = {**fake.env(), name: "PLANTED-VALUE-SENTINEL", "CLAUDE_CONFIG_DIR": "/the/persons/own/folder", "CLAUDE_CODE_GIT_BASH_PATH": "/a/shell"}
     answer = CliAdapter(MODEL, env=env).ask(build_request(session, "x"))
     assert isinstance(answer, Proposal), answer
     (call,) = fake.calls()
     assert name not in call["env_keys"]
-    assert {"CLAUDE_CONFIG_DIR", "PATH"} <= set(call["env_keys"])                    # the person's own folder stays
+    assert {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH", "PATH"} <= set(call["env_keys"])      # what the program needs stays
 
 
 def test_available_reads_the_help_of_the_installed_command(fake, tmp_path):

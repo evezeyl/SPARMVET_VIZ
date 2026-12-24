@@ -52,7 +52,8 @@ PREFERENCES_FILE = "helper_preferences.json"
 _BACKEND_WORDS = {BACKEND_CLI: "your Claude login (the claude command)", BACKEND_API: "the API"}
 # Said beside the helper in every state (items 503, 504, 505).
 OWN_WAY_LINE = ("This app is a connector to Claude, not Claude Code, and it ships no claude program. Use the claude program that you installed yourself, "
-                "or your own API key; nobody uses another person's program, plan or key.")
+                "or your own API key. Do not let others use your program, plan or key: this app cannot see who reaches it. "
+                "A sign-in given by variables (gateway, cloud) is not passed on.")
 
 
 # -- the words and the pure parts (tested without a browser) ---------------------------------------------------------------------------------------------------

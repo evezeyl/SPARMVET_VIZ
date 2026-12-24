@@ -317,7 +317,7 @@ class AppFeaturesValidator:
                 component="AppFeaturesValidator",
                 problem=f"{_UPLOAD_DATA} is true but {_UPLOAD_METADATA} is false: whoever may upload data must also be able to upload metadata",
                 location=_where(_UPLOAD_DATA, _UPLOAD_METADATA, *([_UPLOAD_HELPER] if _UPLOAD_HELPER in overrides else [])),      # the helper is named when the override switched it on
-                fix=f"Set {_UPLOAD_METADATA}: true, or set {_UPLOAD_DATA}: false. Both flags must agree.",
+                fix=f"Set {_UPLOAD_METADATA}: true, or set {_UPLOAD_DATA}: false.",
                 who="operator",
                 reference=".claude/rules/rules_app_features_flags.md (Rule 9)",
                 related=(_UPLOAD_DATA, _UPLOAD_METADATA),
