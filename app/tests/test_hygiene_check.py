@@ -247,6 +247,30 @@ def test_settings_give_paths_and_names_and_never_a_value(tmp_path, capsys):
     assert SECRET not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("content", [
+    [SECRET],
+    {"permissions": SECRET},
+    {"permissions": {"allow": 5, "additionalDirectories": True}},
+    {"hooks": [SECRET]},
+    {"hooks": {"PreToolUse": [SECRET]}},
+    {"hooks": {"PreToolUse": [{"hooks": [SECRET]}]}},
+])
+def test_a_settings_file_of_a_wrong_shape_is_said_without_a_value(tmp_path, capsys, content):
+    root = build(tmp_path, {".claude/settings.json": json.dumps(content)})
+    rows = findings(root)["settings: path or name that does not exist"]
+    assert any("unexpected shape" in row for row in rows)
+    hygiene.main([str(root), "--all"])
+    assert SECRET not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("content", [[SECRET], {"mcpServers": [SECRET]}, {"mcpServers": {"a": SECRET}}])
+def test_an_mcp_file_of_a_wrong_shape_is_said_without_a_value(tmp_path, content):
+    (tmp_path / ".mcp.json").write_text(json.dumps(content))
+    rows = hygiene.local_places(tmp_path, tmp_path / "none.json")
+    assert any("unexpected shape" in row for row in rows)
+    assert SECRET not in "\n".join(rows)
+
+
 def test_a_broken_settings_file_is_said_without_its_text(tmp_path, capsys):
     root = build(tmp_path, {".claude/settings.json": "{" + SECRET})
     assert "cannot be read" in findings(root)["settings: path or name that does not exist"][0]

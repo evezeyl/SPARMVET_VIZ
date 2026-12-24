@@ -54,7 +54,7 @@ REMOVED_NAMES = {
     "audit_phase_order.py": "removed",
     "audit_changelog_sync.py": "removed",
     "audit_parity_coverage.py": "removed: the registry tests of libs/ cover it",
-    "audit_library_tests.py": "removed: the headless test gate covers it",
+    "audit_library_tests.py": "removed: pytest runs the test files of the libraries",
     "STATE_NOW.md": "now tmpAI/coordinator/progress_<date>.md",
     ".claude/INDEX.md": "removed: search with Grep or Glob",
 }
@@ -552,7 +552,17 @@ def load_json(path: Path, shown: str, out: list[str]) -> dict:
     except (OSError, ValueError):
         out.append(f"{shown}  cannot be read as JSON (contents not shown)")
         return {}
-    return data if isinstance(data, dict) else {}
+    return shaped(data, dict, shown, out)
+
+
+def shaped(value, kind: type, shown: str, out: list[str]):
+    """The value when it has the expected kind; else one line that names the file only, and an empty value."""
+    if isinstance(value, kind):
+        return value
+    line = f"{shown}  has an unexpected shape (contents not shown)"
+    if value is not None and line not in out:
+        out.append(line)
+    return kind()
 
 
 def settings_file(path: Path, shown: str, root: Path) -> list[str]:
@@ -561,20 +571,21 @@ def settings_file(path: Path, shown: str, root: Path) -> list[str]:
     if not path.is_file():
         return out
     data = load_json(path, shown, out)
-    permissions = data.get("permissions") or {}
-    hooks = data.get("hooks") or {}
+    permissions = shaped(data.get("permissions"), dict, shown, out)
+    hooks = shaped(data.get("hooks"), dict, shown, out)
     texts = [(f"permissions.{kind}[{i}]", rule) for kind in ("allow", "deny", "ask")
-             for i, rule in enumerate(permissions.get(kind) or [])]
+             for i, rule in enumerate(shaped(permissions.get(kind), list, shown, out))]
     for event, groups in hooks.items():
         if event not in HOOK_EVENTS:
             out.append(f"{shown}  hooks: unknown hook event (key number {list(hooks).index(event) + 1})")
-        texts += [(f"hooks.{event if event in HOOK_EVENTS else '?'}", h.get("command", ""))
-                  for g in groups or [] for h in g.get("hooks") or []]
+        texts += [(f"hooks.{event if event in HOOK_EVENTS else '?'}", shaped(h, dict, shown, out).get("command", ""))
+                  for g in shaped(groups, list, shown, out)
+                  for h in shaped(shaped(g, dict, shown, out).get("hooks"), list, shown, out)]
     for key, text in texts:
         text = str(text).replace('"', "").replace(str(root) + "/", "")
         text = re.sub(r"\$\{?CLAUDE_PROJECT_DIR\}?/", "", text)
         out += [f"{shown}  {key}: {p} does not exist" for p in REPO_PATH.findall(text) if not (root / p).exists()]
-    for i, folder in enumerate(permissions.get("additionalDirectories") or []):
+    for i, folder in enumerate(shaped(permissions.get("additionalDirectories"), list, shown, out)):
         real = Path(str(folder)).expanduser()
         if not (real if real.is_absolute() else root / real).is_dir():
             out.append(f"{shown}  permissions.additionalDirectories[{i}]: no such folder")
@@ -584,9 +595,9 @@ def settings_file(path: Path, shown: str, root: Path) -> list[str]:
 def mcp_servers(servers, shown: str, known: list[str]) -> list[str]:
     """Server names whose command is an absolute path that does not exist."""
     out = []
-    for name, spec in (servers or {}).items():
+    for name, spec in shaped(servers, dict, shown, out).items():
         known.append(name)
-        command = str((spec or {}).get("command", ""))
+        command = str(shaped(spec, dict, shown, out).get("command", ""))
         if command.startswith("/") and not Path(command).exists():
             out.append(f"{shown}  MCP server {name}: its command does not exist")
     return out
@@ -620,12 +631,14 @@ def local_places(root: Path, user_config: Path) -> list[str]:
     if user_config.is_file():
         config = load_json(user_config, "user MCP configuration", out)
         out += mcp_servers(config.get("mcpServers"), "user MCP configuration", known)
-        project = (config.get("projects") or {}).get(str(main_root)) or {}
+        projects = shaped(config.get("projects"), dict, "user MCP configuration", out)
+        project = shaped(projects.get(str(main_root)), dict, "user MCP configuration", out)
         out += mcp_servers(project.get("mcpServers"), "user MCP configuration of this project", known)
     for shown in ("settings.json", "settings.local.json"):
         path = main_root / ".claude" / shown
         if path.is_file():
-            for name in load_json(path, f".claude/{shown}", out).get("enabledMcpjsonServers") or []:
+            enabled = load_json(path, f".claude/{shown}", out).get("enabledMcpjsonServers")
+            for name in shaped(enabled, list, f".claude/{shown}", out):
                 if re.fullmatch(r"[\w-]{1,40}", str(name)) and name not in of_project:
                     out.append(f".claude/{shown}  enables the MCP server {name}, which is not set up")
     return out
