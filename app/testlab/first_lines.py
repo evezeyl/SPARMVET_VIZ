@@ -3,7 +3,7 @@ the text is right. Every TEST_LAB tool that reads a file uses this one box. Cell
 nothing active there.
 
 # @deps
-# provides: function:box, function:from_file, function:has_rows, constant:CUT, constant:CUT_SIGN
+# provides: function:box, function:from_file, function:has_rows, constant:CUT, constant:CUT_SIGN, constant:COLUMNS
 # consumes: libs/test_lab/src/test_lab/reading.py (first_lines, spell), app/testlab/words.py
 # consumed_by: app/testlab/screen.py, app/handlers/test_lab_handlers.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 4.2)
@@ -18,6 +18,7 @@ from shiny import ui
 from app.testlab import words
 
 LINES = 5          # PROVISIONAL
+COLUMNS = 20       # columns that are shown (PROVISIONAL)
 CUT = 60           # characters of a cell that are shown (PROVISIONAL)
 CUT_SIGN = "... (cut)"
 
@@ -39,11 +40,15 @@ def box(file: str, headers: Sequence[str], rows: Sequence[Sequence[str]], *, enc
         spelled = spelled or text != cut
         return text + (CUT_SIGN if len(cell) > CUT else "")
 
-    head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(shown(h)) for h in headers]))
-    body = ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(shown(c)) for c in row]) for row in list(rows)[:LINES]])
+    first = list(rows)[:LINES]
+    columns = max([len(headers), *map(len, first)])
+    head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(shown(h)) for h in headers[:COLUMNS]]))
+    body = ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(shown(c)) for c in row[:COLUMNS]]) for row in first])
     inside = [ui.tags.summary(words.first_lines_title(file, LINES, encoding, separator)),
               ui.div(words.FIRST_LINES_HELP, class_="spv-tl-note"),
               ui.div(ui.tags.table(head, body, class_="spv-tl-table spv-tl-first"), class_="spv-tl-tablewrap")]
+    if columns > COLUMNS:
+        inside.append(ui.div(words.first_columns(COLUMNS, columns), class_="spv-tl-note"))
     if spelled:
         inside.append(ui.div(words.FIRST_LINES_SPELLED, class_="spv-tl-note"))
     parts = []

@@ -544,6 +544,31 @@ def test_the_line_at_the_top_says_how_many_pairs_were_left_out_for_their_numbers
     assert "2 ids without a match differ only in the numbers from other ids" in m.summary()
 
 
+def test_no_line_about_numbers_at_the_top_when_nothing_is_counted_and_the_check_is_off(tmp_path):
+    m = _model(tmp_path)
+    m.set_numbers_check(False)
+    for name, text in (("meta.tsv", "sample_id\nzz\n"), ("data.tsv", "sample_id\nzz\nqq\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    _read_set(m, {n: tmp_path / n for n in ("meta.tsv", "data.tsv")}, {"meta.tsv": "sample_id", "data.tsv": "sample_id"}, "meta.tsv")
+    m.check()
+    assert "in the numbers" not in m.summary()
+
+
+def test_a_decision_kept_after_the_tick_is_removed_says_the_check_is_off(tmp_path):
+    m = _model(tmp_path)
+    for name, text in (("meta.tsv", "sample_id\nS001\nzz\n"), ("data.tsv", "sample_id\nS011\nzz\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    _read_set(m, {n: tmp_path / n for n in ("meta.tsv", "data.tsv")}, {"meta.tsv": "sample_id", "data.tsv": "sample_id"}, "meta.tsv")
+    m.check()
+    view = m.item_view()
+    m.press(view.item_id, next(b for b in view.buttons if b.label.startswith("Use S001 for")).key)
+    m.set_numbers_check(False)
+    (decision,) = m.decisions()
+    assert decision.text.endswith(words.similar_kept_note(check_off=True)) and "value set now" not in decision.text
+    assert "check for a typing error in the numbers is off" in decision.text
+    assert "not asked at this value" not in m.set_similar_threshold(0.9)
+
+
 def test_the_tick_for_typing_errors_in_the_numbers_is_on_at_the_start_and_turning_it_off_is_said(tmp_path):
     m = _model(tmp_path)
     assert m.numbers_check

@@ -241,7 +241,8 @@ class SimilarFound:
 @dataclass(frozen=True)
 class SimilarResult:
     """`pairs` strongest ratio first; `compared` is how many pairs were looked at; `skipped` is a plain sentence when there were too many to compare (then no pair is given).
-    `numbers_only` are the pairs that are alike enough, differ only in their numbers and do not meet `numbers_pair_suggested`, so they are left out; each is `(first, second)`, sorted."""
+    `numbers_only` are the pairs that differ only in their numbers and are left out (they do not meet `numbers_pair_suggested`, or the check is off), however alike they are;
+    each is `(first, second)`, sorted."""
     pairs: Tuple[SimilarFound, ...] = ()
     compared: int = 0
     skipped: Optional[str] = None
@@ -293,7 +294,8 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair that meets `numbers_pair_suggested` is offered whatever
     the threshold, when `numbers_check` is on. A pair of two ids that are both present in
     every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered. A pair that differs only in its numbers is
-    offered only when `numbers_pair_suggested` says so and `numbers_check` is on (the user of TEST_LAB may turn it off); else it is listed in `numbers_only`. Only ids
+    offered only when `numbers_pair_suggested` says so and `numbers_check` is on (the user of TEST_LAB may turn it off); else it is listed in `numbers_only`, whatever
+    `threshold` is: the count must say what was left out. Only ids
     with no match in another file are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
 
     `found_in` maps each value to the files (tables) it is in; `universe` is every file of the set. With fewer than two files nothing is compared. This is the one
@@ -314,8 +316,8 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     key1 = {v: cleaned(v) for v in values}
     key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
     cand_set = set(candidates)
-    # two ids can be a typing error of each other only when they are the same text apart from which digits stand there: a cheap test before the rule
-    shape = {v: _DIGIT.sub("0", k) for v, k in key1.items()} if numbers_check else {}
+    # two ids can differ only in their numbers only when they are the same text apart from the numbers: a cheap test before the rule
+    shape = {v: _DIGIT_RUN.sub("\0", _ascii_digits(k)) for v, k in key1.items()}
     out, compared, numbers_only = [], 0, []
     for c in candidates:
         sm = difflib.SequenceMatcher(None, autojunk=False)
@@ -330,9 +332,14 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
             if set(group_of.get(c, ())) & set(group_of.get(o, ())):
                 continue                                     # already offered as a group
             compared += 1
+            typo = False
+            if shape[c] == shape[o] and differ_only_in_numbers(c, o):
+                typo = numbers_check and numbers_pair_suggested(c, o, seen_in[c], seen_in[o])
+                if not typo:
+                    numbers_only.append(tuple(sorted((c, o))))       # before the value is looked at: every left-out pair is counted
+                    continue
             ratio = 0.0
             sm.set_seq1(key1[o])
-            typo = numbers_check and shape[c] == shape[o] and numbers_pair_suggested(c, o, seen_in[c], seen_in[o])
             if typo or (sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold):
                 ratio = sm.ratio()
             if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted
@@ -343,9 +350,6 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
                 ratio = max(ratio, tok.ratio())
             if typo or ratio >= threshold:
                 first, second = sorted((c, o))
-                if differ_only_in_numbers(first, second) and not (numbers_check and numbers_pair_suggested(first, second, seen_in[first], seen_in[second])):
-                    numbers_only.append((first, second))
-                    continue
                 out.append((ratio, first, second))
     found = []
     for ratio, first, second in sorted(out, key=lambda x: (-x[0], x[1], x[2])):

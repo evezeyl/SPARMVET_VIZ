@@ -74,7 +74,17 @@ def test_a_very_long_cell_is_cut_with_a_sign_and_a_very_wide_file_scrolls(tmp_pa
     path = _file(tmp_path, "w.tsv", ("\t".join(f"c{i}" for i in range(400)) + "\n" + "x" * 300_000 + "\t1" * 399 + "\n").encode())
     html = _html(path)
     assert "x" * first_lines.CUT + first_lines.CUT_SIGN in html and "x" * (first_lines.CUT + 1) not in html
-    assert "<th>c399</th>" in html and "spv-tl-tablewrap" in html
+    assert "spv-tl-tablewrap" in html
+
+
+@pytest.mark.parametrize("columns", [1, first_lines.COLUMNS, first_lines.COLUMNS + 1, 400])
+def test_a_fixed_number_of_columns_is_shown_and_the_number_in_the_file_is_said(tmp_path, columns):
+    lines = ["\t".join(f"c{i}" for i in range(columns)), "\t".join(f"v{i}" for i in range(columns))]
+    html = _html(_file(tmp_path, "w.tsv", ("\n".join(lines) + "\n").encode()))
+    shown = min(columns, first_lines.COLUMNS)
+    assert html.count("<th>") == shown and html.count("<td>") == shown and f"<th>c{shown - 1}</th>" in html
+    note = words.first_columns(first_lines.COLUMNS, columns)
+    assert (note in html) == (columns > first_lines.COLUMNS)
 
 
 def test_invisible_characters_are_written_out(tmp_path):

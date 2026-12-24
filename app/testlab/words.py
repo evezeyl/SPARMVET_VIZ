@@ -59,6 +59,10 @@ def first_lines_title(file: str, lines: int, encoding: str, separator: str) -> s
     return f"First {lines} lines of {file}{how}"
 
 
+def first_columns(shown: int, total: int) -> str:
+    return f"Only the first {shown} columns are shown. The file has {total:,} columns in all."
+
+
 def first_lines_failed(file: str, why: str) -> str:
     return f"The first lines of {file} cannot be shown: {why}"
 
@@ -378,8 +382,9 @@ def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -
     return text
 
 
-def similar_kept_note() -> str:
-    return "(This is not asked at the value set now. The decision stays.)"
+def similar_kept_note(check_off: bool = False) -> str:
+    why = ": the check for a typing error in the numbers is off" if check_off else " at the value set now"
+    return f"(This is not asked{why}. The decision stays.)"
 
 TITLE_MISMATCH = "A possible match, a guess"      # ids joined by another rule than alike spellings (test_lab.mismatches)
 REASON_LABEL = "Why keep it this way? (optional, written in the record)"

@@ -103,8 +103,23 @@ def test_the_same_number_written_otherwise_is_not_a_difference_of_numbers(first,
     assert similar(first, second).numbers_only == ()
 
 
-def test_a_pair_below_the_value_is_not_counted():
-    assert similar("abc1", "abc2", 0.99).numbers_only == ()
+@pytest.mark.parametrize("check", [True, False])
+@pytest.mark.parametrize("threshold", [0.75, 0.99, 1.0])
+@pytest.mark.parametrize("first,second", [("S1", "S234"), ("S12", "S34"), ("A100", "A2000"), ("7", "4095")])
+def test_a_left_out_pair_is_counted_whatever_the_value(first, second, threshold, check):
+    result = vv.similar_pairs({first: {"a"}, second: {"b"}}, {"a", "b"}, None, threshold, 1000, numbers_check=check)
+    assert result.pairs == () and result.numbers_only == (tuple(sorted((first, second))),)
+
+
+@pytest.mark.parametrize("threshold", [0.75, 1.0])
+def test_a_short_pair_with_the_check_off_is_counted(threshold):
+    result = vv.similar_pairs({"S1": {"a"}, "S2": {"b"}}, {"a", "b"}, None, threshold, 1000, numbers_check=False)
+    assert result.pairs == () and result.numbers_only == (("S1", "S2"),)
+
+
+def test_an_id_without_a_match_is_counted_against_one_with_a_match_and_not_two_matched_ids():
+    result = vv.similar_pairs({"S1": {"a", "b"}, "S2": {"a", "b"}, "S3": {"a"}}, {"a", "b"}, None, 1.0, 1000)
+    assert result.numbers_only == (("S1", "S3"), ("S2", "S3"))
 
 
 def test_leading_zeros_stays_its_own_kind():
@@ -119,7 +134,7 @@ def test_a_short_pair_below_the_value_is_offered_by_the_rule_and_not_when_the_ch
     result = similar(first, second, 1.0)
     assert offered(result) == [(first, second)] and result.pairs[0].ratio < 1.0 and result.numbers_only == ()
     off = vv.similar_pairs({first: {"a"}, second: {"b"}}, {"a", "b"}, None, 0.5, 1000, numbers_check=False)
-    assert off.pairs == ()
+    assert off.pairs == () and off.numbers_only == ((first, second),)
 
 
 def test_the_value_does_not_bring_in_a_short_pair_that_does_not_meet_the_rule():

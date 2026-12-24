@@ -748,6 +748,12 @@ class Run:
                                                  or (not self._numbers_check and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0])))]
         return frozenset(pairs + [e.number for e in left if asked.get(e.item) != e.signature])
 
+    def not_suggested_by_check(self) -> frozenset:
+        """The part of `not_suggested` that is not asked because the check for a typing error in the numbers is off, at any value of the similar spellings."""
+        if self._numbers_check:
+            return frozenset()
+        return frozenset(e.number for e in self.active_decisions() if e.kind == "SimilarPair" and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0]))
+
     def _asked_at_its_value(self, entry: LogEntry) -> bool:
         """Whether the question a "leave it" answered is still there at the value of the similar spellings it was taken at (so only the value changed, not the question)."""
         if entry.similar_from is None:
@@ -1611,10 +1617,10 @@ class Run:
             if not missing:
                 lines.append("  none: every file has every id of the other files.")
         active = self.active_decisions()
-        below = self.not_suggested()
+        below, by_check = self.not_suggested(), self.not_suggested_by_check()
         lines += ["", f"Similar spellings were suggested from {self._threshold:.2f} alike (0 to 1)."]
         left_out = st.findings.similar.numbers_only
-        if left_out or not self._numbers_check:
+        if left_out:
             lines.append(numbers_only_line(left_out, self._numbers_check))
         lines += ["", f"Your decisions: {len(active)}"]
         for position, e in enumerate(active, 1):                 # the number the screen shows; the log number is added when it differs
@@ -1629,7 +1635,8 @@ class Run:
                 extra = f" `{vv.spelled(e.value)}`" if e.value is not None else ""
                 extra += "".join(f" `{vv.spelled(m)}` -> `{vv.spelled(t)}`" for m, t in e.typed)
                 extra += f" line {e.line}" if e.line is not None else ""
-                extra_after = " (not asked at the value set now; the decision stays)" if e.number in below else ""
+                why_not = "not asked: the check for a typing error in the numbers is off" if e.number in by_check else "not asked at the value set now"
+                extra_after = f" ({why_not}; the decision stays)" if e.number in below else ""
                 if e.why:
                     extra += f" (suggested: {e.why})"
                 if e.reason:

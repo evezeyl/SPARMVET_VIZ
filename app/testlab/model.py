@@ -739,7 +739,7 @@ class PrepareModel:
         self._current = ""
         self._drop_question()
         now = {i.id for i in run.open_items() if i.category == "similar"}
-        return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested()))
+        return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested() - run.not_suggested_by_check()))
 
     @property
     def numbers_check(self) -> bool:
@@ -909,7 +909,7 @@ class PrepareModel:
             return stop
         left_out = run.numbers_only()
         return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions,
-                                  assistant.numbers_only_line(left_out, run.numbers_check) if left_out or not run.numbers_check else "")
+                                  assistant.numbers_only_line(left_out, run.numbers_check) if left_out else "")
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:
@@ -1376,7 +1376,7 @@ class PrepareModel:
         """The decisions in force, each with its number (Undo takes the number)."""
         run = self._need_run()
         settled = self._settled_now(run)
-        below = run.not_suggested()
+        below, by_check = run.not_suggested(), run.not_suggested_by_check()
         out = []
         for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
@@ -1396,7 +1396,7 @@ class PrepareModel:
             if e.reason:
                 text = f"{text}. {words.decision_reason(vv.spelled(e.reason))}"
             if e.number in below:
-                text = f"{text} {words.similar_kept_note()}"
+                text = f"{text} {words.similar_kept_note(check_off=e.number in by_check)}"
             out.append(DecisionView(e.number, text, ordinal, settled.get(e.number)))
         return tuple(out)
 

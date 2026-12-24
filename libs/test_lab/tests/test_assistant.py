@@ -1074,9 +1074,35 @@ def test_a_decision_taken_on_such_a_pair_stays_and_is_marked_when_the_check_is_t
     assert [e.kind for e in run.log] == ["SimilarPair"] and len(run.not_suggested()) == 1
     assert ["S001" for _ in run.tables_now()[1].rows if _[0] == "S011"] == []          # the decision still applies: S011 stays replaced
     run.write(tmp_path / "out")
-    assert "(not asked at the value set now; the decision stays)" in (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    report = (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert "(not asked: the check for a typing error in the numbers is off; the decision stays)" in report and "not asked at the value" not in report
+    assert run.not_suggested_by_check() == run.not_suggested()
     run.set_numbers_check(True)
     assert not run.not_suggested()
+
+
+@pytest.mark.parametrize("check", [True, False])
+def test_no_line_about_numbers_when_no_id_is_counted(tmp_path, check):
+    run = Run(near_set(tmp_path)[0], clock=TICK)
+    run.set_numbers_check(check)
+    assert run.numbers_only() == 0
+    (item,) = similar_of(run)
+    run.decide(item.id, assistant.NOT_SAME)
+    run.write(tmp_path / "out")
+    report = (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
+    assert "only in the numbers" not in report and "error in the numbers" not in report
+
+
+@pytest.mark.parametrize("threshold", [0.6, 1.0])
+def test_short_ids_without_a_match_are_counted_whatever_the_value_with_the_check_off(tmp_path, threshold):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", tsv(["id"], ["S1"], ["zz"]))
+    data = put(d, "data.tsv", tsv(["id"], ["S2"], ["zz"]))
+    run = Run([src(meta, id_column="id", is_metadata=True), src(data, id_column="id")], clock=TICK)
+    run.set_similar_threshold(threshold)
+    run.set_numbers_check(False)
+    assert similar_of(run) == [] and run.numbers_only() == 2
 
 
 def test_a_replayed_decision_is_not_applied_when_one_of_the_ids_has_a_match_now(tmp_path):
