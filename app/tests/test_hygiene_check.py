@@ -2,6 +2,7 @@
 made-up tree is found, and a clean tree gives none."""
 import datetime as dt
 import importlib.util
+import json
 import subprocess
 from pathlib import Path
 
@@ -154,3 +155,130 @@ def test_an_exemption_that_matches_nothing_is_listed(tmp_path, monkeypatch):
     found, info = hygiene.run(root, TODAY)
     assert not found["dated or versioned name"]
     assert info["exemptions that match nothing"] == ["name  config/gone_old.yaml"]
+
+
+# ---------------------------------------------------------------- what agents are told to use (item 480)
+
+SCRIPT = "import argparse\nap = argparse.ArgumentParser()\nap.add_argument('--only')\n"
+RUNNER = "case $1 in\n  friday|all) ;;\nesac\n"
+TOOLS = {"assets/scripts/tool.py": SCRIPT, "scripts/run_audits.sh": RUNNER,
+         ".claude/agents/scout.md": "# Scout\n", ".claude/skills/tidy/SKILL.md": "# Tidy\n"}
+NAMES = "CLAUDE.md HOME.md tasks.md tool.py run_audits.sh scout.md\n"
+
+GOOD_USE = ("`assets/scripts/tool.py --only x --help`, `scripts/run_audits.sh friday`, the `scout` agent, the `tidy` skill, "
+            "the `PreToolUse` hook, Agent(scout), a `opus` agent.\n```bash\n./.venv/bin/python -m pytest \\\n"
+            "  assets/scripts/tool.py --ignore=x\n./.venv/bin/python assets/scripts/tool.py --only a -- other --flag\n```\n")
+
+
+def test_named_things_that_exist_give_nothing(tmp_path):
+    assert findings(build(tmp_path, {**TOOLS, ".claude/rules/rules_x.md": GOOD_USE, "CLAUDE.md": NAMES})) == {}
+
+
+USES = [
+    ("command or flag that does not exist", "`assets/scripts/tool.py --gone`\n", "no flag --gone"),
+    ("command or flag that does not exist", "```\npython assets/scripts/nothing.py\n```\n", "assets/scripts/nothing.py: no such script"),
+    ("command or flag that does not exist", "`scripts/run_audits.sh monday`\n", "no run word monday"),
+    ("removed thing still named", "Read tree.txt first.\n", "tree.txt"),
+    ("unknown agent, skill or hook event", "Ask the `helper` agent.\n", "agent helper"),
+    ("unknown agent, skill or hook event", "tools: Agent(scout, ghost)\n", "agent ghost"),
+    ("unknown agent, skill or hook event", "Run the `shine` skill.\n", "skill shine"),
+    ("unknown agent, skill or hook event", "The `PreToolRun` hook.\n", "hook event PreToolRun"),
+]
+
+
+@pytest.mark.parametrize("kind, text, expected", USES)
+def test_a_named_thing_that_does_not_exist_is_found(tmp_path, kind, text, expected):
+    found = findings(build(tmp_path, {**TOOLS, ".claude/rules/rules_y.md": text, "CLAUDE.md": NAMES + "rules_y.md\n"}))
+    assert any(expected in item for item in found.get(kind, [])), found
+
+
+def test_the_same_short_instruction_in_two_agent_places(tmp_path):
+    line = "- Run the tests of the changed files before you report, and say the result in one line of the block.\n"
+    assert 80 <= len(line) < hygiene.MIN_PARAGRAPH
+    two = findings(build(tmp_path, {".claude/agents/a.md": line, ".claude/rules/rules_x.md": line, "CLAUDE.md": "HOME.md tasks.md\n"}))
+    assert any(".claude/agents/a.md:1" in item for item in two["same instruction in two places"])
+
+
+# ---------------------------------------------------------------- kept pages (item 482)
+
+
+def test_the_kept_pages_are_these_and_only_a_missing_path_is_said_of_them(tmp_path):
+    assert hygiene.KEPT == (".claude/design/feature_extension/", ".claude/design/maps_advanced_geo.md",
+                            ".claude/design/spaces/FUTURE_SPACES.md")
+    assert not any(Path(k).stem in stems for k in hygiene.KEPT for stems in hygiene.KNOWN_DESIGN.values())
+    bad = f"Read tree.txt. Choose a {RETIRED}. See `app/gone.py`.\n\n{LONG}\n"
+    pages = {".claude/design/feature_extension/idea_2027-01-02.md": bad, ".claude/design/maps_advanced_geo.md": bad,
+             ".claude/design/spaces/FUTURE_SPACES.md": bad}
+    found = findings(build(tmp_path, pages))
+    kept = {kind: [i for i in items if any(k in i for k in hygiene.KEPT)] for kind, items in found.items()}
+    assert [kind for kind, items in kept.items() if items] == ["broken reference"], found
+
+
+def test_design_places_nothing_names_are_candidates_not_findings(tmp_path):
+    root = build(tmp_path, {".claude/design/studies/lost/a.md": "x\n", ".claude/design/studies/used/a.md": "x\n",
+                            ".claude/tasks/tasks.md": CLEAN[".claude/tasks/tasks.md"] + "Source: studies/used/\n"})
+    found, info = hygiene.run(root, TODAY)
+    listed = info["design and study places nothing current names (read at level 2; not a list to remove)"]
+    assert listed == [".claude/design/studies/lost/"]
+    assert not any("studies/lost" in item for items in found.values() for item in items)
+
+
+# ---------------------------------------------------------------- settings, start pages, MCP configuration, memory
+
+SECRET = "hunter2-planted-secret"
+SETTINGS = {
+    "env": {"TOKEN": SECRET},
+    "permissions": {"allow": [f"Bash(TOKEN={SECRET} python scripts/gone.py)", "Bash(ls *)", "Read(libs/**/*.py)"],
+                    "additionalDirectories": [f"/{SECRET}/nowhere"]},
+    "hooks": {"PreToolUse": [{"hooks": [{"command": f"X={SECRET} python \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/gone.py"}]}],
+              SECRET: []},
+}
+
+
+def test_settings_give_paths_and_names_and_never_a_value(tmp_path, capsys):
+    root = build(tmp_path / "repo", {".claude/settings.json": json.dumps(SETTINGS)})
+    rows = findings(root)["settings: path or name that does not exist"]
+    assert [r.split("  ", 1)[1] for r in rows] == [
+        "hooks: unknown hook event (key number 2)",
+        "permissions.allow[0]: scripts/gone.py does not exist",
+        "hooks.PreToolUse: .claude/hooks/gone.py does not exist",
+        "permissions.additionalDirectories[0]: no such folder"]
+    hygiene.main([str(root), "--all"])
+    assert SECRET not in capsys.readouterr().out
+
+
+def test_a_broken_settings_file_is_said_without_its_text(tmp_path, capsys):
+    root = build(tmp_path, {".claude/settings.json": "{" + SECRET})
+    assert "cannot be read" in findings(root)["settings: path or name that does not exist"][0]
+    hygiene.main([str(root), "--all"])
+    assert SECRET not in capsys.readouterr().out
+
+
+def test_untracked_places_are_read_only_with_their_switch(tmp_path):
+    root = build(tmp_path / "repo", {
+        ".claude/settings.local.json": json.dumps({"permissions": {"allow": ["Bash(python app/gone.py)"]},
+                                                   "enabledMcpjsonServers": ["tracker"], "env": {"K": SECRET}}),
+        "tmpAI/start/START.md": f"{SECRET} read `app/old_page.md`\n"})
+    config = tmp_path / "user.json"
+    config.write_text(json.dumps({"mcpServers": {"tracker": {"command": "/nowhere/x", "env": {"K": SECRET}}}}), encoding="utf-8")
+    assert findings(root) == {}
+    found, _info = hygiene.run(root, TODAY, local=True, user_config=config)
+    rows = found["untracked: settings, start pages, MCP configuration"]
+    assert rows == [".claude/settings.local.json  permissions.allow[0]: app/gone.py does not exist",
+                    "tmpAI/start/START.md:1  app/old_page.md does not exist",
+                    "user MCP configuration  MCP server tracker: its command does not exist",
+                    ".claude/settings.local.json  enables the MCP server tracker, which is not set up"]
+    assert SECRET not in "".join(rows)
+
+
+def test_memory_is_read_only_with_its_switch_and_no_text_is_copied(tmp_path):
+    root = build(tmp_path / "repo")
+    memory = tmp_path / "memory"
+    memory.mkdir()
+    (memory / "note.md").write_text(f"{SECRET}: see tree.txt and `libs/gone.py`\n", encoding="utf-8")
+    assert findings(root) == {}
+    found, _info = hygiene.run(root, TODAY, memory=memory)
+    assert [r.split(" (")[0] for r in found["memory folder"]] == ["memory/note.md:1  tree.txt", "memory/note.md:1  libs/gone.py does not exist"]
+    assert SECRET not in "".join(found["memory folder"])
+    assert (memory / "note.md").read_text(encoding="utf-8").startswith(SECRET)
+

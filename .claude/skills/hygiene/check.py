@@ -8,19 +8,24 @@ Broken references come from assets/scripts/check_doc_links.py and retired words 
 assets/scripts/audit_old_words.py (both are called, not copied).
 
 Never read: tmp.md, USER_DIRECTORY/, EVE_WORK, .claude/outdated/, .claude/worktrees/, tmp/, tmpAI/.
+Read only with a switch (not tracked by git, on the machine of the user): --local reads
+.claude/settings.local.json, the start pages in tmpAI/start/ and the MCP configuration; --memory
+reads the memory folder of this project. From a settings or memory file only paths and names are
+printed, never a value or a line of text.
 
 Every check reads words, not meaning: a finding is a place to look at, not a verdict, and a clean
 result does not prove there is no contradiction (level 2, `/hygiene full`, reads for that).
 Tune the lists at the top of this file when a finding is a false positive.
 
 Usage:
-  ./.venv/bin/python .claude/skills/hygiene/check.py [root] [--all] [--fail] [--today YYYY-MM-DD]
+  ./.venv/bin/python .claude/skills/hygiene/check.py [root] [--all] [--fail] [--local] [--memory] [--today YYYY-MM-DD]
 """
 
 import argparse
 import contextlib
 import datetime as dt
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -28,6 +33,41 @@ from collections import defaultdict
 from pathlib import Path
 
 # ---------------------------------------------------------------- lists to tune
+
+# Kept on purpose (FOR_EVE item 482): possible future features. No check here proposes to retire, move, merge or
+# shorten them; the only finding inside them is a path that does not exist. Moving one needs the user's yes.
+KEPT = (".claude/design/feature_extension/", ".claude/design/maps_advanced_geo.md", ".claude/design/spaces/FUTURE_SPACES.md")
+
+# Things that were removed, and where to look now. Not the list of assets/scripts/audit_old_words.py: that one
+# holds retired configuration WORDS with its own allowed phrases and exit code; these are file names.
+REMOVED_NAMES = {
+    "tree.txt": "removed: search with Grep, Glob or git ls-files",
+    "audit_triage_protocol.md": "now .claude/workflows/audits.md",
+    "audit_routine_registry.md": "now .claude/workflows/audits.md",
+    "schedule_commands.md": "now .claude/workflows/audits.md",
+    "ingestion_testing.md": "now rules_verification_testing.md section 3",
+    "transformer_testing.md": "now rules_verification_testing.md section 3",
+    "viz_factory_testing.md": "now rules_verification_testing.md section 3",
+    "verification_protocol.md": "now rules_verification_testing.md section 3",
+    "ui_data_analysis_recipe_integration_testing.md": "now rules_ui_dashboard.md section 6",
+    "debug_runner.py": "removed: see libs/viz_factory/tests/README.md",
+    "audit_phase_order.py": "removed",
+    "audit_changelog_sync.py": "removed",
+    "audit_parity_coverage.py": "removed: the registry tests of libs/ cover it",
+    "audit_library_tests.py": "removed: the headless test gate covers it",
+    "STATE_NOW.md": "now tmpAI/coordinator/progress_<date>.md",
+}
+
+BUILTIN_AGENTS = {"general-purpose", "explore", "plan", "fork", "claude"}
+MODEL_NAMES = {"opus", "sonnet", "haiku", "fable"}
+EXTERNAL_SKILLS = {"rapid-learning", "dataviz"}  # installed outside this repository
+HOOK_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "PermissionDenied", "Notification",
+               "UserPromptSubmit", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionStart", "SessionEnd",
+               "PreCompact", "PostCompact", "Setup", "TeammateIdle", "TaskCompleted", "ConfigChange", "WorktreeCreate",
+               "WorktreeRemove", "InstructionsLoaded", "Elicitation", "ElicitationResult"}
+# Where instructions to agents stand.
+AGENT_PLACES = re.compile(r"^(CLAUDE\.md|AGENT_GUIDE\.md|\.claude/(rules|workflows|agents|skills)/.*\.md)$")
+MIN_INSTRUCTION = 80  # characters: the same instruction in two agent places
 
 # Never read, whether tracked or not.
 NEVER_READ = re.compile(r"(^|/)tmp\.md$|(^|/)(USER_DIRECTORY|EVE_WORK|tmp|tmpAI)/|^\.claude/(outdated|worktrees)/")
@@ -51,7 +91,7 @@ KNOWN_DESIGN = {
                                    "home_guardrail_gaps"],
     "leaves git": ["home_redesign_intent_and_consequences", "home_stage2_mechanism_spec", "home_audit_reading_guide",
                    "ui_panel_map_current", "functionality_dependency_map", "app_features_capability_matrix", "adr076_mvp"],
-    "not judged yet": ["adr076_mvp2_backend_options", "adr_100_recipe_format_1_draft", "maps_advanced_geo",
+    "not judged yet": ["adr076_mvp2_backend_options", "adr_100_recipe_format_1_draft",
                        "home_observations_and_future", "recipe_format_work_order", "recipe_review_st22_2026-11-11",
                        "viz_rename_impact_2026-11-15"],
 }
@@ -68,7 +108,9 @@ _MOVED = [_DESIGN + n for n in ("app_features_scoping_guide.md", "data_engine.md
 _MOVED_ALL = _MOVED + [_DESIGN + "recipe_format_spec.md", _DESIGN + "spaces/BLUEPRINT.md"]
 _COORDINATOR = (".claude/agents/coordinator.md", ".claude/workflows/decision_compliance.md")  # kept equal on purpose (a test requires it)
 EXEMPT_TWICE = [(frozenset(files), start) for files, start in [
-    *((_COORDINATOR, f"- {letter}. ") for letter in "abcde"),
+    *((_COORDINATOR, f"- {letter}. ") for letter in "abcdefgh"),
+    # an agent file is read alone, so the three viewpoints each carry the same line
+    ([f".claude/agents/panel-{who}.md" for who in ("architect", "developer", "scientist")], "- what the user must be told to choose well"),
     # the same introduction over different content, in the pages the old rules files were moved to
     (_MOVED, "from uiimplementationcontract.md (moved"),
     ([_DESIGN + n for n in ("app_features_scoping_guide.md", "recipe_format_spec.md", "spaces/BLUEPRINT.md", "spaces/HOME.md")],
@@ -190,6 +232,8 @@ def design_pages(repo: Repo) -> tuple[list[str], list[str]]:
     new, known, folders = [], [], defaultdict(int)
     for f in repo.files:
         if not f.startswith(".claude/design/") or f.startswith(".claude/design/spaces/") or not f.endswith((".md", ".qmd")):
+            continue
+        if f.startswith(KEPT):
             continue
         parts = f.split("/")
         if len(parts) > 3:
@@ -341,18 +385,7 @@ def written_twice(repo: Repo, used: set) -> tuple[list[str], list[str]]:
             if len(text) >= MIN_PARAGRAPH and not BANNERS.match(text):
                 texts[text].setdefault(f, n)
 
-    def show(found):
-        rows = []
-        for text, places in found.items():
-            if len(places) < 2:
-                continue
-            exempt = [e for e in EXEMPT_TWICE if e[0] == frozenset(places) and text.startswith(e[1])]
-            if exempt:
-                used.update(("twice", e[0], e[1]) for e in exempt)
-            else:
-                rows.append(" = ".join(f"{f}:{n}" for f, n in sorted(places.items())) + f'  "{text[:60]}"')
-        return sorted(rows)
-    return show(headings), show(texts)
+    return twice(headings, used), twice(texts, used)
 
 
 CLAUSE_END = re.compile(r";|\. ")
@@ -401,10 +434,236 @@ def sizes(repo: Repo, today: dt.date) -> list[str]:
     return out
 
 
+# ---------------------------------------------------------------- what agents are told to use
+
+COMMAND = re.compile(r"(?<![\w/.$-])(?:\./)?((?:scripts|assets/scripts|app|libs|\.claude/skills)/[\w./-]+\.(?:py|sh))(?!\w)([^`|;&\n]*)")
+
+
+def commands(repo: Repo) -> list[str]:
+    """A script, flag or run word that a document names and the script does not have. The scripts are read, not run."""
+    links = load_script(SCRIPTS_ROOT, "check_doc_links")
+    out = []
+    for f in sorted({*repo.live_docs(), *(f for f in repo.files if AGENT_PLACES.search(f))}):
+        fenced, carried = False, ""
+        for n, line in enumerate(repo.lines(f), 1):
+            if line.lstrip().startswith("```"):
+                fenced = not fenced
+            started = carried  # the lines before this one of a command continued with a backslash
+            carried = f"{started}{line.rstrip()[:-1]} " if line.rstrip().endswith("\\") else ""
+            if MISSING_ON_PURPOSE.search(line):
+                continue
+            for m in COMMAND.finditer(line):
+                before = started + line[:m.start()]
+                script, rest = m.group(1), m.group(2).split(" -- ")[0].split(" #")[0].split(")")[0]
+                if re.search(r"\b(shiny run|pytest)\b[^`|;&]*$", before):
+                    continue  # the script is an argument of another program, whose flags these are
+                if "..." in script or (links and links.PLACEHOLDER.search(script)):
+                    continue
+                if not (repo.root / script).is_file():
+                    run = fenced or re.search(r"(python[\d.]*|bash)\"?\s+(\./)?$", before) or " --" in rest
+                    if run and f"`{script}`" not in line:  # that form is a broken reference already
+                        out.append(f"{f}:{n}  {script}: no such script")
+                    continue
+                source = (repo.root / script).read_text(encoding="utf-8", errors="ignore")
+                for flag in re.findall(r"(?<![\w-])--[a-z][\w-]*", rest):
+                    there = flag == "--help" or (flag in source if script.endswith(".sh") else
+                                                 f'"{flag}"' in source or f"'{flag}'" in source
+                                                 or (flag.startswith("--no-") and "BooleanOptionalAction" in source))
+                    if not there:
+                        out.append(f"{f}:{n}  {script}: no flag {flag}")
+                word = re.match(r" +([a-z]+)(?![\w./=-])", rest)
+                closes = line[m.end():m.end() + 1] == "`" or fenced
+                if script.endswith("run_audits.sh") and word and closes and not re.search(rf"\b{word.group(1)}[|)]", source):
+                    out.append(f"{f}:{n}  {script}: no run word {word.group(1)}")
+    return out
+
+
+def removed_names(f: str, lines: list[str]) -> list[str]:
+    out = []
+    for n, line in enumerate(lines, 1):
+        if MISSING_ON_PURPOSE.search(line) or re.search(r"\breplace[sd]?\b", line, re.I):
+            continue
+        out += [f"{f}:{n}  {name} ({now})" for name, now in REMOVED_NAMES.items()
+                if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", line)]
+    return out
+
+
+def unknown_names(repo: Repo) -> list[str]:
+    """Agent, skill and hook event names that nothing defines."""
+    agents = {Path(f).stem.lower() for f in repo.files if re.match(r"\.claude/agents/[^/]+\.md$", f)}
+    skills = {f.split("/")[2] for f in repo.files if re.match(r"\.claude/skills/[^/]+/SKILL\.md$", f)}
+    out = []
+    for f in repo.files:
+        if not AGENT_PLACES.search(f):
+            continue
+        for n, line in enumerate(repo.lines(f), 1):
+            if MISSING_ON_PURPOSE.search(line):
+                continue
+            if agents:
+                named = [a for group in re.findall(r"\bAgent\(([A-Za-z0-9_:, -]+)\)", line) for a in group.split(",")]
+                named += re.findall(r"subagent_type[\"'=:\s]+[\"'`]?([A-Za-z][\w-]*)", line)
+                named += re.findall(r"`([a-z][a-z0-9]*(?:-[a-z0-9]+)*)` agent\b", line)
+                for name in (a.strip() for a in named):
+                    if name and ":" not in name and name.lower() not in agents | BUILTIN_AGENTS | MODEL_NAMES:
+                        out.append(f"{f}:{n}  agent {name}")
+            if skills:
+                for a, b in re.findall(r"`([a-z][a-z0-9-]+)` skill\b|\bskill `([a-z][a-z0-9-]+)`", line):
+                    if (a or b) not in skills | EXTERNAL_SKILLS:
+                        out.append(f"{f}:{n}  skill {a or b}")
+            if re.search(r"\bhooks?\b", line, re.I):
+                for event in re.findall(r"`((?:Pre|Post|Session|Subagent|UserPrompt|Permission)[A-Z]\w+)`", line):
+                    if event not in HOOK_EVENTS:
+                        out.append(f"{f}:{n}  hook event {event}")
+    return out
+
+
+def same_instruction(repo: Repo, used: set) -> list[str]:
+    """A shorter instruction that stands word for word in two agent places (longer ones: the paragraph check)."""
+    texts = defaultdict(dict)
+    for f in repo.files:
+        if AGENT_PLACES.search(f) and not RECORDS.search(f):
+            for n, text in paragraphs(repo.lines(f)):
+                if MIN_INSTRUCTION <= len(text) < MIN_PARAGRAPH and not BANNERS.match(text) and not text.startswith("|"):
+                    texts[text].setdefault(f, n)
+    return twice(texts, used)
+
+
+def twice(found: dict, used: set) -> list[str]:
+    rows = []
+    for text, places in found.items():
+        if len(places) < 2:
+            continue
+        exempt = [e for e in EXEMPT_TWICE if e[0] == frozenset(places) and text.startswith(e[1])]
+        if exempt:
+            used.update(("twice", e[0], e[1]) for e in exempt)
+        else:
+            rows.append(" = ".join(f"{f}:{n}" for f, n in sorted(places.items())) + f'  "{text[:60]}"')
+    return sorted(rows)
+
+
+# Only words of this shape are ever printed from a settings file: a file of the repository.
+REPO_PATH = re.compile(r"(?<![\w.~/-])(?:\./)?((?:app|libs|config|docs|assets|scripts|\.claude)/[\w./-]+\.(?:py|sh|md|json|yaml|yml|toml))(?![\w*/])")
+
+
+def load_json(path: Path, shown: str, out: list[str]) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        out.append(f"{shown}  cannot be read as JSON (contents not shown)")
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def settings_file(path: Path, shown: str, root: Path) -> list[str]:
+    """Paths and hook event names of a Claude settings file. No value of the file is printed."""
+    out: list[str] = []
+    if not path.is_file():
+        return out
+    data = load_json(path, shown, out)
+    permissions = data.get("permissions") or {}
+    hooks = data.get("hooks") or {}
+    texts = [(f"permissions.{kind}[{i}]", rule) for kind in ("allow", "deny", "ask")
+             for i, rule in enumerate(permissions.get(kind) or [])]
+    for event, groups in hooks.items():
+        if event not in HOOK_EVENTS:
+            out.append(f"{shown}  hooks: unknown hook event (key number {list(hooks).index(event) + 1})")
+        texts += [(f"hooks.{event if event in HOOK_EVENTS else '?'}", h.get("command", ""))
+                  for g in groups or [] for h in g.get("hooks") or []]
+    for key, text in texts:
+        text = str(text).replace('"', "").replace(str(root) + "/", "")
+        text = re.sub(r"\$\{?CLAUDE_PROJECT_DIR\}?/", "", text)
+        out += [f"{shown}  {key}: {p} does not exist" for p in REPO_PATH.findall(text) if not (root / p).exists()]
+    for i, folder in enumerate(permissions.get("additionalDirectories") or []):
+        real = Path(str(folder)).expanduser()
+        if not (real if real.is_absolute() else root / real).is_dir():
+            out.append(f"{shown}  permissions.additionalDirectories[{i}]: no such folder")
+    return out
+
+
+def mcp_servers(servers, shown: str, known: list[str]) -> list[str]:
+    """Server names whose command is an absolute path that does not exist."""
+    out = []
+    for name, spec in (servers or {}).items():
+        known.append(name)
+        command = str((spec or {}).get("command", ""))
+        if command.startswith("/") and not Path(command).exists():
+            out.append(f"{shown}  MCP server {name}: its command does not exist")
+    return out
+
+
+def main_checkout(root: Path) -> Path:
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+    return Path(common).parent if common.endswith(".git") else root
+
+
+def pointers(root: Path, files: list[Path], label) -> list[str]:
+    """Removed names and missing repository paths in files that are not tracked. Only the path is printed."""
+    out = []
+    for path in files:
+        lines = path.read_text(encoding="utf-8", errors="ignore").split("\n")
+        out += removed_names(label(path), lines)
+        for n, line in enumerate(lines, 1):
+            if not MISSING_ON_PURPOSE.search(line):
+                out += [f"{label(path)}:{n}  {p} does not exist" for p in REPO_PATH.findall(line) if not (root / p).exists()]
+    return out
+
+
+def local_places(root: Path, user_config: Path) -> list[str]:
+    main_root = main_checkout(root)
+    out = settings_file(main_root / ".claude" / "settings.local.json", ".claude/settings.local.json", main_root)
+    out += pointers(main_root, sorted((main_root / "tmpAI" / "start").glob("*.md")), lambda p: f"tmpAI/start/{p.name}")
+    known: list[str] = []
+    if (main_root / ".mcp.json").is_file():
+        out += mcp_servers(load_json(main_root / ".mcp.json", ".mcp.json", out).get("mcpServers"), ".mcp.json", known)
+    of_project = list(known)
+    if user_config.is_file():
+        config = load_json(user_config, "user MCP configuration", out)
+        out += mcp_servers(config.get("mcpServers"), "user MCP configuration", known)
+        project = (config.get("projects") or {}).get(str(main_root)) or {}
+        out += mcp_servers(project.get("mcpServers"), "user MCP configuration of this project", known)
+    for shown in ("settings.json", "settings.local.json"):
+        path = main_root / ".claude" / shown
+        if path.is_file():
+            for name in load_json(path, f".claude/{shown}", out).get("enabledMcpjsonServers") or []:
+                if re.fullmatch(r"[\w-]{1,40}", str(name)) and name not in of_project:
+                    out.append(f".claude/{shown}  enables the MCP server {name}, which is not set up")
+    return out
+
+
+def memory_folder(root: Path) -> Path:
+    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(main_checkout(root))) / "memory"
+
+
+def memory_places(root: Path, folder: Path) -> list[str]:
+    if not folder.is_dir():
+        return [f"memory folder not found: {folder}"]
+    return pointers(main_checkout(root), sorted(folder.glob("*.md")), lambda p: f"memory/{p.name}")
+
+
+def unnamed_design(repo: Repo) -> list[str]:
+    """Study folders, design folders and loose design pages that no current page, task or open question names."""
+    units = set()
+    for f in repo.files:
+        parts = f.split("/")
+        if parts[:2] != [".claude", "design"] or f.startswith(KEPT) or parts[2] == "spaces":
+            continue
+        depth = 4 if parts[2] == "studies" and len(parts) > 4 else 3
+        units.add("/".join(parts[:depth]) + ("/" if len(parts) > depth else ""))
+    current = {*repo.live_docs(), *(f for f in repo.files if f in (".claude/tasks/tasks.md", "FOR_EVE/QUESTIONS.md"))}
+    current = {f for f in current if not re.match(r"\.claude/design/(?!spaces/)[^/]+/", f)}
+    out = []
+    for unit in sorted(units - {".claude/design/studies/"}):
+        name = Path(unit).name + ("/" if unit.endswith("/") else "")
+        if not any(name in repo.text(f) for f in current if f != unit):
+            out.append(unit)
+    return out
+
+
 # ---------------------------------------------------------------- report
 
 
-def run(root: Path, today: dt.date) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+def run(root: Path, today: dt.date, local: bool = False, memory: Path | None = None,
+        user_config: Path | None = None) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """(findings by kind, information by kind)."""
     repo = Repo(root)
     used: set = set()
@@ -422,12 +681,27 @@ def run(root: Path, today: dt.date) -> tuple[dict[str, list[str]], dict[str, lis
         "same paragraph in two files": paragraphs_twice,
         "same heading in two files": headings,
         "built / not built against the task": built_against_tasks(repo, used),
+        "command or flag that does not exist": commands(repo),
+        "removed thing still named": [row for f in repo.live_docs() if not f.startswith(".claude/design/")
+                                      for row in removed_names(f, repo.lines(f))],
+        "unknown agent, skill or hook event": unknown_names(repo),
+        "same instruction in two places": same_instruction(repo, used),
+        "settings: path or name that does not exist": settings_file(repo.root / ".claude" / "settings.json",
+                                                                    ".claude/settings.json", repo.root),
     }
+    findings = {kind: items if kind == "broken reference" else [i for i in items if not any(k in i for k in KEPT)]
+                for kind, items in findings.items()}
+    if local:
+        findings["untracked: settings, start pages, MCP configuration"] = local_places(
+            repo.root, user_config or Path.home() / ".claude.json")
+    if memory:
+        findings["memory folder"] = memory_places(repo.root, memory)
     entries = [("twice", files, start) for files, start in EXEMPT_TWICE] + [("reference", *e) for e in EXEMPT_REFERENCE] \
         + [("name", e) for e in EXEMPT_NAMES] + [("built", *e) for e in EXEMPT_BUILT]
     unused = sorted("  ".join(", ".join(sorted(part)) if isinstance(part, frozenset) else part for part in e)
                     for e in entries if e not in used and repo.root == OWN_ROOT)
-    info = {"design outside spaces/, known": known_pages, "exemptions that match nothing": unused, "sizes": sizes(repo, today)}
+    info = {"design outside spaces/, known": known_pages, "kept on purpose, never retired (item 482)": list(KEPT),
+            "design and study places nothing current names (read at level 2; not a list to remove)": unnamed_design(repo), "exemptions that match nothing": unused, "sizes": sizes(repo, today)}
     return findings, info
 
 
@@ -437,8 +711,11 @@ def main(argv=None) -> int:
     ap.add_argument("--all", action="store_true", help=f"print every finding (default: {SHOWN} of each kind)")
     ap.add_argument("--fail", action="store_true", help="exit 1 when there is a finding")
     ap.add_argument("--today", type=dt.date.fromisoformat, default=dt.date.today(), help="date for expiry and growth")
+    ap.add_argument("--local", action="store_true", help="also read the untracked settings, start pages and MCP configuration")
+    ap.add_argument("--memory", action="store_true", help="also read the memory folder of this project (paths and names only)")
     args = ap.parse_args(argv)
-    findings, info = run(args.root.resolve(), args.today)
+    root = args.root.resolve()
+    findings, info = run(root, args.today, local=args.local, memory=memory_folder(root) if args.memory else None)
     total = sum(map(len, findings.values()))
     print(f"Hygiene check (level 1): {total} findings")
     for kind, items in findings.items():

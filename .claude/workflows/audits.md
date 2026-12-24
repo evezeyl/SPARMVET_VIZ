@@ -60,3 +60,10 @@ Status: PROCESSED <date> - <N> tasks created, <N> false positives skipped, <N> a
 ## 4. A new audit
 
 A script `scripts/audit_<name>.py` with `--help`, `--project-root` and `--output`; a test that plants a fault and sees it found (`app/tests/test_audits_find_planted_faults.py`); a line in `scripts/run_audits.sh` and in `docs/workflows/audit_scripts.qmd`.
+
+## 5. Checks that are read, not run
+
+| Check | When | Where the steps and the last date stand |
+|---|---|---|
+| Terms of Claude plans | before each release | `docs/deployment/release_howto.qmd` section 4 |
+| Repository hygiene, old studies included | `/hygiene` | `.claude/skills/hygiene/SKILL.md` |
