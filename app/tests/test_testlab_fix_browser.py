@@ -330,3 +330,26 @@ def test_a_match_says_why_the_shares_are_listed_and_a_repeat_takes_an_optional_r
     with zipfile.ZipFile(got.value.path()) as zf:
         assert "Your reason: two visits" in zf.read("report.txt").decode("utf-8")
     _alive(page)
+
+
+def test_the_first_lines_follow_the_encoding_that_is_chosen_and_a_file_without_rows_is_said(page: Page, tmp_path):
+    """Item 520: the lines as read, open beside the choice; another encoding draws them again, and the warning comes and goes with it."""
+    _upload(page, tmp_path, {"meta.tsv": "id\tsted\n1\tTromsøy\n".encode("cp1252")})      # an even number of bytes: UTF-16 reads it
+    card = page.locator(".spv-tl-filecard")
+    preview = card.locator("details", has_text="First 5 lines of meta.tsv")
+    expect(preview).to_have_attribute("open", "open")
+    expect(preview).to_contain_text("proposed, not chosen yet")
+    expect(preview).to_contain_text("Tromsø")
+    encoding = card.locator("select[data-f=enc]")
+    card.locator("select[data-f=sep]").select_option(label="Tab")
+    _wait(page)
+    encoding.select_option("utf-16")
+    _wait(page)
+    expect(card.locator("table.spv-tl-first")).not_to_contain_text("Tromsø")
+    expect(card).to_contain_text("the encoding or the separator may be wrong")
+    encoding.select_option("windows-1252")
+    _wait(page)
+    expect(preview).to_contain_text("read as Windows-1252")
+    expect(preview).to_contain_text("Tromsø")
+    expect(card).not_to_contain_text("may be wrong")
+    _alive(page)

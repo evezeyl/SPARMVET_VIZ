@@ -35,7 +35,7 @@ Consumed by: later `test_lab.cleaning` (TL5a, TL5b), `test_lab.anonymiser` (TL8)
 If deleted: TEST_LAB cannot read a user's file, and every later slice of the set check loses its cells.
 """
 # @deps
-# provides: function:read_text, function:read_workbook, function:automatic, function:header_items, function:proposal, function:spell, function:whole_number_columns, function:xls_items, class:Read, class:Workbook, class:Automatic, class:Change, class:Counts, class:HeaderItem, class:ShownStored, class:Damage, class:XlsWholeNumbers, class:ReadRefused
+# provides: function:read_text, function:first_lines, function:read_workbook, function:automatic, function:header_items, function:proposal, function:spell, function:whole_number_columns, function:xls_items, class:Read, class:Workbook, class:Automatic, class:Change, class:Counts, class:HeaderItem, class:ShownStored, class:Damage, class:XlsWholeNumbers, class:ReadRefused
 # consumes: utils.text_encoding (the one detector), hashlib (the SHA-256 of the bytes parsed), polars (the trim), openpyxl (.xlsx), fastexcel (.xls), standard library
 # consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/test_lab/tests/test_reading.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4, .claude/design/studies/testlab_2026-12/round4/design.md#5.7, D-1164, D-1176, D-1189, D-1195, D-1199
@@ -309,6 +309,43 @@ def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str]
     return Read(file=file, name=name or path.stem, kind="text", headers=headers, header_line=header_line, rows=tuple(tuple(r) for r in body), lines=tuple(lines),
                 encoding=encoding, separator=separator, bom=bom, crlf=crlf, cr=cr, lf=lf, width_problems=odd, preview=pre, skipped_lines=skipped,
                 size=len(raw), sha256=digest)
+
+
+def first_lines(path, encoding: str, separator: str, count: int) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...], bool]:
+    """The header, the first `count` lines under it and whether the file has any row with a cell, read with the NAMED encoding (strict) and separator as `read_text` reads
+    them. Only as much of the file as needed is read. Raises ReadRefused like `read_text`."""
+    path = Path(path)
+    file = path.name
+    codec = _codec(file, encoding)
+    if codec == "utf-16":
+        codec = text_encoding.utf16_stream_codec(path)
+    headers: Optional[tuple[str, ...]] = None
+    rows: list[tuple[str, ...]] = []
+    found = False
+    old = csv.field_size_limit(BIG)
+    try:
+        with open(path, "r", encoding=codec, newline="") as handle:
+            for number, row in enumerate(csv.reader(handle, delimiter=separator, quotechar='"', strict=True)):
+                if number == 0 and row:
+                    row[0] = row[0].removeprefix("\ufeff")
+                filled = any(cell != "" for cell in row)
+                if headers is None:
+                    headers = tuple(row) if filled else None
+                    continue
+                if len(rows) < count:
+                    rows.append(tuple(row))
+                found = found or filled
+                if found and len(rows) >= count:
+                    break
+    except UnicodeDecodeError as exc:
+        raise _refuse_bytes(path, file, encoding, exc) from exc
+    except csv.Error as exc:
+        raise ReadRefused(f"{file}: a quote in the first lines cannot be read ({exc}).") from exc
+    finally:
+        csv.field_size_limit(old)
+    if headers is None:
+        raise ReadRefused(f"{file} has no header line: it is empty.")
+    return headers, tuple(rows), found
 
 
 def _parse(text: str, separator: str, file: str) -> tuple[list[list[str]], list[int]]:

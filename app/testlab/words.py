@@ -47,6 +47,26 @@ def encoding_label(encoding: str) -> str:
     return ENCODING_NAMES.get(encoding, encoding)
 
 
+# item 520 (PROVISIONAL words): the first lines as read, and the warning for a file with a header and no rows
+FIRST_LINES_SPELLED = "Invisible characters are written as <U+....>."
+PROPOSED_NOT_CHOSEN = " (proposed, not chosen yet)"
+FIRST_LINES_HELP = "Check that these are your columns and your letters: only you can tell."
+NO_ROWS_WHY = "If you expected rows, the encoding or the separator may be wrong."
+
+
+def first_lines_title(file: str, lines: int, encoding: str, separator: str) -> str:
+    how = f", read as {encoding}, separated by {separator}" if encoding else ""
+    return f"First {lines} lines of {file}{how}"
+
+
+def first_lines_failed(file: str, why: str) -> str:
+    return f"The first lines of {file} cannot be shown: {why}"
+
+
+def no_rows(file: str, excel: bool) -> str:
+    return f"{file} has a header and no rows." + ("" if excel else f" {NO_ROWS_WHY}")
+
+
 def encoding_proposal(file: str, encoding: str, line: int, line_text: str) -> str:
     """Text 1 (approved): a file that is not UTF-8."""
     return (f"{file} is not saved as UTF-8. Read as {encoding_label(encoding)}, line {line} says `{line_text}`. Choose the encoding of this file "

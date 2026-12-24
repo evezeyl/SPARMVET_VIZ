@@ -27,7 +27,7 @@ from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
 from shiny.types import SilentException
 
-from app.testlab import choices, outdated, words
+from app.testlab import choices, first_lines, outdated, words
 from utils.error_notice import notice
 
 _log = logging.getLogger(__name__)
@@ -127,6 +127,7 @@ def define_server(
             heads = {str(j): h for j, h in enumerate(t.headers) if h != ""}
             cards.append(ui.div(
                 ui.strong(t.name), ui.span(f"  ({len(t.rows)} lines, {len(t.headers)} columns)", class_="text-muted small"),
+                first_lines.box(t.name, t.headers, t.rows, encoding=words.encoding_label("utf-8"), separator=words.SEPARATOR_NAMES[t.separator]),
                 ui.input_select(f"tl_dummy_id_{i}", "Id column (optional; never guessed from its name)", choices={"": "(none: made column by column)", **heads}),
                 ui.input_selectize(f"tl_dummy_inv_{i}", "Columns to invent from their type (no real value is copied)", choices=heads, multiple=True),
                 ui.input_text(f"tl_dummy_lines_{i}", f"Lines to make (empty: {len(t.rows)}, as many as the file has)", value=""),
@@ -368,7 +369,9 @@ def define_server(
         cols = _anon_columns()
         if not cols:
             return ui.p(_not_utf8(info) or "Could not read columns.", class_="text-muted small")
+        from test_lab.anonymiser import separator_of
         return ui.div(
+            first_lines.from_file(info["datapath"], info["name"], "utf-8", separator_of(info["name"])),
             ui.input_select(
                 "tl_anon_id_column",
                 "ID column to anonymise",

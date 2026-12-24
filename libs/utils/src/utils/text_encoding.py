@@ -34,6 +34,7 @@ If deleted: HOME no longer refuses a file that is not UTF-8 before the column ch
 # @end_deps
 from __future__ import annotations
 
+import sys
 import codecs
 import re
 from dataclasses import dataclass, field
@@ -160,6 +161,18 @@ def utf16_codec(path) -> str:
     none and its bytes say the order; `utf-16` when the file does not look like UTF-16 (the reader then does what Python does with the name)."""
     found = detect(path).encoding
     return found if found.startswith(UTF16) else UTF16
+
+
+def utf16_stream_codec(path) -> str:
+    """`utf16_codec` for reading a file piece by piece: Python's `utf-16` refuses, on a stream, a file without a mark, while decoding the whole file takes the byte order
+    of the machine. So a file with no mark and no order read from its bytes gets the machine's order here too."""
+    codec = utf16_codec(path)
+    if codec != UTF16:
+        return codec
+    with open(path, "rb") as handle:
+        if handle.read(2) in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+            return codec
+    return f"utf-16-{sys.byteorder[0]}e"
 
 
 def _lines(path: Path, cap: int = 0) -> Iterator[tuple[int, int, int, bytes]]:

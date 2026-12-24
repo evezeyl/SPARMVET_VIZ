@@ -34,6 +34,7 @@ from typing import Any, Optional
 from shiny import module, reactive, render, ui
 
 from app.testlab import words
+from app.testlab import first_lines
 from app.testlab.choices import choices_of
 from app.testlab.model import LIBRARY_REFUSALS, ZIP_NAME, FileEntry, FileRefused, ItemView, NeedsConfirm, PrepareModel, StaleItem, NO_ID
 from app.testlab.model import ENCODINGS, SEPARATORS, EXCEL_SUFFIXES, TEXT_SUFFIXES
@@ -476,12 +477,18 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 parts.append(ui.div(words.encoding_line(entry.encoding, entry.separator), class_="spv-tl-note"))
             if entry.warning:
                 parts.append(ui.div(entry.warning, class_="spv-tl-bad"))
+            # read now, with what is named (else what is proposed): never an old preview beside a new choice
+            parts.append(first_lines.from_file(entry.path, name, entry.encoding or entry.proposed_encoding, entry.separator or entry.proposed_separator, open_=True,
+                                               proposed=not (entry.encoding and entry.separator)))
         else:
             boxes = "".join(f'<label class="spv-tl-lab"><input type="checkbox" data-sheet="{_e(t.sheet)}"{" checked" if t.sheet in entry.ticked else ""}'
                             f'{" disabled" if locked else ""} onchange="{_e(_send(ns("sheets"), "{name: " + json.dumps(name) + ", sheets: Array.from(this.closest(\".spv-tl-filecard\").querySelectorAll(\"[data-sheet]\")).filter(function(b){return b.checked;}).map(function(b){return b.dataset.sheet;})}"))}"> '
                             f'{_e(t.sheet)}</label>' for t in entry.workbook.tables)
             parts.append(ui.div(ui.span(words.SHEETS_TO_READ, class_="spv-tl-note"), ui.HTML(boxes), class_="spv-tl-row"))
             parts.append(ui.div(model.sheet_summary(name), class_="spv-tl-note"))
+            for t in entry.workbook.tables:
+                if t.sheet in entry.ticked:
+                    parts.append(first_lines.box(f"{name} ({t.sheet})", t.headers, t.rows, excel=True))
             if entry.workbook.empty_sheets:
                 parts.append(ui.div(words.empty_sheets(entry.workbook.empty_sheets), class_="spv-tl-note"))
         if entry.error:
