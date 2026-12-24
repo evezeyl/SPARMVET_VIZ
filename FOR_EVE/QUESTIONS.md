@@ -1255,6 +1255,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **465 (export; a detail that cannot be recorded) :** Her answer (Eve, 2026-12-24): the app is installed from a release; our responsibility is that a release holds the elements the app needs; the app must run without the git history; tampering with data or removing components the app needs cannot be prevented and is not our concern. Reading, flagged: nothing new is refused at export, the list of what could not be recorded stays as a safety net, the release is tested to hold the version details, and a missing git history alone is not reported as a failure.
 
+**466 (Data Import; data upload without metadata upload) :** Her answer (Eve, 2026-12-24): whoever may upload data may also upload metadata; the app refuses to start a setup that allows the first and not the second, and names both settings. Metadata upload without data upload stays allowed.
+
 
 
 
