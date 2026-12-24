@@ -88,7 +88,7 @@ Two distinct temporary directories exist at the project root. Their purposes are
 
 ## 7. Failure Test Mandate (ADR-034)
 
-To ensure the Diagnostic Layer remains robust, every significant component (Ingestion, Transformer, VizFactory) MUST include at least one "Automated Failure Test" in its integrity suite.
+To ensure the Diagnostic Layer remains robust, every significant component (Ingestion, Transformer, VizFactory) MUST include at least one "Automated Failure Test" in its tests.
 
 - **Rule**: Developers must provide a "Malformed Data analysis recipe" that intentionally triggers a `SPARMVET_Error`.
 - **Validation**: The test passes only if the system catches the specific error and returns the appropriate `tip` suggested in the diagnostic registry.
