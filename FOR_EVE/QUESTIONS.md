@@ -1297,6 +1297,10 @@ READING, flagged: what is still valid moves into its space page first; the rest 
 
 READING, flagged: an axis without limits already fits all the data, so the note says: write no limits on an axis; fix them only when the range itself has a meaning (a percentage from 0 to 100, a correlation from -1 to 1). The note goes where recipe makers read it (documentation, the refusal message, BLUEPRINT advice).
 
+**485 (2026-12-24) Shapes cut by limits and stacked bars on a log axis (coordinator 41), and the guidance.** Her answer: A, refuse them. For 40: the instructions of the Claude helper in BLUEPRINT also say that axes follow the data by default, unless the user specifically asks otherwise. For 40 and 41: BLUEPRINT helps the recipe maker think about this, the helper instructions say it, and it is written in the good practice notes.
+
+READING, flagged: a user who asks for fixed limits gets them only while no data is cut from the calculation or the shape; otherwise the refusal of 40 and 41 applies.
+
 
 
 
