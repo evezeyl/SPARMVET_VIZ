@@ -55,11 +55,6 @@ def test_dummy_data_with_a_file_that_cannot_be_read_still_names_the_file(tmp_pat
     assert made[0] == "Files: gone.tsv." and not any("id column" in m for m in made)
 
 
-def test_the_older_generator_choices_are_listed_when_it_has_a_source():
-    made = choices.choices_of("dummy", _reader({"tl_synth_columns": "a, b", "tl_synth_n_rows": 50, "tl_synth_mode": "stress_test"}))
-    assert made == ("Column names of the older generator: a, b.", "Older generator: 50 rows, stress test (with errors).")
-
-
 def test_anonymise_lists_the_file_the_id_column_and_what_is_taken_out(tmp_path):
     f = _tsv(tmp_path, "p.tsv", "id\tname\n1\tx\n")
     made = choices.choices_of("anonymise", _reader({"tl_anon_file": [f], "tl_anon_id_column": "id", "tl_anon_personal_cols": ["name"], "tl_anon_pattern": "sequential",
@@ -68,12 +63,6 @@ def test_anonymise_lists_the_file_the_id_column_and_what_is_taken_out(tmp_path):
                     "A new id starts with: ANON.")
     none_out = choices.choices_of("anonymise", _reader({"tl_anon_file": [f], "tl_anon_pattern": "custom", "tl_anon_custom_fmt": "S{:03d}"}))
     assert "No personal column is taken out." in none_out and "Format of the new ids: S{:03d}." in none_out
-
-
-def test_recipe_ids_lists_its_choices():
-    r = choices.choices_of("recon", _reader({"tl_recon_file1": [{"name": "x.tsv"}], "tl_recon_file2": [{"name": "y.tsv"}], "tl_recon_ref_col": "a", "tl_recon_target_col": "b",
-                                             "tl_recon_threshold": 0.7}))
-    assert r == ("Reference file: x.tsv.", "Target file: y.tsv.", "Reference id column: a.", "Target id column: b.", "Certainty from which a match is kept: 0.7.")
 
 
 def test_the_screen_reads_the_choices_and_the_old_sentence_is_gone():

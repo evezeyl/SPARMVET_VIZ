@@ -1,66 +1,11 @@
 # Debugging Pipelines & Relational Joins
 
-When building complex data pipelines, relational mismatches between datasets are the most common source of "Column Drift" and "Silent Failures." The following tools and procedures are used to audit and resolve these mismatches.
+When building complex data pipelines, relational mismatches between datasets are a common source of "Column Drift" and "Silent Failures." The following tools and procedures show these mismatches.
 
-## 1. Relational Reconciliation Audit
+## 1. Checking the ids of several files
 
-The `IDReconciliationEngine` in `libs/id_reconciliation/` provides exact, pattern-based, and fuzzy matching between two sets of IDs. Use it from the TEST_LAB user space or directly in Python.
+**Prepare and check files** (TEST_LAB) reads your data files together and lists, for each file, the ids the other files hold and this one does not, the ids that look alike, and the values with unusual spaces or invisible characters. It decides nothing for you: you choose, it writes corrected copies with a record (`changes.tsv`, `id_changes.tsv`, `decisions.yaml`), and your own files are not changed. The library is `test_lab.cleaning` and `test_lab.assistant` in `libs/test_lab/`.
 
-### Python API (primary interface)
+## 2. Ids that do not match in a join
 
-```python
-from id_reconciliation import IDReconciliationEngine, format_match_table
-
-engine = IDReconciliationEngine()
-results = engine.reconcile(ref_ids=ref_list, target_ids=target_list)
-df = format_match_table(results)
-print(df)
-```
-
-### Integrity Suite (headless verification)
-
-```bash
-.venv/bin/python libs/id_reconciliation/tests/id_reconciliation_integrity_suite.py
-# or target a single module:
-.venv/bin/python libs/id_reconciliation/tests/id_reconciliation_integrity_suite.py --module matcher
-```
-
-### Output columns
-
-| Column | Meaning |
-| :--- | :--- |
-| `ref_id` | Original reference ID |
-| `target_id` | Best-matching target ID (None if unmatched) |
-| `match_type` | `exact`, `pattern`, `fuzzy`, or `unmatched` |
-| `certainty` | 0.0–1.0 (exact=1.0, unmatched=0.0) |
-| `transform_applied` | Description of pattern applied (if any) |
-
-## 2. Resolving Ambiguities & Boundaries
-
-### The Boundary Rule
-Pattern detection uses boundary-aware regex (`suggest_regex` in `libs/utils/src/utils/id_patterns.py`) to prevent partial ID collisions.
-
-- **Match**: `x100w2` matches `X100W2_L001.fastq`.
-- **Blocked**: `x100w2` will **NOT** match `x100w20` because the `0` violates the word/alphanumeric boundary guard `(?:^|[^a-zA-Z0-9])`.
-
-### Many-to-Many Detection
-If a single reference ID matches multiple targets, `detect_many_to_many(results)` returns those cases for review.
-
-**Action Required**: You must refine your `wrangling` data analysis recipe with a more specific `polars_str_extract` or `modif_filter` to narrow down the target to a 1:1 match.
-
-## 3. Materializing Proof
-
-`format_match_table()` returns an in-memory Polars DataFrame only — nothing is written to
-disk. Inspect it directly in the same session, the same way as the Python API example above:
-
-```python
-df = format_match_table(results)
-print(df.schema)
-print(df.head(10))
-```
-
-If you need a persistent artifact for `@verify`, write it yourself to `tmpAI/` (agent scratch)
-or `tmp/` (user-review evidence) following the Dual-Directory Output Segregation rule
-(`rules_verification_testing.md §6`), e.g. `df.write_csv("tmpAI/id_reconciliation/audit_map.tsv", separator="\t")`.
-
-HALT for `@verify` before committing any data analysis recipe updates based on these audit files.
+A join keeps the key values as they are (no automatic cleaning). When ids differ only by form, correct them in the files (Prepare and check files) or with a written step in the recipe, for example `polars_str_extract` or `polars_str_replace_all`, so that the change can be read in the recipe.

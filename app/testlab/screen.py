@@ -8,16 +8,16 @@ A Shiny MODULE (`testlab_ui`, `testlab_server`), like BLUEPRINT's screen: every 
 * the whole screen is mounted once and stays mounted: the steps are conditional panels, never swapped in and out.
 
 The three panels are the frame's own (the same left and right panels and widths as every user space; slice TL9b, Eve 2026-12-20): LEFT an accordion menu with one section per tool ("Prepare and check files",
-which opens to its steps, and the earlier tools that still exist, D-1187), CENTRE only the tool that is open, RIGHT only the decisions with Undo and "Save my choices so far". Each piece is a module UI of the same
+which opens to its steps, then Dummy data and Anonymise), CENTRE only the tool that is open, RIGHT only the decisions with Undo and "Save my choices so far". Each piece is a module UI of the same
 module id (`testlab_menu_ui`, `testlab_ui`, `testlab_right_ui`), served by the one `testlab_server`. Each tool can be used alone, in any order; choosing a tool loses nothing of another.
 
-What this slice does not draw (the top bar shows only what works): the other entries (Dummy data, Anonymise, Recipe ids, Stack batches), step 5 "Check for HOME" and the check against a recipe,
+What this slice does not draw (the top bar shows only what works): the other entries (Dummy data, Anonymise, Recipe ids, Stack batches), step 5 "Check that HOME accepts the copies" and the check against a recipe,
 "Look for similar spellings", the reuse of a saved record.
 
 Imports only libraries, `app/shared` and `app/testlab` (`test_import_boundary`, rules T1 to T4).
 
 # @deps
-# provides: function:testlab_ui, function:testlab_menu_ui, function:testlab_right_ui, function:earlier_tools_ui, constant:RIGHT_SLOT, function:testlab_server
+# provides: function:testlab_ui, function:testlab_menu_ui, function:testlab_right_ui, function:other_tools_ui, constant:RIGHT_SLOT, function:testlab_server
 # consumes: app/testlab/model.py, app/testlab/words.py, app/testlab/settings.py, shiny
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/testlab_screen_app.py, app/tests/test_testlab_screen_browser.py
 # doc: .claude/design/spaces/TEST_LAB.md (sections 3, 4, 14), config/ui/theme.css (section 48)
@@ -99,7 +99,7 @@ def _set(ns_id: str, payload: str) -> str:
 
 @module.ui
 def testlab_menu_ui():
-    """The LEFT panel of the frame: one section per tool, drawn by the output `menu` (the open tool shows its content: the steps of "Prepare and check files", a line for each earlier tool)."""
+    """The LEFT panel of the frame: one section per tool, drawn by the output `menu` (the open tool shows its content: the steps of "Prepare and check files", a line for each other tool)."""
     return ui.div(ui.output_ui("menu"), class_="spv-tl-menu")
 
 
@@ -131,23 +131,24 @@ def testlab_ui():
                 ui.div(ui.div(words.TOOL_TITLE, class_="spv-tl-intro-title"), ui.div(words.TOOL_INTRO, class_="spv-tl-note"),
                        *[ui.div(t, class_="spv-tl-note spv-tl-intro-step") for t in words.TOOL_STEPS],
                        ui.div(words.TOOL_PROMISE, class_="spv-tl-note"), ui.div(words.UNDO_HELP, class_="spv-tl-note"), class_="spv-tl-intro"),
+                ui.panel_conditional(f"{when('files')} || {when('items')}", ui.output_ui("similar_box")),
                 ui.panel_conditional(when("files"), ui.div(
                     ui.input_file("files", words.FILE_BOX, multiple=True, accept=accept, button_label=words.FILE_BUTTON, placeholder=words.FILE_PLACEHOLDER),
                     ui.output_ui("files_view"))),
                 ui.panel_conditional(when("automatic"), ui.output_ui("automatic_view")),
                 ui.panel_conditional(when("inside"), ui.output_ui("inside_view")),
-                ui.panel_conditional(when("items"), ui.output_ui("items_view")),
+                ui.panel_conditional(when("items"), ui.div(ui.output_ui("items_view"), ui.output_ui("missing_view"))),
                 ui.panel_conditional(when("write"), ui.output_ui("write_view")),
                 class_="spv-tl-centre"),
             class_="spv-tl-screen"))
 
 
-def earlier_tools_ui() -> list:
-    """The CENTRE of the frame for the earlier tools (D-1187: they stay until their successors are tested): one conditional panel each, shown while that tool is open in the menu. The outputs are the
-    ones the earlier handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
+def other_tools_ui() -> list:
+    """The CENTRE of the frame for the other tools (Dummy data, Anonymise): one conditional panel each, shown while that tool is open in the menu. The outputs are the
+    ones their handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
     return [ui.panel_conditional(f"input['tl-tool'] == '{key}'",
                                  ui.div(tool_banner(words.banner_line(name, note)), ui.div(ui.output_ui(output_id), class_="spv-tl-centre"), class_="spv-tl-stack"))
-            for key, name, note, output_id in words.EARLIER_TOOLS]
+            for key, name, note, output_id in words.OTHER_TOOLS]
 
 
 @module.server
@@ -239,7 +240,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.tool)
     def _tool_chosen():
         chosen = str(input.tool())
-        if chosen in {words.TOOL_PREPARE} | {t[0] for t in words.EARLIER_TOOLS} and chosen != tool.get():
+        if chosen in {words.TOOL_PREPARE} | {t[0] for t in words.OTHER_TOOLS} and chosen != tool.get():
             tool.set(chosen)
 
     @reactive.effect
@@ -293,6 +294,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             step.set("automatic")
 
     @reactive.effect
+    @reactive.event(input.similar)
+    def _similar_value():
+        attempt(lambda: model.set_similar_threshold(input.similar()))
+
+    @reactive.effect
     @reactive.event(input.change_files)
     def _change_files():
         run = model.run
@@ -331,7 +337,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.decide)
     def _decide():
         v = input.decide()
-        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", "")), redraw_refused=False)
+        attempt(lambda: model.press(v["item"], v["key"], v.get("typed", ""), v.get("reason", "")), redraw_refused=False)
 
     @reactive.effect
     @reactive.event(input.decide_bulk)
@@ -425,7 +431,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 rows.append(ui.div(words.STEP5_NOTE, class_="spv-tl-nodenote"))      # PROVISIONAL: step 5 of the design is not built (TL9b)
         steps = ui.div(*rows, class_="spv-tl-tree", id=ns("steps_nav"))
         sections = [_section(words.TOOL_PREPARE, words.ENTRY, steps, here)]
-        sections += [_section(key, name, ui.div(note, class_="spv-tl-nodenote"), here) for key, name, note, _out in words.EARLIER_TOOLS]
+        sections += [_section(key, name, ui.div(note, class_="spv-tl-nodenote"), here) for key, name, note, _out in words.OTHER_TOOLS]
         return ui.div(*sections, class_="accordion accordion-flush", role="navigation", **{"aria-label": words.MENU_LABEL})
 
     # -- step 1
@@ -488,6 +494,17 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         if v.taken:
             parts.append(ui.div(words.affix_taken(p.table, p.side, p.text, p.count), class_="spv-tl-note"))
         return ui.div(*parts, ui.div(button, class_="spv-tl-row"))
+
+    @render.ui
+    def similar_box():
+        low, high, step_size = words.SIMILAR_RANGE
+        value = model.similar_threshold
+        # `input` moves the number beside the slider while it is dragged; `change` (the release) is the only event that is sent, so the set is checked once
+        send = _CHECKING + _send(ns("similar"), "this.value")
+        return ui.HTML(f'<div class="spv-tl-similar"><label class="spv-tl-lab" for="{_e(ns("similar_range"))}">{_e(words.SIMILAR_LABEL)}</label> '
+                       f'<input type="range" id="{_e(ns("similar_range"))}" min="{low}" max="{high}" step="{step_size}" value="{value}" '
+                       f'oninput="this.nextElementSibling.textContent=Number(this.value).toFixed(2);" onchange="{_e(send)}">'
+                       f'<output class="spv-tl-lab">{value:.2f}</output><div class="spv-tl-note">{_e(words.SIMILAR_HELP)}</div></div>')
 
     @render.ui
     def files_view():
@@ -587,9 +604,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         buttons = []
         for b in v.buttons:
             extra = f", typed: {typed_js}.value" if b.kind == "typed" else ""
+            if v.reason_label:
+                extra += ", reason: this.closest('.spv-tl-item').querySelector('.spv-tl-reason').value"
             buttons.append(ui.tags.button(b.label, type="button", class_="spv-tl-btn spv-tl-choice", onclick=_send_once(ns("decide"), f"{{item: {item}, key: {json.dumps(b.key)}{extra}}}")))
         if v.typed_label:
             buttons.insert(0, ui.HTML(f'<input type="text" class="spv-tl-typed" placeholder="{_e(v.typed_label)}" aria-label="{_e(v.typed_label)}" value="{_e(v.typed_value)}">'))
+        if v.reason_label:
+            parts.append(ui.HTML(f'<input type="text" class="spv-tl-reason" placeholder="{_e(v.reason_label)}" aria-label="{_e(v.reason_label)}">'))
         parts.append(ui.div(*buttons, class_="spv-tl-row"))
         if v.bulk:
             b = v.bulk
@@ -635,6 +656,27 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             asked = None
         ask = _ask_html(asked)
         return ui.div(*similar, *_item_html(v), *ask, class_="spv-tl-item")
+
+    @render.ui
+    def missing_view():
+        rev.get()
+        if model.run is None or model.similar_stop():
+            return ui.div()
+        tables = model.missing_ids()
+        if not tables:
+            return ui.div()
+        parts = [f'<div class="spv-tl-lab">{_e(words.MISSING_HEAD)}</div><div class="spv-tl-note">{_e(words.MISSING_NOTE)}</div>']
+        if not any(ids for _table, ids in tables):
+            parts.append(f'<div class="spv-tl-note">{_e(words.MISSING_NONE)}</div>')
+        parts += [f'<div class="spv-tl-note spv-tl-share">{_e(line)}</div>' for line in model.id_shares()]
+        for table, ids in tables:
+            if not ids:
+                continue
+            rows = "".join(f"<li>{_e(value)} (in {_e(', '.join(holders))})</li>" for value, holders in ids[:words.MISSING_SHOWN])
+            if len(ids) > words.MISSING_SHOWN:
+                rows += f"<li>{_e(words.missing_more(len(ids) - words.MISSING_SHOWN))}</li>"
+            parts.append(f'<details class="spv-tl-details"><summary>{_e(words.missing_file(table, len(ids)))}</summary><ul>{rows}</ul></details>')
+        return ui.HTML(f'<div class="spv-tl-missing">{"".join(parts)}</div>')
 
     # -- step 5 (Write)
     @render.ui

@@ -254,6 +254,18 @@ def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_no
         assert _preview_headers(page), value
 
 
+@NEEDS_AUDIT
+def test_a_carried_t3_goes_to_the_only_named_t3_of_the_picked_table(ready: Page):
+    """D-1699: a plot is open with "T3" chosen and ResFinder, which holds one named T3, is picked: the radio marks that T3 and the preview shows its table."""
+    page = ready
+    open_plot(page, "qc_reads_horizontal_barplot")
+    set_view(page, "T3")
+    _pick(page, READ_BY_OTHER)
+    expect(page.locator('#data_view input[value="T3:hits_no_hit_labelled"]')).to_be_checked(timeout=30_000)
+    wait_shiny(page)
+    assert _preview_headers(page)
+
+
 _COUNT_JS = """() => {
   if (!window.__tp) { window.__tp = {n: 0};
     $(document).on('shiny:inputchanged', e => { if (e.name === 'tables_pick') window.__tp.n++; });

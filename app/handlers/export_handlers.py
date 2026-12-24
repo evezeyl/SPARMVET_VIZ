@@ -264,13 +264,17 @@ def build_export_provenance(
         _missing("the release version", "VERSION.txt does not say it")
     elif release_version == _app_versions.UNKNOWN:
         release_version = NOT_RECORDED
-        try:
-            release_version = _sp.check_output(
-                ["git", "describe", "--tags", "--always"],
-                stderr=_sp.DEVNULL, text=True, encoding="utf-8",
-            ).strip()
-        except Exception as exc:
-            _missing("the release version (git describe)", exc)
+        app_folder = _app_versions.git_checkout_root()      # git describes the folder of the app, never the one it was started from
+        if app_folder is None:
+            _missing("the release version (git describe)", "the folder of the app is not a git checkout")
+        else:
+            try:
+                release_version = _sp.check_output(
+                    ["git", "describe", "--tags", "--always"], cwd=str(app_folder),
+                    stderr=_sp.DEVNULL, text=True, encoding="utf-8",
+                ).strip()
+            except Exception as exc:
+                _missing("the release version (git describe)", exc)
 
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
     sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}

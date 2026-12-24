@@ -359,7 +359,7 @@ def test_a_refused_run_writes_nothing(tmp_path):
 
 # ---- the boundary ---------------------------------------------------------------------------------------------------------------
 
-def test_batches_imports_no_shiny_no_ingestion_no_id_reconciliation():
+def test_batches_imports_no_shiny_no_ingestion():
     tree = ast.parse(SRC.read_text(encoding="utf-8"))
     roots = set()
     for node in ast.walk(tree):
@@ -367,4 +367,4 @@ def test_batches_imports_no_shiny_no_ingestion_no_id_reconciliation():
             roots |= {a.name.split(".")[0] for a in node.names}
         elif isinstance(node, ast.ImportFrom) and node.module:
             roots.add(node.module.split(".")[0])
-    assert not roots & {"shiny", "htmltools", "faicons", "ingestion", "id_reconciliation", "transformer", "blueprint_arch", "viz_factory", "connector", "app", "sys"}
+    assert not roots & {"shiny", "htmltools", "faicons", "ingestion", "transformer", "blueprint_arch", "viz_factory", "connector", "app", "sys"}

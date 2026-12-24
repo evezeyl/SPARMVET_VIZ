@@ -136,3 +136,26 @@ def test_the_advice_gives_back_the_same_text_when_it_is_copied_into_the_recipe(v
     _, fix = text_for_list("c", "limits", value, ["limits"])
     assert fix.startswith("write ")
     assert yaml.safe_load(fix.removeprefix("write ")) == {"limits": [value]}
+
+
+# -- plotnine_lims: the arguments are free names, one per aesthetic
+
+LIMS_AESTHETICS = ["alpha", "color", "fill", "linetype", "shape", "size", "stroke", "x", "y"]
+
+
+def test_every_aesthetic_of_plotnine_lims_takes_a_list_and_no_text():
+    assert sorted(list_only_arguments("plotnine_lims")) == LIMS_AESTHETICS
+
+
+@pytest.mark.parametrize("aesthetic", LIMS_AESTHETICS)
+def test_a_text_in_plotnine_lims_is_refused_at_the_render(aesthetic):
+    """`x: "cb"` on a, b, c drew c and b and left a out without a word."""
+    with pytest.raises(VisualizationError) as caught:
+        draw(with_layer("plotnine_lims", **{aesthetic: "cb"}))
+    said = str(caught.value)
+    assert f"{aesthetic} is the text 'cb', but plotnine_lims takes a list there" in said
+    assert "[cb]" not in said
+
+
+def test_a_list_in_plotnine_lims_is_drawn():
+    draw(with_layer("plotnine_lims", x=["c", "b"]))

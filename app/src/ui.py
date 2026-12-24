@@ -88,12 +88,12 @@ def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
 
 
 def _testlab_screen() -> list:
-    """The CENTRE of the user space TEST_LAB (slices TL9a and TL9b): only the tool that is open in the menu of the left panel. "Prepare and check files" and the earlier tools (D-1187: they stay until their
-    successors are tested) are each in the page once, shown by a conditional panel, so what a user did in one stays when she uses another. Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
+    """The CENTRE of the user space TEST_LAB (slices TL9a and TL9b): only the tool that is open in the menu of the left panel. "Prepare and check files" and the other tools (Dummy data, Anonymise)
+    are each in the page once, shown by a conditional panel, so what a user did in one stays when she uses another. Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
     if not bootloader.is_enabled("test_lab_enabled"):
         return []
-    from app.testlab.screen import earlier_tools_ui, testlab_ui
-    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_ui("tl"), *earlier_tools_ui(), class_="theater-container-main")]
+    from app.testlab.screen import other_tools_ui, testlab_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_ui("tl"), *other_tools_ui(), class_="theater-container-main")]
 
 
 def _testlab_menu() -> list:

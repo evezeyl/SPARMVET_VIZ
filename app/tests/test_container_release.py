@@ -77,7 +77,7 @@ def test_the_image_holds_the_files_of_the_zip_and_only_its_own_few_more(containe
 def test_what_must_not_ship_is_not_in_the_image_context(container_stage):
     shipped = files_of(container_stage)
     assert not [f for f in shipped if "/tests/" in f or f.startswith(("app/tests", "testing/", ".claude", "FOR_EVE", "tmpAI", "USER_DIRECTORY", "docs/", ".git"))]
-    assert not [f for f in shipped if f.startswith(("libs/test_lab", "libs/id_reconciliation"))], "no Test Lab"
+    assert not [f for f in shipped if f.startswith("libs/test_lab")], "no Test Lab"
     assert not [f for f in shipped if f.startswith("config/app_features/") and f != "config/app_features/release.yaml"], "no developer or qa app features"
     assert not [f for f in shipped if "blueprint_standard" in f or f.startswith("config/ui/agents")], "no BLUEPRINT sidebars, no agent prompts"
     assert not [f for f in shipped if "cgmlst" in f.lower() and f != "recipes/cgmlst_hamming.yaml"], "the cgMLST data is not public: the recipe ships alone"

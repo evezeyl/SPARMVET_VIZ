@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
-# consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
+# consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -16,6 +16,9 @@ extra work happens only when drawing has already failed; a plot that draws is dr
 
 Drawing goes through `ggplot.draw`, which `save`, `save_helper` (Shiny) and `draw_checked` all call, so every way of
 drawing a factory plot is checked. Nothing about the picture of a good plot changes.
+
+A plot that would fill the memory or never end (a raster of too many cells, a bin width far too small ...) is refused before
+its numbers are made (`plot_size.py`): the system would stop the app, and no message could be given afterwards.
 
 `show_draw_errors` is for a screen: the failing plot draws the message in the place of the plot instead of raising, and
 reports the error to a callback (the alerts panel). A file that is exported never uses it.
@@ -30,11 +33,13 @@ import warnings
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
+import numpy as np
 from plotnine import aes, ggplot
 from utils.component_names import is_family
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, layer_label, plot_failure
+from viz_factory.plot_size import GuardedPlot, TooBig
 
 
 def plot_environment():
@@ -46,7 +51,6 @@ def plot_environment():
     that exist. `math` is numpy too, so `math.sqrt(x)` works on a column. (Python's own builtins stay visible to any
     `eval`; the check on the text is what keeps them out of reach.)
     """
-    import numpy as np
     from plotnine.mapping._env import Environment
     from utils.formula_check import MATH_CONSTANTS, MATH_FUNCTIONS
 
@@ -204,6 +208,8 @@ def _drawable(p) -> Optional[bool]:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             figure = p.draw(show=False)
+    except TooBig:
+        raise   # this is the reason itself, whatever the plot failed with
     except Exception:
         return False
     plt.close(figure)
@@ -233,8 +239,8 @@ class PlotContext:
         return other
 
     def build(self, count: int, skip: Optional[tuple] = None):
-        """The plot with the first `count` steps, as a plain ggplot; `skip` = (step index, parameter) leaves one parameter out."""
-        p = ggplot(self.df, aes(**self.mapping))
+        """The plot with the first `count` steps, as a guarded ggplot (it is drawn to find a failure, and must not fill the memory either); `skip` = (step index, parameter) leaves one parameter out."""
+        p = GuardedPlot(self.df, aes(**self.mapping))
         p.environment = plot_environment()
         for index, step in enumerate(self.steps[:count]):
             params = dict(step.params)
@@ -249,6 +255,8 @@ class PlotContext:
         for count in range(1, len(self.steps) + 1):
             try:
                 ok = _drawable(self.build(count))
+            except TooBig:
+                raise
             except Exception:
                 continue
             if ok is False:
@@ -265,10 +273,24 @@ class PlotContext:
                     continue
         return failing - 1, None
 
+    def _too_big(self, refused: TooBig) -> VisualizationError:
+        """The one error form with the layer of the recipe that asks for too much."""
+        if refused.layer_index is not None:
+            step = next((step for count, step in enumerate(self.steps, start=1) if len(self.build(count).layers) > refused.layer_index), None)
+        else:   # a scale or a guide: the last one written for this aesthetic is the one in force
+            step = next((step for step in reversed(self.steps) if refused.asked_by(step.name, step.params)), None)
+        return plot_failure(self.plot_id, refused.what, refused.fix, layer=step.where if step else None,
+                            evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
+
     def explain_draw(self, exc: BaseException) -> VisualizationError:
+        if isinstance(exc, TooBig):
+            return self._too_big(exc)
         if isinstance(exc, VisualizationError):
             return exc
-        found = self.locate()
+        try:
+            found = self.locate()
+        except TooBig as refused:
+            return self._too_big(refused)
         if found is None:
             return plot_failure(self.plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
                                 "check the mapping and the layers of this plot against the plotnine documentation",
@@ -296,7 +318,7 @@ def text_error_figure(heading: str, text: str, size=(6.4, 4.8), color: str = "#d
     return figure
 
 
-class CheckedPlot(ggplot):
+class CheckedPlot(GuardedPlot):
     """A `ggplot` that names the layer and the fix when drawing fails. The factory returns this; it draws like any ggplot."""
 
     def draw(self, *, show: bool = False):
@@ -328,7 +350,7 @@ class CheckedPlot(ggplot):
         if context is not None and context.shown_as_message:
             ggplot.__init__(self)   # the context (`_sparmvet`) is kept: it is set again below
             self._sparmvet = context
-        return super()._build()
+        super()._build()
 
 
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:

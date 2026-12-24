@@ -2,18 +2,17 @@
 
 **Authority:** ADR-011
 
-Data utility toolkit. Provides the preparing and checking of files, synthetic data generation, anonymisation and format extraction. Used by the Test Lab user space and by asset scripts for headless data preparation. Primary-key reconciliation is handled by `libs/id_reconciliation/`.
+Data utility toolkit. Provides the preparing and checking of files, dummy data, anonymisation and format extraction. Used by the Test Lab user space and by asset scripts for headless data preparation.
 
 ## Purpose
 
-Scientists often receive Excel workbooks, need anonymised shareable datasets, or want to test a data analysis recipe against controlled edge cases. `test_lab` handles all of these without touching the main ingestion pipeline.
+Scientists often receive Excel workbooks, need anonymised shareable datasets, or want test files made from their own files. `test_lab` handles all of these without touching the main ingestion pipeline.
 
 ## Key Components
 
-- **AquaSynthesizer (aqua_synthesizer.py)**: Reads a real TSV and emits a structurally identical synthetic TSV — same column names, same value distributions and levels, different values. Safe to share. Also generates controlled-error datasets for pipeline testing. Primary API is the class (`propose_config()` + `generate()`, wired into `app/handlers/test_lab_handlers.py`); the module also has a standalone legacy `main()` CLI with its own `--data_dir`/`--out_dir`-style flags (see CLI Usage below) — its own docstring points callers at the class API instead.
 - **XlsxExtractor (extractor.py)**: Reads multi-sheet XLSX workbooks (given a config mapping sheet → primary key) and writes one normalised TSV per sheet via `extract()`. Class API only, no CLI. Not wired into any handler — exercised only by its own tests. The Data Import panel's planned Excel→TSV conversion path uses `ExcelHandler` from `libs/ingestion/` instead (status: deferred, `.claude/design/spaces/HOME.md section 16`).
 - **Anonymiser (anonymiser.py)**: pseudonymises an id column of a set of prepared copies (TL8, design round4 section 9). `anonymise()`/`anonymise_batch()` read UTF-8 files strictly, trim the ids, refuse an empty id with its file and line (`MissingId`), give codes in the SORTED order of the distinct ids over ALL files (one mapping, so joins keep working), refuse two ids with one code (`CodeCollision`), strip the personal columns and write the mapping file. Patterns: `sequential`, `hash` (HMAC-SHA-256, 12 hex characters; the secret is made at random for the run and written only in the mapping file as the line `# pseudonymisation_secret: ...`; give the mapping file back with `mapping_file=` to get the same codes), or a custom format with `{i}` or `{}` (a format with `{original}` is refused). The words are `PSEUDONYMISATION_WORDS` and `MAPPING_FILE_WORDS`. `restore_ids()` puts the real ids back from the mapping file, with `changes.tsv` and `id_changes.tsv` in the SAME columns as the assistant's (one writer, `change_tables.py`; `by` is `user`, the decision number is empty; the rename of the code column to the id column is not a row of the table), and lists a code that is not in the mapping as an item (leave it or type the id); it replaces `build_deanon_steps` and writes no recipe step. Class API only, no CLI.
-- **ID Reconciliation**: Primary-key matching (exact, pattern-based, fuzzy), step list generation, and recode workflows are now in `libs/id_reconciliation/`. See that library's README for usage.
+- **Dummy data (dummy.py)**: test files from your own files, with the same fake id for one real id in every file; other values are real values picked from your files (not anonymisation). Refuses a file read as one column when its first line holds another separator. CLI: `python -m test_lab.dummy --help`.
 
 - **Reading (reading.py)**: `read_text(path, encoding, separator)` and `read_workbook(path)` read a text file, an `.xlsx`/`.xlsm` or an old `.xls` into TEXT cells with the original line of every row; `automatic(read)` applies the automatic tier (byte-order mark, line ends, trim, empty rows) with counts and a `Change` for each cell and row; `header_items` lists the headers the trim or an invisible character would change; `proposal(path)` is `utils.text_encoding.propose` (the one detector). The encoding is named by the user and applied strictly. Excel: shown and stored values, damage items, `.xls` whole-number columns (`xls_items`). Pure, writes nothing. Design: `.claude/design/studies/testlab_2026-12/round4/design.md` sections 4 and 5. The `.xls` fixture `tests/fixtures/tricky.xls` was made with LibreOffice from a workbook written with openpyxl (sheets `prøver` and an empty `tom`, a number format `000`, an 18-digit number, dates).
 
@@ -24,32 +23,14 @@ Scientists often receive Excel workbooks, need anonymised shareable datasets, or
 
 ## CLI Usage
 
-`dummy.py` (see above) and `aqua_synthesizer.py` expose an `argparse` CLI (the second a legacy standalone entry point —
-the class API `AquaSynthesizer().propose_config()` + `.generate()` is what the app actually
-uses). The other components (Extractor, Anonymiser) are class-only
+`dummy.py` (see above) has an `argparse` CLI (`python -m test_lab.dummy --help`). The other components (Extractor, Anonymiser) are class-only
 APIs with no CLI; the app uses the Anonymiser.
-
-```bash
-# Legacy quick-generate mode: fabricate n_rows of dummy data for the given headers
-.venv/bin/python -m test_lab.aqua_synthesizer --generate_only sample_id value --n_rows 50 --out_dir tmp/
-
-# Legacy real-data-shaped synthesis: fabricate IDs/values from real TSV(s) in a directory
-.venv/bin/python -m test_lab.aqua_synthesizer --data_dir path/to/real_data/ \
-  --primary_key_data sample_id --out_dir tmp/
-
-# Extract XLSX sheets to TSV — class API only
-# from test_lab.extractor import XlsxExtractor
-# XlsxExtractor().extract(excel_path, config_path, out_dir)
-
-# Reconcile primary keys across two files — use libs/id_reconciliation/ directly
-# from id_reconciliation import IDReconciliationEngine
-```
 
 ## Design Constraints
 
 - **No Shiny imports** — fully headless-safe.
 - **No cross-lib imports** — does not import from `transformer`, `ingestion`, or other `libs/`.
-- Output always goes to an explicit output path argument (`out_dir` on the class APIs, `--out_dir` on the `aqua_synthesizer` CLI); never hardcoded.
+- Output always goes to an explicit output path argument (`out_dir` on the class APIs, `--out-dir` on the dummy CLI); never hardcoded.
 
 ## Installation
 

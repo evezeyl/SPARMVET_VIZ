@@ -6,6 +6,7 @@ hold REAL values, and the zip that is downloaded holds dummy files that share th
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_dummy_screen_browser.py -q
 """
 import io
+import re
 import os
 import zipfile
 
@@ -49,9 +50,29 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     expect(plan).to_contain_text("REAL values", timeout=OPENING_WAIT_MS)                          # the list of the real-value columns is shown before generating
     expect(plan).to_contain_text("This tool does not anonymise")
     expect(plan).to_contain_text("meta.csv is written as meta_dummy.tsv: a tab-separated UTF-8 file")      # said before generating (item 348 (c))
-    assert page.locator("#tl_dummy_download").count() == 1
+    # before anything is made the download is shown closed, with the reason (D-1799)
+    closed = page.locator("#tl_dummy_download_ui")
+    expect(closed.locator("button")).to_be_disabled()
+    expect(closed).to_contain_text("Nothing to download yet: click Generate dummy data first.")
+    expect(page.locator("#tl_dummy_download")).to_have_count(0)
+    # after an error: still closed, and the reason says so
+    page.fill("#tl_dummy_seed", "abc")
+    _wait_shiny(page)
+    page.click("#tl_dummy_generate")
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("must be a whole number", timeout=OPENING_WAIT_MS)
+    expect(closed).to_contain_text("Nothing to download: no file was made.")
+    expect(page.locator("#tl_dummy_download")).to_have_count(0)
+    page.fill("#tl_dummy_seed", "7")
+    _wait_shiny(page)
+    page.fill("#tl_dummy_prefix", "")
+    _wait_shiny(page)
     page.click("#tl_dummy_generate")
     expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=OPENING_WAIT_MS)
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("A fake id starts with: ID (the box is empty, so this is used).")
+    button = page.locator("#tl_dummy_download")
+    expect(button).to_have_text("Download the dummy files and their record (.zip)")
+    expect(button).to_have_class(re.compile(r"spv-tl-btn spv-tl-primary"))
+    expect(closed).not_to_contain_text("Nothing to download")
     with page.expect_download() as dl:
         page.click("#tl_dummy_download")
     zf = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), "rb").read()))

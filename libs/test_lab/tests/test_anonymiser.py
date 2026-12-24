@@ -685,3 +685,22 @@ def test_the_words_do_not_say_that_only_the_ids_change_when_personal_columns_are
     from test_lab.anonymiser import README_TEXT
     for words in (PSEUDONYMISATION_WORDS, README_TEXT):
         assert "columns chosen as personal are taken out" in words
+
+
+def _late_text(path: Path, sep: str) -> Path:
+    """150 rows of numbers, then text in the same column: reading with type inference fails on it."""
+    rows = [["007", str(i), "1.0", "01/02/2024"] for i in range(150)] + [["008", "abc", "2.50", "2024-01-01"]]
+    path.write_text("".join(sep.join(r) + "\n" for r in [["id", "code", "v", "date"], *rows]), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("name,sep", [("a.tsv", "\t"), ("a.TXT", "\t"), ("a.csv", ",")])
+def test_the_column_names_are_read_from_a_file_that_holds_text_late_in_a_number_column(tmp_path, name, sep):
+    assert anonymiser_mod.column_names(_late_text(tmp_path / name, sep), name) == ["id", "code", "v", "date"]
+
+
+def test_the_anonymised_copy_keeps_every_value_in_its_written_form(tmp_path):
+    path = _late_text(tmp_path / "a.tsv", "\t")
+    anonymiser_mod.Anonymiser().anonymise(path, id_column="id", pattern="sequential", out_dir=tmp_path / "out")
+    written = (tmp_path / "out" / "anonymised_a.tsv").read_text(encoding="utf-8").splitlines()
+    assert [line.split("\t", 1)[1] for line in written] == [line.split("\t", 1)[1] for line in path.read_text(encoding="utf-8").splitlines()]

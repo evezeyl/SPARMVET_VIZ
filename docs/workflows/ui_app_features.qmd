@@ -167,7 +167,7 @@ import_helper_enabled: true
 ## Group D — Developer Features
 
 ```
-test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, AquaSynthesizer, ID reconciliation)
+test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, Dummy data, Anonymise)
 gallery_enabled: true/false     ← Gallery browser (independent)
 
 blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: its tab, its panels and its state
@@ -190,8 +190,6 @@ blueprint_agent:
   backend: claude_cli          # claude_cli | claude_api | disabled
   model: claude-sonnet-4-6     # model ID (claude_api backend only)
   api_key_env: ANTHROPIC_API_KEY  # env var name for API key (claude_api only)
-  endpoint: ~                  # optional API endpoint override
-  gallery_awareness: true      # whether agent can reference gallery examples
 ```
 
 | Backend | How it connects | Required env vars |
@@ -290,15 +288,13 @@ automation:
 # BLUEPRINT AI Agent Helper (ADR-076). Active only when features.blueprint_agent_enabled
 # is true AND the configured backend initialises successfully (auth probe, binary present).
 # On any init failure the bootloader falls back to DisabledAdapter and hides the chat panel.
-# model, api_key_env, endpoint and gallery_awareness below are reserved for the claude_api and
-# local backends, which are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# model and api_key_env below are for the claude_api backend. The claude_api and local backends
+# are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
 blueprint_agent:
   enabled: true
   backend: "claude_cli"             # claude_cli | claude_api | local | disabled
   model: "claude-opus-4-7"          # claude_api only — ignored by other backends
   api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
-  endpoint: null                    # local only — full URL incl. port (e.g. http://localhost:11434)
-  gallery_awareness: false          # reserved (Phase 1 = false; see ADR-076 §9)
 
 workspaces:
   home:

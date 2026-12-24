@@ -50,7 +50,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from typing import Collection, Iterable, Mapping, Optional, Sequence
 
-from test_lab import reading
+from test_lab import affixes, mismatches, reading
 from test_lab.reading import Automatic, Counts, Damage, HeaderItem, ShownStored, XlsWholeNumbers
 from utils import value_variants as vv
 
@@ -84,7 +84,8 @@ _PLAIN_SCRIPTS = ("LATIN", "GREEK", "CYRILLIC")
 
 CATEGORY_ORDER = ("group_strong", "group_medium", "group_weak", "single", "column", "repeat", "header", "excel", "similar", "lost_partner")
 FIELD_KINDS = (vv.INVISIBLE_OR_FORM, vv.CAPITALS, vv.DASH, vv.SEPARATOR_KIND)      # the strong and medium kinds; the weak ones are patterns of ids
-SIMILAR_THRESHOLD = vv.SIMILAR_THRESHOLD
+SIMILAR_THRESHOLD = 0.7                                                                # the value TEST_LAB starts from (answers 413 and 414 of FOR_EVE/QUESTIONS.md); the user changes it. HOME's warning keeps its own (`vv.SIMILAR_THRESHOLD`)
+SIMILAR_THRESHOLD_BEFORE = 0.75                                                        # the fixed value of the records written before the value was recorded
 SIMILAR_CAP = vv.SIMILAR_CAP                                                           # candidate pairs looked at; more is not compared and the findings say so
 FEW_VALUES = 20
 MISSING_WORDS = ("na", "n/a", "nan", "null", "none", "-", "--", "?", ".")        # compared in lower case; an empty cell is not a word
@@ -357,12 +358,15 @@ class SimilarMember:
 @dataclass(frozen=True)
 class SimilarPair:
     """Two ids that are written alike but are not the same value, one of which is missing from a file the other is in (design 5.9). A GUESS (`ratio`, 0 to 1): they may be
-    two real samples. Never preselected, never applied without the user, never in bulk."""
+    two real samples. Never preselected, never applied without the user, never in bulk. `why` is empty for two spellings that are alike; else why `test_lab.mismatches`
+    suggests them, whatever their `ratio`, and `several` the ids of the two that fit more than one."""
     id: str
     first: SimilarMember
     second: SimilarMember
     ratio: float
     differ_by_one: bool
+    why: str = ""
+    several: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -398,6 +402,17 @@ class IdCounts:
 class SetCheck:
     counts: tuple[IdCounts, ...]
     missing: tuple[MissingIds, ...]
+
+    def shares(self) -> tuple[tuple[str, str, int, int], ...]:
+        """For each table and each other one: (table, other, ids of the table the other has, ids of the table)."""
+        total = {c.table: c.distinct_ids for c in self.counts}
+        out = []
+        for one in self.counts:
+            for other in self.missing:
+                if other.table != one.table:
+                    lacked = sum(1 for _value, holders in other.ids if one.table in holders)
+                    out.append((one.table, other.table, total[one.table] - lacked, total[one.table]))
+        return tuple(out)
 
 
 @dataclass(frozen=True)
@@ -662,12 +677,20 @@ def _single_items(scope: str, table: Optional[str], column: Optional[str], place
     return out
 
 
-def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set], cap: Optional[int] = None) -> Similar:
+def pair_ratio(first: str, second: str) -> float:
+    """How alike two spellings are (0 to 1), by the measure of the similar spellings (`utils.value_variants.similar_pairs`), whatever the value the user asks from."""
+    found = vv.similar_pairs({first: {"1"}, second: {"2"}}, {"1", "2"}, None, 0.0, 1 << 62).pairs
+    return found[0].ratio if found else 0.0
+
+
+def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set], cap: Optional[int] = None, threshold: Optional[float] = None,
+             ids_by_table: Optional[Mapping[str, Collection[str]]] = None) -> Similar:
     """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files. The rule is the one function
-    `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id."""
+    `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id. The
+    pairs of `test_lab.mismatches` come with them (lab only); `ids_by_table` says which endings and beginnings are offered for a whole table instead."""
     found_in = {v: frozenset(p[0] for p in places) for v, places in ids.items()}
     cap = SIMILAR_CAP if cap is None else cap
-    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD, cap)
+    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD if threshold is None else threshold, cap)
     universe = frozenset(all_tables)
     if result.skipped:
         missing_somewhere = {v for v, t in found_in.items() if t != universe}
@@ -676,18 +699,22 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
 
     def member(v):
         return SimilarMember(v, vv.spelled(v), tuple(sorted(found_in[v])), tuple(sorted(universe - found_in[v])), tuple(sorted(ids[v])))
-    pairs = tuple(SimilarPair(_hash("similar", p.first, p.second), member(p.first), member(p.second), p.ratio, p.differ_by_one) for p in result.pairs)
-    return Similar(pairs, result.compared)
+    offered = {(a.table, a.side, a.text) for a in affixes.find(ids_by_table or {}) if not a.blocked}
+    pairs = {(p.first, p.second): SimilarPair(_hash("similar", p.first, p.second), member(p.first), member(p.second), p.ratio, p.differ_by_one) for p in result.pairs}
+    for m in mismatches.find(found_in, group_of, offered):
+        pairs[(m.first, m.second)] = SimilarPair(_hash("similar", m.first, m.second), member(m.first), member(m.second), pair_ratio(m.first, m.second), False, m.why, m.several)
+    return Similar(tuple(pairs.values()), result.compared)
 
 
-def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None) -> Findings:
+def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None,
+             similar_threshold: Optional[float] = None) -> Findings:
     """The findings of the set check over `tables` (design 5): the facts of each table, the kinds of 5.8 with counts, the groups of ids across all the files, the groups
     inside each column, the single values with a problem, the problems of whole columns, the repeats made by the trim or a fix, the similar spellings, the headers for
     the user to decide; and `items`, the things to decide in order. Pure: it reads the cells it is given and returns values.
 
     `ticked` are the keys of the fixes of 5.8 the id findings are made after (default: the default ticks of `Findings.inside_values`); `similar` False leaves the similar
     spellings out; `what` is the word the weak kinds use ("Possibly the same id"); `similar_cap` is the number of candidate pairs the similar check looks at (default `SIMILAR_CAP`; a test
-    gives a small one, so that no huge file is made). Raises CleaningInputError for tables that cannot be checked."""
+    gives a small one, so that no huge file is made); `similar_threshold` is how alike two spellings must be (default `SIMILAR_THRESHOLD`; the user's value). Raises CleaningInputError for tables that cannot be checked."""
     tables = list(tables)
     idx = _check(tables)
     # the cells after the trim, one list for each column
@@ -842,7 +869,8 @@ def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None,
             repeats.append(Repeat(_hash("repeat", t.label, v), t.label, v, tuple(auto.lines[i] for i in rows), tuple(dict.fromkeys(raw_ids)), tuple(created),
                                   not differing, differing, True))
     # ---- similar spellings
-    sim = _similar(id_places, labels, group_of, similar_cap) if similar else Similar()
+    sim = (_similar(id_places, labels, group_of, similar_cap, similar_threshold, {tables[ti].label: sorted(per_table_ids[ti]) for ti in id_tables})
+           if similar else Similar())
     # ---- the information of each table
     table_findings = []
     for ti, t in enumerate(tables):
@@ -888,5 +916,11 @@ def _items(groups, singles, column_items, repeats, table_findings, sim) -> tuple
 
 def similar_sentence(pair: SimilarPair) -> str:
     """The words under a similar-spelling pair (design 5.9; PROVISIONAL, read by the owner in TL-W): a guess, and the risk."""
+    both = f"`{pair.first.spelled}` and `{pair.second.spelled}`"
+    if pair.why:
+        said = f"{pair.why}: {both} (a guess). They may be two different samples."
+        for value, others in pair.several:
+            said += f" `{vv.spelled(value)}` fits several: {', '.join(f'`{vv.spelled(o)}`' for o in others)}. The tool chooses none."
+        return said
     how = "They differ by one character" if pair.differ_by_one else "They are written almost the same"
-    return f"{how}: `{pair.first.spelled}` and `{pair.second.spelled}` (a guess, {int(round(pair.ratio * 100))}% alike). They may be two different samples."
+    return f"{how}: {both} (a guess, {int(round(pair.ratio * 100))}% alike). They may be two different samples."

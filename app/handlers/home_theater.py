@@ -459,13 +459,14 @@ def define_server(input, output, session, *,
             return None
 
     def _view_offer():
-        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and T1, an open plot the places on its path and
+        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and `place_path.fallback_of_table` (D-1699), an open plot the places on its path and
         the start choice; (None, "T3") when nothing is shown."""
         picked = _picked_table()
         try:
             graph, raw = _open_graph(), active_cfg().raw_config
             if picked is not None:
-                return [c.value for c in place_path.table_choices(graph, raw, picked)], place_path.T1
+                entries = place_path.table_choices(graph, raw, picked)
+                return [c.value for c in entries], place_path.fallback_of_table(entries, data_view.get())
             plot = _open_plot_id()
             if plot and graph.has_node(f"P:{plot}"):
                 return [c.value for c in place_path.choices(graph, raw, plot)], place_path.start_choice(graph, plot)

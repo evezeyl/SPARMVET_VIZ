@@ -9,7 +9,7 @@ alternatives considered): `.claude/design/developer_workflow.md`.
 
 Every tool below is independently useful and can be entered directly. If you only need to
 convert an Excel file to TSV, use Prepare and check files and stop there. If you only need synthetic
-test data, use AquaSynthesizer and stop there. Nothing forces you through stages you do not
+test data, use Dummy data and stop there. Nothing forces you through stages you do not
 need — each tool runs to completion and hands you a downloadable file; closing its panel
 resets it to empty, with no hidden state carried forward.
 
@@ -21,9 +21,9 @@ resets it to empty, with no hidden state carried forward.
    (TEST_LAB)           (BLUEPRINT)           (HOME)
    ───────────          ──────────────        ──────────
    Prepare files        New recipe from       Load data analysis recipe
-   Reconcile IDs  ───►  data files       ───► Run analysis
+   Check ids      ───►  data files       ───► Run analysis
    Anonymise            Add joins/plots       Filter + audit
-   Synthesise           Preview / validate    Export (with provenance)
+   Dummy data           Preview / validate    Export (with provenance)
                              ▲
                              │ inspiration (copy YAML)
                         ┌────┴─────┐
@@ -33,7 +33,7 @@ resets it to empty, with no hidden state carried forward.
 
 | Stage | What it does | Standalone use |
 |---|---|---|
-| **1. Prepare data** (TEST_LAB) | Prepare and check files reads CSV/XLSX (the tabs you tick) and writes corrected TSVs; ID Reconciliation checks IDs line up across files and produces a reusable id transformation; Anonymiser strips identifying columns; AquaSynthesizer generates demo or stress-test data. | "I just need clean TSVs" / "Do my files' IDs match?" / "Make this safe to share" / "Give me test data." |
+| **1. Prepare data** (TEST_LAB) | Prepare and check files reads CSV/XLSX (the tabs you tick) and checks the ids across files and writes corrected TSVs; Anonymiser strips identifying columns; Dummy data makes test files from your own files. | "I just need clean TSVs" / "Do my files' IDs match?" / "Make this safe to share" / "Give me test data." |
 | **2. Build pipeline** (BLUEPRINT) | "New recipe from data files" writes a first recipe from your TSV files (you name the id column and the kind of each table); then add joins, steps and plots through forms, preview, validate, save. GALLERY feeds this stage as *inspiration*: browse a worked example, copy its YAML, adapt it. | "I have files and a scientific goal; build me a pipeline." |
 | **3. Run** (HOME) | Load the finished data analysis recipe, explore and filter, send decisions to the audit trail with a reason, export with full provenance. | The consumer end: this is what the HOME scientist does with what you built. |
 
@@ -44,11 +44,10 @@ nothing stops you from skipping it if your data does not need it.
 
 | If you want to… | Do this first | Why |
 |---|---|---|
-| Anonymise several related files | Reconcile IDs | Anonymisation must map the same original ID to the same anonymised ID in every file, or joins break after anonymising. Reconciliation confirms the IDs actually line up before you replace them. |
-| Reconcile messy-format files | Prepare and check files | Reconciliation needs clean tabular TSVs, not an XLSX or an odd-delimiter CSV. |
-| Test a pipeline you are building | Synthesise data | Stress-test data exercises error handling before real data is loaded. |
+| Anonymise several related files | Prepare and check files | Anonymisation must map the same original ID to the same anonymised ID in every file, or joins break after anonymising. The check shows ids that do not line up before you replace them. |
+| Test a pipeline you are building | Dummy data | Files with your columns and fake ids let you try the pipeline without sharing your ids. |
 
-A developer with already-clean, already-aligned data skips Reconciliation entirely — it is
+A developer with already-clean, already-aligned data skips the preparation entirely — it is
 frequently the first step, never a mandatory one.
 
 ## 4. How the stages actually link: export, then choose

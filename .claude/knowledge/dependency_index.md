@@ -254,7 +254,7 @@
 
 ## `app/handlers/filter_and_audit_handlers.py`
 - **Role:** `ref`
-- **provides:** `function:define_filter_audit_server`, `function:form_slots (the slots of the one form`, `mounted by the Filters panel)`, `output:filter_whole_number_ui (D-0376)`, `effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change`, `slice B)`, `output:sidebar_filters`, `output:filter_rows_ui`, `output:filter_form_ui`, `output:filter_type_ui`, `output:filter_op_ui`, `output:filter_value_ui`, `output:filter_closed_text_ui`, `output:filter_na_ui`, `output:filter_na_text_ui`, `output:filter_controls_ui`, `input:fb_na`, `input:filter_apply`
+- **provides:** `function:define_filter_audit_server`, `function:form_slots (the slots of the one form`, `mounted by the Filters panel)`, `output:filter_whole_number_ui (D-0376)`, `effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change`, `slice B)`, `output:sidebar_filters`, `output:filter_rows_ui`, `output:filter_form_ui`, `output:filter_type_ui`, `output:filter_op_ui`, `output:filter_value_ui`, `output:filter_closed_text_ui`, `output:filter_na_ui`, `output:filter_na_text_ui`, `output:filter_controls_ui`, `input:fb_na`, `input:filter_apply`, `input:filter_remove`
 - **consumes:** `app/modules/t3_audit_engine.py (stale_filter_rows`, `stale_filters_notice`, `rows_built_on`, `view_change_notice`, `column_is_in_frame`, `staged_filter_row (view=)`, `describe_filter`, `op_choice_label`, `dialog_value`, `value_choices`, `column_types`, `ops_for_column`, `value_widget_for`, `value_box_kind`, `between_ends`, `BetweenIncomplete`, `number_widget_limits`, `range_line_text`, `column_type_line`, `closed_phrase`, `CLOSED_CHOICES`, `dialog_schema_signature`, `dialog_rows_signature`, `column_bounds`, `compose_date`, `compose_time`, `compose_datetime`, `compose_duration`, `control_hint`, `LIST_ON_DEMAND_FROM`, `list_note)`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`, `app/src/bootloader.py (is_enabled)`, `shiny`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-049`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-085`, `.claude/design/spaces/HOME.md section 6`
@@ -367,7 +367,7 @@
 ## `app/handlers/test_lab_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (test_lab_handlers)`
-- **consumes:** `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
@@ -1112,7 +1112,7 @@
 
 ## `app/testlab/screen.py`
 - **Role:** `info`
-- **provides:** `function:testlab_ui`, `function:testlab_menu_ui`, `function:testlab_right_ui`, `function:earlier_tools_ui`, `constant:RIGHT_SLOT`, `function:testlab_server`
+- **provides:** `function:testlab_ui`, `function:testlab_menu_ui`, `function:testlab_right_ui`, `function:other_tools_ui`, `constant:RIGHT_SLOT`, `function:testlab_server`
 - **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/testlab/settings.py`, `shiny`
 - **consumed_by:** `app/src/ui.py`, `app/src/server.py`, `app/tests/testlab_screen_app.py`, `app/tests/test_testlab_screen_browser.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (sections 3`, `4`, `14)`, `config/ui/theme.css (section 48)`
@@ -1292,6 +1292,10 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/blueprint/problem_form.py`, `assets/scripts/gate_baseline.py`, `app/shared/gate.py`, `app/modules/home_data_check.py`, `app/modules/name_budget.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-1222)`
+
+## `app/tests/test_blueprint_effects_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_recipe_fixture.py`, `app/blueprint/screen.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 
 ## `app/tests/test_blueprint_export_service.py`
 - **Role:** `info`
@@ -1689,7 +1693,7 @@
 
 ## `app/tests/test_plot_callers_are_checked.py`
 - **Role:** `info`
-- **consumes:** `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/gallery_examples.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **consumes:** `app/shared/build.py (draw_plot)`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/gallery_examples.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/plot_size.py`
 
 ## `app/tests/test_plot_engine_reaches_the_factory.py`
 - **Role:** `info`
@@ -1797,6 +1801,10 @@
 - **Role:** `info`
 - **consumes:** `app/tests/test_audit_add_browser.py (its helpers and fixtures)`, `app/handlers/session_handlers.py`, `app/handlers/trial_handlers.py`, `app/modules/restore_gate.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1706`, `D-0782)`
+
+## `app/tests/test_retired_lab_tools.py`
+- **Role:** `info`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 12)`
 
 ## `app/tests/test_safe_markdown.py`
 - **Role:** `info`
@@ -1976,6 +1984,11 @@
 - **consumes:** `app/handlers/home_theater.py (tables_list_ui`, `_track_table_pick`, `_clear_pick_on_tab`, `_mark_the_list`, `the plot cell holder`, `the greyed T3)`, `app/modules/tables_list.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1397`, `D-1398`, `D-1399`, `D-1400)`, `.claude/design/spaces/HOME.md (the Tables section)`
 
+## `app/tests/test_testlab_bad_data.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `libs/test_lab (through the model)`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (sections 5.1`, `8)`
+
 ## `app/tests/test_testlab_cascade.py`
 - **Role:** `info`
 - **consumes:** `app/testlab/model.py`, `app/testlab/words.py`, `app/tests/testlab_samples.py`
@@ -1986,10 +1999,18 @@
 - **consumes:** `app/testlab/choices.py`, `app/testlab/words.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 16)`, `item 345`
 
+## `app/tests/test_testlab_choices_written_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/testlab_screen_app.py`, `app/testlab/screen.py`
+
 ## `app/tests/test_testlab_copies_readable.py`
 - **Role:** `info`
 - **consumes:** `app/testlab/model.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 2)`
+
+## `app/tests/test_testlab_downloads_and_defaults.py`
+- **Role:** `info`
+- **consumes:** `app/testlab/choices.py`, `app/testlab/words.py`, `app/handlers/test_lab_handlers.py (read as text)`
 
 ## `app/tests/test_testlab_fix_browser.py`
 - **Role:** `info`
@@ -2025,6 +2046,15 @@
 - **Role:** `info`
 - **consumes:** `app/tests/testlab_screen_app.py`, `app/tests/testlab_samples.py`, `app/testlab/screen.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (sections 4`, `16)`
+
+## `app/tests/test_testlab_switch.py`
+- **Role:** `info`
+- **consumes:** `config/app_features/web-demo.yaml`, `config/app_features/pipeline-static.yaml`, `app/src/bootloader.py`, `app/modules/app_features_validator.py`, `app/src/ui.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 14)`
+
+## `app/tests/test_testlab_switch_on_browser.py`
+- **Role:** `info`
+- **consumes:** `config/app_features/pipeline-exploration-advanced.yaml`, `config/ui/sidebars/testlab_standard_left.yaml`, `config/ui/sidebars/testlab_standard_right.yaml`, `app/src/ui.py`, `app/handlers/home_theater.py`
 
 ## `app/tests/test_testlab_words.py`
 - **Role:** `info`
@@ -2258,50 +2288,6 @@
 - **consumes:** `class:FilesystemConnector`, `utils.deployment_error`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-048`, `ADR-078`
 
-## `libs/id_reconciliation/src/id_reconciliation/__init__.py`
-- **Role:** `info`
-- **provides:** `IDReconciliationEngine`, `IDPair`, `MatchResult`, `PatternSuggestion`
-- **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `app/handlers/test_lab_handlers.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/core.py`
-- **Role:** `info`
-- **provides:** `IDReconciliationEngine`, `detect_many_to_many`, `format_match_table`, `apply_recode_step`
-- **consumes:** `libs/utils/src/utils/id_patterns.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **Role:** `info`
-- **provides:** `IDPair`, `MatchResult`, `IdTransformation`
-- **consumes:** `libs/utils/src/utils/id_patterns.py (PatternSuggestion re-exported for backward compat)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/id_transformation.py`
-- **Role:** `info`
-- **provides:** `save_transformation`, `load_transformation`
-- **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/matcher.py`
-- **Role:** `info`
-- **provides:** `exact_match`, `fuzzy_match_batch`
-- **consumes:** `libs/id_reconciliation/src/id_reconciliation/data_structures.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/pattern_detector.py`
-- **Role:** `info`
-- **provides:** `detect_patterns`, `apply_pattern`, `suggest_regex (re-exported from utils.id_patterns)`
-- **consumes:** `libs/utils/src/utils/id_patterns.py`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/core.py`
-
-## `libs/id_reconciliation/src/id_reconciliation/recipe_steps.py`
-- **Role:** `info`
-- **provides:** `recipe_steps`
-- **consumes:** `libs/utils/src/utils/action_names.py`
-- **mirrors:** `libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions`, `same result)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/__init__.py`
-- **doc:** `.claude/design/recipe_format_spec.md (7.5`, `7.5.1)`
-
 ## `libs/ingestion/src/ingestion/declared.py`
 - **Role:** `wrangle`
 - **provides:** `function:apply_declared`
@@ -2325,16 +2311,10 @@
 
 ## `libs/test_lab/src/test_lab/anonymiser.py`
 - **Role:** `info`
-- **provides:** `function:separate_outputs`, `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `PersonalValueConflict`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
+- **provides:** `function:column_names`, `function:separate_outputs`, `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `PersonalValueConflict`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
 - **consumes:** `test_lab.change_tables (the change tables)`, `test_lab.reading (the strict read with the line of every row)`, `polars`, `hmac`, `hashlib`, `secrets`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_anonymiser.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#9`, `D-1175`, `D-1187`, `D-1194`, `D-1147`
-
-## `libs/test_lab/src/test_lab/aqua_synthesizer.py`
-- **Role:** `info`
-- **provides:** `AquaSynthesizer class (propose_config`, `generate`, `save_config`, `load_config`, `list_scenarios)`
-- **consumes:** `polars`, `numpy`, `random`, `re`, `pathlib`, `datetime`, `argparse`, `yaml`, `typing (stdlib/third-party)`, `libs/utils/src/utils/read_note.py`
-- **consumed_by:** `libs/test_lab/tests/test_synthesizer.py`
 
 ## `libs/test_lab/src/test_lab/assistant.py`
 - **Role:** `info`
@@ -2367,8 +2347,8 @@
 ## `libs/test_lab/src/test_lab/dummy.py`
 - **Role:** `info`
 - **provides:** `function:plan`, `function:make_dummy`, `function:output_files`, `function:read_table`, `function:zip_bytes`, `function:format_plan`, `function:main`, `class:TableIn`, `class:Plan`, `class:Result`, `class:DummyRefused`
-- **consumes:** `test_lab.reading (the one reader of TEST_LAB)`, `pyyaml`, `standard library`
-- **consumed_by:** `app/handlers/test_lab_handlers.py`, `libs/test_lab/tests/test_dummy.py`
+- **consumes:** `test_lab.reading (the one reader of TEST_LAB)`, `utils.read_note`, `pyyaml`, `standard library`
+- **consumed_by:** `app/handlers/test_lab_handlers.py`, `libs/test_lab/tests/test_dummy.py`, `libs/test_lab/tests/test_dummy_comma_file.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#8`, `D-1352`, `D-1353`, `D-1354`, `D-1355`, `D-1159`
 
 ## `libs/test_lab/src/test_lab/extractor.py`
@@ -2376,6 +2356,13 @@
 - **provides:** `XlsxExtractor class (extract) — reads multi-sheet XLSX and writes normalized TSVs`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_extractor.py`
+
+## `libs/test_lab/src/test_lab/mismatches.py`
+- **Role:** `info`
+- **provides:** `class:Mismatch`, `function:find`
+- **consumes:** `-`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_mismatches.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md`
 
 ## `libs/test_lab/src/test_lab/reading.py`
 - **Role:** `info`
@@ -2676,7 +2663,7 @@
 ## `libs/utils/src/utils/formula_check.py`
 - **Role:** `ref`
 - **provides:** `function:formula_problems`, `function:evaluate_formula`, `function:cast_problems`, `function:text_cast_message`, `function:exponent_columns`, `function:function_string_problems`, `function:smoother_formula_problems`, `constant:SMOOTHER_FUNCTIONS`, `function:denied_methods`, `function:member_refusal`, `function:refused_members`, `constant:REFUSED_BY_NAME`, `constant:REFUSED_BY_NAME_SUGGESTION`, `constant:RANDOM_REFUSAL`, `constant:REFUSED_DTYPES`, `constant:MODULE_FUNCTIONS`, `constant:MATH_FUNCTIONS`, `constant:PLOT_FUNCTION_MODULES`, `constant:PLOT_FUNCTION_NAMES`, `constant:PYTHON_MATH_FUNCTIONS`, `constant:MATH_CONSTANTS`, `class:FormulaError`
-- **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`, `libs/id_reconciliation/src/id_reconciliation/core.py`
+- **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 15; check ST06)`
 
 ## `libs/utils/src/utils/from_migration.py`
@@ -2709,7 +2696,7 @@
 - **Role:** `ref`
 - **provides:** `PatternSuggestion`, `detect_patterns`, `apply_pattern`, `suggest_regex`
 - **consumes:** `—  (stdlib only)`
-- **consumed_by:** `libs/id_reconciliation/src/id_reconciliation/pattern_detector.py`
+- **consumed_by:** `- (no importer since the retirement of the old id tool; a suggestion to remove the module waits for the owner)`
 
 ## `libs/utils/src/utils/join_keys.py`
 - **Role:** `ref`
@@ -2846,7 +2833,7 @@
 - **Role:** `ref`
 - **provides:** `function:read_note`, `function:note_of_file`, `function:require_columns`, `class:ReadNote`, `class:SeparatorMisread`, `constant:SEPARATOR_NAMES`
 - **consumes:** `-`
-- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/utils/tests/test_read_note.py`
+- **consumed_by:** `app/blueprint/scaffold.py`, `app/blueprint/screen.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/utils/tests/test_read_note.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/knowledge/decision_ledger.md (D-0050`, `D-1000)`
 
 ## `libs/utils/src/utils/recipe_branch.py`
@@ -2960,7 +2947,7 @@
 
 ## `libs/utils/src/utils/step_for_one_plot.py`
 - **Role:** `ref`
-- **provides:** `function:place_for_one_plot`, `function:with_place_for_one_plot`, `function:without_audit_place`, `function:made_by_the_audit_for`, `class:PlacePlan`, `class:AuditPlace`, `class:NoPlaceError`, `constant:ITSELF`, `constant:NEW_T2`, `constant:NEW_T3`, `constant:NEW_PLOT_STEPS`
+- **provides:** `function:place_for_one_plot`, `function:with_place_for_one_plot`, `function:with_places_for_plots`, `function:without_audit_place`, `function:made_by_the_audit_for`, `class:PlacePlan`, `class:AuditPlace`, `class:NoPlaceError`, `constant:ITSELF`, `constant:NEW_T2`, `constant:NEW_T3`, `constant:NEW_PLOT_STEPS`
 - **consumes:** `libs/utils/src/utils/recipe_tiers.py (collection_bodies_in_order`, `is_audit_step`, `join_from`, `named_place_index`, `place_node`, `plot_entry`, `plot_entries`, `plot_from)`, `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/audit_place_id.py`
 - **consumed_by:** `libs/utils/tests/test_step_for_one_plot.py`, `app/tests/test_steps_for_one_plot_build.py`, `app/tests/test_steps_for_one_plot_audit.py`
 - **doc:** `.claude/design/studies/from_keyword_2026-12/DESIGN.md (section 3.7)`, `.claude/knowledge/decision_ledger.md (D-1456`, `D-1469`, `D-1514`, `D-1612)`
@@ -3098,7 +3085,7 @@
 ## `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **Role:** `plot`
 - **provides:** `class:CheckedPlot`, `class:PlotContext`, `class:Step`, `function:plot_environment`, `function:draw_checked`, `function:show_draw_errors`, `function:plot_warnings`, `function:applied_theme`, `function:explain_build_failure`, `function:describe_failure`, `function:error_figure`, `function:text_error_figure`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py`, `libs/viz_factory/src/viz_factory/arguments.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/formula_check.py (MATH_CONSTANTS`, `MATH_FUNCTIONS)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `for applied_theme)`, `plotnine`, `matplotlib`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py`, `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot`, `TooBig)`, `libs/viz_factory/src/viz_factory/arguments.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/formula_check.py (MATH_CONSTANTS`, `MATH_FUNCTIONS)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `for applied_theme)`, `plotnine`, `matplotlib`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/handlers/home_theater.py`, `app/modules/gallery_examples.py`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7)`, `.claude/rules/rules_viz_factory.md`
 
@@ -3181,6 +3168,13 @@
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **doc:** `.claude/design/plot_config_cascade.md`, `.claude/design/plot_authoring_model.md`
 
+## `libs/viz_factory/src/viz_factory/plot_size.py`
+- **Role:** `plot`
+- **provides:** `class:GuardedPlot`, `class:TooBig`, `class:Kind`, `constant:KINDS`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (CannotAct)`, `plotnine`, `mizani`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/rules/rules_viz_factory.md`
+
 ## `libs/viz_factory/src/viz_factory/plotnine_parity.py`
 - **Role:** `plot`
 - **provides:** `component:plotnine_theme_bw`, `component:plotnine_scale_colour_manual`, `component:plotnine_annotation_logticks`
@@ -3200,6 +3194,13 @@
 - **consumes:** `libs/utils/src/utils/engines.py (PLOT_ENGINE`, `engine_problem)`, `libs/viz_factory/src/viz_factory/parameters.py (exact_parameters)`, `libs/utils/src/utils/plot_text_check.py (layer_text_problems`, `facet_wrap_spec`, `FacetTextError)`, `libs/viz_factory/src/viz_factory/errors.py (CannotAct)`
 - **consumed_by:** `libs/viz_factory/tests/test_component_plotnine_field.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/viz_factory/src/viz_factory/themes/core.py`, `libs/viz_factory/src/viz_factory/scales/core.py`, `libs/viz_factory/src/viz_factory/positions/core.py`, `libs/viz_factory/src/viz_factory/guides/core.py`, `libs/viz_factory/src/viz_factory/facets/core.py`, `libs/viz_factory/src/viz_factory/coords/core.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-075)`
+
+## `libs/viz_factory/src/viz_factory/rows_not_drawn.py`
+- **Role:** `plot`
+- **provides:** `function:rows_not_drawn`, `function:nothing_can_be_lost`, `class:PlotCount`, `class:LayerCount`, `class:Loss`, `class:MarksLost`
+- **consumes:** `plotnine`, `pandas`, `numpy`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`, `libs/viz_factory/tests/test_rows_not_drawn_short_way.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
 
 ## `libs/viz_factory/src/viz_factory/scales/core.py`
 - **Role:** `plot`
@@ -3248,6 +3249,12 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/`, `libs/transformer/src/transformer/data_wrangler.py`
 - **consumed_by:** `manual Tier 3 wrangling+viz testing`
 - **doc:** `.claude/rules/rules_data_engine.md`
+
+## `libs/viz_factory/tests/plot_rows_cases.py`
+- **Role:** `plot`
+- **provides:** `function:make`, `function:picture`, `function:layer`, `function:read_count`, `function:removed_by_plotnine`, `function:less_than_plotnine_says`, `function:outside_their_panel`, `constant:TEN`
+- **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/rows_not_drawn.py`
+- **consumed_by:** `libs/viz_factory/tests/test_rows_not_drawn.py`, `libs/viz_factory/tests/test_rows_not_drawn_components.py`, `libs/viz_factory/tests/test_rows_not_drawn_short_way.py`
 
 ## `libs/viz_factory/tests/record_component_pictures.py`
 - **Role:** `plot`
@@ -3318,6 +3325,16 @@
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/utils/src/utils/engines.py`
 
+## `libs/viz_factory/tests/test_plot_size.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_size.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **doc:** `.claude/design/current_limits.md`
+
+## `libs/viz_factory/tests/test_raster_grid_too_big.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_size.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **doc:** `.claude/design/current_limits.md`
+
 ## `libs/viz_factory/tests/test_recipe_alone_decides_colours.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`
@@ -3330,6 +3347,21 @@
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/tests/test_every_yaml_example_renders.py`, `plotnine`
 - **doc:** `.claude/design/viz_rename_impact_2026-11-15.md`, `.claude/knowledge/architecture_decisions.md (ADR-106)`
+
+## `libs/viz_factory/tests/test_rows_not_drawn.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`, `.claude/design/current_limits.md`
+
+## `libs/viz_factory/tests/test_rows_not_drawn_components.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`, `libs/viz_factory/tests/test_every_yaml_example_renders.py (a table and a recipe for each component)`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
+
+## `libs/viz_factory/tests/test_rows_not_drawn_short_way.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/rows_not_drawn.py`, `libs/viz_factory/tests/plot_rows_cases.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1508 to D-1513)`
 
 ## `libs/viz_factory/tests/test_scale_choices_draw.py`
 - **Role:** `plot`
@@ -3392,7 +3424,5 @@
 Pairs with `mirrors:` coupling — must always be edited together:
 
 - `app/modules/orchestrator.py` ↔ `libs/transformer/tests/debug_assembler.py`
-- `libs/id_reconciliation/src/id_reconciliation/recipe_steps.py` ↔ `libs/id_reconciliation/src/id_reconciliation/core.py (apply_recode_step: same actions`
-- `libs/id_reconciliation/src/id_reconciliation/recipe_steps.py` ↔ `same result)`
 - `libs/transformer/tests/debug_assembler.py` ↔ `app/modules/orchestrator.py`
 - `libs/transformer/tests/debug_wrangler.py` ↔ `app/modules/orchestrator.py (Tier 1 wrangling path)`

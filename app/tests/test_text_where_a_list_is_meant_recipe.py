@@ -50,3 +50,14 @@ def test_the_check_and_the_factory_use_one_function_so_the_words_are_equal():
     found = problems_of({"name": "plotnine_scale_x_discrete", "params": {"limits": "abc"}})[0]
     assert found.message == problem and found.fix == fix
     assert text_for_list("c", "limits", "abc", []) is None and text_for_list("c", "limits", ["abc"], ["limits"]) is None
+
+
+def test_the_recipe_check_refuses_a_text_in_plotnine_lims():
+    found = problems_of({"name": "plotnine_lims", "params": {"x": "cb"}})
+    assert len(found) == 1 and "'cb'" in found[0].message and "two or more values" in found[0].fix
+    assert problems_of({"name": "plotnine_lims", "params": {"x": ["c", "b"]}}) == []
+
+
+def test_the_recipe_check_refuses_a_text_in_another_component_with_free_names():
+    assert CATALOGS["component_arguments"]["plotnine_annotation_stripes"] is None
+    assert len(problems_of({"name": "plotnine_annotation_stripes", "params": {"fill": "red"}})) == 1

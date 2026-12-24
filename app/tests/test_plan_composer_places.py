@@ -1,5 +1,4 @@
-"""The plan of every place of a recipe in the `from:` form: it equals the real table, a failure stays where it is, each source is read once, an old plan is reused only when it is
-still true, and a join with no step or a table with an empty tier 1 has the right plan (`app/modules/plan_composer.py`, D-0325, D-0176, D-0342).
+"""The plan of every place of a recipe in the `from:` form: it equals the real table, a failure stays where it is, each source is read once, and a join with no step or a table with an empty tier 1 has the right plan (`app/modules/plan_composer.py`, D-0325, D-0176, D-0342).
 
 These are the promises of the old `test_plan_composer.py` that nothing held after the recipe format changed (review of slice S5), written again for the new form:
 - 1. on EVERY shipped recipe (`testing/recipes/*.yaml` and `testing/recipes/retest/`) the columns and types of the plan equal the table really built, at every place (a source,
@@ -7,18 +6,17 @@ These are the promises of the old `test_plan_composer.py` that nothing held afte
   fails at exactly that place;
 - 2. a place that cannot be planned fails that place and the places below it; the places above and beside it keep their plan; the places below say where it failed first;
 - 3. each source table is read once for one plan, and the plan stores nothing;
-- 4. a plan composed before (`compose(reuse=...)`) is used again only when it is still true: one test for each reason it must NOT be used again;
 - 5. a join of several ingredients with no step has the failure the build gives, a join of one ingredient is that ingredient, a table with an empty tier 1 is its source.
 
 Mutation index (each seen failing, see the handoff): MUTATION PC1 the plan of a step is the plan before it; PC2 a failed place leaves the places below it with a plan; PC3 a source is
-read again for every place that asks; PC4a the definition of a place is not compared; PC4b the places a place reads are not asked; PC4c the recipe id is not compared; PC4d the engine of the
-recipe is not compared; PC5 a join with no step takes the plan of its first ingredient.
+read again for every place that asks; PC5 a join with no step takes the plan of its first ingredient.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_plan_composer_places.py -q
 """
 from __future__ import annotations
 
 import copy
+import inspect
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -340,7 +338,7 @@ def test_a_recipe_that_cannot_be_drawn_has_no_places_and_the_error_goes_up(world
 
 def test_a_recipe_with_nothing_in_it_has_no_places_and_an_empty_book(world):
     found = compose(world.orch, "tiny", ns({}))
-    assert list(found.graph.nodes()) == [] and found.book._entries == {} and found.frames == {}
+    assert list(found.graph.nodes()) == [] and found.book._entries == {}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -371,114 +369,27 @@ def test_each_source_table_of_the_demo_recipe_is_read_once_for_one_plan():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 4. An old plan is used again only when it is still true (`compose(reuse=...)`, plan_composer.py `_take`)
+# 4. A column the recipe does not declare
 # ---------------------------------------------------------------------------------------------------------------------
-
-def compose_counting(world, loaded, recipe_id="tiny", reuse=None):
-    with mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
-        found = compose(world.orch, recipe_id, loaded, reuse=reuse)
-    return found, sorted(call.args[0] for call in read.call_args_list)
-
 
 def same_plans(a, b) -> bool:
     keys = entries_of(a.graph)
     return keys == entries_of(b.graph) and all(a.book.has(*key) == b.book.has(*key) and a.book.get(*key) == b.book.get(*key) for key in keys)
 
 
-@pytest.fixture()
-def base(world):
-    return compose(world.orch, "tiny", load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml"))
-
-
-def test_an_unchanged_recipe_takes_every_place_from_the_old_plan_and_reads_nothing(world, base):
-    """The promise of the reuse is that it saves the work. The tests of the reasons not to reuse would pass too if nothing was ever reused."""
-    reused, reads = compose_counting(world, ns(raw_of(world)), reuse=base)
-    assert reads == [] and same_plans(reused, base) and failures_of(reused.book, reused.graph) == set()
-
-
-def test_a_place_whose_own_definition_changed_is_not_taken_from_the_old_plan(world, base):
-    raw = raw_of(world)
-    raw["joins"]["J"]["tier3"]["j3"]["steps"][1] = {"action": "polars_drop", "columns": ["group"]}      # was: drop site
-    fresh = compose(world.orch, "tiny", ns(copy.deepcopy(raw)))
-    reused, reads = compose_counting(world, ns(raw), reuse=base)
-    assert same_plans(reused, fresh) and reads == [], "the places that did not change are still taken"
-    assert end_of(reused.book, reused.graph, "T3:j3").has("site") and not end_of(reused.book, reused.graph, "T3:j3").has("group")
-    assert end_of(reused.book, reused.graph, "T3:j3") != end_of(base.book, base.graph, "T3:j3"), "the columns of the old table are not shown for the new place"
-    assert end_of(reused.book, reused.graph, "P:p_steps") == end_of(reused.book, reused.graph, "T3:j3")
-
-
-def test_a_table_with_an_engine_of_its_own_that_changed_is_not_taken_from_the_old_plan(world, base):
-    raw = raw_of(world)
-    raw["data_schemas"]["M"]["tier1"]["data_engine"] = "no-such-engine"
-    fresh = compose(world.orch, "tiny", ns(copy.deepcopy(raw)))
-    reused, _ = compose_counting(world, ns(raw), reuse=base)
-    assert same_plans(reused, fresh) and isinstance(reused.book.get("T1:M", 0), PlanFailure) and isinstance(base.book.get("T1:M", 0), Plan)
-    assert isinstance(reused.book.get("T1:T", 1), Plan), "a table whose definition did not change is taken"
-
-
-def edit_table_above(raw):
-    raw["data_schemas"]["T"]["tier1"]["steps"].append({"action": "polars_drop", "columns": ["group"]})
-
-
-def edit_join_above(raw):
-    raw["joins"]["J"]["tier1"]["steps"].append({"action": "polars_drop", "columns": ["site"]})
-
-
-def edit_named_t2_above(raw):
-    raw["joins"]["J"]["tier2"]["j2"]["steps"] = [{"action": "polars_drop", "columns": ["group"]}]
-
-
-@pytest.mark.parametrize("edit", [edit_table_above, edit_join_above, edit_named_t2_above], ids=["a table above", "the join above", "the named T2 above"])
-def test_a_place_written_as_before_whose_place_above_changed_is_not_taken_from_the_old_plan(world, base, edit):
-    """j3 is written exactly as before; only what it reads changed, so its old plan is not true any more."""
-    raw = raw_of(world)
-    edit(raw)
-    fresh = compose(world.orch, "tiny", ns(copy.deepcopy(raw)))
-    reused, _ = compose_counting(world, ns(raw), reuse=base)
-    assert same_plans(reused, fresh)
-    assert end_of(reused.book, reused.graph, "T3:j3") != end_of(base.book, base.graph, "T3:j3"), "j3 does not have the plan of the old table"
-    assert end_of(reused.book, reused.graph, "P:p_steps") == end_of(reused.book, reused.graph, "T3:j3")
-    assert end_of(reused.book, reused.graph, "T1:M") == end_of(base.book, base.graph, "T1:M"), "a table beside is the same"
-
-
-
-def test_a_plan_of_another_recipe_with_the_same_place_names_is_not_taken(world, base):
-    """The data of a recipe is located by its id: the same names in the recipe `other` read other files. Its file for T has no column `score`."""
-    (world.data_dir / "T_other.tsv").write_text("sample_id\tgroup\ns1\tA\n")
-    (world.data_analysis_recipes_dir / "other.data.yaml").write_text("recipe_id: other\ntables:\n  T: {path: ../data/T_other.tsv}\n  M: {path: ../data/M.tsv}\n")
-    loaded = ns(raw_of(world))
-    fresh = compose(world.orch, "other", loaded)
-    reused, reads = compose_counting(world, loaded, recipe_id="other", reuse=base)
-    assert failures_of(fresh.book, fresh.graph), "the other recipe does not plan everywhere: its file lacks a declared column"
-    assert same_plans(reused, fresh) and reused.recipe_id == "other" and reads == ["M", "T"], "every source is read again for the other recipe"
-    assert isinstance(base.book.get("DS:T", 0), Plan) and isinstance(reused.book.get("DS:T", 0), PlanFailure)
-
-
-def test_a_plan_made_with_another_data_engine_is_not_taken(world, base):
-    raw = raw_of(world)
-    raw["data_engine"] = "no-such-engine"
-    fresh = compose(world.orch, "tiny", ns(copy.deepcopy(raw)))
-    reused, reads = compose_counting(world, ns(raw), reuse=base)
-    assert failures_of(fresh.book, fresh.graph) and same_plans(reused, fresh) and reads == ["M", "T"]
-    assert isinstance(reused.book.get("T1:T", 0), PlanFailure) and isinstance(base.book.get("T1:T", 0), Plan), "the engine of the recipe is read again"
-
-
-def test_the_recipe_wide_keys_that_decide_a_reuse_are_the_two_engines_only_and_no_version():
-    """No test of 'another version of the engine': the code compares the NAMES of the two engines (`_RECIPE_WIDE_KEYS`) and no version, so there is nothing to set to another version.
-    The reason is named in the handoff (open question); this test pins what the code compares today, so a later comparison of versions is a visible change."""
-    assert plan_composer._RECIPE_WIDE_KEYS == ("data_engine", "plot_engine")
-
-
-
-def test_a_file_with_an_extra_column_the_recipe_does_not_declare_gives_the_same_plan_so_the_old_one_is_true(world, base):
-    """What the file holds that no input field declares is not imported: the plan does not move, so the old plan taken is the true one."""
+def test_a_file_with_an_extra_column_the_recipe_does_not_declare_gives_the_same_plan(world):
+    """What the file holds that no input field declares is not imported: the plan does not move."""
+    before = compose(world.orch, "tiny", load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml"))
     world.data_file.write_text("sample_id\tgroup\tscore\textra\ns1\tA\t1\tz\n")
     clear_data_analysis_recipe_cache()
-    loaded = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml")
-    fresh = compose(world.orch, "tiny", loaded)
-    reused, _ = compose_counting(world, loaded, reuse=base)
-    assert same_plans(reused, fresh) and same_plans(fresh, base)
+    after = compose(world.orch, "tiny", load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml"))
+    assert same_plans(before, after)
+    assert not end_of(after.book, after.graph, "T1:T").has("extra")
 
+
+def test_the_composer_takes_no_older_composition():
+    """D-1765: the reuse of an older plan is removed; a plan is always made from the recipe and the files as they are."""
+    assert "reuse" not in inspect.signature(compose).parameters
 
 
 # ---------------------------------------------------------------------------------------------------------------------

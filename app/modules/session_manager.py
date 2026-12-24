@@ -1173,13 +1173,15 @@ class SessionManager:
         register = self.read_register(session_id)
         return (register or {}).get("label", "") or ""
 
-    def set_session_label(self, session_id: str, label: str) -> None:
-        """Set the session's label in its register (works before any save). A register of another format number is not written to."""
+    def set_session_label(self, session_id: str, label: str) -> str | None:
+        """Set the session's label in its register (works before any save) and return the label that was stored: a label that another session of the sessions folder has gets " (2)", " (3)" (D-1764). None when nothing is written (a register of another format number is not written to)."""
         if not self.writable:
             return None
         if not (self.root / session_id / sr.REGISTER_FILE).exists():
-            return
-        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", label))
+            return None
+        saved = sr.unique_label(label, sr.labels_under(self.root, skip=session_id))
+        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", saved))
+        return saved
 
 
 # ---------------------------------------------------------------------------

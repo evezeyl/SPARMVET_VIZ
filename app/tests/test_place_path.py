@@ -112,3 +112,33 @@ def test_a_place_tag_names_the_place_the_step_is_at_with_its_ui_label(recipe):
     assert place_path.place_text_with_table(g, r, "T3:t3a") == "T3: First three of A (of T)"
     assert place_path.place_text_with_table(g, r, "T1:T").startswith("T1: ")        # a tier 1 names its table, there is none around it
     assert place_path.place_text_with_table(g, r, "T2:gone") == "T2:gone"            # a stale id is named by itself, never by another place
+
+
+def _picked(t2=("t2a", "t2b"), t3=("t3a", "t3b")):
+    """The choices of the picked table T, with only the named T2 and named T3 asked for (every T3 kept here reads a T2 that is kept)."""
+    r = raw()
+    table_t = r["data_schemas"]["T"]
+    table_t["tier2"] = {k: v for k, v in table_t["tier2"].items() if k in t2}
+    table_t["tier3"] = {k: {**v, "from": t2[0]} for k, v in table_t["tier3"].items() if k in t3} if t2 else {}
+    for plot in r["analysis_groups"]["g"]["plots"].values():
+        plot["from"] = "T"
+    return table_choices(build_graph(r), r, "T")
+
+
+@pytest.mark.parametrize("carried", [T3_EQUAL, "T3:of_another_table", "PS:of_another_table"])
+@pytest.mark.parametrize("t2, t3, expected", [
+    (("t2a", "t2b"), ("t3a",), "T3:t3a"),          # exactly one named T3
+    (("t2a",), (), "T2:t2a"),                      # no named T3, exactly one named T2
+    (("t2a", "t2b"), (), T1),                      # no named T3, two named T2
+    ((), (), T1),                                  # no named place
+    (("t2a",), ("t3a", "t3b"), "T2:t2a"),          # two named T3: not one, so the single named T2
+    (("t2a", "t2b"), ("t3a", "t3b"), T1),          # two named T3 and two named T2
+])
+def test_a_carried_t3_goes_to_the_only_named_t3_else_the_only_named_t2_else_t1(carried, t2, t3, expected):
+    """D-1699. MUTATION: `fallback_of_table` always returns T1; or takes the first of several places."""
+    assert place_path.fallback_of_table(_picked(t2, t3), carried) == expected
+
+
+@pytest.mark.parametrize("carried", [SRC, T1, "T2:of_another_table"])
+def test_a_carried_choice_that_is_not_a_t3_still_goes_to_t1(carried):
+    assert place_path.fallback_of_table(_picked(("t2a",), ("t3a",)), carried) == T1

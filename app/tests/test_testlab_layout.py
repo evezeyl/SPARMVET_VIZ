@@ -51,17 +51,17 @@ def test_the_sidebar_files_say_what_the_layout_says():
 
 def test_every_tool_of_the_menu_has_its_output_and_the_keys_are_distinct():
     handlers = (ROOT / "app/handlers/test_lab_handlers.py").read_text(encoding="utf-8")
-    keys = [t[0] for t in words.EARLIER_TOOLS] + [words.TOOL_PREPARE]
+    keys = [t[0] for t in words.OTHER_TOOLS] + [words.TOOL_PREPARE]
     assert len(set(keys)) == len(keys)
-    for key, name, note, output_id in words.EARLIER_TOOLS:
+    for key, name, note, output_id in words.OTHER_TOOLS:
         assert re.search(rf"def {output_id}\(", handlers), f"{name}: no handler fills {output_id}"
         assert name and note
 
 
 def test_each_earlier_tool_is_one_conditional_panel_on_the_menu_choice():
-    panels = screen.earlier_tools_ui()
-    assert len(panels) == len(words.EARLIER_TOOLS)
-    for panel, (key, name, _note, output_id) in zip(panels, words.EARLIER_TOOLS):
+    panels = screen.other_tools_ui()
+    assert len(panels) == len(words.OTHER_TOOLS)
+    for panel, (key, name, _note, output_id) in zip(panels, words.OTHER_TOOLS):
         text = _html(panel)
         assert f"input['tl-tool'] == '{key}'" in text and name in text and f'id="{output_id}"' in text
 
@@ -106,7 +106,7 @@ def test_the_banner_of_every_tool_is_test_lab_alone_then_one_grey_line():
     banner = screen.tool_banner("a grey sentence", below=("x",))
     assert _banner_lines(banner) == (["TEST", "LAB"], "a grey sentence")
     assert len(re.findall(r"<span", re.search(r'spv-tl-titleline">(.*?)</div>', _html(banner), re.S).group(1))) == 1, "nothing beside the title"
-    for panel, (key, name, note, _out) in zip(screen.earlier_tools_ui(), words.EARLIER_TOOLS):
+    for panel, (key, name, note, _out) in zip(screen.other_tools_ui(), words.OTHER_TOOLS):
         title, grey = _banner_lines(panel)
         assert title == ["TEST", "LAB"], name
         assert _html(panel).index("spv-tl-bar") < _html(panel).index("spv-tl-centre"), "the banner is its own card above the work, as in Prepare and check files"
@@ -120,4 +120,4 @@ def test_the_help_page_describes_only_tools_that_are_in_the_menu():
     """Item 385 (1): a tool removed from the lab must leave the help too. Every section of the help page is a tool of the menu, except "Access"."""
     text = (ROOT / "app/src/help/test_lab.md").read_text(encoding="utf-8")
     described = set(re.findall(r"^### (.+)$", text, re.M)) - {"Access"}
-    assert described == {words.ENTRY, *(name for _key, name, _note, _out in words.EARLIER_TOOLS)}
+    assert described == {words.ENTRY, *(name for _key, name, _note, _out in words.OTHER_TOOLS)}
