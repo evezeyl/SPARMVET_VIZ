@@ -1034,7 +1034,7 @@ ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mappi
 
 OTHER_TOOLS = (
     ("dummy", "Dummy data", "Make dummy data from your own files, with the same fake ids in every file.", "tl_dummy_ui"),
-    ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
+    ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Whoever has the mapping file can put the real ids back.", "tl_anon_ui"),
 )
 
 
