@@ -264,7 +264,7 @@ def test_delete_all_that_fails_says_what_was_and_was_not_deleted(tmp_path, monke
         assert len(errors) == 1, live.notes
         text = errors[0]
         assert "1 session(s) were deleted" in text and keys[1][:24] in text and "folder is locked" in text, text
-        assert "1 could not be deleted and are still listed" in text, text
+        assert "1 could not be deleted" in text, text
         assert ". Suggestion:" in text, text
         assert [s["session_id"] for s in live.manager.list_all_sessions()] == [keys[1]], "what the text says is what is on disk"
     asyncio.run(scenario())

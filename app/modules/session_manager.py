@@ -262,6 +262,15 @@ class SessionDeleteError(Exception):
         super().__init__(f"{len(deleted)} session(s) deleted; {len(failed)} could not be deleted: {why}")
 
 
+class SessionDeleteFailed(OSError):
+    """A session that was not deleted, or not completely. `what` says what is true now (whether files are gone, whether the session is still listed) and `remedy` what to do:
+    the one source of those words, for the message of one Delete and of Delete all."""
+
+    def __init__(self, what: str, remedy: str):
+        super().__init__(f"{what} {remedy[0].upper()}{remedy[1:]}.")
+        self.what, self.remedy = what, remedy
+
+
 _SESSION_RECORDS = (sr.REGISTER_FILE, "assembly.json")      # the files that make a folder a listed session: removed last
 
 
@@ -1068,14 +1077,16 @@ class SessionManager:
             return None
         d = self._folder_to_delete(session_id)
         if is_any_link(d):
-            raise PermissionError(f"The folder {d} is a link to another folder, so nothing of the session was deleted. The app does not delete through a link.")
+            raise SessionDeleteFailed(f"The folder {d} is a link to another folder, so nothing of the session was deleted: the app does not delete through a link.",
+                                      "put the session folder itself in place of the link and delete the session again")
         contents = self.session_contents([session_id])
         from app.modules.audit_log import delete_for_session, log_path      # D-0683: the audit log goes with its session
         audit_logs = app_folder(self.location_4, "audit_logs")
         idl = id_log_path(app_folder(self.location_4, "id_logs"), session_id)      # D-0982: the id log goes with its session; exports made before keep their copy
         blocked = _cannot_be_removed(d, [log_path(audit_logs, session_id), idl])
         if blocked is not None:
-            raise PermissionError(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.")
+            raise SessionDeleteFailed(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.",
+                                      "check that the folder can be written and delete the session again")
         try:
             if d.exists():
                 for child in d.iterdir():
@@ -1090,11 +1101,10 @@ class SessionManager:
             if d.exists():
                 shutil.rmtree(d)      # only the register is left
         except OSError as exc:
-            if any((d / name).exists() for name in _SESSION_RECORDS):
-                state = "the session is still in the list. Close the program that uses the file and delete it again"
-            else:
-                state = f"the session is no longer in the list. The folder {d} may be left: remove it by hand"
-            raise OSError(f"Not everything could be removed; a part of the session's files may already be removed, and {state}. ({exc})") from exc
+            listed = any((d / name).exists() for name in _SESSION_RECORDS)
+            raise SessionDeleteFailed(f"Not everything could be removed ({exc}); a part of the session's files may already be removed, and the session is "
+                                      f"{'still' if listed else 'no longer'} in the list.",
+                                      "close the program that uses the file and delete it again" if listed else f"remove the folder {d} by hand if it is left") from exc
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:

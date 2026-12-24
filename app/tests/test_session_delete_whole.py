@@ -2,6 +2,7 @@
 anything is removed, and the register (`session.json`) is removed last."""
 from __future__ import annotations
 
+import asyncio
 import os
 import stat
 from pathlib import Path
@@ -12,6 +13,7 @@ from app.modules.app_root import app_folder
 from app.modules.audit_log import log_path
 from app.modules.session_manager import SessionDeleteError, SessionManager
 from app.tests.register_seed import data_files, write_register
+from app.tests.test_session_clicks_once import KEY_A, _flush, _live
 from utils.id_log import log_path as id_log_path
 
 KEYS = ("s_20261128T100215_aaaaaa", "s_20261128T100216_cccccc", "s_20261128T100217_eeeeee")
@@ -138,3 +140,43 @@ def test_a_session_folder_that_is_a_link_is_refused_before_anything_is_removed(m
     with pytest.raises(OSError, match="is a link to another folder, so nothing of the session was deleted"):
         manager.delete_session(KEYS[0])
     assert all(log.read_text() == "x\n" for log in logs) and _tree(moved) == before and KEYS[0] in _listed(manager)
+
+
+@pytest.mark.parametrize("button", ["one", "all"])
+@pytest.mark.parametrize("record_gone", [False, True])
+def test_the_message_of_a_delete_that_stops_midway_does_not_contradict_itself(tmp_path, monkeypatch, button, record_gone):
+    real_unlink, real_rmdir = os.unlink, os.rmdir
+
+    def unlink(path, *a, **k):
+        if not record_gone and Path(os.fsdecode(path)).name == "amr.tsv":
+            raise PermissionError(13, "the file is locked")
+        return real_unlink(path, *a, **k)
+
+    def rmdir(path, *a, **k):
+        if record_gone and Path(os.fsdecode(path)).name == KEY_A:
+            raise PermissionError(13, "the folder is open")
+        return real_rmdir(path, *a, **k)
+
+    async def scenario():
+        live = _live(tmp_path, monkeypatch)
+        (live.manager.folder_of(KEY_A) / "amr.tsv").write_text("x")
+        await _flush()
+        monkeypatch.setattr(os, "unlink", unlink)
+        monkeypatch.setattr(os, "rmdir", rmdir)
+        if button == "all":
+            live.input.set("session_delete_all_confirm", 1)
+        else:
+            live.input.set(f"session_delete_{KEY_A}", 1)
+            await _flush(4)
+            live.input.set("session_delete_one_confirm", 1)
+        await _flush(6)
+        errors = [m for t, m in live.notes if t == "error"]
+        assert len(errors) == 1, live.notes
+        text = errors[0]
+        if record_gone:
+            assert "no longer in the list" in text and "by hand" in text, text
+            assert not any(w in text for w in ("still in the list", "still listed", "try again", "delete it again", "Delete All Sessions again")), text
+        else:
+            assert "still in the list" in text and "delete it again" in text and "no longer" not in text, text
+        assert (KEY_A in {s["session_id"] for s in live.manager.list_all_sessions()}) is not record_gone
+    asyncio.run(scenario())
