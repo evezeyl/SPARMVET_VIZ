@@ -209,6 +209,21 @@ def _plotnine_note(name: str, kinds: dict) -> str:
     return ""
 
 
+def _fixed_axes(name: str, params: dict) -> list:
+    """(argument, "limits" or "zoom", axis, value) of each number that a layer writes as an end of the x or y axis. A list of categories or dates is none."""
+    plain = plotnine_name_of(name)
+    if plain == "lims":
+        found = [(key, "limits", key) for key in ("x", "y")]
+    elif plain.startswith(("scale_x_", "scale_y_")):
+        found = [("limits", "limits", plain[6])]
+    elif plain.startswith("coord_"):
+        found = [("xlim", "zoom", "x"), ("ylim", "zoom", "y")]
+    else:
+        return []
+    return [(key, kind, axis, params[key]) for key, kind, axis in found if isinstance(params.get(key), (list, tuple))
+            and any(isinstance(end, (int, float)) and not isinstance(end, bool) for end in params[key])]
+
+
 @dataclass(frozen=True)
 class Problem:
     code: str
@@ -1843,6 +1858,16 @@ class _Check:
             name = layer["name"]
             self.check_engine_of("component", name, plot_engine, where, "layer")
             has_geom = has_geom or (isinstance(name, str) and is_family(name, "geom", "stat"))
+            if isinstance(name, str) and isinstance(layer.get("params"), dict):
+                # PS07: numbers fix an axis (FOR_EVE item 446; PROVISIONAL reading and words). The data decide whether something is lost, so this is an advice
+                for key, kind, axis, value in _fixed_axes(name, layer["params"]):
+                    what = f"The {axis} axis is fixed to {list(value)}, whatever the data are." if kind == "limits" else \
+                        f"The plot is a zoom to {list(value)} on the {axis} axis."
+                    lost = " A bar that goes past a limit makes the app refuse the plot, and a point past it is not drawn." if kind == "limits" else \
+                        " What lies outside is not seen, and a bar can be cut without a sign."
+                    self.add("PS07", f"{where}.params.{key}", what + lost,
+                             "Suggestion: leave the limits out, so that the axis follows the data." if kind == "limits" else
+                             "Suggestion: say in the subtitle that the figure is a zoom, or leave the limits out.", "A")
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):

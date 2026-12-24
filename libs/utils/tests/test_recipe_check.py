@@ -1102,3 +1102,36 @@ def test_a_seed_in_plot_defaults_or_on_the_layer_is_enough(name, params, layer_s
 def test_a_wrong_seed_in_plot_defaults_is_told_once_not_for_each_layer(written):
     found = _exact_seed_problems("plotnine_geom_jitter", {}, {"random_state": written})
     assert [p.code for p in found] == ["PD01"]
+
+
+# -- PS07: numbers that fix an axis (FOR_EVE item 446) -------------------------------------------------------------------------
+def _fixed_axis_advices(name, params):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
+    return [(p.severity, p.path.rsplit(".", 1)[1], p.message) for p in check_recipe(mutated(put)).problems if p.code == "PS07"]
+
+
+@pytest.mark.parametrize("name, params, keys", [
+    ("plotnine_scale_y_continuous", {"limits": [0, 40]}, ["limits"]),
+    ("modif_scale_x_continuous", {"limits": [None, 40]}, ["limits"]),       # one fixed end is enough
+    ("plotnine_scale_y_log10", {"limits": [1, 1000]}, ["limits"]),
+    ("plotnine_lims", {"x": [0, 9], "y": [0, 40]}, ["x", "y"]),
+    ("plotnine_coord_cartesian", {"ylim": [0, 40]}, ["ylim"]),
+])
+def test_numbers_that_fix_an_axis_are_an_advice(name, params, keys):
+    found = _fixed_axis_advices(name, params)
+    assert [key for _, key, _ in found] == keys and {severity for severity, _, _ in found} == {"A"}
+    assert all(("zoom" in message) == (name == "plotnine_coord_cartesian") for _, _, message in found)
+
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_scale_x_discrete", {"limits": ["ST22", "ST45"]}),       # a list of categories
+    ("plotnine_scale_x_date", {"limits": ["2020-01-01", "2020-12-31"]}),
+    ("plotnine_scale_fill_gradient", {"limits": [0, 100]}),       # not an axis
+    ("plotnine_scale_y_continuous", {"limits": [None, None]}),
+    ("plotnine_scale_y_continuous", {"breaks": [0, 40]}),
+    ("plotnine_lims", {"fill": [0, 40]}),
+    ("plotnine_scale_y_continuous", None),
+])
+def test_what_does_not_fix_a_number_axis_gets_no_advice(name, params):
+    assert _fixed_axis_advices(name, params) == []

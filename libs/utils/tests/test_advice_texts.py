@@ -24,6 +24,12 @@ def sentences(text):
     return [s for s in SENTENCE_END.split(text.strip()) if s]
 
 
+def with_layer(name, **params):
+    raw = valid()
+    raw["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
+    return raw
+
+
 def without(raw, *path):
     node = raw
     for key in path[:-1]:
@@ -62,6 +68,7 @@ CASES = {
     "J13": (float_key, CATALOGS),
     "ST13": (lambda: order_recipe([order_step("polars_sort", maintain_order=False), order_step("polars_head")]), ORDER_CATALOG),
     "ST14": (lambda: ties_recipe([{"action": "polars_top_k"}]), TIES_CATALOG),
+    "PS07": (lambda: with_layer("plotnine_scale_y_continuous", limits=[0, 40]), CATALOGS),
     "ST15": (lambda: sum_recipe([{"action": "polars_sum"}]), SUM_CATALOG),
 }
 
