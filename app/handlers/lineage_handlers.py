@@ -7,7 +7,7 @@ WHAT THE USER SEES. In Audit mode, below the header strip of HOME, a collapsible
 independent graph (the reader and the text twin of every dot) and a map of dots with arrows. The user chooses the places of an audit step in either, and shows one of them. The panel is drawn once for
 a recipe; hover, focus, choice, the switch "Whole recipe / Around my selection" and the keyboard are the browser's (app/src/www/lineage_view.js), so a click never draws the panel again
 (ui_implementation_contract.md section 14, R4). The browser tells the server the choice (`input.lineage_chosen`); the server's reading of it is the Try of a step (`trial_handlers.py`), which writes
-the step at the places chosen. FLOW-3: the panel has no button that creates a step and no form (the step is created in ONE way: show an item, stage the step, Try, reason, Add to audit pipeline,
+the step at the places chosen. FLOW-3: the panel has no button that creates a step and no form (the step is created in ONE way: show an item, stage the step, Try, reason, Confirm and add,
 D-0662, D-0663, D-0672); a table no plot reads is shown with "Show" like any place and its condition is built in the Filters panel.
 
 THE MARKS. Every place that holds a committed audit step gets a text mark in the list and a mark on its dot: sent to the browser as the custom message `lineage_marks`
