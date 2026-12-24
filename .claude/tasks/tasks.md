@@ -599,6 +599,7 @@ Spec: `.claude/design/recipe_format_spec.md`. The recipe session owns these; the
 - [ ] **CONFIG-IRIDA-CHECK-1** (evezeyl/SPARMVET_VIZ#28) `[opus/medium]`: check ADR-048's IRIDA token assumption with someone who knows IRIDA before the IRIDA connector is built.
 
 - [ ] **AUDITS-REACTIVATE-1** `[sonnet/medium]`: the automatic audits are paused since 2026-11-13 (Eve; `.claude/workflows/audits.md`). After the refactor: re-check each audit of `scripts/run_audits.sh` against the new code (several test the old HOME, the recipe shapes and the flag matrix), repair or retire each, run `./scripts/systemd/install.sh`, and triage the first reports.
+- [ ] **AUDIT-LIMITS-1** `[sonnet/low]` (review of 2026-12-24, B5): `scripts/audit_hardcoded_config.py` does not scan `assets/scripts`; `scripts/audit_task_drift.py` does not check `testing/` or `release/` paths; `scripts/run_audits.sh` ends with exit 0 when an audit script crashed; `app/tests/test_audits_find_planted_faults.py` cannot fail for the relative-import rule of `audit_cross_lib.py`; with `status.showUntrackedFiles=no` the runner may miss new files (not tried). Also `.claude/rules/rules_viz_factory.md` section 3 names `viz_factory_integrity_suite.py`, which does not exist.
 
 ---
 
