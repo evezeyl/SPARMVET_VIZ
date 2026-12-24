@@ -40,7 +40,7 @@ from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
-from app.modules.data_import_check import Candidate, apply_import, check_candidates, offered_tables, picker_accept, refresh_replaced
+from app.modules.data_import_check import Candidate, apply_import, check_candidates, missing_copies, offered_tables, picker_accept, refresh_replaced
 from app.src.bootloader import bootloader
 from utils.id_completion import METADATA_ID
 
@@ -379,6 +379,8 @@ def define_data_import_server(input, output, session, *,
             label = (earlier or {}).get("label") or ""
         except Exception:      # noqa: BLE001 - the name is information; the dialog is shown without it
             label = ""
+        if missing_copies(orchestrator, recipe_id):
+            return dis.ImportImpact(new_session=False)      # the check accepted only the files that write the deleted copies back: the session's data do not change
         try:
             now = files_now(orchestrator, recipe_id)
             hashes = dis.hashes_of_uploads(verdicts)
