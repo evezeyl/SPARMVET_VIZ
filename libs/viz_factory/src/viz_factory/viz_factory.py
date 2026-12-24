@@ -192,7 +192,8 @@ class VizFactory:
         ]
     }
 
-    def __init__(self, palette_registry: dict | None = None, random_state=DEFAULT_RANDOM_STATE):
+    def __init__(self, palette_registry: dict | None = None, random_state=DEFAULT_RANDOM_STATE, plot_limits: dict | None = None):
+        self._plot_limits = plot_limits   # `plot_size.KINDS`: the limits that the deployment changes, handed in by the app layer
         # Seed used by every random component that does not set its own (see DEFAULT_RANDOM_STATE).
         self._random_state = random_state   # an int, or None / "random" for no seed
         # Merge built-ins with deployment palettes injected by the app layer.
@@ -359,6 +360,7 @@ class VizFactory:
         # drawn (plotnine builds lazily) is traced to a layer and a parameter and raised in the one error form (V7).
         context = PlotContext(plot_id, df_pandas, mapping_spec)
         p = CheckedPlot(df_pandas, aes(**mapping_spec))
+        p.plot_limits = context.plot_limits = self._plot_limits
         p.environment = plot_environment()   # the only names a text evaluated by plotnine can see (PS06)
         context.warnings = warnings_found
         p._sparmvet = context

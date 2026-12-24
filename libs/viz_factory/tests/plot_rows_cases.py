@@ -41,7 +41,9 @@ def layer(name, **params):
 
 
 def make(table, mapping, *layers):
-    return VizFactory().render(table.lazy(), {"plots": {"p": {"mapping": mapping, "layers": list(layers)}}}, "p")
+    plot = VizFactory().render(table.lazy(), {"plots": {"p": {"mapping": mapping, "layers": list(layers)}}}, "p")
+    plot.refuse_false = False   # the count must be right for a plot that is refused too (`false_plot.py`), and its picture is the judge
+    return plot
 
 
 def picture(plot):
