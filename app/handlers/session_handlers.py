@@ -806,7 +806,7 @@ def define_session_server(input, output, session, *,
             sk = run.session_id
             _new_session_asked.update(sk=sk, recipe=recipe_id)
             mapping = orchestrator.session_files(recipe_id)
-            question = template_notice.new_session_question(session_manager, sk, mapping)
+            question = template_notice.new_session_question(session_manager, sk, mapping, recipe_raw() if recipe_raw is not None else None)
             lines = template_notice.question_lines(question)
             ui.modal_show(ui.modal(
                 ui.p(lines[0], id="template_new_session_question"),

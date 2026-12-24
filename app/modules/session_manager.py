@@ -47,10 +47,10 @@ from utils import timestamps
 from app.modules import session_register as sr
 from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
-from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
+from utils.place_names import place_name
 from utils.id_completion import METADATA_ID
 from utils.id_log import log_path as id_log_path
 from utils.na_choice import with_na
@@ -177,7 +177,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
             if is_drop and not problem:
                 problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
+            refused.append({"place": place, "place_words": place_name(recipe_raw, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
     for item in refused:
@@ -227,7 +227,7 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
     for item in refused:
         entry = by_decision.setdefault((item["id"] or f"{item['place']}/{item['column']}", item["column"]),
                                        {"column": item["column"], "places": [], "reason": item["reason"], "problem": item.get("problem", "")})
-        entry["places"].append(place_words(item["place"]))
+        entry["places"].append(item.get("place_words") or item["place"])
         entry["reason"] = entry["reason"] or item["reason"]
     parts = []
     for entry in by_decision.values():

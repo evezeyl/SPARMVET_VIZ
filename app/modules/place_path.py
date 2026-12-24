@@ -16,7 +16,7 @@ Consumed by: app/handlers/home_theater.py, app/modules/audit_place_view.py, app/
 
 # @deps
 # provides: function:plot_path, function:path_of, function:choices, function:table_choices, function:start_choice, function:resolve, function:place_text, function:place_text_with_table, function:plot_place, function:is_choice, class:Choice, constant:SRC, constant:T1, constant:T3_EQUAL
-# consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/display_names.py (shown_names, shown_name)
+# consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py
 # consumed_by: app/handlers/home_theater.py, app/modules/audit_place_view.py, app/modules/tables_list.py, app/tests/test_place_path.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md sections 7.1, 9.1
 # @end_deps
@@ -26,8 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
-from utils import display_names, recipe_tiers
-from utils.step_for_one_plot import made_by_the_audit_for
+from utils import place_names, recipe_tiers
 from utils.recipe_graph import RecipeGraph
 
 SRC = "SRC"
@@ -82,33 +81,15 @@ def plot_path(graph: RecipeGraph, plot_id: str) -> List[str]:
 
 
 def place_text(graph: RecipeGraph, raw: Any, node_id: str) -> str:
-    """How the data choice and the lineage name a place: `T1` for a tier 1 (the table is named by the place around it), `T2: <ui_label>` or `T3: <ui_label>` for a named place. The
-    `ui_label` is required on a named place (D-1451); a place the recipe writes without one is shown by its id, never by an invented name."""
-    node = graph.node(node_id)
-    if node.kind == recipe_tiers.PLOT_STEPS:
-        made = made_by_the_audit_for(raw, node.name)
-        return f"T3: steps for this plot ({made.plot_id if made else node.name})"      # PROVISIONAL words: the plot's name tells two such places apart
-    if node.kind in ("T2", "T3"):
-        label = str(graph.place_entry(node_id).get("ui_label") or "").strip() or node.name
-        return f"{node.kind}: {label}"
-    if node.kind == "T1":
+    """How the data choice and the lineage name a place: `T1` for a tier 1 (the table is named by the place around it), else `utils.place_names.place_name` (`T2: <ui_label>`, `T3: <ui_label>`)."""
+    if graph.node(node_id).kind == "T1":
         return "T1"
-    return node_id
+    return place_names.place_name(raw, node_id, graph)
 
 
 def place_text_with_table(graph: RecipeGraph, raw: Any, node_id: str) -> str:
-    """A place named where no table is around it (a tag beside an audit step, the badge of a plot): `place_text`, and for a tier 1 `T1: <shown name of the table>` (the bare `T1` of the data
-    choice names no table). A node the recipe does not have is named by its id, never by another place. PROVISIONAL words for the tier 1 form."""
-    if not graph.has_node(node_id):
-        return node_id
-    node = graph.node(node_id)
-    if node.kind == "T1":
-        return f"T1: {_table_text(raw, node.name)}"
-    return place_text(graph, raw, node_id)
-
-
-def _table_text(raw: Any, table: str) -> str:
-    return display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, table)
+    """A place named where no table is around it (a message, a tag, a badge): `utils.place_names.place_name`, the one name of a place (D-1766). A node the graph does not have is named by its id."""
+    return place_names.place_name(raw, node_id, graph) if graph.has_node(node_id) else node_id
 
 
 def _choice_of(graph: RecipeGraph, raw: Any, node_id: str) -> Choice:

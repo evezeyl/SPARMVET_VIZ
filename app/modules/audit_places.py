@@ -16,8 +16,8 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:reaches_places, function:effective_place, function:audited_shape, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_words, function:place_namer, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
-# consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
+# provides: function:audit_comment, function:steps_by_place_yaml, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:reaches_places, function:effective_place, function:audited_shape, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/place_names.py (place_name: the one name of a place), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
 # @end_deps
@@ -30,9 +30,7 @@ import json
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from utils.t3_translator import UntranslatableNode, translate_t3_node
-from utils import display_names
-from utils.recipe_tiers import PLACE_KINDS, PLOT_STEPS, named_place_index, tier_number
-from app.modules import place_path
+from utils.place_names import place_name, place_namer
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
 from utils.audit_copy import AuditCopy, AuditCopyError, add_step, add_step_for_plot, require_reason, start_audit
@@ -205,7 +203,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
         defect = audit_step_defect(node)
         if defect:                                   # a step the app cannot apply is refused with a plain message, never skipped (the one rule of the list and the files)
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ""
-            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.", **node_facts(node))
+            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_name(audit.recipe, node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.", **node_facts(node))
         try:
             for step in translate_t3_node(node):
                 if node.get("for_plot"):      # "this plot only" (D-1469): the place is the one the plot is the only reader of, else the empty place the audit makes (PROVISIONAL key of the node)
@@ -218,7 +216,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
             raise
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
-            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}", recipe_fault_place=problem.recipe_fault_place, **node_facts(node)) from problem
+            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_name(audit.recipe, node.get('place', ''))} is refused: {problem}", recipe_fault_place=problem.recipe_fault_place, **node_facts(node)) from problem
     return audit
 
 
@@ -227,43 +225,11 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
 # ---------------------------------------------------------------------------------------------------------------------
 
 
-def place_namer(graph: RecipeGraph, raw: Any) -> Callable[[str], str]:
-    """The function that names a place in the export report: the SAME function HOME uses on its screen (`place_path.place_text_with_table`: "T2: <ui_label>", "T1: <table>"), so the report and the
-    screen cannot drift (D-1704). A place the recipe does not have is named by its id, never by another place; an empty place by an empty text."""
-    return lambda place: place_path.place_text_with_table(graph, raw, place) if place else ""
-
-
-def place_words(place: str) -> str:
-    """A place in plain words for a message where no recipe is at hand (NOT the export report: that uses `place_namer`, D-1704): `T1:ResFinder` is "Table ResFinder (tier 1)", `T2:one_row` is "Place one_row (tier 2)", `T3:per_country` is "Place per_country (tier 3)". The words of
-    a named place say its id (no recipe is at hand here); `place_line` says its `ui_label`. PROVISIONAL words."""
-    tier, _, name = (place or "").partition(":")
-    if tier == "T1" and name:
-        return f"Table {name} (tier 1)"
-    if tier in ("T2", "T3") and name:
-        return f"Place {name} (tier {tier[1:]})"
-    if tier == PLOT_STEPS and name:
-        return f"Steps for one plot {name} (tier 3)"      # PROVISIONAL words
-    return str(place)
-
-
-def place_line(place: str, raw: Any) -> str:
-    """The place of an audit step as the lineage panel writes a node: "ResFinder: Table, T1", "Multi-resistant samples per country: Place, T3" (the `ui_label` of a named place, the
-    shown name of a table, `utils.display_names`). A place the recipe does not have keeps its readable id; an empty or unreadable place is returned as it is. PROVISIONAL words."""
-    tier, _, name = (place or "").partition(":")
-    if not name or tier not in PLACE_KINDS:
-        return str(place)
-    if tier == "T1":
-        return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), 1)
-    held = named_place_index(raw).get(name)
-    label = display_names.readable_name(held[2].get("ui_label"), name) if held else display_names.readable_name(None, name)
-    return f"{label}: Place, T{tier_number(tier)}"
-
-
 def place_step_records(graph: RecipeGraph, nodes: Iterable[dict], raw: Any) -> List[Dict[str, Any]]:
     """One record per committed node written at a place, in commit order, for `audit_steps.yaml`, the README and the report: id, place (as a node id and in words), the plot it was
     started from, the action it is (`node_type`) with its parameters, the reason, the date it was APPLIED (`applied_at`; `created_at`, the staging time, for a step stored before that key existed) and the plots built from the place (`plots`), and, for a step added with "Confirm and add", `user_verified`, `verified_at`, `verified_by`, `decision_places` and the rows and columns before and after at the place (D-0782). A place the graph does not have lists no plot."""
     records: List[Dict[str, Any]] = []
-    name_of = place_namer(graph, raw)      # `raw`: the recipe the graph was built from; the place is named as HOME names it (D-1704)
+    name_of = place_namer(raw, graph)      # `raw`: the recipe the graph was built from; the place is named as HOME names it (D-1704)
     for node in nodes:
         place = node.get("place") or ""
         records.append({

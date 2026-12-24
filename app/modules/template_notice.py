@@ -36,12 +36,12 @@ import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
-from app.modules.audit_places import place_words
+from utils.place_names import place_name
 
 KEEP_BUTTON = "template_keep"                    # the ids of the two buttons of the notice (the handler draws them, the session handler listens to the second)
 NEW_SESSION_BUTTON = "template_new_session"
@@ -220,9 +220,10 @@ class NewSessionQuestion:
     kept_uploads: tuple = ()         # the original names of the uploaded files this view reads; the new session reads the same copies
 
 
-def new_session_question(session_manager, session_id: str, session_files: Mapping | None = None) -> NewSessionQuestion:
+def new_session_question(session_manager, session_id: str, session_files: Mapping | None = None, recipe_raw: Any = None) -> NewSessionQuestion:
     """What the old session holds, read from its newest save (every Add and every removal of a step writes a save, so it is the steps the session has). READ ONLY: nothing changes.
-    `session_files`: the view's per-session mapping (`orchestrator.session_files`), the uploaded files the new session keeps reading (named in the question)."""
+    `session_files`: the view's per-session mapping (`orchestrator.session_files`), the uploaded files the new session keeps reading (named in the question). `recipe_raw`: the open recipe,
+    for the names of the places (D-1766); a place it does not have is named by its id."""
     label = ""
     try:
         label = (session_manager.get_session_label(session_id) or "").strip()
@@ -236,7 +237,7 @@ def new_session_question(session_manager, session_id: str, session_files: Mappin
         steps = []
     where: dict[str, int] = {}
     for step in steps:
-        words = place_words(str(step.get("place") or "")) if step.get("place") else "an unknown place"
+        words = place_name(recipe_raw, step["place"]) if step.get("place") else "an unknown place"
         where[words] = where.get(words, 0) + 1
     # only the files the user UPLOADED are named as such: the example data of the template (W4b; every session starts from it since W5) is copied too and is not an upload
     names = sorted({str(f.original_name or Path(f.rel).name) for f in (session_files or {}).values() if getattr(f, "origin", "uploaded") == "uploaded"})

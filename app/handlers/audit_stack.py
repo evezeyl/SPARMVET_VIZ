@@ -19,7 +19,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete
-# consumes: app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Add to audit pipeline), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (place_line, plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py)
+# consumes: app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Add to audit pipeline), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (plots_below: the audit steps of every tier), libs/utils/src/utils/place_names.py (place_name: HOME's name of a place, D-1766), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py)
 # consumed_by: app/src/server.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
@@ -39,7 +39,8 @@ from app.modules.place_samples import samples_line, samples_title
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
-from app.modules.audit_places import effective_place, nodes_reaching_node, place_line, plots_below
+from utils.place_names import place_name as shown_place
+from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
 
@@ -54,7 +55,7 @@ _NODE_META = {
 def step_words(node: dict, raw: dict | None = None) -> str:
     """A step as its card names it: the condition (or the column) and the place it was written at."""
     place = node.get("place") or ""
-    where = f", written at {place_line(place, raw)}" if raw is not None and place else (f", written at {place}" if place else "")
+    where = f", written at {shown_place(raw, place)}" if raw is not None and place else (f", written at {place}" if place else "")
     what = f"Drop {_params_summary(node)}" if node.get("node_type") == "drop_column" else f"\"{_params_summary(node)}\""
     return f"{what}{where}"
 
@@ -161,13 +162,13 @@ def _reaches_no_plot(node: dict, reach_of: dict, place: str = "") -> bool:
     return bool(place) and place in reach_of and not reach_of[place]
 
 
-def _place_banner(place: str, reach_of: dict, raw: dict):
+def _place_banner(place: str, reach_of: dict, raw: dict, graph=None):
     """The line of every step card that says at which table or plot, and tier, the step was written (the owner did not see it for a step on a plot, 2026-11-26; she meant the way the
-    recipe's own steps are listed under their tier). Always shown, for a pending and a committed step: "Written at ResFinder: Table, T1" (the same text as the lineage panel, `place_line`), and
+    recipe's own steps are listed under their tier). Always shown, for a pending and a committed step: "Written at T1: ResFinder" (HOME's name of a place, `utils.place_names`, D-1766), and
     under it, for a table, how many plots are built from there (or that no figure changes). PROVISIONAL words."""
     if not place:
         return ui.div(ui.div("Written at: no place is recorded in this step.", class_="spv-audit-place spv-audit-place-missing"))
-    head = ui.div("Written at ", ui.tags.b(place_line(place, raw)), class_="spv-audit-place")
+    head = ui.div("Written at ", ui.tags.b(shown_place(raw, place, graph)), class_="spv-audit-place")
     if reach_of.get(place):
         n = len(reach_of[place])
         more = f"{n} plot{'s are' if n != 1 else ' is'} built from there: {', '.join(reach_of[place])}."
@@ -368,7 +369,7 @@ def define_server(input, output, session, *,
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
         # a TABLE shown (slice 3b): the heading names the table as the lineage writes it ("ResFinder: Table, T1"); the plot's name otherwise
         if table_place:
-            plot_name = place_line(table_place, _raw_of_open_recipe())
+            plot_name = shown_place(_raw_of_open_recipe(), table_place, graph)
             no_steps_text = f"No audit steps are written at {plot_name} or above it yet."
         else:
             plot_name = display_names.shown_name(display_names.shown_names(active_cfg().raw_config), display_names.PLOT, open_plot) if open_plot else "plot"
@@ -418,7 +419,7 @@ def define_server(input, output, session, *,
             if id(node) in orphan_ids:
                 place_banner = ui.div(ui.div(ORPHAN_LINE.format(place=place or "none"), class_="spv-audit-place spv-audit-place-missing", role="status"))
             else:
-                place_banner = _place_banner(place, reach_of, _raw_of_open_recipe())
+                place_banner = _place_banner(place, reach_of, _raw_of_open_recipe(), graph)
             # a step added with "Add to audit pipeline" says whether its place was user verified (PROVISIONAL words)
             verified_text = verified_card_line(node)
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
@@ -434,10 +435,10 @@ def define_server(input, output, session, *,
             id_suffix = _delete_suffix(node)
             decision = coverage.get(str(nid))
             partial_line = ui.div(f"Written at {len(decision['written'])} of {len(decision['intended'])} places of this decision; not at: "
-                                  f"{', '.join(place_line(p, _raw_of_open_recipe()) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
+                                  f"{', '.join(shown_place(_raw_of_open_recipe(), p, graph) for p in decision['not_written'])}.", class_="spv-audit-partial", role="status") \
                 if decision and decision["partial"] else ui.span()
 
-            several = several_places_line(decision["written"], lambda p: place_line(p, _raw_of_open_recipe())) if decision else None
+            several = several_places_line(decision["written"], lambda p: shown_place(_raw_of_open_recipe(), p, graph)) if decision else None
             several_div = ui.div(several, class_="spv-audit-partial", role="status") if several else ui.span()
             bin_title = (several or "Remove this audit step at this place only (the other places of the decision keep it until you remove it there)")
 
@@ -552,10 +553,10 @@ def define_server(input, output, session, *,
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
             raw = active_cfg().raw_config
             for node in to_delete:
-                _notify(removal_notice(node, new_steps, lambda p: place_line(p, raw)), type="message", duration=6)
+                _notify(removal_notice(node, new_steps, lambda p: shown_place(raw, p)), type="message", duration=6)
                 if bootloader is not None:
                     # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
-                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=place_line(node.get("place") or "", raw),
+                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=shown_place(raw, node.get("place") or ""),
                                                  initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
                     if log_warning:
                         _notify(log_warning, type="warning", duration=10)

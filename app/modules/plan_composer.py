@@ -31,7 +31,7 @@ If deleted: the walk and the gate of a key drop have no engine plan, only the na
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
 # consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -43,6 +43,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from utils.place_names import place_name
 from utils.build_failure import step_failure_error
 from app.modules.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
@@ -230,7 +231,7 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        self._steps(node, engine, self.frames[f"DS:{node.name}"], rules, f"The tier 1 of the table '{node.name}'")
+        self._steps(node, engine, self.frames[f"DS:{node.name}"], rules, place_name(self.raw, nid, self.graph))
 
     def _steps(self, node: Any, engine: Any, lf: Any, steps: list, where: str) -> None:
         """Run the steps of `node` one at a time through the build's runner and read the schema after each; the first that cannot be planned fails it and what is below."""
@@ -263,7 +264,7 @@ class _Composer:
         if mismatch:
             self._fail_from(nid, 0, mismatch)
             return
-        where = f"The tier 1 of the join '{node.name}'"
+        where = place_name(self.raw, nid, self.graph)
         steps = parts.steps
         if not steps:   # an empty list: the build assembles nothing and fails unless one ingredient is the whole table
             try:
@@ -297,7 +298,7 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        self._steps(node, engine, self.frames[f"T1:{node.table}"], steps, f"The tier 2 '{node.name}' of the table '{node.table}'")
+        self._steps(node, engine, self.frames[f"T1:{node.table}"], steps, place_name(self.raw, nid, self.graph))
 
     def _tier3(self, node: Any) -> None:
         nid = node.id
@@ -314,7 +315,7 @@ class _Composer:
         self.entries[(nid, 0)] = before
         lf = self.frames[read]
         done = 0
-        frames = tier3_frames(engine.wrangler(), lf, steps, self.recipe_id, node.name)
+        frames = tier3_frames(engine.wrangler(), lf, steps, self.recipe_id, node.name, raw=self.raw)
         try:
             for done, lf in frames:
                 self.entries[(nid, done)] = _plan_of(lf)

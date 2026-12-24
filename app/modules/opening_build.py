@@ -37,6 +37,7 @@ import polars as pl
 
 from app.shared.build import STORED_SEPARATOR, named_place_path_for, stored_stem, tier1_path_for, tier2_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
+from utils.place_names import place_name
 from utils.build_failure import machine_cause, short_engine_text
 from utils.recipe_tiers import PLOT_STEPS, join_from, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
 
@@ -234,21 +235,24 @@ def _plain(error: BaseException) -> str:
 
 
 def _place_label(raw: dict, item: BuildItem) -> str:
-    """The place of an item in plain words, with its table: `table 'C'`, `tier 2 'c_t2' (table 'C')`, `tier 3 'x' (table 'C')`, `steps for the plot 'p' (table 'C')`. PROVISIONAL words."""
+    """The place of an item as HOME names it (D-1766), a named place with its table: `T1: C`, `T2: <label> (table C)`, `T3: <label> (table C)`, `T3: steps for this plot (p) (table C)`."""
     if item.kind == TIER1:
-        return f"table '{item.ident}'"
-    if item.kind == TIER2:
-        return f"tier 2 '{item.ident}' (table '{item.target}')"
-    if place_kind(raw, item.ident) == PLOT_STEPS:
-        return f"steps for one plot '{item.ident}' (table '{item.target}')"
-    return f"tier 3 '{item.ident}' (table '{item.target}')"
+        return place_name(raw, f"T1:{item.ident}")
+    kind = "T2" if item.kind == TIER2 else (PLOT_STEPS if place_kind(raw, item.ident) == PLOT_STEPS else "T3")
+    return f"{place_name(raw, f'{kind}:{item.ident}')} (table {_table_name(raw, item.target)})"
+
+
+def _table_name(raw: dict, table: str) -> str:
+    """The shown name of a table, without the tier."""
+    return place_name(raw, f"T1:{table}").partition(": ")[2] or table
 
 
 def _table_problem(raw: dict, item: BuildItem, error: BaseException) -> str:
     """A table that cannot be built, told with its place and table: the engine's text is kept; it is put after the place and its table unless the text already names both (some steps name the place only)."""
     text = _plain(error)
-    table = item.target or item.ident
-    return text if f"'{item.ident}'" in text and f"'{table}'" in text else f"The {_place_label(raw, item)} cannot be built: {text}"
+    label = _place_label(raw, item)
+    place = label.partition(" (table ")[0]
+    return text if place in text and (item.kind == TIER1 or _table_name(raw, item.target) in text) else f"{label} cannot be built: {text}"
 
 
 def _not_checked_lines(raw: dict, failed: dict, skipped: dict) -> list:
@@ -267,7 +271,7 @@ def _not_checked_lines(raw: dict, failed: dict, skipped: dict) -> list:
         plots = [f"'{i.ident}'" for i in items if i.kind == PLOT]
         what = "; ".join(x for x in ((", ".join(places) if places else ""), (("the plot " if len(plots) == 1 else "the plots ") + ", ".join(plots) if plots else "")) if x)
         label = _place_label(raw, failed[top]) if top in failed else f"'{top}'"
-        lines.append(f"Not checked, because the {label} cannot be built: {what}.")
+        lines.append(f"Not checked, because {label} cannot be built: {what}.")
     return lines
 
 
