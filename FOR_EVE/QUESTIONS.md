@@ -1323,6 +1323,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **496 (2026-12-24) The format of the metadata (from coordinator 38).** Decided: the recipe defines the column that links the data and the metadata, so a metadata file that does not follow the format the recipe asks for is refused. The guide of each recipe explains the format of its metadata. (The case of a file with the right format whose values match nothing is being asked.)
 
+**497 (2026-12-24) Metadata whose values match nothing (coordinator 38).** Her answer: C. Where the data files have no id column, an uploaded metadata file is compared on the linking column: when no value matches, the file is refused; when some match, the app says how many; the user decides. This applies the rule of the id check to that column.
+
 
 
 
