@@ -278,6 +278,8 @@ def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str]
     codec = _codec(file, encoding)
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
+    if codec == "utf-16":
+        codec = text_encoding.utf16_codec(path)          # without a mark the name says no byte order and Python would take the machine's: the one detector reads it
     try:
         text = raw.decode(codec)
     except UnicodeDecodeError as exc:

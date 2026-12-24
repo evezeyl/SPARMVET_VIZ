@@ -474,16 +474,18 @@ class PrepareModel:
     def _propose(self, entry: FileEntry) -> None:
         """The encoding proposal of a text file (text 1) and the separator proposal; nothing is applied (D-1164)."""
         proposal = reading.proposal(entry.path)
-        entry.proposed_encoding = proposal.encoding
+        # the screen offers ONE "UTF-16": the byte order of a file without a mark is read from the file (`reading.read_text`), so it is not a choice of the person
+        encoding = "utf-16" if proposal.encoding.startswith("utf-16-") else proposal.encoding
+        entry.proposed_encoding = encoding
         entry.proposed_separator = proposed_separator(entry.path, proposal.encoding)
         entry.separator_why = words.separator_why(separator_counts(entry.path, proposal.encoding), entry.proposed_separator)
         line = proposal.finding.bad_byte.line if proposal.finding.bad_byte else None
         if proposal.finding.family == "UTF-8" or proposal.finding.bad_byte is None:
-            entry.proposal_text = words.encoding_proposal_named(entry.name, proposal.encoding)
+            entry.proposal_text = words.encoding_proposal_named(entry.name, encoding)
         else:
             text = proposal.finding.line_reading or ""
-            entry.proposal_text = words.encoding_proposal(entry.name, proposal.encoding, line if line is not None else 0, text) if line is not None else \
-                words.encoding_proposal_named(entry.name, proposal.encoding)
+            entry.proposal_text = words.encoding_proposal(entry.name, encoding, line if line is not None else 0, text) if line is not None else \
+                words.encoding_proposal_named(entry.name, encoding)
 
     def remove(self, name: str) -> None:
         self._open()

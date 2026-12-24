@@ -27,7 +27,7 @@ Consumed by: libs/ingestion/src/ingestion/ingestor.py (`check_text_encoding`), l
 If deleted: HOME no longer refuses a file that is not UTF-8 before the column check.
 """
 # @deps
-# provides: function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, function:text_by_bytes, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
+# provides: function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, function:text_by_bytes, function:utf16_codec, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
 # consumes: standard library only (codecs, re, pathlib, dataclasses)
 # consumed_by: libs/ingestion/src/ingestion/ingestor.py, libs/test_lab/src/test_lab/reading.py, libs/utils/tests/test_text_encoding.py, libs/ingestion/tests/test_ingest_encoding_line.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4.2, .claude/design/studies/testlab_2026-12/round4/design.md#6.3, .claude/design/current_limits.md, D-1164, D-1190, D-1199
@@ -153,6 +153,13 @@ def _utf16_without_mark(head: bytes) -> Finding:
     sample = head[:400]
     little = sample[1::2].count(0) >= sample[0::2].count(0)       # an ASCII letter then a zero byte: little-endian
     return Finding(FAMILY_UTF16, "utf-16-le" if little else "utf-16-be")
+
+
+def utf16_codec(path) -> str:
+    """The codec that reads a file the user names "UTF-16": `utf-16` when it starts with a mark (the codec takes the mark away), `utf-16-le` or `utf-16-be` when it has
+    none and its bytes say the order; `utf-16` when the file does not look like UTF-16 (the reader then does what Python does with the name)."""
+    found = detect(path).encoding
+    return found if found.startswith(UTF16) else UTF16
 
 
 def _lines(path: Path, cap: int = 0) -> Iterator[tuple[int, int, int, bytes]]:
