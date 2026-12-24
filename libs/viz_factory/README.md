@@ -46,6 +46,8 @@ layers:
 
 **Migration:** A plot that still uses `factory_id` (or flat aesthetics such as `x:` at the top of the plot) is rewritten by hand: write an explicit `plotnine_geom_*` layer in `layers:` and the aesthetics under `mapping:`. No script converts it (`assets/scripts/migrate_plot_specs.py` refuses to run). A recipe in an older file shape is converted by `assets/scripts/migrate_recipe_engine_keys.py`.
 
+**Plots that are refused.** A plot from the factory watches its own build and stops with one plain line (plot, layer, column, how many rows, what to do) in two cases. It is too big: bins, raster cells, date breaks, or the rows of one group of a density (`plot_size.py`, `KINDS`; the app can hand in another number with `VizFactory(plot_limits={"density rows": 80000})`, this library reads no file). It would show something false: a value its scale has no place for, for example 0 on an axis with a logarithm, or a bar that the limits of an axis leave out (`false_plot.py`).
+
 ---
 
 ## Plot Config Resolver (`plot_config_resolver.py`)
