@@ -66,7 +66,7 @@ Phase 24 and all future Home Theater refactors.
 | `app/handlers/home_theater.py` | Coordinator: `_bid`, `_collect_all_group_plot_ids`, reactive helpers + closures, `dynamic_tabs`, mode/data-choice and session-provenance trackers, `home_mode_row_ui`/`home_mode_title_ui` (the mode row, MODE-ROW-REDRAW-1: its own output above `dynamic_tabs`, gate `_home_gate`), `home_data_preview`/`home_col_selector_ui`/`col_drop_audit_btn_ui`, `sidebar_nav_ui`, `sidebar_tools_ui`, `right_sidebar_content_ui`, plot/table renders + brush + comparison toggle, calls to all three sub-handlers. | `define_server(...)` |
 | `app/modules/t3_audit_engine.py` | Pure helpers (Two-Category Law): `_apply_filter_rows`, `_op_label`. No Shiny imports. | (functions) |
 | `app/handlers/session_handlers.py` | Session panel: `session_management_ui`, `_handle_session_import`, `_handle_session_actions`, `_restore_session`. | `define_session_server(...)` |
-| `app/handlers/export_handlers.py` | Export pipeline: `system_tools_ui`, `export_bundle_download`, `export_audit_report_*`, filename helpers. | `define_export_server(...)` |
+| `app/handlers/export_handlers.py` | Export pipeline: `system_tools_ui`, `export_bundle_download`, filename helpers. | `define_export_server(...)` |
 | `app/handlers/filter_and_audit_handlers.py` | Filter UI + T3 audit: `sidebar_filters` shell, `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, all filter effects (the form is mounted once, here, in both modes; the one button Try of Audit mode is the step bar's, `app/handlers/step_bar_handlers.py`); the audit step itself is made in `trial_handlers.py` (FLOW-3). | `define_filter_audit_server(...)` |
 
 Shared `reactive.Value` instances (`applied_filters`, `_pending_filters`,
@@ -79,7 +79,7 @@ passed as kwargs to the sub-handlers. They are NEVER module-level globals.
 |---|---|
 | `app/tests/conftest.py` | `shiny_app` fixture — module-scoped `ShinyAppProc` via `shiny.pytest.create_app_fixture` |
 | `app/tests/test_shiny_smoke.py` | the smoke tests, in test classes by tier (T1–T4 and more) |
-| `app/tests/test_filter_operators.py` | 21-case filter contract regression (pure logic, fast) |
+| `app/tests/test_filter_operators.py` | filter contract regression (pure logic, fast) |
 
 ### Test tiers
 
