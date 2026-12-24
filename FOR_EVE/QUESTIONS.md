@@ -1333,6 +1333,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **501 (2026-12-24) Row and column counts sent to the Claude helper (helper study, question 2).** Her answer: B, the app asks once per session, showing exactly what would be sent. READING, flagged (part of the suggestion she took): a deployment can turn the sending off in its settings.
 
+**502 (2026-12-24) Text proposed by the Claude helper (helper study, question 3).** Her answer: A, the helper proposes lines for the sheet, which the user accepts one by one, and drafts text for the guide that the user pastes in themselves. The app writes nothing into the guide.
+
 
 
 
