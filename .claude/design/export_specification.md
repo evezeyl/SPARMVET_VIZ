@@ -229,7 +229,7 @@ The report is written from one source with the recipe and the audit steps, with 
 
 **Decided, NOT built (D-0484, D-0491):** two level-1 parts, `# Results` first, then `# Technical`. Under Results one `##` per group (its `ui_label`), under it one `###` for each result: a plot (its picture) or a table result (its `###` shows the name or id of its file, with the link where the format allows; the table is not embedded). Under Technical the present sections stay `##`. The plot `ui_title` is removed; a plot with no `labs` title is a recipe matter. Not decided: an intro line under Results; a group with no result; the five places that show a plot's id instead of its label; the audit trail grouped or flat. The report names a plot and a group with the `ui_label` the user saw in HOME (D-0409).
 
-**Formats:** HTML (default), PDF, DOCX, rendered by Quarto. The PDF form uses the layout filter `report_pdf_layout.lua` written beside the report (long hashes wrap inside the page; the text is unchanged).
+**Formats:** HTML (default), PDF, DOCX, rendered by Quarto. No format asks another computer for anything: the theme file `report_theme.scss`, written beside the report, switches off the web fonts of the HTML theme. The PDF form uses the layout filter `report_pdf_layout.lua` written beside the report (long hashes wrap inside the page; the text is unchanged).
 
 ---
 
