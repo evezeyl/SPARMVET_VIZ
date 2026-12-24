@@ -335,6 +335,8 @@ def define_server(
         info = _anon_file_info()
         if info is None:
             return None
+        if not _anon_columns():
+            return {"error": words.ANON_COLUMNS_UNREAD}
         try:
             id_col = input.tl_anon_id_column()
         except Exception:

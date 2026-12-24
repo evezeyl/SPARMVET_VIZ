@@ -361,3 +361,18 @@ def test_anonymise_download_is_closed_before_the_run_and_after_an_unexpected_err
     expect(page.locator("#tl_anon_status_ui")).to_contain_text("Suggestion:")
     expect(closed).to_contain_text("Nothing to download: no file was made.")
     expect(page.locator("#tl_anon_download")).to_have_count(0)
+
+
+def test_anonymise_says_that_the_columns_could_not_be_read_and_not_that_no_file_was_uploaded(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    source = tmp_path / "ragged.tsv"
+    source.write_text("sample_id\tx\ns1\ta\textra\n", encoding="utf-8")       # a line with more cells than the header
+    _open_tool(page, shiny_app, "Anonymise", "#tl_anon_file")
+    page.set_input_files("#tl_anon_file", str(source))
+    expect(page.locator("#tl_anon_columns_ui")).to_contain_text("Could not read columns.", timeout=60_000)
+    _wait_shiny(page)
+    page.click("#tl_anon_run")
+    status = page.locator("#tl_anon_status_ui")
+    expect(status).to_contain_text("Nothing was anonymised: the columns of this file could not be read.", timeout=60_000)
+    expect(status).not_to_contain_text("Upload a file first")
+    expect(page.locator("#tl_anon_download_ui")).to_contain_text("Nothing to download: no file was made. The reason is above.")
+    expect(page.locator("#tl_anon_download")).to_have_count(0)

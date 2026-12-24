@@ -24,6 +24,7 @@ words that `words.py` marks PROVISIONAL.
 """
 from __future__ import annotations
 
+import errno
 import io
 import logging
 import re
@@ -1399,7 +1400,11 @@ class PrepareModel:
             raise FileRefused(str(error)) from error
         except Exception as error:      # a fault while the files are made is one plain line, and nothing is offered for download
             _log.exception("test lab: the corrected copies could not be written")
-            raise FileRefused(notice("The corrected copies were not written", "check that there is free space on the disk, then click Write again", error)) from error
+            # the reason without the error's own text: that can name a folder of the app that the user never saw
+            reason = (error.strerror if isinstance(error, OSError) else None) or type(error).__name__
+            full = isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
+            suggestion = "free some space on the disk, then click Write again" if full else "click Write again; if it fails again, report this message"
+            raise FileRefused(notice(f"The corrected copies were not written: {reason}", suggestion)) from error
         self._written = (len(run.log), result, data, text)
         return text
 

@@ -95,13 +95,15 @@ def test_encoding_separator_sheets_and_a_removed_file_decide_what_is_written(pag
         sheet.append(["S1", "1"])
     buffer = io.BytesIO()
     book.save(buffer)
-    _upload(page, tmp_path, {"city.csv": "id;town\nS1;Troms\u00f8, N\n".encode("cp1252"), "book.xlsx": buffer.getvalue(), "gone.tsv": b"id\tv\nS1\t9\n"})
+    _upload(page, tmp_path, {"city.csv": "id;town, region, code\nS1;Troms\u00f8, N, 1\n".encode("cp1252"), "book.xlsx": buffer.getvalue(), "gone.tsv": b"id\tv\nS1\t9\n"})
 
     _click(page, words.REMOVE, ".spv-tl-filecard:has-text('gone.tsv')")
     expect(page.locator(".spv-tl-filecard")).to_have_count(2)
     card = page.locator(".spv-tl-filecard:has-text('city.csv')")
     card.locator("select[data-f=enc]").select_option("latin-1")          # not the proposal (Windows-1252)
     _wait(page)
+    expect(card.locator("select[data-f=sep]")).to_have_value("")
+    assert "comma" in card.inner_text().lower(), "the app proposes the comma"
     card.locator("select[data-f=sep]").select_option(";")
     _wait(page)
     page.locator("input[data-sheet=leave]").uncheck()
@@ -112,7 +114,7 @@ def test_encoding_separator_sheets_and_a_removed_file_decide_what_is_written(pag
     files = _written(page)
 
     assert "gone.tsv" not in files and "book_leave.tsv" not in files and "book_keep.tsv" in files
-    assert files["city.tsv"].splitlines() == ["id\ttown", "S1\tTroms\u00f8, N"], "two columns by the semicolon, not by the comma"
+    assert files["city.tsv"].splitlines() == ["id\ttown, region, code", "S1\tTroms\u00f8, N, 1"], "two columns by the chosen semicolon, not four by the proposed comma"
     record = files["decisions.yaml"]
     assert "latin-1" in record and "windows-1252" not in record and "gone.tsv" not in record
 
@@ -127,7 +129,7 @@ def test_a_dropped_ending_an_undone_fix_an_undo_change_files_and_saved_choices_d
     _click(page, "Read the files")
     _name_ids(page, "id")
     _click(page, words.AFFIX_TAKE)
-    _click(page, words.AFFIX_DROP)                          # taken, then not: the ids keep their ending
+    _click(page, words.AFFIX_DROP)                          # this button is drawn only while the ending is taken; taken back, the ids keep their ending
     _click(page, "Check the files")
     first = _record(page)
     assert "open:\n  items: 7\n" in first, "the ending was kept: the six ids with it (and T001) match nothing in the metadata"
