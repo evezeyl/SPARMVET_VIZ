@@ -15,7 +15,7 @@ REFERENCE = ROOT / "assets" / "demo_reference"
 SHIPPED = ROOT / "testing" / "data" / "1_test_data_ST22_dummy"
 LOOKUP = ROOT / "config" / "references" / "amr_phenotypes" / "test_amr_categories_phenotype.tsv"
 # AFTER REPLACEMENT: set to True; the tests then read the shipped files and check them against a fresh run.
-SHIPPED_FILES_REPLACED = False
+SHIPPED_FILES_REPLACED = True
 
 SUFFIX = "_20260307_105756.tsv"
 FILES = {

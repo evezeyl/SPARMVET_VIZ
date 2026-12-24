@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.12'
+  version: '1.13'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -51,6 +51,10 @@ data_schemas:
         original_name: Accession
         type: String
         ui_label: NCBI Accession
+      cge_predicted_phenotype:
+        original_name: CGE Predicted Phenotype
+        type: String
+        ui_label: Drugs (second phenotype column)
     tier1:
       steps:
       - action: polars_with_columns
@@ -134,6 +138,10 @@ data_schemas:
         named_exprs:
           predicted_phenotype: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('predicted_phenotype'))
       - action: polars_with_columns
+        comment: Its second phenotype column is empty.
+        named_exprs:
+          cge_predicted_phenotype: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('cge_predicted_phenotype'))
+      - action: polars_with_columns
         comment: Its identity is empty.
         named_exprs:
           identity: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit(None, dtype=pl.Float64)).otherwise(pl.col('identity'))
@@ -173,6 +181,54 @@ data_schemas:
           columns:
           - gene
           value: no hit
+        - action: polars_with_columns
+          comment: The tile of the no hit column has its own colour, so that it is told apart from an empty cell.
+          named_exprs:
+            predicted_phenotype: pl.when(pl.col('gene') == 'no hit').then(pl.lit('no hit')).otherwise(pl.col('predicted_phenotype'))
+        - action: polars_pivot
+          comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
+          'on':
+          - gene
+          index:
+          - sample_id
+          values:
+          - predicted_phenotype
+          aggregate_function: first
+        - action: polars_unpivot
+          index:
+          - sample_id
+          variable_name: gene
+          value_name: predicted_phenotype
+        - action: polars_fill_null
+          comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
+          columns:
+          - predicted_phenotype
+          value: gene not found in the sample
+        - action: polars_with_columns
+          comment: 'The column of the samples with no hit is a panel of its own; the order of the legend: the two that are not drugs first here.'
+          named_exprs:
+            no_hit_column: (pl.col('gene') == 'no hit').cast(pl.Int8)
+            _legend_rank: pl.when(pl.col('predicted_phenotype') == 'gene not found in the sample').then(0).when(pl.col('predicted_phenotype') == 'no hit').then(1).otherwise(2)
+        - action: polars_sort
+          by:
+          - _legend_rank
+          - predicted_phenotype
+          - sample_id
+          - gene
+          descending:
+          - false
+          - true
+          - false
+          - false
+          maintain_order: true
+        - action: polars_drop
+          columns:
+          - _legend_rank
+        - action: polars_cast
+          comment: Keeps the order of the rows as the order of the colours.
+          columns:
+          - predicted_phenotype
+          dtype: Categorical
   PlasmidFinder:
     ui_label: PlasmidFinder
     description: 'Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result is ''no hit''; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie.'
@@ -562,6 +618,46 @@ joins:
           - country
           - plasmid_name
           maintain_order: true
+    tier3:
+      plasmid_share_by_country:
+        ui_label: Percentage of the samples of each country that carry each plasmid type
+        from: plasmid_counts
+        steps:
+        - action: polars_with_columns
+          comment: 'The legend text: the country and the number of its samples.'
+          named_exprs:
+            country_label: pl.format('{} (n={})', pl.col('country'), pl.col('country_n'))
+        - action: polars_pivot
+          comment: 'One column per country: a plasmid type a country does not carry becomes empty, so that every country keeps its place beside the others.'
+          'on':
+          - country_label
+          index:
+          - plasmid_name
+          values:
+          - n_samples
+          aggregate_function: first
+        - action: polars_unpivot
+          index:
+          - plasmid_name
+          variable_name: country_label
+          value_name: n_samples
+        - action: polars_fill_null
+          columns:
+          - n_samples
+          value: 0
+        - action: polars_with_columns
+          comment: n of the country, read back from its legend text.
+          named_exprs:
+            country_n: pl.col('country_label').str.extract('n=([0-9]+)').cast(pl.Int64)
+        - action: polars_with_columns
+          comment: The denominator is ALL samples of the country, also those with no plasmid hit.
+          named_exprs:
+            share_of_samples_pct: (pl.col('n_samples') * 100 / pl.col('country_n')).round(1)
+        - action: polars_sort
+          by:
+          - country_label
+          - plasmid_name
+          maintain_order: true
 analysis_groups:
   AMR_Insight:
     ui_label: AMR Profiling Insight
@@ -575,13 +671,23 @@ analysis_groups:
         layers:
         - name: plotnine_geom_col
           params: {}
-        - name: modif_element_text
+        - name: step_theme_custom
           params:
-            target: axis_text_x
-            angle: 0
-            hjust: 0.5
-            vjust: 1
-            size: 9
+            plot_caption:
+              name: element_text
+              params:
+                linespacing: 1.7
+            axis_text_x:
+              name: element_text
+              params:
+                angle: 0
+                ha: center
+                va: top
+                size: 9
+                linespacing: 1.7
+        - name: modif_scale_y_continuous
+          params:
+            breaks_integer: true
         - name: plotnine_labs
           params:
             title: Multi-resistant samples (at least 3 antimicrobial categories) by Country
@@ -603,13 +709,23 @@ analysis_groups:
         layers:
         - name: plotnine_geom_col
           params: {}
-        - name: modif_element_text
+        - name: step_theme_custom
           params:
-            target: axis_text_x
-            angle: 0
-            hjust: 0.5
-            vjust: 1
-            size: 9
+            plot_caption:
+              name: element_text
+              params:
+                linespacing: 1.7
+            axis_text_x:
+              name: element_text
+              params:
+                angle: 0
+                ha: center
+                va: top
+                size: 9
+                linespacing: 1.7
+        - name: modif_scale_y_continuous
+          params:
+            breaks_integer: true
         - name: plotnine_labs
           params:
             title: Multi-resistant samples (at least 3 antimicrobial categories) by Source
@@ -629,12 +745,14 @@ analysis_groups:
     plots:
       plasmid_by_country:
         ui_label: Plasmid Prevalence by Country
-        description: 'Counts SAMPLES, not plasmid hits: each bar is the number of samples in which a plasmid type was found (the best hit per sample and plasmid; a plasmid with identity of 90 or less or overlap of 80 or less is not a hit), one panel per country with the number of samples of the country (all samples of the metadata, 42 in the demo data). A sample with no plasmid hit is not hidden: it counts in the bar ''no plasmid hit'' of its country; a sample with no country in the metadata is the panel ''no country''. A sample can have several plasmid types, so the bars of a panel do not add up to the number of samples. The counts are built in the plot''s own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.'
-        from: plasmid_counts
+        description: For each country, the percentage of ALL its samples (also those with no plasmid hit; n in the legend) in which each plasmid type was found (the best hit per sample and plasmid; identity above 90 and overlap above 80). A sample without a plasmid hit counts in the category 'no plasmid hit'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.
+        from: plasmid_share_by_country
         theme: modif_theme_light
         layers:
         - name: plotnine_geom_col
-          params: {}
+          params:
+            width: 0.8
+            position: dodge
         - name: modif_element_text
           params:
             target: axis_text_x
@@ -642,15 +760,31 @@ analysis_groups:
             hjust: 1
             vjust: 0.5
             size: 7
+        - name: step_theme_custom
+          params:
+            plot_caption:
+              name: element_text
+              params:
+                linespacing: 1.7
+        - name: plotnine_scale_fill_manual
+          params:
+            values:
+            - '#0072B2'
+            - '#E69F00'
+            - '#333333'
+            - '#56B4E9'
+            - '#CC79A7'
+            - '#999999'
         - name: plotnine_labs
           params:
             title: Samples with each plasmid type, by Country
-            caption: 'Each bar counts samples, not hits;
+            caption: 'Percentage of all samples of the country. A sample can carry several plasmid types,
 
-              a sample can have several plasmid types. Samples with no plasmid hit are in the bar ''no plasmid hit''.'
+              so the bars of a country do not add up to 100 %.'
             x: Plasmid type
-            y: Number of samples
+            y: Samples of the country (%)
+            fill: Country
         mapping:
           x: plasmid_name
-          y: n_samples
-          facet_by: country_label
+          y: share_of_samples_pct
+          fill: country_label
