@@ -55,8 +55,8 @@ TEST_LAB has no recipe scaffolding. A recipe from data files is made in BLUEPRIN
 
 TEST_LAB compares ids across a set of files with the one id column the user names in each file (D-1147, D-1160; `.claude/design/spaces/TEST_LAB.md` section 6.8). Keys of several columns belong to BLUEPRINT.
 
-- **Ids that differ only in their numbers are never offered as the same id**, in TEST_LAB and in the id warning of HOME: the format is often alike while the numbers usually mean different samples (D-1887; decided, not built).
-- **The guess of a search pattern from example ids has a screen of its own in TEST_LAB** (D-1889; decided, not built).
+- **A pair of ids that differ only in their numbers is offered, as a guess, only when neither id has a match and they differ by one digit or by two swapped neighbouring digits** (D-1930; TEST_LAB and the id warning of HOME use the one rule `utils.value_variants.numbers_pair_suggested`). The format is often alike while the numbers usually mean different samples; a likely typing error is seen without treating two samples as one. Nothing is changed unless the user accepts it, and a wrong number that is another real id cannot be found by the app. The user can turn the check off in TEST_LAB (D-1932; it is on at the start; HOME has no switch).
+- **The guess of a search pattern from example ids has a screen of its own in TEST_LAB** (D-1889; decided, NOT built: there is no screen; `utils.id_patterns.suggest_regex` guesses from one example and no screen calls it).
 
 ---
 
