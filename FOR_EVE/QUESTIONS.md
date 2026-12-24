@@ -1221,6 +1221,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **448 (HOME; saved sessions after an update of the app or its libraries) :** Her answer (Eve, 2026-12-24): option A for now (an older session is refused and the version that made it is kept available). Converter scripts may be needed later, so that work can be run again on a new app. For now only one version is shipped.
 
+**449 (recipes; two plot settings that contradict each other, the coordinator's question 12b) :** Her answer (Eve, 2026-12-24): option A: the recipe is refused and both are named. READING, flagged (part of the question put to her): themes are the exception, the last theme wins with an advice; a recipe of ours that would be refused is corrected first.
+
 
 
 
