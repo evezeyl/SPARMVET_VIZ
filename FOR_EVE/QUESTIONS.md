@@ -1207,6 +1207,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **441 (reading data; what an empty cell means) :** Her answer (Eve, 2026-12-24): option B: an empty cell means "no value" only if the recipe says so ("" in null_values); with an empty list it stays an empty text. READING, flagged: our recipes get "" added so that no result changes, and a recipe without it gets a visible warning when its data has empty cells.
 
+**442 (BLUEPRINT; the Claude helper: constraints and requirements, item 434) :** Her answer (Eve, 2026-12-24): the model can be chosen and changed. A user logs in with their own Claude plan through the command line, only if Anthropic allows it, or brings their own API key; her plan and her key are never shared with the app's other users, and this must be clear. A deployment can switch the helper off (also the way for computers without internet). Dummy data is offered and encouraged for what is sent. The faults found must be fixed. Not answered: which of the other lines marked as her decisions the study may reopen.
+
 
 
 
