@@ -126,7 +126,7 @@ The matching-relevant part of the table. The screens and the order of steps are 
 | Text decoded twice (`TromsÃ¸`) | an item per column (suggestion `Tromsø`) | D-1160 |
 | Decimal comma in a column; Excel shown against stored, damage, `.xls` whole numbers | items per column (never automatic) | D-1160, D-1189 (c), D-1195 |
 | A row whose every cell is empty after the trim | removed, its line listed | D-0707 |
-| Repeats in a data table, missing-value words found, distinct values of a column with few values, ids missing from a file in both directions, counts per file | information only | D-1160 |
+| Repeats in a data table, missing-value words found, distinct values of a column with few values, ids missing from a file in both directions, counts per file | information only (built in the lab for the missing ids: a list under Items, the first 50 of each file on the screen, all of them in `report.txt`; PROVISIONAL words) | D-1160 |
 
 D-0707 as a whole: the preparation of the data cleans and REPORTS counts (encoding to UTF-8, BOM removed, CRLF and CR to LF, empty lines dropped). Two of its parts are reconsidered: the automatic conversion of non-breaking and odd spaces (D-1186) and "trimmed where the recipe maker asks" (D-1176).
 
