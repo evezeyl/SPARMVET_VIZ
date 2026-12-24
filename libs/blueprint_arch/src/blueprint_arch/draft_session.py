@@ -31,7 +31,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 
 # @deps
 # provides: constant:IMPORT_LIMITS, class:ImportLimits, class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
-# consumes: libs/utils/src/utils/zip_check.py, libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
+# consumes: libs/utils/src/utils/links.py (files_below), libs/utils/src/utils/zip_check.py, libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py, app/blueprint/preview_service.py, app/blueprint/helper_proposal.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
 # @end_deps
@@ -56,6 +56,7 @@ from blueprint_arch.new_recipe import new_recipe_draft
 from utils.data_folders import default_data_folders
 from utils.durable_io import fsync_dir, fsync_file
 from utils.example_data import example_data_file_of, example_data_text, read_example_data
+from utils.links import files_below
 from utils.path_length import path_problem
 from utils.recipe_check import RECIPE_ID_FORM, spec
 from utils import recipe_branch, zip_check
@@ -195,8 +196,8 @@ def _check_paths(folder: Path, rels: List[str], windows: Optional[bool]) -> None
 def _files_of(folder: Path) -> List[str]:
     """Every regular file below `folder`, as a path relative to it with '/' (sorted; temporary files of a write left out)."""
     out = []
-    for path in sorted(folder.rglob("*")):
-        if path.is_file() and not path.is_symlink() and ".tmp-" not in path.name:
+    for path in files_below(folder):
+        if not path.is_symlink() and ".tmp-" not in path.name:
             out.append(path.relative_to(folder).as_posix())
     return out
 

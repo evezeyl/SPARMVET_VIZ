@@ -54,6 +54,7 @@ from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionEr
 from utils import join_keys, key_drop
 from utils.id_completion import METADATA_ID
 from utils.id_log import log_path as id_log_path
+from utils.links import is_any_link
 from utils.na_choice import with_na
 
 # The node types that are a row filter: each one records `na` (keep or remove the rows with no value).
@@ -282,7 +283,7 @@ def _cannot_be_removed(folder: Path, logs: list[Path]) -> Path | None:
             return current
         with os.scandir(current) as entries:
             for entry in entries:
-                if entry.is_dir(follow_symlinks=False):
+                if entry.is_dir(follow_symlinks=False) and not is_any_link(entry.path):
                     todo.append(Path(entry.path))
                 elif os.name == "nt" and not os.access(entry.path, os.W_OK):
                     return current
@@ -1066,7 +1067,7 @@ class SessionManager:
         if not self.writable:
             return None
         d = self._folder_to_delete(session_id)
-        if d.is_symlink():
+        if is_any_link(d):
             raise PermissionError(f"The folder {d} is a link to another folder, so nothing of the session was deleted. The app does not delete through a link.")
         contents = self.session_contents([session_id])
         from app.modules.audit_log import delete_for_session, log_path      # D-0683: the audit log goes with its session
@@ -1080,10 +1081,10 @@ class SessionManager:
                 for child in d.iterdir():
                     if child.name in _SESSION_RECORDS:
                         continue
-                    if child.is_dir() and not child.is_symlink():
+                    if child.is_dir() and not is_any_link(child):
                         shutil.rmtree(child)
                     else:
-                        child.unlink()
+                        child.unlink()      # a file, or a link: the link goes, what it points to is never touched
             delete_for_session(audit_logs, session_id)
             idl.unlink(missing_ok=True)
             if d.exists():

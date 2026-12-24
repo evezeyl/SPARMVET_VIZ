@@ -321,10 +321,11 @@ def _record_of(register: Mapping, table: str, metadata_version: str | None = Non
 def prune_intake(intake_dir: Path | None, used: Iterable[Path]) -> list[str]:
     """Remove the data copies of a view's intake folder that the view no longer reads (`used`: the paths its mappings name): they were copied into a session folder. Returns the names
     removed. Scratch only: an error is never raised."""
+    from utils.links import is_any_link
     if intake_dir is None:
         return []
     data = Path(intake_dir) / DATA_FOLDER
-    if not data.is_dir():
+    if not data.is_dir() or is_any_link(data):      # never through a link: the files behind it are not this view's copies
         return []
     keep = {Path(p).resolve() for p in used}
     removed = []
