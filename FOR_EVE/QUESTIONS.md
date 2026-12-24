@@ -1273,7 +1273,7 @@ Questions 1 to 5 of the coordinator's page:
 
 **474 (TEST_LAB switched on without its right panel) :** Her answer (Eve, 2026-12-24): B, the right panel comes with TEST_LAB. She asks whether the choice of having no right panel still has a purpose in the app as it is now. She adds (Eve, 2026-12-24): the setting files and everything that follows from the choice are changed with it, so that the chain of consequences holds; the panels depend on the workspace.
 
-**475 (TEST_LAB; guessing a search pattern from example ids) :** Her answer (Eve, 2026-12-24): B, it is built into the new tool; it is not dropped with the old one.
+**475 (TEST_LAB; guessing a search pattern from example ids) :** Her answer (Eve, 2026-12-24): B, it is built into the new tool; it is not dropped with the old one. She adds (Eve, 2026-12-24): it gets a screen of its own in TEST_LAB.
 
 
 
