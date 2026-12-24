@@ -1175,6 +1175,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **425 (HOME and BLUEPRINT; recipe advice, removal note, lineage mark; typed in the coordinator chat) :** Her answers (Eve, 2026-12-23): (a) the advice about a recipe is shown in BLUEPRINT and not in HOME; (b) the general advice to remove ids as early as possible in an audit goes into the help of HOME, as good practice; (c) the author of a recipe acts on an advice, or explains it in the guide of the recipe; (d) the note about the removed sample could be better; (e) the mark "shown" on the lineage map does not say clearly which table it belongs to. (d) and (e) are not closed: she has not yet judged the corrected pictures. Also: two long test runs at the same time are allowed until Saturday 2026-12-26 15:00, monitored; she says when she needs the computer.
 
+**426 (recipes; theme "void", the coordinator's question 12a) :** Her answer (Eve, 2026-12-24): option A, the plot is drawn as the recipe says (no axis numbers added). Condition: recipes of ours that use this theme are to be corrected. Checked: no recipe file, Gallery example or configuration of the repository uses it, so nothing to correct.
+
 
 
 
