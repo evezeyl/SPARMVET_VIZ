@@ -125,11 +125,11 @@ app/
 `server.py` MUST contain ONLY the following. Nothing else.
 
 1. **Imports** of modules, handlers, and libraries.
-2. **Module initialisation**: `TestLabStudio()`, `DataOrchestrator(...)`, `VizFactory(...)`.
-3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `snapshot_steps`, `current_app_features`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
+2. **Module initialisation**: `TestLabStudio()` (only with `test_lab_enabled`), `DataOrchestrator(...)`, `PlotEngines(...)` (the plot factory), `SessionManager(...)`.
+3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `current_app_features`, `home_state`, `active_home_subtab`, `gallery_state`, `data_refresh_trigger`, `notification_log`, `audit_initials`, `session_processing_issues`, `recipe_gate_version`, `recipe_run_version`, `shown_recipe`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
 4. **Shared reactive calcs** (`@reactive.Calc`): `active_collection_id`, `active_cfg`, `tier1_anchor`. These are shared because multiple handlers depend on them. (`tier_reference` and `tier3_leaf` were removed 2026-11-06: they fed outputs that no UI mounted; the tables of each view are resolved in `home_theater.py` and the orchestrator; there is no "My view" any more, D-0179.)
 5. **Shared utility functions**: `_safe_input`. These are pure helpers used by multiple handlers.
-6. **`define_server(...)` delegation calls** — one per handler module, in dependency order.
+6. **Delegation calls to the handlers** (`define_server(...)` or `define_<concern>_server(...)`) — one per handler module, in dependency order.
 
 **The rule:** `server.py` is wiring only, with no logic. Any new reactive output/effect belongs in a handler.
 
@@ -149,7 +149,7 @@ The new BLUEPRINT screen (`app/blueprint/`) edits recipes through `blueprint_arc
 
 ## 5. Handler `define_server(...)` Contract
 
-Every handler module MUST expose exactly one entry point:
+Every handler module MUST expose exactly one entry point, named `define_server` or `define_<concern>_server`:
 
 ```python
 def define_server(input, output, session, *, <explicit_dependencies>):
@@ -163,13 +163,13 @@ def define_server(input, output, session, *, <explicit_dependencies>):
 - The function MUST NOT `return` anything. Side effects (registrations) only.
 - Dependencies MUST be minimal — only pass what the handler actually uses.
 
-**Example signature:**
+**Example signature** (shortened):
 ```python
 # app/handlers/home_theater.py
 def define_server(input, output, session, *,
-                  active_cfg, tier1_anchor,
-                  current_app_features, anchor_path, snapshot_steps,
-                  orchestrator, viz_factory, bootloader):
+                  bootloader, orchestrator, viz_factory,
+                  current_app_features, anchor_path, tier1_anchor,
+                  active_cfg):
 ```
 
 ---
