@@ -1219,6 +1219,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **447 (HOME, Audit mode; the Restore guarantee, item 353) :** Her answer (Eve, 2026-12-24): option A: the rule (an audit step is accepted only if a saved session brings it back) is written in the design page and the guardrail page. It is retested for each app version, and the guarantee is noted as holding per app version.
 
+**448 (HOME; saved sessions after an update of the app or its libraries) :** Her answer (Eve, 2026-12-24): option A for now (an older session is refused and the version that made it is kept available). Converter scripts may be needed later, so that work can be run again on a new app. For now only one version is shipped.
+
 
 
 
