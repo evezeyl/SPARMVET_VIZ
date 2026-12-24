@@ -1359,6 +1359,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **512 (2026-12-24) Coordinator 53.** Part 1: a security correction found by the review of 506; her answer: A; details in tmpAI/reports/helper_local_only_506.md. Part 2: A, in a container the route through the installed Claude program is always off and the app says to use an own API key; this may be revised later.
 
+**513 (2026-12-24) Demo resistance figures and count (coordinator 52).** Her decisions: genes for disinfectants and biocides are probably better on a separate plot, so that the resistance plot holds only resistance to antimicrobials; the data are whole genome sequences only, susceptibility cannot be tested, so the multi-resistance count must be stated and defined as what is done from genome data, not as for measured resistance (another standard may apply). The guide, the recipe and the notes on the figures are reviewed with a data science agent, then the question comes back to her. The look of the figures is good.
+
 
 
 
