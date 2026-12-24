@@ -17,7 +17,8 @@ Rules (the plan of item 382; "assumed" means a microbiologist has not checked it
 
   R1  42 new 8-digit sample ids.
   R2  Source Layer 19, Broiler 13, Parent 10; country by year as the figure titles state (fixed numbers).
-  R3  One sequence type per sample, 2 samples unknown ("-"), one type with a single sample (ST101).
+  R3  One sequence type per sample, 2 samples unknown ("-"), one type with a single sample (ST101). The O:H
+      serotype is one of those listed for the type in serotypes.tsv (published, or invented and marked so).
   R4  The seven alleles are the PubMLST profile of the type.
   R5  Resistance genes come as fixed sets per sample; {dfrA17, aadA5, qacE, sul1} and
       {blaTEM-1B or -1C, aph(3'')-Ib, aph(6)-Id, sul2} stay together (assumed). 4 samples have no hit, 12 only
@@ -27,7 +28,8 @@ Rules (the plan of item 382; "assumed" means a microbiologist has not checked it
   R8  Identity >= 80 and overlap >= 60 (ResFinder), identity >= 90 and overlap >= 60 (PlasmidFinder), at most
       100; the overlap follows from the hit and template lengths.
   R10 1 to 5 replicons per sample; a sample with the ColV virulence genes has an IncF replicon (assumed).
-  R11 15 to 30 virulence genes per sample; the ColV genes iutA, iucC, ompT, hlyF, iroN come together (assumed);
+  R11 15 to 30 virulence genes per sample; the ColV genes iutA, iucC, ompT, hlyF, iroN come together (assumed), and
+      cvaC occurs only in such a sample (on a plasmid, from the gene list of the demo folder);
       2 samples have none of the 11 genes of the recipe, 1 sample has no VirulenceFinder line.
   R12 Assembly numbers that can all be true together (N50, L50, largest contig, total length, contig numbers).
   R13 Read numbers, Bracken counts and percent, and the quality verdict follow from each other.
@@ -86,8 +88,6 @@ COLV_SAMPLES = 24
 NO_LISTED_SAMPLES = 2
 # share of the other samples that carry each of the other listed genes (all assumed, for a varied figure)
 LISTED_SHARES = {"iss": 0.8, "papC": 0.4, "tsh": 0.55, "irp2": 0.6, "astA": 0.2, "cvaC": 0.35}
-SEROTYPES = ["O1:H7", "O2:H4", "O2/O50:H5", "O8:H19", "O11:H25", "O25:H4", "O45:H7", "O78:H4", "O88:H8",
-             "O111:H4", "O115:H4", "O161:H4", "O7:H45"]
 TAXA = ["Shigella_sonnei", "Escherichia_fergusonii", "Klebsiella_pneumoniae", "Klebsiella_grimontii",
         "Citrobacter_freundii", "Salmonella_enterica", "Enterobacter_cloacae", "Escherichia_albertii"]
 PLASMIDS_WEAK = 4
@@ -159,7 +159,15 @@ def load_reference(folder, lookup):
         "types": {r["sequence_type"]: r for r in read_tsv(Path(folder) / "sequence_types.tsv")},
         "plasmids": {r["name"]: r for r in read_tsv(Path(folder) / "plasmid_replicons.tsv")},
         "virulence": {r["gene"]: r for r in read_tsv(Path(folder) / "virulence_genes.tsv")},
+        "serotypes": _serotypes(read_tsv(Path(folder) / "serotypes.tsv")),
     }
+
+
+def _serotypes(rows):
+    by_type = {}
+    for row in rows:
+        by_type.setdefault(row["sequence_type"], []).append(row["serotype"])
+    return by_type
 
 
 def _shares(draw, limits):
@@ -229,14 +237,14 @@ def virulence_and_plasmids(draw, reference, samples):
     listed = {g for g, r in reference["virulence"].items() if r["on_recipe_list"] == "yes"}
     others = sorted(g for g in reference["virulence"] if g not in listed)
     for position, sample in enumerate(samples):
-        sample["serotype"] = draw.pick(SEROTYPES)
+        sample["serotype"] = draw.pick(reference["serotypes"][sample["st"]])
         genes = []
         if position != no_virulence:
             if position in colv:
                 genes += COLV_GENES
             if position not in no_listed:
                 for gene, share in LISTED_SHARES.items():
-                    if draw.chance(share if gene != "cvaC" or position in colv else 0.05):
+                    if draw.chance(share if gene != "cvaC" or position in colv else 0):  # cvaC only with a plasmid
                         genes.append(gene)
                 if not genes:
                     genes.append("iss")

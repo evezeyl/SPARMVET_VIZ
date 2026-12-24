@@ -256,17 +256,48 @@ def test_each_check_sees_a_changed_value(check, mutate, tables, reference):
 
 
 def test_every_replicon_accession_says_where_it_comes_from(reference):
-    """An accession is a GenBank number with its record link and what the record says, or it is 'not verified'."""
+    """An accession is a GenBank number with its record link and what the record says."""
     for row in reference["plasmid_replicons"]:
         for number, link, says in (("accession", "source_link", "record_says"),
                                    ("second_accession", "second_source_link", "second_record_says")):
             value = row[number]
-            if number == "accession" and value == "not verified":
-                assert not row[link], f"{row['name']}: a link with no accession"
-                assert row[says], f"{row['name']}: why it is not verified is not said"
-            elif value:
+            if value:
                 assert re.fullmatch(r"[A-Z]{1,2}\d{5,8}", value), f"{row['name']}: {value}"
                 assert row[link] == f"https://www.ncbi.nlm.nih.gov/nuccore/{value}", f"{row['name']}: link"
                 assert row[says] and row["date_read"], f"{row['name']}: what the record says, and the date"
             else:
-                assert number == "second_accession", f"{row['name']}: no accession and not marked"
+                assert number == "second_accession", f"{row['name']}: no accession"
+
+
+def serotype_problems(tables, reference):
+    """A sample carries one of the serotypes listed for its sequence type (459)."""
+    allowed = {}
+    for row in reference["serotypes"]:
+        allowed.setdefault(row["sequence_type"], set()).add(row["serotype"])
+    types = {r["sample_id"]: r["Sequence Type"] for r in tables["MLST"]}
+    return [f"{sample}: {rows[0]['serotypefinder_serotype']} is not a serotype of ST {types[sample]}"
+            for sample, rows in by_sample(tables["VirulenceFinder"]).items()
+            if rows[0]["serotypefinder_serotype"] not in allowed.get(types[sample], set())]
+
+
+def test_samples_of_one_type_carry_only_its_serotypes(tables, reference):
+    assert serotype_problems(tables, reference) == []
+
+
+def test_a_serotype_of_another_type_is_seen(tables, reference):
+    broken = copy.deepcopy(tables)
+    broken["VirulenceFinder"][0]["serotypefinder_serotype"] = "O999:H99"
+    broken["VirulenceFinder"] = [r for r in broken["VirulenceFinder"]
+                                 if r["sample_id"] != broken["VirulenceFinder"][0]["sample_id"]] + [broken["VirulenceFinder"][0]]
+    assert serotype_problems(broken, reference), "the changed serotype was not seen"
+
+
+def test_every_serotype_says_where_it_comes_from(reference):
+    """A published serotype has its DOI and the sentence that says it; an invented one is marked."""
+    for row in reference["serotypes"]:
+        assert row["status"] in ("published", "invented"), row
+        if row["status"] == "published":
+            assert row["doi"].startswith("10.") and row["sentence"], row
+        else:
+            assert not row["doi"] and not row["sentence"], row
+    assert {r["sequence_type"] for r in reference["sequence_types"]} <= {r["sequence_type"] for r in reference["serotypes"]}

@@ -64,7 +64,7 @@ def read_tables(folder):
 
 def reference_tables():
     return {name: read_tsv(REFERENCE / f"{name}.tsv")
-            for name in ("resistance_genes", "sequence_types", "plasmid_replicons", "virulence_genes")}
+            for name in ("resistance_genes", "sequence_types", "plasmid_replicons", "virulence_genes", "serotypes")}
 
 
 def by_sample(rows):

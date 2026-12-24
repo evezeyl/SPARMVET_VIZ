@@ -42,9 +42,17 @@ demo file held. Each accession number was looked up in GenBank (NCBI nuccore, re
 `source_link` and `record_says` give the record and what in it connects the number to the name. A number means
 "a public record that carries this name", not "the reference sequence of the replicon". The weaker links are
 said as such in `record_says` (Col(MG828), IncFIB(pLF82-PhagePlasmid), IncFIC(FII), IncFII(pHN7A8),
-IncI1-I(Alpha)). IncFII(29) and IncFII(pEH01) have no record that was found: their accession reads
-`not verified`, also in the demo table. The lengths are invented numbers. NCBI places no restriction of its own
+IncI1-I(Alpha)). Two names of the earlier demo file, IncFII(29) and IncFII(pEH01), are left out: no record
+was found for them. The lengths are invented numbers. NCBI places no restriction of its own
 on accession numbers (https://www.ncbi.nlm.nih.gov/home/about/policies/).
+
+## serotypes.tsv (written by hand)
+
+One O:H serotype per sequence type, so that samples of one type carry one serotype in the demo (459). Where
+`status` is `published`, one article (`doi`, `pmid`) reports that combination; `sentence` quotes the words, or
+gives the table row. One report does not say that it is the usual serotype of the type, and several rest on a
+single isolate. Where `status` is `invented` (sequence type 22 and the unknown type `-`), no publication was
+found or the type is unknown: the serotype is made up. Nothing is taken from EnteroBase.
 
 ## virulence_genes.tsv (written by hand)
 

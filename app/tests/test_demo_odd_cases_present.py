@@ -108,6 +108,8 @@ def test_o9_o10_virulence(tables):
     assert all(colv <= genes[s] for s in carriers), "the ColV genes come together"
     plasmids = by_sample(tables["PlasmidFinder"])
     assert all(any(h["Plasmid"].startswith("IncF") and passes(h) for h in plasmids.get(s, [])) for s in carriers)
+    cvac = [s for s, g in genes.items() if "cvaC" in g]
+    assert cvac and set(cvac) <= set(carriers), "cvaC goes only with a plasmid (the ColV samples)"
 
 
 def test_about_a_quarter_multi_resistant(tables):
