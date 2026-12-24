@@ -8,7 +8,8 @@
 Two proofs. For every component: the data of the build that is watched equals the data of a build that is not, so a
 change inside plotnine that the hooks do not survive fails here. For every geom and statistic: an empty, a NaN and an
 infinite value in each column it maps, judged by the picture. Taking away the rows that are counted as not drawn must
-not change one pixel, and taking away a row that is counted as drawn must change the picture.
+not change one pixel, and taking away a row that is counted as drawn must change the picture. The pictures are the slow
+part of this file: 3 min 39 s of 5 min 10 s (one process, 2026-12-24, 1-minute load about 10).
 """
 import copy
 import warnings
@@ -18,7 +19,7 @@ import pandas as pd
 import plotnine
 import polars as pl
 import pytest
-from plot_rows_cases import INF, NAN, XY, layer, make, picture
+from plot_rows_cases import INF, NAN, XY, layer, less_than_plotnine_says, make, picture
 from test_every_yaml_example_renders import KNOWN_DEFECTS, TABLE, recipe_of
 from utils.component_names import is_family, plotnine_name_of
 from viz_factory import rows_not_drawn as counting
@@ -61,7 +62,12 @@ NO_BUILD = {"plotnine_scale_linetype_manual": "'float' object is not iterable"}
 SPOILED_BY_ANOTHER_ROW = {"plotnine_geom_col", "plotnine_geom_density_2d", "plotnine_stat_density_2d", "plotnine_geom_raster"}
 
 
-@pytest.mark.parametrize("name", [name for name in sorted(COMPONENT_SCHEMAS) if name not in KNOWN_DEFECTS])
+# they change the words and the look of the page, and never touch the data of a layer: nothing to compare
+NO_DATA = ("theme", "element", "labs", "xlab", "ylab", "ggtitle", "guide", "guides", "watermark")
+WITH_DATA = [name for name in sorted(COMPONENT_SCHEMAS) if name not in KNOWN_DEFECTS and not is_family(name, *NO_DATA)]
+
+
+@pytest.mark.parametrize("name", WITH_DATA)
 def test_the_watched_build_is_the_build_of_plotnine(name, monkeypatch):
     recipe = recipe_of(name)
     mapped = list(dict.fromkeys(recipe["plots"]["p"]["mapping"].values()))
@@ -77,6 +83,8 @@ def test_the_watched_build_is_the_build_of_plotnine(name, monkeypatch):
         return
     assert not isinstance(expected, Exception), expected
     assert count.known, count.why_unknown
+    copies = 4 if "margins" in name else 1   # a margin of the rows and one of the columns: each row is drawn four times
+    assert less_than_plotnine_says(plot, count, copies) == []
     for watched, own in zip(kept[0].layers, expected, strict=True):
         pd.testing.assert_frame_equal(watched.data.drop(columns=counting.ROW, errors="ignore"), own)
     for one in count.layers:
@@ -87,7 +95,7 @@ def test_the_watched_build_is_the_build_of_plotnine(name, monkeypatch):
 def test_the_short_way_agrees_with_the_watched_build_for_every_component():
     """On a table with no empty value: where the short way says that nothing is lost, the watched build finds nothing."""
     answered, wrong = 0, []
-    for name in sorted(set(COMPONENT_SCHEMAS) - set(KNOWN_DEFECTS)):
+    for name in WITH_DATA:
         plot = VizFactory().render(TABLE.lazy(), recipe_of(name), "p")
         if nothing_can_be_lost(plot):
             answered += 1
