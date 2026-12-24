@@ -1213,6 +1213,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **444 (BLUEPRINT; the helper study, step 2) :** Her instruction (Eve, 2026-12-24): start the study. It includes what needs to be sent with each question; perhaps the whole recipe is needed, but that has to be established, not assumed.
 
+**445 (plots; values the axis has no place for, the coordinator's question 4 point 2) :** Her answer (Eve, 2026-12-24): no false plot is drawn. A plot with such values (0 on a log axis, infinite values) is refused. BLUEPRINT: the message names the column, the number of rows and the fixes in the recipe (another axis such as symlog or sqrt; a filter step; a step that replaces the value). HOME: refused the same way, with "Show these rows" and the removal button, so an audit step with a reason lets the plot be drawn.
+
 
 
 
