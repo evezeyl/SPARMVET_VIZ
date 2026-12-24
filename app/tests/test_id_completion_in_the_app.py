@@ -1,7 +1,7 @@
 """The completion of the ids and the three checks, through the real engine path (D-0572 to D-0599, D-0613).
 
-What is checked, on the demo recipe `1_test_data_ST22_dummy` (the ResFinder file lists 38 of the 42 ids of the metadata: the completion adds 4 lines to it and nothing
-to any other table, and no data file is changed) and on small recipes written in a temporary folder: the lines are added in the table the build reads (before the
+What is checked, on the demo recipe `1_test_data_ST22_dummy` (the ResFinder file lists 38 of the 42 ids of the metadata, the PlasmidFinder and VirulenceFinder files 41: the completion adds the
+missing lines to these three tables and to no other, and no data file is changed) and on small recipes written in a temporary folder: the lines are added in the table the build reads (before the
 steps of tier 1), both ways (the metadata too), with no metadata the tables complete each other, a line with no usable id stays, a look-up table is untouched, the
 Source view shows the file as read, the three checks and their numbers, check 3 passes on every shipped recipe, the cache key of a table moves when another table
 that takes part changes (and does not move for a table that reads none of them), a recipe whose table has no `completion` block is not run, and the data check
@@ -35,7 +35,8 @@ from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINES = ROOT / "testing" / "recipes"
 DEMO = "1_test_data_ST22_dummy"
-NOT_IN_ORIGINAL = ["40503315", "52676003", "75442817", "87836481"]
+NOT_IN_ORIGINAL = ["51388496", "63618007", "67484464", "96995091"]   # the ids of the metadata that the ResFinder file does not list
+ADDED = {"ResFinder": set(NOT_IN_ORIGINAL), "PlasmidFinder": {"72917258"}, "VirulenceFinder": {"74956817"}}
 MARKER = "ResFinder_not_in_original_data"   # the demo writes one marker per table (two tables never share one, E06)
 
 
@@ -66,15 +67,15 @@ def demo():
 
 # -- the demo ------------------------------------------------------------------------------------
 
-def test_the_resfinder_file_lacks_4_of_the_42_ids_and_the_plasmidfinder_file_one_of_them():
+def test_the_resfinder_file_lacks_4_of_the_42_ids_and_the_plasmidfinder_and_virulencefinder_files_one_each():
     orchestrator, raw = demo()
     report = quiet(orchestrator.id_report, DEMO, raw)
     by = {t.table: t for t in report.tables}
     assert report.union_count == 42 and report.has_metadata and report.completed
     assert set(by["ResFinder"].added) == set(NOT_IN_ORIGINAL) and by["ResFinder"].missing_from_table == tuple(sorted(NOT_IN_ORIGINAL))
     assert by["ResFinder"].not_in_metadata == ()
-    assert set(by["PlasmidFinder"].added) == {"52676003"} and by["PlasmidFinder"].not_in_metadata == ()
-    assert [t.table for t in report.tables if t.added] == ["ResFinder", "PlasmidFinder"], "every other table of the demo has all 42 ids"
+    assert {t.table: set(t.added) for t in report.tables if t.added} == ADDED, "every other table of the demo has all 42 ids"
+    assert by["PlasmidFinder"].not_in_metadata == () and by["VirulenceFinder"].not_in_metadata == ()
     assert report.check3_ok and all(t.no_id_lines == 0 for t in report.tables)
 
 
@@ -148,19 +149,19 @@ def test_the_built_tier_1_of_resfinder_holds_the_four_added_lines(tmp_path):
 
 def test_an_entity_with_no_resfinder_result_reads_no_hit_and_never_detected_in_the_anchor(tmp_path):
     """The recipe says what an added ResFinder line means (the `completion` of ResFinder): the tool ran and found no resistance gene, so the status is "no hit", not
-    Detected (D-0613, D-0788: the same word as a sample whose hits are all below the thresholds). Every row of the four entities in ST22_Anchor (31 rows together) reads "no hit"; the entities that have a result read Detected."""
+    Detected (D-0613, D-0788: the same word as a sample whose hits are all below the thresholds). Every row of the four entities in ST22_Anchor (14 rows together) reads "no hit"; the entities that have a result read Detected."""
     orchestrator, _ = demo()
     anchor = quiet(orchestrator.materialize_tier1, DEMO, "ST22_Anchor", tmp_path / "ST22_Anchor.parquet").collect()
     mine = anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
-    assert mine.height == 31 and mine["status"].to_list() == ["no hit"] * 31
+    assert mine.height == 14 and mine["status"].to_list() == ["no hit"] * 14
     for entity in NOT_IN_ORIGINAL:
         assert anchor.filter(pl.col("sample_id") == entity).height > 0
     others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
-    # D-0776: 12 samples whose ResFinder hits all fail identity above 90 and overlap above 80 keep ONE line with the status "no hit" (91 rows in the anchor), never
+    # D-0776: 12 samples whose ResFinder hits all fail identity above 90 and overlap above 80 keep ONE line with the status "no hit" (52 rows in the anchor), never
     # Detected (a sample absent from the file reads "no hit" too, D-0788).
-    assert others.height == 445 and set(others["status"].to_list()) == {"Detected", "no hit"}
+    assert others.height == 506 and set(others["status"].to_list()) == {"Detected", "no hit"}
     no_hit = others.filter(pl.col("status") == "no hit")
-    assert no_hit.height == 91 and no_hit["sample_id"].n_unique() == 12 and no_hit["gene"].null_count() == 91 and set(no_hit["sample_id"].to_list()).isdisjoint(NOT_IN_ORIGINAL)
+    assert no_hit.height == 52 and no_hit["sample_id"].n_unique() == 12 and no_hit["gene"].null_count() == 52 and set(no_hit["sample_id"].to_list()).isdisjoint(NOT_IN_ORIGINAL)
 
 
 def test_the_resfinder_table_counts_the_four_added_lines_as_zero_genes(tmp_path):
@@ -174,10 +175,11 @@ def test_the_resfinder_table_counts_the_four_added_lines_as_zero_genes(tmp_path)
     assert added["status"].to_list() == ["no hit"] * 4
     assert sorted(table["status"].unique().to_list()) == ["Detected", "no hit"]
     assert table.filter(pl.col("status") == "Detected")["total_gene_count"].min() >= 1
-    # D-0776: the line of a sample with no hit is not a gene either (12 samples, 0 genes, gene and identity empty)
+    # D-0776: the line of a sample with no hit is not a gene either (12 samples with no hit and 2 with disinfectant genes only, which this
+    # table does not show: 14 samples, 0 genes, gene and identity empty)
     no_hit = table.filter((pl.col("status") == "no hit") & ~pl.col(MARKER))
-    assert no_hit.height == 12 and no_hit["total_gene_count"].to_list() == [0] * 12
-    assert no_hit["gene"].null_count() == 12 and no_hit["identity"].null_count() == 12 and no_hit["overlap"].null_count() == 12
+    assert no_hit.height == 14 and no_hit["total_gene_count"].to_list() == [0] * 14
+    assert no_hit["gene"].null_count() == 14 and no_hit["identity"].null_count() == 14 and no_hit["overlap"].null_count() == 14
 
 
 def test_the_heatmap_table_shows_the_four_entities_under_not_detected_and_no_gene_is_empty(tmp_path):
@@ -198,23 +200,24 @@ def test_the_heatmap_table_shows_the_four_entities_under_not_detected_and_no_gen
 
 
 def test_the_qa_amr_plot_table_has_42_entities_and_4_of_them_at_zero(tmp_path):
-    """`qa_amr_genes_per_sample` reads QA_AMR_per_sample: 42 entities (the 26 that keep a best hit, the 12 with no hit and the 4 added), 16 with 0 genes, 41 genes in total (D-0757, D-0776)."""
+    """`qa_amr_genes_per_sample` reads QA_AMR_per_sample: 42 entities (the 26 that keep a best hit, the 12 with no hit and the 4 added), 18 with 0 genes (2 of the 26 have disinfectant genes only, which are not
+    counted), 58 genes in total (D-0757, D-0776)."""
     orchestrator, _ = demo()
     path = tmp_path / "QA_AMR_per_sample.parquet"
     quiet(orchestrator.materialize_tier1, DEMO, "QA_AMR_per_sample", path)
     table = quiet(orchestrator.materialize_tier2, DEMO, "amr_genes_per_sample", path).collect()
     assert table.height == 42 and table["sample_id"].n_unique() == 42
     zero = table.filter(pl.col("n_amr_genes") == 0)["sample_id"].to_list()
-    assert len(zero) == 16 and set(NOT_IN_ORIGINAL) <= set(zero)
-    assert table["n_amr_genes"].sum() == 41
+    assert len(zero) == 18 and set(NOT_IN_ORIGINAL) <= set(zero)
+    assert table["n_amr_genes"].sum() == 58
 
 
 def test_the_data_check_returns_the_ids_as_warnings_and_never_as_a_problem():
     check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml")
     assert check.problems == [] and check.ids_error is None
-    assert check.ids is not None and [t.table for t in check.ids.tables if t.added] == ["ResFinder", "PlasmidFinder"]
+    assert check.ids is not None and [t.table for t in check.ids.tables if t.added] == list(ADDED)
     assert any("ResFinder" in line and "4 line(s) were added" in line for line in report_lines(check.ids))
-    assert any("PlasmidFinder" in line and "1 line(s) were added" in line for line in report_lines(check.ids))
+    assert all(any(name in line and "1 line(s) were added" in line for line in report_lines(check.ids)) for name in ("PlasmidFinder", "VirulenceFinder"))
 
 
 def test_the_plain_data_check_does_not_make_the_checks_of_the_ids():
@@ -236,15 +239,15 @@ def test_check_3_passes_on_every_shipped_recipe_and_nothing_is_a_problem(recipe_
         assert report.check3_ok, report.as_dict()
 
 
-def test_the_demo_has_no_line_without_an_id_and_the_completion_adds_the_other_ids_to_resfinder_and_plasmidfinder():
+def test_the_demo_has_no_line_without_an_id_and_the_completion_adds_the_missing_ids_to_three_tables():
     """The three lines with no usable id were removed from the shipped metadata file (D-0624): its report lists none; the behaviour itself is tested on a small file below.
-    The demo recipe has 42 ids; ResFinder lacks 4 of them and PlasmidFinder 1, so the app adds those lines (it was the 12 lines of MLST in the dropped recipe `demo_abromics`)."""
+    The demo recipe has 42 ids; ResFinder lacks 4 of them, PlasmidFinder 1 and VirulenceFinder 1, so the app adds those lines (it was the 12 lines of MLST in the dropped recipe `demo_abromics`)."""
     orchestrator = DataOrchestrator(PIPELINES)
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     report = quiet(orchestrator.id_report, DEMO, raw)
     by = {t.table: t for t in report.tables}
     assert by["metadata_schema"].no_id_lines == 0 and by["metadata_schema"].no_id_line_numbers == ()
-    assert report.union_count == 42 and len(by["ResFinder"].added) == 4 and len(by["PlasmidFinder"].added) == 1 and report.check3_ok
+    assert report.union_count == 42 and {name: set(by[name].added) for name in ADDED} == ADDED and report.check3_ok
     assert "no usable id" not in " ".join(report_lines(report))
 
 

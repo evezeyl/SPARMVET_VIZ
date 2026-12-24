@@ -53,7 +53,7 @@ def test_every_figure_is_named_and_the_canaries_by_their_group(guide, raw):
             continue
         for plot in group["plots"].values():
             words = re.sub(r"[^\w\s-]", "", plot["ui_label"]).strip()
-            named = words in figures or (words == "Multi-Resistance by Source" and "Multi-Resistance by Country, by Source" in figures)
+            named = words in figures or (words == "Predicted MDR by Source" and "Predicted MDR by Country, by Source" in figures)
             missing += [] if named else [words]
     assert missing == []
 
