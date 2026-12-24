@@ -125,6 +125,7 @@ grep -r "mirrors:.*orchestrator.py" . --include="*.py" --include="*.yaml" --incl
 ```
 
 **Markdown rule/knowledge files** — in YAML frontmatter:
+<!-- example: not a recipe -->
 ```yaml
 ---
 trigger: always_on
