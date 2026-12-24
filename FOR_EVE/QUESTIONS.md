@@ -1315,6 +1315,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **492 (2026-12-24) Counting multi-resistant samples in the demo (coordinator 46).** Her answer: A, follow the standard the recipe names: sulfonamides and trimethoprim are one category. The text under the figure says it is a prediction from genes, adapted from a standard made for measured resistance. The coordinator checks the penicillin and cephalosporin categories against the standard and reports before changing them.
 
+**493 (2026-12-24) Dead lines in the settings files (coordinator 44).** Her answer: A, remove them. Nothing is added or changed otherwise.
+
 
 
 
