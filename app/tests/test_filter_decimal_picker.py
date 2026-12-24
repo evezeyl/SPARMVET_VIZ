@@ -19,6 +19,7 @@ from shiny import reactive
 
 import app.handlers.filter_and_audit_handlers as h
 from app.modules.t3_audit_engine import column_types, dialog_value, pick_values, value_choices
+from app.tests.home_harness import box_sent
 from utils.filter_values import FilterValueError, filter_condition
 
 TOP = D("9" * 38)
@@ -123,8 +124,9 @@ def test_an_empty_int_or_float_column_gives_no_choices():
 # ---- 4: the typed text of a Decimal box reaches the row (the real "+ Add" handler) ------------------------------------------------
 
 def _add_row(monkeypatch, values, dtype, op, inputs):
-    """Run the real `_filter_add_row` with stand-ins and return the rows it staged."""
-    effects = {}
+    """Run the real `_filter_add_row` with stand-ins and return the rows it staged. As in the page, the value box is drawn first (the real `filter_value_ui`) and sends back
+    what it was drawn for (`fb_box_for`); a line shown to the user would fail the call (no session)."""
+    effects, outputs = {}, {}
     lf = pl.DataFrame({"x": pl.Series(values, dtype=dtype)}).lazy()
     monkeypatch.setattr(h.render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
     monkeypatch.setattr(h.reactive, "Calc", lambda fn: fn)
@@ -134,7 +136,7 @@ def _add_row(monkeypatch, values, dtype, op, inputs):
     seen = dict(fb_col="x", fb_op=op, **inputs)
     pending = reactive.Value([])
     h.define_filter_audit_server(
-        mock.MagicMock(), lambda *a, **k: (lambda fn: fn) if not (a and callable(a[0])) else a[0], mock.MagicMock(),
+        mock.MagicMock(), lambda fn: outputs.setdefault(fn.__name__, fn), mock.MagicMock(),
         applied_filters=reactive.Value([]), _pending_filters=pending, home_state=reactive.Value({}),
         in_audit=lambda: False, data_view=reactive.Value("T1"), view_source_table=lambda: None, current_view_key=lambda: None,
         active_home_subtab=reactive.Value("subtab_p"), safe_input=lambda inp, key, default=None: seen.get(key, default),
@@ -142,6 +144,7 @@ def _add_row(monkeypatch, values, dtype, op, inputs):
         _spec_discrete_axes=lambda spec: (set(), set()), _table_identity=lambda spec, tier: ("t",),
         home_visits=lambda: 0)
     with reactive.isolate():
+        seen.update(box_sent(outputs["filter_value_ui"]()))
         effects["_filter_add_row"]()
         return pending.get()
 

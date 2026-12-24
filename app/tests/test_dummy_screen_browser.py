@@ -18,7 +18,11 @@ from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
 
-def _wait_shiny(page: Page, timeout: int = 30_000) -> None:
+# While HOME is still opening its first recipe the app is busy, and the Test Lab's screens come 30 to 49 s late (measured on a busy computer): every wait of this file allows for it.
+OPENING_WAIT_MS = 120_000
+
+
+def _wait_shiny(page: Page, timeout: int = OPENING_WAIT_MS) -> None:
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
 
 
@@ -31,24 +35,23 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    # 120 s: while HOME is still opening the recipe, the Test Lab screen came 32 to 38 s late.
-    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=OPENING_WAIT_MS)
     page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
-    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=OPENING_WAIT_MS)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
-    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=30_000)
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=OPENING_WAIT_MS)
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.csv")
     page.select_option("#tl_dummy_id_0", label="sample")
     page.select_option("#tl_dummy_id_1", label="Isolate ID")
     page.fill("#tl_dummy_seed", "7")
     _wait_shiny(page)
     plan = page.locator("#tl_dummy_plan_ui")
-    expect(plan).to_contain_text("REAL values", timeout=30_000)                          # the list of the real-value columns is shown before generating
+    expect(plan).to_contain_text("REAL values", timeout=OPENING_WAIT_MS)                          # the list of the real-value columns is shown before generating
     expect(plan).to_contain_text("This tool does not anonymise")
     expect(plan).to_contain_text("meta.csv is written as meta_dummy.tsv: a tab-separated UTF-8 file")      # said before generating (item 348 (c))
     assert page.locator("#tl_dummy_download").count() == 1
     page.click("#tl_dummy_generate")
-    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=30_000)
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=OPENING_WAIT_MS)
     with page.expect_download() as dl:
         page.click("#tl_dummy_download")
     zf = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), "rb").read()))
@@ -77,21 +80,21 @@ def test_dummy_data_screen_more_lines_gives_new_ids_and_extends_the_metadata(pag
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=OPENING_WAIT_MS)
     page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
-    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=OPENING_WAIT_MS)
     page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
-    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("d.tsv", timeout=30_000)
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("d.tsv", timeout=OPENING_WAIT_MS)
     page.select_option("#tl_dummy_id_0", label="sample")
     page.select_option("#tl_dummy_id_1", label="id")
     page.fill("#tl_dummy_lines_0", "7")
     page.fill("#tl_dummy_seed", "3")
     _wait_shiny(page)
     plan = page.locator("#tl_dummy_plan_ui")
-    expect(plan).to_contain_text("d.tsv: 3 more line(s) than the input: 3 new id(s)", timeout=30_000)
+    expect(plan).to_contain_text("d.tsv: 3 more line(s) than the input: 3 new id(s)", timeout=OPENING_WAIT_MS)
     expect(plan).to_contain_text("m.tsv: has one line per id, so it is extended by 3")
     page.click("#tl_dummy_generate")
-    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 3", timeout=30_000)
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 3", timeout=OPENING_WAIT_MS)
     with page.expect_download() as dl:
         page.click("#tl_dummy_download")
     zf = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), "rb").read()))
@@ -110,21 +113,21 @@ def test_dummy_data_screen_passes_the_seed_to_the_plan(page: Page, shiny_app: Sh
     page.goto(shiny_app.url)
     page.wait_for_selector("#sidebar_nav", timeout=60_000)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-    page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
+    page.wait_for_selector("#tl-menu .accordion-button", timeout=OPENING_WAIT_MS)
     page.locator("#nav_sidebar").get_by_role("button", name="Dummy data", exact=True).click()     # the earlier tool of dummy data is a section of the menu in the left panel (TL9b)
-    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=30_000)
+    page.wait_for_selector("#tl_dummy_files", state="attached", timeout=OPENING_WAIT_MS)
     page.set_input_files("#tl_dummy_files", [str(a), str(b)])
-    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("b.tsv", timeout=30_000)
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("b.tsv", timeout=OPENING_WAIT_MS)
     page.select_option("#tl_dummy_id_0", label="id")
     page.select_option("#tl_dummy_id_1", label="id")
     page.fill("#tl_dummy_lines_0", "10")
     page.fill("#tl_dummy_seed", "7")
     _wait_shiny(page)
     plan = page.locator("#tl_dummy_plan_ui")
-    expect(plan).to_contain_text("it gets 9 lines (no new repeats)", timeout=30_000)   # the refusal of seed 7 (the default seed gives another number) is in the plan before Generate
+    expect(plan).to_contain_text("it gets 9 lines (no new repeats)", timeout=OPENING_WAIT_MS)   # the refusal of seed 7 (the default seed gives another number) is in the plan before Generate
     refusal = plan.inner_text().strip()
     assert "10 lines were asked" in refusal and "What will happen to each column" not in refusal
     page.click("#tl_dummy_generate")
     status = page.locator("#tl_dummy_status_ui")
-    expect(status).to_contain_text("no new repeats", timeout=30_000)
+    expect(status).to_contain_text("no new repeats", timeout=OPENING_WAIT_MS)
     assert status.inner_text().strip() == refusal

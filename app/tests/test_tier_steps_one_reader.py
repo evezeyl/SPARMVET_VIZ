@@ -33,7 +33,7 @@ SKIP_PARTS = frozenset("tests build .venv __pycache__ node_modules".split())
 ALLOWED = {
     "libs/utils/src/utils/recipe_tiers.py": (7, "the helper module itself (read in the file, S7 pass): strips the audit steps (`without_audit_steps`, lines 155-156), judges the shape of a body (172), reads the steps of a named place (`place_steps`, 268) and asks whether a table has a named T2 with steps (306); its readers use a key held in a variable"),
     "libs/utils/src/utils/audit_copy.py": (2, "the audit copy checks that a place it adds a step to is written with a list of steps, and writes an audit step at the end of that list (`_append`); every other reading of a place goes through `recipe_tiers.place_steps`"),
-    "libs/utils/src/utils/recipe_check.py": (9, "the checker judges the SHAPE of a tier body and of a named place (is `steps` there, empty or a list; the join and tier 1 steps it walks for J-codes); it does not run steps"),
+    "libs/utils/src/utils/recipe_check.py": (10, "the checker judges the SHAPE of a tier body and of a named place (is `steps` there, empty or a list; the join and tier 1 steps it walks for J-codes, and the tier 1 steps of a right table that `_types_after_tier1` walks to know the column types a join brings in, for ST18: the whole list as written, audit steps included); it does not run steps"),
     "libs/transformer/src/transformer/data_wrangler.py": (1, "`DataWrangler.tier_steps` is the engine's own validated reading of a tier body: it checks the shape, refuses the removed `audit_steps` key, returns the steps in run order"),
     "libs/utils/src/utils/recipe_factory.py": (2, "writes the author's list of a recipe it builds (a writer, not a reader)"),
     "libs/viz_gallery/src/viz_gallery/example_recipe.py": (1, "reads back the author's list of a gallery example recipe it has just built (a gallery recipe has no audit list)"),
@@ -62,7 +62,7 @@ MUST_USE_THE_HELPER = {
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 3},   # read in the file (S7 pass): the steps of a place (702), and the tier 1 steps of a table or join (723, 797)
     "libs/utils/src/utils/recipe_tiers.py": {"step_list": 3},   # read in the file (S7 pass): `tier2_steps` of a join and of a table (327, 330) and `tier3_steps` of a plot entry (363)
     "libs/utils/src/utils/join_keys.py": {"step_list": 2},
-    "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 2},   # `base_of` and the check that the copy minus the audit steps equals the original
+    "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 3},   # `base_of`, `restored`, and the original side of the integrity check (both sides of the comparison are without audit steps)
 }
 
 
