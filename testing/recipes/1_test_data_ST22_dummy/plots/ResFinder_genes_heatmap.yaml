@@ -24,11 +24,32 @@ layers:
 - name: modif_element_blank
   params:
     target: panel_grid
-# plotnine gives the colours in alphabetical order: white first, for the empty cells. Data with more than 15 drugs needs more colours here
-# (plotnine refuses the figure otherwise).
+# The column "no hit" is not a gene: a panel of its own, right of the genes; the panel headings are hidden.
+# The room at the ends of each panel is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
+- name: plotnine_scale_x_discrete
+  params:
+    expand: [0, 0.6]
+- name: modif_facet_grid
+  params:
+    cols: [no_hit_column]
+    scales: free_x
+    space: free_x
+- name: step_theme_custom
+  params:
+    strip_text_x:
+      name: element_blank
+    strip_background:
+      name: element_blank
+# The colours follow the order of the table's categories: "(not found)" (white), "no hit" (grey), then the drugs from Z to A;
+# the legend is shown in reverse, so it reads the drugs from A to Z, then "no hit", then "(not found)".
+# Data with more than 14 drugs needs more colours here (plotnine refuses the figure otherwise).
+- name: modif_guide_legend
+  params:
+    mapping: fill
+    reverse: true
 - name: plotnine_scale_fill_manual
   params:
-    values: ['#FFFFFF', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000', '#882255', '#117733', '#88CCEE', '#AA4499', '#999933', '#661100', '#888888']
+    values: ['#FFFFFF', '#BBBBBB', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000', '#882255', '#117733', '#88CCEE', '#AA4499', '#999933', '#661100', '#888888']
 - name: plotnine_labs
   params:
     title: AMR Genes Presence by Category

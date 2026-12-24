@@ -1,4 +1,4 @@
-Written for recipe version: 1.12
+Written for recipe version: 1.13
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -11,7 +11,7 @@ The recipe takes the results of a genome analysis of *E. coli* samples, one set 
 - Which plasmid types and which selected virulence genes are found, and in how many samples?
 - Which sequence types are there, and in which years?
 
-It is a demonstration recipe. The group "QA Canaries" holds test figures for the people who build the app. Do not use them for science.
+It is a demonstration recipe: its data are made up to show what the app can do, and what its figures show are not findings. The group "QA Canaries" holds test figures for the people who build the app. Do not use them for science.
 
 ## 2. The data it expects
 
@@ -59,9 +59,13 @@ The heatmap of resistance genes takes another way: ResFinder (T1), then **Resist
 
 ### Virulence genes
 
-**VirulenceFinder (T1)** splits each entry into the gene and the protein. **ST22 Anchor (T1)** joins the quality of the reads, the metadata, the resistance hits, the sequence type and the virulence genes, and keeps **only the genes of the list of 11**. *Reason for this list: no justification given.* A sample with none of these genes stays in this table, with an empty gene name and a count of 0. One sample has many rows here: one for each pair of a virulence gene and a resistance gene. **Gene hits per sample, most virulence genes first (T2)** adds the number of different virulence genes. **Virulence genes per sample, one row per sample (T3)** counts each gene once.
+**VirulenceFinder (T1)** splits each entry into the gene and the protein. **ST22 Anchor (T1)** joins the quality of the reads, the metadata, the resistance hits, the sequence type and the virulence genes, and keeps **only the genes of the list of 11**. *Reason for this list: no justification given.* A sample with none of these genes stays in this table, with an empty gene name and a count of 0. One sample has many rows here: one for each pair of a virulence gene and a resistance gene. **Gene hits per sample, most virulence genes first (T2)** adds the number of different virulence genes. **Virulence genes per sample, one row per sample and listed gene (T3)** counts each gene once and draws one block per gene. A sample without a VirulenceFinder result is counted as a sample with none of the listed genes.
 
 **Samples, their sequence type and virulence genes (T1)** is a table of its own for the figure of the same name. It starts from the MLST table (one line for each sample), so **every sample stays**, also a sample with none of the 11 genes. A gene that is not on the list of 11 is an empty row. **Share of the samples of each sequence type that carry each virulence gene (T2)** counts, for each sequence type, the **different samples** (never the rows) that carry each gene, against **all** the samples of that sequence type, and gives the share in per cent. A sample with none of the 11 genes, also a sample with no VirulenceFinder result, is counted under the name `None of the 11 preselected genes`, so it is not lost. That name is not a gene, and the figure draws its column to the right of the genes. A sample whose sequence type is unknown is counted under `Non Determined` (see MLST).
+
+### Resistance genes by sequence type
+
+**Samples, their sequence type and ResFinder genes (T1)** starts from the MLST table, so every sample stays, also one with no hit. It has one row for each sample, gene and antimicrobial category. The category is that of the predicted drug. For a gene whose predicted phenotype is `unknown[...]` it is taken from the drugs of the second phenotype column of ResFinder; only this figure does that, the count of multi-resistance does not change. **Share of the samples of each sequence type that carry each ResFinder gene, per category (T2)** counts the different samples that carry each gene against all the samples of the type. A gene whose drugs belong to two categories is shown in both panels; the demo data hold no such gene.
 
 ### Sequence types and years
 
@@ -81,6 +85,7 @@ The heatmap of resistance genes takes another way: ResFinder (T1), then **Resist
 | the same for the plasmid figure | PlasmidFinder with metadata (T1) | after this place there is no source and no year any more |
 | the same for Virulence Bar | ST22 Anchor (T1) | |
 | the same for Virulence genes by sequence type | Samples, their sequence type and virulence genes (T1) | a sample you remove there is removed from its sequence type, so n and the shares change |
+| the same for ResFinder genes by sequence type | Samples, their sequence type and ResFinder genes (T1) | the same: n and the shares change |
 | the same for the sequence type and year figures | MLST with metadata (T1) | the years before 2023 are removed later in any case |
 | use a stricter identity or overlap | ResFinder (T1) or PlasmidFinder (T1) | you can be stricter, but not milder: the weaker hits are gone. A sample whose hits you remove **disappears**; it does not become `no hit`. The samples with `no hit` have an empty identity: keep the empty values, or they disappear too |
 | keep or remove samples by the quality of the reads or of the assembly | QC Reads Anchor (T1) for the read figure, Quast with metadata (T1) for the two assembly figures | no sample is removed for quality anywhere in this recipe: this is your choice, and the figures show the samples that are left |
@@ -99,9 +104,10 @@ Two figures cannot be filtered by country, source or year, because their tables 
 | QC Reads Horizontal Barplot | the number of reads of each sample; the colour is the proportion of the main taxon | whether a sample is good enough: the recipe sets no limit |
 | Assembly Quality Dotplot (drawn as boxplots), Miaou (drawn as violins) | how the three measures of the assembly spread over the samples (all samples, or by source) | which sample is the outlier |
 | Multi-Resistance by Country, by Source | the number of **samples** with and without multi-resistance, and the share with its interval | resistance measured in the laboratory. Genes predict resistance, they do not prove it. With few samples the interval is wide: do not rank the groups |
-| Plasmid Prevalence by Country | the number of samples with each plasmid type, one panel per country | a total: a sample can have several types, so the bars do not add up to the number of samples |
-| AMR Heatmap | which resistance gene is found in which sample: one tile for each sample and gene, coloured by the predicted phenotype (the drug) of the hit; a sample with no hit has a tile under `no hit`, with no drug | the weak hits that were removed |
-| Virulence Bar | the number of different genes of the list of 11 in each sample | the other virulence genes. A sample with none of the 11 has a count of 0, so it has a place on the axis and no bar |
+| Plasmid Prevalence by Country | for each country, the percentage of all its samples with each plasmid type (also the samples with no plasmid hit, shown as their own category); the legend holds n | a total: a sample can have several types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step: with 4 samples, one sample is 25 % |
+| AMR Heatmap | which resistance gene is found in which sample: one tile for each sample and gene, coloured by the predicted phenotype (the drug) of the hit; a gene a sample does not have is a white cell, `(not found)`; a sample with no hit has a tile under `no hit` | the weak hits that were removed |
+| Virulence Bar | the genes of the list of 11 in each sample, one coloured block per gene | the other virulence genes. A sample with none of the 11 has a place on the axis and no block; a sample without a VirulenceFinder result is counted as none. 11 colours cannot all be told apart reliably by every reader |
 | Virulence genes by sequence type | for each sequence type (rows) and each of the 11 virulence genes (columns), the share of the samples of that type that carry the gene (colour), and how many samples (number in the tile). The row name holds n, the number of samples of the type. It answers: does a sequence type always, or very often, carry the same virulence genes? | a gene found in no sample of a type has **no tile**. A column `None of the 11 preselected genes`, when there is one, is not a gene: no listed gene was found, or the sample has no VirulenceFinder result. Many types have only 1 or 2 samples: 100% of 1 sample says little, read the n. The resistance status of the samples is not in this figure. Samples without a known type are in the row `Non Determined` |
+| ResFinder genes by sequence type | for each sequence type (rows) and gene (columns), one panel per antimicrobial category, the share of the samples of the type that carry the gene (colour) and how many samples (number) | resistance measured in the laboratory. A sample without a hit is in the column `No gene reported`, which is not a gene. Read the n |
 | MLST Bar, Year Distribution | the number of samples of each sequence type, and of each year, by country | the samples outside 2023 to 2025 |
 | Phenotype Genome Length Fragmentation | the resistance count of each sample against the length and the fragmentation of its genome, with a straight line | a cause. A sample with only `unknown` values has the count 0, like a susceptible one |

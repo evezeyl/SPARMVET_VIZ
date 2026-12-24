@@ -9,6 +9,9 @@ layers:
   params: {}
 - name: plotnine_coord_flip
   params: {}
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
 - name: plotnine_labs
   params:
     title: "QA: samples per sequence type"

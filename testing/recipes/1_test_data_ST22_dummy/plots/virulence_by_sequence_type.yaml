@@ -40,6 +40,9 @@ layers:
     target: panel_grid
 - name: step_theme_custom
   params:
+    plot_subtitle:
+      name: element_text
+      params: {linespacing: 1.7}
     strip_text_x:
       name: element_blank
     strip_background:
@@ -47,6 +50,8 @@ layers:
 # The long name is written on several lines so that it leaves room for the rows; the data keeps the name on one line.
 - name: plotnine_scale_x_discrete
   params:
+    # expand is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
+    expand: [0, 0.6]
     labels: {"None of the 11 preselected genes": "None of the 11\npreselected\ngenes"}
 - name: plotnine_labs
   params:

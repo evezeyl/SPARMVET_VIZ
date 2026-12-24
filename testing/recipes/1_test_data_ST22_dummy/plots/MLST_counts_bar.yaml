@@ -7,6 +7,9 @@ layers:
   params: {}
 - name: plotnine_scale_x_discrete
   params: {}
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
 - name: plotnine_labs
   params:
     title: MLST Sequence Type Distribution by Country

@@ -8,6 +8,9 @@ layers:
 - name: modif_scale_x_continuous
   params:
     breaks_integer: true
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
 - name: plotnine_labs
   params:
     title: Sample Count by Year (T1 = all years, T2 = 2023–2025 only)

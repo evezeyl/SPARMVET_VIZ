@@ -8,9 +8,15 @@ layers:
 # Three lines under each bar: linespacing (plotnine's element_text) gives them room.
 - name: step_theme_custom
   params:
+    plot_caption:
+      name: element_text
+      params: {linespacing: 1.7}
     axis_text_x:
       name: element_text
       params: {angle: 0, ha: center, va: top, size: 9, linespacing: 1.7}
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
 - name: plotnine_labs
   params:
     title: Multi-resistant samples (at least 3 antimicrobial categories) by Country

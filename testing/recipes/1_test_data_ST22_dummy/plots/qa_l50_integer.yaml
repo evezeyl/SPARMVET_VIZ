@@ -10,6 +10,9 @@ layers:
 - name: modif_scale_x_continuous
   params:
     breaks_integer: true
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
 - name: plotnine_labs
   params:
     title: "QA: samples per L50 (integer column)"

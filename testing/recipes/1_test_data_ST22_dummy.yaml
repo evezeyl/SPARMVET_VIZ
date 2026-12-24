@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.12'
+  version: '1.13'
 
 # ── Data Schemas ──────────────────────────────────────────────────────────────
 # Fragment files: 1_test_data_ST22_dummy/{input_fields,wrangling,assembly,plots}/
@@ -136,6 +136,21 @@ data_schemas:
           comment: "A sample without the gene: said in the legend as an empty cell. The bracket sorts it first, so it takes the first colour (white)."
           columns: [predicted_phenotype]
           value: (not found)
+        - action: polars_with_columns
+          comment: "The column of the samples with no hit is a panel of its own; the order of the legend: the two that are not drugs first here."
+          named_exprs:
+            no_hit_column: (pl.col('gene') == 'no hit').cast(pl.Int8)
+            _legend_rank: pl.when(pl.col('predicted_phenotype') == '(not found)').then(0).when(pl.col('predicted_phenotype') == 'no hit').then(1).otherwise(2)
+        - action: polars_sort
+          by: [_legend_rank, predicted_phenotype, sample_id, gene]
+          descending: [false, true, false, false]
+          maintain_order: true
+        - action: polars_drop
+          columns: [_legend_rank]
+        - action: polars_cast
+          comment: "Keeps the order of the rows as the order of the colours."
+          columns: [predicted_phenotype]
+          dtype: Categorical
 
   PlasmidFinder:
     ui_label: "PlasmidFinder"

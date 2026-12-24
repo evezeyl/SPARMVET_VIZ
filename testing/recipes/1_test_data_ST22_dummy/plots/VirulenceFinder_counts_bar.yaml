@@ -17,6 +17,14 @@ layers:
   params:
     name: Gene
     values: ['#FFFFFF', '#332288', '#88CCEE', '#44AA99', '#117733', '#999933', '#DDCC77', '#CC6677', '#882255', '#AA4499', '#DDDDDD', '#000000']
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
+- name: step_theme_custom
+  params:
+    plot_subtitle:
+      name: element_text
+      params: {linespacing: 1.7}
 - name: plotnine_labs
   params:
     title: Virulence genes per sample (APEC/STEC list)
