@@ -1622,6 +1622,8 @@ class Run:
         left_out = st.findings.similar.numbers_only
         if left_out:
             lines.append(numbers_only_line(left_out, self._numbers_check))
+        elif not self._numbers_check:                    # the report is what is kept: without the line a reader thinks number-only differences were checked
+            lines.append("The check for a typing error in the numbers is off.")
         lines += ["", f"Your decisions: {len(active)}"]
         for position, e in enumerate(active, 1):                 # the number the screen shows; the log number is added when it differs
             lines.append("")

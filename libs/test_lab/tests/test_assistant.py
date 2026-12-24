@@ -1090,7 +1090,9 @@ def test_no_line_about_numbers_when_no_id_is_counted(tmp_path, check):
     run.decide(item.id, assistant.NOT_SAME)
     run.write(tmp_path / "out")
     report = (tmp_path / "out" / "report.txt").read_text(encoding="utf-8")
-    assert "only in the numbers" not in report and "error in the numbers" not in report
+    assert "only in the numbers" not in report
+    assert ("The check for a typing error in the numbers is off." in report.splitlines()) == (not check)      # the report always says it
+    assert ("error in the numbers" in report) == (not check)
 
 
 @pytest.mark.parametrize("threshold", [0.6, 1.0])
