@@ -1363,6 +1363,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-audit-incomplete-title, .spv-audit-incomplete-head { font-weight: 700; }
 .spv-audit-incomplete-part + .spv-audit-incomplete-part, .spv-audit-incomplete-title + .spv-audit-incomplete-part { margin-top: 4px; }
 .spv-audit-incomplete ul { margin: 0; padding-left: 16px; }
+.spv-audit-figure { background: none; border: 0; padding: 0; font: inherit; color: #345beb; text-decoration: underline; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.spv-audit-figure:hover, .spv-audit-figure:focus-visible { outline: 2px solid #345beb; }
 .spv-audit-places { font-size: 0.75rem; color: #1a1a1a; padding: 2px 8px; overflow-wrap: anywhere; }
 .spv-audit-places > summary { cursor: pointer; font-weight: 600; color: #345beb; }
 .spv-audit-places > summary:focus-visible { outline: 2px solid #345beb; }

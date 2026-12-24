@@ -27,7 +27,7 @@ from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.audit_places import effective_place
 from app.modules.incomplete_removal import (
-    HOW_SENTENCE, LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, PLACES_NAMED, RIGHT_SENTENCE, START_HEADING, Block, FigureRows, Part, NotChecked,
+    HOW_SENTENCE, LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, FIGURES_NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, PLACES_NAMED, RIGHT_SENTENCE, START_HEADING, Block, Condition, Figure, FigureRows, Part, NotChecked,
     check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of)
 from app.tests.test_audit_view import RECIPE_ID, World
 
@@ -37,7 +37,7 @@ END = "No checked figure holds rows this step removes"
 
 def _full(note):
     """Everything "All places" says."""
-    return " ".join(head + " " + " ".join(items) for head, items in note.listed)
+    return " ".join(head + " " + " ".join(map(str, items)) for head, items in note.listed)
 
 
 def _lines(note):
@@ -231,7 +231,8 @@ def test_a_condition_that_does_not_fit_and_a_table_that_cannot_be_read_are_said(
     (got,) = sim.check([_step()], figure=figure, faults=(Broken,))
     assert {n.plot: n.why for n in got.not_checked} == {"Ps": NOT_FIT, "Pe": NOT_READ}
     text = _text(_note([got]))
-    assert "Not checked: 2 figures" in text
+    assert f"1 figure not checked, {NOT_FIT}: Ps" in text and f"1 figure not checked, {NOT_READ}: Pe" in text
+    assert "nothing to do" not in text      # a table that was not read is never said to have no such column
     with pytest.raises(Broken):
         sim.check([_step()], figure=figure)
 
@@ -338,10 +339,10 @@ def test_only_the_first_places_are_named_and_the_rest_are_counted():
     (got,) = Sim().check([_step()])
     many = replace(got, places=tuple(f"T1:{i}" for i in range(PLACES_NAMED + 3)))
     part = _note([many]).blocks[0].parts[1]
-    assert part == Part(START_HEADING, places=("T1:0", "T1:1"), after=("and 3 more",))
+    assert part == Part(START_HEADING, places=("T1:0", "T1:1"), more=3)
     for number in (1, PLACES_NAMED):      # as many as are named, or fewer: no "and N more"
         few = replace(got, places=tuple(f"T1:{i}" for i in range(number)))
-        assert _note([few]).blocks[0].parts[1].after == ()
+        assert _note([few]).blocks[0].parts[1].more == 0
     assert dict(_note([many]).listed)["Where to remove them"] == many.places
 
 
@@ -355,10 +356,75 @@ def test_a_figure_whose_table_has_a_column_of_the_same_name_says_so_and_is_not_c
     assert got.not_checked == (NotChecked("Pz", NOT_FOLLOWED, "val"), NotChecked("Pn", NOT_FOLLOWED))
     assert "Pz" not in _held(got) and "T1:Z" not in got.places
     note = _note([got])
-    assert note.blocks[0].parts[-1] == Part("Not checked: 2 figures", ("1 has a column val: look at it.",))
-    listed = dict(note.listed)["Figures that cannot be checked"]
-    assert listed[0] == f"Pz: {NOT_FOLLOWED}. Its table has a column with the same name (val), which the app cannot link to this one: look at it yourself"
-    assert listed[1] == f"Pn: {NOT_FOLLOWED}"
+    assert note.blocks[0].parts[-2:] == (Part("Look at 1 figure", ("Its val may differ.",), figures=(Figure("Pz", "Pz"),)),
+                                        Part(lines=("1 figure has no val.",)))
+    listed = dict(note.listed)
+    assert listed["Look at these: the app cannot tell if their val holds the same ids"] == (Figure("Pz", "Pz"),)
+    assert listed["No column val, nothing to do"] == ("Pn",)
+
+
+def _not_judged(*figures):
+    """One condition with these figures not judged, and one that holds rows."""
+    return Condition("d1", "val is a", "val", holds=(FigureRows("Ps", "val", 1, 1),), not_checked=figures, short="val is a", on_id=False)
+
+
+def test_each_group_of_figures_not_checked_says_its_reason_once_and_names_its_figures():
+    look = tuple(NotChecked(f"L{i}", NOT_FOLLOWED, "val") for i in range(5))
+    absent = tuple(NotChecked(f"A{i}", NOT_FOLLOWED) for i in range(3)) + (NotChecked("G", no_column("val")),)
+    other = (NotChecked("B", NOT_READ), NotChecked("C", OVER_FIGURES), NotChecked("D", OVER_FIGURES), NotChecked("F", NOT_FIT))
+    note = note_of([_not_judged(*look, *absent, *other)], None, lambda p: f"name {p}", str)
+    parts = note.blocks[0].parts[1:]
+    assert parts[0] == Part("Look at 5 figures", ("Their val may differ.",), figures=tuple(Figure(f"L{i}", f"name L{i}") for i in range(FIGURES_NAMED)), more=5 - FIGURES_NAMED)
+    assert parts[1] == Part(lines=("4 figures have no val.",))
+    assert [(p.lines[0], [f.plot for f in p.figures], p.more) for p in parts[2:]] == [
+        (f"1 figure not checked, {NOT_READ}:", ["B"], 0), (f"2 figures not checked, {OVER_FIGURES}:", ["C", "D"], 0), (f"1 figure not checked, {NOT_FIT}:", ["F"], 0)]
+    lines = note.blocks[0].text()
+    assert "name L0" in lines and f"name L1 and {5 - FIGURES_NAMED} more" in lines
+    assert sum("may differ" in line for line in lines) == 1 and not any(line.startswith("Not checked") for line in lines)
+    listed = dict(note.listed)
+    assert [f.plot for f in listed["Look at these: the app cannot tell if their val holds the same ids"]] == [f"L{i}" for i in range(5)]
+    assert listed["No column val, nothing to do"] == ("name A0", "name A1", "name A2", "name G")
+    assert listed[f"Not checked, {OVER_FIGURES}"] == ("name C", "name D")
+
+
+def test_no_figure_left_unchecked_writes_no_group_and_one_figure_is_singular():
+    note = _note([_not_judged()])
+    assert [p.head for p in note.blocks[0].parts] == ["Removed row still in 1 figure"]
+    assert not any(head.startswith(("Look at", "No column", "Not checked")) for head, _ in note.listed)
+    one = _note([_not_judged(NotChecked("Z", NOT_FOLLOWED, "val"))]).blocks[0].parts[-1]
+    assert one.head == "Look at 1 figure" and one.more == 0 and one.text()[-1] == "Z"
+
+
+def test_a_table_that_cannot_be_read_and_one_beyond_the_bound_are_never_said_to_lack_the_column():
+    recipe = _recipe({"Ps": "S", "Pz": "Z", "Py": "Z"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id", "val"], keys=())
+    sim = Sim(recipe)
+
+    class Broken(RuntimeError):
+        pass
+
+    def figure(plot):
+        if plot == "Pz":
+            raise Broken(plot)
+        return sim.s.lazy()
+
+    (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=figure, faults=(Broken,))
+    assert NotChecked("Pz", NOT_READ) in got.not_checked
+    (got,) = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: sim.s.lazy(), max_figures=1)
+    assert [n.why for n in got.not_checked] == [OVER_FIGURES, OVER_FIGURES]
+
+
+def test_two_figures_with_the_same_name_stay_apart_by_their_names_and_ids():
+    from utils.display_names import PLOT, shown_name, shown_names
+    recipe = _recipe({"Ps": "S", "Pz": "Z", "Py": "Z"})
+    recipe["data_schemas"]["Z"] = _schema(["sample_id", "val"], keys=())
+    for plot in ("Pz", "Py"):
+        recipe["analysis_groups"]["g"]["plots"][plot]["ui_label"] = "Same name"
+    names = shown_names(recipe)
+    sim = Sim(recipe)
+    got = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: sim.s.lazy())
+    part = note_of(got, None, lambda p: shown_name(names, PLOT, p), str).blocks[0].parts[-1]
+    assert [f.plot for f in part.figures] == ["Pz", "Py"] and len({f.name for f in part.figures}) == 2
 
 
 def test_on_a_table_with_no_step_the_words_speak_of_no_step_there():
@@ -376,10 +442,10 @@ def test_the_shared_end_line_keeps_the_number_that_cannot_be_checked():
     nodes = [_step(node_id=v, value=(v,), place="T1:S") for v in ("S2", "S3")]
     got = sim.check(nodes, figure=lambda p: sim.figure("Ps", nodes).lazy())
     (box,) = _note(got).blocks
-    assert box.parts[1:] == (Part("Not checked for each: 1 figure", ("1 has a column sample_id: look at it.",)),)
+    assert box.parts[1:] == (Part("Look at 1 figure", ("Its sample_id may differ.",), figures=(Figure("Pz", "Pz"),)),)
     differ = [got[0], replace(got[1], not_checked=got[1].not_checked * 2)]
     heads = [p.head for p in _note(differ).blocks[0].parts[1:]]
-    assert heads == [f"{got[0].short}: not checked: 1 figure", f"{got[1].short}: not checked: 2 figures"]
+    assert heads == [got[0].short, "Look at 1 figure", got[1].short, "Look at 2 figures"]
 
 
 # ---------------------------------------------------------------------------------------------------------------- the property on the demo

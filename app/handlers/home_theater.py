@@ -794,7 +794,7 @@ def define_server(input, output, session, *,
                 if len(_incomplete_memo) >= 8:
                     _incomplete_memo.clear()
                 _incomplete_memo[memo_key] = conditions
-        audited = _audited_place_lf(node)
+        audited = _audited_place_lf(node) if node else None      # `node` is "" while a figure is shown: there is no table to compare the ids of
         found = incomplete_removal.lookalikes_remaining(_original_place_lf(node), audited, ids) if audited is not None else None
 
         def figure_name(plot_id):      # the plot's shown name, as "Path of the data" writes it

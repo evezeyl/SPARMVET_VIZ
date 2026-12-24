@@ -42,6 +42,7 @@ from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, 
 from app.modules.audit_places import effective_place, nodes_reaching_node, place_line, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
+from app.modules import incomplete_removal
 
 # Node type display config: (icon, label)
 _NODE_META = {
@@ -372,11 +373,16 @@ def define_server(input, output, session, *,
                 return ui.span()
             return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
 
+        def _figure(figure):
+            """The name of a figure as a button: a click shows that figure, the same request as "Show" on its line in "Path of the data"."""
+            return ui.tags.button(figure.name, type="button", class_="spv-audit-figure", title=f"Show {figure.name}", **{"data-place": f"P:{figure.plot}",
+                                  "onclick": "Shiny.setInputValue('lineage_show', {place: this.dataset.place, t: Date.now()}, {priority: 'event'})"})
+
         def _incomplete_div(here: bool):
             """The note "incomplete removal" under the counts line (questions 322, 367, 368 and 412, D-1650): for each committed row condition, the figures that still hold rows it removes and where to
             act, or that no checked figure does; ids that look like a removed one remain. The note informs and blocks nothing. The full list is a native `details` element (keyboard reachable); whether the user has it
             open is told by the page (`audit_incomplete_open`) and read isolated, so it stays as the user left it when the panel is drawn again. The fault of a reader is told and no sentence is made up."""
-            if not table_place or not open_recipe or not open_recipe.get("incomplete"):
+            if not open_recipe or not open_recipe.get("incomplete"):      # also while a figure is shown: a click on a figure named in the note must not remove the note
                 return ui.span()
             try:
                 note = open_recipe["incomplete"](table_place, here)
@@ -391,16 +397,18 @@ def define_server(input, output, session, *,
                 key = str(active_cfg().raw_config.get("id") or "")      # the list is the same on every table of the recipe
                 full = ui.tags.details(
                     ui.tags.summary("All places"),
-                    *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(item) for item in items])) for head, items in note.listed],
+                    *[ui.div(ui.div(head, class_="spv-audit-places-head"), ui.tags.ul(*[ui.tags.li(_figure(item) if isinstance(item, incomplete_removal.Figure) else item) for item in items]))
+                      for head, items in note.listed],
                     class_="spv-audit-places", open="" if key in _open_place_lists else None,
                     **{"data-key": key, "ontoggle": "Shiny.setInputValue('audit_incomplete_open', {key: this.dataset.key, open: this.open, at: Date.now()}, {priority: 'event'})"})
             def box(block):
                 parts = [ui.div(block.title, class_="spv-audit-incomplete-title")] if block.title else []
                 for part in block.parts:
                     parts.append(ui.div(
-                        ui.div(part.head, class_="spv-audit-incomplete-head") if part.head else None,
+                        ui.div(part.head, class_="spv-audit-incomplete-head") if part.head and not part.places else None,
                         *[ui.div(t) for t in part.lines],
-                        ui.tags.ul(*[ui.tags.li(t) for t in part.places]) if part.places else None,
+                        ui.div(ui.span(part.head, class_="spv-audit-incomplete-head"), " " + part.places_line()) if part.places else None,
+                        *[ui.div(_figure(f), part.rest() if i == len(part.figures) - 1 else "") for i, f in enumerate(part.figures)],
                         *[ui.div(t) for t in part.after],
                         class_="spv-audit-incomplete-part"))
                 return ui.div(*parts, class_="spv-text-sm spv-audit-incomplete", role="status")

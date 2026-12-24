@@ -1,15 +1,18 @@
 """The note "incomplete removal" beside the sample counts, in the browser (questions 322, 367 and 412, D-1650; HOME, Audit mode, the demo recipe `1_test_data_ST22_dummy`).
 
 What a person does and sees: with the tier 1 of ResFinder shown, a condition on `sample_id` (one sample left out) is added the one way (build the condition, Try, reason, Add to audit pipeline); the right panel says "samples: N before, M
-after" and, under it, three short parts: in how many figures the rows still are, where to start removing them, and how many figures were not checked. The note is still there when another table is shown (it never just disappears). The demo data
+after" and, under it, short parts: in how many figures the rows still are, where to start removing them, the figures to look at (named, a click shows one) and how many have no such column. The note is still there when another table is shown (it never just disappears). The demo data
 hold no look-alike id, so that sentence is absent. After the step is removed (the bin of its card) the note is gone.
 
 Run (qa app features: every flag on, ghost save off):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_incomplete_removal_browser.py -q
 
-The full list is a fold that opens from the keyboard and keeps its state when the panel is drawn again. Mutation index (each seen failing): IB1 `audit_stack._incomplete_div` returns an empty span (no sentence on screen); IB2 the `details`
-is drawn closed at every draw (the open state is not kept).
+A figure named under "Look at" is a button: a click, or Enter, shows that figure, and the note stays. The full list is a fold that opens from the keyboard and keeps its state when the panel is drawn again. Mutation index (each seen failing): IB1 `audit_stack._incomplete_div` returns an empty span (no sentence on screen); IB2 the `details`
+is drawn closed at every draw (the open state is not kept); IB3 the button
+sends nothing (the figure is not shown); IB4 the note is hidden while a figure is shown.
 """
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
@@ -42,11 +45,11 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     note = panel.locator(".spv-audit-incomplete")
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
     lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
-    assert lines == ["Removed samples still in 8 figures", "This can be right, for example for quality control.", "To remove there too, start at", "FastP: Table, T1", "Quast: Table, T1", "and 3 more",
-                     "Not checked: 9 figures", "4 have a column sample_id: look at them."]
-    assert note.first.locator("li").all_inner_texts() == ["FastP: Table, T1", "Quast: Table, T1"]
+    assert lines[:5] == ["Removed samples still in 8 figures", "This can be right (e.g. QC).", "Start at FastP: Table, T1; Quast: Table, T1 and 3 more", "Look at 4 figures", "Their sample_id may differ."]
+    assert len(lines) == 8 and lines[6].endswith(" and 2 more") and lines[7] == "5 figures have no sample_id."
+    assert note.first.locator("li").count() == 0
     heads = note.first.locator(".spv-audit-incomplete-head")
-    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "To remove there too, start at", "Not checked: 9 figures"]
+    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "Start at", "Look at 4 figures"]
     assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 3
     expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
@@ -59,7 +62,9 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     listed = full.locator("li").count()
     assert listed > 9      # figures that hold rows, places and the figures that cannot be checked
     expect(full).to_contain_text("exported as they are")
-    expect(full).to_contain_text("Its table has a column with the same name (sample_id)")
+    expect(full).to_contain_text("the app cannot tell if their sample_id holds the same ids")
+    expect(full.locator("button.spv-audit-figure")).to_have_count(4)
+    expect(full).to_contain_text("(1 row of 1 sample)")
     show_place(page, "T1:FastP", keep_chosen=False)
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
     expect(full.locator("li")).to_have_count(listed)
@@ -72,6 +77,18 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     expect(full.locator("li").first).not_to_be_visible()
     # the note sits under the counts line (the same panel, after it)
     assert page.evaluate("() => { const a = document.querySelector('#audit_nodes_tier3 .spv-audit-samples'); const b = document.querySelector('#audit_nodes_tier3 .spv-audit-incomplete'); return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); }")
+    # a figure named in the note is shown by a click, and the note stays there
+    link = note.first.locator("button.spv-audit-figure").first
+    plot, name = link.get_attribute("data-place"), link.inner_text()
+    link.click()
+    expect(page.locator(f"#lineage_root .spv-lin-line[data-id='{plot}']")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
+    expect(page.locator("#audit_nodes_tier3 h6").first).to_contain_text(name.split(" (")[0], timeout=30_000)
+    expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
+    note.first.locator("button.spv-audit-figure").nth(1).focus()      # the second one opens from the keyboard
+    page.keyboard.press("Enter")
+    other = note.first.locator("button.spv-audit-figure").nth(1).get_attribute("data-place")
+    expect(page.locator(f"#lineage_root .spv-lin-line[data-id='{other}']")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
+    show_place(page, "T1:ResFinder", keep_chosen=False)
     # remove the step: the note goes with it
     page.locator("[id^='t3_delete_']").first.click()
     expect(panel.locator(".spv-audit-incomplete")).to_have_count(0, timeout=30_000)
