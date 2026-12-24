@@ -211,7 +211,7 @@ class Home:
             finally:
                 self.mode.set(mode)
 
-    def filter_handlers(self, monkeypatch) -> dict:
+    def filter_handlers(self, monkeypatch, input_=None) -> dict:
         """Run the REAL `define_filter_audit_server` with the readers HOME hands it: its outputs join `self.outputs`, its effects `self.effects`.
         Returns the effects by name (the filter handlers' own: `_clear_filters_on_view_change`, `_filter_apply`...)."""
         from app.handlers import filter_and_audit_handlers as handlers
@@ -224,7 +224,7 @@ class Home:
         monkeypatch.setattr(reactive, "Effect", effect)
         kw = {k: v for k, v in self.readers.items() if k != "export"}
         self.filter_effects = {}
-        handlers.define_filter_audit_server(mock.MagicMock(), self._output, mock.MagicMock(), **kw)
+        handlers.define_filter_audit_server(input_ if input_ is not None else mock.MagicMock(), self._output, mock.MagicMock(), **kw)
         return self.filter_effects
 
     def box_sent(self) -> dict:

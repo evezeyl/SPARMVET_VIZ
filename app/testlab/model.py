@@ -24,7 +24,9 @@ words that `words.py` marks PROVISIONAL.
 """
 from __future__ import annotations
 
+import errno
 import io
+import logging
 import re
 import shutil
 import tempfile
@@ -42,8 +44,11 @@ from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWh
 from utils import path_length
 from utils import portable_names as pn
 from utils import value_variants as vv
+from utils.error_notice import notice
 
 from app.testlab import words
+
+_log = logging.getLogger(__name__)
 
 NO_ID = "\u0000no id column"          # the value of "this file has no id column" (a look-up table); never a header
 TEXT_SUFFIXES = (".tsv", ".txt", ".csv")
@@ -1380,18 +1385,26 @@ class PrepareModel:
         out = self.scratch / f"out_{len(run.log)}"
         if out.exists():
             shutil.rmtree(out)
+        self._written = None      # the folder of an earlier write is gone: nothing is offered for download until this one is complete
         try:
             result = run.write(out)
+            notes = self._notes()
+            if notes:
+                for name, tail in (("decisions.yaml", "".join(f"# {n}\n" for n in notes)), ("report.txt", "\n" + "\n".join(notes) + "\n")):
+                    target = out / name
+                    target.write_bytes(target.read_bytes().rstrip(b"\n") + b"\n" + tail.encode("utf-8"))
+            data = self._zip(out)
+            names = [n for n in result.files if n.endswith(".tsv") and n not in ("changes.tsv", "id_changes.tsv")]
+            text = words.written(sorted(names))
         except WriteRefused as error:
             raise FileRefused(str(error)) from error
-        notes = self._notes()
-        if notes:
-            for name, tail in (("decisions.yaml", "".join(f"# {n}\n" for n in notes)), ("report.txt", "\n" + "\n".join(notes) + "\n")):
-                target = out / name
-                target.write_bytes(target.read_bytes().rstrip(b"\n") + b"\n" + tail.encode("utf-8"))
-        data = self._zip(out)
-        names = [n for n in result.files if n.endswith(".tsv") and n not in ("changes.tsv", "id_changes.tsv")]
-        text = words.written(sorted(names))
+        except Exception as error:      # a fault while the files are made is one plain line, and nothing is offered for download
+            _log.exception("test lab: the corrected copies could not be written")
+            # the reason without the error's own text: that can name a folder of the app that the user never saw
+            reason = (error.strerror if isinstance(error, OSError) else None) or type(error).__name__
+            full = isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
+            suggestion = "free some space on the disk, then click Write again" if full else "click Write again; if it fails again, report this message"
+            raise FileRefused(notice(f"The corrected copies were not written: {reason}", suggestion)) from error
         self._written = (len(run.log), result, data, text)
         return text
 

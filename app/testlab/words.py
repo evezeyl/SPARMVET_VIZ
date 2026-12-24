@@ -269,6 +269,11 @@ SAVE_CHOICES = "Save my choices so far"
 DOWNLOAD_COPIES = "Download the corrected copies and their record (.zip)"
 DOWNLOAD_DUMMY = "Download the dummy files and their record (.zip)"
 DOWNLOAD_ANON = "Download the files to share and the private mapping (.zip)"
+# a download that has nothing to give yet is shown closed, with one of these lines (PROVISIONAL words)
+DOWNLOAD_CLOSED_DUMMY = "Nothing to download yet: click Generate dummy data first."
+DOWNLOAD_CLOSED_ANON = "Nothing to download yet: click Anonymise first."
+ANON_COLUMNS_UNREAD = "Nothing was anonymised: the columns of this file could not be read. Suggestion: check the file, then upload it again"      # PROVISIONAL
+DOWNLOAD_CLOSED_FAILED = "Nothing to download: no file was made. The reason is above."
 WRITE_BUTTON = "Write the corrected copies"
 NEXT_ITEM = "Next item"
 PREVIOUS_ITEM = "Previous item"
