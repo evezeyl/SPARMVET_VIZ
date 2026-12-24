@@ -1183,6 +1183,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **429 (plots; large data that stops the app, the coordinator's question 29) :** Her answer (Eve, 2026-12-24): option A (refuse above a limit). The limit for large data can be adjusted in the configuration settings of the app, because it depends on the computer. READING, flagged: it belongs in the deployment file (a property of the machine). Default value (her answer, same day): 50 000 rows in one group. READING, flagged: calculating in blocks is kept as a later task of low priority.
 
+**430 (demo recipe; new demo data, item 382, choice 1 of 3: the sample ids) :** Her answer (Eve, 2026-12-24): option A, new invented sample ids. Whether today's ids are real internal numbers was not answered.
+
 
 
 
