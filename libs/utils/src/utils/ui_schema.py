@@ -162,23 +162,6 @@ def _is_formula(text: str) -> bool:
         tree = ast.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError, RecursionError):
         return False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            root, dotted = node.func, False
-            while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
-                dotted = dotted or isinstance(root, ast.Attribute)
-                root = root.func if isinstance(root, ast.Call) else root.value
-            if dotted and isinstance(root, ast.Name) and root.id == "pl":
-                return True
-    return False
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            root = node.func
-            while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
-                root = root.func if isinstance(root, ast.Call) else root.value
-            if isinstance(root, ast.Name) and root.id == "pl":
-                return True
-    return False
 
 
 def _options_problem(param_def: dict, value: Any) -> Optional[str]:
