@@ -1199,6 +1199,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **437 (BLUEPRINT; removing one message of the conversation, changes 436) :** Her answer (Eve, 2026-12-24): option A, not B: no message is removed; the conversation goes only with the session. She may revise this later.
 
+**438 (BLUEPRINT; a session whose change history was cut off, the coordinator's question 3d) :** Her answer (Eve, 2026-12-24): option A: it opens read-only, says that the last change may be incomplete, and offers to save it as a new session.
+
 
 
 
