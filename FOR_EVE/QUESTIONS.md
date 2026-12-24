@@ -1307,6 +1307,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **488 (2026-12-24) Tracking the chain of consequences (requested study).** Outdated ways of working are to be reviewed too. The dependency graph and the dependency blocks at the start of files may not be used today; if so they may be removed, with the rules that ask for them. A better way is needed to help the coordinator see what a change affects. She asks how this is usually done (good practice).
 
+**489 (2026-12-24) How to track the chain of consequences (488).** Her answer: A. The coordinator tries, on a few real past changes, whether a dependency graph computed from the code plus a short hand-written list of the links code cannot show (places that must behave the same, a document that describes a file, names looked up as text) finds the consequences. If it does, the dependency blocks, the index and the rules that ask for them are removed.
+
 
 
 
