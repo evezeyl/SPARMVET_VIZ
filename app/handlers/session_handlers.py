@@ -33,6 +33,7 @@ from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.orchestrator_helpers import accordion_values
 from app.modules.session_manager import (
     SessionDeleteError,
+    SessionDeleteFailed,
     key_drop_notice,
     save_data_refusal,
     steps_hash_refusal,
@@ -764,10 +765,13 @@ def define_session_server(input, output, session, *,
             removed = session_manager.delete_session(sk)
         except Exception as exc:
             ui.modal_remove()
-            _notify(notice(
-                f"The session {sk[:24]} could not be deleted",
-                "close any program that uses the session folder, check that it can be written and try again", exc),
-                type="error", duration=10)
+            _session_list_version.set(_session_list_version.get() + 1)      # a removal that stopped midway can have taken it off the list
+            if isinstance(exc, SessionDeleteFailed):      # its words say what is true now and what to do; nothing is added that could contradict them
+                text = notice(f"Delete of the session {sk[:24]}", exc.remedy, exc.what)
+            else:
+                text = notice(f"The session {sk[:24]} could not be deleted",
+                              "close any program that uses the session folder, check that it can be written and try again", exc)
+            _notify(text, type="error", duration=10)
             return
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
@@ -883,7 +887,8 @@ def define_session_server(input, output, session, *,
     def _handle_delete_all_confirmed():
         if session_manager is None:
             return
-        _all_ids = [x["session_id"] for x in session_manager.list_all_sessions()]
+        _listed_before = session_manager.list_all_sessions()
+        _all_ids = [x["session_id"] for x in _listed_before]
         try:
             n = session_manager.delete_all_sessions()
         except Exception as exc:
@@ -894,14 +899,16 @@ def define_session_server(input, output, session, *,
             _clear_view_of(getattr(exc, "deleted", None) or [])
             _forget_deleted_copies(getattr(exc, "deleted", None) or [])
             if isinstance(exc, SessionDeleteError):
-                what = (f"{len(exc.deleted)} session(s) were deleted; the session {exc.failed_key[:24]} could not be deleted and "
-                        f"{len(exc.not_attempted)} more were not tried, so {1 + len(exc.not_attempted)} session(s) are still there")
-                cause = exc.cause
+                labels = {x["session_id"]: x.get("label") for x in _listed_before}
+                stayed = "; ".join(f"{labels.get(key) or key[:24]} ({error})" for key, error in exc.failed)
+                what = f"{len(exc.deleted)} session(s) were deleted; {len(exc.failed)} could not be deleted: {stayed}"
+                cause = None
+                remedy = "do what is said for each session above"
             else:
                 what = "The sessions could not be deleted; it is not known how many are still there"
                 cause = exc
-            _notify("❌ " + notice(what, "close any program that uses the session folders, check that they can be written and "
-                                         "click Delete All Sessions again", cause), type="error", duration=12)
+                remedy = "close any program that uses the session folders, check that they can be written and click Delete All Sessions again"
+            _notify("❌ " + notice(what, remedy, cause), type="error", duration=12)
             return
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()

@@ -72,6 +72,7 @@ from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from app.modules.trial_guard import TRIAL_REASON
 from utils.plan_book import PlanBook
+from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
 
@@ -168,15 +169,15 @@ def clean_trials(trial_root: Path, token: Optional[str] = None) -> List[str]:
     if token is not None and (not token or Path(token).name != token or token in (".", "..")):
         raise ValueError(f"'{token}' is not the name of a trial folder: nothing was removed.")
     try:
-        if root.is_symlink() or not root.is_dir():
+        if is_any_link(root) or not root.is_dir():
             return []
-        victims = ([root / token] if (root / token).exists() or (root / token).is_symlink() else []) if token is not None else sorted(root.iterdir())
+        victims = ([root / token] if (root / token).exists() or is_any_link(root / token) else []) if token is not None else sorted(root.iterdir())
     except OSError:
         return []
     removed: List[str] = []
     for path in victims:
         try:
-            if path.is_symlink():
+            if is_any_link(path):
                 continue
             if path.is_dir():
                 shutil.rmtree(path, ignore_errors=True)
@@ -184,7 +185,7 @@ def clean_trials(trial_root: Path, token: Optional[str] = None) -> List[str]:
                 path.unlink(missing_ok=True)
         except OSError:
             pass
-        if not path.exists() and not path.is_symlink():
+        if not path.exists() and not is_any_link(path):
             removed.append(path.name)
     try:
         if not any(root.iterdir()):

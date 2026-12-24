@@ -163,6 +163,11 @@
     "type": "Float64",
     "ui_label": "%Overlap",
     "original_name": "%Overlap"
+   },
+   "accession": {
+    "type": "Categorical",
+    "ui_label": "Accession",
+    "original_name": "Accession"
    }
   },
   "pk": [],
@@ -171,7 +176,8 @@
    "Gene": "gene",
    "Predicted Phenotype": "predicted_phenotype",
    "%Identity": "identity",
-   "%Overlap": "overlap"
+   "%Overlap": "overlap",
+   "Accession": "accession"
   }
  },
  "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv": {
@@ -273,6 +279,11 @@
     "type": "Float64",
     "ui_label": "%Overlap",
     "original_name": "%Overlap"
+   },
+   "accession": {
+    "type": "Categorical",
+    "ui_label": "Accession",
+    "original_name": "Accession"
    }
   },
   "pk": [
@@ -284,7 +295,8 @@
    "Gene": "gene",
    "Predicted Phenotype": "predicted_phenotype",
    "%Identity": "identity",
-   "%Overlap": "overlap"
+   "%Overlap": "overlap",
+   "Accession": "accession"
   }
  },
  "app/tests/equality/data/emptied/test_metadata_20260307_105756.tsv": {

@@ -19,9 +19,9 @@ the trial) asks once ("N places have no step. Leave them out?"); any other end o
 names the places where the step was NOT written. The session is saved after each Add; anything that goes wrong leaves
 NOTHING applied (`apply_trial` is all or nothing for a reader; the committed list and the session file are written only after it succeeded).
 
-THE ONE WAY (FLOW-3, D-0662, D-0663, D-0672). This is the only way to create an audit step: show an item, stage the step, Try, (mark), reason, Add; one step at a time. A staged CONDITION is tried
+THE ONE WAY (FLOW-3, D-0662, D-0663, D-0672). This is the only way to create an audit step: show an item, stage the step, Try, reason, Confirm and add; one step at a time. A staged CONDITION is tried
 with the button Try of the Filters panel (`step_try`); a COLUMN DROP is tried with its own button "Try the column drop" (`step_try_drop`, beside the table; each kind has its own Try, D-1490; no switch of kinds, D-1690): the columns the chooser
-does not select, at the table shown (PROVISIONAL, as the old drop was offered) and the other places chosen. Both give the same panel, marks, reason and Add; the panel says "drops N columns"
+does not select, at the table shown (PROVISIONAL, as the old drop was offered) and the other places chosen. Both give the same panel, reason and Confirm and add; the panel says "drops N columns"
 for a drop. The old entries (the pop-up of "Send to Audit", the button of the lineage panel, the small form of a table no plot reads, the staged cards and the separate Apply) are gone.
 
 WHEN A TRIAL ENDS (`audit_try.end_cause`): her own Discard (no notice); or one plain notice for the first thing that changed: the condition, the places chosen, the mode, the recipe or the data, the applied

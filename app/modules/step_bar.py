@@ -1,7 +1,7 @@
 """The step bar of HOME in Audit mode: the words and the rules of what the bar offers, with no Shiny import (ADR-045, Two-Category Law).
 
 The step bar is the centre part of the ONE entry that creates an audit step (ledger D-0663, D-0672, D-1490, D-1491): it sits with the data preview, names the item it acts on, says the step being
-built in ONE quiet information line (a condition or a column drop, with the place and the reach) and holds the answer of Try (the places, the marks "User verified", "Discard") as its fold-out.
+built in ONE quiet information line (a condition or a column drop, with the place and the reach) and holds the answer of Try (the places, "Discard") as its fold-out.
 The button Try of a condition is in the Filters panel on the left, to the right of "+ Add" (D-1490); a column drop has its own Try beside the table, in the bar; the reason and "Confirm and add"
 are in the right panel (D-1491). A button decides the kind of step it tries (one at a time, D-0672). The screen is `app/handlers/step_bar_handlers.py`; the effects of Try and Add are
 `app/handlers/trial_handlers.py`.

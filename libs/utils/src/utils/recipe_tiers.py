@@ -12,10 +12,6 @@ THE NODE "steps for this plot" (D-1514, D-1612; only the audit writes it). One m
 (`utils.audit_place_id`), its `from:` names a named T3 of the same table, and one plot reads it. `plot_steps_places` is the ONE reading that tells it from a named T3 and `place_kind` gives the
 kind of any named place (`T2`, `T3`, `PS`). Whether a recipe may hold one is the checker's (F12, AU05).
 
-DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): `tier2_steps`, `tier2_parts`, `tier3_steps`, `tier3_parts` and `plot_targets` read the form
-before `from:` (a single `tier2.steps` per table, a plot's own `tier3`, `target_dataset`), which the checker refuses (F02, F06). They stay only until their
-callers in `app/` move to the readers of the places (the keys of `table_keys` and the build of `app/shared/build.py` already read the places, S2). Removal task: FROM-KEYWORD-FORMAT slices S5, S6 (HOME, export).
-
 Pure functions on the resolved recipe (a dictionary); no engine, no disk. The engine (`DataOrchestrator`), the cache
 keys, the export, HOME's badge, the checker and the Blueprint lineage all read the tiers through this module, so the
 rule exists once.
@@ -28,14 +24,14 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, constant:RESERVED_PLACE_ENDINGS, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, constant:PLOT_STEPS, constant:NAMED_KINDS, constant:PLACE_KINDS, constant:TIER_OF_KIND, constant:TIER_OF_HOLDER, function:plot_steps_places, function:place_kind, function:place_node, function:tier_number, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
-# consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
+# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, constant:RESERVED_PLACE_ENDINGS, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, constant:PLOT_STEPS, constant:NAMED_KINDS, constant:PLACE_KINDS, constant:TIER_OF_KIND, constant:TIER_OF_HOLDER, function:plot_steps_places, function:place_kind, function:place_node, function:tier_number, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:without_audit_steps, function:audit_step_places, function:collection_body, function:step_list, function:plot_entries, function:plot_entry, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
+# consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry; collection_body), libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
 # doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 2, 3), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
 """
 import copy
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from utils.audit_place_id import is_audit_place_id
 
@@ -319,29 +315,6 @@ def collection_body(raw: dict, collection_id: str) -> Any:
     return schema_bodies(raw).get(collection_id) if isinstance(raw, dict) else None
 
 
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
-def tier2_steps(raw: dict, collection_id: str) -> list:
-    """The tier-2 steps of one collection that RUN (the recipe's own and the audit steps, in the order written); an empty list means T2 equals T1.
-
-    A join id is looked up first, then a schema id, the order the engine resolves a collection in
-    (`DataOrchestrator.materialize_tier1`); one id naming both is refused by the checker (X1)."""
-    joins = raw.get("joins") if isinstance(raw, dict) else None
-    if isinstance(joins, dict) and collection_id in joins:
-        join = joins[collection_id]
-        return step_list(join, "tier2")
-    schema = schema_bodies(raw).get(collection_id) if isinstance(raw, dict) else None
-    if isinstance(schema, dict):
-        return step_list(schema, "tier2")
-    return []
-
-
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
-def tier2_parts(raw: dict, collection_id: str) -> Tuple[list, list]:
-    """(the recipe's own tier-2 steps, the audit tier-2 steps) of one collection, apart (the cache keys hold them in two parts)."""
-    body = collection_body(raw, collection_id)
-    return author_steps(body, "tier2"), audit_steps_of(body, "tier2")
-
-
 def plot_entries(raw: dict) -> Dict[str, dict]:
     """{plot id: plot entry} of every plot of the recipe, in the order of the groups and of the plots in each group."""
     found: Dict[str, dict] = {}
@@ -357,36 +330,6 @@ def plot_entries(raw: dict) -> Dict[str, dict]:
 def plot_entry(raw: dict, plot_id: str) -> Any:
     """The entry of one plot, or None when the recipe has no such plot."""
     return plot_entries(raw).get(plot_id)
-
-
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
-def tier3_steps(raw: dict, plot_id: str) -> list:
-    """The tier-3 steps of one plot entry that RUN (`tier3.steps`, DEC17, D-0250, the audit steps among them); an empty list means the plot reads its table as it is.
-
-    The same reading as the other tiers (`step_list`): only the mapping form is read, the checker refuses any other (P04)."""
-    return step_list(plot_entry(raw, plot_id), "tier3")
-
-
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
-def tier3_parts(raw: dict, plot_id: str) -> Tuple[list, list]:
-    """(the recipe's own tier-3 steps, the audit tier-3 steps) of one plot entry, apart."""
-    entry = plot_entry(raw, plot_id)
-    return author_steps(entry, "tier3"), audit_steps_of(entry, "tier3")
-
-
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
-def plot_targets(raw: dict) -> Set[str]:
-    """The collections the plots read (`target_dataset` of every plot entry)."""
-    targets: Set[str] = set()
-    groups = raw.get("analysis_groups") if isinstance(raw, dict) else None
-    for group in (groups or {}).values() if isinstance(groups, dict) else []:
-        plots = group.get("plots") if isinstance(group, dict) else None
-        for plot in (plots or {}).values() if isinstance(plots, dict) else []:
-            if isinstance(plot, dict):
-                target = plot.get("target_dataset")
-                if isinstance(target, str):  # a target that is not text is refused by the checker (PS02)
-                    targets.add(target)
-    return targets
 
 
 def without_named_places(raw: dict) -> dict:

@@ -45,6 +45,7 @@ from utils.data_folders import default_data_folders
 from utils.example_data import example_data_file_of, example_data_text, is_example_data_file, read_example_data
 from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_edit import EditRefused, add_key, include_places, read_text, set_value
+from utils.links import is_any_link
 from utils.recipe_guide import find_guide, guide_name, read_guide
 
 DATA_DIR = "data"
@@ -108,7 +109,7 @@ def _clashes(target_dir: Path, recipe_id: str) -> List[str]:
     found.extend(_recipe_ids_in(target_dir).get(recipe_id, []))
     if target_dir.is_dir():
         for folder in sorted(target_dir.iterdir()):
-            if folder.is_dir() and not folder.is_symlink() and not folder.name.startswith("."):
+            if folder.is_dir() and not is_any_link(folder) and not folder.name.startswith("."):
                 found.extend(f"{folder.name}/{name}" for name in _recipe_ids_in(folder).get(recipe_id, []))
     return found
 
@@ -224,7 +225,7 @@ def remove_stale_stages(target_dir: Path) -> List[str]:
         return removed
     for folder in target_dir.iterdir():
         match = _STAGE_NAME.match(folder.name)
-        if match and folder.is_dir() and not folder.is_symlink() and not _process_runs(int(match.group(1))):
+        if match and folder.is_dir() and not is_any_link(folder) and not _process_runs(int(match.group(1))):
             shutil.rmtree(folder, ignore_errors=True)
             removed.append(folder.name)
     return removed
