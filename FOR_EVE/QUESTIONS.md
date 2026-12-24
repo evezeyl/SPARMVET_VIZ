@@ -1269,6 +1269,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **472 (plots; points made invisible by the recipe) :** Her answer (Eve, 2026-12-24): A, a point that the recipe makes invisible because it has no value in the colour column is counted as not drawn, with that reason.
 
+**473 (TEST_LAB; ids that differ only in their numbers) :** Her answer (Eve, 2026-12-24): B, such ids are not offered as the same id at all: the format is often alike while the numbers usually mean different samples.
+
 
 
 
