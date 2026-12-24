@@ -1313,6 +1313,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **491 (2026-12-24) Tools on GitHub, and good practice tools for maintaining the app.** Decided and done today, on the fork: Dependabot security updates and CodeQL code scanning are turned on. Later, when needed: regular version updates of packages (when a new release is prepared, so the retest covers them) and the tests run on GitHub (her own learning task, CI-01 and CI-02). Request: find good practice tools that make building, reviewing, correcting and maintaining the app easier, and make them available.
 
+**492 (2026-12-24) Counting multi-resistant samples in the demo (coordinator 46).** Her answer: A, follow the standard the recipe names: sulfonamides and trimethoprim are one category. The text under the figure says it is a prediction from genes, adapted from a standard made for measured resistance. The coordinator checks the penicillin and cephalosporin categories against the standard and reports before changing them.
+
 
 
 
