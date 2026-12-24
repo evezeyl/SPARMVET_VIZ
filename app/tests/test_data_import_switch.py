@@ -9,9 +9,12 @@ alone, the refusal of each kind, and the case with both on (as before).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_import_switch.py -q
 """
+from types import SimpleNamespace
+
 import pytest
 
 import app.handlers.data_import_handlers as handlers
+from app.handlers.example_data_handlers import notice_ui
 from app.modules.data_import_check import offered_tables
 from app.modules.example_data_use import can_replace
 from app.modules.sidebar_registry import is_panel_active
@@ -119,3 +122,12 @@ def test_only_the_tables_of_the_uploads_that_are_on_are_offered(data_on, meta_on
 ])
 def test_replace_the_example_data_is_offered_only_when_the_panel_can_take_it(tables, data_on, meta_on, replace):
     assert can_replace(tables, data_on=data_on, meta_on=meta_on) is replace
+
+
+def test_without_the_metadata_upload_the_question_says_that_the_example_metadata_stays():
+    """Data files uploaded after Continue are joined to the example metadata (the metadata cannot be uploaded): the question says it."""
+    example = SimpleNamespace(entries={}, unlisted=[], problems=[])
+    said = str(notice_ui("r", example, can_replace=False, panel=True))
+    assert "the example metadata cannot be replaced in this setup" in said and "used together with the example metadata" in said
+    assert "opens the Data Import panel" not in said, "a button that is not there is not explained"
+    assert "opens the Data Import panel" in str(notice_ui("r", example, can_replace=True, panel=True))

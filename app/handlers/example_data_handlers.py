@@ -49,11 +49,11 @@ def notice_ui(recipe_id: str, example, can_replace: bool, panel: bool = False):
         buttons.append(ui.tags.button("Replace it", type="button", id="example_data_replace", class_="btn btn-outline-secondary btn-sm", onclick=_answer_js(recipe_id, REPLACE)))
     lines = [ui.tags.div(edu.QUESTION, id="home_example_data_question", style="font-weight: 600;"),
              ui.tags.div(f"Template '{recipe_id}': nothing is built or shown until you answer. \"Continue\" copies these files into a new session; your files and the "
-                         "template's files are not changed. \"Replace it\" opens the Data Import panel for your own files.", class_="spv-text-sm"),
+                         "template's files are not changed." + (" \"Replace it\" opens the Data Import panel for your own files." if can_replace else ""), class_="spv-text-sm"),
              ui.tags.ul(*rows, class_="spv-text-sm mb-1")]
     if not can_replace and panel:
-        lines.append(ui.tags.div("The metadata upload is switched off here, so the example data cannot be replaced from this question. Choose Continue; "
-                                 "your data files can then be uploaded in Data Import.", class_="spv-text-sm"))
+        lines.append(ui.tags.div("The metadata upload is switched off here, so the example metadata cannot be replaced in this setup. If you choose Continue and then upload "
+                                 "data files of your own in Data Import, they are used together with the example metadata.", class_="spv-text-sm"))
     elif not can_replace:
         lines.append(ui.tags.div("This deployment has no Data Import panel, so the example data cannot be replaced here.", class_="spv-text-sm"))
     return ui.div(*lines, ui.div(*buttons, class_="d-flex gap-2 mt-1"), id="home_example_data_notice", class_="alert alert-warning m-2 p-2", role="status",
