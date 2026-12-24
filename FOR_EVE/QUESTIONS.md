@@ -1195,7 +1195,9 @@ Questions 1 to 5 of the coordinator's page:
 
 **435 (BLUEPRINT; a readable report of the conversation, choice 2 of the sessions plan) :** Her answer (Eve, 2026-12-24): option A only: the session export also holds the full conversation (not a summary) as a readable page; no separate save button.
 
-**436 (BLUEPRINT; removing one message of the conversation, choice 3 of the sessions plan) :** Her answer (Eve, 2026-12-24): option B: one message at a time can be removed; its place says that a message was removed and when. The screen says that this takes back neither what was already sent to Claude nor copies already exported. This refines items on the export holding the whole conversation.
+**436 (BLUEPRINT; removing one message of the conversation, choice 3 of the sessions plan) :** Her answer (Eve, 2026-12-24): option B: one message at a time can be removed; its place says that a message was removed and when. The screen says that this takes back neither what was already sent to Claude nor copies already exported. This refines items on the export holding the whole conversation. CHANGED the same day: see 437.
+
+**437 (BLUEPRINT; removing one message of the conversation, changes 436) :** Her answer (Eve, 2026-12-24): option A, not B: no message is removed; the conversation goes only with the session. She may revise this later.
 
 
 
