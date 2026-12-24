@@ -893,28 +893,21 @@ joins:
           comment: 'The legend text: the country and the number of its samples.'
           named_exprs:
             country_label: pl.format('{} (n={})', pl.col('country'), pl.col('country_n'))
-        - action: polars_pivot
-          comment: 'One column per country: a plasmid type a country does not carry becomes empty, so that every country keeps its place beside the others.'
-          'on':
+        - action: step_complete
+          comment: 'One line for every country and every plasmid type: a type a country does not carry gets a new line, so that every country keeps its place beside the others. Every column stays.'
+          columns:
           - country_label
-          index:
           - plasmid_name
-          values:
-          - n_samples
-          aggregate_function: first
-        - action: polars_unpivot
-          index:
-          - plasmid_name
-          variable_name: country_label
-          value_name: n_samples
+        - action: polars_with_columns
+          comment: The new lines are empty; the country and its number of samples are filled in from its other lines.
+          named_exprs:
+            country: pl.col('country').drop_nulls().first().over('country_label')
+            country_n: pl.col('country_n').drop_nulls().first().over('country_label')
         - action: polars_fill_null
+          comment: 'The added lines: no sample of the country carries the type.'
           columns:
           - n_samples
           value: 0
-        - action: polars_with_columns
-          comment: n of the country, read back from its legend text.
-          named_exprs:
-            country_n: pl.col('country_label').str.extract('n=([0-9]+)').cast(pl.Int64)
         - action: polars_with_columns
           comment: The denominator is ALL samples of the country, also those with no plasmid hit.
           named_exprs:

@@ -442,8 +442,8 @@ def plasmid_share(table: pl.DataFrame) -> pl.DataFrame:
     for country, n in size.items():
         for plasmid in plasmids:
             k = have.get((country, plasmid), 0)
-            out.append((plasmid, f"{country} (n={n})", k, n, math.floor(k * 1000 / n + 0.5) / 10))
-    schema = {"plasmid_name": pl.String, "country_label": pl.String, "n_samples": pl.UInt32, "country_n": pl.Int64, "share_of_samples_pct": pl.Float64}
+            out.append((country, n, plasmid, k, f"{country} (n={n})", math.floor(k * 1000 / n + 0.5) / 10))
+    schema = {"country": pl.String, "country_n": pl.UInt32, "plasmid_name": pl.String, "n_samples": pl.UInt32, "country_label": pl.String, "share_of_samples_pct": pl.Float64}
     return pl.DataFrame(out, schema=schema, orient="row").sort(["country_label", "plasmid_name"])
 
 
