@@ -1,9 +1,5 @@
 visible: true
 panels:
   - type: notification_log
-  - type: test_lab_info
-# Eve, 2026-11-08: test_lab_info, not data_analysis_recipe_info -- Test Lab tools don't
-# use the open data analysis recipe at all, so the recipe's info: block has no place
-# here (see _render_test_lab_info in home_theater.py). notification_log moved here from
-# the (always-absent) right sidebar -- Test Lab's right sidebar is visible: false, so
-# alerts were completely unreachable there before this move.
+# The tools of TEST_LAB are the accordion menu that ui.py mounts above these panels (app/testlab/screen.py, slice TL9b, Eve 2026-12-20): one section per tool.
+# The Info placeholder (test_lab_info, Eve 2026-11-08) is gone: it said "instructions coming soon" and had no place among the tools.

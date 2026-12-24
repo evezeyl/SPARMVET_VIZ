@@ -19,7 +19,7 @@ data_schemas:
     strip: true
     input_fields:
       id: {type: String}
-      date: {type: Date}
+      date: {type: Date, format: '%Y-%m-%d'}
       growth_index: {type: Float64}
       species: {type: String}
     tier1: {steps: []}

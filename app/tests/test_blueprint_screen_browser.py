@@ -75,6 +75,26 @@ def test_a_type_is_changed_and_undone(bp_page: Page):
     expect(page.locator("#bp-fields_table select[aria-label='Type of code']")).to_have_value(before, timeout=30000)
 
 
+def test_a_date_type_shows_a_format_box_and_the_problem_goes_when_it_is_written(bp_page: Page):
+    """Item 409: choosing a date type asks for its format; the app guesses none. The change is undone so the next tests see the same recipe."""
+    page = bp_page
+    box = page.locator("#bp-fields_table input[aria-label='Format of code']")
+    expect(box).to_have_count(0)
+    page.select_option("#bp-fields_table select[aria-label='Type of code']", "Date")
+    _wait(page)
+    expect(box).to_have_value("")
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
+    box.fill("%d/%m/%Y")
+    box.press("Tab")
+    _wait(page)
+    expect(box).to_have_value("%d/%m/%Y")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
+    for _ in range(2):
+        page.click("#bp-undo")
+        _wait(page)
+    expect(box).to_have_count(0)
+
+
 def test_a_table_is_shown_before_any_plot_and_a_new_plot_is_added(bp_page: Page):
     page = bp_page
     page.click("button:has-text('Tier 1')")

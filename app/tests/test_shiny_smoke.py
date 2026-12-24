@@ -544,62 +544,33 @@ class TestPhase25Panels:
         expect(page.locator("#data_analysis_recipe_info_ui")).to_contain_text("version")
 
     def test_test_lab_left_sidebar_shows_only_its_own_panels(self, page: Page, shiny_app: ShinyAppProc):
-        """Test Lab's left sidebar comes from testlab_standard_left.yaml (Info only), not from
-        Home's slot list. Before the fix (finding F-01, .claude/tasks/uml_findings.md), switching
-        to Test Lab fell through to bootloader.get_sidebar_config("home", "left") and showed the
-        full Home panel set — Filters, Export, Session panel — which have no meaning there."""
-        if _LAUNCH_APP_FEATURES not in {"developer", "qa"}:
-            pytest.skip("Test Lab is only enabled for developer and qa app features")
-        page.goto(shiny_app.url)
-        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
-        page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
-        accordion = page.locator("#nav_accordion")
-        expect(accordion.get_by_text("Info", exact=True)).to_be_visible()
-        expect(accordion.get_by_text("Filters", exact=True)).not_to_be_visible(timeout=120_000)
-        expect(accordion.get_by_text("Reproducibility bundle", exact=True)).not_to_be_visible()
-        expect(accordion.get_by_text("Session", exact=True)).not_to_be_visible()
-        expect(accordion.get_by_text("Data analysis templates", exact=True)).not_to_be_visible()
+        """Test Lab's left sidebar is the menu of its tools (an accordion, one section per tool) and the alerts, not Home's slot list (finding F-01, .claude/tasks/uml_findings.md: switching
+        to Test Lab once showed the full Home panel set, Filters, Export, Session, which have no meaning there).
 
-    def test_test_lab_right_sidebar_shows_the_tool_descriptions(
-        self, page: Page, shiny_app: ShinyAppProc
-    ):
-        """Regression guard for issue #55 (2026-11-10): Test Lab's right sidebar was
-        structurally present-but-empty (testlab_standard_right.yaml: visible:false, panels:[])
-        from 2026-11-08 until this fix, even though the content
-        (_render_test_lab_right_info, home_theater.py) had existed the whole time — nothing
-        caught the gap because nothing asserted the right sidebar had content for Test Lab.
-        Checks it shows the 5 tool names, not just that the container exists."""
+        The test waits for the Test Lab menu itself. It used to wait for `#nav_accordion`, which Home's sidebar already holds: while the opening of Home's recipe was still running (about 20 s,
+        the server is busy), the click on Test Lab had not drawn the new sidebar yet, so the test looked at Home's panels and failed (cause found 2026-12-20)."""
         if _LAUNCH_APP_FEATURES not in {"developer", "qa"}:
             pytest.skip("Test Lab is only enabled for developer and qa app features")
         page.goto(shiny_app.url)
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-        page.wait_for_selector("#audit_sidebar", timeout=15_000)
+        left = page.locator("#nav_sidebar")
+        expect(left.get_by_role("button", name="Prepare and check files", exact=True)).to_be_visible(timeout=OPENING_WAIT_MS)
+        for home_panel in ("Filters", "Reproducibility bundle", "Session", "Data analysis templates", "Data Import"):
+            expect(left.get_by_text(home_panel, exact=True)).not_to_be_visible(timeout=OPENING_WAIT_MS)      # HOME's panels leave when its sidebar is drawn again (the server is busy while HOME opens)
+
+    def test_test_lab_right_sidebar_shows_only_the_decisions(self, page: Page, shiny_app: ShinyAppProc):
+        """The right sidebar of Test Lab holds the decisions and nothing else (Eve, 2026-12-20): the list of the five earlier tools that issue #55 once put there is gone, the tools are chosen in
+        the left panel. Before the opening ends, the right panel of the previous space may still be on the page, so the test waits for Test Lab's own line."""
+        if _LAUNCH_APP_FEATURES not in {"developer", "qa"}:
+            pytest.skip("Test Lab is only enabled for developer and qa app features")
+        page.goto(shiny_app.url)
+        page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
+        page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
         right = page.locator("#audit_sidebar")
-        expect(right.get_by_text("ID Reconciliation", exact=True)).to_be_visible(timeout=120_000)
-        for tool_name in (
-            "ID Reconciliation", "Data analysis recipe Scaffolding",
-            "Synthetic Data", "Anonymisation", "File Reformatting",
-        ):
-            expect(right.get_by_text(tool_name, exact=True)).to_be_visible()
-
-    @pytest.mark.skipif(
-        _LAUNCH_APP_FEATURES not in ("developer", "qa"),
-        reason="Test Lab is only enabled for developer and qa app features",
-    )
-    def test_test_lab_info_panel_shows_a_placeholder_not_a_recipe(self, page: Page, shiny_app: ShinyAppProc):
-        """Test Lab's Info panel (test_lab_info, not data_analysis_recipe_info) must show its own
-        placeholder text and never the open data analysis recipe's info: block (issue #33, Eve,
-        2026-11-08: "it should be empty because we can fill it with instructions later, but it
-        should not display the recipe instructions as there are no recipes in the test lab")."""
-        _load_data_analysis_recipe(page, shiny_app.url)
-        page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
-        page.wait_for_selector("#nav_accordion", timeout=15_000)
-        accordion = page.locator("#nav_accordion")
-        accordion.get_by_text("Info", exact=True).first.click()
-        expect(accordion).to_contain_text("instructions coming soon")
-        expect(accordion).not_to_contain_text("ST22 Dummy Dataset")
+        expect(right).to_contain_text("Decisions appear here after the files are checked", timeout=OPENING_WAIT_MS)
+        for tool_name in ("ID Reconciliation", "Synthetic Data", "Dummy data", "Anonymisation", "Anonymise"):
+            expect(right.get_by_text(tool_name, exact=True)).to_have_count(0)
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in ("developer", "qa"),

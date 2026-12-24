@@ -1,4 +1,14 @@
-# Handoff: active state (last update 2026-12-23)
+# Handoff: active state (last update 2026-12-24)
+
+## OPEN STATE 2026-12-24 (night)
+
+The blocks below this one are history. The LIVE state is `tmpAI/coordinator/progress_2026-12-23.md` (main checkout): read it first.
+
+- `dev` = bfe3b7ddc (first merge, task/merge-1224a; pushed, from the progress file).
+- Second merge `task/merge-1224b` (1d142cc03): in its gate.
+- Third merge `task/merge-1224c`: in preparation; task/home-marks and task/plot-rows-count are not in it.
+- Records of answers 410 to 425: D-1811 to D-1839, on branch `task/records-1224`.
+- Questions for Eve wait in `FOR_EVE/QUESTIONS.md`.
 
 ## OPEN STATE 2026-12-23 (evening)
 

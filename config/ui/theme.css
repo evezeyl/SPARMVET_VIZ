@@ -44,6 +44,7 @@
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
  *  45. HOME: the guide of the recipe: the button above Info, the accordion panel in the right panel, the pop-up (D-1655, D-1658; item 302)
  *  46. HOME: the fold "Internal names" of the notice of a changed template (D-1705)
+ *  48. TEST_LAB screen: the menu of tools, the open tool and the decisions (TL9a, TL9b)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1546,3 +1547,63 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-notice-detail > summary { cursor: pointer; font-size: 0.75rem; font-weight: 600; color: #345beb; }
 .spv-notice-detail > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
 .spv-notice-detail > ul { margin: 4px 0 0 0; padding-left: 18px; font-size: 0.75rem; color: #1a1a1a; }
+
+/* ── 48. TEST_LAB screen: "Prepare and check files" (TL9a, design TEST_LAB.md section 4; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1d, 1e, 2, 3, 4, 9a) ──── */
+/* The frame's own three panels (slice TL9b): the menu in the left panel (the sidebar accordion of section 6), the open tool in the centre (a bar, then white cards), the decisions in the right panel. No new colour, no new size. */
+.spv-tl-screen { display: flex; flex-direction: column; gap: 10px; font-size: 0.8rem; color: #1a1a1a; }
+.spv-tl-stack { display: flex; flex-direction: column; gap: 10px; }   /* the banner card above the work of an earlier tool; no font size of its own */
+/* The centre's inset (the 10px of section 3c) is on these two boxes: their conditional panel with .theater-container-main has no box of its own (Shiny draws it as `display: contents`), so its padding does nothing, and a card at the edge lay under the drag handle of a side panel (section 26). */
+.spv-tl-screen, .spv-tl-stack { padding: 10px; }
+.spv-tl-bar { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 14px; }
+.spv-tl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0; }
+.spv-tl-title { font-size: 1.0rem; font-weight: 700; color: #345beb; }
+.spv-tl-sub { font-size: 0.75rem; color: #6c757d; }
+.spv-tl-check { font-size: 0.8rem; font-weight: 700; color: #1a1a1a; }
+.spv-tl-message { font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #d5efec; border-left: 3px solid #0b6358; border-radius: 4px; padding: 6px 10px; }
+.spv-tl-message.spv-tl-bad, .spv-tl-bad { background: #ffe0e0; color: #d62828; border-radius: 4px; padding: 4px 8px; margin: 4px 0; font-weight: 600; }
+.spv-tl-message.spv-tl-ask { background: #fff3cd; color: #1a1a1a; border-left: 3px solid #ffc107; margin: 4px 0; font-weight: 600; }
+.spv-tl-btn { height: 28px; padding: 0 10px; font-size: 0.75rem; font-weight: 600; color: #345beb; background: #ffffff; border: 1px solid #dee2e6; border-radius: 6px; }
+.spv-tl-btn:hover { border-color: #345beb; }
+.spv-tl-btn:disabled { color: #6c757d; cursor: not-allowed; }
+.spv-tl-btn.spv-tl-primary { height: 32px; color: #ffffff; background: #345beb !important; border-color: #345beb; }
+.spv-tl-btn.spv-tl-primary:hover { background: #2a4bc4 !important; }
+.spv-tl-btn.spv-tl-primary:disabled { background: #b0b0b0 !important; border-color: #b0b0b0; color: #ffffff; }
+.spv-tl-btn.spv-tl-danger { height: 32px; color: #000; font-weight: 700; background: #ffc107; border-color: #ffc107; }
+.spv-tl-centre { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px; min-width: 0; }
+.spv-tl-tree { display: flex; flex-direction: column; }
+.spv-tl-node { text-align: left; font-size: 0.8rem; background: transparent; border: 0; border-left: 3px solid transparent; padding-top: 2px; padding-bottom: 2px; color: #1a1a1a; }
+.spv-tl-node:hover { outline: 2px solid #345beb; }
+.spv-tl-node:disabled { color: #6c757d; outline: none; cursor: not-allowed; }
+.spv-tl-node.spv-tl-chosen { background: #eef0fb; border-left-color: #345beb; font-weight: 700; }
+.spv-tl-nodenote { font-size: 0.75rem; color: #6c757d; margin: 2px 0; }
+.spv-tl-intro { border-bottom: 1px solid #e9ecef; padding-bottom: 6px; margin-bottom: 8px; }
+.spv-tl-intro-title { font-size: 0.85rem; font-weight: 700; color: #345beb; }
+.spv-tl-intro-step { margin-left: 8px; }
+.spv-tl-note { font-size: 0.8rem; color: #1a1a1a; margin: 4px 0; }
+.spv-tl-sentence { font-size: 0.8rem; }
+.spv-tl-sentence code, .spv-tl-note code { font-size: 0.8rem; color: #1a1a1a; background: #f1f5f9; border-radius: 3px; padding: 0 3px; }
+.spv-tl-step { font-size: 0.85rem; font-weight: 700; margin: 4px 0 6px 0; }
+.spv-tl-filecard { border: 1px solid #dee2e6; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.spv-tl-file { font-size: 0.85rem; font-weight: 700; }
+.spv-tl-lab { font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.spv-tl-select, .spv-tl-typed { height: 26px; padding: 0 6px; font-size: 0.75rem; border: 1px solid #dee2e6; border-radius: 4px; }
+.spv-tl-typed { min-width: 180px; }
+.spv-tl-kind { border-top: 1px solid #e9ecef; padding: 4px 0; }
+.spv-tl-rightcard { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 10px; min-width: 0; }
+.spv-tl-rightcard .spv-tl-btn { height: auto; min-height: 28px; padding: 4px 10px; white-space: normal; }
+.spv-tl-decision { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 3px 0; }
+.spv-tl-decisionwrap { border-bottom: 1px solid #e9ecef; padding: 4px 0; }
+.spv-tl-settled { font-size: 0.75rem; color: #6c757d; margin: 2px 0 2px 8px; }
+.spv-tl-checking { display: none; margin: 4px 0; padding: 4px 8px; font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; }
+html.spv-tl-checking-on .spv-tl-checking { display: block; }
+.spv-tl-settled ul { margin: 2px 0; padding-left: 16px; }
+.spv-tl-settled summary { font-size: 0.75rem; }
+.spv-tl-details { margin: 4px 0; font-size: 0.8rem; }
+.spv-tl-details summary { cursor: pointer; font-weight: 600; color: #345beb; }
+.spv-tl-bulk { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 4px 8px; margin-top: 8px; }
+.spv-tl-tablewrap { max-height: 40vh; overflow: auto; border: 1px solid #cbd5e1; }
+.spv-tl-table { border-collapse: collapse; font-size: 0.75rem; }
+.spv-tl-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; text-align: left; }
+.spv-tl-table td { border: 1px solid #cbd5e1; padding: 2px 6px; }
+.spv-tl-table tbody tr:nth-child(even) { background: #f8fafc; }
+

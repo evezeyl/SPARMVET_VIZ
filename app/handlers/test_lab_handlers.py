@@ -1,7 +1,7 @@
 # engine: python-polars (reads uploaded files with Polars for the TEST_LAB tools)
 # @deps
 # provides: function:define_server (test_lab_handlers)
-# consumes: app/modules/test_lab_studio.py (scaffold_from_uploads), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/reformatter.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
+# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
 # consumed_by: app/src/server.py
 # doc: .claude/rules/rules_test_lab.md §6, .claude/design/spaces/TEST_LAB.md
 # @end_deps
@@ -13,8 +13,8 @@ Two-Category Law (ADR-045): no pure-logic code here — all data operations
 live in libs/test_lab/ and are called from render functions below.
 
 Individual tool panel handlers are added by:
-  TL-UI-RECONCILE-1, TL-UI-SCAFFOLD-1, TL-UI-SYNTH-1,
-  TL-UI-ANON-1, TL-UI-REFORMAT-1, DUMMY-DATA-SHARED-IDS (dummy data).
+  TL-UI-RECONCILE-1, TL-UI-SYNTH-1,
+  TL-UI-ANON-1, DUMMY-DATA-SHARED-IDS (dummy data).
 """
 
 import io
@@ -26,6 +26,7 @@ from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
 from shiny.types import SilentException
 
+from app.testlab import words
 from utils.error_notice import notice
 
 
@@ -312,227 +313,6 @@ def define_server(
 
     # ── end TL-UI-RECONCILE-1 ────────────────────────────────────────────
 
-    # ── Data analysis recipe Scaffolding (TL-UI-SCAFFOLD-1) ──────────────────────────
-
-    @output
-    @render.ui
-    def tl_scaffold_ui():
-        return ui.div(
-            ui.input_text(
-                "tl_scaffold_data_analysis_recipe_id",
-                "Data analysis recipe ID (snake_case)",
-                placeholder="my_data_analysis_recipe",
-            ),
-            ui.input_file(
-                "tl_scaffold_files",
-                "Data TSV/CSV files (one or more)",
-                accept=[".tsv", ".csv", ".txt"],
-                multiple=True,
-            ),
-            ui.input_file(
-                "tl_scaffold_meta_file",
-                "Metadata TSV (optional — generates metadata_schema stub)",
-                accept=[".tsv", ".csv", ".txt"],
-                multiple=False,
-            ),
-            ui.input_text(
-                "tl_scaffold_join_key",
-                "Join key column",
-                value="sample_id",
-                placeholder="e.g. sample_id",
-            ),
-            ui.output_ui("tl_scaffold_recon_ui"),
-            ui.input_action_button(
-                "tl_scaffold_run", "Scaffold Data analysis recipe",
-                class_="btn btn-primary btn-sm mt-2",
-            ),
-            ui.output_ui("tl_scaffold_status_ui"),
-            ui.download_button(
-                "tl_scaffold_download", "Download data analysis recipe ZIP",
-                class_="btn btn-primary btn-sm mt-1",
-            ),
-            class_="p-2",
-        )
-
-    @reactive.Calc
-    def _scaffold_file_infos():
-        files = input.tl_scaffold_files()
-        return list(files) if files else []
-
-    @reactive.Calc
-    def _scaffold_meta_info():
-        f = input.tl_scaffold_meta_file()
-        return f[0] if f else None
-
-    @output
-    @render.ui
-    def tl_scaffold_recon_ui():
-        """Show bake-in-reconciliation controls only when reconciliation results exist."""
-        results = _recon_results()
-        if not results:
-            return ui.div()
-        return ui.div(
-            ui.input_checkbox(
-                "tl_scaffold_use_recon",
-                "Bake in ID Reconciliation steps from above",
-                value=False,
-            ),
-            ui.output_ui("tl_scaffold_recon_dataset_ui"),
-            class_="mt-2 border-top pt-2",
-        )
-
-    @output
-    @render.ui
-    def tl_scaffold_recon_dataset_ui():
-        try:
-            use = bool(input.tl_scaffold_use_recon())
-        except Exception:
-            return ui.div()
-        if not use:
-            return ui.div()
-        infos = _scaffold_file_infos()
-        if not infos:
-            return ui.p("Upload files above to select target dataset.", class_="text-muted small")
-        names = [fi["name"] for fi in infos]
-        return ui.input_select(
-            "tl_scaffold_recon_dataset",
-            "Write the ID cleaning steps into the recipe of this file (the reference file of the reconciliation)",
-            choices={n: n for n in names},
-            selected=names[0],
-        )
-
-    @reactive.Calc
-    @reactive.event(input.tl_scaffold_run)
-    def _scaffold_result():
-        from app.modules.test_lab_studio import scaffold_from_uploads
-
-        try:
-            data_analysis_recipe_id = (input.tl_scaffold_data_analysis_recipe_id() or "").strip()
-        except Exception:
-            data_analysis_recipe_id = ""
-        if not data_analysis_recipe_id:
-            return {"error": "Enter a data analysis recipe ID before scaffolding."}
-
-        infos = _scaffold_file_infos()
-        if not infos:
-            return {"error": "Upload at least one data file before scaffolding."}
-
-        meta_info = _scaffold_meta_info()
-
-        try:
-            join_key = (input.tl_scaffold_join_key() or "sample_id").strip()
-        except Exception:
-            join_key = "sample_id"
-
-        # The ID transformation of the reconciliation above, and the uploaded file that takes its steps, if requested
-        id_transformation = None
-        id_file_name = None
-        notes: list[str] = []      # what the form did that the user did not choose; shown under the result (D-0050)
-        try:
-            use_recon = bool(input.tl_scaffold_use_recon())
-        except Exception:
-            use_recon = False
-
-        if use_recon:
-            results = _recon_results()
-            if results:
-                from id_reconciliation import IDReconciliationEngine
-                try:
-                    threshold = float(input.tl_recon_threshold())
-                except Exception:
-                    threshold = 0.7
-                try:
-                    ref_col = input.tl_recon_ref_col()
-                    target_col = input.tl_recon_target_col()
-                except Exception:
-                    ref_col = join_key
-                    target_col = join_key
-                filtered = [r for r in results if r.certainty >= threshold]
-                if filtered:
-                    try:
-                        id_file_name = input.tl_scaffold_recon_dataset()
-                    except Exception as exc:
-                        id_file_name = infos[0]["name"]
-                        notes.append(notice(
-                            "The choice of the file that takes the ID cleaning steps could not be read, so the first uploaded "
-                            f"file '{id_file_name}' was used",
-                            "choose the file in the box 'Write the ID cleaning steps into the recipe of this file' and "
-                            "scaffold again if it is not the right one",
-                            None if isinstance(exc, SilentException) else exc))
-                    engine = IDReconciliationEngine()
-                    id_transformation = engine.generate_transformation(filtered, ref_col, target_col)
-
-        # The steps reach the recipe as format 1 steps (scaffold_from_uploads); a file that cannot take them is an
-        # error shown to the user, never a recipe without the steps.
-        try:
-            zip_bytes = scaffold_from_uploads(
-                infos, data_analysis_recipe_id, join_key,
-                meta_info=meta_info,
-                id_transformation=id_transformation,
-                id_file_name=id_file_name,
-            )
-        except ValueError as error:
-            return {"error": str(error)}
-        return {
-            "zip_bytes": zip_bytes,
-            "data_analysis_recipe_id": data_analysis_recipe_id,
-            "n_files": len(infos),
-            "with_meta": meta_info is not None,
-            "id_steps_file": id_file_name,
-            "n_id_steps": len(id_transformation.steps) if id_transformation is not None else 0,
-            "notes": notes,
-        }
-
-    @output
-    @render.ui
-    def tl_scaffold_status_ui():
-        if input.tl_scaffold_run() == 0:
-            return ui.p(
-                "Fill in the form and click Scaffold data analysis recipe.",
-                class_="text-muted small mt-1",
-            )
-        result = _scaffold_result()
-        if result is None:
-            return ui.p("No result — check inputs.", class_="text-warning small mt-1")
-        if "error" in result:
-            return ui.p(result["error"], class_="text-warning small mt-1")
-        n = result["n_files"]
-        pid = result["data_analysis_recipe_id"]
-        meta_note = " + metadata schema stub" if result["with_meta"] else ""
-        if result["id_steps_file"] is None:
-            recon_note = ""
-        elif result["n_id_steps"]:
-            recon_note = f" {result['n_id_steps']} ID cleaning step(s) written into the recipe of '{result['id_steps_file']}'."
-        else:
-            recon_note = " The ID reconciliation gave no cleaning step, so none was written."
-        return ui.TagList(
-            ui.p(
-                f"Scaffolded '{pid}' — {n} data schema(s){meta_note}.{recon_note} "
-                "Download the ZIP and open in BLUEPRINT to continue.",
-                class_="text-muted small mt-1",
-            ),
-            *[ui.p("⚠️ " + note, class_="text-warning small mt-1") for note in result.get("notes", [])],
-        )
-
-    @render.download(filename=lambda: _scaffold_download_filename())
-    async def tl_scaffold_download():
-        result = _scaffold_result()
-        if result is None or "error" in result:
-            yield b""
-            return
-        yield result["zip_bytes"]
-
-    def _scaffold_download_filename():
-        result = _scaffold_result()
-        if result is None or "error" in result:
-            return "data_analysis_recipe_scaffold.zip"
-        from datetime import datetime
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        pid = result.get("data_analysis_recipe_id", "scaffold")
-        return f"{ts}_{pid}_data_analysis_recipe.zip"
-
-    # ── end TL-UI-SCAFFOLD-1 ─────────────────────────────────────────────
-
     # ── Synthetic Data (TL-UI-SYNTH-1) ──────────────────────────────────
 
     @output
@@ -706,6 +486,7 @@ def define_server(
                 f"{len(real)} column(s) will hold REAL values of your files, copied as they are. This tool does not anonymise.",
                 class_="fw-bold small",
             ) if real else ui.p("No column will hold a real value.", class_="small"),
+            *[ui.p(note, class_="small mb-1") for note in p.written_as],
             *[ui.p("New ids: " + note, class_="small mb-1") for note in p.notes],
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in p.warnings],
         )
@@ -744,6 +525,7 @@ def define_server(
         return ui.div(
             ui.p(f"Made with seed {r['seed']}: " + "; ".join(lines) + ". The record file (dummy_data.yaml) is in the zip.", class_="text-muted small mt-1"),
             ui.p("The id map is in the zip and holds REAL ids: do not share it.", class_="text-warning small") if "dummy_id_map.tsv" in r["files"] else ui.div(),
+            *[ui.p(note, class_="small mb-1") for note in r["result"].plan.written_as],
             *[ui.p("New ids: " + note, class_="small mb-1") for note in r["result"].plan.notes],
             *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in r["result"].plan.warnings],
         )
@@ -903,11 +685,12 @@ def define_server(
                 "tl_anon_run", "Anonymise",
                 class_="btn btn-primary btn-sm mt-2",
             ),
+            ui.p(words.ANON_NOTE_BEFORE, class_="text-muted small mt-1"),
             ui.output_ui("tl_anon_status_ui"),
             ui.output_data_frame("tl_anon_preview_table"),
             ui.download_button(
                 "tl_anon_download",
-                "Download ZIP (anonymised + mapping + config)",
+                "Download ZIP (files to share + private mapping)",
                 class_="btn btn-primary btn-sm mt-1",
             ),
             class_="p-2",
@@ -1014,12 +797,14 @@ def define_server(
                 prefix=prefix,
                 out_dir=tmp_path,
             )
-            # Collect all written files into a zip in-memory
+            from test_lab.anonymiser import separate_outputs
+            separate_outputs(tmp_path)                       # two folders and a readme.md (item 347 (4))
             import zipfile
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for f in sorted(tmp_path.iterdir()):
-                    zf.write(f, f.name)
+                for f in sorted(tmp_path.rglob("*")):
+                    if f.is_file():
+                        zf.write(f, f.relative_to(tmp_path).as_posix())
             return {
                 "anon_df": anon_df,
                 "mapping_df": mapping_df,
@@ -1039,7 +824,7 @@ def define_server(
         mapping = result["mapping_df"]
         return ui.p(
             f"Anonymised {df.height} rows x {df.width} columns. "
-            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows).",
+            f"Mapping: {mapping.height} unique IDs (preview: anonymised data, first 10 rows). " + words.ANON_NOTE_AFTER,
             class_="text-muted small mt-1",
         )
 
@@ -1068,131 +853,6 @@ def define_server(
         return f"{result['stem']}_anonymised.zip"
 
     # ── end TL-UI-ANON-1 ─────────────────────────────────────────────────
-
-    # ── File Reformatting (TL-UI-REFORMAT-1) ─────────────────────────────
-
-    @output
-    @render.ui
-    def tl_reformat_ui():
-        return ui.div(
-            ui.input_file(
-                "tl_reformat_file",
-                "Upload file (XLSX, XLS, CSV, TSV)",
-                accept=[".xlsx", ".xls", ".xlsm", ".csv", ".tsv", ".txt"],
-                multiple=False,
-            ),
-            ui.output_ui("tl_reformat_sheet_ui"),
-            ui.input_select(
-                "tl_reformat_delimiter",
-                "CSV delimiter (ignored for XLSX)",
-                choices={"comma": "Comma (,)", "semicolon": "Semicolon (;)",
-                         "tab": "Tab", "pipe": "Pipe (|)"},
-                selected="comma",
-            ),
-            ui.download_button(
-                "tl_reformat_download",
-                "Convert & Download TSV",
-                class_="btn btn-primary btn-sm mt-2",
-            ),
-            ui.output_ui("tl_reformat_status_ui"),
-            class_="p-2",
-        )
-
-    @reactive.Calc
-    def _reformat_file_info():
-        f = input.tl_reformat_file()
-        if not f:
-            return None
-        return f[0]
-
-    @reactive.Calc
-    def _reformat_is_xlsx():
-        info = _reformat_file_info()
-        if info is None:
-            return False
-        return Path(info["name"]).suffix.lower() in {".xlsx", ".xls", ".xlsm"}
-
-    @reactive.Calc
-    def _reformat_sheet_names():
-        """Read sheet names from an uploaded XLSX without converting."""
-        if not _reformat_is_xlsx():
-            return []
-        info = _reformat_file_info()
-        try:
-            import polars as pl
-            sheets = pl.read_excel(info["datapath"], sheet_id=0)
-            return list(sheets.keys())
-        except Exception:
-            return []
-
-    @output
-    @render.ui
-    def tl_reformat_sheet_ui():
-        if not _reformat_is_xlsx():
-            return ui.div()
-        sheets = _reformat_sheet_names()
-        if not sheets:
-            return ui.p("Could not read sheets.", class_="text-muted small")
-        return ui.input_checkbox_group(
-            "tl_reformat_sheets",
-            "Sheets to extract (default: all)",
-            choices=sheets,
-            selected=sheets,
-        )
-
-    @output
-    @render.ui
-    def tl_reformat_status_ui():
-        info = _reformat_file_info()
-        if info is None:
-            return ui.p("Upload a file to begin.", class_="text-muted small mt-1")
-        if _reformat_is_xlsx():
-            sheets = _reformat_sheet_names()
-            return ui.p(
-                f"XLSX detected — {len(sheets)} sheet(s): {', '.join(sheets)}",
-                class_="text-muted small mt-1",
-            )
-        return ui.p(
-            f"File ready: {info['name']}",
-            class_="text-muted small mt-1",
-        )
-
-    @render.download(filename=lambda: _reformat_download_filename())
-    async def tl_reformat_download():
-        from test_lab.reformatter import DataReformatter
-        info = _reformat_file_info()
-        if info is None:
-            yield b""
-            return
-        reformatter = DataReformatter()
-        src = Path(info["datapath"])
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            if _reformat_is_xlsx():
-                chosen = list(input.tl_reformat_sheets()) or None
-                sheets = reformatter.convert_xlsx(src, out_dir=tmp_path, sheet_names=chosen)
-                # Zip multiple TSVs into one archive
-                import zipfile
-                buf = io.BytesIO()
-                with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                    for tsv_file in sorted(tmp_path.glob("*.tsv")):
-                        zf.write(tsv_file, tsv_file.name)
-                yield buf.getvalue()
-            else:
-                delim_map = {"comma": ",", "semicolon": ";", "tab": "\t", "pipe": "|"}
-                delim = delim_map.get(input.tl_reformat_delimiter(), ",")
-                df = reformatter.convert_csv(src, delimiter=delim, out_dir=tmp_path)
-                out_file = tmp_path / f"{src.stem}.tsv"
-                yield out_file.read_bytes()
-
-    def _reformat_download_filename():
-        info = _reformat_file_info()
-        if info is None:
-            return "converted.tsv"
-        stem = Path(info["name"]).stem
-        return f"{stem}_converted.zip" if _reformat_is_xlsx() else f"{stem}.tsv"
-
-    # ── end TL-UI-REFORMAT-1 ─────────────────────────────────────────────
 
     @output
     @render.ui

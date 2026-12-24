@@ -9,7 +9,7 @@ Public API: import only from this module. Internal sub-modules are implementatio
 # consumes: libs/id_reconciliation/src/id_reconciliation/data_structures.py,
 #           libs/id_reconciliation/src/id_reconciliation/core.py,
 #           libs/id_reconciliation/src/id_reconciliation/recipe_steps.py
-# consumed_by: app/handlers/test_lab_handlers.py, app/modules/test_lab_studio.py
+# consumed_by: app/handlers/test_lab_handlers.py
 # @end_deps
 
 from .data_structures import IDPair, MatchResult, PatternSuggestion, IdTransformation

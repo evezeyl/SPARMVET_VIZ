@@ -47,7 +47,7 @@ Pure Python — importable from headless scripts, test suites, and CLI tools wit
 |---|---|---|
 | `orchestrator.py` | `app/modules/` | `DataOrchestrator` — Tier 1 assembly bridge (Parquet materialization). |
 | `gallery_viewer.py` | `app/modules/` | `GalleryViewer` — static gallery browser. |
-| `test_lab_studio.py` | `app/modules/` | `TestLabStudio` — TEST_LAB tools (synthetic data, scaffolding, reconciliation). |
+| `test_lab_studio.py` | `app/modules/` | `TestLabStudio` — The handle of TEST_LAB (its tools are wired in `test_lab_handlers.py`). |
 
 **Tier 3 — Shiny Wiring** (`app/handlers/`)
 

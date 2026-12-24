@@ -24,10 +24,6 @@ PANEL_REGISTRY: dict[str, dict] = {
         "gate_flag": None,
         "label": "Info",
     },
-    "test_lab_info": {
-        "gate_flag": None,
-        "label": "Info",
-    },
     "deployment_info": {
         "gate_flag": None,
         "label": "Deployment Info",
@@ -72,9 +68,9 @@ PANEL_REGISTRY: dict[str, dict] = {
         "gate_flag": "gallery_enabled",
         "label": "Gallery Explorer",
     },
-    "test_lab_right_info": {
+    "test_lab_decisions": {
         "gate_flag": "test_lab_enabled",
-        "label": "Test Lab Tools (right)",
+        "label": "Test Lab decisions",
     },
     # "test_lab" below is not referenced by any shipped config/ui/sidebars/*.yaml (checked
     # 2026-11-08, issue #42 cleanup pass) -- pre-existing, unrelated to #42's panel set,

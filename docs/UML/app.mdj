@@ -51085,7 +51085,7 @@
 											"top": 42.5,
 											"width": 215,
 											"height": 13,
-											"text": "Reformat XLSX or CSV files to TSV"
+											"text": "Convert XLSX or CSV files to TSV"
 										},
 										{
 											"_type": "LabelView",
@@ -53600,7 +53600,7 @@
 					"_parent": {
 						"$ref": "AAAAAAGht+Tsy7rVSMU="
 					},
-					"name": "Reformat XLSX or CSV files to TSV",
+					"name": "Convert XLSX or CSV files to TSV",
 					"tags": [
 						{
 							"_type": "Tag",
@@ -133219,7 +133219,7 @@
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
 									"name": "test_lab (the five TEST_LAB tools)",
-									"documentation": "The five tools the app uses: Reformat, Reconcile (id_reconciliation), Anonymise, Synthesise, Scaffold. XlsxExtractor exists in the library but no code of the app or another library uses it (only its own test).",
+									"documentation": "The five tools the app uses: Prepare and check files (converts XLSX and CSV to TSV), Reconcile (id_reconciliation), Scaffold, Dummy data, Anonymise. XlsxExtractor exists in the library but no code of the app or another library uses it (only its own test).",
 									"tags": [
 										{
 											"_type": "Tag",

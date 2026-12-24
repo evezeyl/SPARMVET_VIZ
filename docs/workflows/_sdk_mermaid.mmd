@@ -27,12 +27,6 @@ graph LR
             XLSX --> EX --> TSV_RAW
         end
 
-        subgraph Ingress ["Stage B: Bootstrapping"]
-            B[DataAnalysisRecipeBootstrapper]:::logic
-            M[YAML Data Analysis Recipe Template]:::output
-            TSV_RAW --> B --> M
-        end
-
         subgraph Matching ["Stage D: Reconciliation"]
             R[KeyReconciler]:::logic
             MATCH["Matched / Orphan Report"]:::output
@@ -42,7 +36,6 @@ graph LR
         subgraph Synthesis ["Stage C: Aqua Synthesis"]
             A[AquaSynthesizer]:::logic
             D[Synthetic 'Fake' Dataset]:::output
-            M --> A
             MATCH --> A
             A --> D
         end

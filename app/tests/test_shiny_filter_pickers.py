@@ -37,6 +37,9 @@ from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 REPO = Path(__file__).resolve().parents[2]
 WORK = own_run_folder("browser_filter_pickers")
 ROWS = 4   # s1, s2, s3 and s4 (no value in any typed column)
+# `%.f` reads a value with and without a fraction of a second (s3 has one, s1 and s2 have none)
+TIME_FORMAT = "%H:%M:%S%.f"
+DATETIME_FORMAT = f"%Y-%m-%d {TIME_FORMAT}"
 TSV = (
     "sample_id\tday\tflag\tclock\tstart\tstop\n"
     "s1\t2020-01-01\ttrue\t09:00:00\t2020-01-01 09:00:00\t2020-01-01 09:01:00\n"
@@ -59,7 +62,9 @@ def typed_app():
     WORK.mkdir(parents=True, exist_ok=True)
     (WORK / "typed.tsv").write_text(TSV, encoding="utf-8")
     schema = minimal_schema(
-        {"sample_id": "String", "day": "Date", "flag": "Boolean", "clock": "Time", "start": "Datetime", "stop": "Datetime"},
+        {"sample_id": "String", "day": {"type": "Date", "format": "%Y-%m-%d"}, "flag": "Boolean",
+         "clock": {"type": "Time", "format": TIME_FORMAT}, "start": {"type": "Datetime", "format": DATETIME_FORMAT},
+         "stop": {"type": "Datetime", "format": DATETIME_FORMAT}},
         entity_key="sample_id", null_values=[""],
         tier1=[{"action": "polars_with_columns", "named_exprs": {"span": "pl.col('stop') - pl.col('start')"}}], label='typed')
     schema["description"] = "One row per sample, a column of every type."

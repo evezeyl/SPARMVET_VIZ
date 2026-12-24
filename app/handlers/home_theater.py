@@ -1749,9 +1749,8 @@ def define_server(input, output, session, *,
             # the BLUEPRINT screen (app/blueprint/screen.py) is mounted once by ui.py
             return ui.div()
         if active_sidebar == "Test Lab":
-            if dev_studio is None:
-                return ui.div()
-            return ui.div(dev_studio.render_ui(), class_="theater-container-main")
+            # the TEST_LAB screen (its tools, only the one open) is mounted once by ui.py (slice TL9b)
+            return ui.div()
         if active_sidebar == "Gallery":
             return ui.div(gallery_viewer.render_explorer_ui(), class_="theater-container-main")
 
@@ -3209,20 +3208,6 @@ def define_server(input, output, session, *,
                 icon=ui.tags.i(class_="bi bi-info-circle-fill")
             )
 
-        def _render_test_lab_info():
-            """Test Lab's own Info panel — Eve, 2026-11-08: deliberately distinct from
-            data_analysis_recipe_info. Test Lab tools don't operate on an open data
-            analysis recipe at all, so showing recipe info: content here is actively
-            wrong, not just unused. Empty placeholder for now — Test Lab's own panels
-            aren't finished yet either, so this isn't filled in prematurely; reserved
-            for Test-Lab-specific instructions once that's decided."""
-            return ui.accordion_panel(
-                "Info",
-                ui.p("Test Lab tools — instructions coming soon.",
-                     class_="text-muted small p-2 mb-0"),
-                icon=ui.tags.i(class_="bi bi-info-circle-fill")
-            )
-
         def _render_deployment_info():
             banner = bootloader.get_ui_banner()
             if not banner:
@@ -3310,7 +3295,6 @@ def define_server(input, output, session, *,
         _left_panel_renderers = {
             "data_analysis_recipe_info":       _render_data_analysis_recipe_info,
             "gallery_info":       _render_gallery_info,
-            "test_lab_info":      _render_test_lab_info,
             "deployment_info":    _render_deployment_info,
             "data_analysis_recipe_choice":    _render_data_analysis_recipe_choice,
             "tables":             _render_tables,
@@ -3466,67 +3450,15 @@ def define_server(input, output, session, *,
                 class_="mb-2 shadow-sm border-0"
             )
 
-        def _render_test_lab_right_info():
-            # VOCAB NOTE (issue #55, 2026-11-10): this function existed and was correct for
-            # some time before it was reachable — the only thing missing was the slot list in
-            # config/ui/sidebars/testlab_standard_right.yaml (visible:false, panels:[]). A
-            # renderer having correct code is NOT evidence a panel is live: always check the
-            # sidebar config too. GUARDED: test_shiny_smoke.py::TestPhase25Panels::
-            # test_test_lab_right_sidebar_shows_the_tool_descriptions (mutation-tested against
-            # the slot-config-only regression, not just this function breaking). UML
-            # cross-reference: UI-TESTLAB wireframe, the "Right sidebar: ..." panel.
-            return ui.accordion(
-                ui.accordion_panel(
-                    "ID Reconciliation",
-                    ui.tags.small(
-                        "Match and align ID columns across related files before "
-                        "assembling a pipeline.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-link-45deg"),
-                ),
-                ui.accordion_panel(
-                    "Data analysis recipe Scaffolding",
-                    ui.tags.small(
-                        "Generate boilerplate pipeline data analysis recipe from uploaded files.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-file-earmark-code"),
-                ),
-                ui.accordion_panel(
-                    "Synthetic Data",
-                    ui.tags.small(
-                        "Generate demo or stress-test datasets from a schema or "
-                        "example file.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-table"),
-                ),
-                ui.accordion_panel(
-                    "Anonymisation",
-                    ui.tags.small(
-                        "Replace real IDs with consistent synthetic equivalents. "
-                        "Reversible via BLUEPRINT join.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-person-lock"),
-                ),
-                ui.accordion_panel(
-                    "File Reformatting",
-                    ui.tags.small(
-                        "Convert XLSX (multi-sheet) and CSV files to TSV.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-arrow-left-right"),
-                ),
-                id="test_lab_sidebar_accordion",
-                open=False,
-            )
+        def _render_test_lab_decisions():
+            """The right panel of TEST_LAB holds the decisions of the tool that is open, with Undo, and nothing else (Eve, 2026-12-20, slice TL9b). The slot is the output of the TEST_LAB screen
+            (`tl-right_view`, `app.testlab.screen.RIGHT_SLOT`; a test keeps the two names equal), mounted here by its page id so that this file imports nothing of TEST_LAB (rule T3)."""
+            return ui.tags.div(id="tl-right_view", class_="shiny-html-output")      # an output slot by its page id (output_ui refuses a hyphen in an id given outside a module)
 
         _right_panel_renderers = {
             "audit_stack":             _render_audit_stack,
             "gallery_right_info":      _render_gallery_right_info,
-            "test_lab_right_info":     _render_test_lab_right_info,
+            "test_lab_decisions":      _render_test_lab_decisions,
         }
 
         def _build_right_sidebar(workspace_key: str) -> list:

@@ -12,7 +12,7 @@ Standard library only; no write; the file is only read (its first line).
 # @deps
 # provides: function:read_note, function:note_of_file, function:require_columns, class:ReadNote, class:SeparatorMisread, constant:SEPARATOR_NAMES
 # consumes: -
-# consumed_by: app/blueprint/scaffold.py, app/blueprint/screen.py, libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/utils/tests/test_read_note.py
+# consumed_by: app/blueprint/scaffold.py, app/blueprint/screen.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/utils/tests/test_read_note.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 13), .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/knowledge/decision_ledger.md (D-0050, D-1000)
 # @end_deps
 """
