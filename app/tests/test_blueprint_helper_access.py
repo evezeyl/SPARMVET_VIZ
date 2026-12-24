@@ -1,8 +1,8 @@
 """BLUEPRINT's Claude helper: on and off at two levels, and the API key (slice BP-S16b; design of BLUEPRINT round 2, section 7.3; D-1143, D-1146, D-1152).
 
 What each test holds, and what the design expects (agent principle 12):
-1. Level 1, the deployment (D-1146): every shipped app features file gives the answer its flag and `blueprint_agent:` block say; a flag off, a backend `disabled`,
-   a backend that does not exist or is not built, a missing model, `enabled: false` in the block, or BLUEPRINT off: the helper is off with a plain reason.
+1. Level 1, the deployment (D-1146): every shipped app features file gives the answer its flag and `blueprint_agent:` block say; a flag off, no `backends` list,
+   a backend that does not exist, a missing model, `enabled: false` in the block, or BLUEPRINT off: the helper is off with a plain reason.
 2. Level 2, the person (D-1143): the helper is off until switched on; a deployment that allows one backend fixes it; with both allowed nothing is chosen until the
    person chooses; the preferences file holds a switch and a backend and never a key, and a file that cannot be read gives the defaults with a notice.
 3. The key (D-1143, D-1152): typed in the panel (memory only, never in `repr`, never pickled, forgotten at the end of the session), the keyring (offered only on a
@@ -75,34 +75,34 @@ def test_every_shipped_app_features_file_gives_the_answer_its_own_lines_say(file
     flags = data.get("flags", {})
     block = data.get("blueprint_agent")
     got = deployment_helper(bool(flags.get("blueprint_agent_enabled")), block, blueprint_enabled=bool(flags.get("blueprint_enabled")), users="one")
-    expected = bool(flags.get("blueprint_agent_enabled")) and bool(flags.get("blueprint_enabled")) and (block or {}).get("backend") in (BACKEND_CLI, BACKEND_API)
+    expected = bool(flags.get("blueprint_agent_enabled")) and bool(flags.get("blueprint_enabled")) and bool((block or {}).get("backends")) and (block or {}).get("enabled", True)
     assert got.enabled is expected, (file.name, got)
     assert bool(got.reason) is (not expected), got                           # off always says why; on says nothing
     if expected:
-        assert got.backends == ((block["backend"]),) and got.model == block["model"]
+        assert got.backends == tuple(block["backends"]) and got.model == block["model"]
 
 
 def test_the_shipped_developer_file_offers_the_command_line_and_qa_does_not():
     by = {f.stem: yaml.load(f.read_text(encoding="utf-8"), Loader=_Loader) for f in _shipped()}
     dev, qa = by["developer"], by["qa"]
     assert deployment_helper(dev["flags"]["blueprint_agent_enabled"], dev["blueprint_agent"], users="one").backends == (BACKEND_CLI,)
-    assert not deployment_helper(qa["flags"]["blueprint_agent_enabled"], qa["blueprint_agent"]).enabled        # qa: backend disabled
+    assert not deployment_helper(qa["flags"]["blueprint_agent_enabled"], qa["blueprint_agent"]).enabled        # qa: enabled: false
 
 
-GOOD = {"enabled": True, "backend": BACKEND_API, "model": MODEL, "api_key_env": "MY_KEY"}
+GOOD = {"enabled": True, "backends": [BACKEND_API], "model": MODEL, "api_key_env": "MY_KEY"}
 
 
 @pytest.mark.parametrize("flag, block, kwargs, words", [
     (False, GOOD, {}, "not offered by this deployment"),
     (True, GOOD, {"blueprint_enabled": False}, "needs BLUEPRINT"),
     (True, dict(GOOD, enabled=False), {}, "switched off in the deployment's settings"),
-    (True, dict(GOOD, backend="disabled"), {}, "backend: disabled"),
-    (True, dict(GOOD, backend="local"), {}, "'local' backend is not built"),
-    (True, dict(GOOD, backend="claude_apii"), {}, "does not exist ('claude_apii')"),
+    (True, {k: v for k, v in GOOD.items() if k != "backends"}, {}, "names no allowed backend"),
+    (True, dict(GOOD, backends=["local"]), {}, "not an allowed backend"),
+    (True, dict(GOOD, backends=["claude_apii"]), {}, "not an allowed backend"),
     (True, {k: v for k, v in GOOD.items() if k != "model"}, {}, "does not name the model"),
     (True, dict(GOOD, model="  "), {}, "does not name the model"),
-    (True, None, {}, "backend: disabled"),
-    (True, {}, {}, "backend: disabled"),
+    (True, None, {}, "names no allowed backend"),
+    (True, {}, {}, "names no allowed backend"),
 ])
 def test_the_deployment_says_why_the_helper_is_off(flag, block, kwargs, words):
     got = deployment_helper(flag, block, **kwargs)
@@ -354,7 +354,7 @@ def test_with_the_deployment_variable_named_the_message_names_it(monkeypatch):
 
 def test_the_instructions_file_of_the_deployment_is_not_read_so_the_apps_rules_are_given_once(session, tmp_path):
     from app.blueprint.helper_request import APP_INSTRUCTIONS_FILE, build_request
-    block = dict(GOOD, backend=BACKEND_CLI, instructions_file="config/ui/agents/recipe_agent.md")      # the shipped value of developer.yaml
+    block = dict(GOOD, backends=[BACKEND_CLI], instructions_file="config/ui/agents/recipe_agent.md")      # the shipped value of developer.yaml
     deployment = deployment_helper(True, block, users="one")
     assert not any("instruction" in field for field in deployment.__dataclass_fields__)
     adapter = make_adapter(deployment, ON, ApiKeyHolder())
@@ -380,9 +380,9 @@ CHILD = textwrap.dedent("""
     import app.blueprint.helper_access as ha
     from app.tests.blueprint_building_flow import building_flow
     scenario, work = sys.argv[1], Path(sys.argv[2])
-    GOOD = {'enabled': True, 'backend': 'claude_api', 'model': 'a-model', 'api_key_env': 'MY_KEY'}
+    GOOD = {'enabled': True, 'backends': ['claude_api'], 'model': 'a-model', 'api_key_env': 'MY_KEY'}
     off_deployment = ha.deployment_helper(False, GOOD)
-    allowed = ha.deployment_helper(True, dict(GOOD, backend="claude_cli"), users="one")
+    allowed = ha.deployment_helper(True, dict(GOOD, backends=["claude_cli"]), users="one")
     prefs = ha.HelperPreferences(on=(scenario != "user_off"))
     deployment = off_deployment if scenario == "deployment_off" else allowed
     result = building_flow(work)

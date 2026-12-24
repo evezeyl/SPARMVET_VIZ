@@ -182,23 +182,23 @@ blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: it
 
 ### `blueprint_agent:` config block
 
-When `blueprint_agent_enabled: true`, the app features file must also declare a `blueprint_agent:` block specifying the backend and connection details:
+When `blueprint_agent_enabled: true`, the app features file also declares a `blueprint_agent:` block that says which ways to Claude are allowed and which model is used:
 
 <!-- example: not a recipe -->
 ```yaml
 blueprint_agent:
-  backend: claude_cli          # claude_cli | claude_api | disabled
-  model: claude-sonnet-4-6     # model ID (claude_api backend only)
-  api_key_env: ANTHROPIC_API_KEY  # env var name for API key (claude_api only)
+  enabled: true                # false switches the helper off
+  backends: [claude_cli]       # claude_cli, claude_api or both
+  model: claude-sonnet-4-6     # model ID
+  api_key_env: ANTHROPIC_API_KEY  # name of the variable that holds the API key (claude_api)
 ```
 
-| Backend | How it connects | Required env vars |
+| Backend | How it connects | Needs |
 |---|---|---|
-| `claude_cli` | Calls the Claude Code CLI subprocess (`claude` binary) | Claude Code must be installed and authenticated |
-| `claude_api` | Direct Anthropic API call | `ANTHROPIC_API_KEY` (or the value of `api_key_env`) |
-| `disabled` | Chat panel shows "agent unavailable" banner | None |
+| `claude_cli` | Calls the Claude Code command line (`claude`) | Claude Code installed and logged in; `users: one` in the deployment file |
+| `claude_api` | Calls the Anthropic API | an API key |
 
-If the `blueprint_agent:` block is missing or `backend: disabled`, the Bootloader falls back to `DisabledAdapter` and logs the cause. The `qa` app features always uses `backend: disabled` to prevent live API calls during automated test runs.
+With no block, no `backends` or `enabled: false`, the helper is off and the Claude tab says why. The older key `backend` was removed: the app refuses to start on a file that still has it and names `backends`. The `qa` app features has the helper switched off, so that no test run calls Claude.
 
 ## Dependency Summary Table
 
@@ -285,15 +285,11 @@ automation:
   ghost_save:
     enabled: true
 
-# BLUEPRINT AI Agent Helper (ADR-076). Active only when features.blueprint_agent_enabled
-# is true AND the configured backend initialises successfully (auth probe, binary present).
-# On any init failure the bootloader falls back to DisabledAdapter and hides the chat panel.
-# model and api_key_env below are for the claude_api backend. The claude_api and local backends
-# are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# The Claude helper of BLUEPRINT (ADR-076): offered when features.blueprint_agent_enabled is true and the block names allowed backends.
 blueprint_agent:
   enabled: true
-  backend: "claude_cli"             # claude_cli | claude_api | local | disabled
-  model: "claude-opus-4-7"          # claude_api only — ignored by other backends
+  backends: [claude_cli]            # claude_cli, claude_api
+  model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
 
 workspaces:

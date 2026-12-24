@@ -70,15 +70,10 @@ automation:
     # behaviour invoke session_manager.write_t3_ghost() explicitly.
     enabled: false
 
-# BLUEPRINT AI Agent Helper (ADR-076). Active in QA so the chat panel and
-# adapter init paths are exercised in headless smoke tests. Tests that need
-# deterministic responses should mock the adapter rather than rely on a live
-# backend — the default backend below is `disabled` for that reason.
-# model and api_key_env below are for the claude_api backend. The claude_api and local backends
-# are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# The Claude helper of BLUEPRINT (ADR-076). Switched off in QA.
 blueprint_agent:
-  enabled: true
-  backend: "disabled"               # QA mocks the adapter; flip to claude_cli for manual runs
+  enabled: false                    # off in QA: no test run calls Claude; for a manual run write true
+  backends: [claude_cli]
   model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"
 
