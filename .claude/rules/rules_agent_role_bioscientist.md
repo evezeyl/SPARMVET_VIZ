@@ -69,7 +69,7 @@ Before writing any data analysis recipe, verify compliance with ALL of these:
 | File | What it governs |
 |---|---|
 | `.claude/rules/rules_data_analysis_recipe_structure.md` | **Primary authority.** Directory layout, basename mirroring, `assembly/`, `analysis_groups` structure, canonical steps syntax (§7), plot entry format (§8), the published columns (§5: the last `polars_select`; `final_contract` is removed, D-0034). |
-| `.claude/rules/rules_data_engine.md` | 3-Tier lifecycle, wrangling block structure (`tier1:`/`tier2:` mandatory), Decorator standards, Polars parity. |
+| `.claude/rules/rules_data_engine.md` | 3-Tier lifecycle, wrangling block structure (`tier1:` mandatory, `tier2:` optional), Decorator standards, Polars parity. |
 | `.claude/knowledge/project_conventions.md` | **Quick reference.** File registry (what every script does), verification protocol, path authority, tiered data lifecycle, data analysis recipe construction summary, action registry. Cross-check against this when you are unsure which script to run or which path to use. |
 | `docs/appendix/data_analysis_recipe_structure.yaml` | Physical reference: directory layout, YAML resilience (boolean traps), constructor standard. |
 | `libs/transformer/src/transformer/actions/` | **SCAN before writing any wrangling step.** Verify the action name is registered (`@register_action("name")`). Do NOT invent action names. The authoritative list is also in §8 of this file. |
@@ -107,11 +107,9 @@ tier1:
     - action: polars_cast
       columns: [Year]
       dtype: String
-tier2:
-  steps: []   # Optional; omit if empty
 ```
 
-A tier is its own key, with an optional `data_engine` and `steps` (D-0250); in a file it is included as `tier1: !include <file>`.
+`tier1` is its own key, with an optional `data_engine` and `steps` (D-0250); in a file it is included as `tier1: !include <file>`. `tier2:` is optional and holds named places, each with `ui_label`, `from` and `steps` (`rules_data_engine.md` section 3); leave it out when there is none.
 
 **Strict import**: an `input_fields` slug that does not match a column of the source TSV makes the dataset fail to load, with a message that names it (D-0034, DEC24; built: the data check reports it when the recipe is chosen in HOME, as a refused FILE, and BLUEPRINT's Validate reports it; the recipe stays in HOME's list, ADR-107, D-0763). Before writing wrangling steps that reference a field, verify the column name exists in the actual TSV file. Use `head -1 <tsv_file>` to inspect the raw headers.
 
@@ -157,31 +155,31 @@ steps:
 
 `factory_id` is refused by the recipe check (P01, unknown key; D-1222).
 
-Use grammar-of-graphics format (ADR-083): explicit `geom_*` layer first, all aesthetics under `mapping:`.
+Use grammar-of-graphics format (ADR-083): explicit `plotnine_geom_*` layer first, all aesthetics under `mapping:`.
 
 ```yaml
 ui_label: "Multi-Resistance by Country"   # the short name of the tab (there is no `spec:` key, D-0237, D-0253)
-target_dataset: AMR_Profile_Joint
+from: AMR_Profile_Joint
 mapping:
   x: Year
   fill: Multiresistant
   facet_by: Country
-theme: theme_light
+theme: modif_theme_light
 layers:
-  - name: geom_bar
+  - name: plotnine_geom_bar
     params: {}
-  - name: position_dodge
+  - name: modif_position_dodge
     params: {}
-  - name: labs
+  - name: plotnine_labs
     params:
       title: "Multi-Resistance by Country"
       fill: "Multiresistant"
       x: "Year"
 ```
 
-**`position` and `labels` as flat keys are NOT supported.** They must appear as named layers. See registered components in `libs/viz_factory/src/viz_factory/`.
+**`position` and `labels` as flat keys are NOT supported.** They are written in `layers:`, as named layers or in the `params` of a geom. See registered components in `libs/viz_factory/src/viz_factory/`.
 
-`target_dataset` must match a `joins` key in the master data analysis recipe exactly (case-sensitive).
+`from:` names a table, a joined table or a named place of the recipe (case-sensitive). A plot only draws: it holds no steps (F06).
 
 ### 3-D. `analysis_groups` (top-level in master data analysis recipe)
 
