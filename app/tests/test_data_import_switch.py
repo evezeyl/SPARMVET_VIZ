@@ -12,8 +12,10 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_data_import_switch
 from types import SimpleNamespace
 
 import pytest
+from shiny import reactive, render
 
 import app.handlers.data_import_handlers as handlers
+import app.handlers.example_data_handlers as example_data_handlers
 from app.handlers.example_data_handlers import notice_ui
 from app.modules.data_import_check import offered_tables
 from app.modules.example_data_use import can_replace
@@ -131,3 +133,37 @@ def test_without_the_metadata_upload_the_question_says_that_the_example_metadata
     assert "the example metadata cannot be replaced in this setup" in said and "used together with the example metadata" in said
     assert "opens the Data Import panel" not in said, "a button that is not there is not explained"
     assert "opens the Data Import panel" in str(notice_ui("r", example, can_replace=True, panel=True))
+
+
+# -- the handlers use the two rules (a rule that is right and not asked is no rule) ---------------------------------------
+
+def test_the_file_picker_of_the_panel_accepts_what_the_rule_says_for_the_offered_tables(world, monkeypatch):
+    seen = []
+    monkeypatch.setattr(handlers, "picker_accept", lambda schemas, offered: seen.append(list(offered)) or [".from_the_rule"])
+    panel = Panel(world, monkeypatch, "s", flags=(DATA,))
+    handlers.bootloader.get_testing_mode = lambda: True
+    html = str(panel.run("data_import_ui"))
+    assert 'accept=".from_the_rule"' in html and seen == [offered_tables(world.orch.dataset_schemas("tiny"), data_on=True, meta_on=False)], (html, seen)
+
+
+@pytest.mark.parametrize("flags, tables, offered", [
+    ((DATA,), ["T", "metadata_schema"], False),
+    ((DATA,), ["T"], True),
+    ((META,), ["T", "metadata_schema"], True),
+    ((META, DATA), ["T", "metadata_schema"], True),
+    ((), ["T"], False),
+])
+def test_the_question_about_the_example_data_offers_replace_it_per_the_switches(monkeypatch, flags, tables, offered):
+    functions = {}
+    monkeypatch.setattr(render, "ui", lambda fn: functions.setdefault(fn.__name__, fn))
+    monkeypatch.setattr(reactive, "Effect", lambda *a, **k: a[0] if a else (lambda fn: fn))
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(example_data_handlers.sc, "pending", lambda *a: (False, None))
+    example = SimpleNamespace(entries={t: SimpleNamespace(usable=True, text=f"{t}.tsv", comment="") for t in tables}, unlisted=[], problems=[])
+    boot = SimpleNamespace(is_enabled=lambda flag: flag in flags, available_data_analysis_recipes=["r"], get_default_data_analysis_recipe=lambda: "r")
+    view = SimpleNamespace(example_offer=lambda recipe: True, example_data_of=lambda recipe: example)
+    trigger = SimpleNamespace(get=lambda: 0)
+    example_data_handlers.define_server(SimpleNamespace(), lambda fn: fn, None, bootloader=boot, orchestrator=view, safe_input=lambda i, key, default: default,
+                                        session_manager=None, data_refresh_trigger=trigger, recipe_run_version=None)
+    html = str(functions["example_data_notice_ui"]())
+    assert ('id="example_data_replace"' in html) is offered and 'id="example_data_continue"' in html, html
