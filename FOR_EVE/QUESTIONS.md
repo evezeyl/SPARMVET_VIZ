@@ -1217,6 +1217,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **446 (plots; bars lost by axis limits and hidden by a zoom, the coordinator's question 4 point 3) :** Her answer (Eve, 2026-12-24): option B: a plot that loses a bar to the axis limits is refused; and as good practice the axes are drawn from the data, because fixed axes lead to these problems. READING, flagged: a zoom gets a sentence; no removal button for this case; fixed numeric axis limits get an advice in BLUEPRINT and a line in the guidance for recipe makers (not refused as long as nothing is lost). Checked: no shipped recipe or Gallery example fixes numeric axis limits (one sets the order of categories).
 
+**447 (HOME, Audit mode; the Restore guarantee, item 353) :** Her answer (Eve, 2026-12-24): option A: the rule (an audit step is accepted only if a saved session brings it back) is written in the design page and the guardrail page. It is retested for each app version, and the guarantee is noted as holding per app version.
+
 
 
 
