@@ -167,7 +167,7 @@ import_helper_enabled: true
 ## Group D — Developer Features
 
 ```
-test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, AquaSynthesizer, ID reconciliation)
+test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, Dummy data, Anonymise)
 gallery_enabled: true/false     ← Gallery browser (independent)
 
 blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: its tab, its panels and its state

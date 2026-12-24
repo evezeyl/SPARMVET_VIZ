@@ -48,7 +48,7 @@ SHARED_DIRS = ("app/shared",)
 # the composition root wires every user space, so it may import the new BLUEPRINT package: server.py wires its server part, ui.py mounts its screen (BP-S18)
 COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",), "app/src/ui.py": ("app.blueprint",)}
 # libraries a library may import besides utils: the named exception of test_lab
-LIBRARY_EXCEPTIONS = {"test_lab": ("id_reconciliation", "ingestion")}
+LIBRARY_EXCEPTIONS = {"test_lab": ("ingestion",)}
 
 # (HOME file, imported module, the slice that removes it): empty since BP-S21
 ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = ()

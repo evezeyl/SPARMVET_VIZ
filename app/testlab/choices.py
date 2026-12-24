@@ -1,6 +1,6 @@
 """The choices a user made in a tool of TEST_LAB, in plain words, for the right panel (item 345; PROVISIONAL words in `words.py`). Pure: no Shiny.
 
-The earlier tools (Dummy data, Anonymise, Recipe ids) keep their own controls in the page (`app/handlers/test_lab_handlers.py`, one root input per control). The right panel
+The tools Dummy data and Anonymise keep their own controls in the page (`app/handlers/test_lab_handlers.py`, one root input per control). The right panel
 needs to say what the user chose in the open tool, so this module is given a reader `read(name)` (the value of a control by its id, `None` when it has no value) and returns the sentences. It
 decides nothing and changes nothing; a control that holds only its starting value and that no file makes meaningful is not a choice yet. "Prepare and check files" keeps its own list of
 settled items (`PrepareModel.decisions`).
@@ -82,21 +82,6 @@ def _dummy(read: Reader) -> list:
     return out
 
 
-def _older_generator(read: Reader) -> list:
-    source = _files(read, "tl_synth_file")
-    columns = _text(read, "tl_synth_columns")
-    if not source and not columns:
-        return []
-    out = []
-    if source:
-        out.append(words.choice_files("Reference file of the older generator", [source[0]["name"]]))
-    else:
-        out.append(words.choice_value("Column names of the older generator", columns))
-    mode = {"demo": "demo (clean data)", "stress_test": "stress test (with errors)"}.get(str(read("tl_synth_mode")), str(read("tl_synth_mode") or ""))
-    out.append(words.choice_older_generator(str(read("tl_synth_n_rows") or ""), mode))
-    return out
-
-
 def _anonymise(read: Reader) -> list:
     files = _files(read, "tl_anon_file")
     if not files:
@@ -119,23 +104,7 @@ def _anonymise(read: Reader) -> list:
     return out
 
 
-def _recon(read: Reader) -> list:
-    one, two = _files(read, "tl_recon_file1"), _files(read, "tl_recon_file2")
-    out = []
-    if one:
-        out.append(words.choice_files("Reference file", [one[0]["name"]]))
-    if two:
-        out.append(words.choice_files("Target file", [two[0]["name"]]))
-    if one and two:
-        for label, name in (("Reference id column", "tl_recon_ref_col"), ("Target id column", "tl_recon_target_col")):
-            if _text(read, name):
-                out.append(words.choice_value(label, _text(read, name)))
-        if _text(read, "tl_recon_threshold"):
-            out.append(words.choice_value("Certainty from which a match is kept", _text(read, "tl_recon_threshold")))
-    return out
-
-
-_BY_TOOL = {"dummy": lambda r: _dummy(r) + _older_generator(r), "anonymise": _anonymise, "recon": _recon}
+_BY_TOOL = {"dummy": _dummy, "anonymise": _anonymise}
 TOOLS_WITH_CHOICES = tuple(_BY_TOOL)
 
 

@@ -927,11 +927,8 @@ def choice_dummy_map(given: bool) -> str:
             else "The id map with the real ids is not given.")
 
 
-def choice_older_generator(n_rows: str, mode: str) -> str:
-    return f"Older generator: {n_rows} rows, {mode}."
-
-# The earlier tools (D-1187: they stay until their successors are tested): (key, name, one line, the output the earlier handlers fill). Names of the later tools where an earlier tool IS that tool
-# (PROVISIONAL): the panel "Synthetic Data" holds the dummy data tool, "Anonymisation" is Anonymise.
+# The other tools of the menu: (key, name, one line, the output their handlers fill). Names of the later tools where a tool IS that tool
+# (PROVISIONAL): "Anonymise" was "Anonymisation".
 ANON_NOTE_BEFORE = ("The result is two folders in one zip: the anonymised files (to share) and the mapping file with the record of the run (to keep). "
                     "Do not send the mapping file. Keep it safely.")
 ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
@@ -940,15 +937,14 @@ ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose c
 ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mapping file. Keep it safely: it is in the folder `keep_private`."
 
 
-EARLIER_TOOLS = (
-    ("recon", "ID Reconciliation", "Match and align ID columns across related files before assembling a pipeline.", "tl_reconcile_ui"),
-    ("dummy", "Dummy data", "Make demo or stress-test datasets: dummy data from your own files with the same fake ids in every file, and the older generator for one file.", "tl_synth_ui"),
+OTHER_TOOLS = (
+    ("dummy", "Dummy data", "Make dummy data from your own files, with the same fake ids in every file.", "tl_dummy_ui"),
     ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
 )
 
 
 def banner_line(name: str, note: str) -> str:
-    """The grey line of the banner of an earlier tool: its name and what it does, in one line (item 385; PROVISIONAL)."""
+    """The grey line of the banner of another tool: its name and what it does, in one line (item 385; PROVISIONAL)."""
     return f"{name}: {note[:1].lower()}{note[1:]}"
 
 

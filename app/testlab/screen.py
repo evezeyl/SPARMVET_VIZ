@@ -8,7 +8,7 @@ A Shiny MODULE (`testlab_ui`, `testlab_server`), like BLUEPRINT's screen: every 
 * the whole screen is mounted once and stays mounted: the steps are conditional panels, never swapped in and out.
 
 The three panels are the frame's own (the same left and right panels and widths as every user space; slice TL9b, Eve 2026-12-20): LEFT an accordion menu with one section per tool ("Prepare and check files",
-which opens to its steps, and the earlier tools that still exist, D-1187), CENTRE only the tool that is open, RIGHT only the decisions with Undo and "Save my choices so far". Each piece is a module UI of the same
+which opens to its steps, then Dummy data and Anonymise), CENTRE only the tool that is open, RIGHT only the decisions with Undo and "Save my choices so far". Each piece is a module UI of the same
 module id (`testlab_menu_ui`, `testlab_ui`, `testlab_right_ui`), served by the one `testlab_server`. Each tool can be used alone, in any order; choosing a tool loses nothing of another.
 
 What this slice does not draw (the top bar shows only what works): the other entries (Dummy data, Anonymise, Recipe ids, Stack batches), step 5 "Check for HOME" and the check against a recipe,
@@ -17,7 +17,7 @@ What this slice does not draw (the top bar shows only what works): the other ent
 Imports only libraries, `app/shared` and `app/testlab` (`test_import_boundary`, rules T1 to T4).
 
 # @deps
-# provides: function:testlab_ui, function:testlab_menu_ui, function:testlab_right_ui, function:earlier_tools_ui, constant:RIGHT_SLOT, function:testlab_server
+# provides: function:testlab_ui, function:testlab_menu_ui, function:testlab_right_ui, function:other_tools_ui, constant:RIGHT_SLOT, function:testlab_server
 # consumes: app/testlab/model.py, app/testlab/words.py, app/testlab/settings.py, shiny
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/testlab_screen_app.py, app/tests/test_testlab_screen_browser.py
 # doc: .claude/design/spaces/TEST_LAB.md (sections 3, 4, 14), config/ui/theme.css (section 48)
@@ -99,7 +99,7 @@ def _set(ns_id: str, payload: str) -> str:
 
 @module.ui
 def testlab_menu_ui():
-    """The LEFT panel of the frame: one section per tool, drawn by the output `menu` (the open tool shows its content: the steps of "Prepare and check files", a line for each earlier tool)."""
+    """The LEFT panel of the frame: one section per tool, drawn by the output `menu` (the open tool shows its content: the steps of "Prepare and check files", a line for each other tool)."""
     return ui.div(ui.output_ui("menu"), class_="spv-tl-menu")
 
 
@@ -143,12 +143,12 @@ def testlab_ui():
             class_="spv-tl-screen"))
 
 
-def earlier_tools_ui() -> list:
-    """The CENTRE of the frame for the earlier tools (D-1187: they stay until their successors are tested): one conditional panel each, shown while that tool is open in the menu. The outputs are the
-    ones the earlier handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
+def other_tools_ui() -> list:
+    """The CENTRE of the frame for the other tools (Dummy data, Anonymise): one conditional panel each, shown while that tool is open in the menu. The outputs are the
+    ones their handlers fill (`test_lab_handlers.py`); they are in the page once, so what a user typed in a tool stays when she goes to another tool and comes back."""
     return [ui.panel_conditional(f"input['tl-tool'] == '{key}'",
                                  ui.div(tool_banner(words.banner_line(name, note)), ui.div(ui.output_ui(output_id), class_="spv-tl-centre"), class_="spv-tl-stack"))
-            for key, name, note, output_id in words.EARLIER_TOOLS]
+            for key, name, note, output_id in words.OTHER_TOOLS]
 
 
 @module.server
@@ -240,7 +240,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.tool)
     def _tool_chosen():
         chosen = str(input.tool())
-        if chosen in {words.TOOL_PREPARE} | {t[0] for t in words.EARLIER_TOOLS} and chosen != tool.get():
+        if chosen in {words.TOOL_PREPARE} | {t[0] for t in words.OTHER_TOOLS} and chosen != tool.get():
             tool.set(chosen)
 
     @reactive.effect
@@ -431,7 +431,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 rows.append(ui.div(words.STEP5_NOTE, class_="spv-tl-nodenote"))      # PROVISIONAL: step 5 of the design is not built (TL9b)
         steps = ui.div(*rows, class_="spv-tl-tree", id=ns("steps_nav"))
         sections = [_section(words.TOOL_PREPARE, words.ENTRY, steps, here)]
-        sections += [_section(key, name, ui.div(note, class_="spv-tl-nodenote"), here) for key, name, note, _out in words.EARLIER_TOOLS]
+        sections += [_section(key, name, ui.div(note, class_="spv-tl-nodenote"), here) for key, name, note, _out in words.OTHER_TOOLS]
         return ui.div(*sections, class_="accordion accordion-flush", role="navigation", **{"aria-label": words.MENU_LABEL})
 
     # -- step 1

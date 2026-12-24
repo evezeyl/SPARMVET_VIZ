@@ -5,10 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "test_lab"
 version = "0.1.0"
-description = "SPARMVET_VIZ Test Lab: synthetic data generation, data analysis recipe extraction, and key reconciliation"
+description = "SPARMVET_VIZ Test Lab: preparing and checking data files, dummy data, anonymisation and recipe extraction"
 dependencies = [
     "polars>=1.0.0",
-    "numpy>=2.0.0",
     "openpyxl>=3.0.0",
     "pyyaml>=6.0.0",
     "fastexcel>=0.11.0",

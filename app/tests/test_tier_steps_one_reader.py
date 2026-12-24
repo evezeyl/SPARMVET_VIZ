@@ -44,8 +44,6 @@ ALLOWED = {
     "libs/utils/src/utils/recipe_branch.py": (1, "the branch actions EDIT a recipe's text: `_steps_place` reads the steps written in the tier that steps are copied from or to (to know whether to add the list or to insert into it); it runs nothing (BP-S12a)"),
     "app/blueprint/screen_model.py": (2, "the new BLUEPRINT screen EDITS a recipe's text: `_tier_edit_for_new` adds a step to the author's `steps` list of a tier 1 or of a named place (or adds the key); it does not run steps"),
     "app/modules/data_analysis_recipe_validator.py": (5, "reads the steps of an UPLOADED fragment file (an author's file): the checker refuses audit keys there"),
-    "libs/id_reconciliation/src/id_reconciliation/data_structures.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
-    "libs/id_reconciliation/src/id_reconciliation/id_transformation.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
 }
 
 # files that RUN, follow or count the steps of a tier -> {helper name: the number of CALLS of it in the file}. The count is exact: a site that is dropped, or switched to

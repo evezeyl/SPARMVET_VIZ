@@ -29,7 +29,7 @@ OPERATOR_FILES = {
     # the from: migration and its golden check: the operator's own recipes and mapping file; the reader of the recipes and of the scalars of one recipe
     "libs/utils/src/utils/from_migration.py", "assets/scripts/migrate_from_keyword.py", "assets/scripts/golden_vs_s0.py",
     # a configuration file the user names on the command line of a script or tool of their own
-    "libs/ingestion/src/ingestion/excel_handler.py", "libs/test_lab/src/test_lab/extractor.py", "libs/test_lab/src/test_lab/aqua_synthesizer.py",
+    "libs/ingestion/src/ingestion/excel_handler.py", "libs/test_lab/src/test_lab/extractor.py",
     # reads a recipe text in order to edit it; it refuses anchors and aliases itself, with its own sentence (EditRefused, "edit it as text")
     "libs/utils/src/utils/recipe_edit.py",
     # the loaders themselves
@@ -137,14 +137,6 @@ def test_a_decision_record_with_a_shortcut_is_refused():
     from test_lab.assistant import RECORD_FIRST_LINE, AssistantError, read_record
     with pytest.raises(AssistantError, match="cannot be read"):
         read_record(RECORD_FIRST_LINE + "\n" + ALIAS)
-
-
-def test_an_id_transformation_with_a_shortcut_is_refused_and_quoted_signs_are_read():
-    from id_reconciliation.data_structures import IdTransformation
-    base = "ref_column: a\ntarget_column: b\nmetadata: {note: \"x * y & z\"}\n"
-    assert IdTransformation.from_yaml(base).metadata == {"note": "x * y & z"}
-    with pytest.raises(Exception, match="shortcut"):
-        IdTransformation.from_yaml(base + "steps: &s []\n")
 
 
 def test_the_recipe_text_editor_refuses_an_alias_with_its_own_sentence():

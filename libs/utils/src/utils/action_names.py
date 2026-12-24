@@ -5,7 +5,7 @@ An action name written as a string in a consumer (the audit translator, the asse
 stale when the action is renamed. Consumers read the name from here instead; a test in `libs/transformer` fails when a
 constant names no registered action, and when a registered name of the new vocabulary is spelled as a string outside
 the registry. The constants live in `libs/utils` (Tier 1) so that libraries that may not import `transformer`
-(`test_lab`, `id_reconciliation`) can read them.
+(`test_lab`) can read them.
 
 Only names that a consumer needs are listed; add one with its first consumer.
 
@@ -14,7 +14,6 @@ Only names that a consumer needs are listed; add one with its first consumer.
 #           constant:STR_STRIP_CHARS, constant:STR_REPLACE_ALL, constant:UNIQUE, constant:DROP_NULLS, constant:SORT, constant:SAMPLE, constant:JOIN_ASOF, constant:JOIN_WHERE, constant:GROUP_BY, constant:GROUP_BY_DYNAMIC, constant:ROLLING, constant:TOP_N_OTHER, constant:HEAD, constant:TAIL, constant:SLICE,
 #           constant:REMOVE, constant:RENAME, constant:LIMIT, constant:GATHER_EVERY, constant:WITH_ROW_INDEX, constant:SUM, constant:CUM_SUM, constant:CUM_COUNT, constant:RANK, constant:FILL_NULL, constant:TOP_K, constant:BOTTOM_K, constant:DROP_NANS, constant:PIVOT, constant:UNPIVOT, constant:UNNEST, constant:POSITION_ACTIONS, constant:REMOVED_ACTIONS, constant:TIER1_ONLY
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/contract_migration.py, libs/utils/src/utils/key_drop.py, libs/transformer/tests/test_action_names.py,
-#              libs/id_reconciliation/src/id_reconciliation/recipe_steps.py,
 #              libs/utils/src/utils/t3_translator.py, libs/transformer/src/transformer/data_assembler.py,
 #              libs/transformer/src/transformer/data_wrangler.py
 # doc: .claude/design/recipe_format_spec.md (R4)

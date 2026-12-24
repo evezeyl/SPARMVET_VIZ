@@ -1,6 +1,6 @@
 # Test Lab SDK (formerly `generator_utils`)
 
-The **Test Lab SDK** (`libs/test_lab`, renamed from `generator_utils` in ADR-084) is the architectural engine responsible for preparing files and generating high-integrity synthetic data. A first recipe from data files is made in BLUEPRINT, not here. It is a headless library whose classes are wired directly into the Test Lab Shiny UI (`app/handlers/test_lab_handlers.py`) — see below under "GUI Integration". The visual, drag-and-drop pipeline designer this page once anticipated as future work has since shipped, separately, as the **Blueprint Architect** (ADR-039/040/074/075/082) — see [`blueprint_architect.qmd`](blueprint_architect.qmd) for that tool. Blueprint Architect does not depend on this SDK.
+The **Test Lab SDK** (`libs/test_lab`, renamed from `generator_utils` in ADR-084) is the architectural engine responsible for preparing and checking data files, making dummy data and anonymising. A first recipe from data files is made in BLUEPRINT, not here. It is a headless library whose classes are wired directly into the Test Lab Shiny UI (`app/handlers/test_lab_handlers.py`) — see below under "GUI Integration". The visual, drag-and-drop pipeline designer this page once anticipated as future work has since shipped, separately, as the **Blueprint Architect** (ADR-039/040/074/075/082) — see [`blueprint_architect.qmd`](blueprint_architect.qmd) for that tool. Blueprint Architect does not depend on this SDK.
 
 
 ## The stages
@@ -21,12 +21,11 @@ Each stage can be used on its own:
 - **Process**: Normalizes each sheet into a standardized `.tsv` for the Ingestion layer.
 - **Benefit**: Removes reliance on proprietary binary formats early in the pipeline.
 
-### Stage C: Aqua Synthetic Suite (`AquaSynthesizer`)
-- **Focus**: Relational Integrity.
-- **Process**: Samples the specific categorical pools and numeric ranges from "Ground Truth" data to generate valid synthetic isolates.
-- **The PK Anchor Pool**: Uses an "Anchor Key" strategy to ensure that synthetic hits in analysis tables (MLST, Virulence) correctly reference existing samples in the metadata table, solving the **PK Mismatch** blocker.
+### Stage B: Prepare and check files (`test_lab.cleaning`, `test_lab.assistant`)
+- **Input**: text files and the tabs you tick of Excel workbooks, checked together.
+- **Process**: the checks suggest (unusual spaces, ids that look alike or are missing from a file, similar spellings); you decide; corrected copies are written with a record of every change. Your files are not changed.
 
-### Stage C2: Dummy data with shared ids (`test_lab.dummy`)
+### Stage C: Dummy data with shared ids (`test_lab.dummy`)
 - **Focus**: Fake data for public examples and for working with an AI, from your own files. **This is not anonymisation**: the values are your real values, copied as they are; the tool lists the columns that hold real values before it writes.
 - **Several files in one run** (for example three data tables and one metadata table). You name the id column of each file (it is never guessed from its name; it need not be unique; a file may have none). One real id gets the same fake id (`ID0001`, ...) in every file, so the files can still be joined; a repeated id stays repeated and no new repeat is made.
 - **Other columns**: picked at random, with repetition, from the distinct values of the column in the file. Every distinct value appears at least once (an empty cell counts as a value). When fewer lines are made than a column has distinct values, the tool warns and names the column. A column can be set to "invented" (made from its type). Headers are kept as written. Each output has the line count of its input unless you ask for another number for a file. With more lines, ids that were on one line stay on one line: the extra lines get new fake ids (the same in every file; they have no real id; with `--keep-id-map` they are written in the id map as rows with an empty real id, so a later run with `--ids-from` never numbers them again; without the map a later run cannot know them). A file with repeated ids gets new ids that repeat about as the ids of the file do. Every file with one line per id (a metadata file) is extended automatically with the new ids, even if you asked no more lines for it; the plan (`--dry-run`, or the table on the screen) says which files get new ids and which are extended.
@@ -34,31 +33,21 @@ Each stage can be used on its own:
 - **Same input, same choices and same seed give the same files.** A record file (`dummy_data.yaml`, no real value) says what was done. The id map (real id, fake id) holds real ids, so it is written only when you ask (`--keep-id-map`) and kept with your real data; a later run reads it (`--ids-from`) so a new file gets the same fake ids.
 - **Command**: `python -m test_lab.dummy FILE [FILE ...] --out-dir DIR --id-column FILE COLUMN [--group FILE COL COL] [--invent FILE COL] [--lines FILE N] [--seed N] [--keep-id-map] [--ids-from MAP] [--dry-run]` (`--help` explains each option). The same function is behind the **Dummy data** section of TEST_LAB.
 
-### Stage D: Relational Reconciliation (`IDReconciliationEngine`)
-- **Focus**: Cleaning and Alignment of Primary/Secondary Keys.
-- **Library**: `libs/id_reconciliation/` — use `IDReconciliationEngine` directly.
-- **Match Types**:
-    - **exact**: 1:1 identical string match (certainty 1.0).
-    - **pattern**: Prefix/suffix removal, case normalisation, or delimiter swap detected automatically (certainty 0.95).
-    - **fuzzy**: Token-set ratio via rapidfuzz, delimiter-normalised (certainty 0.0–0.99).
-    - **unmatched**: No match found (certainty 0.0).
-- **Boundary Protection**: `suggest_regex` in `libs/utils/src/utils/id_patterns.py` uses non-alphanumeric boundary guards `(?:^|[^a-zA-Z0-9])` to prevent partial ID collisions (e.g., `x100w2` does not match `x100w20`).
-- **Overlap Summary**: `engine.precheck_compatibility(ref_ids, target_ids)` returns overlap count, percentage, and top-3 pattern suggestions before running a full reconciliation.
-- **Cleaning steps for a recipe**: `engine.generate_transformation(...)` gives the cleaning steps in the library's own step language (`lowercase`, `regex_replace`, ...; they name no column and are not recipe actions). `recipe_steps(id_transformation, column)` writes them as steps of a data analysis recipe (`polars_str_replace_all`, `polars_with_columns`, ...) on the column you name. The app has no control that uses it. The tables of both step languages are in `libs/id_reconciliation/README.md`.
+### Stage D: Anonymise (`test_lab.anonymiser`)
+Replaces the ids of a set of prepared copies by codes and writes a mapping file. It is a pseudonymiser: the other columns are not changed.
 
 ## GUI Integration (shipped)
 
 The logic within `test_lab` is strictly **UI-Agnostic** — no UI dependencies are permitted in
 the library core (`rules_test_lab.md` Absolute Prohibition #1). That headless design pays off
-in `app/handlers/test_lab_handlers.py` (990 lines), which already imports and wires the SDK
-classes directly into the Test Lab Shiny panel, gated by `test_lab_enabled`:
+in `app/handlers/test_lab_handlers.py` and `app/testlab/`, which wire the SDK
+into the Test Lab Shiny panel, gated by `test_lab_enabled`:
 
 - **Headless Engine**: No UI dependencies are permitted in the library core.
-- **Shipped wiring**: `AquaSynthesizer` (synthetic data generation form), and `Anonymiser` are each imported and instantiated directly inside `test_lab_handlers.py`
-  reactive handlers. Each tool runs to completion and returns a downloadable artifact (ADR-084 §1, stateless-tool principle)
+- **Shipped wiring**: `app/testlab/` (Prepare and check files) and `app/handlers/test_lab_handlers.py` (Dummy data, Anonymise) call the library. Each tool runs to completion and returns a downloadable file (ADR-084 §1, stateless-tool principle)
   rather than persisting session state.
 
 ## Operational Standards
 
 - **Basename Consistency**: Always name your data analysis recipe files according to their primary ID.
-- **Synthetic Verification**: Before deploying to a new environment, use the SDK to generate a "Fake Dataset" to verify the end-to-end pipeline integrity.
+- **Dummy data check**: before deploying to a new environment, you can make dummy files from your own files (Dummy data) and run the pipeline on them. They are not anonymised.

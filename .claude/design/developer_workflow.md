@@ -35,7 +35,7 @@ independent tools can be *used together* — and where the seams between them si
 
 **The workflow is a map, not a wizard.** Each tool is independently useful and can be entered
 directly. A user who only needs to convert an Excel file uses "Prepare and check files" and leaves. A
-user who only needs synthetic test data uses AquaSynthesizer and leaves. Nothing forces a user
+user who only needs test data uses Dummy data and leaves. Nothing forces a user
 through earlier stages they do not need.
 
 This is a hard constraint, not a preference — it is the TEST_LAB **Stateless Tool Principle**
@@ -76,9 +76,8 @@ stage their data and goal require.
 | Tool | Produces | Standalone use |
 |---|---|---|
 | **Prepare and check files** | Corrected TSV copies (from XLSX and CSV too) and a record | "I just need clean TSVs" |
-| **ID Reconciliation** | Verified ID matches + id transformation (YAML) | "Do my files' IDs line up?" |
 | **Anonymiser** | Anonymised TSV(s) + mapping TSV | "Make this safe to share" |
-| **AquaSynthesizer** | Synthetic TSV + config (demo or stress-test) | "Give me test/edge-case data" |
+| **Dummy data** | Dummy TSV files from your own files, with the same fake ids | "Give me test data" |
 
 ### Stage 2 — Build pipeline (BLUEPRINT)
 
@@ -176,9 +175,7 @@ Every row above is "export here, choose there" or "copy by hand." No control rea
                           │                                                                 │
   raw files ──► Check    ─┼─► clean TSVs ─────────────────────────────────────────────┐ │
    (xlsx/csv)             │       │                                                  │ │
-                          │       ├──────────────► AquaSynthesizer ──► synthetic TSV │ │
-                          │       ▼                                                  │ │
-                          │   ID Reconciliation ──► verified matches + step list     │ │
+                          │       ├──────────────► Dummy data ──► dummy TSV files    │ │
                           │       │                                                  │ │
                           │       └────────► Anonymiser ──► anon TSV + mapping ──────┤ │
                           │                                                          │ │
