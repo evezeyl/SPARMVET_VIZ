@@ -84,7 +84,7 @@ elements:
       ui_label: {kind: text, help: "The name of the column shown in the app"}
       categories: {kind: text_list, help: "The levels of an Enum, in their order"}
       precision: {kind: whole_number, help: "The number of digits of a Decimal"}
-      scale: {kind: whole_number, help: "The number of digits after the point of a Decimal"}
+      scale: {kind: whole_number, help: "The number of digits after the point of a Decimal; required for a Decimal (FD08)"}
       format: {kind: text, help: "How a date or a time is written in the file, for example %Y-%m-%d"}
       time_unit: {kind: text, help: "The unit of a Datetime: ns, us or ms"}
       time_zone: {kind: text, help: "The time zone of a Datetime, for example Europe/Oslo"}

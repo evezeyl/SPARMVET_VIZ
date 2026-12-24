@@ -44,7 +44,7 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: function:apply_in_memory, class:Compound, function:prefill_input_fields, function:set_field_type, function:set_field_format, function:set_field_scale, function:delete_field, function:set_value, function:add_key, function:remove_key, function:rename_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:RenameKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
@@ -1422,6 +1422,20 @@ def set_field_format(table_path: Sequence[PathPart], field: str, form: str, *, p
             raise EditRefused(f"The field {field} has no format to remove")
         return RemoveKey(path + ("format",))
     return SetValue(path + ("format",), text) if present else AddKey(path, "format", text)
+
+
+def set_field_scale(table_path: Sequence[PathPart], field: str, scale: str, *, present: bool) -> Edit:
+    """The edit that writes how many digits after the point the Decimal `field` keeps (`scale`); an empty text removes the key. `present`: the field has the key now.
+    A text that is not a whole number is refused here; what a number cannot be is said by the checker (FD08)."""
+    path = tuple(table_path) + ("input_fields", field)
+    text = str(scale).strip()
+    if not text:
+        if not present:
+            raise EditRefused(f"The field {field} has no scale to remove")
+        return RemoveKey(path + ("scale",))
+    if not text.isdigit():
+        raise EditRefused(f"The scale of {field} is a whole number (the digits after the point), not {text!r}")
+    return SetValue(path + ("scale",), int(text)) if present else AddKey(path, "scale", int(text))
 
 
 def delete_field(table_path: Sequence[PathPart], field: str) -> RemoveKey:

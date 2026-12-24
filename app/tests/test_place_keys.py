@@ -54,8 +54,8 @@ def _edit(raw: dict, path: list, value) -> dict:
     return out
 
 
-def test_the_cache_version_is_7():
-    assert ENGINE_CACHE_VERSION == "7"
+def test_the_cache_version_is_8():
+    assert ENGINE_CACHE_VERSION == "8"
 
 
 def test_a_named_t2_key_is_its_tier1_key_then_s2():

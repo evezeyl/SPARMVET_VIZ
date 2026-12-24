@@ -29,7 +29,9 @@ import polars as pl
 
 from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
-from utils.formula_check import FormulaError, evaluate_formula
+from utils.fix_text import split_fix
+from utils.formula_check import YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
+from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
 from utils.ui_schema import step_problems
@@ -92,7 +94,7 @@ HINTS: Dict[str, dict] = {
     "validate": {"widget": "enum", "options": ["m:m", "1:m", "m:1", "1:1"]},
     "aggregate_function": {"widget": "enum", "options": ["min", "max", "first", "last", "sum", "mean", "median", "len"]},
     "column_naming": {"widget": "enum", "options": ["auto", "combine"]},
-    "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": list(text_dtype_names())},
+    "dtype": {"widget": "dtype_picker", "label": "Polars dtype", "options": [name for name in text_dtype_names() if name != "Decimal"]},   # ST19
 }
 # maintain_order of join is an enum of strings (Polars), of every other call a bool
 JOIN_ORDER = {"widget": "enum", "options": ["none", "left", "right", "left_right", "right_left"]}
@@ -190,15 +192,51 @@ def _dtype(name: str):
     return dtype
 
 
-def _formula(text: str):
-    """A Polars expression written as text, checked before it runs (`utils.formula_check`, spec section 15)."""
+def _formula(text: str, schema=None):
+    """A Polars expression written as text, checked before it runs (`utils.formula_check`, spec section 15). `schema` is the table it is applied to."""
     try:
-        return evaluate_formula(text)
+        return evaluate_formula(text, schema)
     except FormulaError as exc:
         raise TransformationError(f"The formula {text!r} is refused: {exc}",
                                   tip="Write a Polars expression built from pl.col, pl.lit, pl.when and Expr methods, for example pl.col('x') * 2")
     except Exception as exc:  # noqa: BLE001 - a syntax error or a Polars error in a formula
         raise TransformationError(f"Failed to evaluate the formula {text!r}: {exc}", tip="Write a valid Polars expression, for example pl.col('x') * 2")
+
+
+def _refuse_years_not_written(action: str, lf: pl.LazyFrame, texts, schema, *, whole: bool = False) -> None:
+    """A formula that reads a date with `%Y` accepts a two-digit year and reads `24` as the year 24: refused when the data shows it, in the words of a declared column
+    (PROVISIONAL, item 418). `whole`: the formula is one value per row, so its result is judged (a `%y` branch may give the value that is used); otherwise each
+    reading call is judged on the rows the step gets. What cannot be computed on those rows (the inside of a list) is not judged.
+
+    The texts are formulas the caller has already read through `_formula`; here they are only evaluated again."""
+    for text in texts:
+        readers = four_digit_year_readers(text)
+        if not readers:
+            continue
+        judged = list(readers)
+        if whole:
+            try:
+                if isinstance(lf.select(evaluate_formula(text, schema)).collect_schema().dtypes()[0], (pl.Date, pl.Datetime)):
+                    judged = [(None, text, readers[0][2])]
+            except Exception:  # noqa: BLE001 - the step says what is wrong with its formula
+                continue
+        for receiver, value, form in judged:
+            sources = [r for r, _c, _f in readers] if receiver is None else [receiver]
+            try:
+                read = evaluate_formula(value, schema)
+                year = read.dt.year()
+                written = year.cast(pl.String).str.zfill(4)
+                unwritten = [~evaluate_formula(source, schema).cast(pl.String).str.contains(written, literal=True).fill_null(False) for source in sources]  # empty: not written there
+                rows = lf.select(text=pl.coalesce([evaluate_formula(source, schema).cast(pl.String) for source in sources]), year=year, short=(year < 1000) & pl.all_horizontal(unwritten)) \
+                    .filter(pl.col("short")).unique(maintain_order=True).head(3).collect()
+            except Exception:  # noqa: BLE001 - not computable on these rows; the step itself says what is wrong with it
+                continue
+            if rows.height:
+                shown = ", ".join(f"{row['text']!r} (read as the year {row['year']})" for row in rows.to_dicts())
+                raise TransformationError(
+                    f"step {action}: a date is read from text with the format {form!r}. The data holds the value{'s' if rows.height > 1 else ''} {shown}: "
+                    f"{YEAR_NOT_WRITTEN}",
+                    tip="Suggestion: write %y in the format if the year has two digits, or correct the data. A year before 1000 is written with four digits (0024).")
 
 
 def _checked(action: str, spec: dict) -> dict:
@@ -280,7 +318,9 @@ _frame("polars_unpivot", "unpivot", "Wide table to long table (Polars LazyFrame.
 
 
 def _with_columns(lf, spec, target):
-    named = {name: _formula(text) for name, text in spec["named_exprs"].items()}
+    schema = lf.collect_schema()
+    named = {name: _formula(text, schema) for name, text in spec["named_exprs"].items()}
+    _refuse_years_not_written("polars_with_columns", lf, spec["named_exprs"].values(), schema, whole=True)
     return lf.with_columns(**named)
 
 
@@ -320,7 +360,9 @@ def _group_by_schema():
 
 def _group_by_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     clean = _checked("polars_group_by", spec)
-    aggs = {name: _formula(text) for name, text in clean["named_aggs"].items()}
+    schema = lf.collect_schema()
+    aggs = {name: _formula(text, schema) for name, text in clean["named_aggs"].items()}
+    _refuse_years_not_written("polars_group_by", lf, clean["named_aggs"].values(), schema)
     if not clean["by"]:
         return lf.select(**aggs)
     return lf.group_by(clean["by"], maintain_order=clean["maintain_order"]).agg(**aggs)
@@ -357,7 +399,7 @@ def _refuse_silent_truncation(lf: pl.LazyFrame, columns, dtype) -> None:
     if not (isinstance(dtype, type) and issubclass(dtype, pl.DataType) and dtype.is_integer() or getattr(dtype, "is_integer", lambda: False)()):
         return
     schema = lf.collect_schema()
-    for column in columns:
+    for column in columns_named(columns, schema.names()):
         if column in schema and schema[column].is_float():
             lost = (lf.select(pl.col(column).filter(pl.col(column).is_finite() & (pl.col(column) != pl.col(column).floor())))
                     .head(3).collect()[column].to_list())
@@ -365,6 +407,18 @@ def _refuse_silent_truncation(lf: pl.LazyFrame, columns, dtype) -> None:
                 raise TransformationError(
                     f"step polars_cast: column {column!r} holds values with decimals ({lost}); casting to {dtype} would drop them silently",
                     tip="Round first in a step of its own (polars_round with decimals: 0, or the rule you want), then cast")
+
+
+def _refuse_dates_from_text(lf: pl.LazyFrame, columns, dtype) -> None:
+    """A cast of a text column to a date, a date-time or a time reads it in a form that nobody wrote: refused (item 418, the rule of a declared column)."""
+    name = getattr(dtype, "__name__", type(dtype).__name__)
+    if name not in FORMAT_EXAMPLES:
+        return
+    schema = lf.collect_schema()
+    for column in columns_named(columns, schema.names()):
+        if column in schema and schema[column] in (pl.String, pl.Categorical, pl.Enum):
+            what, fix = split_fix(text_cast_message(f"polars_cast of the column {column!r}", name))
+            raise TransformationError(f"step polars_cast: {what}", tip=fix)
 
 
 def _expr(action, path, description, example, rules=None):
@@ -376,7 +430,11 @@ def _expr(action, path, description, example, rules=None):
             kwargs["dtype"] = _dtype(kwargs["dtype"])
         columns = spec["columns"]
         if action == "polars_cast":
+            if spec.get("dtype") == "Decimal":
+                what, fix = decimal_cast_refusal(columns)
+                raise TransformationError(f"step polars_cast: {what}", tip=f"Suggestion: {fix}")
             _refuse_silent_truncation(lf, columns, kwargs["dtype"])
+            _refuse_dates_from_text(lf, columns, kwargs["dtype"])
         base = pl.col(columns)
         for part in owner[1:]:                       # the namespace: str, list, dt
             base = getattr(base, part)

@@ -75,3 +75,19 @@ def test_two_date_columns_are_judged_one_by_one():
 def test_the_check_can_fail(monkeypatch):
     monkeypatch.setattr(recipe_check._Check, "date_format", lambda self, definition, type_name, path: None)
     assert fd07(mutated(set_v(type="Date"))) == []
+
+
+@pytest.mark.parametrize("type_name, form, words", [
+    ("Datetime", "%d/%m/%Y %I:%M", "12-hour clock (%I) without %p"),
+    ("Time", "%I:%M", "12-hour clock (%I) without %p"),
+    ("Datetime", "%Y-%m-%d %H", "an hour without the minutes (%M)"),
+    ("Time", "%H", "an hour without the minutes (%M)"),
+])
+def test_the_message_names_the_clock_part_that_is_wrong(type_name, form, words):
+    problem = format_problem(type_name, form)
+    assert words in problem and "cannot give the year" not in problem
+
+
+@pytest.mark.parametrize("form", ["%d/%m/%Y %I:%M %p", "%Y-%m-%d %T", "%Y-%m-%d", "%Y-%m-%d %R"])
+def test_a_format_with_a_whole_clock_or_no_clock_is_accepted_for_a_datetime(form):
+    assert format_problem("Datetime", form) is None

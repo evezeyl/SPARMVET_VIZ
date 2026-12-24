@@ -38,7 +38,7 @@ from app.blueprint import words
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
-from utils.polars_types import FORMAT_EXAMPLES
+from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 from utils.recipe_forms import choices as form_choices
 from utils.strict_yaml import dump_plain
 
@@ -56,6 +56,7 @@ def _click(ns_id: str, payload: Any) -> str:
 
 
 def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
+    df = exact_times_as_text(df)
     head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
     body = []
     for row in df.head(limit).iter_rows():
@@ -252,25 +253,35 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     # ------------------------------------------------------------------ export for HOME and export of the session (design 6.2, 6.4, 8.1, 8.2)
     @render.ui
-    def export_panel():
+    def export_home_note():
+        """The words of the Export for HOME box, apart from it: they follow the recipe, and the box (with the folder the user types) is not drawn again for that."""
         rev.get()
+        m = model.get()
+        if m is None:
+            return ui.div()
+        return ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
+                      "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note")
+
+    @render.ui
+    def export_panel():
+        # Not `rev`: a redraw of the box can overwrite what is being typed. Each box has its own folder input, so one never takes the other's folder.
         kind = export_kind.get()
         m = model.get()
         if not kind or m is None:
             return ui.div()
+        target_id = "export_home_target" if kind == "home" else "export_session_target"
         with reactive.isolate():                       # a click must not draw the box again (R4); the folder the user wrote is kept
-            folder = val("export_target", "") or str(m.default_export_folder())
+            folder = val(target_id, "") or str(m.default_export_folder())
         if kind == "home":
             return ui.div(
-                ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
-                       "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note"),
-                ui.input_text("export_target", "Write the folder into", value=folder, width="100%"),
+                ui.output_ui("export_home_note"),
+                ui.input_text("export_home_target", "Write the folder into", value=folder, width="100%"),
                 ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
                 ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
         return ui.div(
             ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
                    "It keeps unfinished work too.", class_="spv-bp-note"),
-            ui.input_text("export_target", "Write the zip file into", value=folder, width="100%"),
+            ui.input_text("export_session_target", "Write the zip file into", value=folder, width="100%"),
             ui.input_checkbox("export_with_data", "Include the copies of the data files", value=False),
             ui.input_action_button("export_session_do", "Export session", class_="spv-bp-btn spv-bp-primary"),
             ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
@@ -297,7 +308,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.export_home_do)
     def _export_home_do():
         m = model.get()
-        target = (val("export_target", "") or "").strip()
+        target = (val("export_home_target", "") or "").strip()
         if m is None or not target:
             say("Write the folder to export into.")
             changed()
@@ -313,7 +324,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.export_session_do)
     def _export_session_do():
         m = model.get()
-        target = (val("export_target", "") or "").strip()
+        target = (val("export_session_target", "") or "").strip()
         if m is None or not target:
             say("Write the folder to export into.")
             changed()
@@ -1428,6 +1439,15 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         return ui.tags.input(type="text", value="" if current_format is None else str(current_format), placeholder=f"format, for example {example}" if example else "format",
                              class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Format of {name}"})
 
+    def _scale_input(name: str, type_name: str, current_scale, in_data):
+        """The `scale` of a Decimal column (item 417: required, never chosen by the app). Shown also when another type still has one, so it can be cleared."""
+        if type_name != "Decimal" and current_scale is None:
+            return None
+        script = f"Shiny.setInputValue({json.dumps(ns('scale_change'))}, {{name: {json.dumps(name)}, value: this.value}}, {{priority: 'event'}});"
+        hint = "digits after the point (scale)" if in_data is None else f"scale: the data file has up to {in_data} digits after the point"
+        return ui.tags.input(type="text", inputmode="numeric", value="" if current_scale is None else str(current_scale), placeholder=hint,
+                             class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Scale of {name}", "title": hint})
+
     # --- fields of a table (design 2.5)
     def fields_panel(m: ScreenModel, sel: Selection):
         rows = m.fields_of(sel)
@@ -1442,7 +1462,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             k = _key(r["name"])
             body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else "")),
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
-                                              _format_input(r["name"], r["type"], r["format"])),
+                                              _format_input(r["name"], r["type"], r["format"]),
+                                              _scale_input(r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)),
                                    ui.tags.td(ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
@@ -1490,6 +1511,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         act = input.format_change()
         name, value = act["name"], act["value"]
         finish(m.set_field_format(sel, name, value), lambda both: m.set_field_format(sel, name, value, change_shared=both))
+
+    @reactive.effect
+    @reactive.event(input.scale_change)
+    def _scale_change():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.scale_change()
+        name, value = act["name"], act["value"]
+        finish(m.set_field_scale(sel, name, value), lambda both: m.set_field_scale(sel, name, value, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.table_file)

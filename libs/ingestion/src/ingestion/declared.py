@@ -11,12 +11,13 @@ Why a module of its own: the order is part of the meaning (strip, then the words
 
 Consumed by: DataIngestor.ingest_declared (ingestor.py). If deleted: no recipe in format 1 can be read.
 """
+from decimal import Decimal
 from typing import Any, Dict, List
 
 import polars as pl
 
 from utils.errors import IngestionError
-from utils.polars_types import FORMAT_EXAMPLES, dtype_with_parameters, format_problem, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.recipe_check import spec as recipe_spec
 
 # @deps
@@ -63,6 +64,11 @@ def field_dtype(dataset_name: str, slug: str, field: Dict[str, Any]):
             first, second = FORMAT_EXAMPLES[name]
             raise _fail(f"Data schema '{dataset_name}', field '{slug}': the type is {name} and {problem}. The app does not guess how it is written.",
                         f"Write format for '{slug}', as the data is written: for example format: '{first}' or format: '{second}'.")
+    if name == "Decimal":
+        problem = decimal_problem(field)
+        if problem is not None:
+            raise _fail(f"Data schema '{dataset_name}', field '{slug}': the type is Decimal and {problem}. The app does not choose how many to keep.",
+                        f"Write scale for '{slug}', the number of digits after the point: for example scale: 2 or scale: 0.")
     try:
         return name, dtype_with_parameters(name, field)
     except KeyError as exc:
@@ -111,6 +117,65 @@ def _add_short_years(lf: pl.LazyFrame, fields: Dict[str, Any], short_years: Dict
                     "A year before 1000 is written with four digits (0024).")
 
 
+def _may_be_rounded(column: pl.Expr, scale: int) -> pl.Expr:
+    """The texts that can hold more digits after the point than the column keeps: more digits written, or a power of ten."""
+    return column.str.contains(rf"[eE]|\.\d{{{scale + 1},}}")
+
+
+def _add_rounded(lf: pl.LazyFrame, fields: Dict[str, Any], decimals: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each Decimal column that holds a value the declared scale would round."""
+    for slug, flag in decimals.items():
+        field = fields[slug]
+        candidates = lf.select(text=pl.col(slug).filter(flag).unique(maintain_order=True)).collect()["text"]
+        read = candidates.cast(dtype_with_parameters("Decimal", field), strict=False)
+        rounded = [text for text, value in zip(candidates.to_list(), read.to_list()) if Decimal(text) != value][:EXAMPLES]
+        if not rounded:
+            continue
+        shown = ", ".join(repr(v) for v in rounded)
+        problems.append(f"The column '{slug}' is declared as Decimal with scale {field['scale']} (digits after the point). "
+                        f"The data holds {_what_is_held(shown, len(rounded))}, which {'has' if len(rounded) == 1 else 'have'} more digits than that: "
+                        "no value is rounded.")
+        tips.append(f"Suggestion: raise `scale` of '{slug}' in the recipe, or declare '{slug}' Float64 (about 15 exact digits) or String; "
+                    "or correct the data.")
+
+
+def _outside_nanoseconds(column: pl.Expr, name: str, dtype, field: Dict[str, Any]) -> pl.Expr:
+    """True where nanoseconds give another day than microseconds for the same text: the engine wraps a date outside about 1677 to 2262 to a wrong one."""
+    with_ns = _parse(column, name, dtype, field).dt.date()
+    with_us = _parse(column, name, pl.Datetime("us", field.get("time_zone")), {**field, "time_unit": "us"}).dt.date()
+    return with_ns != with_us
+
+
+def _add_outside_nanoseconds(lf: pl.LazyFrame, fields: Dict[str, Any], outside: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each column in nanoseconds that holds a date the unit cannot hold."""
+    if not outside:
+        return
+    found = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in outside.items()]).collect()
+    for slug in outside:
+        values = found[slug][0].to_list()
+        if not values:
+            continue
+        shown = ", ".join(repr(v) for v in values)
+        problems.append(f"The column '{slug}' is declared as Datetime with time_unit ns, which holds only the years 1677 to 2262. "
+                        f"The data holds {_what_is_held(shown, len(values))}, outside that range: it would be read as another date.")
+        tips.append(f"Suggestion: remove `time_unit` of '{slug}' (microseconds hold these dates), or correct the data.")
+
+
+def _add_too_large(lf: pl.LazyFrame, fields: Dict[str, Any], too_large: Dict[str, pl.Expr], problems: List[str], tips: List[str]) -> None:
+    """One sentence and one suggestion for each Float column that holds a number its type would turn into infinity."""
+    if not too_large:
+        return
+    found = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in too_large.items()]).collect()
+    for slug in too_large:
+        values = found[slug][0].to_list()
+        if not values:
+            continue
+        shown = ", ".join(repr(v) for v in values)
+        problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The data holds {_what_is_held(shown, len(values))}, "
+                        f"which {'is' if len(values) == 1 else 'are'} too large for that type and would become infinite.")
+        tips.append(f"Suggestion: declare '{slug}' Float64 (up to about 1.8e308) or String, or correct the data.")
+
+
 def _what_is_held(shown: List[str], count: int) -> str:
     """'the value X' for one value, 'the values X, Y' for several."""
     return f"the value {shown}" if count == 1 else f"the values {shown}"
@@ -119,7 +184,9 @@ def _what_is_held(shown: List[str], count: int) -> str:
 def _type_hint(slug: str, type_name: str) -> str:
     """What to try when a column's values do not fit its type: the suggestion that makes sense for that type."""
     base = f"Suggestion: correct the data, or declare the type that column '{slug}' really has"
-    if type_name in ("Float64", "Float32", "Float16", "Decimal"):
+    if type_name == "Decimal":
+        return f"{base} (String if it is text). Suggestion: a number with more digits than `precision` of '{slug}' allows does not fit: raise `precision` (at most 38). "
+    if type_name in ("Float64", "Float32", "Float16"):
         return f"{base} (String if it is text). "
     if type_name.startswith(("Int", "UInt")):
         return f"{base} (Float64 for decimals, String if it is text). "
@@ -138,6 +205,9 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     parsed: List[pl.Expr] = []
     checks: Dict[str, pl.Expr] = {}
     short_years: Dict[str, pl.Expr] = {}
+    decimals: Dict[str, pl.Expr] = {}
+    too_large: Dict[str, pl.Expr] = {}
+    outside_ns: Dict[str, pl.Expr] = {}
     for slug, field in fields.items():
         field = field or {}
         name, dtype = field_dtype(dataset_name, slug, field)
@@ -161,6 +231,13 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
         checks[slug] = pl.col(slug).is_not_null() & _parse(pl.col(slug), name, dtype, field).is_null()
         if name in ("Date", "Datetime"):
             short_years[slug] = _year_not_written(pl.col(slug), name, dtype, field)
+        if name == "Datetime" and field.get("time_unit") == "ns":
+            outside_ns[slug] = _outside_nanoseconds(pl.col(slug), name, dtype, field)
+        if name.startswith("Float"):
+            # "inf" and "Infinity" written on purpose hold the letters "inf"; a number that is only too large does not
+            too_large[slug] = _parse(pl.col(slug), name, dtype, field).is_infinite() & pl.col(slug).str.to_lowercase().str.contains("inf", literal=True).not_()
+        if name == "Decimal":
+            decimals[slug] = _may_be_rounded(pl.col(slug), field["scale"]) & _parse(pl.col(slug), name, dtype, field).is_not_null()
     if not parsed:
         return lf
     # one pass finds every value that the declared type cannot read, so the error names the column and the values
@@ -183,6 +260,9 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
                             "which cannot be read as that type.")
             tips.append(_type_hint(slug, fields[slug]["type"]) + "Suggestion: list the word in null_values if it means missing.")
     _add_short_years(lf, fields, short_years, problems, tips)
+    _add_rounded(lf, fields, decimals, problems, tips)
+    _add_too_large(lf, fields, too_large, problems, tips)
+    _add_outside_nanoseconds(lf, fields, outside_ns, problems, tips)
     if problems:
         raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
     return lf.with_columns(parsed)

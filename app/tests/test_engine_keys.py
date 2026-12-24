@@ -316,8 +316,8 @@ def test_other_data_gives_other_keys():
 # --- the cache version ------------------------------------------------------------------------------------------------------
 
 
-def test_the_cache_version_is_7_and_a_version_6_key_is_another_key(monkeypatch):
-    assert table_keys.ENGINE_CACHE_VERSION == "7"
+def test_the_cache_version_is_8_and_a_version_6_key_is_another_key(monkeypatch):
+    assert table_keys.ENGINE_CACHE_VERSION == "8"
     raw = recipe()
     now = keys(raw)
     monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "6")

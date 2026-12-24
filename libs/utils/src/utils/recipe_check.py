@@ -40,7 +40,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 import polars as pl
 import yaml
 
-from utils import action_names, recipe_tiers
+from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of
 from utils.list_params import text_for_list
@@ -48,11 +48,11 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unse
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import exponent_columns, formula_problems
+from utils.formula_check import cast_problems, exponent_columns, formula_problems, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, dtype_with_parameters, format_problem, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
@@ -584,6 +584,7 @@ class _Check:
         if isinstance(fields_, dict):
             self.sum_advices(tiers, fields_)
             self.exponent_advices(tiers, fields_)
+            self.text_date_casts(tiers, self._declared_types(fields_), list(fields_))
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(tiers, [(table_id, fields_)], joins=False)
 
@@ -674,6 +675,8 @@ class _Check:
                     self.add("FD05", f"{path}.{key}", f"{key} is for {', '.join(users)}, not {type_}", f"remove {key}")
             if type_ in FORMAT_EXAMPLES:
                 self.date_format(definition, type_, path)
+            if type_ == "Decimal":
+                self.decimal_scale(definition, path)
             if type_ == "Enum" and not (isinstance(definition.get("categories"), list) and definition["categories"]
                                          and all(isinstance(c, str) for c in definition["categories"])):
                 self.add("FD05", f"{path}.categories", "an Enum needs its levels, in order", "write categories: [low, high]")
@@ -691,6 +694,17 @@ class _Check:
         self.add("FD07", f"{path}.format",
                  f"The column {column!r} of the table {table.rsplit('.', 1)[-1]!r} is declared {type_name}, and {problem}. The app does not guess how it is written.",
                  f"write format in the field, as the data is written: for example format: '{first}' or format: '{second}'")
+
+    def decimal_scale(self, definition: dict, path: str) -> None:
+        """FD08 (item 417): a Decimal column states how many digits it keeps after the point; no value is rounded without a word."""
+        problem = decimal_problem(definition)
+        if problem is None:
+            return
+        table, _, column = path.rpartition(".input_fields.")
+        key = "precision" if problem.startswith("precision") else "scale"
+        self.add("FD08", f"{path}.{key}",
+                 f"The column {column!r} of the table {table.rsplit('.', 1)[-1]!r} is declared Decimal, and {problem}. The app does not choose how many to keep.",
+                 "write scale in the field, the number of digits after the point: for example scale: 2 (1.25) or scale: 0 (whole numbers)")
 
     # -- steps
     def tiers(self, parent: Any, path: str, code: str, element: str, table_id: Any) -> "_Tiers":
@@ -934,6 +948,129 @@ class _Check:
                 return False  # the columns after this step are not known from the declarations
         return True
 
+    @staticmethod
+    def _declared_types(fields: dict) -> Dict[str, Any]:
+        found = {name: _declared_dtype(definition) for name, definition in fields.items()}
+        return {name: dtype for name, dtype in found.items() if dtype is not None}
+
+    def _types_after_tier1(self, table_id: Any) -> Optional[Tuple[Dict[str, Any], list]]:
+        """({column: type}, [columns]) of a source table as a join reads it, after its tier 1; None when its declaration or its steps do not say."""
+        schema = self.schema_bodies.get(table_id) if isinstance(table_id, str) else None
+        fields = schema.get("input_fields") if isinstance(schema, dict) else None
+        tier1 = schema.get("tier1") if isinstance(schema, dict) else None
+        steps = tier1.get("steps") or [] if isinstance(tier1, dict) else []
+        if not isinstance(fields, dict) or not fields or not isinstance(steps, list):
+            return None
+        types, known = self._declared_types(fields), list(fields)
+        actions = (self.catalogs or {}).get("actions") or {}
+        return (types, known) if self._text_date_segment(steps, "", types, known, actions, None) else None
+
+    def text_date_casts(self, tiers: "_Tiers", types_at_start: Dict[str, Any], columns_at_start: list) -> None:
+        """ST18 and ST06 (item 418): a type step or a formula that turns a text into a date without a written format, in a table or a join.
+
+        The type of a column is its declared type, followed along each chain of places through a `polars_cast`, a select, a drop, a rename and a fill of
+        empty values (the column keeps its type), and a join, which adds the columns of its right table. A column that a formula makes has no known type.
+        Any other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
+        actions = (self.catalogs or {}).get("actions") or {}
+        said: set = set()
+        for chain, _first in tiers.chains():
+            types, known = dict(types_at_start), list(columns_at_start)
+            for _place, steps_path, steps in chain:
+                if not self._text_date_segment(steps, steps_path, types, known, actions, said):
+                    break
+
+    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], known: list, actions: dict, said: Optional[set]) -> bool:
+        """One place of a chain; False when the columns after a step are not known. `types` and `known` are changed as the steps change them; `said` None: nothing is reported."""
+        def say(code: str, where: str, message: str) -> None:
+            if said is not None and (where, message) not in said:
+                said.add((where, message))
+                what, fix = split_fix(message)
+                self.add(code, where, what, fix)
+
+        for index, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                return False
+            name = step.get("action")
+            where = f"{steps_path}[{index}]"
+            if "right_ingredient" in step:      # a join: the columns of its right table are added (a column the left table already has keeps its type)
+                right = self._types_after_tier1(step["right_ingredient"])
+                if right is None:
+                    return False
+                if step.get("how") not in ("semi", "anti"):
+                    suffix = step.get("suffix", "_right")
+                    for column in right[1]:
+                        named = column if column not in known else f"{column}{suffix}"
+                        if named not in known:
+                            known.append(named)
+                            if column in right[0]:
+                                types[named] = right[0][column]
+                continue
+            if name == action_names.CAST:
+                columns, dtype = step.get("columns"), step.get("dtype")
+                if not isinstance(columns, list) or not isinstance(dtype, str) or not all(isinstance(c, str) for c in columns):
+                    return False
+                for column in columns_named(columns, list(known)):
+                    if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical, pl.Enum):
+                        say("ST18", f"{where}.dtype", text_cast_message(f"polars_cast of the column {column!r}", dtype))
+                    made = _declared_dtype({"type": dtype})
+                    if made is None:
+                        types.pop(column, None)
+                    else:
+                        types[column] = made
+                continue
+            schema = actions.get(name) if isinstance(name, str) else None
+            if isinstance(schema, dict):
+                for param, texts in _formula_texts(step, schema):
+                    for text in texts:
+                        if not formula_problems(text):  # a formula that is refused already is told once (ST06)
+                            for message in cast_problems(text, types):
+                                say("ST06", f"{where}.{param}", message)
+            if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
+                for made in step["named_exprs"]:
+                    types.pop(made, None)   # the type of a column made here is not known
+                    if made not in known:
+                        known.append(made)
+                continue
+            if isinstance(name, str) and name in JOIN_KEEPS_COLUMNS:
+                continue
+            if not self._follow_columns(step, types, known):
+                return False
+        return True
+
+    @staticmethod
+    def _follow_columns(step: dict, types: Dict[str, Any], known: list) -> bool:
+        """`types` and `known` after a select, a drop, a rename or a fill of empty values; False when the step is another one or cannot be read."""
+        if step.get("action") == action_names.FILL_NULL:     # the values are filled, the type stays; `target_column` gets the type of the column that is read
+            columns, target = step.get("columns"), step.get("target_column")
+            if target is None:
+                return True
+            if not isinstance(target, str) or not isinstance(columns, list) or len(columns) != 1 or not isinstance(columns[0], str):
+                return False
+            types.pop(target, None)
+            if columns[0] in types:
+                types[target] = types[columns[0]]
+            if target not in known:
+                known.append(target)
+            return True
+        effect = step_effects.effect_of(step)                # the one reading of these steps (`step_effects`)
+        if effect.kind == step_effects.KEEPS:                # only rows are removed, reordered or picked
+            return True
+        if effect.kind == step_effects.RENAME:
+            names = dict(effect.pairs)                       # all names change at once, so that two columns can swap
+            renamed = {names.get(column, column): dtype for column, dtype in types.items()}
+            types.clear()
+            types.update(renamed)
+            known[:] = [names.get(column, column) for column in known]
+        elif effect.kind == step_effects.SELECT:
+            known[:] = [column for column in effect.columns if column in known]
+        elif effect.kind == step_effects.DROP:
+            known[:] = [column for column in known if column not in effect.columns]
+        else:
+            return False
+        for column in [c for c in types if c not in known]:
+            del types[column]
+        return True
+
     def exponent_advices(self, tiers: "_Tiers", fields: dict) -> None:
         """ST17 (advice, never blocks): a formula that uses a column as exponent (`2 ** -pl.col('dCt')`) where the column is KNOWN to hold whole numbers.
 
@@ -1103,6 +1240,9 @@ class _Check:
                 continue
             for problem in step_problems(name, step, schema):
                 self.add(problem.code, f"{where}.{problem.param}" if problem.param else where, problem.message, problem.fix)
+            if name == action_names.CAST and step.get("dtype") == "Decimal":
+                what, fix = decimal_cast_refusal(step.get("columns"))
+                self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:
@@ -1203,6 +1343,9 @@ class _Check:
             ingredient_ids = self.join_from(join, path, jid)
             tiers = self.tiers(join, path, "J07", "join", jid)
             self.join_steps(tiers, path, ingredient_ids)
+            base = self._types_after_tier1(ingredient_ids[0]) if ingredient_ids else None
+            if base is not None:
+                self.text_date_casts(tiers, *base)
             self.metadata_join_rule(tiers, path, ingredient_ids)
             self.metadata_listed_not_joined_rule(tiers, path, ingredient_ids)
             first = self.declared_fields(ingredient_ids[0]) if ingredient_ids else None
