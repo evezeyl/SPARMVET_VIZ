@@ -17,30 +17,18 @@ graph LR
     classDef logic fill:#fff3e0,stroke:#e65100;
     classDef output fill:#f1f8e9,stroke:#33691e;
 
-    subgraph SDK ["Generator SDK: From Raw to Synthetic"]
+    subgraph SDK ["Test Lab SDK: preparing files"]
         direction LR
 
-        subgraph Extraction ["Stage A: Extraction"]
-            XLSX[".xlsx Workbook"]:::input
-            EX[XlsxExtractor]:::logic
-            TSV_RAW[".tsv Sheets"]:::output
-            XLSX --> EX --> TSV_RAW
-        end
+        XLSX[".xlsx Workbook or text files"]:::input
+        CHECK["Prepare and check files"]:::logic
+        COPIES["Corrected .tsv copies and record"]:::output
+        DUMMY["Dummy data"]:::logic
+        FAKE["Dummy files (not anonymised)"]:::output
+        ANON["Anonymise"]:::logic
+        CODED["Coded copies and mapping file"]:::output
 
-        subgraph Matching ["Stage D: Reconciliation"]
-            R[KeyReconciler]:::logic
-            MATCH["Matched / Orphan Report"]:::output
-            TSV_RAW --> R --> MATCH
-        end
-
-        subgraph Synthesis ["Stage C: Aqua Synthesis"]
-            A[AquaSynthesizer]:::logic
-            D[Synthetic 'Fake' Dataset]:::output
-            MATCH --> A
-            A --> D
-        end
+        XLSX --> CHECK --> COPIES
+        COPIES --> DUMMY --> FAKE
+        COPIES --> ANON --> CODED
     end
-
-    %% Reconciler acting as bridge
-    MATCH -->|"Keys for Join"| Assembler[DataAssembler]
-    D -->|"Verified Inputs"| Assembler

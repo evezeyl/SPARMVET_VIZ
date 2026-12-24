@@ -48,6 +48,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps, zip_check
+from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
@@ -409,6 +410,9 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         if same is not None:
             raise SessionSameRegister(same, zipped)
         target = manager.root / session_id
+        if is_any_link(target) and on_exists != "keep_both":      # a link is not replaced and not written over: it would be left beside the new folder
+            raise SessionImportRefused(f"{_REFUSED}: the stored session folder {target} is a link to another folder, and the app does not replace a link. "
+                                       "Put the session folder itself in place of the link and import again.")      # PROVISIONAL words
         if target.exists() and on_exists is None:
             raise SessionIdExists(session_id)
         return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists)

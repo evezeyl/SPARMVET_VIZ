@@ -1,0 +1,5 @@
+> Replaced on 2026-12-24 (D-1892) by the live text of `.claude/rules/rules_app_features_flags.md`. The lines below are the old lines that changed; they are not rules.
+
+  ├─ t3_sandbox_enabled             ← the audit: "Mode: Exploration | Audit" switch, Try and Add to audit pipeline, right sidebar audit panel
+  └─ data_ingestion_enabled         ← Multi-file upload, Excel converter, schema association
+6c. **FATAL: the audit needs the audit panel of HOME (Eve, 2026-12-23, item 331).** Purpose: every change of a result is recorded with its reason, so a user who can try an audit step must be able to add it. Context: the reason and the button "Add to audit pipeline" are in the audit panel of the right panel. Rule: if `t3_sandbox_enabled` and `interactivity_enabled` are both on, and the right panel of HOME has no `audit_stack` slot, is set to `visible: false`, or the file has no `workspaces` block, the app refuses to start and the error names the flag and what is missing. A panel that is only folded is not refused. The flags are those of the file together with the deployment's `app_features_override`.

@@ -61,7 +61,7 @@ A table of `data_schemas`, and the `metadata_schema`, that declares an entity id
 
 | Key | Description | Example |
 | --- | --- | --- |
-| `marker` | The name of the yes/no column the app adds: true on an added line, false on the table's own lines. A name of letters, digits and underscores that is not a field of the table and that no other table uses (when it is not, the app chooses a valid unique name and says so, advice E06): by convention `<table>_not_in_original_data` for every table, the metadata included (`metadata_schema_not_in_original_data`): write the table into it. | `marker: ResFinder_not_in_original_data` |
+| `marker` | The name of the yes/no column the app adds: true on an added line, false on the table's own lines. A name of letters, digits and underscores that is not a field of the table and that no other table uses (when it is not, the app chooses a valid unique name and says so: advice E06 in BLUEPRINT, and one line in HOME in the log of the ids, which every export holds): by convention `<table>_not_in_original_data` for every table, the metadata included (`metadata_schema_not_in_original_data`): write the table into it. | `marker: ResFinder_not_in_original_data` |
 | `meaning` | A sentence that you write: what an added line means for THIS table. It is required, and the checker does not judge it (a missing or empty sentence is refused, E05). The app shows it beside its own words for an added line, `missing in original table`. | `meaning: "The tool ran and found no resistance gene for this entity: Not Found, counted as 0."` |
 
 The app adds the lines when it reads the files, before the steps of tier 1. See the page "Good Practice for Writing Recipes".
@@ -92,10 +92,6 @@ In BLUEPRINT the format is written in the box beside the type of the field.
 | `Date`, `Datetime`, `Time` | Calendar dates and times | Sampling dates, submission dates |
 | `Boolean` | True/False | Resistance flags, pass/fail status |
 | `Enum`, `Decimal` | Fixed list of levels, written in `categories` (it is also the order of axis and legend); exact decimals | Ordered levels (the figshare `predicted_phenotype` is `Enum [S, I, R, NI]`; a value outside the list stops the load); money-like values |
-
-> **REMOVED (data analysis recipe format 1):** the old type words `categorical`, `numeric`, `utf8`, `string`, `character`,
-> `integer`, `float`, `date`, `bool` and `boolean` are refused; the message names the Polars type to write
-> (`Categorical`, `Float64`, `String`, `Int64`, `Date`, `Boolean`). See `rules_data_analysis_recipe_structure.md §9`.
 
 ---
 
@@ -248,10 +244,6 @@ Asymmetric keys:
   how: left
   maintain_order: left_right
 ```
-
-> **REMOVED (data analysis recipe format 1):** `derive_categories`, `split_and_explode`, `split_column`, `drop_duplicates`,
-> `unique_rows`, `strip_whitespace`, `keep_columns`, `drop_columns`, `fill_nulls`, `replace_values` and `filter_range`
-> are no longer actions. A lookup against a reference table is a `polars_join` with the table as an ingredient.
 
 ---
 

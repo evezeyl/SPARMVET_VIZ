@@ -1,7 +1,7 @@
 """The information line of a table whose own tier 2 a join does not read (D-1367, D-1380; advice S12, PROVISIONAL words).
 
 A join reads the tier 1 of its ingredients. A table with tier-2 steps that a join reads therefore has a result the join does not see:
-HOME's recipe choice and BLUEPRINT's Validate show one line for it (`checker_advices`); BLUEPRINT's tier 2 form shows the same words.
+BLUEPRINT shows one line for it (HOME shows no advice); BLUEPRINT's tier 2 form shows the same words.
 It is information: the recipe still opens (no problem), nothing is refused. D-1379: every leaf is a result, also such a tier 2.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_tier2_unseen_by_joins.py -q

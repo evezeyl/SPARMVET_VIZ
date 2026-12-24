@@ -15,10 +15,10 @@ Two-Category Law (ADR-045 + rules_test_lab.md §6):
 
 
 class TestLabStudio:
-    """TEST_LAB workspace handle: made only when `test_lab_enabled` is on (positive inclusion), handed to the earlier handlers.
+    """TEST_LAB workspace handle: made only when `test_lab_enabled` is on (positive inclusion), handed to the handlers of Dummy data and Anonymise.
 
-    It draws nothing: the screen of TEST_LAB (the menu, the open tool, the decisions) is `app/testlab/screen.py`, mounted by `app/src/ui.py`; the earlier tools' outputs
-    (`tl_*_ui`) are filled by `app/handlers/test_lab_handlers.py` and shown by the menu's choice (`earlier_tools_ui`).
+    It draws nothing: the screen of TEST_LAB (the menu, the open tool, the decisions) is `app/testlab/screen.py`, mounted by `app/src/ui.py`; the outputs of those two tools
+    (`tl_*_ui`) are filled by `app/handlers/test_lab_handlers.py` and shown by the menu's choice (`other_tools_ui`).
     """
 
     def __init__(self):

@@ -11,6 +11,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run
 # @end_deps
 """
 import copy
+import json
 import re
 import shutil
 from pathlib import Path
@@ -333,3 +334,57 @@ def test_a_column_the_table_lacks_is_marked_in_the_box_and_kept_by_save(page_: P
     expect(page.locator("#bp-step_save")).to_have_count(0, timeout=60_000)
     _wait(page)
     assert draft.texts() == texts
+
+
+# --------------------------------------------------------------------------- two quick clicks on Undo and Redo
+
+def _journal(draft: Draft) -> list:
+    """The words of the journal of the session: change, undo and redo, in their order."""
+    log = draft.folder.parent / "journal" / "journal.jsonl"
+    return [json.loads(line)["event"] for line in log.read_text().splitlines() if line.strip()]
+
+
+def _settle(page: Page) -> None:
+    _wait(page)
+    page.wait_for_timeout(1500)
+    _wait(page)
+
+
+@pytest.mark.parametrize("gap_ms", [0, 40, 400])
+def test_two_quick_clicks_on_undo_undo_one_or_two_steps_and_redo_brings_every_one_back(page_: Page, tmp_path, gap_ms):
+    page = page_
+    if page.locator("#bp-import_recipe").count():      # a session is open; alone, the page is still on the start screen
+        page.click("#bp-import_recipe")
+        _wait(page)
+    draft = _import(page, write_source(tmp_path / "src", CLEAN))       # its own session: the journal read is the one the page writes
+    start = draft.texts()
+    states = [start]
+    for key, heading, words in (("info", "Info card", f"card {gap_ms}"), ("table:T", "T", f"table {gap_ms}")):
+        _pick(page, key, heading)
+        page.locator("#bp-ef_ui_label").fill(words)
+        _click_and_say(page, page.locator("#bp-elem_save"), "Saved")
+        states.append(draft.texts())
+
+    def twice(button: str) -> int:
+        word = button.split("-")[1]
+        before = _journal(draft).count(word)
+        page.evaluate("""([id, gap]) => new Promise(done => {
+            document.getElementById(id).click();
+            if (gap === 0) { document.getElementById(id).click(); done(); return; }
+            setTimeout(() => { document.getElementById(id).click(); done(); }, gap);
+        })""", [button, gap_ms])
+        _settle(page)
+        return _journal(draft).count(word) - before
+
+    undone = twice("bp-undo")
+    print(f"gap {gap_ms}: {undone} undone")
+    assert undone in (1, 2)
+    assert draft.texts() == states[2 - undone]
+    redone = twice("bp-redo")
+    print(f"gap {gap_ms}: {redone} redone")
+    assert redone in (1, 2) and redone <= undone
+    assert draft.texts() == states[2 - undone + redone]
+    for _ in range(undone - redone):
+        _click_and_say(page, page.locator("#bp-redo"), "Done again")
+    assert draft.texts() == states[2], "Redo did not bring back every undone change"
+    _undo(page, draft, start, times=2)

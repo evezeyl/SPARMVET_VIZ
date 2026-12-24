@@ -157,7 +157,7 @@ def test_a_tier2_is_not_stored_when_its_own_steps_change_during_its_build(tmp_pa
         rows = ids(w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first, on_inputs_changed=told.append))
     assert not tier2_path_for(w.anchor, "C_t2").exists()
     assert rows == ["s1", "s2"]                                           # the table is still returned
-    assert [c.text for c in told] == ["the steps of the tier 2 'C_t2' changed"]
+    assert [c.text for c in told] == ["the steps of T2: C two (of C) changed"]
 
 
 def test_a_tier1_built_from_changed_inputs_makes_its_tier2_unstorable_too(tmp_path):

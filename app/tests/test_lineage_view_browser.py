@@ -44,9 +44,9 @@ def _lineage_counts():
 
 
 N_NODES, N_GRAPHS = _lineage_counts()
-# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `place_line` (the lineage panel and the audit panel write a place this way).
+# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `utils.place_names` (every message and the lineage list write a named place this way).
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"
-HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
+HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'
 
 
 def _open_panel(page: Page, wait_timeout: int = 10_000) -> None:
@@ -252,9 +252,9 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     expect(page.locator(".spv-trial-panel")).to_contain_text("No table or plot is built from these places", timeout=15_000)
     add_to_pipeline(page, "check the table of the quality metrics", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
-    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at T1: Quality metrics")
     expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_have_text("*", timeout=10_000)
-    assert "*" in (_dot(page, "T1:Quality_metrics").evaluate("e => e.nextSibling.textContent"))
+    assert "*" in page.locator("#lineage_root .spv-lin-dotmark[data-for='T1:Quality_metrics']").text_content()
     # the step shows in the audit panel of another plot too, and its bin removes it and its mark
     show_plot(page, "qc_reads_horizontal_barplot")
     expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
@@ -284,6 +284,9 @@ def _fresh_page(page: Page, url: str) -> None:
     page.goto("about:blank")
     _load_data_analysis_recipe(page, url)
     _open_filters_panel(page)
+
+
+START_SHIFT = [4.0, 0.0]      # HOME's map starts a little to the right: room for the "shown" mark under a table of the first column
 
 
 def _view_scale(page: Page) -> float:
@@ -407,7 +410,17 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
     assert "QA L50 integer (table)" in listed and "QA L50 Integer (plot)" in listed, "a table and a plot with the same name are told apart by their kind, not by an id that repeats the name"
     assert "table after its tier" not in page.locator("#lineage_root .spv-lin-list").inner_text()
     assert _dot(page, "T1:Summary_phenotype_length_fragmentation").get_attribute("aria-label").startswith(long)
-    _dot(page, "T3:hits_no_hit_labelled").click()          # the figure is only seen and cannot be chosen: the place the heatmap reads can
+    # the figure is only seen and cannot be chosen: the place the heatmap reads can. Its dot may lie beyond the visible part of the map, so the map is dragged until the dot is in the middle, as a user does
+    dot = _dot(page, "T3:hits_no_hit_labelled")
+    pane = page.locator("#lineage_root .spv-lin-map")
+    pane.scroll_into_view_if_needed()
+    p, d = pane.bounding_box(), dot.bounding_box()
+    x, y = p["x"] + p["width"] - 15, p["y"] + p["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + (y - (d["y"] + d["height"] / 2)), steps=8)
+    page.mouse.up()
+    dot.click()
     assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)"
     assert 'Chosen: Gene hits, an empty gene shown as "no hit" (for the heatmap).' in page.locator("#lineage_root .spv-lin-bar").inner_text()
     _clear_choice(page)
@@ -457,6 +470,7 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     page = ready
     _open_panel(page)
     _clear_choice(page)
+    assert page.eval_on_selector("#lineage_root .spv-lin-heads > :first-child", "e => [e.getAttribute('class'), getComputedStyle(e).fill]") == ["spv-lin-headbg", "rgb(255, 255, 255)"], "a white strip lies under the headings"
     heads = page.eval_on_selector_all("#lineage_root .spv-lin-head", "els => els.filter(e => e.style.display !== 'none').map(e => Array.from(e.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(''))")
     assert heads[0] == "As received" and heads[1] == "App start (T1)" and heads[2] == "Level 2" and not any("Tier" in h or "Plot" in h for h in heads), heads
     titles = page.eval_on_selector_all("#lineage_root .spv-lin-head title", "els => els.map(e => e.textContent)")
@@ -507,7 +521,7 @@ def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page.locator("#lineage_root .spv-lin-zoom[title^='Zoom out']").click()
     assert _view_scale(page) < 1.0
     page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
-    assert _view_scale(page) == 1.0 and _view_shift(page) == [0.0, 0.0]
+    assert _view_scale(page) == 1.0 and _view_shift(page) == START_SHIFT
     box = page.locator("#lineage_root .spv-lin-map").bounding_box()
     page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)      # the top right of the map: the toast of a step sits at the bottom right
     page.mouse.wheel(0, -300)                                     # no Ctrl: the page scrolls, the map does not zoom
@@ -526,7 +540,7 @@ def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page.keyboard.press("ArrowLeft")
     assert _view_shift(page)[0] > shift[0]
     page.keyboard.press("0")
-    assert _view_shift(page) == [0.0, 0.0]
+    assert _view_shift(page) == START_SHIFT
     # a dot can still be chosen after all that
     _dot(page, "T1:ResFinder").click()
     expect(_line(page, "T1:ResFinder")).to_have_class(__import__("re").compile(r"chosen"))

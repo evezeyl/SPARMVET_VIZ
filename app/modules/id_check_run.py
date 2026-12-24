@@ -99,7 +99,7 @@ def export_log_text(user_data: Path, session_id: str, recipe_id: str, run: IdChe
     if not held:
         log["entries"].append(entry)
     out = {"format": log["format"], "about": ("The log of the ids of this session: what the checks of the ids found, and who read it. Written automatically; "
-                                               "the person who uses these results must read it (D-0582)."), "entries": log["entries"]}
+                                               "the person who uses these results must read it."), "entries": log["entries"]}
     if note:
         out["note"] = note
     return dump_plain(out, sort_keys=False, allow_unicode=True)

@@ -1,5 +1,4 @@
 # SPARMVET_VIZ Data Analysis Recipe Structural Standard (Appendix)
-# Authority: ADR-011, ADR-024, ADR-031
 # This file serves as the official structural source of truth for all pipeline data analysis recipes.
 
 basename_mirroring_mandate:
@@ -49,7 +48,7 @@ analysis_groups_structure:
   note: "This is the ONLY authoring format for plots. A flat 'plots:' key at the data analysis recipe root is refused."
   format: |
     analysis_groups:
-      <group_id>:                         # free text (D-1305): spaces, emoji, any language; not / \ : * ? " < > | or a space or dot at the end
+      <group_id>:                         # free text: spaces, emoji, any language; not / \ : * ? " < > | or a space or dot at the end
         ui_label: "Short name of the tab"
         plots:
           <plot_id>:                      # snake_case, a hyphen is allowed; unique within this recipe (another recipe may use the same id)
@@ -65,7 +64,7 @@ analysis_groups_structure:
     # Unknown keys are refused by the data analysis recipe checker (PD01).
     # Authoritative schema: rules_data_analysis_recipe_structure.md §10 / plot_config_cascade.md §7a.
     #
-    # palette: (BP-COLOR-3) — named palette applied as fill/colour scale to every plot.
+    # palette: named palette applied as fill/colour scale to every plot.
     #   Resolution order: plot-level palette > plot_defaults.palette > matplotlib default.
     #   Value: a) deployment palette from config/palettes.yaml → scale_*_manual (hex list)
     #          b) matplotlib name (e.g. "Blues", "viridis") → scale_*_brewer / scale_*_viridis_d
@@ -75,12 +74,12 @@ analysis_groups_structure:
     plot_defaults:
       palette: nvi_official              # Named palette from config/palettes.yaml (or matplotlib)
       theme: modif_theme_light           # Registered theme component name (e.g. modif_theme_bw). With no theme anywhere, the plot is drawn with plotnine's own default (theme_gray): the app adds none.
-      # default_font_family, facet_panel_spacing, legend_position and optimisation were removed (D-0242): they did nothing.
+      # default_font_family, facet_panel_spacing, legend_position and optimisation were removed: they did nothing.
       # Font, legend and panel spacing are set through a theme layer in `layers:`; the axis-text adjustment is overridden per axis
       # with an element_text layer.
 
   plot_entry_file_format: |
-    # A plot file holds the whole plot entry (grammar-of-graphics content, ADR-083; there is no spec: key and no title: key):
+    # A plot file holds the whole plot entry (grammar-of-graphics content; there is no spec: key and no title: key):
     ui_label: "Short name"
     description: "What the plot shows"
     from: <table or named place id>      # the place the plot reads (a table, a named T2 or a named T3 of the recipe)

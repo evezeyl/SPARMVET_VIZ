@@ -106,13 +106,13 @@ app/
 │   ├── home_theater.py         # Home mode: tabs, sidebar, plots, tables, panel dispatch.
 │   ├── audit_stack.py          # Pipeline Audit: the recipe's tier 2 steps, the audit steps that were added (cards, the bin that removes one and saves the session).
 │   ├── filter_and_audit_handlers.py # Filter builder: the condition (the form, mounted once in the Filters panel in both modes) and Apply (Exploration). (FLOW-3, D-0662, D-0672: the audit step is made in the step bar and `trial_handlers.py`.)
-│   ├── step_bar_handlers.py    # The step bar (Audit mode): the band, the switch Condition | Drop columns, the step in words, the ONE button Try; mounts the fold-out. Words: app/modules/step_bar.py.
-│   ├── trial_handlers.py       # The effects of the ONE way to create an audit step: Try (a condition, or a column drop), the marks, the reason, Add to audit pipeline; the fold-out of the step bar.
+│   ├── step_bar_handlers.py    # The step bar (Audit mode): the band, the step in words and where it is written, the column drop's button Try (the Try of a condition is mounted in the Filters panel); mounts the fold-out. Words: app/modules/step_bar.py.
+│   ├── trial_handlers.py       # The effects of the ONE way to create an audit step: Try (a condition, or a column drop), the reason, the initials, "Confirm and add" at each place; the fold-out of the step bar.
 │   ├── session_handlers.py     # Session panel: import, restore, delete.
 │   ├── export_handlers.py      # Export panel and bundle; the key check (ADR-089).
 │   ├── data_import_handlers.py # Data Import panel: upload, assign, replace metadata.
 │   ├── gallery_handlers.py     # Gallery: filtering, preview, clone, submission.
-│   └── test_lab_handlers.py    # Test Lab tools: ID reconciliation, synthetic data, anonymisation.
+│   └── test_lab_handlers.py    # Test Lab tools: dummy data, anonymisation (the Prepare and check files screen is app/testlab/).
 │
 └── assets/                # Static/utility scripts (no Shiny).
     (empty: the export's report.qmd is written by `app/handlers/export_handlers.py`)
@@ -181,8 +181,8 @@ def define_server(input, output, session, *,
 | How the Home tabs are built / dynamic tabs / plots / data preview | `app/handlers/home_theater.py` |
 | Left sidebar panel dispatch (which panel renders for which workspace) | `app/handlers/home_theater.py` (`sidebar_tools_ui`, `_build_left_sidebar`) |
 | Filter builder (add row / apply / reset) | `app/handlers/filter_and_audit_handlers.py` |
-| The step bar (the entry that creates an audit step: what it acts on, the kind switch, the step in words, the button Try) | `app/handlers/step_bar_handlers.py` (words: `app/modules/step_bar.py`) |
-| What Try, the marks, the reason and Add to audit pipeline do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`) |
+| The step bar (the entry that creates an audit step: what it acts on, the step in words, the buttons Try) | `app/handlers/step_bar_handlers.py` (words: `app/modules/step_bar.py`) |
+| What Try, the reason, the initials and "Confirm and add" do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`) |
 | Data preview column selector | `app/handlers/home_theater.py` |
 | Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` (the places it writes: `app/modules/export_places.py`; the lineage graph: `export_lineage.py`; the check of the steps before it writes: `export_audit_check.py`; a fault no refusal names: `export_fault.py`) |
 | Whether the open recipe can be opened (the one tuple a reader inside an effect catches) | `app/modules/recipe_open.py` |
@@ -195,7 +195,7 @@ def define_server(input, output, session, *,
 | The Pipeline Audit stack (Violet recipe steps, the cards of the added steps, the bin) | `app/handlers/audit_stack.py` (the session save: `app/modules/audit_session_save.py`) |
 | The BLUEPRINT screen (sessions, tree, forms, map, tabs, Claude helper tab) | `app/blueprint/screen.py` and its neighbours (`screen_model.py`, `map_panel.py`, `helper_tab.py`) |
 | Gallery filtering, preview, clone, submission | `app/handlers/gallery_handlers.py` |
-| Test Lab tools (ID reconciliation, synthetic data, anonymisation) | `app/handlers/test_lab_handlers.py` |
+| Test Lab tools (dummy data, anonymisation) | `app/handlers/test_lab_handlers.py`; the screen of Prepare and check files: `app/testlab/` |
 | Which panel types exist, their gate flag, their label | `app/modules/sidebar_registry.py` (ADR-073) |
 | The plot lineage of a recipe (the export bundle) | `libs/utils/src/utils/recipe_structure.py` |
 | The catalogues of the registries (actions, plot components) | `app/shared/catalogues.py` |

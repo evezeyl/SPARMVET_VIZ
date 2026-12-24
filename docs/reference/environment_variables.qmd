@@ -22,13 +22,13 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 | `SPARMVET_DEPLOYMENT` | No | Falls through 4-level chain | Galaxy XML, IRIDA container, Docker Compose, systemd | **Absolute path** to a deployment file. When set, skips all other resolution levels. Raises `FileNotFoundError` immediately if the path does not exist. |
 | `SPARMVET_APP_FEATURES` | Conditionally | `default_app_features` in deployment | Developer, Galaxy XML, Docker Compose | **Path to an app features config YAML file**, or legacy shortname. Controls which UI features are visible and enabled. See [App features path resolution](#app features coupling) below. |
 | `SPARMVET_DATA_ANALYSIS_RECIPE` | No | `default_data_analysis_recipe` in the deployment | Developer, tester, a launcher | The data analysis recipe that opens at startup, by **file name without `.yaml`** in the data analysis recipes location. Overrides the deployment default for one run. The app stops if the name is not found, and also if the app features hide the data analysis recipe selector and no data analysis recipe is named anywhere. When the selector is visible and no recipe is named (neither here nor in the deployment), HOME opens with no recipe chosen: the selector shows an empty choice "Choose a data analysis template" and nothing is built until the user chooses. A named recipe that has a bug (its structure check fails) is not opened: with the selector visible HOME opens on the empty choice and shows the error of the named recipe; with the selector hidden the app stops and says why and whom to contact. |
-| `SPARMVET_PIPELINE_DATA` | No | `pipeline_data` in the deployment | A pipeline launcher (Galaxy wrapper), a tester | The file a pipeline writes to hand its data to the app (W6; D-1007; PROVISIONAL name): `recipe_id` and, per table, the file. **Overrides the deployment setting `pipeline_data` for one run**; an empty value counts as not set. When set, HOME copies every listed file into the session with no question, all or none (a missing file is named and nothing is imported), and reads nothing else (a recipe names no data file, W5). See [`pipeline_data`](#pipeline_data). |
-| `SPARMVET_USER_DATA` | No | `locations.user_data` of the deployment | A container, a server, a Galaxy wrapper, a tester | The folder everything the app stores is kept in (sessions, data copies, logs, and the copy of every export in `SPARMVET-VIZ_APP/exports`). **Wins over the deployment file** (D-1096); the start text says where each value came from. Must be writable. A deployment can lock it with `locked_locations: [user_data]`; the variable is then refused at the start. See [Folders, address and port](#folders-address-and-port). |
-| `SPARMVET_RECIPES_DIR` | No | `locations.data_analysis_recipes` | the same | The folder of the data analysis recipes. **Must be writable** (an uploaded recipe is kept there): the release stops at the start with a plain sentence when it is not (D-1098). A deployment can lock it with `locked_locations: [data_analysis_recipes]`; the variable is then refused at the start. |
+| `SPARMVET_PIPELINE_DATA` | No | `pipeline_data` in the deployment | A pipeline launcher (Galaxy wrapper), a tester | The file a pipeline writes to hand its data to the app (PROVISIONAL name): `recipe_id` and, per table, the file. **Overrides the deployment setting `pipeline_data` for one run**; an empty value counts as not set. When set, HOME copies every listed file into the session with no question, all or none (a missing file is named and nothing is imported), and reads nothing else (a recipe names no data file). See [`pipeline_data`](#pipeline_data). |
+| `SPARMVET_USER_DATA` | No | `locations.user_data` of the deployment | A container, a server, a Galaxy wrapper, a tester | The folder everything the app stores is kept in (sessions, data copies, logs, and the copy of every export in `SPARMVET-VIZ_APP/exports`). **Wins over the deployment file**; the start text says where each value came from. Must be writable. A deployment can lock it with `locked_locations: [user_data]`; the variable is then refused at the start. See [Folders, address and port](#folders-address-and-port). |
+| `SPARMVET_RECIPES_DIR` | No | `locations.data_analysis_recipes` | the same | The folder of the data analysis recipes. **Must be writable** (an uploaded recipe is kept there): the release stops at the start with a plain sentence when it is not. A deployment can lock it with `locked_locations: [data_analysis_recipes]`; the variable is then refused at the start. |
 | `SPARMVET_GALLERY_DIR` | No | `locations.gallery` | the same | The folder of the Gallery examples (optional; may be read-only). A deployment can lock it with `locked_locations: [gallery]`; the variable is then refused at the start. |
 | `SPARMVET_HOST` | No | the start's own: `127.0.0.1` (zip), `0.0.0.0` (container; `127.0.0.1` under Apptainer) | the same | The address the release listens on. The option `--host` of the start wins over the variable. |
 | `SPARMVET_PORT` | No | the first free port from 8000 (zip, Apptainer), `8000` (container) | the same | The port the release listens on; `0` is the first free port from 8000. The option `--port` wins over the variable. A value that is not a whole number from 0 to 65535 stops the start. |
-| `SPARMVET_CONNECTOR` | removed | none | none | **Removed** by ADR-091. The app stops at startup if it is set. The development fallback is `testing/deployments/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. <!-- audit:allow-old-word --> |
+| `SPARMVET_CONNECTOR` | removed | none | none | **Removed**: the old configuration names are not accepted. The app stops at startup if it is set. The development fallback is `testing/deployments/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. <!-- audit:allow-old-word --> |
 | `SPARMVET_IRIDA_TOKEN` | Only for IRIDA deployments | none — raises `AuthenticationError` if unset | IRIDA platform at container launch | OAuth2 bearer token for `IridaConnector`. **Never store in any file** — IRIDA injects this at runtime only. |
 
 ---
@@ -166,7 +166,7 @@ Without a name here and with the selector visible, HOME opens with no recipe cho
 
 <!-- example: not a recipe -->
 ```yaml
-listed_data_analysis_recipes:                  # PROVISIONAL name (D-0872)
+listed_data_analysis_recipes:                  # PROVISIONAL name
   - amr_overview                               # file names without .yaml, in the data analysis recipes location
 ```
 
@@ -184,10 +184,10 @@ app_features_override:
 
 <!-- example: not a recipe -->
 ```yaml
-users: one            # one | many; a missing line counts as many (D-1157; PROVISIONAL words)
+users: one            # one | many; a missing line counts as many (PROVISIONAL words)
 ```
 
-Optional. Who uses the deployment, for BLUEPRINT's Claude helper. `one`: one person; the system keyring may remember that person's API key and the helper may use the Claude login of the account that runs the app. `many`: several people (also what a missing line means); the keyring is not offered, and the app starts with the Claude helper off and says why (a warning at start and a note in BLUEPRINT, D-1300) when the helper is on and the app features file allows the Claude login (`claude_cli`), because every user would use one person's login. Any other value stops the app at start with a message that names the key. The keys of the helper are in the block `blueprint_agent:` of the app features file: `backends` (a list of `claude_cli` and/or `claude_api`; absent: the one backend that the older key `backend` names; empty or an unknown name stops the app) and `key: deployment` (PROVISIONAL: the deployment's own key, the variable `api_key_env`, is used; it is the way for a deployment of many users to give the helper a key). `app_features_override` can switch the flag `blueprint_agent_enabled`, and the rules above are checked on the flag as it is then.
+Optional. Who uses the deployment, for BLUEPRINT's Claude helper. `one`: one person; the system keyring may remember that person's API key and the helper may use the Claude login of the account that runs the app. `many`: several people (also what a missing line means); the keyring is not offered, and the app starts with the Claude helper off and says why (a warning at start and a note in BLUEPRINT) when the helper is on and the app features file allows the Claude login (`claude_cli`), because every user would use one person's login. Any other value stops the app at start with a message that names the key. The keys of the helper are in the block `blueprint_agent:` of the app features file: `backends` (a list of `claude_cli` and/or `claude_api`; absent: the one backend that the older key `backend` names; empty or an unknown name stops the app) and `key: deployment` (PROVISIONAL: the deployment's own key, the variable `api_key_env`, is used; it is the way for a deployment of many users to give the helper a key). `app_features_override` can switch the flag `blueprint_agent_enabled`, and the rules above are checked on the flag as it is then.
 
 ### `branding`
 
@@ -201,14 +201,14 @@ branding:
 
 ### Folders, address and port
 
-The three folders a release needs, and its address and port, can be set by the variables of the table above instead of the settings file (D-1096, D-1101; `utils/location_overrides.py`). The rules: a variable **wins over the settings file** and an option of the start (`--host`, `--port`) wins over a variable; an empty variable counts as not set; a path may use `~` and `${VAR}` and a relative one is relative to the folder the app runs from; the variables are applied **before** the connector checks that the folders exist, so that the check is made on the final paths; the start text (and the line `[Bootloader] folder <name>: <path>   (from the ...)` of the app) says for every folder where the value came from: the environment variable, the settings file or the default. A deployment locks a folder with
+The three folders a release needs, and its address and port, can be set by the variables of the table above instead of the settings file (`utils/location_overrides.py`). The rules: a variable **wins over the settings file** and an option of the start (`--host`, `--port`) wins over a variable; an empty variable counts as not set; a path may use `~` and `${VAR}` and a relative one is relative to the folder the app runs from; the variables are applied **before** the connector checks that the folders exist, so that the check is made on the final paths; the start text (and the line `[Bootloader] folder <name>: <path>   (from the ...)` of the app) says for every folder where the value came from: the environment variable, the settings file or the default. A deployment locks a folder with
 
 <!-- example: not a recipe -->
 ```yaml
 locked_locations: [gallery]      # the names are user_data, data_analysis_recipes, gallery
 ```
 
-and the variable of a locked folder is refused with a plain sentence. The location `raw_data` is removed (D-1102): nothing read it, and a settings file that still lists it is refused at the start. Container examples with mounts: [Run SPARMVET-VIZ in a container](../deployment/container.qmd), section 7.
+and the variable of a locked folder is refused with a plain sentence. The location `raw_data` is removed: nothing read it, and a settings file that still lists it is refused at the start. Container examples with mounts: [Run SPARMVET-VIZ in a container](../deployment/container.qmd), section 7.
 
 ### Paths with `~` and `${VAR}`
 
@@ -221,11 +221,11 @@ Every folder of the deployment (`project_root`, `locations`, `irida.local_cache`
 pipeline_data: "testing/data/by_dataset_id/pipeline_data.yaml"
 ```
 
-The file a pipeline writes to hand its data to the app (W6; D-0974, D-0976, D-1007; PROVISIONAL name), in the form of a template's example-data file (`recipe_id`, per table `path` and an optional `comment`; the paths are relative to the project root, PROVISIONAL, unlike a template's example-data file). `SPARMVET_PIPELINE_DATA` overrides it for one run. HOME copies every listed file into a session with no question, all or none (a recipe names no data file, W5). The folder that holds this file is one of the folders a listed data file may lie in (with the project folder and the `locations` folders): a listed file that ends elsewhere is refused with a line that names it. A value that is not a path stops the app at start.
+The file a pipeline writes to hand its data to the app (PROVISIONAL name), in the form of a template's example-data file (`recipe_id`, per table `path` and an optional `comment`; the paths are relative to the project root, PROVISIONAL, unlike a template's example-data file). `SPARMVET_PIPELINE_DATA` overrides it for one run. HOME copies every listed file into a session with no question, all or none (a recipe names no data file). The folder that holds this file is one of the folders a listed data file may lie in (with the project folder and the `locations` folders): a listed file that ends elsewhere is refused with a line that names it. A value that is not a path stops the app at start.
 
 ### `data_lookup` (removed)
 
-Removed in slice W5 (D-0968): a deployment that still writes `data_lookup` does not start and is told to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file (`<template id>.data.yaml`, D-1022). Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
+Removed: a deployment that still writes `data_lookup` does not start and is told to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file (`<template id>.data.yaml`). Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
 
 See `docs/workflows/connector.qmd` for the full connector lifecycle and per-deployment guidance.
 
@@ -236,5 +236,4 @@ See `docs/workflows/connector.qmd` for the full connector lifecycle and per-depl
 - `docs/workflows/ui_app_features.qmd` — app features files and feature flag reference
 - `docs/workflows/connector.qmd` — deployments and connector types
 - `docs/deployment/deployment_guide.qmd` — Galaxy, IRIDA, Docker, server deployment
-- `.claude/knowledge/architecture_decisions.md` — ADR-048 (deployment resolution), ADR-053 (flag-only gating), ADR-054 (bootloader component)
 - `.claude/rules/rules_app_features_flags.md` — flag dependency cascade rules

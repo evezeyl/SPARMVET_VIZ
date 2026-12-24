@@ -265,7 +265,20 @@ DECIDED = "Decided."
 UNDONE = "Undone."
 RIGHT_EMPTY = "Decisions appear here after the files are checked."
 SAVE_CHOICES = "Save my choices so far"
-DOWNLOAD_COPIES = "Download the corrected copies (.zip)"
+# the three downloads of the lab have one form: "Download the <what is in the file> (.zip)" (PROVISIONAL words)
+DOWNLOAD_COPIES = "Download the corrected copies and their record (.zip)"
+DOWNLOAD_DUMMY = "Download the dummy files and their record (.zip)"
+DOWNLOAD_ANON = "Download the files to share and the private mapping (.zip)"
+# a download that has nothing to give yet is shown closed, with one of these lines (PROVISIONAL words)
+DOWNLOAD_CLOSED_DUMMY = "Nothing to download yet: click Generate dummy data first."
+DOWNLOAD_CLOSED_ANON = "Nothing to download yet: click Anonymise first."
+ANON_COLUMNS_UNREAD = "Nothing was anonymised: the columns of this file could not be read. Suggestion: check the file, then upload it again"      # PROVISIONAL
+WRITE_FAULT = "The corrected copies were not written: {reason}"                  # PROVISIONAL, as the two remedies below
+WRITE_FAULT_DISK_FULL = "free some space on the disk, then click Write again"
+WRITE_FAULT_OTHER = "click Write again; if it fails again, report this message"
+NOT_UTF8 = ("{file} is not UTF-8 text, and this tool cannot read another encoding. Suggestion: open 'Prepare and check files', add the file, choose its encoding there, "
+            "write the corrected copies, unzip the downloaded zip, and use the copy from it here")          # PROVISIONAL (until question 32 is answered)
+DOWNLOAD_CLOSED_FAILED = "Nothing to download: no file was made. The reason is above."
 WRITE_BUTTON = "Write the corrected copies"
 NEXT_ITEM = "Next item"
 PREVIOUS_ITEM = "Previous item"
@@ -289,6 +302,57 @@ TITLE_SHOWN_STORED = "Shown and stored differ"
 TITLE_XLS = "An old .xls file"
 TITLE_DAMAGE = "Excel damage"
 TITLE_SIMILAR = "Similar spelling, a guess"
+
+# the ids of the other files each file lacks (information only, D-1160; PROVISIONAL words)
+MISSING_HEAD = "Ids missing from a file"
+MISSING_NOTE = "Information only: nothing is decided or changed here. All of them are written in report.txt."
+MISSING_NONE = "Every file has every id of the other files."
+MISSING_SHOWN = 50
+
+
+def id_share(one: str, other: str, met: int, total: int) -> str:
+    return f"{met} of {total} ids of {one} are in {other}."
+
+
+def missing_file(table: str, count: int) -> str:
+    return f"{table} lacks {_n(count, 'id')} of the other files"
+
+
+def missing_more(count: int) -> str:
+    return f"and {_n(count, 'more id')}: see report.txt"
+
+
+# how alike two spellings must be before they are suggested (items 413 and 414; PROVISIONAL words)
+SIMILAR_LABEL = "How alike must two spellings be to be suggested?"
+SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
+SIMILAR_HELP = ('The number is how much of two spellings is the same, from 0.50 (about half) to 1.00. Capitals and separators count here: "Ola_Vet" and "ola-vet" are 0.57 alike '
+                '(a difference of capitals or separators only is suggested by another check, at every value). Invisible characters, unusual spaces and end spaces are set aside, and '
+                'words parted by spaces may stand in another order: "north Oslo" and "Oslo north" are 1.00 alike. A lower value gives more suggestions, and more false ones. '
+                'It only chooses which pairs are suggested: it changes no value by itself. It does not change the suggestions for the same parts in another order, or for a '
+                'beginning or an ending in front of or behind an id. Decisions you have taken stay.')
+
+
+def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -> str:
+    """The one result line after the value was changed: what is suggested now, and that the decisions stay."""
+    text = f"Similar spellings are now suggested from {value:.2f}."
+    if more or fewer:
+        text += f" {_n(open_now, 'similar pair')} to decide ({more} new, {fewer} no longer suggested)."
+    if kept:
+        text += f" {_n(kept, 'decision')} about something not asked at this value {'stays' if kept == 1 else 'stay'}: see the list of decisions."
+    return text
+
+
+def similar_kept_note() -> str:
+    return "(This is not asked at the value set now. The decision stays.)"
+
+TITLE_MISMATCH = "A possible match, a guess"      # ids joined by another rule than alike spellings (test_lab.mismatches)
+REASON_LABEL = "Why keep it this way? (optional, written in the record)"
+
+
+def decision_reason(reason: str) -> str:
+    return f"Your reason: {reason}"
+
+
 TITLE_LOST = "An id is now in no other file"
 BTN_LEAVE_LOST = "Leave it as it is"
 
@@ -878,6 +942,11 @@ def choice_dummy_seed(seed: str) -> str:
     return f"Seed: {seed}. The same files, choices and seed give the same files."
 
 
+def used_default(label: str, value: str) -> str:
+    """A box was emptied: the value the tool uses in its place, said with it (PROVISIONAL words)."""
+    return f"{label}: {value} (the box is empty, so this is used)."
+
+
 def choice_dummy_prefix(prefix: str) -> str:
     return f"A fake id starts with {prefix}."
 
@@ -891,11 +960,8 @@ def choice_dummy_map(given: bool) -> str:
             else "The id map with the real ids is not given.")
 
 
-def choice_older_generator(n_rows: str, mode: str) -> str:
-    return f"Older generator: {n_rows} rows, {mode}."
-
-# The earlier tools (D-1187: they stay until their successors are tested): (key, name, one line, the output the earlier handlers fill). Names of the later tools where an earlier tool IS that tool
-# (PROVISIONAL): the panel "Synthetic Data" holds the dummy data tool, "Anonymisation" is Anonymise.
+# The other tools of the menu: (key, name, one line, the output their handlers fill). Names of the later tools where a tool IS that tool
+# (PROVISIONAL): "Anonymise" was "Anonymisation".
 ANON_NOTE_BEFORE = ("The result is two folders in one zip: the anonymised files (to share) and the mapping file with the record of the run (to keep). "
                     "Do not send the mapping file. Keep it safely.")
 ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
@@ -904,15 +970,14 @@ ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose c
 ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mapping file. Keep it safely: it is in the folder `keep_private`."
 
 
-EARLIER_TOOLS = (
-    ("recon", "ID Reconciliation", "Match and align ID columns across related files before assembling a pipeline.", "tl_reconcile_ui"),
-    ("dummy", "Dummy data", "Make demo or stress-test datasets: dummy data from your own files with the same fake ids in every file, and the older generator for one file.", "tl_synth_ui"),
+OTHER_TOOLS = (
+    ("dummy", "Dummy data", "Make dummy data from your own files, with the same fake ids in every file.", "tl_dummy_ui"),
     ("anonymise", "Anonymise", "Replace real ids with consistent synthetic equivalents. Reversible via BLUEPRINT join.", "tl_anon_ui"),
 )
 
 
 def banner_line(name: str, note: str) -> str:
-    """The grey line of the banner of an earlier tool: its name and what it does, in one line (item 385; PROVISIONAL)."""
+    """The grey line of the banner of another tool: its name and what it does, in one line (item 385; PROVISIONAL)."""
     return f"{name}: {note[:1].lower()}{note[1:]}"
 
 

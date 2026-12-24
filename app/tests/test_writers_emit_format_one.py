@@ -282,8 +282,6 @@ def test_the_help_of_the_script_says_what_it_writes(capsys):
 
 # Files that write something that is not a recipe, or a document for a person: named here with the reason.
 NOT_A_RECIPE_WRITER = {
-    "libs/id_reconciliation/src/id_reconciliation/data_structures.py": "an id transformation file, not a recipe",
-    "libs/id_reconciliation/src/id_reconciliation/id_transformation.py": "an id transformation file, not a recipe",
     "libs/utils/src/utils/strict_yaml.py": "the one writer without YAML shortcuts: its callers pass sort_keys=False (checked at each call of dump_plain)",
 }
 

@@ -19,6 +19,7 @@ import pytest
 from shiny import reactive
 
 import app.handlers.home_theater as home_theater
+from app.modules import incomplete_removal
 from app.modules import plot_issue_reporter, reader_fault
 from app.modules.recipe_copy import CopyError
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
@@ -590,6 +591,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('audit_stack.py', 'audit_stack._graph_of_open_recipe', 'RECIPE_CANNOT_OPEN'): 1,
     ('audit_stack.py', 'audit_stack._handle_delete', 'RECIPE_CANNOT_OPEN'): 1,
     ('audit_stack.py', 'audit_stack._raw_of_open_recipe', 'RECIPE_CANNOT_OPEN'): 1,
+    ('audit_stack.py', 'audit_stack.incomplete', 'TOLD_BY_THE_TABLE'): 1,
     ('audit_stack.py', 'audit_stack.samples', 'TOLD_BY_THE_TABLE'): 1,
     ('filter_and_audit_handlers.py', 'filter._active_frame', 'TOLD_BY_THE_TABLE'): 1,
     ('filter_and_audit_handlers.py', 'filter._dialog_table', 'TOLD_BY_THE_TABLE'): 1,
@@ -673,3 +675,21 @@ def test_the_table_sites_are_silent_for_the_recipe_and_its_data_and_the_pure_sit
         assert isinstance(CopyError("x"), silent) == (expected != "()")
         assert isinstance(pl.exceptions.ComputeError("d"), silent) == (expected == "TOLD_BY_THE_TABLE")
         assert not isinstance(ValueError("boom"), silent)
+
+
+@pytest.mark.parametrize("read_fault, checks", [(True, 2), (False, 1)])
+def test_the_incomplete_removal_check_is_kept_only_when_no_table_read_failed(tmp_path, monkeypatch, read_fault, checks):
+    """The fault is at a place table, so no figure is listed as not read: only `read_fault` says that the answer must be read again."""
+    h = _home(tmp_path, monkeypatch)
+    calls = []
+
+    def checked(*args, **kwargs):
+        calls.append(1)
+        return [incomplete_removal.Condition("n1", "words", "sample_id", read_fault=read_fault)]
+
+    monkeypatch.setattr(incomplete_removal, "check_conditions", checked)
+    with reactive.isolate():
+        read = h.open_recipe["incomplete"]      # what the right panel calls
+        read("", False)
+        read("", False)
+    assert len(calls) == checks

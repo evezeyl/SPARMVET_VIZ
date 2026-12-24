@@ -126,7 +126,7 @@ layers:
 ```
 
 ### Can I switch app features while the app is running?
-**Answer**: No. An app features is chosen when the app starts (the `SPARMVET_APP_FEATURES` environment variable, or `default_app_features` in the deployment). Runtime switching was removed (ADR-053). To see the app as another app features, restart it with another value. The `Bootloader (bootloader.py)` keeps the parsed app features files in memory (`_app_features_cache`), so a template is read from disk once.
+**Answer**: No. An app features is chosen when the app starts (the `SPARMVET_APP_FEATURES` environment variable, or `default_app_features` in the deployment). Runtime switching was removed. To see the app as another app features, restart it with another value. The `Bootloader (bootloader.py)` keeps the parsed app features files in memory (`_app_features_cache`), so a template is read from disk once.
 
 ## 📜 4. Data analysis recipe Logic (The Chain of Command)
 
@@ -141,7 +141,7 @@ layers:
 - To remove a column later in the pipeline, use `polars_drop`, or end the join's tier 1 with a `polars_select` of the columns to publish.
 
 ### Why do I need quotes around `"on":` in my joins?
-**Hazard (ADR-012b)**: YAML parsers interpret unquoted `on:` as the boolean `True`. 
+**Hazard**: YAML parsers interpret unquoted `on:` as the boolean `True`. 
 
 - **The Hack**: Always write `'on': [sample_id]` (with quotes) to ensure the engine receives a string key rather than a boolean.
 

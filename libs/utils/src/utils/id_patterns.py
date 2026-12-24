@@ -7,7 +7,7 @@ from typing import Optional
 # @deps
 # provides: PatternSuggestion, detect_patterns, apply_pattern, suggest_regex
 # consumes: —  (stdlib only)
-# consumed_by: libs/id_reconciliation/src/id_reconciliation/pattern_detector.py
+# consumed_by: - (no importer since the retirement of the old id tool; a suggestion to remove the module waits for the owner)
 # @end_deps
 
 

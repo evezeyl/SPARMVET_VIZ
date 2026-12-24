@@ -202,3 +202,31 @@ def test_the_refusal_names_the_value_when_the_first_column_is_empty():
     with pytest.raises(TransformationError, match="read as the year 24") as told:
         run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
     assert "'03/04/24' (read as the year 24)" in str(told.value) and "None" not in str(told.value)
+
+
+@pytest.mark.parametrize("first", ["", "  "])
+def test_the_refusal_does_not_name_the_empty_text_of_another_column(first):
+    table = pl.DataFrame({"p": [first], "q": ["01-01-24"]}).lazy()
+    formula = "pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y', strict=False), pl.col('q').str.to_date('%d-%m-%Y', strict=False))"
+    with pytest.raises(TransformationError, match="read as the year 24") as told:
+        run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
+    assert "'01-01-24' (read as the year 24)" in str(told.value) and repr(first) not in str(told.value)
+
+
+def test_the_refusal_quotes_the_text_that_was_read_wrong_not_an_unreadable_one():
+    table = pl.DataFrame({"p": ["unknown"], "q": ["01-01-24"]}).lazy()
+    formula = "pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y', strict=False), pl.col('q').str.to_date('%d-%m-%Y', strict=False))"
+    with pytest.raises(TransformationError, match="read as the year 24") as told:
+        run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
+    assert "'01-01-24'" in str(told.value) and "unknown" not in str(told.value)
+
+
+def test_when_the_wrong_text_cannot_be_told_the_columns_are_named_and_no_value():
+    table = pl.DataFrame({"p": [None], "q": ["01-01-24"]}, schema={"p": pl.String, "q": pl.String}).lazy()
+    # the year of the result does not come from a reading call alone: the second call reads with %y and the step turns its year back
+    formula = ("pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y', strict=False), "
+               "pl.col('q').str.to_date('%d-%m-%y', strict=False).dt.offset_by('-2000y'))")
+    with pytest.raises(TransformationError, match="read as the year 24") as told:
+        run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
+    said = str(told.value)
+    assert "the columns 'p', 'q' holds a date read as the year 24" in said and "None" not in said and "01-01-24" not in said

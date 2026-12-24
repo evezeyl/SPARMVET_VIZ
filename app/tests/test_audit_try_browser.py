@@ -287,7 +287,7 @@ def test_try_at_a_table_shown_and_the_trial_followed_to_the_plots_it_reaches_and
     panel = page.locator(PANEL)
     expect(panel).to_be_visible(timeout=60_000)
     removed = tables["resfinder"].height - tables["kept_resfinder"]
-    expect(panel).to_contain_text(f"ResFinder: Table, T1: the step removes {removed} rows of {tables['resfinder'].height} here")
+    expect(panel).to_contain_text(f"T1: ResFinder: the step removes {removed} rows of {tables['resfinder'].height} here")
     expect(panel).to_contain_text("What these places reach:")
     page.locator(f"{PANEL} summary:has-text('Show what they reach')").click()
     expect(panel).to_contain_text("AMR Heatmap")
@@ -307,7 +307,7 @@ def test_try_at_a_table_shown_and_the_trial_followed_to_the_plots_it_reaches_and
     wait_preview_rows(page, tables["fresh_plot_after_resfinder_step"], timeout=60_000)   # equal to an audit copy with the step really appended
     expect(page.locator("#shown_band_ui")).to_contain_text(TRIAL_WORDS)
     expect(page.locator(AREA)).to_contain_text(TRIAL_WORDS)
-    page.locator(f"{PANEL} li", has_text="ResFinder: Table, T1").locator("button", has_text="Show").first.click()      # and back to the table the step was written at
+    page.locator(f"{PANEL} li", has_text="T1: ResFinder").locator("button", has_text="Show").first.click()      # and back to the table the step was written at
     wait_shiny(page)
     wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
     expect(page.locator(PANEL)).to_be_visible()
@@ -348,7 +348,7 @@ def test_two_places_chosen_each_has_its_line_and_the_counts_equal_independent_co
     expect(panel).to_be_visible(timeout=60_000)
     for name, table in (("ResFinder", tables["resfinder"]), ("Quality metrics", tables["quality"])):
         removed = table.filter(pl.col("sample_id") == victim).height
-        line = f"{name}: Table, T1: the step " + (f"removes {removed} row{'' if removed == 1 else 's'} of {table.height} here" if removed else f"removes no row (of {table.height}) here")
+        line = f"T1: {name}: the step " + (f"removes {removed} row{'' if removed == 1 else 's'} of {table.height} here" if removed else f"removes no row (of {table.height}) here")
         expect(panel).to_contain_text(line)
     page.locator("#trial_discard").click()
     wait_shiny(page)
@@ -491,7 +491,7 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
         page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
         _wait_shiny(page)
     page.locator("#export_user_name").fill("try")
-    with page.expect_download(timeout=180_000) as info:
+    with page.expect_download(timeout=420_000) as info:      # the export alone takes over a minute; a busy machine takes several times that
         page.locator("#export_bundle_download").click()
     z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
     names = z.namelist()

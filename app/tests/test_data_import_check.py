@@ -20,7 +20,7 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules import data_import_check
 from app.modules import session_data
-from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,
+from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates, picker_accept,
                                            keep_all, refresh_replaced)
 from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import tier1_path_for
@@ -670,3 +670,15 @@ def test_a_row_shorter_than_the_header_is_refused_on_upload_and_names_the_line(t
     error = out.verdicts[0].error
     assert not out.ok and out.written == [] and w.t.read_bytes() == before
     assert "fewer fields" in error and "line 3" in error and "T.tsv" in error and "'T'" in error
+
+
+# -- what the file picker offers ---------------------------------------------------------------------------------------
+
+def test_the_picker_offers_only_the_formats_of_the_offered_tables():
+    tsv, parquet = {"source": {"type": "local_tsv"}}, {"source": {"type": "local_parquet"}}
+    schemas = {"a": tsv, "b": parquet, "c": tsv}
+    assert picker_accept(schemas, ["a", "c"]) == [".tsv"]
+    assert picker_accept(schemas, ["b"]) == [".parquet"]
+    assert picker_accept(schemas, ["c", "b"]) == [".tsv", ".parquet"]
+    # nothing known (no recipe, a recipe that cannot be read, a table with no format): the two formats the panel can ever accept, never csv or xlsx
+    assert picker_accept({}, []) == picker_accept({"a": {}}, ["a"]) == [".tsv", ".parquet"]

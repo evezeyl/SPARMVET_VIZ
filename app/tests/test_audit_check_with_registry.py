@@ -137,11 +137,11 @@ KEY_DROP = {"action": "polars_drop", "columns": ["sample_id"]}
 
 @pytest.mark.parametrize("place", ["T1:A", "T1:B"])
 def test_the_copy_refuses_to_drop_a_column_a_later_join_reads_as_a_key_and_changes_nothing(place):
-    """ADAPTED to the decided design (D-0358: "refused by place"; D-0297): before, a join key was refused at every place by its NAME, here also at T1:J and T2:J; now it is
-    refused where the join J (step 1 of T1:J) is still to come, T1:A and T1:B, and the sentence names that join."""
+    """ADAPTED to the decided design (D-0358: "refused by place"; D-0297): before, a join key was refused at every place by its NAME, here also at T1: J and T2:J; now it is
+    refused where the join J (step 1 of T1: J) is still to come, T1:A and T1:B, and the sentence names that join."""
     audit = start_audit(recipe(), AUD)
     before = copy.deepcopy(audit.recipe)
-    with pytest.raises(AuditCopyError, match=f"Cannot drop the column 'sample_id' at {place}: it is read as a join key by step 1 of T1:J.*row filter or a removal by key"):
+    with pytest.raises(AuditCopyError, match=f"Cannot drop the column 'sample_id' at {place.replace(':', ': ')}: it is read as a join key by step 1 of T1: A \\+ B.*row filter or a removal by key"):
         add_step(audit, place, KEY_DROP, "why")
     assert audit.created == 0 and audit.recipe == before
 
@@ -184,7 +184,7 @@ def test_a_join_key_that_is_not_the_declared_key_is_refused_before_its_join_and_
     assert join_keys.recipe_join_keys(raw) == ["v", "w"]
     audit = start_audit(raw, AUD)
     for column, place in (("v", "T1:A"), ("w", "T1:B")):
-        with pytest.raises(AuditCopyError, match=f"column '{column}' at {place}"):
+        with pytest.raises(AuditCopyError, match=f"column '{column}' at {place.replace(':', ': ')}"):
             add_step(audit, place, {"action": "polars_drop", "columns": [column]}, "why")
     for column in ("v", "w"):
         add_step(audit, "T1:J", {"action": "polars_drop", "columns": [column]}, "why")
@@ -195,7 +195,7 @@ def test_a_hand_made_key_drop_is_named_by_the_integrity_check_and_by_the_audit_p
     add_step(audit, "T1:A", {"action": "polars_drop", "columns": ["v"]}, "why")
     audit_steps_of(audit.recipe["data_schemas"]["A"], "tier1")[0]["columns"] = ["sample_id"]
     errors = integrity_errors(audit.recipe, recipe())
-    assert any(f"audit_{AUD}_1" in e and "Cannot drop the column 'sample_id' at T1:A" in e for e in errors), errors
+    assert any(f"audit_{AUD}_1" in e and "Cannot drop the column 'sample_id' at T1: A" in e for e in errors), errors
     found = [p for p in check(audit.recipe, "audit") if p.code == "ST08"]
     assert [p.path for p in found] == ["data_schemas.A.tier1.steps[1].columns"] and "is read as a join key by" in found[0].message, "the rule of AU04, now ST08 on the audit step"
     # the same hand-made step at a place after the join is no problem: by place

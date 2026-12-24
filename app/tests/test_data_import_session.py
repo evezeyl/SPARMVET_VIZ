@@ -20,6 +20,7 @@ import contextlib
 import hashlib
 import io
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -161,7 +162,7 @@ def test_other_main_data_asks_and_names_the_table_and_the_uploaded_file(world):
     impact = world.impact(world.upload("other_T.tsv", T_OTHER, "T"))
     assert impact.asks and impact.new_session and impact.changed == (("T", "other_T.tsv"),) and impact.reopens is None
     text = " ".join(dis.dialog_lines(impact))
-    assert "starts a new session on the original recipe" in text and "Your audit stays in" in text and "other_T.tsv" in text
+    assert "starts a new session from the template in the list" in text and "Your audit stays in" in text and "other_T.tsv" in text
     assert "your own files are not changed" in text
 
 
@@ -296,7 +297,7 @@ def test_other_main_data_shows_the_dialog_and_keeps_nothing_until_the_user_says_
     own, sessions = world.own_files(), _tree(world.manager.root)
     panel.choose(world.upload("other_T.tsv", T_OTHER, "T"))
     panel.apply()
-    assert len(panel.modals) == 1 and "starts a new session on the original recipe" in panel.modals[0] and "Your audit stays in" in panel.modals[0]
+    assert len(panel.modals) == 1 and "starts a new session from the template in the list" in panel.modals[0] and "Your audit stays in" in panel.modals[0]
     assert world.stored() == [] and world.orch.session_files("tiny") == {}            # MUTATION C / D: kept before the yes
     assert panel.triggered() == 0 and not any("imported and kept" in t for t in panel.texts)
     assert world.own_files() == own and _tree(world.manager.root) == sessions
@@ -414,7 +415,7 @@ def test_the_same_other_data_uploaded_twice_reopens_the_session_the_second_time(
     panel2 = Panel(world, monkeypatch, sid)
     panel2.choose(world.upload("other_T_again.tsv", T_OTHER, "T"))
     panel2.apply()
-    assert len(panel2.modals) == 1 and "already has a session on exactly this data" in panel2.modals[0] and "Apply opens it" in panel2.modals[0]
+    assert len(panel2.modals) == 1 and "This template already has a session on exactly this data" in panel2.modals[0] and "Apply opens it" in panel2.modals[0]
     panel2.yes()
     again = world.open_session(prefer=sid)
     assert again["session_id"] == new["session_id"] and not world.manager.created_register       # D-0723: the same session, none made
@@ -468,3 +469,70 @@ def test_the_dialog_reopens_only_the_session_of_the_template_content_the_view_ru
     for content, expected in ((sr.copy_content_of(world.manager.read_register(second["session_id"])), second["session_id"]), ("d" * 64, None)):
         impact = dis.import_impact(world.files(), verdicts, dis.hashes_of_uploads(verdicts), recipe_id="tiny", sessions_root=world.manager.root, content_sha256=content)
         assert (impact.reopens or {}).get("session_id") == expected
+
+
+# -- a copy the session holds is deleted outside the app: the same file writes it back ----------------------------------
+
+def _session_read_from_its_own_copies(world, *candidates) -> str:
+    """A session made on uploaded files, with the view reading the copies in the session folder (as after a Restore)."""
+    assert _apply_directly(world, *candidates).ok
+    register = world.open_session()
+    sid = register["session_id"]
+    folder = world.manager.root / sid
+    mapping = world.orch.session_files("tiny")
+    held = session_data.take_into_session(folder, session_intake(mapping), world.files())
+    world.orch.set_session_files("tiny", {t: replace(f, path=folder / held[t]["copy_path"], rel=held[t]["copy_path"]) for t, f in mapping.items()})
+    return sid
+
+
+def _delete_copy(world, table: str) -> Path:
+    path = world.orch.session_files("tiny")[table].path
+    path.unlink()
+    return path
+
+
+def _verdicts(world, *candidates):
+    with contextlib.redirect_stdout(io.StringIO()):
+        return check_candidates(world.orch, "tiny", list(candidates))
+
+
+@pytest.mark.parametrize("table, own", [("T", T_OTHER), ("metadata_schema", M_NEW)])
+def test_the_same_file_uploaded_again_writes_the_deleted_copy_back_without_a_question(world, monkeypatch, table, own):
+    sid = _session_read_from_its_own_copies(world, world.upload("own.tsv", own, table))
+    gone = _delete_copy(world, table)
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("again.tsv", own, table))
+    panel.apply()
+    assert panel.modals == [] and any("imported and kept" in t for t in panel.texts), panel.texts      # not a new session, not "identical metadata"
+    assert world.open_session(prefer=sid)["session_id"] == sid and not world.manager.created_register
+    assert gone.read_text() == own                                                                        # the session's copy is back
+
+
+@pytest.mark.parametrize("table, own, other", [("T", T_OTHER, T_THIRD), ("metadata_schema", M_NEW, M_OWN)])
+def test_another_file_for_the_deleted_copy_is_refused_with_the_reason_and_nothing_is_kept(world, table, own, other):
+    _session_read_from_its_own_copies(world, world.upload("own.tsv", own, table))
+    _delete_copy(world, table)
+    before = world.stored()
+    out = _apply_directly(world, world.upload("other.tsv", other, table))
+    assert not out.ok and "that copy is no longer there" in out.verdicts[0].error and world.stored() == before
+
+
+def test_a_file_for_a_table_whose_copy_is_there_is_refused_while_another_copy_is_gone(world):
+    _session_read_from_its_own_copies(world, world.upload("T.tsv", T_OTHER, "T"))
+    _delete_copy(world, "T")
+    (verdict,) = _verdicts(world, world.upload("U.tsv", "id\tvalue\nu9\t9.0\n", "U"))
+    assert "that copy is no longer there" in verdict.error
+
+
+@pytest.mark.parametrize("together", [True, False])
+def test_two_deleted_copies_come_back_together_or_one_after_the_other(world, together):
+    _session_read_from_its_own_copies(world, world.upload("T.tsv", T_OTHER, "T"), world.upload("meta.tsv", M_NEW, "metadata_schema"))
+    _delete_copy(world, "T")
+    _delete_copy(world, "metadata_schema")
+    again = [world.upload("T.tsv", T_OTHER, "T"), world.upload("meta.tsv", M_NEW, "metadata_schema")]
+    for batch in ([again] if together else [[again[0]], [again[1]]]):
+        out = _apply_directly(world, *batch)
+        assert out.ok, [v.error for v in out.verdicts]
+    files = world.files()
+    assert files["T"]["sha256"] == hashlib.sha256(T_OTHER.encode()).hexdigest()
+    assert files["metadata_schema"]["sha256"] == hashlib.sha256(M_NEW.encode()).hexdigest()

@@ -66,7 +66,7 @@ def _summary(kind: str, name: str, entry: Mapping[str, Any]) -> str:
     """The one-line summary of an action or a component. An entry without one is a fault of the registry: raised, never replaced by a cut sentence."""
     summary = plain_text(entry.get("summary"))
     if not summary:
-        raise ValueError(f"the {kind} {name!r} has no `summary` in the registry (D-1154): the instructions cannot name its purpose")
+        raise ValueError(f"the {kind} {name!r} has no `summary` in the registry: the instructions cannot name its purpose")
     return summary
 
 

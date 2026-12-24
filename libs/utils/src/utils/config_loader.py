@@ -6,14 +6,14 @@
 # @end_deps
 
 import yaml
-from utils.strict_yaml import NoShortcutLoader
+from utils.strict_yaml import include_loader
 import os
 from pathlib import Path
 
 from utils.deployment_error import DeploymentError, exit_if_errors
 from utils.legacy_keys import renamed_data_analysis_recipe_file_key_errors
 
-_REF = "ADR-041 + .claude/rules/rules_data_analysis_recipe_structure.md"
+_REF = ".claude/rules/rules_data_analysis_recipe_structure.md"
 
 
 # The shape the loader and its neighbours index into: a path of keys ("*" is any key) -> whether an empty value (`key:` with nothing) is tolerated; the value must be a mapping.
@@ -156,7 +156,7 @@ class ConfigManager:
 
             try:
                 with open(filename, 'r', encoding="utf-8") as f:
-                    content = yaml.load(f, Loader=NoShortcutLoader)
+                    content = yaml.load(f, Loader=Loader)
                 if filename not in self.loaded_files:
                     self.loaded_files.append(filename)
             except FileNotFoundError:
@@ -199,12 +199,12 @@ class ConfigManager:
                     return content[key]
             return content
 
-        yaml.SafeLoader.add_constructor('!include', include_constructor)
+        Loader = include_loader(include_constructor)      # this read only (D-0282)
 
         # Stage 1: file existence + YAML parse
         try:
             with open(yaml_path, 'r', encoding="utf-8") as f:
-                self.raw_config = yaml.load(f, Loader=NoShortcutLoader)
+                self.raw_config = yaml.load(f, Loader=Loader)
         except FileNotFoundError:
             exit_if_errors([DeploymentError(
                 component="ConfigManager",
@@ -255,7 +255,7 @@ class ConfigManager:
                 problem="Root-level 'plots:' key is not a valid authoring format.",
                 location=f"plots: key in {yaml_path}",
                 fix=(
-                    "The flat 'plots:' root key was removed in Phase 21-B (LEGACY-FLAT-PLOTS-1). "
+                    "The flat 'plots:' root key is not accepted any more. "
                     "Declare all plots inside 'analysis_groups:'. "
                     "See rules_data_analysis_recipe_structure.md §8."
                 ),

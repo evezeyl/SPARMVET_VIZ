@@ -25,7 +25,7 @@ from utils.deployment_error import DeploymentError, exit_if_errors
 
 from .filesystem import FilesystemConnector
 
-_REF = "ADR-048 §8 — .claude/knowledge/architecture_decisions.md#adr-048"
+_REF = "docs/troubleshooting/index.qmd"
 
 
 class IridaConnector(FilesystemConnector):
@@ -95,7 +95,7 @@ class IridaConnector(FilesystemConnector):
                     "Inject the IRIDA OAuth2 bearer token at container launch via the "
                     "environment: SPARMVET_IRIDA_TOKEN=<token>. "
                     "For local testing, set it in your shell before starting the app. "
-                    "Never store the token in the deployment file (ADR-048 §8)."
+                    "Never store the token in the deployment file."
                 ),
                 who="operator",
                 reference=_REF,

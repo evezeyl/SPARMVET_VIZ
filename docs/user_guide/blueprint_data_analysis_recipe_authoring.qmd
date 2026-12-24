@@ -84,7 +84,7 @@ data_schemas:
 | Field | Required | Purpose |
 |---|---|---|
 | `ui_label` | Yes | Short name shown in the app |
-| `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file (W5): the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
+| `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file: the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
 | `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
 | `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
 | `input_fields` | Yes | Columns to ingest: the slug must match the exact TSV header; each has a `type` that is a Polars name (`String`, `Int64`, `Float64`, `Categorical`) |

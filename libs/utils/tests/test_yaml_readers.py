@@ -29,7 +29,7 @@ OPERATOR_FILES = {
     # the from: migration and its golden check: the operator's own recipes and mapping file; the reader of the recipes and of the scalars of one recipe
     "libs/utils/src/utils/from_migration.py", "assets/scripts/migrate_from_keyword.py", "assets/scripts/golden_vs_s0.py",
     # a configuration file the user names on the command line of a script or tool of their own
-    "libs/ingestion/src/ingestion/excel_handler.py", "libs/test_lab/src/test_lab/extractor.py", "libs/test_lab/src/test_lab/aqua_synthesizer.py",
+    "libs/ingestion/src/ingestion/excel_handler.py", "libs/test_lab/src/test_lab/extractor.py",
     # reads a recipe text in order to edit it; it refuses anchors and aliases itself, with its own sentence (EditRefused, "edit it as text")
     "libs/utils/src/utils/recipe_edit.py",
     # the loaders themselves
@@ -51,7 +51,19 @@ def _safe_loader_names(tree) -> set:
             if isinstance(node, ast.ClassDef) and node.name not in names and any(isinstance(b, ast.Name) and b.id in names for b in node.bases):
                 names.add(node.name)
                 changed = True
+            elif isinstance(node, ast.Assign) and _made_on_a_safe_base(node.value, names):
+                for target in (t.id for t in node.targets if isinstance(t, ast.Name) and t.id not in names):
+                    names.add(target)
+                    changed = True
     return names
+
+
+def _made_on_a_safe_base(value, names) -> bool:
+    """True for include_loader(include) and include_loader(include, <safe base>): a private loader of one read."""
+    if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "include_loader"):
+        return False
+    base = value.args[1] if len(value.args) > 1 else next((k.value for k in value.keywords if k.arg == "base"), None)
+    return base is None or (isinstance(base, ast.Name) and base.id in names)
 
 
 def _plain_readers(path: Path) -> list:
@@ -139,15 +151,14 @@ def test_a_decision_record_with_a_shortcut_is_refused():
         read_record(RECORD_FIRST_LINE + "\n" + ALIAS)
 
 
-def test_an_id_transformation_with_a_shortcut_is_refused_and_quoted_signs_are_read():
-    from id_reconciliation.data_structures import IdTransformation
-    base = "ref_column: a\ntarget_column: b\nmetadata: {note: \"x * y & z\"}\n"
-    assert IdTransformation.from_yaml(base).metadata == {"note": "x * y & z"}
-    with pytest.raises(Exception, match="shortcut"):
-        IdTransformation.from_yaml(base + "steps: &s []\n")
-
-
 def test_the_recipe_text_editor_refuses_an_alias_with_its_own_sentence():
     from utils import recipe_edit
     with pytest.raises(recipe_edit.EditRefused, match="anchors and aliases"):
         recipe_edit.set_value(ALIAS, ("name",), "b")
+
+
+def test_a_private_include_loader_counts_as_safe_only_on_a_safe_base(tmp_path):
+    reader = tmp_path / "reader.py"
+    reader.write_text("Good = include_loader(f)\nAlso = include_loader(f, _StrictLoader)\nBad = include_loader(f, yaml.SafeLoader)\n"
+                      "yaml.load(t, Loader=Good)\nyaml.load(t, Loader=Also)\nyaml.load(t, Loader=Bad)\n")
+    assert _plain_readers(reader) == ["reader.py:6"]

@@ -1,18 +1,18 @@
 """What a read of a text file tells the user: the separator it used, the number of columns it got, and a caution when it got one (TL-READ-DELIM-1; D-0050).
 
 HOME's Data Import judges a file by its NAME (`.tsv` is read, `.csv` is refused: `app/shared/file_check.py`, D-1000). A reader that is given a file without that
-judgment (BLUEPRINT's "New recipe from data files", the old TEST_LAB tools) reads it with a tab; a comma or semicolon file then gives ONE column and nothing
+judgment (BLUEPRINT's "New recipe from data files", TEST_LAB's Dummy data) reads it with a tab; a comma or semicolon file then gives ONE column and nothing
 says so. This module is the one place that says it: the same words everywhere, so no screen has a rule of its own.
 
 A file with really one column (a list of ids) is valid: it gets a caution, never a refusal. `looks_like` names the other separator when the header line holds one
-outside quotes; only the old TEST_LAB tools, which have no place to show a caution until TL10, use it to refuse. The words are PROVISIONAL.
+outside quotes; only TEST_LAB's Dummy data, which would otherwise make wrong dummy files from it, uses it to refuse. The words are PROVISIONAL.
 
 Standard library only; no write; the file is only read (its first line).
 
 # @deps
 # provides: function:read_note, function:note_of_file, function:require_columns, class:ReadNote, class:SeparatorMisread, constant:SEPARATOR_NAMES
 # consumes: -
-# consumed_by: app/blueprint/scaffold.py, app/blueprint/screen.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/utils/tests/test_read_note.py
+# consumed_by: app/blueprint/scaffold.py, app/blueprint/screen.py, libs/test_lab/src/test_lab/dummy.py, libs/utils/tests/test_read_note.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 13), .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/knowledge/decision_ledger.md (D-0050, D-1000)
 # @end_deps
 """
@@ -93,7 +93,7 @@ def note_of_file(path: Union[str, Path], columns: int, *, file_name: Optional[st
 
 
 def require_columns(path: Union[str, Path], columns: int, *, file_name: Optional[str] = None, separator: str = "\t") -> None:
-    """For the old TEST_LAB readers (until TL10), which have no place to show a caution: raise `SeparatorMisread` when the read gave one column and the first line holds another
+    """For a reader that makes a file from what it read and so cannot only warn (`test_lab.dummy.read_table`): raise `SeparatorMisread` when the read gave one column and the first line holds another
     separator. A file with really one column, and no other separator in its first line, passes."""
     note = note_of_file(path, columns, file_name=file_name, separator=separator)
     if note.looks_like is not None:

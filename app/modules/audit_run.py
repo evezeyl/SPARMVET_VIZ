@@ -45,6 +45,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import polars as pl
 
+from utils.place_names import place_name
 from utils.build_failure import short_engine_text
 from utils.recipe_fault import recipe_fault_words
 from app.shared.failure_kind import MACHINE, failure_kind
@@ -81,8 +82,9 @@ class AuditRunError(Exception):
 class RecipeFault(AuditRunError):
     """The recipe (or its data) cannot be built at `fault_place` even with no audit step; `blocks` are the audit steps written there or below it, which cannot be judged because of it."""
 
-    def __init__(self, fault_place: str, blocks: List[str], why: str) -> None:
-        super().__init__(recipe_fault_words(fault_place, blocks, why))
+    def __init__(self, fault_place: str, blocks: List[str], why: str, shown: Optional[str] = None) -> None:
+        """`shown`: the place as HOME names it (D-1766), for the sentence; `fault_place` stays the node id."""
+        super().__init__(recipe_fault_words(shown or fault_place, blocks, why))
         self.fault_place = fault_place
         self.blocks = list(blocks)
         self.why = why
@@ -306,6 +308,10 @@ class _Run:
         return self.graph.parents(node)[0]
 
     # -- the original
+    def shown(self, place: str) -> str:
+        """A place as HOME names it (D-1766), for a sentence the user reads; the places the audit made included."""
+        return place_name(self.audit_raw, place, self.graph)
+
     def told(self, changed: List[str], what: str) -> Callable[[InputsChanged], None]:
         """What a build says when its inputs changed while it ran: kept as a sentence in `changed`, shown in the result (never silent)."""
         return lambda change: changed.append(f"{what}: {change.text}; it was returned and not stored")
@@ -313,7 +319,7 @@ class _Run:
     def ensure_original(self, table: str) -> None:
         """The original's tables of `table` (its Tier 1 and each named T2 with steps) are stored under their keys (built now when they were not), as the app stores them."""
         path = tier1_path_for(self.original_dir, self.recipe_id, table)
-        told = self.told(self.changed, f"the original's table '{table}'")
+        told = self.told(self.changed, f"the original's {self.shown(f'T1:{table}')}")
         # A table of the original that cannot be built is the recipe's own fault (the original has no audit step). It is left unstored here: the app does not build it either until a plot or a view
         # reads it, and then it says its own error; the audit steps that need it are refused by the copy (`copy_table`), the others are judged (FROM-EXPORT-FIX, third round).
         try:
@@ -366,7 +372,7 @@ class _Run:
         place = self.faulty_place(nodes)
         if place is None:
             return None
-        return RecipeFault(place, steps_judged_through(self.audit_raw, self.graph, place), short_engine_text(error, limit=900))
+        return RecipeFault(place, steps_judged_through(self.audit_raw, self.graph, place), short_engine_text(error, limit=900), self.shown(place))
 
     def recipe_fault_unneeded(self, error: BaseException, node: str) -> bool:
         """True when the failure `error` at `node` is the recipe's own fault and no audit step is written at the faulty place or below it: no step could be judged on it, so it must not stop the run
@@ -378,7 +384,7 @@ class _Run:
         """The probe of one place: its table is REALLY built (`copy_table` builds nothing when the key is the original's, so it cannot tell a faulty original from a good one). A place that a
         tried copy does not hold is not probed."""
         if self.graph_of(loaded).has_node(node):
-            self.place_frame(node, loaded, keys, out_dir, self.told(changed, f"the probe of '{node}'")).collect()
+            self.place_frame(node, loaded, keys, out_dir, self.told(changed, f"the probe of {self.shown(node)}")).collect()
 
     def copy_table(self, table: str, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out_dir: Path, changed: List[str], tolerate: bool = False) -> List[PlaceRun]:
         """Tier 1 and each named T2 of `table` in the copy `loaded` with `keys`: read from the original when the key is its own, else built into `out_dir`. With `tolerate` (the run of the audit,
@@ -392,7 +398,7 @@ class _Run:
             source = FROM_AUDIT_STORE if _stored(t1_path, TIER1_KEY_META, k1c) else BUILT
             try:
                 self.orch.materialize_tier1(self.recipe_id, table, t1_path, keys=keys, loaded=loaded,
-                                            on_inputs_changed=self.told(changed, f"the audit's table '{table}' (tier 1)"))
+                                            on_inputs_changed=self.told(changed, f"the audit's {self.shown(f'T1:{table}')}"))
             except Exception as error:
                 _failed_at(error, f"T1:{table}")
                 raise
@@ -413,7 +419,7 @@ class _Run:
             source = FROM_AUDIT_STORE if _stored(path, TIER2_KEY_META, k2c) else BUILT
             try:
                 self.orch.materialize_tier2(self.recipe_id, node.name, t1_path, keys=keys, loaded=loaded, tier2_path=path,
-                                            on_inputs_changed=self.told(changed, f"the audit's table '{node.name}' (tier 2)"))
+                                            on_inputs_changed=self.told(changed, f"the audit's {self.shown(child)}"))
             except Exception as error:
                 if not tolerate or not self.recipe_fault_unneeded(error, child):
                     _failed_at(error, child)
@@ -511,10 +517,10 @@ class _Run:
         culprit, own = (candidates[0], error) if len(candidates) == 1 else (self.first_failing_with_error(candidates, attempt) or (None, error))
         why = short_engine_text(own, limit=900) + (f" ({own.tip})" if getattr(own, "tip", None) else "")   # one line, without the engine's plan (D-0450: a step that cannot be applied ends as a plain error)
         if culprit is None:
-            ids = ", ".join(f"{m.step_id} at {m.place}" for m in candidates)
+            ids = ", ".join(f"{m.step_id} at {self.shown(m.place)}" for m in candidates)
             raise AuditRunError(f"An audit step cannot be applied; it is one of these, which together cannot be applied: {ids}. The engine says: {why}") from error
         why += self.removed_note(culprit, candidates, attempt)
-        raise AuditRunError(f"The audit step {culprit.step_id} at {culprit.place} cannot be applied: {why}", culprit.step_id, culprit.place) from error
+        raise AuditRunError(f"The audit step {culprit.step_id} at {self.shown(culprit.place)} cannot be applied: {why}", culprit.step_id, culprit.place) from error
 
     def removed_note(self, culprit: AuditStep, ordered: List[AuditStep], attempt, skip=()) -> str:
         """FROM-EXPORT-FIX (the review's F2a): " Column 'x' was removed by step ID at PLACE." when the step `culprit` fails because an earlier step of `ordered` dropped
@@ -532,7 +538,7 @@ class _Run:
                 continue
             rest = [m for m in ordered if m is not earlier and m.step_id not in skip]
             if rest and self.first_failing_with_error(rest, attempt) is None:
-                return f" Column {sorted(hit)[0]!r} was removed by the step {earlier.step_id} at {earlier.place}."
+                return f" Column {sorted(hit)[0]!r} was removed by the step {earlier.step_id} at {self.shown(earlier.place)}."
         return ""
 
     def fails_without_audit(self, attempt) -> bool:
@@ -584,7 +590,7 @@ class _Run:
             why = short_engine_text(error, limit=900) + (f" ({error.tip})" if getattr(error, "tip", None) else "")
             ordered = [m for m in all_audit_steps(self.audit_raw) if m.place in places]
             why += self.removed_note(step, ordered, attempt, skip=gone)
-            later = AuditRunError(f"The audit step {step.step_id} at {step.place} cannot be applied: {why}", step.step_id, step.place)
+            later = AuditRunError(f"The audit step {step.step_id} at {self.shown(step.place)} cannot be applied: {why}", step.step_id, step.place)
             later.found_after = first_step_id
             found.append(later)
             gone.add(step.step_id)

@@ -40,6 +40,7 @@ from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
 from app.modules.t3_audit_engine import audit_params_from_row, describe_filter
+from utils.place_names import place_name
 from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
 
@@ -77,7 +78,8 @@ def trial_places(shown_place: Optional[str], chosen: Sequence[str], graph: Recip
         outcome = request_to_show(place, [], graph, lineage)
         if outcome.place is None:
             return (), f"{outcome.problem} Nothing was tried."
-    problem = graph.chosen_places_problem(places)
+    ids = {n.id: n for n in lineage.nodes}
+    problem = graph.chosen_places_problem(places, lambda n: f"T1: {ids[n].shown}" if n in ids and ids[n].tier == 1 else place_name(None, n, graph))
     if problem:
         return (), f"{problem} Nothing was tried."
     return tuple(places), ""
@@ -93,7 +95,7 @@ def fit_problem(rows: Sequence[dict], places: Sequence[str], lineage: Lineage, c
     for place in places:
         columns = columns_at(place)
         for row in rows:
-            ok, why = condition_fits(place, row.get("column", ""), row.get("dtype", ""), lineage, columns)
+            ok, why = condition_fits(place, row.get("column", ""), row.get("dtype", ""), lineage, columns, name_of)
             if not ok:
                 bad.append(f"{name_of(place)}: {why}")
                 break
@@ -203,7 +205,7 @@ class TrialRecord:
     nodes: Tuple[dict, ...]
     result: Any
     condition: Tuple[str, ...]
-    serial: int = 0              # the number of this Try (the ids of the marks and of the reason of its panel carry it: a new trial never inherits a stale value of an older one)
+    serial: int = 0              # the number of this Try (the ids of the reason, the initials and the buttons of its panel carry it: a new trial never inherits a stale value of an older one)
     kind: str = "filter"         # "filter" (a condition of the Filters panel) or "drop" (the columns the chooser did not select): the panel's words and the end causes differ
     intended: Tuple[str, ...] = ()   # every place the decision was first tried at (the places of the first Try): a decision is written one place at a time and the trial of the places still pending is recomputed after each Add, so `places` shrinks and this does not; () = `places`
     reach_line: str = ""         # the sentence of `step_reach` that was true at Try: which place holds the step and which plots it reaches (shown in the panel); "" when the step is not for one plot only

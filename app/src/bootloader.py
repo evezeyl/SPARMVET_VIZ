@@ -1,5 +1,5 @@
 # @deps
-# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
+# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
 # consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
@@ -29,7 +29,7 @@ from app.modules.app_features_validator import ignored_requirements
 from app.modules.deployment_error import DeploymentError, exit_if_errors
 from app.modules.data_analysis_recipe_validator import read_data_analysis_recipe_header, resolve_contact, DataStatus, find_data_analysis_recipes, data_status_of
 from app.shared.helper_deployment import helper_off_reason
-from app.shared.gate import checker_advices, validate_data_analysis_recipe
+from app.shared.gate import validate_data_analysis_recipe
 from app.modules.name_budget import name_problem
 from app.modules.home_data_check import check_data_analysis_recipe_data, data_paths_of
 from utils.config_loader import inside_root, project_root_of
@@ -61,7 +61,7 @@ def empty_recipes_folder_message(folder, listed, settings_path) -> str:
         ""])
 
 
-_BOOT_REF = "ADR-048 — .claude/rules/rules_runtime_environment.md §1"
+_BOOT_REF = ".claude/rules/rules_runtime_environment.md §1"
 
 
 @dataclass
@@ -143,7 +143,7 @@ class Bootloader:
                 fix="Write show_recipe_name: true (the recipe's name is shown in the HOME banner) or show_recipe_name: false (no recipe banner), "
                     "or delete the key (it is read as true).",
                 who="operator",
-                reference="D-0474",
+                reference="docs/deployment/deployment_guide.qmd",
             )])
 
         # ADR-048 deployment fields (all optional in local dev deployment)
@@ -206,7 +206,6 @@ class Bootloader:
                 location=f"locations.user_data and locations.data_analysis_recipes in {self.deployment_path}",
                 fix="Name a user directory that is not inside the recipes folder, or a recipes folder that does not contain the user directory.",
                 who="operator",
-                reference="D-1144",
             )])
 
         # 1b. The app's own folder in the user's place (session register slice S2, M742): built here, once, creating only what is missing.
@@ -219,7 +218,7 @@ class Bootloader:
                 location=f"locations.user_data in {self.deployment_path}",
                 fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
                 who="operator",
-                reference="D-0720",
+                reference="docs/deployment/deployment_guide.qmd",
             )])
         print(f"[Bootloader] {self.app_root_report.text()}")
 
@@ -383,7 +382,7 @@ class Bootloader:
                 location=f"{where} and the environment",
                 fix="Correct the environment variable or the settings file as the problem says, then start the app again.",
                 who="operator",
-                reference="D-1096, D-1101",
+                reference="docs/deployment/container.qmd",
             )])
             raise
         for key, value in applied.locations.items():
@@ -476,7 +475,7 @@ class Bootloader:
                 location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
                 fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
                 who="operator",
-                reference="D-1007",
+                reference="docs/deployment/deployment_guide.qmd",
             ))
         try:
             self.get_session_import_limits()
@@ -635,35 +634,28 @@ class Bootloader:
         path = self._all_data_analysis_recipes.get(name)
         return self._contact_of(path) if path else self.get_contact()
 
-    def _gate_one(self, path: str) -> tuple[list, list[str], str | None]:
-        """The STRUCTURE check of the HOME load gate on one recipe: (problems, advices, contact of a rejection).
+    def _gate_one(self, path: str) -> tuple[list, str | None]:
+        """The STRUCTURE check of the HOME load gate on one recipe: (problems, contact of a rejection).
 
         Only this check decides whether a recipe is listed (D1, D-0698); it is the same function BLUEPRINT's Validate action runs (VALIDATE-UI-1).
-        The data is checked apart, when the user chooses the recipe (`data_status`): a recipe whose data is not there is still listed. Advices never reject a recipe."""
+        The data is checked apart, when the user chooses the recipe (`data_status`): a recipe whose data is not there is still listed. The advices of the
+        checker are for the recipe's author and are not read here: BLUEPRINT shows them."""
         problems = validate_data_analysis_recipe(path, home_gate=True, name_check=name_problem)   # S11 (D-0773) is HOME's rule only
-        if problems:
-            return problems, [], self._contact_of(path)
-        try:
-            advices = [a.text() for a in checker_advices(path)]
-        except Exception as e:
-            advices = [f"[CHECK] the advices of the recipe could not be read: {e}"]
-        return [], advices, None
+        return (problems, self._contact_of(path)) if problems else ([], None)
 
-    def _apply_gate(self, name: str, path: str, available: dict, rejected: dict, advices: dict) -> None:
+    def _apply_gate(self, name: str, path: str, available: dict, rejected: dict) -> None:
         """The structure check on one recipe, the result written in the dictionaries given (the caller replaces the live ones as a whole).
 
         Only this decides the listing (D-0766): a recipe with a bug (its structure check fails, an included file is missing, a YAML error) is rejected
         and shown under the selector with its reason and contact. The data of a recipe never removes it (D-0760): it is checked when the user chooses
         the recipe (`data_status`)."""
-        for d in (available, rejected, advices):
+        for d in (available, rejected):
             d.pop(name, None)
-        problems, found, contact = self._gate_one(path)
+        problems, contact = self._gate_one(path)
         if problems:
             rejected[name] = {"problems": [str(p) for p in problems], "contact": contact}
             return
         available[name] = path
-        if found:
-            advices[name] = found
 
     def copy_gate(self, path: str) -> list[str]:
         """The STRUCTURE check of the HOME load gate on the run file of a session's flat copy of its template (W2, D-1002): the plain problems, empty when it passes. The same function as for a recipe on disk
@@ -672,7 +664,7 @@ class Bootloader:
         held = self._copy_gate_cache.get(path)
         if held is not None and held[0] == signature:
             return held[1]
-        problems, _advices, _contact = self._gate_one(path)
+        problems, _contact = self._gate_one(path)
         result = [str(p) for p in problems]
         self._copy_gate_cache = {**self._copy_gate_cache, path: (signature, result)}
         return result
@@ -748,9 +740,8 @@ class Bootloader:
         Only the STRUCTURE check decides (D-0766); the data of a recipe never unlists it (D-0760)."""
         available: Dict[str, str] = {}
         rejected: Dict[str, dict] = {}
-        self.data_analysis_recipe_advices: Dict[str, list[str]] = {}  # advices never reject a recipe; HOME lists them
         for name, path in candidates.items():
-            self._apply_gate(name, path, available, rejected, self.data_analysis_recipe_advices)
+            self._apply_gate(name, path, available, rejected)
         return available, rejected
 
     @staticmethod
@@ -784,14 +775,12 @@ class Bootloader:
                 return []
             available = dict(self.available_data_analysis_recipes)
             rejected = dict(self.rejected_data_analysis_recipes)
-            advices = dict(self.data_analysis_recipe_advices)
             for name in changed:
                 path = self._all_data_analysis_recipes[name]
-                self._apply_gate(name, path, available, rejected, advices)
+                self._apply_gate(name, path, available, rejected)
                 self._gate_state[name] = self._watch(path)
             self.available_data_analysis_recipes = available
             self.rejected_data_analysis_recipes = rejected
-            self.data_analysis_recipe_advices = advices
             self.data_analysis_recipe_gate_version += 1
             return changed
 
@@ -1009,7 +998,7 @@ class Bootloader:
                     f"Check SPARMVET_APP_FEATURES env var or default_app_features in the deployment."
                 ),
                 who="operator",
-                reference="ADR-026 + config/app_features/",
+                reference="config/app_features/",
             )])
             return {}  # unreachable
 
@@ -1045,7 +1034,7 @@ class Bootloader:
                     f"config/ui/sidebars/."
                 ),
                 who="operator",
-                reference="ADR-026 + config/app_features/",
+                reference="config/app_features/",
             )])
             return {}  # unreachable
 

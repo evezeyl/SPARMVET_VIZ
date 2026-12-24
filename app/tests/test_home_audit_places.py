@@ -152,7 +152,8 @@ def test_the_lineage_panel_marks_the_place_of_the_plot_and_the_card_says_where_i
 
     from app.handlers import lineage_handlers
     from app.handlers.audit_stack import _place_banner
-    from app.modules.audit_places import audited_shape, plots_below, place_line
+    from app.modules.audit_places import audited_shape, plots_below
+    from utils.place_names import place_name
 
     home = home_with(world, monkeypatch, DROP_SCORE)
     _, graph, _ = lineage_and_graph(home)
@@ -178,7 +179,7 @@ def test_the_lineage_panel_marks_the_place_of_the_plot_and_the_card_says_where_i
         steps = list(home.home_state.get()["audit_pipeline"])
     raw = audited_shape(home.cfg.raw_config, steps)
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(_place_banner(MADE, {MADE: plots_below(graph, [MADE])}, raw)))).strip()
-    assert text == f"Written at {place_line(MADE, raw)} 1 plot is built from there: p_table." and "T2" in text
+    assert text == f"Written at {place_name(raw, MADE, graph)} 1 plot is built from there: p_table." and "T2" in text
 
 
 def test_the_audited_shape_follows_the_values_of_a_step_not_only_its_id(world, monkeypatch):

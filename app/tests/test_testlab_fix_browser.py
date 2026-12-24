@@ -11,6 +11,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # @end_deps
 """
 import os
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -242,4 +243,73 @@ def test_unticking_a_fix_that_touches_the_removed_ending_asks_on_the_inside_step
     _wait(page)
     expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
     expect(page.locator(".spv-tl-message")).to_contain_text("no longer reaches 1 row")
+    _alive(page)
+
+
+def _set_slider(page: Page, value: str, event: str) -> None:
+    page.locator("#tl-similar_range").evaluate("(el, a) => { el.value = a[0]; el.dispatchEvent(new Event(a[1], {bubbles: true})); }", [value, event])
+    _wait(page)
+
+
+def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page: Page, tmp_path):
+    """Items 413 and 414: it starts at 0.70; dragging sends nothing; the release checks the set once; decisions stay."""
+    meta = b"id\tv\nALPHA-12345\t1\nzz\t2\n"
+    data = b"id\tw\nALPHA-12999\t1\nQLPHAX-12345\t2\nzz\t3\n"
+    _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
+    slider, shown, message = page.locator("#tl-similar_range"), page.locator(".spv-tl-similar output"), page.locator(".spv-tl-message")
+    expect(slider).to_have_value("0.7")
+    expect(shown).to_have_text("0.70")
+    expect(page.locator(".spv-tl-similar")).to_contain_text("A lower value gives more suggestions")
+    _to_items(page)
+    missing = page.locator(".spv-tl-missing")
+    expect(missing).to_contain_text("Information only")
+    expect(missing.locator("summary")).to_have_text(["data.tsv lacks 1 id of the other files", "meta.tsv lacks 2 ids of the other files"])
+    page.click("button:has-text('Use QLPHAX-12345 for')")
+    _wait(page)
+    page.click("button:has-text('Leave it as it is')")
+    _wait(page)
+    _set_slider(page, "0.75", "input")                                        # being dragged: the number moves, nothing is sent
+    expect(shown).to_have_text("0.75")
+    expect(message).not_to_contain_text("suggested from")
+    _set_slider(page, "0.75", "change")                                       # released
+    expect(message).to_contain_text("suggested from 0.75")
+    expect(message).to_contain_text("1 decision about something not asked at this value stays")
+    expect(page.locator(".spv-tl-centre, .spv-tl-right").first).to_be_visible()
+    expect(slider).to_have_value("0.75")
+    _set_slider(page, "0.65", "change")
+    expect(message).to_contain_text("suggested from 0.65")
+    expect(slider).to_have_value("0.65")
+    _alive(page)
+
+
+def test_a_match_says_why_the_shares_are_listed_and_a_repeat_takes_an_optional_reason(page: Page, tmp_path):
+    meta = b"id\tv\nVET101\t1\nzz\t2\nzz\t3\n"
+    data = b"id\tw\n101\t1\nzz\t2\n"
+    _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
+    _read_and_name_ids(page)
+    page.locator(".spv-tl-filecard:has-text('meta.tsv') input[type=radio]").check()
+    _wait(page)
+    page.click("button:has-text('Check the files')")
+    _wait(page)
+    page.click(".spv-tl-node:has-text('4 Items')")
+    _wait(page)
+    centre = page.locator(".spv-tl-centre")
+    expect(page.locator(".spv-tl-share")).to_have_text(["1 of 2 ids of data.tsv are in meta.tsv.", "1 of 2 ids of meta.tsv are in data.tsv."])
+    reason = page.locator(".spv-tl-reason")
+    expect(reason).to_be_visible()                                   # the repeated id comes first
+    reason.fill("two visits")
+    page.click("button:has-text('Keep both')")
+    _wait(page)
+    expect(centre).to_contain_text("101 with VET in front")
+    expect(reason).to_have_count(0)
+    page.click("button:has-text('Not the same')")
+    _wait(page)
+    page.click(".spv-tl-node:has-text('6 Write')")
+    _wait(page)
+    page.click("button:has-text('Write the corrected copies')")
+    _wait(page)
+    with page.expect_download() as got:
+        page.locator("a:has-text('Download the')").first.click()
+    with zipfile.ZipFile(got.value.path()) as zf:
+        assert "Your reason: two visits" in zf.read("report.txt").decode("utf-8")
     _alive(page)

@@ -24,7 +24,9 @@ words that `words.py` marks PROVISIONAL.
 """
 from __future__ import annotations
 
+import errno
 import io
+import logging
 import re
 import shutil
 import tempfile
@@ -42,8 +44,11 @@ from test_lab.reading import Damage, HeaderItem, ReadRefused, ShownStored, XlsWh
 from utils import path_length
 from utils import portable_names as pn
 from utils import value_variants as vv
+from utils.error_notice import notice
 
 from app.testlab import words
+
+_log = logging.getLogger(__name__)
 
 NO_ID = "\u0000no id column"          # the value of "this file has no id column" (a look-up table); never a header
 TEXT_SUFFIXES = (".tsv", ".txt", ".csv")
@@ -156,6 +161,7 @@ class ItemView:
     typed_value: str = ""      # the text of the box when a question was closed with "Go back"
     scope: str = ""            # where a decision can change the files (item 338), said before it is taken
     effects: tuple[str, ...] = ()      # one sentence for each button, in their order: what it would change
+    reason_label: str = ""             # the label of the box for an optional reason; "" when the item takes none
 
 
 @dataclass(frozen=True)
@@ -259,6 +265,7 @@ class PrepareModel:
         self._windows = windows
         self._clock = clock
         self._similar_cap = similar_cap          # None: the library's cap (`SIMILAR_CAP`); a test gives a small one
+        self._threshold = cleaning.SIMILAR_THRESHOLD      # how alike two spellings must be to be suggested; the user sets it, it stays when the files are changed
         self._files: dict[str, FileEntry] = {}
         self._run: Optional[Run] = None
         self._written: Optional[tuple[int, Written, bytes, str]] = None      # (log length when written, what, zip bytes, the words)
@@ -577,7 +584,7 @@ class PrepareModel:
                 table = Table(reading.automatic(t.read), id_column=id_column, is_metadata=(t.label == meta))
                 sources.append(Source(entry.path, table))
         try:
-            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap)
+            self._run = Run(sources, clock=self._clock, what=what, similar_cap=self._similar_cap, similar_threshold=self._threshold)
             for table, side, text in self._affixes:
                 self._run.remove_affix(table, side, text)         # the user's own first decisions: before the findings, so the check and the cap see the ids as they will be
             self._run.items                                  # the findings are made here, so that a refusal comes now
@@ -591,6 +598,52 @@ class PrepareModel:
         self._affixes = []
         self._ticks = None
         return self._run
+
+    def missing_ids(self) -> tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], ...]:
+        """For each table with an id column, the ids of the other tables it lacks, written out: ((table, ((id, tables that have it), ...)), ...). Empty before the check
+        and with one table. Information only: nothing is decided from it."""
+        if self._run is None:
+            return ()
+        missing = self._run.set_check().missing
+        if len(missing) < 2:
+            return ()
+        return tuple((m.table, tuple((vv.spelled(value), holders) for value, holders in m.ids)) for m in missing)
+
+    def id_shares(self) -> tuple[str, ...]:
+        """One line for each file and each other one: how many of its ids the other has. Empty before the check and with one table."""
+        if self._run is None:
+            return ()
+        return tuple(words.id_share(*share) for share in self._run.set_check().shares())
+
+    # ---- how alike two spellings must be (items 413, 414) --------------------------------------------------------------------
+    @property
+    def similar_threshold(self) -> float:
+        return self._threshold
+
+    def set_similar_threshold(self, value) -> str:
+        """Suggest similar spellings from `value` (0 to 1). Before the check it is only kept; after it the set is checked again. Returns the result line ("" before the check). No decision is
+        dropped by it."""
+        try:
+            value = round(float(value), 2)
+        except (TypeError, ValueError):
+            raise FileRefused(words.STALE) from None
+        run = self._run
+        if run is None:
+            self._threshold = value
+            return ""
+        if value == run.similar_threshold:
+            return ""
+        before = {i.id for i in run.open_items() if i.category == "similar"}
+        try:
+            run.set_similar_threshold(value)
+        except AssistantError as error:
+            raise FileRefused(str(error)) from error
+        self._threshold = value
+        self._written = None
+        self._current = ""
+        self._drop_question()
+        now = {i.id for i in run.open_items() if i.category == "similar"}
+        return words.similar_set(value, len(now), len(now - before), len(before - now), len(run.not_suggested()))
 
     def unlock(self) -> None:
         """"Change the files": the decisions are dropped, the choices of the files (encoding, separator, id column) stay."""
@@ -771,7 +824,8 @@ class PrepareModel:
         title, lines, buttons, typed_label, note = self._describe(run, item)
         bulk = self._bulk(run, payload)
         return ItemView(item_id, run.item_number(item_id), open_ids.index(item_id) + 1 if item_id in open_ids else 0, len(open_ids), len(run.active_decisions()), title, tuple(lines), tuple(buttons), typed_label, bulk, note,
-                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item), self._effects(run, item, buttons))
+                        self._back[1] if self._back[0] == item_id else "", self._scope_line(run, item), self._effects(run, item, buttons),
+                        words.REASON_LABEL if isinstance(payload, Repeat) else "")
 
     @staticmethod
     def _scope_line(run: Run, item) -> str:
@@ -878,7 +932,7 @@ class PrepareModel:
             a, b = p.first, p.second
             buttons = [Button("use:0", words.use_a_for_b(vv.spelled(a.value), vv.spelled(b.value))), Button("use:1", words.use_a_for_b(vv.spelled(b.value), vv.spelled(a.value))),
                        Button("not_same", words.BTN_NOT_SAME)]
-            return words.TITLE_SIMILAR, [cleaning.similar_sentence(p)], buttons, "", ""
+            return words.TITLE_MISMATCH if p.why else words.TITLE_SIMILAR, [cleaning.similar_sentence(p)], buttons, "", ""
         return words.TITLE_ITEM, [str(p)], [], "", ""
 
     def _bulk(self, run: Run, payload) -> Optional[BulkView]:
@@ -904,12 +958,11 @@ class PrepareModel:
     # ---- an id that already exists (the review of the first screen) -----------------------------------------------------------------
     @staticmethod
     def _ids_now(run: Run) -> dict:
-        """The ids of every table as the copies would hold them now (earlier decisions applied): {label: set of ids}. The library has no public accessor for this; it reads the state
-        its own findings are made from (`Run._state`), nothing is changed."""
+        """The ids of every table as the copies would hold them now (earlier decisions applied): {label: set of ids}. Nothing is changed."""
         out = {}
-        for tab in run._state().tabs:
-            if tab.idcol >= 0:
-                out[tab.label] = {row[tab.idcol] for row, alive in zip(tab.rows, tab.alive) if alive and tab.idcol < len(row)}
+        for tab in run.tables_now():
+            if tab.id_column >= 0:
+                out[tab.label] = {row[tab.id_column] for row in tab.rows if tab.id_column < len(row)}
         return out
 
     def _meets_ids(self, run: Run, payload, key: str, typed: str) -> list:
@@ -936,26 +989,26 @@ class PrepareModel:
         The rows are compared as rows, whatever their order, a row held twice counting twice. Read from the cells as the copies would hold them now; nothing is changed."""
         lines, kinds = [], set()
         samples = [value] + sorted(set(own) - {value})
-        for tab in run._state().tabs:
-            if tab.idcol < 0:
+        for tab in run.tables_now():
+            if tab.id_column < 0:
                 kinds.add("lookup")
                 continue
             held = {s: [] for s in samples}
-            for row, alive in zip(tab.rows, tab.alive):
-                if alive and tab.idcol < len(row) and row[tab.idcol] in held:
-                    held[row[tab.idcol]].append(row)
+            for row in tab.rows:
+                if tab.id_column < len(row) and row[tab.id_column] in held:
+                    held[row[tab.id_column]].append(row)
             present = [rows for rows in held.values() if rows]
             if len(present) < 2:
                 if present:
                     lines.append(words.merge_rows_one_side(tab.label))
                 continue
             width = max(len(r) for rows in present for r in rows)
-            cells = [[tuple(r[c] if c < len(r) else "" for c in range(width) if c != tab.idcol) for r in rows] for rows in present]
+            cells = [[tuple(r[c] if c < len(r) else "" for c in range(width) if c != tab.id_column) for r in rows] for rows in present]
             bags = [Counter(rows) for rows in cells]
             if all(bag == bags[0] for bag in bags):
                 lines.append(words.merge_rows_same(tab.label, len(present)))
             elif all(len(rows) == 1 for rows in cells):
-                names = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.idcol]
+                names = [tab.headers[c] if c < len(tab.headers) else f"column {c + 1}" for c in range(width) if c != tab.id_column]
                 differing = [vv.spelled(name) for k, name in enumerate(names) if len({rows[0][k] for rows in cells}) > 1]
                 lines.append(words.merge_rows_differ(tab.label, differing, len(present)))
             else:
@@ -963,7 +1016,7 @@ class PrepareModel:
                 for bag in bags[1:]:
                     shared = shared & bag
                 lines.append(words.merge_rows_apart(tab.label, sum(sum((bag - shared).values()) for bag in bags), len(present)))
-            kinds.add("metadata" if tab.source.table.is_metadata else "data")
+            kinds.add("metadata" if tab.is_metadata else "data")
         notes = [words.MERGE_WARNING]
         if "metadata" in kinds:
             notes.append(words.MERGE_METADATA)
@@ -1020,7 +1073,7 @@ class PrepareModel:
         _kind, kind, scope, use = hold
         return self._decide_bulk(run, kind, scope, use, meets)
 
-    def press(self, item_id: str, key: str, typed: str = "") -> str:
+    def press(self, item_id: str, key: str, typed: str = "", reason: str = "") -> str:
         """Decide an item with one of its buttons (`ItemView.buttons`); returns a plain sentence of what was decided. A refusal of the library is raised as `FileRefused` with its words.
         An item that is not open (decided already, gone, renumbered: a second click) raises `StaleItem` and changes nothing."""
         run = self._need_run()
@@ -1039,7 +1092,7 @@ class PrepareModel:
             raise FileRefused(words.unknown_choice(key)) from error
         if meets:
             self._ask(item_id, ("item", item_id, key, typed), meets, typed)
-        return self._decide_item(run, item_id, key, typed, meets)
+        return self._decide_item(run, item_id, key, typed, meets, reason)
 
     # ---- what a decision settles besides its own items --------------------------------------------------------------------------
     def _label(self, run: Run, item) -> str:
@@ -1108,7 +1161,7 @@ class PrepareModel:
     def _settled_tail(self, settled: Optional[Settled]) -> str:
         return " " + words.settled_summary(len(settled.gone), len(settled.new)) if settled and (settled.gone or settled.new) else ""
 
-    def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list) -> str:
+    def _decide_item(self, run: Run, item_id: str, key: str, typed: str, meets: list, reason: str = "") -> str:
         p = run.item(item_id).payload
         was = self._ordinals(run)
         try:
@@ -1128,9 +1181,9 @@ class PrepareModel:
                 {"convert": lambda: run.decide(item_id, assistant.CONVERT), "leave": lambda: run.decide(item_id, assistant.LEAVE)}[key]()
             elif isinstance(p, Repeat):
                 if key.startswith("line:"):
-                    run.decide(item_id, assistant.KEEP_LINE, line=int(key[5:]))
+                    run.decide(item_id, assistant.KEEP_LINE, line=int(key[5:]), reason=reason)
                 else:
-                    run.decide(item_id, assistant.KEEP_ALL)
+                    run.decide(item_id, assistant.KEEP_ALL, reason=reason)
             elif isinstance(p, HeaderItem):
                 if key == "rename":
                     run.decide(item_id, assistant.RENAME, value=typed)
@@ -1199,6 +1252,7 @@ class PrepareModel:
         """The decisions in force, each with its number (Undo takes the number)."""
         run = self._need_run()
         settled = self._settled_now(run)
+        below = run.not_suggested()
         out = []
         for ordinal, e in enumerate(run.active_decisions(), 1):
             if e.action == "bulk":
@@ -1215,6 +1269,10 @@ class PrepareModel:
                     text = words.decision_typed_one(vv.spelled(e.value), shown)
                 else:
                     text = f"{_choice_words(e)} {shown}".strip()
+            if e.reason:
+                text = f"{text}. {words.decision_reason(vv.spelled(e.reason))}"
+            if e.number in below:
+                text = f"{text} {words.similar_kept_note()}"
             out.append(DecisionView(e.number, text, ordinal, settled.get(e.number)))
         return tuple(out)
 
@@ -1326,18 +1384,25 @@ class PrepareModel:
         out = self.scratch / f"out_{len(run.log)}"
         if out.exists():
             shutil.rmtree(out)
+        self._written = None      # the folder of an earlier write is gone: nothing is offered for download until this one is complete
         try:
             result = run.write(out)
+            notes = self._notes()
+            if notes:
+                for name, tail in (("decisions.yaml", "".join(f"# {n}\n" for n in notes)), ("report.txt", "\n" + "\n".join(notes) + "\n")):
+                    target = out / name
+                    target.write_bytes(target.read_bytes().rstrip(b"\n") + b"\n" + tail.encode("utf-8"))
+            data = self._zip(out)
+            names = [n for n in result.files if n.endswith(".tsv") and n not in ("changes.tsv", "id_changes.tsv")]
+            text = words.written(sorted(names))
         except WriteRefused as error:
             raise FileRefused(str(error)) from error
-        notes = self._notes()
-        if notes:
-            for name, tail in (("decisions.yaml", "".join(f"# {n}\n" for n in notes)), ("report.txt", "\n" + "\n".join(notes) + "\n")):
-                target = out / name
-                target.write_bytes(target.read_bytes().rstrip(b"\n") + b"\n" + tail.encode("utf-8"))
-        data = self._zip(out)
-        names = [n for n in result.files if n.endswith(".tsv") and n not in ("changes.tsv", "id_changes.tsv")]
-        text = words.written(sorted(names))
+        except Exception as error:      # a fault while the files are made is one plain line, and nothing is offered for download
+            _log.exception("test lab: the corrected copies could not be written")
+            # the reason without the error's own text: that can name a folder of the app that the user never saw
+            reason = (error.strerror if isinstance(error, OSError) else None) or type(error).__name__
+            full = isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
+            raise FileRefused(notice(words.WRITE_FAULT.format(reason=reason), words.WRITE_FAULT_DISK_FULL if full else words.WRITE_FAULT_OTHER)) from error
         self._written = (len(run.log), result, data, text)
         return text
 

@@ -49,7 +49,7 @@
   "warnings": []
  },
  "fixture:csv_name#0|test_lab=True": {
-  "error": "'T.csv' is a comma-separated file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "error": "'T.csv' is a comma-separated file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again. Test Lab, \"Prepare and check files\", converts a file to a UTF-8 tab-separated copy: use it, then upload the copy.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -683,7 +683,7 @@
   "warnings": []
  },
  "fixture:xls_name#0|test_lab=True": {
-  "error": "'T.xls' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "error": "'T.xls' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again. Test Lab, \"Prepare and check files\", converts a file to a UTF-8 tab-separated copy: use it, then upload the copy.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -697,7 +697,7 @@
   "warnings": []
  },
  "fixture:xlsx_name#0|test_lab=True": {
-  "error": "'T.xlsx' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "error": "'T.xlsx' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again. Test Lab, \"Prepare and check files\", converts a file to a UTF-8 tab-separated copy: use it, then upload the copy.",
   "kind": "tsv",
   "ok": false,
   "shared": [],

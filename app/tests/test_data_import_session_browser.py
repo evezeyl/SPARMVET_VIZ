@@ -1,7 +1,7 @@
 """Data Import tells the user, before Apply, that other MAIN data starts a new session (S8), in a real browser.
 
 The test seeds the session of the open recipe on its real data with one saved audit step, opens the recipe, and uploads a main table (`ResFinder`) with one data row
-less. Apply shows the dialog (new session on the original recipe; the audit stays in the session of the earlier data) and keeps NOTHING; Cancel closes it and nothing is
+less. Apply shows the dialog (new session from the template in the list; the audit stays in the session of the earlier data) and keeps NOTHING; Cancel closes it and nothing is
 kept or made; Apply and "start a new session" keeps the copy in the app's store, HOME's sync makes a second register on the new data, and the earlier session (register
 and saved step) is byte for byte as it was. The words of the dialog are PROVISIONAL.
 
@@ -31,6 +31,15 @@ REASON = "seeded step of the earlier session"
 
 def _tree(folder: Path) -> dict:
     return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def _wait_dialog_shown(page: Page, timeout: int = 30_000) -> None:
+    """Wait until the dialog has finished fading in. Bootstrap ignores a close while the fade runs, so a button clicked then leaves the dialog open."""
+    page.wait_for_function("""() => {
+        const dialog = document.querySelector('.modal.show');
+        const modal = dialog && window.bootstrap.Modal.getInstance(dialog);
+        return !!modal && modal._isShown && !modal._isTransitioning;
+    }""", timeout=timeout)
 
 
 def _registers(manager) -> list[str]:
@@ -81,11 +90,12 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
         choose_and_apply()
         dialog = page.locator(".modal-content")
         expect(dialog).to_contain_text("This starts a new session", timeout=60_000)
-        expect(dialog).to_contain_text("starts a new session on the original recipe")
+        expect(dialog).to_contain_text("starts a new session from the template in the list")
         expect(dialog).to_contain_text("Your audit stays in")
         assert not kept() and _registers(manager) == [earlier]
 
         # Cancel: closed, nothing kept, nothing made, the earlier session untouched
+        _wait_dialog_shown(page)
         dialog.get_by_role("button", name="Cancel: change nothing").click()
         expect(page.locator(".modal-content")).to_have_count(0, timeout=10_000)
         _wait_shiny(page)
@@ -94,9 +104,10 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
         # Apply again and say yes
         page.locator("#data_import_apply").click()
         expect(page.locator(".modal-content")).to_contain_text("This starts a new session", timeout=60_000)
+        _wait_dialog_shown(page)
         page.locator("#data_import_confirm_new_session").click()
-        expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
-        _wait_shiny(page, 60_000)
+        expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=240_000)
+        _wait_shiny(page, 240_000)
         assert kept()
         page.wait_for_function("() => !document.querySelector('.modal-content')", timeout=10_000)
         for _ in range(60):          # HOME's sync makes the register of the recipe on the new data

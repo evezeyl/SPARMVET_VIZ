@@ -50,7 +50,6 @@ from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYME
 
 # The two backends are named in app/shared/helper_deployment.py (as the deployment keys `backend` and `backends` name them, ADR-076, D-1157).
 _BACKEND_WORDS = {BACKEND_CLI: "the Claude login (the claude command)", BACKEND_API: "an API key"}
-_NOT_BUILT = {"local": "The 'local' backend is not built; the Claude helper is off."}
 
 KEYRING_SERVICE = "SPARMVET-VIZ"
 KEYRING_ACCOUNT = "anthropic-api-key"
@@ -96,8 +95,8 @@ def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]
                       users: Any = None) -> DeploymentHelper:
     """The deployment's side. `agent_flag`: `is_enabled("blueprint_agent_enabled")`; `agent_config`: the `blueprint_agent:` block; `blueprint_enabled`: the agent needs
     BLUEPRINT (the validator refuses the other case at start, Rule 7; checked again here so that no adapter is made without it); `users`: the `users` line of the
-    deployment file (None when it is missing: counts as many, D-1157). The allowed backends are the list `backends`, or the one the key `backend` names when
-    there is no list (S16c). The command line is never allowed on a deployment for many users (the app starts with the helper off and says why, D-1300; checked again here)."""
+    deployment file (None when it is missing: counts as many, D-1157). The allowed backends are the list `backends` (S16c);
+    with no list the helper is off. The command line is never allowed on a deployment for many users (the app starts with the helper off and says why, D-1300; checked again here)."""
     if not agent_flag:
         return DeploymentHelper(False, reason="The Claude helper is not offered by this deployment.")
     if not blueprint_enabled:
@@ -111,18 +110,10 @@ def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]
         if problem:
             return DeploymentHelper(False, reason=f"{problem} The Claude helper is off.")
     who = effective_users(users)
-    if "backends" in config:
-        backends = allowed_backends(config)
-    else:
-        backend = config.get("backend", "disabled")
-        if backend == "disabled":
-            return DeploymentHelper(False, reason="The Claude helper is switched off in the deployment's settings (backend: disabled).")
-        if backend in _NOT_BUILT:
-            return DeploymentHelper(False, reason=_NOT_BUILT[backend])
-        if backend not in (BACKEND_CLI, BACKEND_API):
-            return DeploymentHelper(False, reason=f"The deployment names a Claude backend that does not exist ('{backend}'); the Claude helper is off. "
-                                                  f"The backends are {BACKEND_CLI} and {BACKEND_API}.")
-        backends = (backend,)
+    backends = allowed_backends(config)
+    if not backends:
+        return DeploymentHelper(False, reason=f"The deployment names no allowed backend (blueprint_agent.backends: [{BACKEND_CLI}, {BACKEND_API}] or one of them); "
+                                              "the Claude helper is off.")
     if BACKEND_CLI in backends and who != USERS_ONE:
         return DeploymentHelper(False, reason="The Claude login (the claude command) belongs to the account that runs the app, so it is not allowed on a deployment "
                                               "for several users. Write users: one in the deployment file, or allow only the API key; the Claude helper is off.")

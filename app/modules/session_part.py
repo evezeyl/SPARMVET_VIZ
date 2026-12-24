@@ -20,12 +20,13 @@ Pure of Shiny. PROVISIONAL (the builder's words): every sentence of the refusal.
 from __future__ import annotations
 
 import hashlib
+import os
 import zipfile
 from pathlib import Path
 from typing import Any, Mapping
 
 from utils.error_notice import notice
-from utils.links import files_below
+from utils.links import files_below, is_any_link
 from utils.table_keys import audit_steps_hash
 
 SESSION_PART_DIR = "session"      # the folder of the bundle that holds `<session id>/`
@@ -37,7 +38,16 @@ def session_part_members(folder: Path, session_id: str, *, id_log: Path | None =
     folder = Path(folder)
     members: list[tuple[Path, str]] = []
     taken: set[str] = set()
+    for here, folders, _files in os.walk(folder):      # `files_below` does not enter a linked folder, so it would be left out without a word
+        for linked in [Path(here) / name for name in folders if is_any_link(Path(here) / name)]:
+            if not linked.resolve().is_relative_to(folder.resolve()):
+                raise ValueError(f"{linked.relative_to(folder).as_posix()} in the session folder is a link to a folder outside the session folder, so no zip was made: the app does "
+                                 "not copy a file from outside a session. Put the folder itself in place of the link.")      # PROVISIONAL words
+            folders.remove(Path(linked).name)
     for path in files_below(folder):
+        if is_any_link(path) and not path.resolve().is_relative_to(folder.resolve()):
+            raise ValueError(f"{path.relative_to(folder).as_posix()} in the session folder is a link to a file outside the session folder, so no zip was made: the app does not copy "
+                             "a file from outside a session. Put the file itself in place of the link.")      # PROVISIONAL words
         name = f"{session_id}/{path.relative_to(folder).as_posix()}"
         members.append((path, name))
         taken.add(name)

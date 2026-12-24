@@ -13,6 +13,7 @@ registries, the form and the checker cannot disagree.
 
 A parameter's shape is what the recipe holds: a scalar, a list, a mapping, or a list of mappings.
 """
+import ast
 import datetime
 import difflib
 from dataclasses import dataclass
@@ -147,7 +148,29 @@ def _names_problem(param_def: dict, value: Any) -> Optional[str]:
                 # YAML turns an unquoted 2022, yes, null or 2024-01-01 into a number, true/false, empty value or date
                 fix += f"; a column named like this must be written in quotes, for example \"{item}\""
             return fix
+        if _is_formula(item):
+            # DEC37: a list of names takes no formula; the read would fail later with "unable to find column" (FORMULA-IN-SELECT-EXPRS-LATE)
+            return (f"write column names only; {item!r} is a formula, not a column name: make the column with a polars_with_columns step first "
+                    "and write its name here")      # PROVISIONAL words
     return None
+
+
+def _is_formula(text: str) -> bool:
+    """True for a text that calls something that `pl.` holds (`pl.col('a')`, `pl.lit(1).alias('b')`): no column is named like that. A name with brackets (`Length (bp)`,
+    `pl (mm)`: a platelet count) or with a dot and no call (`pl.x`) is a name."""
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            root, dotted = node.func, False
+            while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
+                dotted = dotted or isinstance(root, ast.Attribute)
+                root = root.func if isinstance(root, ast.Call) else root.value
+            if dotted and isinstance(root, ast.Name) and root.id == "pl":
+                return True
+    return False
 
 
 def _options_problem(param_def: dict, value: Any) -> Optional[str]:

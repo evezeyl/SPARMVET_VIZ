@@ -13,9 +13,8 @@ from ONE common set of sample ids (Eve, 2026-11-17, ledger D-0205: "The same set
 all the datasets of the recipes, so there is a logical correspondence: the datasets reflect analyses
 on the same samples").
 
-How the data is made (plain `random.Random(seed)` and the plain text; `AquaSynthesizer` of
-`libs/test_lab` is not used because it generates ONE table at a time from a column config and keeps no
-shared set of ids, so it cannot promise a common set or one row per sample and scheme):
+How the data is made (plain `random.Random(seed)` and the plain text; nothing of `libs/test_lab` is used,
+because the three tables need a common set of ids and one row per sample and scheme):
 
 1. One set of `--n-samples` ids `SYN_<8 digits>`, drawn without repeat.
 2. metadata: one row per sample of the set; Source, Year and Country are taken from random rows of the

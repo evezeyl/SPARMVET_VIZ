@@ -16,7 +16,7 @@ Consumed by: `app/src/bootloader.py` (HOME's load gate, ADR-094, ADR-107), `app/
 If deleted: HOME lists no recipe (no verdict) and no recipe data is checked.
 
 # @deps
-# provides: class:DataAnalysisRecipeProblem, const:REQUIRED_COVERAGE, const:SHOWN_ADVICES, class:DataCheck, class:TableReader, type:NameCheck, function:graph_of, function:checker_problems, function:checker_advices, function:home_advice_entries, function:validate_advice_entries, function:validate_data_analysis_recipe, function:engine_load_problems, function:check_data, function:zero_rows_warning, function:count_steps_written, function:unread_steps_problem
+# provides: class:DataAnalysisRecipeProblem, const:REQUIRED_COVERAGE, const:SHOWN_ADVICES, class:DataCheck, class:TableReader, type:NameCheck, function:graph_of, function:checker_problems, function:checker_advices, function:validate_data_analysis_recipe, function:engine_load_problems, function:check_data, function:zero_rows_warning, function:count_steps_written, function:unread_steps_problem
 # consumes: app/shared/catalogues.py (checker_catalogs), libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (named_places), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids_refusal), libs/utils/src/utils/config_loader.py (ConfigManager), libs/utils/src/utils/table_keys.py (load_error_text), libs/transformer/src/transformer/data_wrangler.py (tier_steps)
 # consumed_by: app/src/bootloader.py, app/modules/home_data_check.py, app/modules/data_analysis_recipe_validator.py, app/modules/session_import.py, app/handlers/recipe_gate_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_gate_equality.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/decision_ledger.md (D-1137, D-0760, D-0763, D-0773, D-1117), .claude/knowledge/architecture_decisions.md#ADR-107
@@ -51,7 +51,7 @@ NameCheck = Callable[[dict, str], Optional[tuple[str, str]]]
 # and the columns of every table (the checks that need the recipe graph, J08).
 REQUIRED_COVERAGE = frozenset({"structure", "actions", "components", "engines", "columns"})
 # Advices that tell the author what a choice does to the result (a float join key, a join of a table with itself, a position step after an unfixed row order).
-# The other advices (missing descriptions and the like) are for the author's own review and stay out of HOME's panel.
+# They are for the author: BLUEPRINT shows every advice of the checker, HOME shows none. `checker_advices` (the audit of the shipped recipes) keeps these.
 SHOWN_ADVICES = frozenset({"J12", "J13", "ST13", "ST14", "ST15", "ST17", "E06", "S12"})   # E06 (D-1347): the app chose another marker name than the one written
 
 # Sections whose entries (dataset id -> spec) may carry tier1 and tier2 (D-0250).
@@ -191,7 +191,7 @@ def checker_advices(path: Path, profile: str = "run") -> list[DataAnalysisRecipe
     """The advices of the strict recipe checker for the file, as problems of this module; they never stop a recipe.
 
     An advice says what a choice of the recipe means (a float join key, a join of a table with itself on the same key).
-    HOME's recipe choice panel and Blueprint's Validate list them next to the problems; neither refuses the recipe for one."""
+    It never refuses a recipe. HOME does not show advices: they are told to the recipe's author in BLUEPRINT."""
     path = Path(path)
     if not path.is_file():
         return []
@@ -201,17 +201,6 @@ def checker_advices(path: Path, profile: str = "run") -> list[DataAnalysisRecipe
         return [_check_failed_problem(path, exc)]
     return [DataAnalysisRecipeProblem(path.name, p.path or "recipe", f"[{p.code}] {p.message}", p.fix or None)
             for p in result.advices if p.code in SHOWN_ADVICES]
-
-
-def home_advice_entries(advices: dict) -> list[tuple[str, list[str]]]:
-    """What HOME's recipe choice panel lists as advice: (recipe name, advice texts), sorted by name, recipes without text left out."""
-    return [(name, list(texts)) for name, texts in sorted(advices.items()) if texts]
-
-
-def validate_advice_entries(advice_problems: list[dict]) -> list[tuple[str, str]]:
-    """What Blueprint's Validate lists as advice: (heading, text) per advice, the text being the problem and its tip as one
-    sentence (`utils.fix_text.with_fix`, the same as HOME and the command line). Advice never changes PASS or FAIL."""
-    return [("Advice: " + p["location"], with_fix(p["problem"], p.get("tip") or "")) for p in advice_problems]
 
 
 def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", home_gate: bool = False, *,

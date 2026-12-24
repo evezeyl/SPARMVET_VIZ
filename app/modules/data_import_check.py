@@ -30,8 +30,8 @@ Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no 
 from __future__ import annotations
 
 # @deps
-# provides: function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
+# provides: function:missing_copies (the copies of the session that are gone), function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
+# consumes: app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone), app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
@@ -41,11 +41,12 @@ import io
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Mapping
 
 from app.modules import session_data
+from app.modules.orchestrator import StoredFileMissing
 from app.shared.build import tier1_path_for
-from app.shared.file_check import check_file, reason, say
+from app.shared.file_check import check_file, reason, say, table_kind
 from utils.errors import SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, read_ids
 from app.modules import metadata_update
@@ -106,11 +107,34 @@ class DataImportWriteError(OSError):
     """A copy could not be made in the intake folder; nothing was kept (the copies made before it in the same Apply are removed again)."""
 
 
+def missing_copies(orchestrator: Any, recipe_id: str) -> dict:
+    """{table: SessionFile} of the tables this view reads from a copy that is gone (deleted outside the app)."""
+    return {table: stored for table, stored in orchestrator.session_files(recipe_id).items() if not stored.path.is_file()}
+
+
 def same_file_tables(orchestrator: Any, recipe_id: str) -> dict[str, tuple[str, ...]]:
     """{table: the OTHER tables of the recipe whose file, as this view reads it now, has the same content} (D-0969: identity by the content of the files the
     session reads, never a path). A table with no file now shares nothing. Raises what reading the files raises."""
-    hashes = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
+    missing = missing_copies(orchestrator, recipe_id)
+    if missing:
+        # a copy of the session that is gone is known by the hash taken when it was copied in (`SessionFile.sha256`): the file that writes it back can be uploaded
+        files = {table: orchestrator.locate_dataset_file(recipe_id, table, schema) for table, schema in orchestrator.dataset_schemas(recipe_id).items() if table not in missing}
+        hashes = {**dataset_file_hashes({t: path for t, path in files.items() if path is not None}), **{t: f.sha256 for t, f in missing.items()}}
+    else:
+        hashes = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
     return {table: tuple(sorted(other for other, h in hashes.items() if other != table and h == sha)) for table, sha in hashes.items()}
+
+
+def offered_tables(schemas: Mapping[str, Any], *, data_on: bool, meta_on: bool) -> list[str]:
+    """The tables a file can be uploaded for: the data tables with data upload on, the metadata with metadata upload on (the two switches of the app features)."""
+    return sorted(d for d in schemas if (meta_on if d == METADATA_ID else data_on))
+
+
+def picker_accept(schemas: Mapping[str, Any], ds_ids: Iterable[str]) -> list[str]:
+    """The suffixes the file picker of Data Import offers: the formats of the tables `ds_ids` it can upload for. With nothing known, the two formats a table can be read from.
+    A file of another format that is chosen anyway is refused by `check_file` with what to do."""
+    kinds = {table_kind(schemas[d]) for d in ds_ids if d in schemas}
+    return [f".{k}" for k in ("tsv", "parquet") if k in kinds] or [".tsv", ".parquet"]
 
 
 def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], test_lab_offered: bool = False) -> list[Verdict]:
@@ -133,8 +157,10 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
         sharing = same_file_tables(orchestrator, recipe_id)
     except SPARMVET_Error as exc:
         return [Verdict(c.name, c.ds_id, c.tmp_path, "", reason(exc)) for c in candidates]
-    update = _metadata_update_context(orchestrator, recipe_id, candidates, schemas, sharing)
-    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered) for c in candidates]
+    missing = missing_copies(orchestrator, recipe_id)
+    # with a copy gone only the bytes it was made from are accepted (`_check_one`): nothing of the data changes, so there is no metadata update to check
+    update = None if missing else _metadata_update_context(orchestrator, recipe_id, candidates, schemas, sharing)
+    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered, missing) for c in candidates]
 
 
 @dataclass(frozen=True)
@@ -180,8 +206,9 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
         return None
     try:
         now = orchestrator.get_source_files(recipe_id)
-    except SPARMVET_Error:
-        return None
+    except SPARMVET_Error as exc:
+        return _UpdateContext(problem=say(f"The data files of this session cannot be listed, so the metadata update cannot be checked: {reason(exc)}",
+                                           "Check the data files of the session, then upload the metadata again."))
     now_hashes = dataset_file_hashes(now)
     # D-1018: a table that reads the metadata file is metadata for the identity of the session (identity by file, D-0969): its file has the bytes of the metadata's file
     metadata_like = set(session_register.metadata_tables({t: {"sha256": h} for t, h in now_hashes.items()}))
@@ -208,7 +235,7 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
 
 
 def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, assigned: Counter, sharing: dict[str, tuple[str, ...]],
-               update: _UpdateContext | None = None, test_lab_offered: bool = False) -> Verdict:
+               update: _UpdateContext | None = None, test_lab_offered: bool = False, missing: Mapping[str, Any] | None = None) -> Verdict:
     def refused(error: str, kind: str = "") -> Verdict:
         return Verdict(c.name, c.ds_id, c.tmp_path, kind, error)
 
@@ -219,6 +246,12 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     if assigned[c.ds_id] > 1:
         return refused(say(f"More than one of the files is assigned to the dataset '{c.ds_id}'.", "Assign each dataset one file."))
     schema = schemas[c.ds_id]
+    if missing:
+        # while a copy of the session is gone, only the very file it was copied from is accepted (the same bytes write it back); any other is refused with the reason
+        sha = _sha_of_file(c.tmp_path)
+        if not any(t in missing and missing[t].sha256 == sha for t in (c.ds_id, *sharing.get(c.ds_id, ()))):
+            table = c.ds_id if c.ds_id in missing else min(missing)
+            return refused(reason(StoredFileMissing(table, missing[table])))
     identical = identical_metadata_refusal(orchestrator, recipe_id, c)
     if identical:
         return refused(identical)

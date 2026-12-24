@@ -7,7 +7,7 @@ WHAT THE USER SEES. In Audit mode, below the header strip of HOME, a collapsible
 independent graph (the reader and the text twin of every dot) and a map of dots with arrows. The user chooses the places of an audit step in either, and shows one of them. The panel is drawn once for
 a recipe; hover, focus, choice, the switch "Whole recipe / Around my selection" and the keyboard are the browser's (app/src/www/lineage_view.js), so a click never draws the panel again
 (ui_implementation_contract.md section 14, R4). The browser tells the server the choice (`input.lineage_chosen`); the server's reading of it is the Try of a step (`trial_handlers.py`), which writes
-the step at the places chosen. FLOW-3: the panel has no button that creates a step and no form (the step is created in ONE way: show an item, stage the step, Try, reason, Add to audit pipeline,
+the step at the places chosen. FLOW-3: the panel has no button that creates a step and no form (the step is created in ONE way: show an item, stage the step, Try, reason, Confirm and add,
 D-0662, D-0663, D-0672); a table no plot reads is shown with "Show" like any place and its condition is built in the Filters panel.
 
 THE MARKS. Every place that holds a committed audit step gets a text mark in the list and a mark on its dot: sent to the browser as the custom message `lineage_marks`
@@ -17,7 +17,7 @@ PROVISIONAL (the builder's choices, not decided by the owner): the title and the
 
 # @deps
 # provides: function:define_server (lineage_handlers), output:lineage_panel_ui, effect:_send_marks, effect:_send_shown, effect:_show_place
-# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/modules/audit_places.py (place_words), app/src/www/lineage_view.js
+# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/src/www/lineage_view.js
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0627, D-0629, D-0634)
 # @end_deps
@@ -31,7 +31,7 @@ from shiny import reactive, render, ui
 
 from app.modules.audit_places import effective_place
 from app.modules.audit_shown import request_to_show
-from utils.lineage_layout import view_data
+from utils.lineage_layout import HOME_DY, view_data
 from app.modules.reader_fault import reader_fault_for
 from app.shared.notices import make_notifier
 from app.modules.orchestrator_helpers import accordion_open
@@ -104,7 +104,7 @@ def define_server(input, output, session, *,
         elif not found.nodes:
             body = ui.div("The recipe has no table or plot to draw.", class_="text-muted")
         else:
-            payload = view_data(found)
+            payload = view_data(found, dy=HOME_DY)
             # the places chosen are remembered by the page across a return to HOME; the recipe id is part of its key, so places chosen in recipe A are not kept for recipe B that has the same node ids
             payload["recipe_id"] = str((active_cfg().raw_config or {}).get("id") or "")
             body = ui.div(ui.div(ui.tags.script(_safe_json(payload), type="application/json"), class_="spv-lineage", id="lineage_root"))

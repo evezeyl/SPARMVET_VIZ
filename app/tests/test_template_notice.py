@@ -59,6 +59,8 @@ RECIPES = ROOT / "testing" / "recipes"
 RAW = ROOT / "testing" / "data"
 DEMO = "1_test_data_ST22_dummy"
 TABLE = "Quality_metrics"
+TABLE_NAME = "T1: Quality metrics"
+HITS_NAME = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'
 
 
 @pytest.fixture(autouse=True)
@@ -230,10 +232,47 @@ def test_the_question_is_read_only_and_names_the_steps(world):
     folder = world.manager.root / world.sid
     tree_before, register_bytes = _tree(folder), (folder / sr.REGISTER_FILE).read_bytes()
     question = tn.new_session_question(world.manager, world.sid)
-    assert (question.steps, dict(question.where)) == (3, {"Table Quality_metrics (tier 1)": 2, "Place hits_no_hit_labelled (tier 3)": 1})
+    assert (question.steps, dict(question.where)) == (3, {TABLE_NAME: 2, HITS_NAME: 1})      # the names come from the session's own copy (D-1766)
     text = " ".join(tn.question_lines(question))
-    assert "3 audit steps" in text and "2 at Table Quality_metrics (tier 1)" in text and "1 at Place hits_no_hit_labelled (tier 3)" in text
+    assert "3 audit steps" in text and f"2 at {TABLE_NAME}" in text and f"1 at {HITS_NAME}" in text
     assert folder.is_dir() and (folder / sr.REGISTER_FILE).read_bytes() == register_bytes and _tree(folder) == tree_before, "asking changes nothing (the Cancel case)"     # MUTATION M5 fails here
+
+
+def test_the_question_of_the_screen_names_the_places_while_the_recipe_waits_for_the_answer(world, monkeypatch):
+    """The real click: the recipe of the view is empty while the question is open, so the names must come from the session's own copy. MUTATION: `_own_recipe` returns {} -> ids."""
+    from shiny import reactive, ui
+
+    from app.handlers import session_handlers
+    _edit_template(world.template)
+    _steps(world.manager, world.sid)
+    functions, shown = {}, []
+    monkeypatch.setattr(reactive, "Effect", lambda fn: functions.setdefault(fn.__name__, fn))
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(session_handlers.render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
+    monkeypatch.setattr(session_handlers.render, "download", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(ui, "notification_show", lambda message, **kw: shown.append(str(message)))
+    monkeypatch.setattr(ui, "modal_show", lambda modal, **kw: shown.append(str(modal)))
+    monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True, get_default_data_analysis_recipe=lambda: DEMO))
+    pressed = {tn.NEW_SESSION_BUTTON: 1, "data_analysis_recipe_id": DEMO}
+
+    class Input:      # the handlers' decorators name their inputs when they are made
+        def __getattr__(self, name):
+            return lambda: None
+    session_handlers.define_session_server(Input(), lambda fn=None, **k: fn, SimpleNamespace(), session_manager=world.manager, current_app_features=None,
+                                           home_state=reactive.Value({}), safe_input=lambda inp, key, default: pressed.get(key, default), orchestrator=world.view,
+                                           recipe_raw=lambda: {})
+    with reactive.isolate():
+        functions["_ask_new_session_on_template"]()
+    text = "".join(shown).replace("&quot;", '"')
+    assert f"2 at {TABLE_NAME}" in text and f"1 at {HITS_NAME}" in text and "T1:Quality_metrics" not in text, text
+
+
+def test_a_copy_that_cannot_be_read_leaves_the_places_named_by_their_ids(world):
+    _edit_template(world.template)
+    _steps(world.manager, world.sid)
+    (world.manager.root / world.sid / f"{DEMO}.yaml").write_text("changed outside the app", encoding="utf-8")
+    question = tn.new_session_question(world.manager, world.sid)
+    assert dict(question.where) == {"T1:Quality_metrics": 2, "T3:hits_no_hit_labelled": 1}
 
 
 def test_yes_leaves_the_old_session_untouched_and_the_new_one_runs_the_template_as_it_is_now(world):

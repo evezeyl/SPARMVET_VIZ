@@ -111,7 +111,7 @@ implemented elements:
 ### Statistical Layers (geoms/core.py)
 - `plotnine_stat_count`, `plotnine_stat_bin`, `plotnine_stat_summary`, `plotnine_stat_boxplot`, `plotnine_stat_ydensity`
 - `plotnine_stat_smooth`, `plotnine_stat_density`, `plotnine_stat_qq`, `plotnine_stat_ecdf`, `plotnine_stat_unique`
-- `modif_stat_function`: BLOCKED FOR NOW when the function is written as text in a recipe (it would run recipe text as code, D-0274); the component stays registered. Suggestion: compute the values in a recipe step and draw them with `plotnine_geom_line`.
+- `modif_stat_function`: BLOCKED FOR NOW when the function is written as text in a recipe (it would run recipe text as code); the component stays registered. Suggestion: compute the values in a recipe step and draw them with `plotnine_geom_line`.
 
 ### Registered Scales (scales/core.py)
 - **Continuous Color/Fill**: `plotnine_scale_color_gradient`, `plotnine_scale_color_gradient2`, `plotnine_scale_color_gradientn`, `plotnine_scale_color_distiller`, `step_scale_color_viridis_c`, `plotnine_scale_color_continuous`, `plotnine_scale_fill_continuous`, `plotnine_scale_color_cmap`, `plotnine_scale_color_cmap_d` (+ all `_fill_*` variants).

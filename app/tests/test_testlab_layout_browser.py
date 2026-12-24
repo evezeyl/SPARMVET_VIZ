@@ -31,7 +31,7 @@ from app.tests.testlab_samples import write_example
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 OPENING_WAIT_MS = 120_000
 SKIP = pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")
-TOOLS = ("Prepare and check files", "ID Reconciliation", "Dummy data", "Anonymise")
+TOOLS = ("Prepare and check files", "Dummy data", "Anonymise")
 EARLIER = TOOLS[1:]
 PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of the banner of Prepare; the earlier tools: "<name>: <what it does>"
 
@@ -47,6 +47,8 @@ def _open_test_lab(page: Page, shiny_app: ShinyAppProc) -> None:
     page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
     page.wait_for_selector("#tl-menu .accordion-button", timeout=OPENING_WAIT_MS)
+    # The menu is there while HOME still opens its recipe (measured: 34 s): wait for the end of that here, not in the shorter waits of a single action.
+    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=OPENING_WAIT_MS)
 
 
 def _choose(page: Page, tool: str) -> None:
@@ -148,7 +150,7 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     nav = page.locator("#nav_sidebar #tl-steps_nav")
     nav.locator(".spv-tl-node:has-text('3 Inside')").click()
     _wait(page)
-    page.locator(".theater-container-main .spv-tl-primary").click()
+    page.locator(".theater-container-main button.spv-tl-primary").click()
     _wait(page)
     nav.locator(".spv-tl-node:has-text('4 Items')").click()
     _wait(page)
@@ -170,6 +172,7 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     _decide_all(page)
     nav.locator(".spv-tl-node:has-text('6 Write')").click()
     _wait(page)
+    expect(page.locator("#tl-copies")).to_have_count(0)                  # nothing is offered before the copies are written
     page.click("button:has-text('Write the corrected copies')")
     _wait(page)
     with page.expect_download() as downloaded:
@@ -207,7 +210,7 @@ def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_b
     nav = page.locator("#nav_sidebar #tl-steps_nav")
     nav.locator(".spv-tl-node:has-text('3 Inside')").click()
     _wait(page)
-    page.locator(".theater-container-main .spv-tl-primary").click()
+    page.locator(".theater-container-main button.spv-tl-primary").click()
     _wait(page)
     nav.locator(".spv-tl-node:has-text('4 Items')").click()
     _wait(page)

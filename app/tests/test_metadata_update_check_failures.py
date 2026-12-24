@@ -36,11 +36,22 @@ def test_a_file_that_is_not_the_metadata_is_not_judged_by_the_ids_that_cannot_be
     assert not verdict.ok and "cannot be read, so the metadata update" not in verdict.error
 
 
-def test_when_the_files_of_the_session_cannot_be_listed_there_is_no_update_context(world, monkeypatch):
-    def unreadable(recipe_id):
-        raise SPARMVET_Error("the session's files cannot be listed")
-    monkeypatch.setattr(world.orch, "get_source_files", unreadable)
-    assert dic._metadata_update_context(world.orch, "w", [world.upload(META)], world.orch.dataset_schemas("w"), {}) is None
+def test_when_the_files_of_the_session_cannot_be_listed_the_metadata_update_is_refused_with_the_reason(world, monkeypatch):
+    """The files can be listed for the check of the shared files and no longer when the rule of the ids reads them: the file is not checked as an ordinary one in silence."""
+    listed = world.orch.get_source_files
+    calls = []
+
+    def once(recipe_id):
+        calls.append(recipe_id)
+        if len(calls) == 2:
+            raise SPARMVET_Error("the session's files cannot be listed")
+        return listed(recipe_id)
+    monkeypatch.setattr(world.orch, "get_source_files", once)
+    (verdict,) = world.check(world.upload(META + "s9\tNO\t2009\n"))
+    assert not verdict.ok
+    assert "The data files of this session cannot be listed, so the metadata update cannot be checked: " in verdict.error
+    assert "the session's files cannot be listed" in verdict.error
+    assert "Check the data files of the session, then upload the metadata again." in verdict.error
 
 
 def test_a_recipe_with_no_metadata_participant_in_the_ids_has_a_context_that_says_nothing_was_compared(world, monkeypatch):

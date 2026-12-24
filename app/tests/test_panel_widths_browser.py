@@ -131,6 +131,28 @@ def test_the_right_panel_opened_by_hand_in_exploration_is_empty(page: Page, shin
     expect(page.locator("#audit_sidebar .card")).not_to_have_count(0, timeout=10_000)
 
 
+LONG_NAME = "T1: " + "Quality_metrics_of_every_sample" * 3          # a table name with no space in it: nothing to break a line at
+
+# the two headings of the audit steps as `audit_stack` draws them (with a step card: in a row; with none: alone), put into the real right panel; gives the height of each in lines
+LONG_HEADINGS = """(name) => { const out = document.getElementById('audit_nodes_tier3'); const box = document.createElement('div'); box.id = 'long_heading_probe';
+  box.innerHTML = '<div class="spv-audit-mine"><h6></h6></div><div class="spv-audit-mine"><div class="spv-audit-card-row"><h6 class="m-0 spv-flex-1"></h6></div></div>';
+  box.querySelectorAll('h6').forEach(h => { h.textContent = 'My Adjustments \u2014 ' + name; }); out.appendChild(box);
+  return Array.from(box.querySelectorAll('h6')).map(h => h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)); }"""
+
+
+@pytest.mark.parametrize("width", [1100, 1920])
+def test_a_long_table_name_wraps_inside_the_right_panel(page: Page, shiny_app: ShinyAppProc, width):
+    _open_recipe(page, shiny_app.url, width)
+    set_mode(page, "audit")
+    _wait_right(page, True)
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine").first).to_be_visible(timeout=30_000)
+    wait_shiny(page)
+    lines = page.evaluate(LONG_HEADINGS, LONG_NAME)
+    assert page.evaluate(OVERFLOW, "#audit_sidebar") == []
+    assert len(lines) == 2 and all(n >= 2 for n in lines), lines      # the whole name is there, on more lines
+    page.evaluate("() => document.getElementById('long_heading_probe').remove()")
+
+
 def test_nothing_sticks_out_of_the_real_panels_at_1100(page: Page, shiny_app: ShinyAppProc):
     _open_recipe(page, shiny_app.url, 1100)
     _navigate_to_mlst_plot(page)

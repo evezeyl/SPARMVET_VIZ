@@ -313,7 +313,7 @@ def _join_where_schema() -> dict:
         "is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. "
         "WHAT IT CHANGES AGAINST POLARS: only the order of the rows. Polars returns the matching pairs in another order on every run; this action returns "
         "the same pairs (the same rows as a set, nothing added or dropped) in a fixed order: by the row of the first table, then by the row of the second table "
-        "(DEC31, DEC32, ADR-090). A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; "
+        ". A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; "
         "columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.",
         "- action: modif_join_where\n  right_ingredient: reference_ranges\n  predicates:\n    - \"pl.col('year') >= pl.col('start_year')\"\n    - \"pl.col('year') <= pl.col('end_year')\"")
     # not a plain Polars call: the order is fixed (DEC31/DEC32), so the registry field is "modified" and the name starts with modif_

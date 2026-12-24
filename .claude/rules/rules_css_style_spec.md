@@ -146,7 +146,7 @@ Special cases (allowed and documented):
 
 | Component | Height | Where |
 |---|---|---|
-| Primary action buttons | `32px` | the "Add to audit pipeline" buttons (`place_add_*`), `#filter_add_row`, export buttons, etc. |
+| Primary action buttons | `32px` | the "Confirm and add" buttons (`place_add_*`), `#filter_add_row`, export buttons, etc. |
 | Control buttons (compact) | `28px` | `.control-btn` header area |
 | Sidebar form inputs / selects | `26px` | `#nav_sidebar .form-select`, `.form-control` |
 | Theater header strip | `44px` min | `.theater-header-strip` |
@@ -175,7 +175,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 - **Color:** `#345beb` bg, `#2a4bc4` hover, white text
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 600`
-- **IDs:** `place_add_*` (Add to audit pipeline), `#step_try` (Try), `#btn_ingest`, `#restore_session`, `#btn_apply_gallery_filters`
+- **IDs:** `place_add_*` (Confirm and add), `#step_try` (Try), `#btn_ingest`, `#restore_session`, `#btn_apply_gallery_filters`
 
 ### Type 2 — Export / Upload / Ingest (Teal)
 
@@ -195,11 +195,11 @@ Add new buttons by finding the right type — never invent a new color.
 
 ### Type 4 — Pending / Audit Action (Amber Badge): REMOVED
 
-The type number is kept so that the other numbers stay as they were; a step is added at once with its reason ("Add to audit pipeline", a Type 1 button, `#trial_add`) (D-0672).
+The type number is kept so that the other numbers stay as they were; a step is added at once with its reason, place by place ("Confirm and add", Type 1, `place_add_*`) (D-0672, D-0782).
 
 ### Type 5 — Disabled / Inactive (Grey)
 
-> Button is present but not actionable (e.g. an "Add to audit pipeline" button with no reason typed).
+> Button is present but not actionable (e.g. a "Confirm and add" button with no reason typed).
 
 - **Color:** Bootstrap default disabled grey (`#b0b0b0` bg equivalent), cursor not-allowed
 - **Applied via:** `disabled` HTML attribute on the button element — CSS handles it natively.
@@ -460,14 +460,16 @@ The row at the level of the recipe title is the `.view-title-banner` card (secti
 
 Existing tokens only. The **band** above the data preview (`.spv-shown-band`) is the line "Chosen" of section 9g: 0.8rem, weight 700 for its first line (400 for the lines after it), `#0b6358` on the amber tint `#fff3cd`, no border, a 3 px left bar `#0b6358` (contrast 6.45 to 1), radius 4px. The **list of the chosen places** (`.spv-lin-staged`) is a white card (border `#dee2e6`, radius 6px) under the bar of the lineage panel; its buttons "Show" are the small white buttons of the lineage bar (`#345beb` text, border `#dee2e6`, radius 6px, 0.75rem / 600), and "Show selection" is a Type 1 primary button (section 4; height 28px, 0.8rem / 600). The **shown mark** (`.spv-lin-shown`, and the SVG text `.spv-lin-shownmark` with its rect `.spv-lin-shownbg` on the map, 10 px like the headings of the map) is a filled green mark with the word "shown" and a tick in white (`#ffffff` on `#1e7e34`, 5.1 to 1; D-1422, `theme.css` section 44; PROVISIONAL: the green is corrected on screen). "Show" stays the plain white button. The place shown is told apart from the chosen places (the dark line) by a word and a tick, not by colour alone. The old look (the word in `#345beb` on the Violet tint `#eef0fb` with a `#345beb` border) is archived in `.claude/outdated/rules/rules_css_style_spec_shown_mark_2026-12-17.md`.
 
+**Where the mark lies and the frame (D-1171; `theme.css` section 44).** On the map the mark is centred under its own table or figure, hanging from the frame like a tab; the `*` of a place lies under it, and beside the frame when that place is the shown one; the rows of HOME's map are 38 map units apart, so that the mark reads as part of its own table (`HOME_DY`, BLUEPRINT keeps 17). The frame (PROVISIONAL: a proposal of an agent, not a decision of Eve): the shown table or figure has a 2px outline `#1e7e34`, no fill (`.spv-lin-shownframe`), a little larger than the dot so that it lies outside the dark ring of a chosen place; the amber of what is built from it and the blue outline of hover and focus stay as they are (section 9g).
+
 ## 15. HOME Audit mode: trying an audit step (FLOW-1, 2026-11-27; PROVISIONAL, `theme.css` section 32)
 
-Existing tokens only. A **trial** (a step tried, not applied) is the amber of the audited tables (`#ffc107`, black text, section 1c) with a **dashed frame** (`outline: 2px dashed #1a1a1a`): the label "TRIAL ..." says what it is, the dashed frame says it again in a shape, so the state is not told by colour alone (`.spv-view-badge-trial` on the badges and the labels of the panes of Compare; `.spv-shown-band-trial` on the band: amber tint `#fff3cd`, dark text `#1a1a1a`, dashed frame). The **panel of the trial** (`.spv-trial-panel`) is a white card (border `#e9ecef`, radius 6px) with a dashed left bar `#1a1a1a`; its heading is 0.75rem / 700 on `#ffc107`; the lines are 0.8rem, the notes 0.75rem `#6c757d`; an error is `#d62828` on `#ffe0e0` (section 1e). The **line of the count** (`.spv-try-counting`) is the line "Chosen" of section 9g (0.75rem / 700, `#0b6358` on `#fff3cd`, a 3 px left bar), shown only from the click on Try until Shiny is idle. The button **Try** is a Type 1 primary button (section 4), "Discard" the grey outline button. **FLOW-2 (2026-11-27; PROVISIONAL, `theme.css` section 32):** under each place line the mark "User verified" is a labelled checkbox (`.spv-trial-mark`, 0.75rem; the state is the checkbox and its words, not colour); the summary line "N of M places user verified" (`.spv-trial-summary`) is 0.8rem / 700 `#1a1a1a`; the field "Reason (required)" has a 0.75rem / 600 label; "Add to audit pipeline" is a Type 1 primary button, disabled with one line under it in the note style (0.75rem `#6c757d`); on a step card in the right panel the line "User verified" or "not marked as verified" (`.spv-audit-verified`) is 0.75rem / 600 `#6c757d`. No new colour, no new size.
+Existing tokens only. A **trial** (a step tried, not applied) is the amber of the audited tables (`#ffc107`, black text, section 1c) with a **dashed frame** (`outline: 2px dashed #1a1a1a`): the label "TRIAL ..." says what it is, the dashed frame says it again in a shape, so the state is not told by colour alone (`.spv-view-badge-trial` on the badges and the labels of the panes of Compare; `.spv-shown-band-trial` on the band: amber tint `#fff3cd`, dark text `#1a1a1a`, dashed frame). The **panel of the trial** (`.spv-trial-panel`) is a white card (border `#e9ecef`, radius 6px) with a dashed left bar `#1a1a1a`; its heading is 0.75rem / 700 on `#ffc107`; the lines are 0.8rem, the notes 0.75rem `#6c757d`; an error is `#d62828` on `#ffe0e0` (section 1e). The **line of the count** (`.spv-try-counting`) is the line "Chosen" of section 9g (0.75rem / 700, `#0b6358` on `#fff3cd`, a 3 px left bar), shown only from the click on Try until Shiny is idle. The button **Try** is a Type 1 primary button (section 4), "Discard" the grey outline button. **FLOW-2 (2026-11-27; PROVISIONAL, `theme.css` section 32):** there is no separate mark. The right panel holds the counter (`.spv-trial-counter`), the field "Reason for this step (required, one for all places)" (label 0.75rem / 600), the field for the initials and, for each pending place, an optional note and the Type 1 button "Confirm and add" (`place_add_*`). Without a reason the button is disabled, with one line under the places in the note style (0.75rem `#6c757d`); on a step card in the right panel the line "User verified" or "not marked as verified" (`.spv-audit-verified`) is 0.75rem / 600 `#6c757d`. No new colour, no new size.
 
 
 ## 16. HOME Audit mode: the step bar (2026-11-27; PROVISIONAL, `theme.css` section 33)
 
-Existing tokens only. The bar (`.spv-stepbar`, a `role="region"` labelled "Create an audit step") is the white card of section 9a (`#ffffff`, `1px solid #e9ecef`, radius 8px, the card shadow) with the band of section 31 as its first line; the kind switch is a pair of plain radios in 0.8rem / 600 (the state is the checked radio and its text, not colour alone); the step in words is 0.8rem / 600 `#1a1a1a`; the line that says why Try is off is 0.75rem `#6c757d`; the button Try is Type 1 (section 4); the fold-out is the trial panel of section 15 as a `details` element (its summary 0.75rem / 700, a 2px `#1a1a1a` focus outline), its body scrolls inside 40% of the window (`max-height: 40vh`). The part that the kind names is shown by the attribute `data-kind` (set by `app/src/www/step_bar.js`); the other part is `display: none` but stays mounted. No new colour, no new size.
+Existing tokens only. The bar (`.spv-stepbar`, a `role="region"` labelled "Create an audit step") is the white card of section 9a (`#ffffff`, `1px solid #e9ecef`, radius 8px, the card shadow) with the band of section 31 as its first line; the step in words and the sentence of where it is written are one quiet information line (`.spv-stepbar-info`, `#0b6358` on `#d5efec`, 0.8rem / 400); the line that says why Try is off is 0.75rem `#6c757d`; the buttons Try (of a condition in the Filters panel, of a column drop beside the table) are Type 1 (section 4); the fold-out is the trial panel of section 15 as a `details` element (summary 0.75rem / 700, 2px `#1a1a1a` focus outline), its body scrolls inside 40% of the window (`.spv-trial-body`, `max-height: 40vh`). There is no switch between kinds of step: the button pressed names the kind. No new colour, no new size.
 
 ## 17. HOME Audit mode: the empty plot holder of a table with no plot (2026-11-30; PROVISIONAL, `theme.css` section 34)
 
@@ -488,3 +490,9 @@ Existing tokens only. On the map and in the tree of BLUEPRINT, an error (severit
 ## 22. BLUEPRINT problem to its place (BP-PROBLEM-CLICK, D-1407, 2026-12-17; PROVISIONAL, `theme.css` section 43)
 
 Existing tokens only. A BLUEPRINT line of the Alerts panel that opens its place is a button drawn as text: it keeps the colour of its line (section 1c, 1e), is underlined, and shows a 2px `#345beb` outline on hover and keyboard focus (as the lineage dots, section 9g; an outline, never a fill change). The "!" or "i" of a BLUEPRINT map dot is clickable (pointer cursor). No new colour, no new size.
+
+## 23. HOME Audit mode: the note "incomplete removal" (questions 322 and 412, D-1650, 2026-12-23; PROVISIONAL, `theme.css` after `.spv-audit-samples`)
+
+Existing tokens only. The sentences under the counts line of the right panel (`.spv-audit-incomplete`) are the information line of section 20: the amber tint `#fff3cd` with the text `#856404` (section 1e) and a 3px `#ffc107` left bar, 0.75rem / 400. They are information, not an error: no error red. The full list (`.spv-audit-places`, a native `details` element, 2026-12-23, questions 366 to 368) is 0.75rem `#1a1a1a` under them, its summary `#345beb` / 600 with the 2px `#345beb` focus outline. No new colour, no new size.
+
+A box has short parts, each with a bold line (700), and the places of a part are a list (`.spv-audit-incomplete-title`, `-head`, `-part`); no new colour, no new size.

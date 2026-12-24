@@ -61,18 +61,14 @@ automation:
   ghost_save:
     enabled: true
 
-# BLUEPRINT AI Agent Helper (ADR-076). Active only when features.blueprint_agent_enabled
-# is true AND the configured backend initialises successfully (auth probe, binary present).
-# On any init failure the bootloader falls back to DisabledAdapter and hides the chat panel.
-# model, api_key_env, endpoint and gallery_awareness below are reserved for the claude_api and
-# local backends, which are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# The Claude helper of BLUEPRINT (ADR-076): the Claude tab. It is offered when features.blueprint_agent_enabled is true,
+# `enabled` is not false, `backends` names what is allowed (claude_cli, claude_api) and `model` names the model.
+# The command line (claude_cli) needs `users: one` in the deployment file.
 blueprint_agent:
   enabled: true
-  backend: "claude_cli"             # claude_cli | claude_api | local | disabled
-  model: "claude-opus-4-7"          # claude_api only — ignored by other backends
+  backends: [claude_cli]            # the allowed backends: claude_cli, claude_api
+  model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
-  endpoint: null                    # local only — full URL incl. port (e.g. http://localhost:11434)
-  gallery_awareness: false          # reserved (Phase 1 = false; see ADR-076 §9)
 
 workspaces:
   home:

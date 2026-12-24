@@ -58,7 +58,7 @@ def _size_text(n: int) -> str:
     return f"{n / 1_048_576:.1f} MB" if n >= 1_048_576 else f"{max(n, 0) / 1024:.0f} KB" if n >= 1024 else f"{n} bytes"
 
 
-def deleted_copies_words(changed, orchestrator) -> str:
+def deleted_copies_words(changed, orchestrator, what: str = "deleted") -> str:
     """The sentence after a view forgot the copies of a deleted session (W4a). What the view does next depends on the recipe: it reads the recipe's own data again only where it reads data
     from outside a session; in HOME (it reads a recipe only from a session) it holds no file now, and asks which data to use when the template has example data (PROVISIONAL words)."""
     again = [r for r in changed if not orchestrator.reads_only_session(r)]
@@ -66,12 +66,12 @@ def deleted_copies_words(changed, orchestrator) -> str:
     none = [r for r in changed if r not in again and r not in asks]
     parts = []
     if again:
-        parts.append("it reads the recipe's own data again")
+        parts.append("it reads the template's own data again")
     if asks:
         parts.append("it holds no data now and asks which data to use")
     if none:
         parts.append("it holds no data now: load data in Data Import")
-    return f"This view read data of the deleted session ({', '.join(changed)}): " + "; ".join(parts) + "."
+    return f"This view read data of the {what} session ({', '.join(changed)}): " + "; ".join(parts) + "."
 
 
 def view_after_delete(state: dict, deleted_ids) -> dict | None:
@@ -84,6 +84,7 @@ def view_after_delete(state: dict, deleted_ids) -> dict | None:
 
 
 DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the view."      # PROVISIONAL words
+PARTLY_DELETED_VIEW_TEXT = "The session is only partly deleted, so this view has left it; its audit steps are gone from the view."      # PROVISIONAL words
 
 
 _NOT_READ = object()   # a box of the screen that could not be read (does not exist yet, or failed)
@@ -244,10 +245,13 @@ def define_session_server(input, output, session, *,
         active_key, _applies, _metadata = _panel_inputs.get()      # the apply count only draws the panel again: an Apply wrote a save, the list counts it
 
         export_active_btn = (
-            ui.download_button(
-                "session_export_active",
-                "💾 Export session (.zip)",
-                class_="btn-outline-primary btn-sm w-100 mb-1",
+            ui.div(
+                ui.download_button(
+                    "session_export_active",
+                    "💾 Export session (.zip)",
+                    class_="btn-outline-primary btn-sm w-100 mb-1",
+                ),
+                ui.tags.small("The data files go into the zip.", class_="text-muted d-block mb-1"),   # D-1792; PROVISIONAL words
             )
             if active_key
             else ui.div()
@@ -614,6 +618,9 @@ def define_session_server(input, output, session, *,
             _restore_asking(str(answer["session"]), lambda exc: _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
                             "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10))
 
+    # What was typed in each label box and already saved, while the box does not show the stored label yet (a number was added).
+    _label_typed: dict[str, str] = {}
+
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use
     # a single reactive scan over all known sessions to catch clicks.
@@ -659,16 +666,27 @@ def define_session_server(input, output, session, *,
             # Deliberately does NOT bump _session_list_version: the box already shows
             # what the user typed, nothing else in this panel reads the label, and a
             # forced re-render would reset any OTHER session's box mid-edit (R4).
+            # A typed label that another session has is stored with a number (D-1764): the box is
+            # then updated to the stored name, and `_label_typed` keeps this effect from saying
+            # it again before the page sends the new value of the box.
             label_id = f"session_label_input_{safe_sk}"
             label_box = _read_input(label_id, "label", sk)
             if label_box is not _NOT_READ:
                 new_label = (label_box or "").strip()
                 try:
-                    if new_label != session_manager.get_session_label(sk):
-                        session_manager.set_session_label(sk, new_label)
+                    if new_label == session_manager.get_session_label(sk):
+                        _label_typed.pop(sk, None)
+                    elif _label_typed.get(sk) != new_label:
+                        saved = session_manager.set_session_label(sk, new_label)
+                        _label_typed[sk] = new_label
                         # A plain confirmation (PROVISIONAL words): the name is saved on Enter or when the box is left, and nothing else on the card shows it.
+                        if saved is not None and saved != new_label:
+                            ui.update_text(label_id, value=saved)
+                            told = f"Name saved as '{saved}': another session has this name."
+                        else:
+                            told = "Name saved." if new_label else "Name removed."
                         with reactive.isolate():
-                            _notify("Name saved." if new_label else "Name removed.", type="message", duration=4)
+                            _notify(told, type="message", duration=6 if saved != new_label else 4)
                 except Exception as exc:
                     _tell_once("label", sk, new_label, notice(
                         f"The label of the session {sk[:24]} could not be saved",
@@ -698,7 +716,7 @@ def define_session_server(input, output, session, *,
         if orchestrator.forget_runs_of(set(session_ids)) and recipe_run_version is not None:
             recipe_run_version.set(recipe_run_version.get() + 1)
 
-    def _forget_deleted_copies(session_ids) -> None:
+    def _forget_deleted_copies(session_ids, what: str = "deleted") -> None:
         """W4a: a view that read data of a deleted session (the copies were in its folder) reads the recipe's own data again; said once, and HOME looks at the data again."""
         if orchestrator is None or not session_ids:
             return
@@ -712,9 +730,9 @@ def define_session_server(input, output, session, *,
         if changed:
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-            _notify(deleted_copies_words(changed, orchestrator), type="warning", duration=10)
+            _notify(deleted_copies_words(changed, orchestrator, what), type="warning", duration=10)
 
-    def _clear_view_of(session_ids, tell: bool = True) -> None:
+    def _clear_view_of(session_ids, tell: bool = True, words: str = DELETED_VIEW_TEXT) -> None:
         """The view's audit steps of a deleted session are gone with it: the open session's steps are cleared, the steps set aside for a deleted session are dropped, and (when `tell`) the user is told once.
         Without this the next sync would say that the steps 'stay in the session of the earlier data', which a deletion makes false."""
         if drop_steps_set_aside is not None:
@@ -727,7 +745,15 @@ def define_session_server(input, output, session, *,
         steps = len(home_state.get().get("audit_pipeline") or [])
         home_state.set(cleared)
         if tell and steps:
-            _notify(DELETED_VIEW_TEXT, type="warning", duration=10)
+            _notify(words, type="warning", duration=10)
+
+    def _leave_partly_deleted(session_ids) -> None:
+        """A delete that stopped after something was removed: the view does not go on with a session that is half gone (its runs, its steps and its copies)."""
+        if not session_ids:
+            return
+        _forget_runs_of(session_ids)
+        _clear_view_of(session_ids, words=PARTLY_DELETED_VIEW_TEXT)
+        _forget_deleted_copies(session_ids, "partly deleted")
 
     def _ask_delete_one(sk: str) -> None:
         _delete_asked["sk"] = sk
@@ -772,6 +798,8 @@ def define_session_server(input, output, session, *,
                 text = notice(f"The session {sk[:24]} could not be deleted",
                               "close any program that uses the session folder, check that it can be written and try again", exc)
             _notify(text, type="error", duration=10)
+            if getattr(exc, "partial", False):
+                _leave_partly_deleted([sk])
             return
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
@@ -898,6 +926,7 @@ def define_session_server(input, output, session, *,
             _forget_runs_of(getattr(exc, "deleted", None) or [])
             _clear_view_of(getattr(exc, "deleted", None) or [])
             _forget_deleted_copies(getattr(exc, "deleted", None) or [])
+            _leave_partly_deleted([key for key, error in getattr(exc, "failed", None) or [] if getattr(error, "partial", False)])
             if isinstance(exc, SessionDeleteError):
                 labels = {x["session_id"]: x.get("label") for x in _listed_before}
                 stayed = "; ".join(f"{labels.get(key) or key[:24]} ({error})" for key, error in exc.failed)
@@ -1167,7 +1196,7 @@ def define_session_server(input, output, session, *,
                 recipe_run_version.set(recipe_run_version.get() + 1)
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-            names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the recipe's own files"
+            names = ", ".join(f"{t}: '{f.original_name}'" for t, f in sorted(wanted.items())) or "the template's own files"
             _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
 
         def _switch_recipe_run() -> None:
@@ -1241,7 +1270,7 @@ def define_session_server(input, output, session, *,
                 notification_log.set(restore_home_lines(notification_log.get(), saved_log))      # D-1412: a session holds HOME's lines only
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -1256,7 +1285,7 @@ def define_session_server(input, output, session, *,
             _switch_recipe_run()
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
             if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
                 _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(

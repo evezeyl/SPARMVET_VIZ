@@ -2,7 +2,7 @@
 
 `limits: abc` on a discrete axis is read by plotnine letter by letter (a, b, c) and a wrong picture is drawn without a word. Which parameters take a list
 and no text is read from plotnine's own annotation of each parameter (`viz_factory.arguments.list_only_catalog`); this module judges a written value
-against that set and words the refusal. It names no parameter and no component.
+against that set and words the refusal. It names no parameter; one component is named for the wording of its fix.
 
 # @deps
 # provides: function:text_for_list
@@ -37,4 +37,11 @@ def text_for_list(component: str, key: str, value: Any, list_only: Iterable[str]
     if not isinstance(value, str) or key not in set(list_only):
         return None
     return (f"{key} is the text {value!r}, but {component} takes a list there: plotnine would read the text letter by letter and draw a different picture",
-            _list_form(key, value))
+            _fix(component, key, value))
+
+
+def _fix(component: str, key: str, value: str) -> str:
+    # plotnine fails on a list of one value in `plotnine_lims`, so `write x: [cb]` would be wrong advice there
+    if component == "plotnine_lims":
+        return f"write {key}: [first, second], a list of two or more values (plotnine_lims cannot take one)"
+    return _list_form(key, value)

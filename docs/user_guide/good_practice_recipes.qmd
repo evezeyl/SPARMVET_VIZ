@@ -14,7 +14,7 @@ A short word list first.
 - A **joined table** is a table that the recipe builds by joining other tables.
 - An **audit step** removes observations from the results. It is written in the audit of HOME.
 - The **lineage** of a column is the path the column takes through the tables of the recipe: read, renamed, joined, copied.
-- **Remove from all the data** is an option of the audit: it removes the values of the entity id from every table that holds it. The library for it is built; its screen is not.
+- **Removing an entity everywhere:** HOME has no single action that removes an entity from every table that holds it. In HOME an audit step is written at the places you choose. To remove a sample everywhere, choose the first place (T1) of each table that holds it in **Path of the data**, build the condition on one of them and press **Try**: the step is tried at all the chosen places, and you press **Confirm and add** at each one. If a place does not have the column under the same name and type, the app names it and tries nothing: write a separate step there.
 
 ## Why the place of a step matters
 
@@ -28,13 +28,13 @@ What stays true: it is not the entity that stays or goes, it is where the remova
 
 ### One column name, one meaning
 
-Do not use the same column name for two different meanings in different tables. In the lineage, and in the key of "remove from all the data" when it is asked at a given place, two columns with the same name are the same column only when the recipe links them: by a declared key, a join on them, or a rename. Two exceptions today: HOME's warning on a filter of a key column takes the names of the columns used as join keys; and "remove from all the data", when it is asked for a column with no place, judges the column by its name.
+Do not use the same column name for two different meanings in different tables. In the lineage, two columns with the same name are the same column only when the recipe links them: by a declared key, a join on them, or a rename. One exception today: HOME's warning on a filter of a key column takes the names of the columns used as join keys.
 
 The recipe checker already refuses one case. A column that both tables of a join carry and that is not a join key is refused (check J08), because Polars would rename the second one silently. Rename or drop one of the two before the join.
 
 ### Declare the ID key
 
-Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key when a removal by key is asked. A column that a join equates with the declared key is taken as the same key.
+Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key. A column that a join equates with the declared key is taken as the same key.
 
 The user may not be the author. Without a declaration, the app has no way to tell the user which column is the key.
 
@@ -45,8 +45,8 @@ The recipe checker refuses a key declared as any other type than `String` or `Ca
 The app makes the ids equal before anything else, when it reads your files. Your pipeline is meant to give the same entities in every result file and in the metadata. When it does not, the app adds, to each table, a line for every entity id the table lacks. This is what it does and what it does not do.
 
 - **What is made equal.** The set of ids is the union of the ids of the metadata and of the ids of every table of `data_schemas` that declares an entity id. Each of these tables gets a line for every id of the union it does not have. The tables of `additional_datasets_schemas` (look-ups, databases) are never completed.
-- **The metadata must be complete.** The metadata is the list of your entities: it must hold one line for every id of every source file, and every id once, with no repeats. The app does not repair a metadata file for you. A metadata file in which an id appears more than once is refused as a file, and the message names the repeated ids and their lines (section 13 of `rules_data_analysis_recipe_structure.md`, the exception of the metadata; D-0775, D-0828). Real repeats belong in a data table with its own id.
-- **What an added line holds.** The id, every other value missing, and a yes/no column that is true on the added lines and false on the others. Every table gets a marker named `<table>_not_in_original_data` (the metadata too: `metadata_schema_not_in_original_data`): the entity is in another table or in the metadata, and this table has no line for it. You write the name of the column in the `completion` block of the table. Two tables never share a marker name (a join of three of them would hold two columns of one name), which is why the table is in the name. When a written name cannot be used (it is not a column name, a column of the table, or the name of an earlier table's marker, for example the tables `a-b` and `a_b`), the app does not refuse the recipe: it chooses a valid name the same way every time and tells you which in an advice (E06). The app's own words for such a line, in the log, the export and the warnings, are `missing in original table`. Nothing is removed or changed in your data: only lines are added.
+- **The metadata must be complete.** The metadata is the list of your entities: it must hold one line for every id of every source file, and every id once, with no repeats. The app does not repair a metadata file for you. A metadata file in which an id appears more than once is refused as a file, and the message names the repeated ids and their lines (section 13 of `rules_data_analysis_recipe_structure.md`, the exception of the metadata). Real repeats belong in a data table with its own id.
+- **What an added line holds.** The id, every other value missing, and a yes/no column that is true on the added lines and false on the others. Every table gets a marker named `<table>_not_in_original_data` (the metadata too: `metadata_schema_not_in_original_data`): the entity is in another table or in the metadata, and this table has no line for it. You write the name of the column in the `completion` block of the table. Two tables never share a marker name (a join of three of them would hold two columns of one name), which is why the table is in the name. When a written name cannot be used (it is not a column name, a column of the table, or the name of an earlier table's marker, for example the tables `a-b` and `a_b`), the app does not refuse the recipe: it chooses a valid name the same way every time and tells you which in an advice (E06, in BLUEPRINT). The person who uses HOME reads it in the log of the ids, which every export holds. The app's own words for such a line, in the log, the export and the warnings, are `missing in original table`. Nothing is removed or changed in your data: only lines are added.
 - **A marked line is not a zero.** It carries no value. What a count, a sum or a label of your recipe does with it is your choice, so the recipe must say what such a line means, for each table, in a sentence of your own. In every table that declares an entity id write, next to `strip`:
 
 ```yaml
@@ -99,11 +99,11 @@ A plot id is written once in a recipe. The same id in two groups is refused with
 
 ## Three gotchas of the key
 
-The app removes by the key. Three ways of writing a recipe make the key hard to follow. Avoid them when you make a recipe.
+To remove an entity you follow its key from table to table. Three ways of writing a recipe make the key hard to follow. Avoid them when you make a recipe.
 
 **1. A step recomputes the key.** A step writes the key column again under the same name, for example `polars_with_columns` with a new formula for `sample_id`, or an aggregate. The app sees that the step writes that column name. It does not read the formula, so it cannot know whether the new values come from the old key. What happens: the app writes a note for each such step. You cannot see these notes on screen yet.
 
-**2. The key under another column name, with no join and no rename.** A table holds the entity id under a name of its own (for example `isolate` in one table and `sample_id` in another) and nothing in the recipe links them. The lineage never links by name or by guess. A rename step, or a join on the two columns, links them, and both are followed. Without any of these, the table is **not detected today** as holding the key. The opposite case: a table holds a column with exactly the name of the key, but no declaration and no join links it. The app does not treat such a table as holding the key. It lists it as a table it did not reach, and writes nothing there.
+**2. The key under another column name, with no join and no rename.** A table holds the entity id under a name of its own (for example `isolate` in one table and `sample_id` in another) and nothing in the recipe links them. The lineage never links by name or by guess. A rename step, or a join on the two columns, links them, and both are followed. Without any of these, the table is **not detected today** as holding the key. The opposite case: a table holds a column with exactly the name of the key, but no declaration and no join links it. The app does not treat such a table as holding the key and does not say so: check it yourself, and choose its place in **Path of the data** if you want a step there.
 
 **3. The key is rewritten by a step.** For example, a step strips, lower-cases or recodes the ids. The values after the step are then not the values the user typed. The app detects the step only when it writes the key column by name (as in the first gotcha), and the walk then notes it as data. It cannot read what the formula does, so it cannot tell that the ids were changed. A step that the app does not read (see the next section) gives only a note that the values may have changed, when the engine shows the same name and type before and after. Beyond these notes, a rewritten key is **not detected today**.
 
@@ -115,9 +115,9 @@ It follows these steps: `polars_rename`, `polars_join`, `polars_drop`, `polars_s
 
 It does not read any other step. For such a step, the app knows only what the engine shows across it: which names stay with the same type, which change type, which vanish, which appear. Where a name and a type stay the same, the app adds a note that the values may have changed.
 
-A line the app cannot trace is shown as a place it cannot follow. The line cannot be ticked, and the app gives the reason. The step is never guessed.
+A place behind which the app cannot follow the line, because of the kind of join it holds, is shown in red in **Path of the data**. A row condition can still be written there; a drop of a column that the join may need is refused, with the reason. The step is never guessed.
 
-When a user drops a column in HOME, the app checks the drop. If the column crosses a join the app cannot follow, the message begins: "The app cannot YET follow this column through this kind of join". The word YET is written in capitals on purpose, to say that this is a limit of today. The rest of the wording may change. HOME writes the drop at the plot's own table, after every join, so this message is rare today. The list of places with such lines is not built yet. A table behind such a join is not written by "remove from all the data"; it is in that option's list of tables not reached.
+When a user drops a column in HOME, the app checks the drop at the place where it would be written (the place shown, or the places chosen in **Path of the data**). If the column crosses a join the app cannot follow, the drop is refused and the message says that the column "cannot YET be followed to the end by the app". The word YET is written in capitals on purpose, to say that this is a limit of today. The rest of the wording may change.
 
 ## Joins the app cannot follow yet
 
@@ -184,6 +184,8 @@ This guide describes the recipe as its author wrote it. It does not describe the
 - **Test it:** with the guide and the map only, can another person say what the recipe does and where to put a filter?
 - Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
 
+**Advices of the recipe check.** BLUEPRINT shows you advices about your recipe; users of HOME do not see them. Correct what an advice names, or explain it in the guide, so that the reader of your figures knows it too.
+
 The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
 
 A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line and of the headings may still change.
@@ -197,7 +199,7 @@ These are not rules. Do not rely on them.
 - Whether joins other than the join with the metadata may be allowed after tier 1 later. Today every join after tier 1 is refused.
 - How BLUEPRINT will encourage the declaration of the entity id.
 - The final words of the sentences the user reads for a line that cannot be followed, and how they are shown on screen.
-- The audit folder, where an audit step is ticked by default, column drops and the Reshuffle: they are not covered here.
+- The audit folder, column drops and the Reshuffle: they are not covered here.
 
 ## See also
 

@@ -123,7 +123,7 @@ irida:
 
 # The Locations in Detail
 
-Every deployment defines the same three named locations (the location `raw_data` was removed, D-1102: nothing read it). All are relative to `project_root`.
+Every deployment defines the same three named locations (the location `raw_data` was removed: nothing read it). All are relative to `project_root`.
 
 | Key | Name | Written by | Read by | Notes |
 |---|---|---|---|---|
@@ -150,7 +150,7 @@ No special startup behaviour. `fetch_data()` is a no-op.
 
 # Connector Lifecycle at Startup
 
-As of 2026-05-02 (ADR-048 §11), the bootloader wires the full connector lifecycle at startup. The sequence is:
+As of 2026-05-02, the bootloader wires the full connector lifecycle at startup. The sequence is:
 
 ```
 get_connector(deployment)
@@ -166,9 +166,9 @@ Startup print: `[Bootloader] Connector: FilesystemConnector — fetch_data()`
 
 ---
 
-# `pipeline_data`: the data a pipeline hands to the app (slice W6)
+# `pipeline_data`: the data a pipeline hands to the app
 
-**Optional field** (2026-12-03; D-0974, D-0976, D-1007, D-1022; the key and variable names are PROVISIONAL):
+**Optional field** (2026-12-03; the key and variable names are PROVISIONAL):
 
 <!-- example: not a recipe -->
 ```yaml
@@ -191,18 +191,18 @@ tables:
 The environment variable `SPARMVET_PIPELINE_DATA` overrides the setting for one run (a Galaxy wrapper can set it per run). When HOME opens the recipe the file is for, every listed file is **copied into the session** with no question, with the origin "pipeline" and the listed path recorded per table (register and export). The listed files are only read.
 
 - **All or none.** The file is not there, it names another recipe, a listed file is missing or its path is refused, or a table of the recipe has no file in it: nothing is imported, and HOME names every reason where the plots would be. Write the missing files and reload the page.
-- **No hidden fallback.** HOME reads every recipe only from its session (a recipe names no data file, W5, D-0967; nothing is found by a table name, D-0968). The example data of a template is not offered in a pipeline deployment.
+- **No hidden fallback.** HOME reads every recipe only from its session (a recipe names no data file; nothing is found by a table name). The example data of a template is not offered in a pipeline deployment.
 - **Sessions.** A new page on the same pipeline run reads the session already made on exactly these files; a new run with other data is another session.
 
 | Deployment | Set? | Reason |
 |---|---|---|
 | `testing/deployments/pipeline_test.yaml` | Yes | Simulates a pipeline that hands its data (`testing/data/by_dataset_id/pipeline_data.yaml`) |
-| Galaxy / IRIDA production deployments | Yes (to study, D-0976) | The pipeline writes the file; where it lives may change with the Galaxy study |
+| Galaxy / IRIDA production deployments | Yes (to study) | The pipeline writes the file; where it lives may change with the Galaxy study |
 | `testing/deployments/local.yaml` (dev fallback) | No | Developers choose a template and its example data, or upload their own files |
 
 ## `data_lookup` (removed)
 
-The key `data_lookup` is removed (slice W5, D-0968): a deployment that still writes it does not start, and the message says to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file. Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
+The key `data_lookup` is removed: a deployment that still writes it does not start, and the message says to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file. Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
 
 ## `deployment_type: galaxy`
 
@@ -253,13 +253,6 @@ When `false`: the Data Ingestion section in System Tools is suppressed entirely,
 | `IridaConnector` | OAuth2 fetch → local cache (Phase 23-D) | `libs/connector/src/connector/irida.py` |
 | `GalaxyConnector` | Galaxy job dir env var mapping | `libs/connector/src/connector/galaxy.py` |
 | `get_connector(deployment)` | Factory — routes `deployment_type` to class | `libs/connector/src/connector/__init__.py` |
-
-## Relationship to ADRs
-
-| ADR | Topic |
-|---|---|
-| ADR-031 | Path Authority — original five-location contract |
-| ADR-048 | Multi-System Deployment Architecture — deployment schema, resolution chain, connector library |
 
 ## Dev fallback (`local.yaml`)
 

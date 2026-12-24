@@ -107,7 +107,7 @@ def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
 
 
 def exploration_view(view: str, offered: Optional[Iterable[str]], fallback: str = "T1") -> str:
-    """The data choice in force in Exploration: the user's choice when what is shown offers it, else `fallback` (what the radio shows then: T1 of a picked table, the start choice of an open plot).
+    """The data choice in force in Exploration: the user's choice when what is shown offers it, else `fallback` (what the radio shows then: `place_path.fallback_of_table` of a picked table, D-1699; the start choice of an open plot).
     `offered` is the values of the choices of what is shown (`place_path.table_choices` of the picked table, `place_path.choices` of the open plot); None when nothing is shown, and the choice
     is left as it is. THE one rule: the radio, the rows, the label and the filters all read this value, so they cannot differ (a picked table, an open plot, a change of plot or recipe, a return to HOME)."""
     return fallback if offered is not None and view not in set(offered) else view

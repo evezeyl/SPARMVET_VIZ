@@ -10,7 +10,7 @@
 | libs/viz_factory | [**Visualization Factory**](../workflows/visualisation_factory.qmd) | Plotnine plot composition from data analysis recipe specs. Data-agnostic: receives a DataFrame and a plot spec, returns a figure. | Plotnine |
 | libs/viz_gallery | [**Gallery**](../workflows/ui_app_features.qmd) | Gallery bundle persistence — index, example governance, preview generation. | Python |
 | libs/blueprint_arch | [**Blueprint Architecture**](../workflows/ui_app_features.qmd) | Pure data analysis recipe introspection and DAG mapping. Headless-safe: usable in CLI tools and export handlers without Shiny. | Python |
-| libs/test_lab | [**Test Lab**](../workflows/ui_app_features.qmd) | Synthetic data generation (AquaSynthesizer), the preparing and checking of files, anonymisation. | Python |
+| libs/test_lab | [**Test Lab**](../workflows/ui_app_features.qmd) | The preparing and checking of files, Dummy data, anonymisation. | Python |
 | app/src/server.py | [**Orchestration Layer**](../workflows/dashboard_app.qmd) | Thin Shiny server that wires libraries together and reacts to user input. The only layer that imports from multiple `libs/`. | Shiny for Python |
 | app/src/ui.py | [**Display & Interaction**](../workflows/dashboard_app.qmd) | Static HTML/CSS shell and widget layout. No data logic. | Shiny for Python |
 

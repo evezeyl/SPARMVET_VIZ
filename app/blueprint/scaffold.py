@@ -241,7 +241,7 @@ def scaffold(recipe_id: str, tables: Sequence[TableChoice], joins: Sequence[Join
     if metadata is not None and metadata not in infos:
         raise ScaffoldRefused(f"the metadata is said to be the table '{metadata}', and no table has that id (the tables: {', '.join(infos)})")
     if metadata is not None and len(infos) < 2:
-        raise ScaffoldRefused("a metadata table needs at least one other table: with one file, it is a data table (D-0636)")
+        raise ScaffoldRefused("a metadata table needs at least one other table: with one file, it is a data table")
     order = [t for t in infos if t != metadata] + ([metadata] if metadata is not None else [])
     recipe_id_of = {t: (METADATA_SCHEMA if t == metadata else t) for t in order}
 

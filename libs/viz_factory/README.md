@@ -200,6 +200,7 @@ A complete theme (`modif_theme_bw`, `modif_theme_minimal`, ...) replaces a compl
 
 - **Distiller (tests/debug_distiller.py)** - [Component Debugger]: Isolated test for Color Distiller palettes and scaling.
 - **ActionRegistry (registry.py)**: Decorator-based system for the dynamic extension of plot components.
+- **PlotCount (rows_not_drawn.py)**: `rows_not_drawn(plot)` counts, for each layer, the rows of the table that the plot does not draw, with the cause and the row numbers (D-1508 to D-1511). It watches the build of a copy, never the plot itself, and says `known = False` with the reason when the count cannot be right. Call it before the draw. `nothing_can_be_lost(plot)` is the quick look that spares the build. No screen uses it yet; what it keeps apart and why: `.claude/design/current_limits.md`.
 
 ## Tests
 

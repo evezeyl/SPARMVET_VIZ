@@ -32,11 +32,14 @@ import json
 from pathlib import Path
 
 import polars as pl
+import re
+
 import pytest
 
 from app.modules.audit_run import AuditRunError, run_audit
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
+from utils.place_names import place_name
 from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 from app.tests.uncertain_drop_world import World, author_version, build_all, changed_tables, lost_and_rest, step_drop, tsv_frame, with_author_step
@@ -118,7 +121,7 @@ def refusal(w, place: str, column: str, *, blind: bool = False) -> str:
     with pytest.raises(AuditCopyError) as raised:
         add_step(audit, place, step_drop(column), "because", plans=None if blind else w.plans)
     text = str(raised.value)
-    assert text.startswith(f"The app cannot YET follow the column {column!r} at {place} to the end"), text
+    assert text.startswith(f"The app cannot YET follow the column {column!r} at {place.replace(":", ": ")} to the end"), text
     assert "the drop is not written" in text and "may fail" not in text and "Warning" not in text
     assert audit.created == 0 and audit.recipe == w.original.raw, "a refused call changes nothing"
     assert w.hand_made_audit(place, step_drop(column)).created == 1
@@ -156,7 +159,7 @@ def test_the_error_of_a_failed_audit_step_is_one_line_without_the_engines_plan_w
     engine_text = w.audit_built(audit).error
     assert engine_text and "Resolved plan" in engine_text and "\n" in engine_text, "the premise: the engine's own text carries its plan"
     text = str(run_error(w, audit))
-    assert text.startswith("The audit step audit_1a2b3c4d_1 at T3:Q_t3 cannot be applied: ") and '"nope"' in text
+    assert text.startswith("The audit step audit_1a2b3c4d_1 at T3: Q_t3 (of T) cannot be applied: ") and '"nope"' in text
     assert "Resolved plan" not in text and "\n" not in text and len(text) < 600, text
 
 
@@ -167,7 +170,7 @@ def test_a_drop_before_an_unpivot_that_names_the_column_is_refused_and_the_engin
     facts = w.facts("T1:T", "a")
     assert facts.uncertain and [(r.code, r.get("action")) for r in facts.unfollowed] == [("step_not_read", "polars_unpivot")]
     said = key_drop.key_drop_problem(w.original.raw, "T1:T", ["a"], w.plans)
-    assert "it reaches step 1 of T2:T_t2 (polars_unpivot), a step the app cannot read" in said and "'a'" in said
+    assert "it reaches step 1 of T2: T_t2 (of T) (polars_unpivot), a step the app cannot read" in said and "'a'" in said
     assert refusal(w, "T1:T", "a") == said
     the_run_refuses_a_hand_made_drop(w, "T1:T", "a")
     built = w.drop_built("T1:T", "a")
@@ -246,7 +249,7 @@ def test_a_later_formula_or_select_that_needs_the_dropped_column_ends_as_a_plain
             assert_plain(error, shown)
             assert later["action"] in str(error)
         stopped = w.drop_built("T1:T", "a").error                             # and the engine would have stopped, with a plain error
-        assert stopped and shown in stopped and "'T_t2'" in stopped and "Resolved plan" not in stopped, stopped
+        assert stopped and shown in stopped and "T2: T_t2" in stopped and "Resolved plan" not in stopped, stopped
 
 
 def join_world(tmp_path, left_steps, key="k"):
@@ -264,13 +267,13 @@ def test_a_join_key_behind_a_step_the_walk_cannot_read_is_refused_as_a_key_with_
     itself: before anything is built, by the join that reads the key."""
     w = join_world(tmp_path, [FILL])
     assert w.facts("T1:T", "k").refused
-    with pytest.raises(AuditCopyError, match="read as a join key by step 1 of T1:J"):
+    with pytest.raises(AuditCopyError, match="read as a join key by step 1 of T1: J"):
         w.copy_with("T1:T", step_drop("k"))
     blind = key_drop.DropGate(w.original.raw).facts("T1:T", "k")
     assert blind.uncertain and not blind.refused
     refusal(w, "T1:T", "k", blind=True)
     error = run_error(w, w.hand_made_audit("T1:T", step_drop("k")))
-    assert "read as a join key by step 1 of T1:J" in str(error) and "Resolved plan" not in str(error) and "\n" not in str(error)
+    assert "read as a join key by step 1 of T1: J" in str(error) and "Resolved plan" not in str(error) and "\n" not in str(error)
     assert not (w.root / "run_audit").exists() or list((w.root / "run_audit").glob("*.parquet")) == [], "nothing was built"
 
 
@@ -360,7 +363,7 @@ def test_removing_a_written_audit_step_gives_the_recipe_and_its_tables_back(tmp_
 def test_a_drop_of_two_columns_names_only_the_one_the_app_cannot_follow(tmp_path):
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [unpivot(["a"], ["sample_id", "c"])]}, "B": {}}, {}, {"Q": plot("T")})
     said = key_drop.key_drop_problem(w.original.raw, "T1:T", ["a", "c"], w.plans)
-    assert said and "the column 'a' at T1:T" in said and "'c'" not in said, "c passes the unpivot as an index: it is followed"
+    assert said and "the column 'a' at T1: T" in said and "'c'" not in said, "c passes the unpivot as an index: it is followed"
 
 
 # ------------------------------------------------------------------------------------------------------------------- h and i: what changes without an error
@@ -402,7 +405,7 @@ def test_a_formula_that_takes_every_column_after_a_drop_the_app_cannot_follow_is
                    {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert unsure.facts("T1:T", "q2").uncertain, "q2 also flows into the plot R, whose unpivot the walk does not read"
     said = refusal(unsure, "T1:T", "q2")
-    assert "step 1 of T3:R_t3 (polars_unpivot)" in said
+    assert "step 1 of T3: R_t3 (of T) (polars_unpivot)" in said
     assert unsure.drop_built("T1:T", "q2").tables["T2:T_t2"]["total"].to_list() == [101, 202, 303]
 
 
@@ -446,7 +449,7 @@ def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_t
     for index, (recipe_id, place, column) in enumerate(places):
         orch, loaded, book, _ = uncertain_places(recipe_id, with_plan=False)
         audit = start_audit(loaded.raw, "1a2b3c4d")
-        with pytest.raises(AuditCopyError, match=f"The app cannot YET follow the column '{column}' at {place}"):
+        with pytest.raises(AuditCopyError, match=f"The app cannot YET follow the column '{column}' at {re.escape(place_name(loaded.raw, place))}"):
             add_step(audit, place, step_drop(column), "because")
         assert audit.created == 0
         held = start_audit(loaded.raw, "1a2b3c4d")
@@ -454,10 +457,10 @@ def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_t
         with pytest.raises(AuditRunError) as raised:
             run_audit(orch, recipe_id, held.recipe, tmp_path / recipe_id / "orig", tmp_path / recipe_id / f"aud{index}")
         text = str(raised.value)
-        assert "read as a join key by" in text and f"the column {column!r} at {place}" in text and "Resolved plan" not in text and "\n" not in text, text
+        assert "read as a join key by" in text and f"the column {column!r} at {place_name(loaded.raw, place)}" in text and "Resolved plan" not in text and "\n" not in text, text
 
 
-# the seventeen places of `1_test_data_ST22_dummy` that stay unsure WITH the plan (the columns that flow into an unpivot the walk does not read; `ST` at T1:Summary is one of them since the
+# the seventeen places of `1_test_data_ST22_dummy` that stay unsure WITH the plan (the columns that flow into an unpivot the walk does not read; `ST` at T1: Summary is one of them since the
 # walk follows a select that names a column with a space or a bracket; the two places of the metadata table are gone since it
 # is not an audit place, D-0632: they were one INTENDED and one PLAIN): eight drops are INTENDED (six vanish at
 # the unpivot and change nothing after it; two are the marker columns of the completion of the ids, which flow on to the tables the joins publish and are gone there, D-0613), nine are
@@ -478,7 +481,7 @@ def test_the_places_of_the_demo_recipe_that_stay_unsure_with_the_plan_are_all_re
     intended, plain = [], []
     for index, (place, column) in enumerate(places):
         audit = start_audit(loaded.raw, "1a2b3c4d")
-        with pytest.raises(AuditCopyError, match=f"The app cannot YET follow the column '{column}' at {place}"):
+        with pytest.raises(AuditCopyError, match=f"The app cannot YET follow the column '{column}' at {re.escape(place_name(loaded.raw, place))}"):
             add_step(audit, place, step_drop(column), "because", plans=book)
         assert audit.created == 0 and audit.recipe == loaded.raw
         after = build_all(orch, DEMO, author_version(loaded, with_author_step(loaded.raw, place, step_drop(column))), tmp_path / f"drop{index}")
@@ -553,18 +556,18 @@ def test_the_refusal_of_a_melted_column_offers_nothing_and_does_not_claim_what_i
     advice = suggestion_of(said)
     assert NO_PLACE in advice and "YET" in said
     assert "no longer a column" not in said and "only possible before" not in said and "of any table" not in said
-    assert SCOPE not in said and "T3:Q_t3" not in advice and "cannot be drawn" not in said and "row filter" not in said
+    assert SCOPE not in said and "T3: Q_t3" not in advice and "cannot be drawn" not in said and "row filter" not in said
 
 
 def test_the_refusal_of_a_column_that_survives_at_one_plot_offers_only_that_plot_and_says_the_scope(tmp_path):
-    """`q2` is refused at T1:T because the unpivot of plot R is not read, but it still exists in the table of plot P, which nothing is built after. That plot's table is the only place named
+    """`q2` is refused at T1: T because the unpivot of plot R is not read, but it still exists in the table of plot P, which nothing is built after. That plot's table is the only place named
     (never T1 or T2 places, never R where it is gone); the drop is written there and the engine builds the table meant. The sentence says the drop removes the column for that plot only."""
     w = world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {},
               {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert assert_every_way_out_is_written_and_builds(w, "T1:T", "q2") == (("T3:P_t3", "q2"),)
     said = refusal(w, "T1:T", "q2")
     advice = suggestion_of(said)
-    assert "T3:P_t3" in advice and SCOPE in advice and "T3:R_t3" not in advice and "T2:" not in advice and "T1:" not in advice
+    assert "T3: P_t3" in advice and SCOPE in advice and "T3: R_t3" not in advice and "T2: " not in advice and "T1: " not in advice
     assert "no longer a column" not in said and NO_PLACE not in advice
 
 
@@ -576,7 +579,7 @@ def test_a_renamed_column_is_offered_at_the_plot_under_the_name_it_has_there_and
               {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert assert_every_way_out_is_written_and_builds(w, "T1:T", "q2") == (("T3:P_t3", "w"),)
     said = refusal(w, "T1:T", "q2")
-    assert "T3:P_t3" in said and "'w'" in suggestion_of(said) and SCOPE in said
+    assert "T3: P_t3" in said and "'w'" in suggestion_of(said) and SCOPE in said
     assert "no longer a column" not in said and "of any table" not in said
 
 
@@ -596,7 +599,7 @@ def test_without_the_engines_plan_nothing_is_offered_and_the_sentence_says_the_a
               {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert offered_places(w, "T1:T", "q2", blind=True) == ()
     said = refusal(w, "T1:T", "q2", blind=True)
-    assert NO_PLACE in suggestion_of(said) and SCOPE not in said and "T3:P_t3" not in suggestion_of(said)
+    assert NO_PLACE in suggestion_of(said) and SCOPE not in said and "T3: P_t3" not in suggestion_of(said)
     w2 = join_world(tmp_path / "j", [FILL])
     said2 = refusal(w2, "T1:T", "a", blind=True)
     assert NO_PLACE in suggestion_of(said2) and SCOPE not in said2
@@ -610,14 +613,14 @@ def only_figures_read(raw: dict, place: str) -> bool:
 
 
 def test_no_t1_or_t2_place_is_ever_offered_because_a_later_formula_may_read_the_column(tmp_path):
-    """The review's case on the demo recipe: `n50` at T1:Quast no longer offers T1:QA_population_zscore (a later formula may read it, never read by the app, D-0356), nor any place that something else than a figure reads."""
+    """The review's case on the demo recipe: `n50` at T1: Quast no longer offers T1:QA_population_zscore (a later formula may read it, never read by the app, D-0356), nor any place that something else than a figure reads."""
     orch, loaded, book, found = uncertain_places(DEMO, with_plan=True)
     gate = key_drop.DropGate(loaded.raw, book)
     assert ("T1:Quast", "n50") in found
     assert all(only_figures_read(loaded.raw, p) for p, _ in gate.ways_out("T1:Quast", "n50"))
     said = gate.problem("T1:Quast", ["n50"])
-    assert "T1:QA_population_zscore" not in suggestion_of(said), "a table a later formula reads is never offered"
-    assert "T2:n50_with_zscore" in suggestion_of(said), "a named T2 that only figures read is a last place and is offered (D-1456: a plot owns no table)"
+    assert place_name(loaded.raw, "T1:QA_population_zscore") not in suggestion_of(said), "a table a later formula reads is never offered"
+    assert place_name(loaded.raw, "T2:n50_with_zscore") in suggestion_of(said), "a named T2 that only figures read is a last place and is offered (D-1456: a plot owns no table)"
     for place, column in found:
         assert all(only_figures_read(loaded.raw, p) for p, _ in gate.ways_out(place, column)), (place, column)
 
@@ -653,7 +656,7 @@ def assert_one_line_without_plan(text: str):
 
 
 def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_names_the_step_the_place_the_plot_and_the_column(tmp_path):
-    """The plot Q has its own tier 3 step that reads `c` in a formula; an audit step at T2:T_t2 drops `c`. The plot's table then fails when it is collected. The run says which audit step caused it, in
+    """The plot Q has its own tier 3 step that reads `c` in a formula; an audit step at T2: T_t2 drops `c`. The plot's table then fails when it is collected. The run says which audit step caused it, in
     one line, as it does for a table (before this round the plot passed only its own place, so the step was not found and the engine's text, with its plan, was raised).
     MUTATION RF1 (the plot passes only [T3:Q] again) fails here."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {}, {"Q": plot("T", tier3=[SELECT_C])})
@@ -661,12 +664,12 @@ def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_
     error = run_error(w, audit)
     text = str(error)
     assert isinstance(error, AuditRunError) and error.step_id == "audit_1a2b3c4d_1" and error.place == "T2:T_t2"
-    assert text.startswith("The audit step audit_1a2b3c4d_1 at T2:T_t2 cannot be applied: ") and "'Q_t3'" in text and '"c"' in text, text
+    assert text.startswith("The audit step audit_1a2b3c4d_1 at T2: T_t2 (of T) cannot be applied: ") and "T3: Q_t3 (of T)" in text and '"c"' in text, text
     assert_one_line_without_plan(text)
 
 
 def test_a_plot_that_fails_on_its_own_step_names_the_plot_and_that_step_and_blames_no_audit_step(tmp_path):
-    """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1:T) changes the plot's key. The failure is the author's, and no audit step is at
+    """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1: T) changes the plot's key. The failure is the author's, and no audit step is at
     or below the faulty place: the run is not refused (FROM-EXPORT-FIX, the rule of HOME and the export), the plot is left out, and when the plot is asked for, its error names the plot's own
     place and step, and no audit step."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {},
@@ -676,7 +679,7 @@ def test_a_plot_that_fails_on_its_own_step_names_the_plot_and_that_step_and_blam
     with pytest.raises(Exception) as raised:
         result.plot_table("Q")
     text = str(raised.value)
-    assert "'Q_t3'" in text and "polars_select" in text and '"nope"' in text, text
+    assert "T3: Q_t3" in text and "polars_select" in text and '"nope"' in text, text
     assert "audit_1a2b3c4d" not in text and "audit step" not in text, text      
     from app.modules.plot_error_figure import plot_error_line
     line = plot_error_line(w.original.raw, "Q", raised.value)                    # what the data preview and the figure show: ONE plain line, the engine's sentence without its plan
@@ -692,6 +695,6 @@ def test_the_refusal_sentence_carries_the_engines_plain_sentence_without_its_pla
     with pytest.raises(AuditCopyError) as raised:
         add_step(audit, "T1:T", step_drop("b"), "because", plans=w.plans)
     text = str(raised.value)
-    assert text.startswith("The recipe is at fault, not an audit step: the place T3:Q_t3 cannot be built") and '"nope"' in text, "the engine's own failure is the recipe's fault, said as the export says it"
-    assert "The drop of the column 'b' at T1:T cannot be judged because T3:Q_t3 cannot be built" in text
+    assert text.startswith("The recipe is at fault, not an audit step: the place T3: Q_t3 (of T) cannot be built") and '"nope"' in text, "the engine's own failure is the recipe's fault, said as the export says it"
+    assert "The drop of the column 'b' at T1: T cannot be judged because T3: Q_t3 (of T) cannot be built" in text
     assert_one_line_without_plan(text)

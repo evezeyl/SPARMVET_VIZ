@@ -56,7 +56,6 @@ pythonpath = [
     ".",
     "libs/blueprint_arch/src",
     "libs/connector/src",
-    "libs/id_reconciliation/src",
     "libs/ingestion/src",
     "libs/test_lab/src",
     "libs/transformer/src",

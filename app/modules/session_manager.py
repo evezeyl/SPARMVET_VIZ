@@ -48,10 +48,11 @@ from utils import timestamps, zip_check
 from app.modules import session_register as sr
 from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
-from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
+from utils.place_names import place_name
+from utils.step_for_one_plot import with_places_for_plots
 from utils.id_completion import METADATA_ID
 from utils.id_log import log_path as id_log_path
 from utils.links import is_any_link
@@ -166,6 +167,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
+    named_from = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if gate is not None else recipe_raw      # names a made place too
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
@@ -179,7 +181,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
             if is_drop and not problem:
                 problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
+            refused.append({"place": place, "place_words": place_name(named_from, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
     for item in refused:
@@ -229,7 +231,7 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
     for item in refused:
         entry = by_decision.setdefault((item["id"] or f"{item['place']}/{item['column']}", item["column"]),
                                        {"column": item["column"], "places": [], "reason": item["reason"], "problem": item.get("problem", "")})
-        entry["places"].append(place_words(item["place"]))
+        entry["places"].append(item.get("place_words") or item["place"])
         entry["reason"] = entry["reason"] or item["reason"]
     parts = []
     for entry in by_decision.values():
@@ -264,11 +266,11 @@ class SessionDeleteError(Exception):
 
 class SessionDeleteFailed(OSError):
     """A session that was not deleted, or not completely. `what` says what is true now (whether files are gone, whether the session is still listed) and `remedy` what to do:
-    the one source of those words, for the message of one Delete and of Delete all."""
+    the one source of those words, for the message of one Delete and of Delete all. `partial`: something of the session is gone, so a view of it must not go on."""
 
-    def __init__(self, what: str, remedy: str):
+    def __init__(self, what: str, remedy: str, *, partial: bool = False):
         super().__init__(f"{what} {remedy[0].upper()}{remedy[1:]}.")
-        self.what, self.remedy = what, remedy
+        self.what, self.remedy, self.partial = what, remedy, partial
 
 
 _SESSION_RECORDS = (sr.REGISTER_FILE, "assembly.json")      # the files that make a folder a listed session: removed last
@@ -457,9 +459,9 @@ def found_on_disk_notice(session_record: dict) -> str:
     items = session_record["items"]
     shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
     return notice(
-        f"The data file(s) of this recipe were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
+        f"The data file(s) of this template were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
         "This data is opened as another session; the earlier session and its audit steps are as they were, and its steps are not applied to this data",
-        ["to work on the earlier data again, put the original file back and reopen the recipe: the earlier session is found again",
+        ["to work on the earlier data again, put the original file back and choose the template again: the earlier session is found again",
          "or keep working on this data in its own session"])
 
 
@@ -650,7 +652,7 @@ class SessionManager:
             by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
         same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
-        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
+        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session panel).")
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
@@ -1087,6 +1089,10 @@ class SessionManager:
         if blocked is not None:
             raise SessionDeleteFailed(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.",
                                       "check that the folder can be written and delete the session again")
+        before = [p for p in (log_path(audit_logs, session_id), idl) if p.exists()]
+        for here, folders, files in os.walk(d):      # a link is listed, never entered (`os.walk` does not follow a symbolic link; a junction is pruned below)
+            before += [Path(here) / name for name in folders + files]
+            folders[:] = [name for name in folders if not is_any_link(Path(here) / name)]
         try:
             if d.exists():
                 for child in d.iterdir():
@@ -1104,7 +1110,8 @@ class SessionManager:
             listed = any((d / name).exists() for name in _SESSION_RECORDS)
             raise SessionDeleteFailed(f"Not everything could be removed ({exc}); a part of the session's files may already be removed, and the session is "
                                       f"{'still' if listed else 'no longer'} in the list.",
-                                      "close the program that uses the file and delete it again" if listed else f"remove the folder {d} by hand if it is left") from exc
+                                      "close the program that uses the file and delete it again" if listed else f"remove the folder {d} by hand if it is left",
+                                      partial=any(not os.path.lexists(p) for p in before)) from exc
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:
@@ -1171,13 +1178,15 @@ class SessionManager:
         register = self.read_register(session_id)
         return (register or {}).get("label", "") or ""
 
-    def set_session_label(self, session_id: str, label: str) -> None:
-        """Set the session's label in its register (works before any save). A register of another format number is not written to."""
+    def set_session_label(self, session_id: str, label: str) -> str | None:
+        """Set the session's label in its register (works before any save) and return the label that was stored: a label that another session of the sessions folder has gets " (2)", " (3)" (D-1764). None when nothing is written (a register of another format number is not written to)."""
         if not self.writable:
             return None
         if not (self.root / session_id / sr.REGISTER_FILE).exists():
-            return
-        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", label))
+            return None
+        saved = sr.unique_label(label, sr.labels_under(self.root, skip=session_id))
+        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", saved))
+        return saved
 
 
 # ---------------------------------------------------------------------------
@@ -1222,7 +1231,7 @@ class SessionSameRegister(SessionImportRefused):
         files = (stored.get("main_data") or {}).get("files") or {}
         data = "; ".join(sr.file_words(files[t]) for t in sorted(files)) or "no data files recorded"
         self.stored_session_id = stored.get("session_id")
-        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data with the same audit steps: "
+        self.text = (f"The zip was refused and nothing was written: you already have a session for this template on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
                      "Use that session, or delete it in the Session panel and import the zip again.")
         super().__init__(self.text)

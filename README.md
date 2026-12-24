@@ -129,7 +129,7 @@ SPARMVET is designed to be deployed in different contexts — from a read-only p
 | **Import** | Upload metadata or full data mapped to the data analysis recipe |
 | **Gallery** | Browse chart example templates |
 | **Blueprint Architect** | Inspect and design data analysis recipe lineage |
-| **Test Lab** | Prepare and check files, generate synthetic data |
+| **Test Lab** | Prepare and check files, Dummy data, Anonymise |
 
 ### Non-negotiable rule: full audit trail in every export
 

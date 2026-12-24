@@ -302,7 +302,7 @@ def test_a_named_t2_that_does_not_read_its_own_table_is_named():   # D-1515
 
 def test_one_id_for_two_places_is_refused():   # D-1463
     error = problems_of(recipe({"A": schema(["id"], tier2={"B": t2([SORT])}), "B": schema(["id"])}))
-    assert "D-1463" in str(error)
+    assert "share one name space" in str(error)
     error = problems_of(recipe({"A": schema(["id"], tier2={"same": t2([SORT])}), "B": schema(["id"], tier2={"same": t2([SORT])})}))
     assert error.problems[0].path == "data_schemas.B.tier2.same"
 

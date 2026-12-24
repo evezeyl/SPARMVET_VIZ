@@ -54,6 +54,8 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
 
         # the download of the active session (the handler, its file name, the zip)
         _open_session_panel(page)
+        # D-1792: the panel says beside the button that the data files go into the zip
+        expect(page.get_by_text("The data files go into the zip.", exact=True)).to_be_visible(timeout=10_000)
         with page.expect_download(timeout=60_000) as info:
             page.locator("#session_export_active").click()
         download = info.value
@@ -116,7 +118,7 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
         page.evaluate(_RECORD_NOTICES)
-        expect(page.locator("text=Path of the data").first).to_be_visible(timeout=90_000)
+        expect(page.locator("#lineage_root")).to_be_visible(timeout=90_000)      # the panel "Path of the data"; its name is also in the hidden guide of the recipe
         _wait_shiny(page)
         assert [r["session_id"] for r in registers_of_recipe(sm.root, DEMO)] == [sid], "the app made a second session of the demo recipe instead of using the imported one"
         # the step is back: the restored session applied it again and said so (the right panel lists steps only for an item shown, and nothing is shown yet)

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, output:system_tools_ui, output:export_bundle_download, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
-# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, place_namer, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
+# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, plots_below), libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for), libs/utils/src/utils/place_names.py (place_namer)
 # consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 # consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
@@ -46,6 +46,7 @@ from app.modules.export_names import bundle_label, figure_id, folder_names, plot
 from app.modules import export_places as _ep
 from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
+from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
 from app.shared.build import tier1_path_for
 from typing import Callable
@@ -83,7 +84,8 @@ from app.modules.audit_log_use import log_of as _audit_log_of, record_export as 
 from app.modules.metadata_update import set_aside_nodes
 from app.modules.session_manager import normalise_audit_steps
 from app.modules.audit_steps_table import step_facts, readme_line, rows_removed_words, samples_removed_words
-from app.modules.audit_places import audit_copy_for, node_of_copy_step, steps_by_place_yaml, place_step_records, place_namer, place_nodes as _committed_place_nodes_of
+from utils.place_names import place_namer
+from app.modules.audit_places import audit_copy_for, node_of_copy_step, steps_by_place_yaml, place_step_records, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
 from app.modules.engine_record import engine_record, failed_plot_record
@@ -262,13 +264,17 @@ def build_export_provenance(
         _missing("the release version", "VERSION.txt does not say it")
     elif release_version == _app_versions.UNKNOWN:
         release_version = NOT_RECORDED
-        try:
-            release_version = _sp.check_output(
-                ["git", "describe", "--tags", "--always"],
-                stderr=_sp.DEVNULL, text=True, encoding="utf-8",
-            ).strip()
-        except Exception as exc:
-            _missing("the release version (git describe)", exc)
+        app_folder = _app_versions.git_checkout_root()      # git describes the folder of the app, never the one it was started from
+        if app_folder is None:
+            _missing("the release version (git describe)", "the folder of the app is not a git checkout")
+        else:
+            try:
+                release_version = _sp.check_output(
+                    ["git", "describe", "--tags", "--always"], cwd=str(app_folder),
+                    stderr=_sp.DEVNULL, text=True, encoding="utf-8",
+                ).strip()
+            except Exception as exc:
+                _missing("the release version (git describe)", exc)
 
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
     sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}
@@ -634,7 +640,7 @@ def _build_methods_section(
     plot_seeds: dict | None = None,
     place_name: Callable[[str], str] = str,
 ) -> list[str]:
-    """Return QMD lines for the auto-generated Methods section. `place_name` names a place as HOME does (`audit_places.place_namer`, D-1704); the default writes the id of the place.
+    """Return QMD lines for the auto-generated Methods section. `place_name` names a place as HOME does (`utils.place_names`, D-1704); the default writes the id of the place.
 
     Produces human-readable prose from the audit steps (each written at a place) and the seed pins of the plots (exploration filters are never exported).
     Returns an empty list when nothing actionable exists so the section is
@@ -1111,7 +1117,7 @@ def define_export_server(input, output, session, *,
         # The tables in scope: the collections the plots of this export read (every export holds all plots of the recipe), and the tables no plot reads.
         # D-0457: it also reads the tables no plot reads (their Tier 1 file is in the bundle), so their keys are checked too.
         _graph0 = build_graph(cfg.raw_config)       # the places and plots of the recipe as written
-        _place_name = place_namer(_graph0, cfg.raw_config)      # the report names a place as HOME does (D-1704)
+        _place_name = place_namer(cfg.raw_config, _graph0)      # the report names a place as HOME does (D-1704)
         _all_tables = _ep.tables_of_recipe(_graph0)
         _scope_tables_now = sorted(_all_tables)
         _changes = changed_since_view(_view, export_keys, _scope_tables_now)
@@ -1163,9 +1169,13 @@ def define_export_server(input, output, session, *,
             _place_nodes_all = _committed_place_nodes_of(_all_steps)
             _set_aside_nodes = set_aside_nodes(_all_steps)
             if _place_nodes_all or _set_aside_nodes:
-                _graph = build_graph(cfg.raw_config)
-                _place_records = place_step_records(_graph, _place_nodes_all, cfg.raw_config)
-                _set_aside_records = place_step_records(_graph, _set_aside_nodes, cfg.raw_config)
+                # a step may be written AT a place the audit made for one plot: the recipe as written does not have it, so the names of the places and the plots built from them
+                # are both read from the recipe with those places
+                _named_raw = with_places_for_plots(cfg.raw_config, [n["for_plot"] for n in _place_nodes_all + _set_aside_nodes if n.get("for_plot")])
+                _graph = build_graph(_named_raw)
+                _place_name = place_namer(_named_raw)
+                _place_records = place_step_records(_graph, _place_nodes_all, _named_raw)
+                _set_aside_records = place_step_records(_graph, _set_aside_nodes, _named_raw)
                 _place_plot_ids = {p for rec in _place_records for p in rec["plots"]}
         _set_aside_pairs = [(str(r["id"]), str(r["place"])) for r in _set_aside_records]
 
@@ -1238,7 +1248,7 @@ def define_export_server(input, output, session, *,
         if not _failing and _audit_graph is not None:
             # every audited place the export writes and every audited plot table is read once; a failure of a step is named (step, reason, place, plots) by the audit run's own way of finding
             # the step, a failure of the machine or an unknown one is raised, never told as a fault of a step (`export_audit_check`)
-            _reads = [(f"place {_n}", _n, None, (lambda _n=_n: _reader.place(_audit_graph, _n, audited=True).collect())) for _n in sorted(_ep.audited_nodes(_audit_graph))]
+            _reads = [(place_namer(cfg.raw_config, _audit_graph)(_n), _n, None, (lambda _n=_n: _reader.place(_audit_graph, _n, audited=True).collect())) for _n in sorted(_ep.audited_nodes(_audit_graph))]
             _reads += [(f"plot {_p}", None, _p, (lambda _p=_p: _read_plot_table(_p).collect_schema())) for _p, _s in all_plots if _p in audited_plots]
             _failing = check_reads(
                 _reads,
@@ -1247,11 +1257,12 @@ def define_export_server(input, output, session, *,
         audited_plots -= set(_undrawn)
         if _failing:
             with reactive.isolate():
-                _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_f.place or 'a place'}" for _f in _failing)
+                _named = place_namer(cfg.raw_config, _audit_graph)      # the places as HOME names them, the places the audit made included
+                _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_named(_f.place) if _f.place else 'a place'}" for _f in _failing)
                         + "). See EXPORT_NOT_CREATED.txt in the zip.", type="error", duration=None)
             _blocked = io.BytesIO()
             with zipfile.ZipFile(_blocked, mode="w") as _bz:
-                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing))
+                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named))
             yield _blocked.getvalue()
             return
 
@@ -1268,7 +1279,8 @@ def define_export_server(input, output, session, *,
             return _folder_of.get(ds_key) or folder_names([ds_key])[ds_key]
 
         # FROM-EXPORT-FIX 4: two places that would write one file name are refused before anything is written, with both places named (the zip writer refuses it too, as the last guard)
-        _collisions = _ep.colliding_members(_graph0, _safe_ds_name, _audit_graph_files)
+        _place_names = place_namer(cfg.raw_config, _audit_graph_files or _graph0)      # the places as HOME names them (D-1766)
+        _collisions = _ep.colliding_members(_graph0, _safe_ds_name, _audit_graph_files, _place_names)
         if _collisions:
             _member, _whats = next(iter(_collisions.items()))
             _collision = ZipMemberCollision(_member, tuple(_whats))
@@ -1475,8 +1487,8 @@ def define_export_server(input, output, session, *,
                 # audit step in the session (D-1622: no mode), the `_audited` forms for the places an audit step reaches. A plot has no table file of its own: it reads the place its `from:` names,
                 # and the README and the report say which file that is. Whatever the mode and the data choice on screen when Export was pressed (they decide nothing here).
                 _written = _ep.write_table_files(_graph0, _reader, _safe_ds_name, lambda name, data: zf.writestr(f"{bundle_dir}/{name}", data),
-                                                 audit_graph=_audit_graph_files, on_error=_lost)
-                _index = _ep.ExportIndex(_graph0, _written, _safe_ds_name, _audit_graph_files)
+                                                 audit_graph=_audit_graph_files, on_error=_lost, name_of=_place_names)
+                _index = _ep.ExportIndex(_graph0, _written, _safe_ds_name, _audit_graph_files, name_of=_place_names)
                 _audited_written = [w for w in _written if w.audited]
 
                 # ── The audit log of the session (D-0679, D-0681, D-0748): this export is an EVENT of it; the log is read back and its last hash is written in the run file (a block of its own) ──

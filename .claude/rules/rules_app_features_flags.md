@@ -45,7 +45,7 @@ Off means the control is NOT created (positive inclusion, ADR-071) and the serve
 interactivity_enabled: true/false   ← MASTER GATE for all below
   │
   ├─ (header strip: "Table to view" Source/T1/T2/T3 + Exploration)  ← gated on interactivity_enabled alone
-  ├─ t3_sandbox_enabled             ← the audit: "Mode: Exploration | Audit" switch, Try and Add to audit pipeline, right sidebar audit panel
+  ├─ t3_sandbox_enabled             ← the audit: "Mode: Exploration | Audit" switch, Try and "Confirm and add", right sidebar audit panel
   │                                    REQUIRES comparison_mode_enabled, session_management_enabled, export_enabled (FATAL, D-0018)
   ├─ comparison_mode_enabled        ← the Compare switch of Audit mode ("Original" | "Audited"); REQUIRES t3_sandbox_enabled (FATAL, D-0018)
   └─ session_management_enabled     ← Session Save/Import + ghost save
@@ -68,7 +68,7 @@ Design (what the user sees with `interactivity_enabled` off: no strip, no Filter
 ```
 import_helper_enabled: true/false   ← MASTER GATE for data_ingestion
   │
-  └─ data_ingestion_enabled         ← Multi-file upload, Excel converter, schema association
+  └─ data_ingestion_enabled         ← Multi-file upload and choosing the table of each file
 
 metadata_ingestion_enabled: true/false   ← SEMI-INDEPENDENT (see below)
 ```
@@ -160,7 +160,7 @@ Design (the other keys of an app features file: `data_analysis_recipe_selector.v
    - `AppFeaturesValidator` raises a fatal error naming the two flags ("the audit requires comparison, sessions and export" / "comparison requires the audit"). The flags checked are those of the file together with the deployment's `app_features_override`; the error says which came from the override.
    - **No silent suppression.** The app refuses to start until the template (or the override) is corrected.
 
-6c. **FATAL: the audit needs the audit panel of HOME (Eve, 2026-12-23, item 331).** Purpose: every change of a result is recorded with its reason, so a user who can try an audit step must be able to add it. Context: the reason and the button "Add to audit pipeline" are in the audit panel of the right panel. Rule: if `t3_sandbox_enabled` and `interactivity_enabled` are both on, and the right panel of HOME has no `audit_stack` slot, is set to `visible: false`, or the file has no `workspaces` block, the app refuses to start and the error names the flag and what is missing. A panel that is only folded is not refused. The flags are those of the file together with the deployment's `app_features_override`.
+6c. **FATAL: the audit needs the audit panel of HOME (Eve, 2026-12-23, item 331).** Purpose: every change of a result is recorded with its reason, so a user who can try an audit step must be able to add it. Context: the reason and the button "Confirm and add" are in the audit panel of the right panel. Rule: if `t3_sandbox_enabled` and `interactivity_enabled` are both on, and the right panel of HOME has no `audit_stack` slot, is set to `visible: false`, or the file has no `workspaces` block, the app refuses to start and the error names the flag and what is missing. A panel that is only folded is not refused. The flags are those of the file together with the deployment's `app_features_override`.
 
 8. **Claude helper deployment keys: wrong values FATAL at start, the command line without `users: one` only switches the helper off (BP-S16c, D-1157, D-1152, D-1300).** `AppFeaturesValidator` (`validate(..., deployment_config=)`) refuses with one plain line naming the key: a `users` value other than `one` or `many` (a missing line counts as `many`); `blueprint_agent.backends` that is not a list, is empty, names an unknown backend or names one twice; `blueprint_agent.key` other than `deployment`; are refused. NOT fatal (D-1300, Eve's answer b of 2026-12-13; it replaces the refusal of this rule as first built): with the helper on (the flag as resolved with `app_features_override`, and `blueprint_agent.enabled` not `false`) and the command line (`claude_cli`, by `backends` or the older `backend`) allowed while `users` is missing or `many`, the app STARTS with the helper off for the run and says why: one warning line of the validator in the start text, the flag `blueprint_agent_enabled` switched off by the Bootloader (`helper_off_reason`, `app/shared/helper_deployment.py`), and the same sentence in the Claude tab of BLUEPRINT where the helper would be (D-1390) (the message: the Claude login belongs to the account that runs the app and would be shared by every user; fix: write `users: one` on a single-user computer, or allow only `claude_api`). Words PROVISIONAL. `key: deployment` without `claude_api` only warns. Test: `app/tests/test_helper_deployment_keys.py`.
 

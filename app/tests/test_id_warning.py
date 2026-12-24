@@ -19,7 +19,7 @@ import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.id_check_run import id_log_folder, run_id_checks
-from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, has_warning, log_place_text, mark_read, quiet_line, read_status,
+from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, has_warning, ids_differ, log_place_text, mark_read, quiet_line, read_status,
                                     warning_lines)
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet, world
@@ -78,6 +78,21 @@ def test_ids_of_a_table_that_are_not_in_the_metadata_and_the_lines_with_no_usabl
 def test_equal_ids_everywhere_give_no_warning_at_all(tmp_path):
     run, _, _ = run_of(tmp_path, {"A": ["s1", "s2"], "B": ["s2", "s1"]}, metadata=["s1", "s2"])
     assert run.report is not None and warning_lines(run) == [] and not has_warning(run)
+
+
+def test_a_marker_the_app_cannot_use_is_said_with_both_names_and_the_reason_in_the_warning_the_log_and_the_export(tmp_path):
+    """D-1347: the app "says so visibly". The recipe writes a field of the table as its marker."""
+    orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s1"]})
+    recipe["data_schemas"]["A"]["completion"]["marker"] = "v"
+    keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
+    run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
+    line = "The marker 'v' is already a field of the table 'A', so the app used the column name 'v_2' for the added lines of A."
+    assert warning_lines(run) == [line] and not ids_differ(run)
+    (entry,) = read_log(log_path(id_log_folder(tmp_path / "user"), SID))["entries"]
+    assert [t.get("marker_not_as_written") for t in entry["ids"]["tables"]] == [line, None]
+    assert line.rstrip(".") in run.log_text
+    sentences = export_sentences(run, ReadStatus(False))
+    assert "has this note" in sentences[0] and f"- {line}" in sentences and "could not be written" not in " ".join(sentences)
 
 
 def test_no_run_and_a_recipe_with_no_table_that_takes_part_give_no_warning():

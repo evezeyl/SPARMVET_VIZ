@@ -254,6 +254,18 @@ def test_a_table_with_a_named_t2_and_a_named_t3_offers_each_of_its_places_and_no
         assert _preview_headers(page), value
 
 
+@NEEDS_AUDIT
+def test_a_carried_t3_goes_to_the_only_named_t3_of_the_picked_table(ready: Page):
+    """D-1699: a plot is open with "T3" chosen and ResFinder, which holds one named T3, is picked: the radio marks that T3 and the preview shows its table."""
+    page = ready
+    open_plot(page, "qc_reads_horizontal_barplot")
+    set_view(page, "T3")
+    _pick(page, READ_BY_OTHER)
+    expect(page.locator('#data_view input[value="T3:hits_no_hit_labelled"]')).to_be_checked(timeout=30_000)
+    wait_shiny(page)
+    assert _preview_headers(page)
+
+
 _COUNT_JS = """() => {
   if (!window.__tp) { window.__tp = {n: 0};
     $(document).on('shiny:inputchanged', e => { if (e.name === 'tables_pick') window.__tp.n++; });
@@ -290,3 +302,35 @@ def test_a_click_in_the_list_right_after_a_plot_tab_does_not_start_an_endless_ex
     else:
         expect(holder).to_have_count(0, timeout=30_000)
     open_plot(page, "qc_reads_horizontal_barplot")
+
+
+LONG = "A very long invented name of a table or plot that goes on and on: " + "resistance_genes_of_all_isolates_of_the_year " * 6
+
+# How many lines the element shows, and whether part of its text is cut away (the full text stays in the page: it is what a screen reader reads).
+_SHOWN_LINES = """([el, text]) => { const old = el.textContent; if (text) el.textContent = text;
+    const lh = parseFloat(getComputedStyle(el).lineHeight); const out = {lines: Math.round(el.clientHeight / lh), cut: el.scrollHeight > el.clientHeight + 1};
+    el.textContent = old; return out; }"""
+
+
+@NEEDS_AUDIT
+def test_a_long_name_is_cut_after_two_lines_and_read_in_full_on_hover(ready: Page):
+    """D-1700, at 1100 px: the list of tables (Exploration) and the title above the plot (Audit). A short name looks as before: one line, nothing cut."""
+    page = ready
+    size = page.viewport_size
+    page.set_viewport_size({"width": 1100, "height": 800})
+    try:
+        wait_shiny(page)
+        name = page.locator("#tables_pick .spv-table-name", has_text="ResFinder").first
+        assert name.get_attribute("title") == name.inner_text().strip()
+        assert page.evaluate(_SHOWN_LINES, [name.element_handle(), ""]) == {"lines": 1, "cut": False}
+        assert page.evaluate(_SHOWN_LINES, [name.element_handle(), LONG]) == {"lines": 2, "cut": True}
+        open_plot(page, "amr_heatmap")
+        set_mode(page, "audit")
+        title = page.locator(".spv-audit-plot-area .card-header span.spv-view-note").first
+        expect(title).to_contain_text("Plot shown:", timeout=30_000)
+        assert title.get_attribute("title") == title.inner_text().strip()
+        assert page.evaluate(_SHOWN_LINES, [title.element_handle(), ""]) == {"lines": 1, "cut": False}
+        assert page.evaluate(_SHOWN_LINES, [title.element_handle(), LONG]) == {"lines": 2, "cut": True}
+    finally:
+        set_mode(page, "exploration")
+        page.set_viewport_size(size)
