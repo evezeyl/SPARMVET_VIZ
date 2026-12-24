@@ -12,7 +12,7 @@ and for the last test `SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dummy SPAR
 What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode), D-0778 to D-0783:
 - tries a condition at ResFinder (tier 1); the centre lists the place and what the step does there; the RIGHT panel shows the counter, the one reason, the initials and "Confirm and add" at the place;
   the button is disabled and one line says why until a reason is typed; typing it keeps the trial; "Confirm and add" writes the step at that place and records "User verified" with its time: one notice,
-  the trial is gone (its folder empty), the right panel lists the step with "Written at ResFinder: Table, T1" and "User verified", the table shown says "Audited: Steps applied to Recipe" and has the rows an
+  the trial is gone (its folder empty), the right panel lists the step with "Written at T1: ResFinder" and "User verified", the table shown says "Audited: Steps applied to Recipe" and has the rows an
   independent count gives, the plot built from it equals a fresh audit copy with the step appended; the session file (ghost save on) holds the step with its mark and its reason; the bin removes it and the
   session file no longer holds it;
 - two places chosen: the step is written at ONE place first, the trial of the other place is recomputed, the counter says "written at 1 of 2 places", the reason is locked, the second place is confirmed
@@ -114,7 +114,7 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 1 place", timeout=30_000)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     assert trial_files() == [], "the trial's folder is empty after Add"
-    expect(page.locator(CARDS)).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
+    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=20_000)
     expect(page.locator(CARDS)).to_contain_text("User verified")
     expect(page.locator(CARDS)).to_contain_text("AB)")                                  # the initials typed once are on the card
     expect(page.locator(CARDS)).not_to_contain_text("PENDING")
@@ -138,7 +138,7 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     page.locator("[id^='t3_delete_']").first.click()                                    # the bin of the step: as today
     wait_shiny(page)
     wait_preview_rows(page, tables["resfinder"].height, timeout=60_000)
-    expect(page.locator(CARDS)).not_to_contain_text("Written at ResFinder: Table, T1")
+    expect(page.locator(CARDS)).not_to_contain_text("Written at T1: ResFinder")
     if GHOST:
         assert [n for n in newest_session_steps() if n["reason"] == REASON] == [], "the removal saved the session: a Restore does not bring the step back"
 
@@ -249,7 +249,7 @@ def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one
     expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
     page.locator(ADD).click()
     wait_shiny(page, 60_000)
-    expect(page.locator(CARDS)).to_contain_text("Written at ResFinder: Table, T1", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
     from app.modules.session_manager import SessionManager
     from app.modules.session_manager import session_input_id_parts
     from app.src.bootloader import bootloader
@@ -262,7 +262,7 @@ def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one
         wait_shiny(page)
     page.locator(f"#session_restore_{safe}").click()
     wait_shiny(page, 60_000)
-    expect(page.locator(CARDS)).to_contain_text("Written at ResFinder: Table, T1", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
     expect(page.locator(CARDS)).to_contain_text("User verified")
     show_place(page, "T1:ResFinder", keep_chosen=False)
     page.locator("[id^='t3_delete_']").first.click()                                    # remove it: the session is saved without it
@@ -270,7 +270,7 @@ def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one
     expect(page.locator("[id^='t3_delete_']")).to_have_count(0, timeout=15_000)
     page.locator(f"#session_restore_{safe}").click()
     wait_shiny(page, 60_000)
-    expect(page.locator(CARDS)).not_to_contain_text("Written at ResFinder: Table, T1")
+    expect(page.locator(CARDS)).not_to_contain_text("Written at T1: ResFinder")
     assert page.locator("[id^='t3_delete_']").count() == 0, "the removed step did not come back with a Restore"
 
 

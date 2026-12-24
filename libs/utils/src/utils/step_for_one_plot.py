@@ -19,7 +19,7 @@ WHICH PLACES THE AUDIT MADE. `made_by_the_audit_for(recipe, place_id)` is the on
 Consumed by: the audit copy writer (`audit_copy.add_step_for_plot`, `remove_step`) and HOME's audit. If deleted: a step for one plot of a shared named T3 has no place to go to.
 
 # @deps
-# provides: function:place_for_one_plot, function:with_place_for_one_plot, function:without_audit_place, function:made_by_the_audit_for, class:PlacePlan, class:AuditPlace, class:NoPlaceError, constant:ITSELF, constant:NEW_T2, constant:NEW_T3, constant:NEW_PLOT_STEPS
+# provides: function:place_for_one_plot, function:with_place_for_one_plot, function:with_places_for_plots, function:without_audit_place, function:made_by_the_audit_for, class:PlacePlan, class:AuditPlace, class:NoPlaceError, constant:ITSELF, constant:NEW_T2, constant:NEW_T3, constant:NEW_PLOT_STEPS
 # consumes: libs/utils/src/utils/recipe_tiers.py (collection_bodies_in_order, is_audit_step, join_from, named_place_index, place_node, plot_entry, plot_entries, plot_from), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/audit_place_id.py
 # consumed_by: libs/utils/tests/test_step_for_one_plot.py, app/tests/test_steps_for_one_plot_build.py, app/tests/test_steps_for_one_plot_audit.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (section 3.7), .claude/knowledge/decision_ledger.md (D-1456, D-1469, D-1514, D-1612)
@@ -155,6 +155,17 @@ def with_place_for_one_plot(recipe: Dict[str, Any], plot_id: str) -> Tuple[Dict[
     body[plan.tier][plan.place_id] = {"ui_label": AUDIT_PLACE_LABEL, "from": plan.reads.partition(":")[2], "steps": []}
     recipe_tiers.plot_entry(made, plot_id)["from"] = plan.place_id
     return made, plan
+
+
+def with_places_for_plots(recipe: Dict[str, Any], plot_ids) -> Dict[str, Any]:
+    """The recipe with the places the audit makes for a step for each plot of `plot_ids`, in that order, with no step in them; a plot that gets no place (not in the recipe) is passed over.
+    For the NAMES of places (`utils.place_names`): a step may be written at a made place, and the recipe as its author wrote it does not have it. Judges no step. `recipe` is not changed."""
+    for plot_id in plot_ids:
+        try:
+            recipe = with_place_for_one_plot(recipe, plot_id)[0]
+        except (NoPlaceError, RecipeGraphError, KeyError):
+            continue
+    return recipe
 
 
 def without_audit_place(recipe: Dict[str, Any], place_id: str, original: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

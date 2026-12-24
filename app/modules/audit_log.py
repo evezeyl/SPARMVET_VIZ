@@ -295,6 +295,8 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
     in_force = [r for r in added if (r.get("step_id"), r.get("place")) not in removed_keys]
     exports = [r for r in records if r["event"] == EVENT_EXPORT]
     unmarked = [r for r in added if r.get("marked") != MARK_WORDS]
+    # the name each place was written with (a record holds the node id; the name is the one the record of the step stored, D-1766); a place no record names keeps its id
+    named = {r.get("place"): r.get("place_words") for r in records if r.get("place") and r.get("place_words")}
     lines = [f"AUDIT LOG  session \"{session_label}\"  recipe {recipe_id}".rstrip(),
              f"Made from {name} ({len(records)} records). Do not edit: it is made again from the file. Last record hash: {last or 'none'}"]
     if id_log_line:
@@ -340,7 +342,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                 lines.append(f"      WARNING shown ({w.get('name') or 'warning'}): \"{w.get('text')}\"")
         elif r["event"] == EVENT_REMOVED:
             lines += [f"{stamp}  STEP REMOVED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
-                      f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(r.get('still_written_at') or []) or 'no other place'}"]
+                      f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(named.get(x) or str(x) for x in r.get('still_written_at') or []) or 'no other place'}"]
         elif r["event"] == EVENT_RESTORED:
             lines.append(f"{stamp}  SESSION RESTORED  {r.get('steps_in_force')} steps in force")
         elif r["event"] == EVENT_METADATA:
@@ -352,7 +354,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                 state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)"}.get(x.get("state"), "applied")
                 rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
                 before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
-                lines.append(f"      {str(x.get('id'))[:8]} at {x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
+                lines.append(f"      {str(x.get('id'))[:8]} at {named.get(x.get('place')) or x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
         elif r["event"] == EVENT_IMPORTED:
             source = f" from the export {r.get('from_export')}" if r.get("from_export") else " from a session zip"
             lines.append(f"{stamp}  SESSION IMPORTED  session {r.get('from_session_id')}{source}  the carried log ended on hash {r.get('carried_last_hash') or 'none'} ({r.get('carried_records')} records)")

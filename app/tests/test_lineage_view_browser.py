@@ -44,9 +44,9 @@ def _lineage_counts():
 
 
 N_NODES, N_GRAPHS = _lineage_counts()
-# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `place_line` (the lineage panel and the audit panel write a place this way).
+# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `utils.place_names` (every message and the lineage list write a named place this way).
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"
-HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
+HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'
 
 
 def _open_panel(page: Page, wait_timeout: int = 10_000) -> None:
@@ -252,7 +252,7 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     expect(page.locator(".spv-trial-panel")).to_contain_text("No table or plot is built from these places", timeout=15_000)
     add_to_pipeline(page, "check the table of the quality metrics", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
-    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at T1: Quality metrics")
     expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_have_text("*", timeout=10_000)
     assert "*" in (_dot(page, "T1:Quality_metrics").evaluate("e => e.nextSibling.textContent"))
     # the step shows in the audit panel of another plot too, and its bin removes it and its mark

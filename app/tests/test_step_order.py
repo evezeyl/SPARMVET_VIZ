@@ -567,7 +567,7 @@ def test_a_drop_then_a_filter_on_one_column_is_an_error_in_the_table_the_plot_th
     texts = {str(ways[name]) for name in ("table", "plot", "bundle")}
     assert len(texts) == 1, "the three places say the same thing"
     text = texts.pop()
-    assert f"at {ZPLACE}" in text and "n50" in text and "cannot be applied" in text, text
+    assert "at T2: N50 with its z-score across all samples" in text and "n50" in text and "cannot be applied" in text, text
     assert ways["table"].place == ZPLACE and ways["table"].step_id.endswith("_2"), "it names the second step (the filter) and its place"
     assert isinstance(ways["rerun"], BaseException) and "n50" in str(ways["rerun"]) and "not in the table" in str(ways["rerun"])
 
@@ -577,7 +577,7 @@ def test_an_audit_step_on_a_column_that_never_existed_names_the_step_and_the_col
     with pytest.raises(AuditRunError) as caught:
         world.table([filter_row("f", "no_such_column", "ge", 1)])
     text = str(caught.value)
-    assert f"at {ZPLACE}" in text and "no_such_column" in text and caught.value.step_id.endswith("_1"), text
+    assert "at T2: N50 with its z-score across all samples" in text and "no_such_column" in text and caught.value.step_id.endswith("_1"), text
 
 
 def test_a_drop_of_a_column_that_an_earlier_step_dropped_is_an_error_too(world):

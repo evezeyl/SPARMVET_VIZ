@@ -15,6 +15,7 @@ from app.modules import export_places as ep
 from app.modules.export_names import place_file_name
 from app.modules.orchestrator import DataOrchestrator
 from utils.audit_copy import add_step, start_audit
+from utils.place_names import place_namer
 from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 
@@ -240,10 +241,10 @@ def test_readme_and_report_say_in_one_plain_line_where_a_made_place_comes_from(w
     audit_graph = build_graph(audit.recipe)
     members: dict = {}
     written = ep.write_table_files(world.graph, reader, folder_of, lambda n, d: members.__setitem__(n, d), audit_graph=audit_graph)
-    index = ep.ExportIndex(world.graph, written, folder_of, audit_graph)
+    index = ep.ExportIndex(world.graph, written, folder_of, audit_graph, name_of=place_namer(world.loaded.raw, audit_graph))
     made = [w for w in written if w.place.place_id == "audit_for_p_a"][0]
     line = ep.made_from_sentence(index, made.place)
-    assert "made by the audit for the plot 'p_a'" in line and "named T2 't2a'" in line and "no original table" in line
+    assert "made by the audit for the plot 'p_a'" in line and "comes from T2: A only" in line and "no original table" in line
     assert any(line in l for l in ep.readme_table_lines(index, {}, lambda p: p + ".png"))
     assert any(line in l for l in ep.report_technical_pointer_lines(index))
     other = [w for w in written if w.place.place_id == "t2a" and not w.audited][0]
@@ -284,7 +285,7 @@ def test_the_results_of_the_report_list_the_place_the_audit_made_for_one_plot(wo
                             audit_keys=world.orch.compute_data_analysis_recipe_keys("w", loaded=audit_loaded))
     audit_graph = build_graph(audit.recipe)
     _members, written = write(world, reader, audit_graph)
-    index = ep.ExportIndex(world.graph, written, folder_of, audit_graph)
+    index = ep.ExportIndex(world.graph, written, folder_of, audit_graph, name_of=place_namer(world.loaded.raw, audit_graph))
     text = "\n".join(ep.report_table_result_lines(index))
     assert "PS_audit_for_p_3_audited.tsv" in text and "Read by: p_3*" in text and "was made by the audit for the plot 'p_3'" in text
     assert "p_3b" not in text.split("PS_audit_for_p_3_audited.tsv")[1], "the plot beside it does not read the place"
@@ -296,7 +297,7 @@ def test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_fun
     are replaced by markers: with every marked piece taken out, no label, table id or file name of the export may be left in the text (a raw one would be read by Quarto)."""
     import re
     members, written = write(world, world.plain_reader())
-    index = ep.ExportIndex(world.graph, written, folder_of, None)
+    index = ep.ExportIndex(world.graph, written, folder_of, None, name_of=place_namer(world.loaded.raw, world.graph))
     esc, code = (lambda t: f"E<{t}>"), (lambda t: f"C<{t}>")
     lines = ep.report_technical_pointer_lines(index, esc, code) + ep.report_table_result_lines(index, esc, code)
     for plot in world.graph.plots():

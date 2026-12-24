@@ -161,7 +161,7 @@ def stage_add_table(page: Page, expected: dict) -> None:
     try_staged(page)
     expect(page.locator(".spv-trial-panel")).to_contain_text("TRIAL: Nothing applied, saved, nor exported", timeout=30_000)
     add_to_pipeline(page, REASON, expected_places=1)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T1", timeout=20_000)
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at T1: ResFinder", timeout=20_000)
     expect(_line(page, PLACE).locator(".spv-lin-mark")).to_have_text("*", timeout=15_000)
     show_place(page, PLOT_PLACE, keep_chosen=False)
     expect(page.locator(f"#plot_badge_{PLOT}")).to_contain_text("its table changed", timeout=20_000)
@@ -196,7 +196,7 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
     expect(panel).to_have_count(0, timeout=15_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Gene hits, an empty gene shown as \"no hit\" (for the heatmap): Place, T3")
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap) (of ResFinder)")
     wait_preview_rows(page, expected["after2"], timeout=60_000)
     assert expected["after"] - expected["after2"] == expected["removed2"] > 0
     expect(page.locator("#shown_band_ui")).to_contain_text("Audited: Steps applied to Recipe")

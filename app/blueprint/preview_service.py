@@ -313,7 +313,7 @@ class PreviewService:
             return engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])) if k else lf_t1
 
         def explain(exc: BaseException) -> Exception:
-            return explain_tier2_failure(exc, rid, place_id, engine, steps, t1.full()[0])
+            return explain_tier2_failure(exc, rid, place_id, engine, steps, t1.full()[0], raw=raw)
 
         def full() -> tuple:
             lf_t1, _t1_key = t1.full()
@@ -344,7 +344,7 @@ class PreviewService:
         def run(lf: pl.LazyFrame, k: int) -> pl.LazyFrame:
             done = 0
             try:
-                for done, lf in tier3_frames(engine.wrangler(), lf, steps[:k], rid, place_id):
+                for done, lf in tier3_frames(engine.wrangler(), lf, steps[:k], rid, place_id, raw=raw):
                     pass
             except Exception as exc:
                 exc.failed_at = FailedAt(place_id, 3, done + 1)      # `tier3_frames` names the step in its sentence; the number is the one after the last good
@@ -355,7 +355,7 @@ class PreviewService:
             return run(t2.full()[0], k)
 
         def explain(exc: BaseException) -> Exception:
-            return explain_tier3_failure(exc, rid, place_id, engine.wrangler(), steps, t2.full()[0])
+            return explain_tier3_failure(exc, rid, place_id, engine.wrangler(), steps, t2.full()[0], raw=raw)
 
         def full() -> tuple:
             lf_t2, _t2_key = t2.full()

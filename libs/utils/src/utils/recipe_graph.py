@@ -485,9 +485,9 @@ class RecipeGraph:
         its named T2, a place "steps for this plot" its named T3, a plot the node of its `from:`), not the place itself, in graph order. KeyError for an id that is not a node."""
         return self.lineage_forward(place)
 
-    def chosen_places_problem(self, chosen: Iterable[str]) -> Optional[str]:
+    def chosen_places_problem(self, chosen: Iterable[str], name_of: Callable[[str], str] = repr) -> Optional[str]:
         """None when the set of chosen places is valid, else one plain sentence. Valid: every id is a place and none lies below another chosen one
-        (the tier-1 places of several original tables may be chosen together). An empty set is valid (nothing chosen)."""
+        (the tier-1 places of several original tables may be chosen together). An empty set is valid (nothing chosen). `name_of`: how the two places are named in the sentence (HOME hands in its names, D-1766)."""
         ids = list(dict.fromkeys(chosen))
         allowed = set(self.places())
         for nid in ids:
@@ -502,7 +502,7 @@ class RecipeGraph:
             below = set(self.below(upper))
             for lower in ids:
                 if lower in below:
-                    return (f"'{lower}' lies below '{upper}': choose one of them, not both. "
+                    return (f"{name_of(lower)} lies below {name_of(upper)}: choose one of them, not both. "
                             f"The places below a chosen place are derived and cannot be chosen in the same step.")
         return None
 

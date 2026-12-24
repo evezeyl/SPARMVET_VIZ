@@ -62,7 +62,7 @@ def test_a_condition_built_on_a_number_fits_the_places_where_the_column_is_a_num
 
 def test_a_condition_built_on_a_number_does_not_fit_the_places_where_the_column_is_text_and_both_types_are_named(lineage):
     fits, why = condition_fits("T3:j3", "score", "Int64", lineage)
-    assert fits is False and "score" in why and "String" in why and "Int64" in why and "j3" in why, why
+    assert fits is False and "score" in why and "String" in why and "Int64" in why and "T3: Score at least 3 without site" in why, why
 
 
 def test_the_other_way_round_a_condition_built_on_text_does_not_fit_the_places_where_the_column_is_a_number(lineage):

@@ -27,6 +27,8 @@ import json
 import zipfile
 
 import polars as pl
+import re
+
 import pytest
 import yaml
 
@@ -168,8 +170,8 @@ def test_a_join_key_dropped_at_a_t1_place_is_refused_with_the_rule_sentence_and_
     assert "sample_id" in columns and "taxon_1" in columns
     harness = _trial_of_drop(monkeypatch, world.loaded.raw, _kept(columns, ["sample_id"]), columns=columns, shown=BRACKEN, plans=world.plans)
     note = harness.notes[-1]
-    assert note.startswith("Cannot drop 'sample_id' at Bracken (Table, T1): it is the key of a later join (")
-    assert note.endswith("Nothing was tried.") and "T1:" not in note and "step " not in note, note
+    assert note.startswith("Cannot drop 'sample_id' at T1: Bracken: it is the key of a later join (")
+    assert note.endswith("Nothing was tried.") and not re.search(r"T\d:\w", note) and "step " not in note, note
     assert _nodes_of(harness) == [] and harness.trial.tried == [], "nothing was tried: no trial, the engine never ran"
     from app.tests.test_trial_panel_dependencies import _flush
     harness.live.set("preview_col_selector", _kept(columns, ["taxon_1"]))

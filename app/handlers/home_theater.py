@@ -66,6 +66,7 @@ from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
 from utils.error_notice import notice
+from utils import recipe_tiers
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
@@ -595,12 +596,12 @@ def define_server(input, output, session, *,
         open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
         open_recipe["samples"] = lambda node: _samples_at(node)
 
-    def _place_words_of(place: str) -> str:
+    def _place_words_of(place: str, table: bool = True) -> str:
         """A place as the screen names it (`place_path.place_text_with_table`: "T3: <ui_label>"); "" when there is no place or the recipe cannot be read now."""
         if not place:
             return ""
         try:
-            return place_path.place_text_with_table(_open_graph(), active_cfg().raw_config, place)
+            return place_path.place_text_with_table(_open_graph(), active_cfg().raw_config, place, table)
         except Exception as exc:
             _reader_fault(exc, "_place_words_of", "the name of a place is not shown")
             return ""
@@ -993,7 +994,9 @@ def define_server(input, output, session, *,
         return shown.table or ""
 
     def _place_name(node_id: str) -> str:
-        """The name of a place as the lineage panel writes it (`lineage_layout.line_text`); the id itself when the lineage cannot be drawn or does not have it."""
+        """The name of a place in a message: HOME's form (`utils.place_names`, D-1766). A plot or a source file (not a place) as the lineage panel writes it; the id itself when neither is known."""
+        if node_id.partition(":")[0] in recipe_tiers.PLACE_KINDS:
+            return _place_words_of(node_id) or node_id
         lineage, _ = _lineage_calc()
         if lineage is not None and any(n.id == node_id for n in lineage.nodes):
             return line_text(lineage.node(node_id))
@@ -1476,7 +1479,7 @@ def define_server(input, output, session, *,
             if audit and _trial_reaches(p_id):
                 # FLOW-1: the figure is drawn from the trial (the step being tried, not applied): the badge says so in words
                 return _badge_ui(ViewBadge("PLOT", "TRIAL, not applied", (audit_try.TRIAL_WORDS,), "trial"))
-            return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id)),
+            return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id), table=False),
                                         preview_filters=len(_applied_for_view()), audited_steps=_audited_step_count(f"subtab_{p_id}"),
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
                                         table_changed=_plot_table_changed(p_id) if audit and _audited_step_count(f"subtab_{p_id}") else None))

@@ -70,6 +70,7 @@ from app.modules.source_view import try_refusal as source_try_refusal
 from app.modules import place_path
 from app.modules.audit_places import plots_below
 from app.modules.t3_audit_engine import view_key, viewed_table
+from utils.place_names import place_name
 from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
 from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS, PLOT_STEPS
@@ -189,11 +190,16 @@ def _refusal(graph: RecipeGraph, lineage: Lineage, place: str) -> Optional[str]:
         return None if ids[place].choosable else (ids[place].not_choosable_reason or "No audit step can be written at that place.")
     if not graph.has_node(place):
         return f"'{place}' is not a place of this recipe (it may belong to the recipe that was open before)."
+
+    def named(node_id: str) -> str:      # HOME's name of a place (D-1766): a table from the lineage (it holds the shown name), a named place from the graph
+        held = ids.get(node_id)
+        return _where(held) if held is not None and held.tier == 1 else place_name(None, node_id, graph)
+
     node = graph.node(place)
     if node.kind in NAMED_KINDS and not node.steps and not graph.is_metadata_node(place):
         before = graph.parents(place)[0]
-        return f"The {node.kind} {node.name} has no steps: it is the same as {before}. Choose that place."
-    problem = graph.chosen_places_problem([place])
+        return f"{named(place)} has no steps: it is the same as {named(before)}. Choose that place."
+    problem = graph.chosen_places_problem([place], named)
     if problem:
         return problem
     return f"'{place}' is not a place of the path of the data."
@@ -321,14 +327,14 @@ def view_identity(shown: Viewed, recipe_id: str, columns: Optional[Sequence[Tupl
 
 
 def _where(node) -> str:
+    """HOME's name of the place of a lineage node (D-1766), for a caller that hands in no name of its own."""
     if node.kind == PLOT_STEPS:
-        return f"the place {node.name} (steps for one plot, tier 3)"
-    if node.kind in ("T2", "T3"):
-        return f"the named {node.kind} {node.name}"
-    return f"the table {node.name} (tier 1)"
+        return f"T3: steps for this plot ({node.name})"
+    return f"T{node.tier}: {node.shown}"
 
 
-def condition_fits(place: str, column: str, dtype: Any, lineage: Lineage, columns: Optional[Sequence[Tuple[str, Any]]] = None) -> Tuple[bool, str]:
+def condition_fits(place: str, column: str, dtype: Any, lineage: Lineage, columns: Optional[Sequence[Tuple[str, Any]]] = None,
+                   name_of: Optional[Callable[[str], str]] = None) -> Tuple[bool, str]:
     """Whether a condition built on `column` (of type `dtype`, the text the engine prints or the type itself) fits `place`: the column must be there with the same type.
 
     `columns` (optional) is the names and types of the table actually present at that place in the state the step will meet (the schema of the audited or tried table, as the caller reads it): when
@@ -339,13 +345,14 @@ def condition_fits(place: str, column: str, dtype: Any, lineage: Lineage, column
         node = lineage.node(place)
     except KeyError:
         return False, f"'{place}' is not a place of the path of the data of this recipe."
+    name = (lambda n: name_of(n.id)) if name_of else _where
     if columns is None:
         if node.columns is None:
-            return False, f"The columns of {_where(node)} are not known ({node.columns_note}), so the condition cannot be checked there."
+            return False, f"The columns of {name(node)} are not known ({node.columns_note}), so the condition cannot be checked there."
         columns = node.columns
-        where = _where(node)
+        where = name(node)
     else:
-        where = f"{_where(node)} as it is with the steps now applied or tried"
+        where = f"{name(node)} as it is with the steps now applied or tried"
     found = {str(name): str(kind) for name, kind in columns}
     if column not in found:
         return False, f"The column {column} is not in {where}."

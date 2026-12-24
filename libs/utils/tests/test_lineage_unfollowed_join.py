@@ -190,7 +190,7 @@ def test_a_drop_whose_column_goes_through_such_a_join_is_refused_with_the_plain_
     recipe, tables = two(how)
     plans = O.replay(recipe, tables).plans
     sentence = key_drop.key_drop_problem(recipe, "T1:A", ["country"], plans)
-    assert sentence is not None and "YET" in sentence and how in sentence and "T1:J" in sentence and "the drop is not written" in sentence
+    assert sentence is not None and "YET" in sentence and how in sentence and "T1: J" in sentence and "T1:J" not in sentence and "the drop is not written" in sentence
     assert key_drop.key_drop_problem(recipe, "T1:J", ["country"], plans) is None            # after the join nothing crosses it (the gate judges forward from the place)
     assert key_drop.key_drop_problem(recipe, "P:P", ["country"], plans) is None
     refused = key_drop.key_drop_problem(recipe, "T1:A", ["sample_id"], plans)               # the key itself: refused as before, by the join that reads it
