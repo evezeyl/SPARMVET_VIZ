@@ -58,7 +58,7 @@ def _size_text(n: int) -> str:
     return f"{n / 1_048_576:.1f} MB" if n >= 1_048_576 else f"{max(n, 0) / 1024:.0f} KB" if n >= 1024 else f"{n} bytes"
 
 
-def deleted_copies_words(changed, orchestrator) -> str:
+def deleted_copies_words(changed, orchestrator, what: str = "deleted") -> str:
     """The sentence after a view forgot the copies of a deleted session (W4a). What the view does next depends on the recipe: it reads the recipe's own data again only where it reads data
     from outside a session; in HOME (it reads a recipe only from a session) it holds no file now, and asks which data to use when the template has example data (PROVISIONAL words)."""
     again = [r for r in changed if not orchestrator.reads_only_session(r)]
@@ -71,7 +71,7 @@ def deleted_copies_words(changed, orchestrator) -> str:
         parts.append("it holds no data now and asks which data to use")
     if none:
         parts.append("it holds no data now: load data in Data Import")
-    return f"This view read data of the deleted session ({', '.join(changed)}): " + "; ".join(parts) + "."
+    return f"This view read data of the {what} session ({', '.join(changed)}): " + "; ".join(parts) + "."
 
 
 def view_after_delete(state: dict, deleted_ids) -> dict | None:
@@ -84,6 +84,7 @@ def view_after_delete(state: dict, deleted_ids) -> dict | None:
 
 
 DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the view."      # PROVISIONAL words
+PARTLY_DELETED_VIEW_TEXT = "The session is only partly deleted, so this view has left it; its audit steps are gone from the view."      # PROVISIONAL words
 
 
 _NOT_READ = object()   # a box of the screen that could not be read (does not exist yet, or failed)
@@ -712,7 +713,7 @@ def define_session_server(input, output, session, *,
         if orchestrator.forget_runs_of(set(session_ids)) and recipe_run_version is not None:
             recipe_run_version.set(recipe_run_version.get() + 1)
 
-    def _forget_deleted_copies(session_ids) -> None:
+    def _forget_deleted_copies(session_ids, what: str = "deleted") -> None:
         """W4a: a view that read data of a deleted session (the copies were in its folder) reads the recipe's own data again; said once, and HOME looks at the data again."""
         if orchestrator is None or not session_ids:
             return
@@ -726,9 +727,9 @@ def define_session_server(input, output, session, *,
         if changed:
             if data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-            _notify(deleted_copies_words(changed, orchestrator), type="warning", duration=10)
+            _notify(deleted_copies_words(changed, orchestrator, what), type="warning", duration=10)
 
-    def _clear_view_of(session_ids, tell: bool = True) -> None:
+    def _clear_view_of(session_ids, tell: bool = True, words: str = DELETED_VIEW_TEXT) -> None:
         """The view's audit steps of a deleted session are gone with it: the open session's steps are cleared, the steps set aside for a deleted session are dropped, and (when `tell`) the user is told once.
         Without this the next sync would say that the steps 'stay in the session of the earlier data', which a deletion makes false."""
         if drop_steps_set_aside is not None:
@@ -741,7 +742,15 @@ def define_session_server(input, output, session, *,
         steps = len(home_state.get().get("audit_pipeline") or [])
         home_state.set(cleared)
         if tell and steps:
-            _notify(DELETED_VIEW_TEXT, type="warning", duration=10)
+            _notify(words, type="warning", duration=10)
+
+    def _leave_partly_deleted(session_ids) -> None:
+        """A delete that stopped after something was removed: the view does not go on with a session that is half gone (its runs, its steps and its copies)."""
+        if not session_ids:
+            return
+        _forget_runs_of(session_ids)
+        _clear_view_of(session_ids, words=PARTLY_DELETED_VIEW_TEXT)
+        _forget_deleted_copies(session_ids, "partly deleted")
 
     def _ask_delete_one(sk: str) -> None:
         _delete_asked["sk"] = sk
@@ -786,6 +795,8 @@ def define_session_server(input, output, session, *,
                 text = notice(f"The session {sk[:24]} could not be deleted",
                               "close any program that uses the session folder, check that it can be written and try again", exc)
             _notify(text, type="error", duration=10)
+            if getattr(exc, "partial", False):
+                _leave_partly_deleted([sk])
             return
         _session_list_version.set(_session_list_version.get() + 1)  # HOM-53
         ui.modal_remove()
@@ -912,6 +923,7 @@ def define_session_server(input, output, session, *,
             _forget_runs_of(getattr(exc, "deleted", None) or [])
             _clear_view_of(getattr(exc, "deleted", None) or [])
             _forget_deleted_copies(getattr(exc, "deleted", None) or [])
+            _leave_partly_deleted([key for key, error in getattr(exc, "failed", None) or [] if getattr(error, "partial", False)])
             if isinstance(exc, SessionDeleteError):
                 labels = {x["session_id"]: x.get("label") for x in _listed_before}
                 stayed = "; ".join(f"{labels.get(key) or key[:24]} ({error})" for key, error in exc.failed)
