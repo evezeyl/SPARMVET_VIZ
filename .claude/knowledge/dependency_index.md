@@ -1002,7 +1002,7 @@
 ## `app/shared/catalogues.py`
 - **Role:** `info`
 - **provides:** `function:checker_catalogs`, `function:engine_tables`, `function:action_schemas`, `function:component_schemas`
-- **consumes:** `libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS`, `ACTION_ENGINES)`, `libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS`, `COMPONENT_SCHEMAS`, `COMPONENT_ENGINES)`, `libs/viz_factory/src/viz_factory/arguments.py (argument_catalog`, `list_only_catalog)`, `libs/utils/src/utils/step_migration.py (removed_action_catalog)`
+- **consumes:** `libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS`, `ACTION_ENGINES)`, `libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS`, `COMPONENT_SCHEMAS`, `COMPONENT_ENGINES`, `REFUSED_PARAMETERS)`, `libs/viz_factory/src/viz_factory/arguments.py (argument_catalog`, `list_only_catalog)`, `libs/utils/src/utils/step_migration.py (removed_action_catalog)`
 - **consumed_by:** `app/shared/gate.py`, `app/modules/data_analysis_recipe_validator.py`, `app/modules/gallery_examples.py`, `app/modules/help_registry.py`, `app/src/server.py`, `app/handlers/trial_handlers.py`, `assets/scripts/create_data_analysis_recipe.py`, `app/tests/test_shared_catalogues.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-0238)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.1`, `1.5)`
 
@@ -1710,6 +1710,10 @@
 - **Role:** `info`
 - **consumes:** `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/shared/engines.py`, `app/tests/test_export_download_path.py`, `app/tests/test_cache_chain.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0237`, `D-0219)`
+
+## `app/tests/test_plot_refusals_in_check.py`
+- **Role:** `info`
+- **consumes:** `app/shared/catalogues.py (checker_catalogs)`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/viz_factory/src/viz_factory/registry.py (REFUSED_PARAMETERS)`
 
 ## `app/tests/test_plot_render_recipe_move.py`
 - **Role:** `info`
@@ -2809,7 +2813,7 @@
 
 ## `libs/utils/src/utils/plot_text_check.py`
 - **Role:** `ref`
-- **provides:** `constant:STAT_FUNCTION_TEXT_BLOCKED`, `constant:STAT_FUNCTION_TEXT_SUGGESTION`, `function:layer_text_problems`, `function:facet_variable_problems`, `function:facet_variables`, `function:facet_sides`, `function:facet_wrap_spec`, `class:FacetTextError`, `constant:FACET_PARAMETERS`
+- **provides:** `constant:STAT_FUNCTION_TEXT_BLOCKED`, `constant:STAT_FUNCTION_TEXT_SUGGESTION`, `function:layer_text_problems`, `function:guides_block_problems`, `function:facet_variable_problems`, `function:facet_variables`, `function:facet_sides`, `function:facet_wrap_spec`, `class:FacetTextError`, `constant:FACET_PARAMETERS`
 - **consumes:** `libs/utils/src/utils/formula_check.py (smoother_formula_problems)`
 - **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/facets/core.py`, `libs/utils/tests/test_plot_text_check.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 15; check PS06)`
@@ -3260,9 +3264,22 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/parameters.py`, `libs/viz_factory/src/viz_factory/registry.py`, `plotnine`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V3)`
 
+## `libs/viz_factory/tests/test_guide_settings_merge.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/guides/core.py`
+
+## `libs/viz_factory/tests/test_guides_block_refused.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py`
+
 ## `libs/viz_factory/tests/test_missing_font_warns.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/font_check.py (missing_fonts)`, `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings)`
+
+## `libs/viz_factory/tests/test_no_layer_lost.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **doc:** `.claude/design/plot_config_cascade.md (3.2`, `6.1)`
 
 ## `libs/viz_factory/tests/test_no_prefix_test_on_component_names.py`
 - **Role:** `plot`
@@ -3271,6 +3288,10 @@
 ## `libs/viz_factory/tests/test_no_silent_error.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/{guides`, `positions`, `themes}/core.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`
+
+## `libs/viz_factory/tests/test_offered_parameters_act.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/registry.py (REFUSED_PARAMETERS`, `COMPONENT_SCHEMAS)`
 
 ## `libs/viz_factory/tests/test_one_error_form.py`
 - **Role:** `plot`
@@ -3297,6 +3318,10 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/tests/test_every_yaml_example_renders.py`, `plotnine`
 - **doc:** `.claude/design/viz_rename_impact_2026-11-15.md`, `.claude/knowledge/architecture_decisions.md (ADR-106)`
 
+## `libs/viz_factory/tests/test_scale_choices_draw.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/registry.py (COMPONENT_SCHEMAS`, `get_component`, `REFUSED_PARAMETERS)`
+
 ## `libs/viz_factory/tests/test_theme_custom_loud.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/themes/core.py (theme_custom`, `theme_legend_position)`, `libs/viz_factory/src/viz_factory/checked_plot.py`
@@ -3310,6 +3335,10 @@
 ## `libs/viz_factory/tests/test_theme_slots.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `resolve_plot_config)`, `libs/viz_factory/src/viz_factory/registry.py`
+
+## `libs/viz_factory/tests/test_unsafe_plot_arguments.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/arguments.py`
 
 ## `libs/viz_factory/tests/test_warnings_reach_the_user.py`
 - **Role:** `plot`
