@@ -1,0 +1,54 @@
+"""The legends of two demo figures: no entry for "no listed gene" in the virulence bar, and a class that new data bring is still named (item 483)."""
+import copy
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import polars as pl
+import pytest
+
+from utils.config_loader import ConfigManager
+from utils.plot_render_recipe import plot_render_recipe
+from utils.recipe_tiers import plot_entries
+from viz_factory.viz_factory import VizFactory
+
+RECIPE = "testing/recipes/1_test_data_ST22_dummy.yaml"
+NOT_FOUND = "gene not found in the sample"
+
+
+def _draw(plot_id: str, table: pl.DataFrame):
+    raw = ConfigManager(RECIPE).raw_config
+    spec = copy.deepcopy(plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]))
+    figure = VizFactory().render(table.lazy(), spec, plot_id).draw()
+    texts = [text.get_text() for text in figure.findobj(matplotlib.text.Text) if text.get_text()]
+    plt.close(figure)
+    return texts
+
+
+def _bar_table(genes: dict[str, list[str]]) -> pl.DataFrame:
+    """The table of the figure: one row per sample and listed gene, one row with no gene and no height for a sample with none."""
+    rows = [(sample, gene, None if gene is None else 1, len(found)) for sample, found in genes.items() for gene in (found or [None])]
+    return pl.DataFrame(rows, schema={"sample_id": pl.String, "Selected_Virulence_Genes": pl.String, "genes_in_block": pl.Int32,
+                                      "virulence_gene_count": pl.UInt32}, orient="row")
+
+
+def test_the_virulence_bar_lists_genes_only_keeps_a_sample_with_none_and_names_a_new_gene():
+    genes = {"s1": ["astA", "tsh"], "s2": [], "s3": ["aNewGene"]}
+    texts = _draw("virulence_bar", _bar_table(genes))
+    assert {"astA", "tsh", "aNewGene"} <= set(texts)
+    assert {"s1", "s2", "s3"} <= set(texts), "a sample with no listed gene keeps its place on the axis"
+    assert not [text for text in texts if "(none" in text or text == "nan"]
+
+
+def test_the_virulence_bar_names_more_genes_than_the_list_of_today():
+    texts = _draw("virulence_bar", _bar_table({"s1": [f"gene{number:02d}" for number in range(20)]}))
+    assert "gene19" in texts
+
+
+def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_new_drug():
+    rows = [("s1", "geneA", "newdrug", 0), ("s1", "no hit", NOT_FOUND, 1), ("s2", "geneA", NOT_FOUND, 0), ("s2", "no hit", "no hit", 1)]
+    table = pl.DataFrame(rows, schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "no_hit_column": pl.Int8},
+                         orient="row")
+    texts = _draw("amr_heatmap", table)
+    assert {"newdrug", NOT_FOUND, "no hit"} <= set(texts)
+    assert [text for text in texts if "that gene was not found" in text and "no gene at all" in text]

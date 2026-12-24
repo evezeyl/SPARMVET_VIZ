@@ -133,14 +133,14 @@ data_schemas:
           variable_name: gene
           value_name: predicted_phenotype
         - action: polars_fill_null
-          comment: "A sample without the gene: said in the legend as an empty cell. The bracket sorts it first, so it takes the first colour (white)."
+          comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [predicted_phenotype]
-          value: (not found)
+          value: gene not found in the sample
         - action: polars_with_columns
           comment: "The column of the samples with no hit is a panel of its own; the order of the legend: the two that are not drugs first here."
           named_exprs:
             no_hit_column: (pl.col('gene') == 'no hit').cast(pl.Int8)
-            _legend_rank: pl.when(pl.col('predicted_phenotype') == '(not found)').then(0).when(pl.col('predicted_phenotype') == 'no hit').then(1).otherwise(2)
+            _legend_rank: pl.when(pl.col('predicted_phenotype') == 'gene not found in the sample').then(0).when(pl.col('predicted_phenotype') == 'no hit').then(1).otherwise(2)
         - action: polars_sort
           by: [_legend_rank, predicted_phenotype, sample_id, gene]
           descending: [false, true, false, false]
@@ -494,13 +494,9 @@ joins:
           named_exprs:
             virulence_gene_count: pl.col('Selected_Virulence_Genes').drop_nulls().len().over('sample_id')
         - action: polars_with_columns
-          comment: "The height of the block of this row: 1 for a gene, 0 for the row of a sample with none (it keeps its place on the axis)."
+          comment: "The height of the block of this row: 1 for a gene, empty for the row of a sample with none (no block; the sample keeps its place on the axis)."
           named_exprs:
-            genes_in_block: pl.col('Selected_Virulence_Genes').is_not_null().cast(pl.Int64)
-        - action: polars_fill_null
-          comment: "The row of a sample with none says so. The bracket sorts it before every gene name, so it takes the first colour (white) of the figure."
-          columns: [Selected_Virulence_Genes]
-          value: (none of the listed genes)
+            genes_in_block: pl.when(pl.col('Selected_Virulence_Genes').is_not_null()).then(1)
         - action: polars_sort
           comment: "The samples with most genes first; the sample id and the gene break a tie."
           by: [virulence_gene_count, sample_id, Selected_Virulence_Genes]

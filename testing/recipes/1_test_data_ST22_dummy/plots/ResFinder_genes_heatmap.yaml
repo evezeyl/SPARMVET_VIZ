@@ -36,12 +36,15 @@ layers:
     space: free_x
 - name: step_theme_custom
   params:
+    plot_caption:
+      name: element_text
+      params: {linespacing: 1.7}
     strip_text_x:
       name: element_blank
     strip_background:
       name: element_blank
-# The colours follow the order of the table's categories: "(not found)" (white), "no hit" (grey), then the drugs from Z to A;
-# the legend is shown in reverse, so it reads the drugs from A to Z, then "no hit", then "(not found)".
+# The colours follow the order of the table's categories: "gene not found in the sample" (white), "no hit" (grey), then the drugs from Z to A;
+# the legend is shown in reverse, so it reads the drugs from A to Z, then "no hit", then "gene not found in the sample".
 # Data with more than 14 drugs needs more colours here (plotnine refuses the figure otherwise).
 - name: modif_guide_legend
   params:
@@ -53,6 +56,7 @@ layers:
 - name: plotnine_labs
   params:
     title: AMR Genes Presence by Category
+    caption: "White: that gene was not found in that sample.\nGrey column 'no hit': no gene at all is reported for the sample (no result, or no hit above the limits)."
 mapping:
   x: gene
   y: sample_id
