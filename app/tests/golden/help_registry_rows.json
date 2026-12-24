@@ -476,6 +476,13 @@
   "YAML Example": "- action: step_top_n_other\n  column: variant\n  n: 10\n  other_label: Other\n  new_column: variant_top10"
  },
  {
+  "Category": "reshaping",
+  "Description": "Add a line for every combination of the values of the named columns that the table does not have (like complete() of the R package tidyr). The values of a column are those present in the table at this step; every other column is empty in an added line. The lines of the table stay first and unchanged; the added lines follow, ordered by the named columns in the order listed (numbers and dates ascending, text in the order of its characters with capitals before small letters, an Enum in its own order). An empty value in a named column is not a value: it makes no combination and its line stays. Repeated combinations are kept. The table can grow up to the product of the numbers of values. A count made after this step counts the added lines too; `new_column` names a true/false column that tells them.",
+  "Name": "`step_complete`",
+  "Type": "action",
+  "YAML Example": "- action: step_complete\n  columns: [sample_id, gene]\n  new_column: added_line"
+ },
+ {
   "Category": "distribution",
   "Description": "Box-and-whisker plot showing median, IQR, and outliers; prefer over bar+error for skewed or small-n distributions.",
   "Name": "`plotnine_geom_boxplot`",

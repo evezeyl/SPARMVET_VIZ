@@ -1,6 +1,6 @@
 # Transformer Action Gallery (With Examples)
 
-This appendix provides a YAML usage example for each of the 68 registered actions executed by `DataWrangler` and `DataAssembler`. Use these "step lists" in your data analysis recipes to configure pipeline transformations without writing any logic.
+This appendix provides a YAML usage example for each of the 69 registered actions executed by `DataWrangler` and `DataAssembler`. Use these "step lists" in your data analysis recipes to configure pipeline transformations without writing any logic.
 
 > **Blueprint Architect IDE**: Every action listed here is also discoverable via the programmatic catalog (see §0). The catalog drives the form generator in the Blueprint Architect IDE — no hand-coded forms needed.
 
@@ -41,7 +41,7 @@ The tiers an action may be used in are not part of the schema: the recipe checke
 
 ### Annotated actions
 
-All 68 registered actions carry a `ui_schema` and appear in the Blueprint IDE picker (count taken from `ACTION_SCHEMAS` on 2026-11-15; it grows with the registry). The two persistence functions `sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions (`rules_data_engine.md §1`).
+All 69 registered actions carry a `ui_schema` and appear in the Blueprint IDE picker (count taken from `ACTION_SCHEMAS` on 2026-12-24; it grows with the registry). The two persistence functions `sink_parquet` and `scan_parquet` are engine functions, not data analysis recipe actions (`rules_data_engine.md §1`).
 
 **The prefix says what an action is** (data analysis recipe format 1):
 
@@ -49,7 +49,7 @@ All 68 registered actions carry a `ui_schema` and appear in the Blueprint IDE pi
 |---|---|
 | `polars_<name>` | Exactly the Polars call: Polars names, parameters and defaults; a test compares it with the direct call |
 | `modif_<name>` | A Polars idea with a documented change (today `modif_filter`) |
-| `step_<name>` | Several Polars calls in one action (today `step_top_n_other`) |
+| `step_<name>` | Several Polars calls in one action (today `step_top_n_other` and `step_complete`) |
 
 A parameter that changes the result is **required** in the data analysis recipe (for example `how` and `maintain_order` of `polars_join`, `keep` and `maintain_order` of `polars_unique`, `na` of `modif_filter`): there is no hidden default. An action never returns the table unchanged when a parameter or column is missing; it stops and names the step.
 
@@ -444,6 +444,27 @@ Kind: exact.
   variable_name: kind
   value_name: value
 ```
+
+#### `step_complete`
+
+Add a line for every combination of the values of the named columns that the table does not have (like `complete()` of the R package tidyr). All columns stay.
+
+Kind: composite.
+
+```yaml
+- action: step_complete
+  columns: [sample_id, gene]
+  new_column: added_line
+```
+
+- `columns` (at least two): the columns whose combinations must all have a line. The values are those present in the table **at this step**: a value that no line has here gets no combination.
+- `new_column` (optional): the name of a new true/false column, true on the added lines. Left out, no column is added, and only the empty values tell an added line.
+- An added line holds the combination in the named columns and is empty (null) in every other column. This includes columns an earlier join brought in (metadata): complete before that join when the added lines need them.
+- An empty value in a named column is not a value: it makes no combination, and its line stays as it is.
+- Repeated combinations are kept; nothing is added for them.
+- Order: the lines of the table first, unchanged and in their order; then the added lines, ordered by the named columns in the order listed (numbers and dates ascending, text in the order of its characters with capitals before small letters, an Enum in its own order).
+- The table can grow up to the product of the numbers of values (500 samples and 300 genes give 150,000 lines). Nothing is refused or warned when the step runs.
+- A later step that counts rows (a count, a mean of a column filled in the added lines) sees the added lines too.
 
 ### 1.12 Ordering
 
