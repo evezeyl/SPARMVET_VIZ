@@ -1383,6 +1383,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **524 (2026-12-24) Which rules agents read at their start (coordinator 60).** Her answer: D. Descriptions move out of the rule files (part of the clean-up); only clearly separate areas are loaded by file path, after a test that it works for agents in a worktree; one builder is measured before and after, and nothing goes further without her yes. The rules stay in force. A description that moves must stay matched with its rule, so it can be found again. READING, flagged: the way to match them is that the rule file keeps its section number with a one-line pointer to the design page, the design page names the rule file and section, numbers are never renumbered or reused, and the hygiene check looks at both directions.
 
+**525 (2026-12-24) Coordinator 57.** Q57 answered: C, A.
+
 
 
 
