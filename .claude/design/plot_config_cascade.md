@@ -82,20 +82,22 @@ One plot has one resolved configuration. It is the result of five tiers merged b
 
 Resolution rule: a higher tier wins per key (winner takes all, no merging of values; when two tiers compete for one key the higher one wins silently, for example L5 `palette: foo` over L4 `palette: bar`). Component wrappers hardcode no aesthetic default unless stability needs it: parameters pass through from the plot entry (`rules_viz_factory.md` section 2, Agnostic Mapping). The `layers:` list is the exception (3.2). Every resolved key carries its provenance (`_provenance`), so a test and a report can say which tier set it. Built: `plot_config_resolver.py:554` (resolver), `:57` (`PLOTNINE_DEFAULT_THEME = "plotnine_theme_gray"`, only the NAME reported for a plot with no theme written; no theme is injected). D-0258 decided this: a plot with no theme written is drawn with plotnine's own default, and the earlier built-in bw theme was removed.
 
-### 3.2 The `layers:` list: append, then deduplicate
+### 3.2 The `layers:` list: what accumulates and what replaces
 
-Layers of all tiers are appended in the order L1, L2, L3, L4, L5 and then deduplicated by a key; the LAST layer of a key wins (`_dedupe_layers`, `plot_config_resolver.py:291`; key `_layer_dedup_key`, `:129`). The key is read from the family of the name (`component_family`), so the table below names families:
+Layers of all tiers are appended in the order L1, L2, L3, L4, L5; `_dedupe_layers` (`plot_config_resolver.py`, key `_layer_dedup_key`) then decides what stays, and every layer that stays is applied in that order. Between tiers, the highest tier that writes a key wins over the lower ones. Inside ONE tier (one list of a recipe) a later layer replaces an earlier one only for a complete theme, a coord, a facet and a scale of one aesthetic (`_replaces_within_a_tier`; plotnine keeps one of each); every other layer accumulates in the written order and plotnine combines it, so nothing written is dropped:
 
-| Layer | Key | Result |
-|---|---|---|
-| family `geom`, `stat` | none | never deduplicated: they accumulate |
-| complete theme (`modif_theme_bw`, `plotnine_theme_void`, ...) | ("theme") | the later complete theme replaces the earlier (rule A, D-0244) |
-| partial theme (a setting such as `step_theme_legend_position`; it wraps `plotnine.theme`) | none | added to the theme, never replaces a complete theme |
-| family `coord` | ("coord") | the last wins |
-| family `facet` | ("facet") | the last wins; the settings `step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller` each have their own key and do not replace the facet |
-| family `scale`: fill, colour, x, y, others | one slot per aesthetic | the last wins |
-| `modif_element_text` | per target (`axis_text_x`, ...) | the last wins per target |
-| anything else | its exact name | the last wins |
+| Layer | Key | Between tiers | Inside one list |
+|---|---|---|---|
+| family `geom`, `stat` | none | all stay | all stay |
+| partial theme (a setting such as `step_theme_legend_position`) | none | all stay | all stay |
+| complete theme (`modif_theme_bw`, `plotnine_theme_void`, ...) | ("theme") | higher tier wins (D-0244) | the later one |
+| family `coord` | ("coord") | higher tier wins | the later one |
+| family `facet` | ("facet"); the settings `step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller` have their own key | higher tier wins | the later one (a setting: all stay) |
+| family `scale` | one per aesthetic | higher tier wins | the later one |
+| `modif_element_text`, `modif_element_blank` | per target, shared by the two | higher tier wins | all stay: a later blank removes an earlier text of the target, a later text comes back after a blank |
+| anything else (`labs`, `annotate`, guides, positions, ...) | its exact name | higher tier wins | all stay |
+
+plotnine keeps one guide per aesthetic, so the guide components keep what was written: a setting of one layer (`title`, `reverse`, `ncol`, ...) is added to the guide of the earlier layers, whatever their order; a later value of the same setting wins, and a setting the resulting guide does not have (`nrow` on a colour bar) is refused (`guides/core.py`, `_set_guide`). The kinds a `plotnine_guides` layer names (legend, colorbar) are applied as a `modif_guides` layer at the same place, so the settings written before stay; its `none` and `false` entries hide as plotnine does. On a scale, `guide: none` hides the legend of that scale and a `direction` written as text is read as the number (`registry._scale_values`, one place for every scale); a position scale (x, y) has no legend, so its `guide` is neither offered nor accepted.
 
 A complete theme is moved before the first partial one, so a partial setting is never lost. Rule A (D-0244): a plot that writes its own complete theme loses the font and legend settings of a default theme; the docs and BLUEPRINT tell the author, the checker gives a one-line note when a complete plot theme replaces a default that has settings (not silent), and a copy-and-edit custom theme template is part of the design (D-0244, D-0256; the template page is not verified as built).
 
@@ -157,7 +159,7 @@ Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the p
 
 ### 6.1 The optimisation layer L3 (visual only)
 
-Why L3 sits between the entry and the defaults: L3 is a computed default. It fills in what the entry did not say and never overrides what the entry did say. Above `plot_defaults`, auto axis rotation fires only when neither the entry nor the recipe defaults addressed the axis text; below the entry, an author's explicit `modif_element_text` always wins. L3 is computed from data and the entry by `compute_optimisation_layer(seed, raw_spec, df_collected)` (`plot_config_resolver.py:464`), returns a list of `modif_element_text` layer dicts, and is overridden by any L4 or L5 `modif_element_text` for the same axis (dedup, 3.2). Its scope is locked: it changes only how things look (axis text size, rotation and alignment); it never changes `mapping`, `layers` content, the geoms or `palette`. A new optimisation behaviour needs this scope extended first. Today the only behaviour is the axis-text rule below (the old `_auto_adjust_axis_labels` logic):
+Why L3 sits between the entry and the defaults: L3 is a computed default. It fills in what the entry did not say and never overrides what the entry did say. Above `plot_defaults`, auto axis rotation fires only when neither the entry nor the recipe defaults addressed the axis text; below the entry, an author's explicit `modif_element_text` always wins. L3 is computed from data and the entry by `compute_optimisation_layer(seed, raw_spec, df_collected)` (`plot_config_resolver.py:464`), returns a list of `modif_element_text` layer dicts, and is overridden by any L4 or L5 `modif_element_text` for the same axis (3.2). It also yields, per axis, to every other way a recipe writes the axis text (`_computed_text_yields`): an `element_text` or `element_blank` layer or a theme setting for `axis_text`, `axis_text_x`, `axis_text_y` or one of their sides; a general `text` or `base_size` takes away only the properties it writes; a blank of all text, or a theme that draws no axis text (`theme_void`), takes away the whole computed text. Its scope is locked: it changes only how things look (axis text size, rotation and alignment); it never changes `mapping`, `layers` content, the geoms or `palette`. A new optimisation behaviour needs this scope extended first. Today the only behaviour is the axis-text rule below (the old `_auto_adjust_axis_labels` logic):
 
 | Axis and column | Condition | Result |
 |---|---|---|

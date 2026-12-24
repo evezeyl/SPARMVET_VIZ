@@ -3,7 +3,7 @@ import functools
 import logging
 from typing import Callable, Dict, Any, Optional, Tuple, Union
 
-from utils.component_names import PREFIX_OF_FIELD, plotnine_name_of
+from utils.component_names import PREFIX_OF_FIELD, is_family, plotnine_name_of
 from utils.engines import PLOT_ENGINE, engine_problem
 from utils.plot_text_check import FacetTextError, facet_wrap_spec, layer_text_problems
 
@@ -34,6 +34,44 @@ COMPONENT_ENGINES: Dict[str, str] = {}
 # argument `renamed_from`; `viz_factory.old_names.OLD_COMPONENT_NAMES` (old -> new) is generated from it, so a recipe that still writes an old
 # name is refused with the new name.
 COMPONENT_OLD_NAMES: Dict[str, Tuple[str, ...]] = {}
+
+
+# Parameters a recipe may not write, per component: (why, what to write instead). Some plotnine takes and a recipe may not (`rc`
+# sets any matplotlib setting, `fname` reads a file, D-0280); the others plotnine does not have, so they always failed.
+_USE_ELEMENTS = "use modif_element_* layers or step_theme_custom"
+_NO_RC = ("it sets any setting of matplotlib, which a recipe may not do", _USE_ELEMENTS)
+_NO_FNAME = ("it reads a file of the computer as a style file, which a recipe may not do", _USE_ELEMENTS)
+_NO_BASE_SIZE = ("this theme of plotnine has no base size", "write a modif_element_text layer with target: text and size")
+_NO_BASE_FAMILY = ("this theme of plotnine has no base font", "write a modif_element_text layer with target: text and family")
+_NO_DIRECTION = ("plotnine's colour map scale has no direction", "write the reversed map as option: viridis_r (or magma_r, inferno_r, ...)")
+_NO_RANGE = ("plotnine's colour map scale cannot use a part of the map", "give the colours yourself with plotnine_scale_fill_gradientn or plotnine_scale_color_gradientn")
+_NO_BAR_SIZE = ("plotnine's colour bar guide has no bar size", "write legend_key_width or legend_key_height in a step_theme_custom layer")
+_NO_LABEL_POSITION = ("plotnine's legend guide has no label position", "write legend_text_position in a step_theme_custom layer")
+_NO_AXIS_GUIDE = ("a position scale has no legend", "to hide the text of an axis, write a modif_element_blank layer with target: axis_text_x or axis_text_y")
+_POSITION_SCALES = tuple(f"plotnine_scale_{axis}_{kind}" for axis in ("x", "y") for kind in
+                         ("continuous", "date", "datetime", "discrete", "log10", "reverse", "sqrt", "symlog", "timedelta")
+                         ) + ("modif_scale_x_continuous", "modif_scale_y_continuous")
+REFUSED_PARAMETERS: Dict[str, Dict[str, Tuple[str, str]]] = {
+    "plotnine_theme_matplotlib": {"rc": _NO_RC, "fname": _NO_FNAME},
+    "modif_theme_matplotlib": {"base_size": _NO_BASE_SIZE, "base_family": _NO_BASE_FAMILY},
+    "modif_theme_seaborn": {"base_size": _NO_BASE_SIZE, "base_family": _NO_BASE_FAMILY},
+    "modif_theme_xkcd": {"base_family": _NO_BASE_FAMILY},
+    **{f"step_scale_{aesthetic}_viridis_c": {"direction": _NO_DIRECTION, "begin": _NO_RANGE, "end": _NO_RANGE} for aesthetic in ("color", "fill")},
+    **{f"step_scale_{aesthetic}_viridis_d": {"direction": _NO_DIRECTION} for aesthetic in ("color", "fill")},
+    "modif_guide_colorbar": {"barwidth": _NO_BAR_SIZE, "barheight": _NO_BAR_SIZE},
+    "modif_guide_colourbar": {"barwidth": _NO_BAR_SIZE, "barheight": _NO_BAR_SIZE},
+    "modif_guide_legend": {"label_position": _NO_LABEL_POSITION},
+    **{name: {"guide": _NO_AXIS_GUIDE} for name in _POSITION_SCALES},
+}
+def _refuse_arguments(name: str, spec: Any) -> None:
+    """Refuse what plotnine would take and a recipe may not write (D-0280)."""
+    from viz_factory.errors import CannotAct
+
+    if not isinstance(spec, dict):
+        return
+    for parameter, (why, instead) in REFUSED_PARAMETERS.get(name, {}).items():
+        if parameter in spec:
+            raise CannotAct(f"'{parameter}' cannot be written for {name}: {why}", f"remove {parameter}; {instead}")
 
 
 def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:
@@ -119,6 +157,21 @@ def _read_exact_parameters(name: str, schema: Dict[str, Any]) -> None:
     if "params" in schema:
         raise ComponentParameterError(f"{name}: an `exact` component does not write `params`; they are read from plotnine (write an `overlay`)")
     schema["params"], schema["not_exposed"] = exact_parameters(name, schema)
+    for parameter, (why, _instead) in REFUSED_PARAMETERS.get(name, {}).items():   # never offered: a form shows only what acts
+        if schema["params"].pop(parameter, None) is not None:
+            schema["not_exposed"][parameter] = why
+
+
+def _scale_values(name: str, spec: Any) -> Any:
+    """Two values a form or a recipe writes for a scale, as plotnine takes them: `guide: none` is no guide (plotnine reads the text
+    "none" of a scale as the name of a guide and fails), and the `direction` a form writes as text is the number."""
+    if not is_family(name, "scale") or not isinstance(spec, dict):
+        return spec
+    if spec.get("guide") == "none":
+        spec = {**spec, "guide": None}
+    if spec.get("direction") in ("1", "-1"):
+        spec = {**spec, "direction": int(spec["direction"])}
+    return spec
 
 
 def _exact_facets(name: str, p: Any, spec: Any) -> Any:
@@ -155,7 +208,8 @@ def get_component(name: str) -> Callable:
         @functools.wraps(func)
         def checked(p, spec):
             refuse_unsafe_texts(name, p, spec)
-            return func(p, _exact_facets(name, p, spec))
+            _refuse_arguments(name, spec)
+            return func(p, _exact_facets(name, p, _scale_values(name, spec)))
 
         _CHECKED[name] = checked
     return _CHECKED[name]

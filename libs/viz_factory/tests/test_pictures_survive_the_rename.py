@@ -33,6 +33,10 @@ DATA = Path(__file__).parent / "test_data"
 BEFORE = json.loads((DATA / "component_pictures_before_rename.json").read_text())
 OLD_TO_NEW = json.loads((DATA / "old_component_names.json").read_text())
 NOT_DRAWN = {"geom_smooth", "guide_label"}
+# Pictures that differ from the record ON PURPOSE (old name -> hash of the picture as drawn now). The record stays as it was.
+# theme_void: the app's computed axis text drew y tick labels over a written theme_void; what the recipe writes wins
+# (plot_config_cascade.md 6.1; `test_no_layer_lost.py` reads the figure).
+CHANGED_ON_PURPOSE = {"theme_void": "182ca4782f129982a6ad2cdc6e2f18602f8e6e63d961f60fe77f136a1296a823"}
 
 
 def renamed(recipe):
@@ -65,7 +69,8 @@ def test_the_record_holds_every_component_once():
 
 @pytest.mark.parametrize("old", sorted(set(BEFORE) - NOT_DRAWN))
 def test_a_renamed_component_draws_the_same_picture_as_before(old):
-    assert pixels(renamed(BEFORE[old]["recipe"])) == BEFORE[old]["sha256"], f"{old} -> {OLD_TO_NEW[old]} draws another picture"
+    expected = CHANGED_ON_PURPOSE.get(old, BEFORE[old]["sha256"])
+    assert pixels(renamed(BEFORE[old]["recipe"])) == expected, f"{old} -> {OLD_TO_NEW[old]} draws another picture"
 
 
 def test_the_comparison_can_fail():

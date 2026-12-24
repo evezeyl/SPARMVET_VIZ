@@ -5,7 +5,7 @@ Pure: it reads the recipe (a dictionary) and the data of the specification file 
 files, the registries or the disk. What it cannot know it is given:
 - `catalogs`: the registries as plain data (`actions`: name -> ui_schema, `components`: name -> allowed argument names or
   None for free-form, `themes`: a set of names, `component_kinds`: component name -> exact, modified or own, what it is to
-  plotnine, named in the messages about its arguments). Without them the checks of actions and components are not run, and
+  plotnine, named in the messages about its arguments; `component_refused`: name -> {parameter: (why, fix)}, never writable). Without them the checks of actions and components are not run, and
   `coverage` says so. `action_engines` and `component_engines` (name -> engine, the `engine` field of every registry entry,
   D-0238) let it refuse a step or a layer written in a block of another engine (EN02); without them `coverage` lacks `engines`;
 - `graph`: an object with `columns_of(dataset_id)` (the columns of a table after its tier 1), for the checks of columns
@@ -54,6 +54,7 @@ from utils import audit_place_id, id_completion, join_keys, key_drop, portable_n
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
+from utils.plot_text_check import guides_block_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
 REWRITE_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
@@ -1818,6 +1819,8 @@ class _Check:
         if theme is not None and themes is not None and (not isinstance(theme, str) or theme not in themes):
             self.add("PS05", f"{path}.theme", f"{theme!r} is not a registered theme" + ("" if isinstance(theme, str) else " (the theme is a name, text)"),
                      "write one of " + ", ".join(sorted(themes)))
+        for what, suggestion in guides_block_problems(plot.get("guides")):
+            self.add("PS06", f"{path}.guides", what, suggestion)
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws (D-1426)",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
@@ -1827,6 +1830,7 @@ class _Check:
         arguments = (self.catalogs or {}).get("component_arguments", {})
         kinds = (self.catalogs or {}).get("component_kinds", {})
         list_only = (self.catalogs or {}).get("component_list_only", {})
+        refused = (self.catalogs or {}).get("component_refused", {})     # offered by plotnine, never writable: (why, how to get the effect)
         has_geom = False
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
@@ -1872,6 +1876,10 @@ class _Check:
                         if not is_seed_value(value) and not unseeded:
                             self.add("PS04", f"{where}.params.{key}", f"random_state is {value!r}, but a seed is {SEED_WORDS}",
                                      "write random_state: 0 (any whole number from 0 to 4294967295)")
+                        continue
+                    if key in refused.get(name, {}):
+                        why, instead = refused[name][key]
+                        self.add("PS04", f"{where}.params.{key}", f"'{key}' cannot be written for {name}: {why}", f"remove {key}; {instead}")
                         continue
                     if key not in allowed:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)

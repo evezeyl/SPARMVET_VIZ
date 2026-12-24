@@ -1,5 +1,6 @@
 # engine: python-plotnine (reads the texts that plotnine evaluates: facet formulas and stat functions)
-"""The texts of a plot layer that something evaluates as Python, and the check that keeps a recipe from running code (PS06).
+"""The texts of a plot that the check refuses before anything draws them: the ones that would run code, and the ones that would fail or be
+misread only when the figure is drawn (PS06, D-0280).
 
 plotnine evaluates three kinds of text that a recipe can write in a layer:
 - the `formula` of a smoother or a quantile line (patsy runs it as Python);
@@ -9,18 +10,22 @@ plotnine evaluates three kinds of text that a recipe can write in a layer:
 Every other text of a layer was tried (a marker file written from inside the text, evidence
 `.claude/design/decisions_2026-11-14/evidence/plot_text_code_execution_2026-11-16.md`) and is not evaluated.
 
-`layer_text_problems` is the one check. The recipe checker calls it without the data (a facet variable must then be
+Two more texts of a layer are refused here: a `format_string` that is not a number format (`str.format` follows attributes and items), and an
+unknown guide name in `plotnine_guides` or `modif_guides`. `guides_block_problems` does the same for the flat `guides:` block of a plot.
+
+`layer_text_problems` is the one check of a layer. The recipe checker calls it without the data (a facet variable must then be
 written as a plain column name); the plot factory calls it on every layer with the columns of the data (a facet
 variable must then be a column, exactly).
 
 # @deps
-# provides: constant:STAT_FUNCTION_TEXT_BLOCKED, constant:STAT_FUNCTION_TEXT_SUGGESTION, function:layer_text_problems, function:facet_variable_problems, function:facet_variables, function:facet_sides, function:facet_wrap_spec, class:FacetTextError, constant:FACET_PARAMETERS
+# provides: constant:STAT_FUNCTION_TEXT_BLOCKED, constant:STAT_FUNCTION_TEXT_SUGGESTION, function:layer_text_problems, function:guides_block_problems, function:facet_variable_problems, function:facet_variables, function:facet_sides, function:facet_wrap_spec, class:FacetTextError, constant:FACET_PARAMETERS
 # consumes: libs/utils/src/utils/formula_check.py (smoother_formula_problems)
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/facets/core.py, libs/utils/tests/test_plot_text_check.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check PS06)
 # @end_deps
 """
 import re
+from string import Formatter
 from typing import Any, Iterable, List, Optional, Tuple
 
 from utils.component_names import is_family
@@ -36,6 +41,18 @@ STAT_FUNCTION_TEXT_SUGGESTION = "Suggestion: compute the values in a step of the
 _PLAIN_NAME = re.compile(r"^[\w .\-]*$")
 
 FACET_PARAMETERS = ("facets", "rows", "cols")
+
+# A number format of `str.format`: [[fill]align][sign][z][#][0][width][grouping][.precision][type]
+_NUMBER_SPEC = re.compile(r"(?:[^{}]?[<>=^])?[+\- ]?z?#?0?\d*[_,]?(?:\.\d+)?[bcdeEfFgGnoxX%]?")
+NUMBER_FORMAT_SUGGESTION = 'Suggestion: write a number format such as "{:.1f}" or "n = {:d}"'
+
+# The guide names a recipe can write for an aesthetic in `plotnine_guides` and `modif_guides` (besides false and null).
+GUIDE_KIND_VALUES = ("legend", "colorbar", "colourbar", "none")
+_GUIDE_COMPONENTS = ("plotnine_guides", "modif_guides")
+# The guides of the flat `guides:` block of a plot.
+BLOCK_GUIDE_NAMES = ("guide_legend", "guide_colorbar")
+_BLOCK_SUGGESTION = ("Suggestion: write guides: {fill: {name: guide_legend or guide_colorbar, ...settings}}, or {fill: none} (or false) "
+                     "to hide the legend of an aesthetic")
 
 # (parameter, what happened, suggestion)
 TextProblem = Tuple[str, str, str]
@@ -136,8 +153,41 @@ def facet_variable_problems(value: Any, columns: Optional[Iterable[str]] = None)
     return refused
 
 
+def _is_number_format(text: Any) -> bool:
+    """True when `text` only formats the value as a number: each field is the value itself (empty or 0), without conversion, with a
+    format of the number mini-language."""
+    if not isinstance(text, str):
+        return False
+    try:
+        fields = list(Formatter().parse(text))
+    except ValueError:
+        return False
+    return all(field is None or (field in ("", "0") and conversion is None and _NUMBER_SPEC.fullmatch(spec))
+               for _literal, field, spec, conversion in fields)
+
+
+def guides_block_problems(block: Any) -> List[Tuple[str, str]]:
+    """(what happened, suggestion) for every entry of a plot's `guides:` block that names no guide; empty when none.
+
+    An entry is `none` or false (hide) or the settings of a guide, with `name` one of `BLOCK_GUIDE_NAMES` (a legend without it).
+    """
+    if block is None:
+        return []
+    if not isinstance(block, dict):
+        return [(f"guides: {block!r} is not a mapping of aesthetics to guides.", _BLOCK_SUGGESTION)]
+    problems = []
+    for aesthetic, guide in block.items():
+        if isinstance(guide, dict):
+            name = guide.get("name", "guide_legend")
+            if name not in BLOCK_GUIDE_NAMES:
+                problems.append((f"guides.{aesthetic}: {name!r} is not a guide.", _BLOCK_SUGGESTION))
+        elif guide is not False and guide != "none" and guide is not None:
+            problems.append((f"guides.{aesthetic}: {guide!r} is not a guide.", _BLOCK_SUGGESTION))
+    return problems
+
+
 def layer_text_problems(component: str, params: Any, columns: Optional[Iterable[str]] = None) -> List[TextProblem]:
-    """Every text of a layer that something would evaluate as Python and that the check refuses; empty when none.
+    """Every text of a layer that the check refuses; empty when none.
 
     `component` is the plot component name, `params` the layer's parameters, `columns` the columns of the plot's data
     (None when they are not known, as in the recipe checker).
@@ -167,6 +217,15 @@ def layer_text_problems(component: str, params: Any, columns: Optional[Iterable[
                               if column_list is not None else " (letters, digits, underscore, space, dot or dash)")
                               + "; to facet by a computed value, add a recipe step that makes the column first")
                 problems.append((key, what, suggestion))
+    if params.get("format_string") is not None and not _is_number_format(params["format_string"]):
+        problems.append(("format_string", f"format_string {params['format_string']!r} is refused: only a number format is allowed",
+                         NUMBER_FORMAT_SUGGESTION))
+    if component in _GUIDE_COMPONENTS:
+        for aesthetic, value in params.items():
+            if value is None or value is False or (isinstance(value, str) and value in GUIDE_KIND_VALUES):
+                continue
+            problems.append((aesthetic, f"{value!r} is not a guide (given for {aesthetic})",
+                             "Suggestion: write one of " + ", ".join(GUIDE_KIND_VALUES)))
     # The component itself, or any layer that names the stat (plotnine takes `stat_function` and `function`).
     names_stat = component == "modif_stat_function" or (isinstance(params.get("stat"), str)
                                                   and params["stat"].strip() in ("stat_function", "function"))
