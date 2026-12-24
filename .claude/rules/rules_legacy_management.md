@@ -69,6 +69,7 @@ being phased out. Agents should warn when it is used.
 
 **In YAML** — comment on the deprecated key:
 
+<!-- example: not a recipe -->
 ```yaml
 # DEPRECATED (ADR-083): factory_id — use explicit geom layer. Removal: BP-PLOT-LEGACY-REMOVE-1
 factory_id: bar_logic
@@ -246,8 +247,8 @@ Run this checklist across every location that referenced the deprecated item:
 - [ ] All `docs/appendix/*.yaml` and `docs/appendix/*.qmd` files — canonical examples only
 - [ ] All `docs/**/*.qmd` user documentation — no deprecated patterns in tutorials
 - [ ] All `libs/*/README.md` files — function/class names up to date
-- [ ] All `assets/template_data_analysis_recipes/` — templates use canonical format only
-- [ ] `CLAUDE.md` and `AGENT_GUIDE.md` if they referenced the deprecated item
+- [ ] All recipes that ship (`config/data_analysis_recipes/`, `testing/recipes/`, `assets/gallery_data/`) — canonical format only
+- [ ] `CLAUDE.md` if it referenced the deprecated item
 
 ### Step 7 — ADR and architecture record
 
