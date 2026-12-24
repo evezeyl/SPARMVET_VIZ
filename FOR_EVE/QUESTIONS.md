@@ -1301,6 +1301,8 @@ READING, flagged: an axis without limits already fits all the data, so the note 
 
 READING, flagged: a user who asks for fixed limits gets them only while no data is cut from the calculation or the shape; otherwise the refusal of 40 and 41 applies.
 
+**486 (2026-12-24) The white cell in the legend of the resistance heatmap (coordinator 45).** Her answer: A, keep the legend line with clearer words, for example "gene not found in the sample".
+
 
 
 
