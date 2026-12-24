@@ -1,3 +1,5 @@
+Replaced on 2026-12-24 (FOR_EVE item 487) by `.claude/workflows/audits.md`. Not current.
+
 # Audit Triage Protocol
 
 **Authority:** @dasharch  

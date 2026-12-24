@@ -155,7 +155,7 @@ def render_report(
     lines += [
         "## References",
         "- `.claude/tasks/tasks.md` — sole source of truth for current work",
-        "- Routine 4 (Task-to-code drift) in `.claude/workflows/audit_routine_registry.md`",
+        "- `.claude/workflows/audits.md`",
     ]
 
     return "\n".join(lines)

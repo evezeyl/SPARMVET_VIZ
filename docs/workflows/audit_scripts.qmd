@@ -267,15 +267,14 @@ If you are adding a new domain library, wrangling action, data analysis recipe, 
 1. Place the script in `scripts/audit_<name>.py`.
 2. Follow the pattern: `argparse` CLI with `--project-root` (auto-detect) and `--output` (optional), exit `0` / `1`.
 3. Write the report to `.claude/logs/audits/audit_<name>_YYYY-MM-DD.md`.
-4. Register it in `.claude/workflows/audit_routine_registry.md` (status matrix + definition section).
-5. Add the `/schedule` prompt to `.claude/workflows/schedule_commands.md`.
-6. Update the "Quick Start" block at the top of this page.
+4. Add a test that plants a fault and sees it found, and a line in `scripts/run_audits.sh`.
+5. Update the "Quick Start" block at the top of this page.
 
 ---
 
 ## Automated Scheduling
 
-These scripts back the cloud-hosted audit routines managed at [claude.ai/code/routines](https://claude.ai/code/routines). The schedule is:
+The systemd user timers of `scripts/systemd/` run these at the times below. They are **paused since 2026-11-13**: the audits are run by hand with `scripts/run_audits.sh`.
 
 | Script | Frequency | Day/Time |
 |---|---|---|
@@ -287,5 +286,4 @@ These scripts back the cloud-hosted audit routines managed at [claude.ai/code/ro
 | `audit_docs_sync.py` | On-demand | Before releases / after refactors |
 | `audit_package_deps.py` | On-demand | Monthly / before dependency freeze |
 
-Full routine definitions, Routine IDs, and last-run dates: `.claude/workflows/audit_routine_registry.md`.
-`/schedule` CLI prompts for creating or recreating each routine: `.claude/workflows/schedule_commands.md`.
+How to run them and triage their reports: `.claude/workflows/audits.md`.

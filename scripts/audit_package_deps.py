@@ -333,7 +333,7 @@ def render_report(
         "- `rules_data_engine.md §5` — Polars Parity Mandate (ADR-035)",
         "- `rules_viz_factory.md §1` — Artist Parity Mandate (ADR-036)",
         "- `rules_verification_testing.md §8` — Playwright smoke testing after updates",
-        "- Routine 11 (Package dependency health) in `.claude/workflows/audit_routine_registry.md`",
+        "- `.claude/workflows/audits.md`",
     ]
 
     return "\n".join(lines)

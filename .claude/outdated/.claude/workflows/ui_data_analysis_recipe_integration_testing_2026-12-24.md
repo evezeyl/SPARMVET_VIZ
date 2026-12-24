@@ -1,3 +1,5 @@
+Replaced on 2026-12-24 (FOR_EVE item 487) by `.claude/rules/rules_ui_dashboard.md` section 6. Not current.
+
 ---
 description: The Master Gate for UI and Data analysis recipe Integration Testing
 ---

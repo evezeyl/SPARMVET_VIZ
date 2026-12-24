@@ -95,7 +95,7 @@ def render_report(
         "- `.claude/rules/rules_app_features_flags.md` — authoritative flag matrix",
         "- `scripts/validate_app_features_config.py` — validator CLI",
         "- `config/app_features/` — all app features files",
-        "- Routine 8 (Template flag completeness) in `.claude/workflows/audit_routine_registry.md`",
+        "- `.claude/workflows/audits.md`",
     ]
 
     return "\n".join(lines)

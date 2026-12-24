@@ -191,7 +191,7 @@ The script will be scripts/audit_code_quality.py (planned, not yet a file) with 
 - `--emoji-only` — fast scan for emoji violations (active now)
 - `--output` — markdown report
 
-Add to `schedule_commands.md` as Routine 14 when ready to implement.
+Add it to `scripts/run_audits.sh` when ready to implement (`.claude/workflows/audits.md`, section 4).
 
 **Do not write this script until the implementation sprint begins** — no point auditing
 absent docstrings before the session that adds them.

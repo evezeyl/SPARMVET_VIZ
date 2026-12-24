@@ -39,6 +39,16 @@ No task is considered [DONE] without passing the @verify gate, which creates a s
 
 1. **The Contract:** For a new function `[name]`, pre-define its dataset (`name_test.tsv`) and data analysis recipe (`name_data_analysis_recipe.yaml`).
 2. **CLI Execution:** Execute test logic via the standard `argparse` CLI runner depending on the operational engine.
+
+   The engine scripts (all have `--help`):
+
+   | Part | Script |
+   |---|---|
+   | Ingestion | `libs/ingestion/tests/debug_ingestor.py` |
+   | Tier 1 and Tier 2 steps of one table | `libs/transformer/tests/debug_wrangler.py` |
+   | Joins and the published table | `libs/transformer/tests/debug_assembler.py` |
+   | Plots (run the assembler first) | `libs/viz_factory/tests/debug_gallery.py` |
+
 3. **Evidence Generation & Path Standard:**
    - **For Automatic Library Testing (e.g. implementation of new decorator):** Results MUST be saved in `tmp/{lib}/`.
    - **For Data analysis recipe Testing:** Headless results MUST be strictly routed to `tmp/data_analysis_recipe_test/{data_analysis_recipe_basename}/`.
