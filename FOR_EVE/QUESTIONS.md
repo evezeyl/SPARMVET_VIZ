@@ -1283,6 +1283,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **479 (the workflow and tools the coordinator uses) :** Her answer (Eve, 2026-12-24): yes to the one line of CLAUDE.md (done the same day). She asks that the workflow and tools the coordinator uses also get a hygiene look, so that nothing outdated stays in them.
 
+**480 (hygiene workflow; what it covers) :** Her answer (Eve, 2026-12-24): the hygiene workflow itself covers everything Claude leverages: the instructions, the agents, and the rest of what the coordinator and the agents use, because all of it has to stay in line.
+
 
 
 
