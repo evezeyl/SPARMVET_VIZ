@@ -1263,6 +1263,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **469 (TEST_LAB, Dummy data and Anonymise; download after a change) :** Her answer (Eve, 2026-12-24): B, after a setting or a file is changed the download is closed, with a line that says something was changed and to run it again.
 
+**470 (TEST_LAB, older text encodings) :** Her answer (Eve, 2026-12-24): A, the choice of encoding stays in "Prepare and check files" only, and it must be ensured that what the conversion writes is usable by the app.
+
 
 
 
