@@ -1179,6 +1179,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **427 (HOME, Audit mode; lineage map and the note after removing samples) :** Her answer (Eve, 2026-12-24): option B. The map is good as it is (the "shown" mark is clear): merge. The note is then improved. READING, flagged: the part to improve is "Not checked", which should name the figures that were not checked and say why.
 
+**428 (recipes and plots; a weight that a trend line ignores, the coordinator's question 13) :** Her answer (Eve, 2026-12-24): option A, with the small fix for `lm`, and re-evaluate at a new release of the plot library. READING, flagged: a weighted `lm` without a formula is made to use the weight (the library has a one-letter fault); wherever a weight would still be ignored (other methods, and "auto") the recipe is refused and the message says why and what to write; no upgrade now; at the next release this is checked again (a test that says when it changes). Facts read in the source: the fault is in 0.15.4 and in 0.15.9, fixed in the unreleased development code; `loess` uses the weight.
+
 
 
 
