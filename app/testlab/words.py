@@ -290,6 +290,21 @@ TITLE_XLS = "An old .xls file"
 TITLE_DAMAGE = "Excel damage"
 TITLE_SIMILAR = "Similar spelling, a guess"
 
+# the ids of the other files each file lacks (information only, D-1160; PROVISIONAL words)
+MISSING_HEAD = "Ids missing from a file"
+MISSING_NOTE = "Information only: nothing is decided or changed here. All of them are written in report.txt."
+MISSING_NONE = "Every file has every id of the other files."
+MISSING_SHOWN = 50
+
+
+def missing_file(table: str, count: int) -> str:
+    return f"{table} lacks {_n(count, 'id')} of the other files"
+
+
+def missing_more(count: int) -> str:
+    return f"and {_n(count, 'more id')}: see report.txt"
+
+
 # how alike two spellings must be before they are suggested (items 413 and 414; PROVISIONAL words)
 SIMILAR_LABEL = "How alike must two spellings be to be suggested?"
 SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider

@@ -593,6 +593,16 @@ class PrepareModel:
         self._ticks = None
         return self._run
 
+    def missing_ids(self) -> tuple[tuple[str, tuple[tuple[str, tuple[str, ...]], ...]], ...]:
+        """For each table with an id column, the ids of the other tables it lacks, written out: ((table, ((id, tables that have it), ...)), ...). Empty before the check
+        and with one table. Information only: nothing is decided from it."""
+        if self._run is None:
+            return ()
+        missing = self._run.set_check().missing
+        if len(missing) < 2:
+            return ()
+        return tuple((m.table, tuple((vv.spelled(value), holders) for value, holders in m.ids)) for m in missing)
+
     # ---- how alike two spellings must be (items 413, 414) --------------------------------------------------------------------
     @property
     def similar_threshold(self) -> float:

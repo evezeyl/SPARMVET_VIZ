@@ -137,7 +137,7 @@ def testlab_ui():
                     ui.output_ui("files_view"))),
                 ui.panel_conditional(when("automatic"), ui.output_ui("automatic_view")),
                 ui.panel_conditional(when("inside"), ui.output_ui("inside_view")),
-                ui.panel_conditional(when("items"), ui.output_ui("items_view")),
+                ui.panel_conditional(when("items"), ui.div(ui.output_ui("items_view"), ui.output_ui("missing_view"))),
                 ui.panel_conditional(when("write"), ui.output_ui("write_view")),
                 class_="spv-tl-centre"),
             class_="spv-tl-screen"))
@@ -652,6 +652,26 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             asked = None
         ask = _ask_html(asked)
         return ui.div(*similar, *_item_html(v), *ask, class_="spv-tl-item")
+
+    @render.ui
+    def missing_view():
+        rev.get()
+        if model.run is None or model.similar_stop():
+            return ui.div()
+        tables = model.missing_ids()
+        if not tables:
+            return ui.div()
+        parts = [f'<div class="spv-tl-lab">{_e(words.MISSING_HEAD)}</div><div class="spv-tl-note">{_e(words.MISSING_NOTE)}</div>']
+        if not any(ids for _table, ids in tables):
+            parts.append(f'<div class="spv-tl-note">{_e(words.MISSING_NONE)}</div>')
+        for table, ids in tables:
+            if not ids:
+                continue
+            rows = "".join(f"<li>{_e(value)} (in {_e(', '.join(holders))})</li>" for value, holders in ids[:words.MISSING_SHOWN])
+            if len(ids) > words.MISSING_SHOWN:
+                rows += f"<li>{_e(words.missing_more(len(ids) - words.MISSING_SHOWN))}</li>"
+            parts.append(f'<details class="spv-tl-details"><summary>{_e(words.missing_file(table, len(ids)))}</summary><ul>{rows}</ul></details>')
+        return ui.HTML(f'<div class="spv-tl-missing">{"".join(parts)}</div>')
 
     # -- step 5 (Write)
     @render.ui

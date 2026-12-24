@@ -691,6 +691,10 @@ class Run:
         self._threshold, self._befores, self._cache = value, other._befores, (len(self._log), state)
         self._seen, self._previous = {}, None
 
+    def set_check(self) -> cleaning.SetCheck:
+        """The counts of each table and the ids of the other files each one lacks, with the decisions taken so far (information only, D-1160)."""
+        return self._state().findings.set_check
+
     def not_suggested(self) -> frozenset:
         """The log numbers of the decisions in force that are about something not asked at the value used now: a similar pair below it, or a "leave it" whose question is only
         asked at the value it was taken at. They stay."""
@@ -1526,6 +1530,14 @@ class Run:
             for iv in self._panel:
                 what = "fixed" if states[iv.key] == ACCEPTED else "kept as written"
                 lines.append(f"  {iv.name}: {_n(iv.cell_count, 'cell')}, {what}")
+        missing = [m for m in st.findings.set_check.missing if m.ids]
+        if len(st.findings.set_check.missing) > 1:
+            lines += ["", "Ids missing from a file (information, after your decisions):"]
+            for m in missing:
+                lines.append(f"  {m.table} lacks {_n(len(m.ids), 'id')} of the other files:")
+                lines += [f"    `{vv.spelled(value)}` (in {', '.join(holders)})" for value, holders in m.ids]
+            if not missing:
+                lines.append("  none: every file has every id of the other files.")
         active = self.active_decisions()
         below = self.not_suggested()
         lines += ["", f"Similar spellings were suggested from {self._threshold:.2f} alike (0 to 1)."]
