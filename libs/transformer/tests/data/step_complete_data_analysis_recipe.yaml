@@ -1,0 +1,30 @@
+# Format 1 recipe of the 1:1:1 pair for step_complete; data: step_complete_test.tsv.
+id: step_complete
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: Test pair of step_complete
+  description: One recipe and one data file for the action step_complete (1:1:1
+    law, rules_data_engine.md section 2). Every key is written; nothing is a default.
+source:
+  type: local_tsv
+null_values: ['']
+strip: false
+input_fields:
+  sample_id:
+    type: String
+    label: sample_id
+  gene:
+    type: String
+    label: gene
+  identity:
+    type: Float64
+    label: identity
+tier1:
+  steps:
+  - action: step_complete
+    columns: [sample_id, gene]
+    new_column: added_line
+tier2:
+  steps: []

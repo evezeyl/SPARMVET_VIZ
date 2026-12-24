@@ -166,6 +166,7 @@ CASES = {   # action: (the column the step names, the step)
     "polars_list_slice": ("l", step("polars_list_slice", columns=["l"], offset=0, length=1)),
     "step_top_n_other": ("a", step("step_top_n_other", column="a", n=2, other_label="Other", new_column="a_top")),
     "polars_drop": ("n", step("polars_drop", columns=["n"])),
+    "step_complete": ("a", step("step_complete", columns=["sample_id", "a"])),
 }
 
 

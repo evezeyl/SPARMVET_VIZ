@@ -349,6 +349,11 @@ class RecipeGraph:
             action = step.get("action") if isinstance(step, dict) else None
             if action in join_keys.ROW_STEPS:
                 continue
+            if action == action_names.COMPLETE:     # it adds lines only: every column stays, and the marker, when written, is a new one
+                marker = step.get("new_column")
+                if names is not None and isinstance(marker, str) and marker not in names:
+                    names = (*names, marker)
+                continue
             if action == action_names.SELECT:
                 chosen = plain_names(step.get("exprs"))
                 extra = sorted(str(key) for key in step if key != "exprs" and key not in ui_schema.STEP_KEYS)
