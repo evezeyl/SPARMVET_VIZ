@@ -6,6 +6,7 @@ Each one was found by running the action with the empty value: it stopped at run
   - `step_problems` refuses the empty value with ST10 (no data involved) and accepts one item;
   - the engine still refuses the step when it runs (the run-time line of defence stays);
   - the registry holds no other `min_items` (a new one must be listed, with its run-time refusal checked here).
+An action that needs more than one item declares the number in its own schema and is listed in `MORE_THAN_ONE` here, with the same proofs.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests/test_min_items.py -q
 """
@@ -26,6 +27,8 @@ from utils.ui_schema import expected_shape, schema_declaration_problems, step_pr
 DATA = Path(__file__).resolve().parent / "data"
 JOINS = ("polars_join", "polars_join_asof", "modif_join_where")
 CASES = [(a, p) for a, names in sorted(MUST_NOT_BE_EMPTY.items()) for p in names]
+# (action, parameter) -> the number of items it needs: one column alone has no combination to complete (item 514)
+MORE_THAN_ONE = {("step_complete", "columns"): 2}
 
 
 def _empty(action, name):
@@ -101,7 +104,19 @@ def test_the_description_of_each_meaning_says_what_an_empty_value_gives():
 
 def test_no_action_carries_a_min_items_that_is_not_listed():
     found = {(a, n) for a, s in ACTION_SCHEMAS.items() for n, d in s["params"].items() if "min_items" in d}
-    assert found == set(CASES)
+    assert found == set(CASES) | set(MORE_THAN_ONE)
+
+
+@pytest.mark.parametrize("action, name, wanted", [(a, p, n) for (a, p), n in MORE_THAN_ONE.items()])
+def test_fewer_items_than_needed_are_refused_by_the_checker_and_by_the_engine(action, name, wanted):
+    schema = ACTION_SCHEMAS[action]
+    assert schema["params"][name]["min_items"] == wanted and schema_declaration_problems(schema) == []
+    for value in ([], ["sample_id"]):
+        found = [p for p in step_problems(action, {"action": action, name: value}, schema) if p.param == name]
+        assert [p.code for p in found] == ["ST10"] and f"at least {wanted} items" in found[0].fix, found
+        with pytest.raises(TransformationError):
+            _run_pair_with(action, name, value)
+    assert [p for p in step_problems(action, {"action": action, name: ["sample_id", "gene"]}, schema) if p.param == name] == []
 
 
 # ---- DECIDED 6 (Eve, 2026-11-15): an empty value that is a writing error is refused, and the message says why -------

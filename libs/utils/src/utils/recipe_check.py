@@ -930,6 +930,8 @@ class _Check:
                         return False  # the parameter check (ST10, names must be text) refuses this step; no type is known for it here
                     types[column] = dtype
                 continue
+            if name == action_names.COMPLETE:       # it adds lines only: every column keeps its type
+                continue
             wide = []
             if name == action_names.SUM:
                 wide = list(types)
@@ -1040,7 +1042,13 @@ class _Check:
 
     @staticmethod
     def _follow_columns(step: dict, types: Dict[str, Any], known: list) -> bool:
-        """`types` and `known` after a select, a drop, a rename or a fill of empty values; False when the step is another one or cannot be read."""
+        """`types` and `known` after a select, a drop, a rename, a fill of empty values or a completion of combinations; False when the step is another one or cannot be read."""
+        if step.get("action") == action_names.COMPLETE:      # it adds lines only; its marker, when written, is a true/false column
+            marker = step.get("new_column")
+            if isinstance(marker, str) and marker not in known:
+                known.append(marker)
+                types[marker] = pl.Boolean
+            return True
         if step.get("action") == action_names.FILL_NULL:     # the values are filled, the type stays; `target_column` gets the type of the column that is read
             columns, target = step.get("columns"), step.get("target_column")
             if target is None:
@@ -1102,6 +1110,8 @@ class _Check:
                     if not isinstance(column, str):
                         return False
                     types[column] = dtype
+                continue
+            if name == action_names.COMPLETE:       # it adds lines only: every column keeps its type
                 continue
             schema = actions.get(name) if isinstance(name, str) else None
             if isinstance(schema, dict):
@@ -1297,6 +1307,9 @@ class _Check:
                 if right is None:
                     return None
                 tables = tables + [(step["right_ingredient"], right)]
+            elif action == action_names.COMPLETE:       # it adds lines only; its marker, when written, is a true/false column
+                if isinstance(step.get("new_column"), str):
+                    tables = tables + [(place, {step["new_column"]: {"type": "Boolean"}})]
             elif not isinstance(action, str) or action not in JOIN_KEEPS_COLUMNS:
                 return None
         return tables

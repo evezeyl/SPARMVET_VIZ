@@ -84,6 +84,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - polars_pivot: Turn a long table into a wide one: the values of one column become new columns.
 - polars_str_split: Cut a text at a separator into a list of parts.
 - polars_str_splitn: Cut a text at a separator into at most a given number of parts.
+- step_complete: Add a line for every combination of the chosen columns that the table lacks; the other columns are empty.
 ### rows
 - polars_head: Keep the first rows of the table, as many as you say.
 - polars_tail: Keep the last rows of the table, as many as you say.

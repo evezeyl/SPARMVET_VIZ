@@ -134,6 +134,7 @@ NAMED_READS: Dict[str, Tuple[str, ...]] = {
     "polars_unique": ("subset",),
     "polars_unnest": ("columns",),
     "polars_unpivot": ("on", "index"),
+    "step_complete": ("columns",),
     "step_top_n_other": ("column", "count_distinct"),
 }
 # The actions that read no column by name: whole-table summaries, row limits, and the actions whose only column use is a formula (see FORMULA_PARAMS).

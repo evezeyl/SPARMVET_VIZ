@@ -403,12 +403,12 @@ Outputs:
 
 **Documentation standard (ADR-075 §1):** Every entry in this list is expected to carry `description` + `yaml_example` in its `ui_schema`, and `wraps` for all 1:1 Polars wrappers. The Blueprint IDE help panel and `help_registry.py` surface these fields. If you notice an action is missing `description` or `yaml_example`, file a task (BP-HELP-TRANSFORMER-1 scope).
 
-The names carry a prefix (D-0036, DEC31-42; built): `polars_<name>` is exactly the Polars call; `modif_<name>` is a Polars idea with a documented change; `step_<name>` is several calls. An old name without a prefix is refused with the new name. The 68 actions registered on 2026-11-20 (read from the registry):
+The names carry a prefix (D-0036, DEC31-42; built): `polars_<name>` is exactly the Polars call; `modif_<name>` is a Polars idea with a documented change; `step_<name>` is several calls. An old name without a prefix is refused with the new name. The 69 actions registered on 2026-12-24 (read from the registry):
 
 **`polars_`:** `polars_all_horizontal`, `polars_any_horizontal`, `polars_bottom_k`, `polars_cast`, `polars_coalesce`, `polars_count`, `polars_cum_count`, `polars_cum_sum`, `polars_describe`, `polars_drop`, `polars_drop_nans`, `polars_drop_nulls`, `polars_dt_truncate`, `polars_explode`, `polars_fill_nan`, `polars_fill_null`, `polars_first`, `polars_gather_every`, `polars_group_by`, `polars_group_by_dynamic`, `polars_head`, `polars_interpolate`, `polars_join`, `polars_join_asof`, `polars_last`, `polars_limit`, `polars_list_join`, `polars_list_slice`, `polars_max`, `polars_max_horizontal`, `polars_mean`, `polars_mean_horizontal`, `polars_median`, `polars_min`, `polars_min_horizontal`, `polars_null_count`, `polars_pivot`, `polars_quantile`, `polars_rank`, `polars_remove`, `polars_rename`, `polars_reverse`, `polars_rolling`, `polars_round`, `polars_sample`, `polars_select`, `polars_shift`, `polars_slice`, `polars_sort`, `polars_std`, `polars_str_extract`, `polars_str_replace_all`, `polars_str_split`, `polars_str_splitn`, `polars_str_strip_chars`, `polars_sum`, `polars_sum_horizontal`, `polars_tail`, `polars_top_k`, `polars_unique`, `polars_unnest`, `polars_unpivot`, `polars_var`, `polars_with_columns`, `polars_with_row_index`
 
 **`modif_`:** `modif_filter` (the filter: column, operator, typed value, `na`), `modif_join_where`
 
-**`step_`:** `step_top_n_other`
+**`step_`:** `step_top_n_other`, `step_complete`
 
 **Engine-internal (do not write in a recipe):** reading and writing Parquet (scan and sink) are done by the engine only (D-0036).
