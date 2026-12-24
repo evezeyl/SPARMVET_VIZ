@@ -34,7 +34,7 @@ def _home_with_a_plot(tmp_path, monkeypatch, values):
     return home, fake
 
 
-@pytest.mark.parametrize("handler, button", [("_handle_reshuffle", "plot_reshuffle_btn_p"), ("_handle_unpin", "plot_unpin_btn_p")])
+@pytest.mark.parametrize("handler, button", [("_handle_reshuffle", "plot_reshuffle_click_p"), ("_handle_unpin", "plot_unpin_click_p")])
 def test_a_click_that_cannot_be_read_is_told(tmp_path, monkeypatch, handler, button):
     """MUTATION C1 and MUTATION C2 fail here."""
     home, _ = _home_with_a_plot(tmp_path, monkeypatch, {button: RuntimeError("the input store is broken")})
@@ -55,7 +55,7 @@ def test_a_button_that_does_not_exist_yet_is_silent(tmp_path, monkeypatch, handl
 
 def test_a_reshuffle_click_that_can_be_read_still_pins_a_seed(tmp_path, monkeypatch):
     """The control: the success path is unchanged."""
-    home, _ = _home_with_a_plot(tmp_path, monkeypatch, {"plot_reshuffle_btn_p": 1})
+    home, _ = _home_with_a_plot(tmp_path, monkeypatch, {"plot_reshuffle_click_p": ["tiny", ""]})
     with reactive.isolate():
         home.functions["_handle_reshuffle"]()
         overrides = home.home_state.get()["plot_overrides"]

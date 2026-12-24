@@ -1,7 +1,7 @@
 # @deps
 # provides: class:ConfigManager, func:_normalise_yaml_boolean_keys, func:project_root_of, func:inside_root, func:include_refusal
 # consumes: utils.deployment_error
-# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, libs/utils/src/utils/recipe_loader.py, app/src/bootloader.py (_recipe_files)
+# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, libs/utils/src/utils/recipe_loader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-041, ADR-078, .claude/rules/rules_data_analysis_recipe_structure.md#7
 # @end_deps
 

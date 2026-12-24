@@ -140,11 +140,13 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
 @dataclass(frozen=True)
 class _UpdateContext:
     """What the rule of the ids of a metadata update reads (S7): the metadata participant, the ids of the main tables and of the metadata the view reads now; `problem` when they
-    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence)."""
+    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence). `no_id`: the recipe declares no id on the metadata,
+    so there is nothing to compare: the file is checked as any other and the user is told that the ids were not checked."""
     participant: Any = None
     main_ids: frozenset = frozenset()
     previous_ids: frozenset = frozenset()
     problem: str = ""
+    no_id: bool = False
 
 
 def _sha_of_file(path: Path) -> str:
@@ -200,7 +202,7 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
                                            "Check the data files of the session, then upload the metadata again."))
     meta = next((p for p in parts if p.table == METADATA_ID), None)
     if meta is None:
-        return None
+        return _UpdateContext(no_id=True)      # the metadata declares no `is_entity_id` (`id_completion.candidate_tables`): nothing to compare, and it is said
     main_ids = frozenset(i for t in read.values() if t.kind == DATA and t.table not in metadata_like for i in t.ids)
     return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset())
 
@@ -237,6 +239,10 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         # ids of the data undescribed is accepted and told that it is not complete (D-0714)
         if update.problem:
             return update.problem
+        if update.no_id:
+            warnings.append(f"The ids in '{c.name}' were NOT compared with your data: the recipe does not say which column of the metadata holds the ids (is_entity_id). "
+                            "Check yourself that these are the ids of your data.")      # PROVISIONAL words
+            return None
         check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
         refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
         if refusal:
