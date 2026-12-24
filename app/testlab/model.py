@@ -591,6 +591,7 @@ class PrepareModel:
                     entry.tables = []
                 raise FileRefused(words.would_both(names[copy], t.label, copy))
             names[copy] = t.label
+        self._remembered_ids = {}      # used once: a choice made by hand after this read is never overwritten by one of a former file
 
     def _table(self, label: str) -> TableEntry:
         for t in self.tables():

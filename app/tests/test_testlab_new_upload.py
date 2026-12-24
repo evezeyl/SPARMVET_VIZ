@@ -6,10 +6,11 @@
 """
 from pathlib import Path
 
+import openpyxl
 import pytest
 
 from app.testlab import words
-from app.testlab.model import NO_ID, FileRefused, PrepareModel
+from app.testlab.model import NO_ID, FileRefused, PrepareModel, ReadFailed
 
 CLOCK = lambda: "2026-01-01T00:00:00"
 FIRST = b"sample_id\tvalue\nS1\t1\nS2\t2\n"
@@ -23,6 +24,17 @@ def _named(m: PrepareModel, name: str, data: bytes):
     entry = m.add(name, data)
     m.use_proposal(name)
     return entry
+
+
+def _book(path: Path, sheets: list) -> bytes:
+    book = openpyxl.Workbook()
+    book.remove(book.active)
+    for name in sheets:
+        sheet = book.create_sheet(name)
+        sheet.append(["id"])
+        sheet.append(["S1"])
+    book.save(path)
+    return path.read_bytes()
 
 
 def _values(m: PrepareModel, label: str) -> list:
@@ -155,3 +167,109 @@ def test_replaced_twice_before_the_files_are_read_the_id_column_that_is_still_th
     assert entry.replaced_gone == ()
     m.read_files()
     assert m.tables()[0].id_choice == "sample_id"
+
+
+# --- what was remembered at a replacement is used once: it never comes back over a later choice --------------------------------------
+
+TWO = b"colA\tcolB\nS1\tT1\nS2\tT2\n"
+
+
+def _replaced_and_read(tmp_path, first_choice: str) -> PrepareModel:
+    m = _model(tmp_path)
+    _named(m, "a.tsv", TWO)
+    m.read_files()
+    m.set_id("a.tsv", first_choice)
+    m.add("a.tsv", TWO + b"S3\tT3\n")
+    m.read_files()
+    assert next(iter(m.tables())).id_choice == first_choice
+    return m
+
+
+def _id_of(m: PrepareModel, label: str = "a.tsv") -> str:
+    return next(t for t in m.tables() if t.label == label).id_choice
+
+
+LATER_READS = {
+    "the format is named again": lambda m: m.use_proposal("a.tsv"),
+    "another file is added": lambda m: _named(m, "b.tsv", FIRST),
+}
+
+
+@pytest.mark.parametrize("first, later", [("colA", "colB"), ("colA", NO_ID), (NO_ID, "colB")])
+@pytest.mark.parametrize("act", LATER_READS)
+def test_a_choice_made_by_hand_after_a_replacement_is_never_overwritten_by_the_former_one(tmp_path, first, later, act):
+    m = _replaced_and_read(tmp_path, first)
+    m.set_id("a.tsv", later)
+
+    LATER_READS[act](m)
+    m.read_files()
+
+    assert _id_of(m) in ("", later), "the former choice came back over the later one"
+
+
+def test_a_later_replacement_keeps_the_choice_made_last(tmp_path):
+    m = _replaced_and_read(tmp_path, "colA")
+    m.set_id("a.tsv", "colB")
+
+    m.add("a.tsv", TWO)
+    m.read_files()
+
+    assert _id_of(m) == "colB"
+
+
+def test_a_read_that_fails_after_a_replacement_keeps_the_choice_for_the_next_read(tmp_path):
+    m = _model(tmp_path)
+    _named(m, "a.tsv", TWO)
+    m.read_files()
+    m.set_id("a.tsv", "colB")
+    m.add("a.tsv", TWO + b"S3\tT3\n")
+    m.add("b.tsv", "x\ty\n\u00e5\t1\n".encode("latin-1"))
+    m.set_format("b.tsv", "utf-8", "\t")
+    with pytest.raises(ReadFailed):
+        m.read_files()
+
+    m.set_format("b.tsv", "latin-1", "\t")
+    m.read_files()
+
+    assert _id_of(m) == "colB"
+
+
+def test_a_format_named_after_a_replacement_stays(tmp_path):
+    m = _replaced_and_read(tmp_path, "colA")
+    m.set_format("a.tsv", "latin-1", "\t")
+    m.read_files()
+    _named(m, "b.tsv", FIRST)
+    m.read_files()
+    entry = next(f for f in m.files if f.name == "a.tsv")
+    assert (entry.encoding, entry.separator) == ("latin-1", "\t")
+
+
+def test_the_metadata_table_named_after_a_replacement_stays(tmp_path):
+    m = _model(tmp_path)
+    for name in ("meta.tsv", "other.tsv"):
+        _named(m, name, FIRST)
+    m.read_files()
+    m.set_id("meta.tsv", "sample_id")
+    m.set_id("other.tsv", "sample_id")
+    m.set_metadata("meta.tsv")
+    m.add("meta.tsv", FIRST + b"S3\t3\n")
+    m.read_files()
+    m.set_metadata("other.tsv")
+
+    _named(m, "b.tsv", FIRST)
+    m.read_files()
+
+    assert m.metadata_label() == "other.tsv"
+
+
+def test_the_ticks_set_after_a_replacement_stay(tmp_path):
+    book = _book(tmp_path / "one.xlsx", ["x", "y"])
+    m = _model(tmp_path)
+    m.add("book.xlsx", book)
+    m.set_sheets("book.xlsx", ["x"])
+    m.add("book.xlsx", _book(tmp_path / "two.xlsx", ["x", "y", "z"]))
+    m.set_sheets("book.xlsx", ["y"])
+    m.read_files()
+    _named(m, "b.tsv", FIRST)
+    m.read_files()
+    assert next(f for f in m.files if f.name == "book.xlsx").ticked == ("y",)
