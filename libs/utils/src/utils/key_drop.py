@@ -391,7 +391,7 @@ def _why_not_followed(facts: DropFacts, name: Callable[[str], str]) -> str:
             said = " ".join(said.split()).rstrip(".")
             parts.append(f"the app could not work out the columns of {name(str(reason.get('node', facts.place)))}" + (f": {said}" if said else ""))
         elif reason.code == JOIN_NOT_YET_FOLLOWED:                      # the outer sentence already says the app cannot YET follow it (D-0454): here only which join
-            parts.append(f"it goes through {join_phrase(reason)}, a join the app does not follow")
+            parts.append(f"it goes through {join_phrase(reason, name)}, a join the app does not follow")
         elif reason.code == STEP_NOT_READ:
             parts.append(f"it reaches step {reason.get('step', '?')} of {name(str(reason.get('node', '?')))} ({reason.get('action', 'an unknown action')}), a step the app cannot read")
         else:

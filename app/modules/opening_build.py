@@ -252,7 +252,7 @@ def _table_problem(raw: dict, item: BuildItem, error: BaseException) -> str:
     text = _plain(error)
     label = _place_label(raw, item)
     place = label.partition(" (table ")[0]
-    return text if place in text and (item.kind == TIER1 or _table_name(raw, item.target) in text) else f"{label} cannot be built: {text}"
+    return text if place in text and (item.kind == TIER1 or f"(table {_table_name(raw, item.target)})" in text) else f"{label} cannot be built: {text}"
 
 
 def _not_checked_lines(raw: dict, failed: dict, skipped: dict) -> list:

@@ -316,7 +316,7 @@ def schemas_of(recipe: dict) -> dict:
     return schemas
 
 
-def _shown(raw: Any, ident: str, tier: int = 1) -> str:
+def _place_shown(raw: Any, ident: str, tier: int = 1) -> str:
     """The name of a place as HOME says it (D-1766), for a sentence the user reads: "T1: <table>", "T2: <label>", "T3: <label>". Without a recipe a table is named by its id."""
     if tier == 1:
         return place_name(raw, f"T1:{ident}") if raw else f"T1: {ident}"
@@ -325,8 +325,8 @@ def _shown(raw: Any, ident: str, tier: int = 1) -> str:
 
 
 def _in_recipe(raw: Any, ident: str, tier: int = 1) -> str:
-    """`_shown`, with the id the recipe writes the place under when the shown name is another: for a tip that says where to correct the recipe."""
-    name = _shown(raw, ident, tier)
+    """`_place_shown`, with the id the recipe writes the place under when the shown name is another: for a tip that says where to correct the recipe."""
+    name = _place_shown(raw, ident, tier)
     return name if name.partition(": ")[2] == ident else f"{name} (its id there is '{ident}')"
 
 
@@ -339,7 +339,7 @@ def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate
     every place (`app/modules/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
     they read or run. Nothing is run here."""
     lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo)
-    engine = data_entry(recipe, schema, "tier1", where=_shown(recipe, table_id))
+    engine = data_entry(recipe, schema, "tier1", where=_place_shown(recipe, table_id))
     rules = engine.wrangler.tier_steps(schema, "tier1")
     return lf, engine, rules
 
@@ -362,7 +362,7 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
     The one place that chooses what assembles a join and checks that it can: an ingredient that is not a data schema of the recipe, or a join with no
     ingredient, raises the recipe error. The build assembles with it; the plan of every place (`app/modules/plan_composer.py`) reads the columns after each
     prefix of the same steps. Nothing is assembled here."""
-    engine = data_entry(recipe, collection_spec, "tier1", where=_shown(recipe, collection_id))
+    engine = data_entry(recipe, collection_spec, "tier1", where=_place_shown(recipe, collection_id))
     steps = engine.wrangler.tier_steps(collection_spec, "tier1")
 
     ingredient_ids = join_from(collection_spec)        # `from: [A, B]`, the first is the base (D-1454); the written order is kept
@@ -402,7 +402,7 @@ def tier2_parts(raw: dict, place_id: str) -> tuple[Any, list]:
     validated reading of the place (`tier_steps`), so a place is refused the way a tier was."""
     _, place = _place_body(raw, place_id, "tier2", "T2")
     held = _engine_input(place, "tier2")
-    engine = data_entry(raw, held, "tier2", where=_shown(raw, place_id, 2))
+    engine = data_entry(raw, held, "tier2", where=_place_shown(raw, place_id, 2))
     return engine, engine.wrangler.tier_steps(held, "tier2")
 
 
@@ -415,12 +415,12 @@ def tier3_parts(recipe_id: str, raw: dict, place_id: str) -> tuple[dict, str, An
     source = place.get("from")
     held = named_place_index(raw).get(source) if isinstance(source, str) else None
     if place_kind(raw, place_id) != PLOT_STEPS and (held is None or held[0] != "tier2"):
-        raise DataAnalysisRecipeError(f"{_shown(raw, place_id, 3)} (recipe '{recipe_id}') reads {source!r}, which is not a named T2, so it has no table.",
+        raise DataAnalysisRecipeError(f"{_place_shown(raw, place_id, 3)} (recipe '{recipe_id}') reads {source!r}, which is not a named T2, so it has no table.",
                                       tip="A named T3 reads a named T2 of its own table (`from:`, D-1470).")
     # The engine of the tier is chosen before anything is built, also when it has no steps: an engine this app has no library for
     # is refused, never skipped (D-0050), as for the other tiers.
     inner = _engine_input(place, "tier3")
-    engine = data_entry(raw, inner, "tier3", where=_shown(raw, place_id, 3))
+    engine = data_entry(raw, inner, "tier3", where=_place_shown(raw, place_id, 3))
     return place, source, engine, engine.wrangler.tier_steps(inner, "tier3")
 
 
@@ -441,7 +441,7 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             said = said[len(own):] if said.startswith(own) else said
             why = (said + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
             raise TransformationError(
-                f"{_shown(raw, place_id, 3)} cannot be applied: step {number} ('{action}') failed: {why}",
+                f"{_place_shown(raw, place_id, 3)} cannot be applied: step {number} ('{action}') failed: {why}",
                 tip=f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.") from exc
         yield number, lf
 
@@ -534,7 +534,7 @@ def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Op
 def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, table_id: str, schema: dict, locate: Locate, memo: ReadMemo) -> Exception:
     """The plain error for a source table (or a bare table a plot reads) whose tier-1 steps failed when the table was computed: the table, the tier and the
     first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
-    where = _shown(recipe, table_id)
+    where = _place_shown(recipe, table_id)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, table_id)} of the data analysis recipe '{recipe_id}'."
     try:
         source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo)
@@ -550,7 +550,7 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
     for ds_id in parts.ingredient_ids:
         if computed_failure(ingredients[ds_id]) is not None:
             return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo)
-    where = _shown(recipe, join_id)
+    where = _place_shown(recipe, join_id)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, join_id)} of the data analysis recipe '{recipe_id}'."
     steps = parts.steps
     return _explained(exc, where, tip, steps, lambda k: parts.new_assembler().assemble(copy.deepcopy(steps[:k])), join_id, 1)
@@ -559,7 +559,7 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
 def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame, *, raw: Any) -> Exception:
     """The plain error for a named T2 that failed when the table was computed: the place and the first step that fails, run again on the tier 1 of its table a prefix at a
     time. Only runs after a failure."""
-    where = _shown(raw, place_id, 2)
+    where = _place_shown(raw, place_id, 2)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 2)} of the data analysis recipe '{recipe_id}'."
     return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), place_id, 2)
 
@@ -568,7 +568,7 @@ def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, run
     """The plain error for a place of tier 3 (a named T3, or the steps for one plot) that failed when the table was computed (a failure that depends on the values, a cast of a value that does not fit: a step
     that cannot be applied to the columns is told by `tier3_frames`): the place and the first step that fails, run again on the table it reads (`lf_before`) a prefix at a
     time through the same `runner`. Only runs after a failure."""
-    where = _shown(raw, place_id, 3)
+    where = _place_shown(raw, place_id, 3)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 3)} of the data analysis recipe '{recipe_id}'."
 
     def prefix(k: int) -> pl.LazyFrame:

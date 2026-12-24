@@ -367,7 +367,7 @@ def define_server(input, output, session, *,
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
-        # a TABLE shown (slice 3b): the heading names the table as the lineage writes it ("ResFinder: Table, T1"); the plot's name otherwise
+        # a TABLE shown (slice 3b): the heading names the table as every message does ("T1: ResFinder", D-1766); the plot's name otherwise
         if table_place:
             plot_name = shown_place(_raw_of_open_recipe(), table_place, graph)
             no_steps_text = f"No audit steps are written at {plot_name} or above it yet."
