@@ -484,7 +484,7 @@ class PrepareModel:
         """The copy made from a workbook and one of its tabs, `<book>_<tab>.tsv`, follows the rules of an uploaded name (`_judge_name`): no character a system
         cannot hold, not too long, not a name Windows reserves, not a name of the record."""
         copy = stem + ".tsv"
-        problem = pn.id_problem(stem, kind="file name", free_text=True) or pn.name_length_problem(copy)
+        problem = pn.id_problem(copy, kind="file name", free_text=True) or pn.name_length_problem(copy)
         if problem:
             raise FileRefused(words.tab_name_problem(book, sheet, copy, problem))
         if self._name_budget is not None and path_length.on_windows(self._windows) and len(copy) > self._name_budget:

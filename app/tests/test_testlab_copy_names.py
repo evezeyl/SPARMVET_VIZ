@@ -58,3 +58,13 @@ def test_a_tab_name_stored_as_two_parts_is_written_as_one_and_said(tmp_path):
     line = m.sheet_summary("book.xlsx")
     assert "book_Gaå.tsv" in line and "written in another form" in line
     assert "written in another form" not in words.tabs_taken("book.xlsx", ["Gaå"], [])
+
+
+@pytest.mark.parametrize("tab", ["data ", "v1."])
+def test_a_tab_that_ends_with_a_space_or_a_dot_gives_a_legal_file_name_and_is_read(tmp_path, tab):
+    assert _read(tmp_path, _book(tmp_path / "mine", "book.xlsx", tab)).tables()[0].read.name == f"book_{tab}"
+
+
+def test_a_tab_with_a_character_no_file_name_holds_is_refused(tmp_path):
+    with pytest.raises(FileRefused, match="U\\+003C"):
+        _read(tmp_path, _book(tmp_path / "mine", "book.xlsx", "a<b"))
