@@ -42,6 +42,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from utils.place_names import place_name
+from utils.step_for_one_plot import with_places_for_plots
 
 KEEP_BUTTON = "template_keep"                    # the ids of the two buttons of the notice (the handler draws them, the session handler listens to the second)
 NEW_SESSION_BUTTON = "template_new_session"
@@ -220,10 +221,21 @@ class NewSessionQuestion:
     kept_uploads: tuple = ()         # the original names of the uploaded files this view reads; the new session reads the same copies
 
 
-def new_session_question(session_manager, session_id: str, session_files: Mapping | None = None, recipe_raw: Any = None) -> NewSessionQuestion:
+def _own_recipe(session_manager, session_id: str, steps: list) -> dict:
+    """The session's OWN copy of its template, with the places the audit made for the plots of `steps`: the recipe the steps belong to, so the one that names their places (the recipe of the view is
+    empty while the question is open). {} when the copy cannot be read: a place is then named by its id."""
+    try:
+        record = sr.copy_record(session_manager.read_register(session_id) or {})
+        raw = rc.read_kept(session_manager.folder_of(session_id), record).raw
+        return with_places_for_plots(raw, [s["for_plot"] for s in steps if s.get("for_plot")])
+    except Exception:      # noqa: BLE001 - the names are information for the question; the question is asked with the ids
+        return {}
+
+
+def new_session_question(session_manager, session_id: str, session_files: Mapping | None = None) -> NewSessionQuestion:
     """What the old session holds, read from its newest save (every Add and every removal of a step writes a save, so it is the steps the session has). READ ONLY: nothing changes.
-    `session_files`: the view's per-session mapping (`orchestrator.session_files`), the uploaded files the new session keeps reading (named in the question). `recipe_raw`: the open recipe,
-    for the names of the places (D-1766); a place it does not have is named by its id."""
+    `session_files`: the view's per-session mapping (`orchestrator.session_files`), the uploaded files the new session keeps reading (named in the question). The places are named from the
+    session's own copy of its template (D-1766, `_own_recipe`); a place it does not have is named by its id."""
     label = ""
     try:
         label = (session_manager.get_session_label(session_id) or "").strip()
@@ -236,6 +248,7 @@ def new_session_question(session_manager, session_id: str, session_files: Mappin
     except Exception:      # noqa: BLE001
         steps = []
     where: dict[str, int] = {}
+    recipe_raw = _own_recipe(session_manager, session_id, steps)
     for step in steps:
         words = place_name(recipe_raw, step["place"]) if step.get("place") else "an unknown place"
         where[words] = where.get(words, 0) + 1

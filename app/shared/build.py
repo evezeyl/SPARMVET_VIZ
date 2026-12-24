@@ -316,18 +316,19 @@ def schemas_of(recipe: dict) -> dict:
     return schemas
 
 
-def _place_shown(raw: Any, ident: str, tier: int = 1) -> str:
+def _place_shown(raw: Any, ident: str, tier: int = 1, table: bool = True) -> str:
     """The name of a place as HOME says it (D-1766), for a sentence the user reads: "T1: <table>", "T2: <label>", "T3: <label>". Without a recipe a table is named by its id."""
     if tier == 1:
         return place_name(raw, f"T1:{ident}") if raw else f"T1: {ident}"
     kind = "T2" if tier == 2 else (PLOT_STEPS if place_kind(raw, ident) == PLOT_STEPS else "T3")
-    return place_name(raw, f"{kind}:{ident}")
+    return place_name(raw, f"{kind}:{ident}", table=table)
 
 
 def _in_recipe(raw: Any, ident: str, tier: int = 1) -> str:
     """`_place_shown`, with the id the recipe writes the place under when the shown name is another: for a tip that says where to correct the recipe."""
     name = _place_shown(raw, ident, tier)
-    return name if name.partition(": ")[2] == ident else f"{name} (its id there is '{ident}')"
+    plain = _place_shown(raw, ident, tier, table=False)
+    return name if plain.partition(": ")[2] == ident else f"{name} (its id there is '{ident}')"
 
 
 def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> tuple[pl.LazyFrame, Any, list]:

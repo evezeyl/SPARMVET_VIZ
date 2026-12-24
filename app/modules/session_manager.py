@@ -52,6 +52,7 @@ from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashe
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
 from utils.place_names import place_name
+from utils.step_for_one_plot import with_places_for_plots
 from utils.id_completion import METADATA_ID
 from utils.id_log import log_path as id_log_path
 from utils.links import is_any_link
@@ -166,6 +167,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
+    named_from = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if gate is not None else recipe_raw      # names a made place too
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
@@ -179,7 +181,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
             if is_drop and not problem:
                 problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "place_words": place_name(recipe_raw, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
+            refused.append({"place": place, "place_words": place_name(named_from, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
     for item in refused:

@@ -39,7 +39,7 @@ from app.shared.build import STORED_SEPARATOR, named_place_path_for, stored_stem
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.place_names import place_name
 from utils.build_failure import machine_cause, short_engine_text
-from utils.recipe_tiers import PLOT_STEPS, join_from, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
+from utils.recipe_tiers import PLOT_STEPS, collection_bodies_in_order, join_from, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
 # (D-0363, "provisional value is large enough"); the warning fires ABOVE it (more than 1,000,000), not at it. The TEXT of the warning (`large_plot_warning`)
@@ -235,24 +235,26 @@ def _plain(error: BaseException) -> str:
 
 
 def _place_label(raw: dict, item: BuildItem) -> str:
-    """The place of an item as HOME names it (D-1766), a named place with its table: `T1: C`, `T2: <label> (table C)`, `T3: <label> (table C)`, `T3: steps for this plot (p) (table C)`."""
+    """The place of an item as HOME names it (D-1766): `T1: C`, `T2: <label> (of C)`, `T3: <label> (of C)`, `T3: steps for this plot (p) (of C)`."""
     if item.kind == TIER1:
         return place_name(raw, f"T1:{item.ident}")
     kind = "T2" if item.kind == TIER2 else (PLOT_STEPS if place_kind(raw, item.ident) == PLOT_STEPS else "T3")
-    return f"{place_name(raw, f'{kind}:{item.ident}')} (table {_table_name(raw, item.target)})"
+    return place_name(raw, f"{kind}:{item.ident}")
 
 
-def _table_name(raw: dict, table: str) -> str:
-    """The shown name of a table, without the tier."""
-    return place_name(raw, f"T1:{table}").partition(": ")[2] or table
+def _names_place(text: str, raw: dict, label: str) -> bool:
+    """True when `text` names THE place `label`. A table name may be the start of another ("T1: Data" in "T1: Data extra"), so the longer names of other tables are taken out first."""
+    longer = [n for n in (place_name(raw, f"T1:{t}") for t in collection_bodies_in_order(raw)) if label in n and n != label]
+    for other in sorted(longer, key=len, reverse=True):
+        text = text.replace(other, "")
+    return label in text
 
 
 def _table_problem(raw: dict, item: BuildItem, error: BaseException) -> str:
-    """A table that cannot be built, told with its place and table: the engine's text is kept; it is put after the place and its table unless the text already names both (some steps name the place only)."""
+    """A table that cannot be built, told with its place: the engine's text is kept; it is put after the place unless the text already names it."""
     text = _plain(error)
     label = _place_label(raw, item)
-    place = label.partition(" (table ")[0]
-    return text if place in text and (item.kind == TIER1 or f"(table {_table_name(raw, item.target)})" in text) else f"{label} cannot be built: {text}"
+    return text if _names_place(text, raw, label) else f"{label} cannot be built: {text}"
 
 
 def _not_checked_lines(raw: dict, failed: dict, skipped: dict) -> list:

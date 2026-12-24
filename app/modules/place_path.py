@@ -84,12 +84,12 @@ def place_text(graph: RecipeGraph, raw: Any, node_id: str) -> str:
     """How the data choice and the lineage name a place: `T1` for a tier 1 (the table is named by the place around it), else `utils.place_names.place_name` (`T2: <ui_label>`, `T3: <ui_label>`)."""
     if graph.node(node_id).kind == "T1":
         return "T1"
-    return place_names.place_name(raw, node_id, graph)
+    return place_names.place_name(raw, node_id, graph, table=False)      # inside its table: the choice and the badge do not repeat it
 
 
-def place_text_with_table(graph: RecipeGraph, raw: Any, node_id: str) -> str:
+def place_text_with_table(graph: RecipeGraph, raw: Any, node_id: str, table: bool = True) -> str:
     """A place named where no table is around it (a message, a tag, a badge): `utils.place_names.place_name`, the one name of a place (D-1766). A node the graph does not have is named by its id."""
-    return place_names.place_name(raw, node_id, graph) if graph.has_node(node_id) else node_id
+    return place_names.place_name(raw, node_id, graph, table) if graph.has_node(node_id) else node_id
 
 
 def _choice_of(graph: RecipeGraph, raw: Any, node_id: str) -> Choice:

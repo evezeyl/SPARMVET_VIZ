@@ -39,6 +39,7 @@ from app.modules.place_samples import samples_line, samples_title
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
+from utils.step_for_one_plot import with_places_for_plots
 from utils.place_names import place_name as shown_place
 from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
 from app.modules.audit_session_save import save_audit_session
@@ -50,6 +51,11 @@ _NODE_META = {
     "exclusion_row":     ("🚫", "Exclusion"),
     "drop_column":       ("✂️",  "Drop Column"),
 }
+
+
+def _named_from(raw: dict, steps: list) -> dict:
+    """The recipe that names the places of `steps`: the author's, with the places the audit made for the steps of one plot (D-1766)."""
+    return with_places_for_plots(raw, [n["for_plot"] for n in steps if n.get("for_plot")])
 
 
 def step_words(node: dict, raw: dict | None = None) -> str:
@@ -552,11 +558,12 @@ def define_server(input, output, session, *,
                     _notify(ghost_warning, type="warning", duration=8)
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
             raw = active_cfg().raw_config
+            named_from = _named_from(raw, steps)      # the steps as they were: the place the audit made for a removed step is still named
             for node in to_delete:
-                _notify(removal_notice(node, new_steps, lambda p: shown_place(raw, p)), type="message", duration=6)
+                _notify(removal_notice(node, new_steps, lambda p: shown_place(named_from, p)), type="message", duration=6)
                 if bootloader is not None:
                     # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
-                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=shown_place(raw, node.get("place") or ""),
+                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=shown_place(named_from, node.get("place") or ""),
                                                  initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
                     if log_warning:
                         _notify(log_warning, type="warning", duration=10)
