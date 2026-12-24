@@ -3,7 +3,7 @@
 The library re-checks the files after every decision, so a decision can settle other items (here: the guesses of a similar spelling against an id that is now in every file) or make a
 new one appear. What is asserted: the user is told after the decision which items went and why, the right panel holds the same list under that decision, Undo brings the same items back,
 the record written with the files holds it, the top line, the item card and the right panel give the same counts (one source), the decisions are numbered 1, 2, 3 without a gap,
-and a decision reads "`s008` becomes `S008`". Every file is invented (`app/tests/testlab_samples.py`).
+and a decision reads "`saai` becomes `Saai`". Every file is invented (`app/tests/testlab_samples.py`).
 
 # @deps
 # consumes: app/testlab/model.py, app/testlab/words.py, app/tests/testlab_samples.py
@@ -55,8 +55,8 @@ def test_a_decision_tells_which_other_items_it_settled_and_why_and_undo_brings_t
     assert d.settled is not None and len(d.settled.gone) == 6 and len(d.settled.new) == 1             # MUTATION C1 fails here
     assert all(why for _what, why in d.settled.gone), "every settled item has its reason"
     assert "6" in said and "settled" in said and "new" in said.lower(), said                          # the message after the decision says it
-    assert "s008" in d.text and "becomes" in d.text and "S008" in d.text, d.text
-    assert "Use `S008` for" not in d.text
+    assert "saai" in d.text and "becomes" in d.text and "Saai" in d.text, d.text
+    assert "Use `Saai` for" not in d.text
     # the record holds it
     record = m.record_bytes().decode()
     assert "settled 6 other items" in record and "1 new items appeared" in record
@@ -79,8 +79,8 @@ def test_the_counts_come_from_one_source_and_the_decisions_are_numbered_without_
     assert words.counts_line(view.open_total, view.decisions) == line
     assert view.position == 1 and "Item 1:" not in words.item_heading(view.position, view.open_total, view.title)
     # a second and a third decision, then the first undone: the ones in force are 1 and 2
-    m.press(m.item_view().item_id, m.item_view().buttons[0].key, typed="S901")
-    m.press(m.item_view().item_id, m.item_view().buttons[0].key, typed="S902")
+    m.press(m.item_view().item_id, m.item_view().buttons[0].key, typed="Sjab")
+    m.press(m.item_view().item_id, m.item_view().buttons[0].key, typed="Sjac")
     assert [d.ordinal for d in m.decisions()] == [1, 2, 3]
     m.undo(m.decisions()[0].number)
     assert [d.ordinal for d in m.decisions()] == list(range(1, len(m.decisions()) + 1))
@@ -88,6 +88,6 @@ def test_the_counts_come_from_one_source_and_the_decisions_are_numbered_without_
 
 
 def test_the_decision_sentence_names_the_value_that_changes_and_what_it_becomes():
-    assert words.decision_use("S008", ["s008"]) == "`s008` becomes `S008`"
-    assert words.decision_use("S008", ["s008", "S-008"]) == "`s008`, `S-008` become `S008`"
-    assert "kept" in words.decision_use("S008", [])
+    assert words.decision_use("Saai", ["saai"]) == "`saai` becomes `Saai`"
+    assert words.decision_use("Saai", ["saai", "S-aai"]) == "`saai`, `S-aai` become `Saai`"
+    assert "kept" in words.decision_use("Saai", [])

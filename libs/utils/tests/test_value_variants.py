@@ -451,8 +451,8 @@ def test_tab_lf_cr_are_kept_inside_a_value(ch):
     assert variant_groups({"S1": [("a", 1)], f"S{ch}1": [("b", 2)]}, kinds=(vv.INVISIBLE_OR_FORM,)) == []
 
 
-def test_rules_version_is_4():
-    assert RULES_VERSION == 4      # TL2: the similar-spelling and Excel-date kinds were added (D-1287)
+def test_rules_version_is_5():
+    assert RULES_VERSION == 5      # item 473: pairs that differ only in their numbers are not offered as similar spellings
 
 
 def test_capitals_rule_uses_lower_not_casefold_d1201():

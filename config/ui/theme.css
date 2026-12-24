@@ -1640,6 +1640,7 @@ html.spv-tl-checking-on .spv-tl-checking { display: block; }
 .spv-tl-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; text-align: left; }
 .spv-tl-table td { border: 1px solid #cbd5e1; padding: 2px 6px; }
 .spv-tl-table tbody tr:nth-child(even) { background: #f8fafc; }
+.spv-tl-first th, .spv-tl-first td { white-space: pre; }      /* the first lines as read: spaces stay (item 520) */
 
 /* ── 49. HOME long names: the list of tables and the title above the plot (D-1700; no new colour or size) ──── */
 .spv-two-lines { -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }

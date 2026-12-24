@@ -24,6 +24,10 @@ Each stage can be used on its own:
 ### Stage B: Prepare and check files (`test_lab.cleaning`, `test_lab.assistant`)
 - **Input**: text files and the tabs you tick of Excel workbooks, checked together.
 - **Process**: the checks suggest (unusual spaces, ids that look alike or are missing from a file, similar spellings); you decide; corrected copies are written with a record of every change. Your files are not changed.
+- **First lines**: before any download, each file shows its header and first 5 lines as they were read, with the encoding used. Look at them: only you can tell whether the letters and columns are right. A file with a header and no rows gets a warning: the encoding or the separator may be wrong. At most 20 columns are shown; when the file has more, the number of its columns is said. Dummy data and Anonymise show the same (they read UTF-8).
+- **Numbers**: two ids that differ only in their numbers are suggested, as a guess, only when neither has a match (each is in one file only, not the same one) and one digit differs or two neighbouring digits are swapped (`S012`, `S021`). Such a pair is suggested whatever the value of the similarity slider. Other such pairs are left out, also a digit too many or too few (`S01`, `S011`). TEST_LAB says how many ids without a match are in a left-out pair, when there is any (HOME does not). A wrong number that is another real id cannot be found by the app. Nothing is changed without your yes, and checking the ids stays your task. You can turn this check off with the tick box under the similarity slider. An id with no match in the metadata is still reported.
+
+To correct a file, add it again under the same name: the new file replaces the old one, and the line under the button names any choice that no longer fits it.
 
 ### Stage C: Dummy data with shared ids (`test_lab.dummy`)
 - **Focus**: Fake data for public examples and for working with an AI, from your own files. **This is not anonymisation**: the values are your real values, copied as they are; the tool lists the columns that hold real values before it writes.
@@ -32,6 +36,8 @@ Each stage can be used on its own:
 - **Linked columns**: columns that belong together (country and region, for example) are named as a group and picked as one unit from their real combinations; every real combination appears at least once.
 - **Same input, same choices and same seed give the same files.** A record file (`dummy_data.yaml`, no real value) says what was done. The id map (real id, fake id) holds real ids, so it is written only when you ask (`--keep-id-map`) and kept with your real data; a later run reads it (`--ids-from`) so a new file gets the same fake ids.
 - **Command**: `python -m test_lab.dummy FILE [FILE ...] --out-dir DIR --id-column FILE COLUMN [--group FILE COL COL] [--invent FILE COL] [--lines FILE N] [--seed N] [--keep-id-map] [--ids-from MAP] [--dry-run]` (`--help` explains each option). The same function is behind the **Dummy data** section of TEST_LAB.
+
+In the **Dummy data** and **Anonymise** sections of TEST_LAB the download closes after any change of a setting or a file, with the line "Something was changed. Run it again to get the files." It stays closed until you run the tool again, also when you put the setting back.
 
 ### Stage D: Anonymise (`test_lab.anonymiser`)
 Replaces the ids of a set of prepared copies by codes and writes a mapping file. It is a pseudonymiser: the other columns are not changed.

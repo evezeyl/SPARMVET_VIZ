@@ -252,7 +252,7 @@ def define_data_import_server(input, output, session, *,
                         ui.input_select(
                             f"data_import_assign_{i}", label=None,
                             choices={"": "— select dataset —", **ds_choices},
-                            selected=entry.get("ds_id", ""),
+                            selected=entry.get("ds_id", "") if entry.get("ds_id", "") in ds_choices else "",
                         ),
                         import_error_block(error) if error else ui.div(),
                         class_="flex-grow-1",
@@ -352,8 +352,11 @@ def define_data_import_server(input, output, session, *,
         files = input.data_import_multi_upload()
         if not files:
             return
+        # A file given again under the same name keeps the table chosen for it (the list offers only tables that exist: a table that is gone shows as not chosen)
+        with reactive.isolate():
+            chosen = {e["name"]: safe_input(input, f"data_import_assign_{i}", e.get("ds_id", "")) for i, e in enumerate(_import_pending.get())}
         entries = [
-            {"name": f["name"], "tmp_path": f["datapath"], "ds_id": "", "error": ""}
+            {"name": f["name"], "tmp_path": f["datapath"], "ds_id": chosen.get(f["name"], ""), "error": ""}
             for f in files
         ]
         _import_pending.set(entries)
