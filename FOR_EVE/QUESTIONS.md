@@ -1303,6 +1303,10 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **486 (2026-12-24) The white cell in the legend of the resistance heatmap (coordinator 45).** Her answer: A, keep the legend line with clearer words, for example "gene not found in the sample".
 
+**487 (2026-12-24) Out-of-date instructions (coordinator 42).** Her answer: yes as the coordinator wrote it, with: the old BLUEPRINT page is removed and archived, but the complete and correct design of the current BLUEPRINT must be there first; `tree.txt` belongs to an old rule that is no longer used; `-review` points to the current start page.
+
+**488 (2026-12-24) Tracking the chain of consequences (requested study).** Outdated ways of working are to be reviewed too. The dependency graph and the dependency blocks at the start of files may not be used today; if so they may be removed, with the rules that ask for them. A better way is needed to help the coordinator see what a change affects. She asks how this is usually done (good practice).
+
 
 
 
