@@ -156,12 +156,21 @@ def _names_problem(param_def: dict, value: Any) -> Optional[str]:
 
 
 def _is_formula(text: str) -> bool:
-    """True for a text that calls something of `pl` (`pl.col('a')`, `pl.lit(1).alias('b')`): no column is named like that. A name with brackets (`Length (bp)`) or with a
-    dot and no call (`pl.x`) is a name."""
+    """True for a text that calls something that `pl.` holds (`pl.col('a')`, `pl.lit(1).alias('b')`): no column is named like that. A name with brackets (`Length (bp)`,
+    `pl (mm)`: a platelet count) or with a dot and no call (`pl.x`) is a name."""
     try:
         tree = ast.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError, RecursionError):
         return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            root, dotted = node.func, False
+            while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
+                dotted = dotted or isinstance(root, ast.Attribute)
+                root = root.func if isinstance(root, ast.Call) else root.value
+            if dotted and isinstance(root, ast.Name) and root.id == "pl":
+                return True
+    return False
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             root = node.func

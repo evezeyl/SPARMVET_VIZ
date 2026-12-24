@@ -13,7 +13,7 @@ from utils.ui_schema import step_problems
 
 SELECT = {"params": {"exprs": {"widget": "column_selector", "multi": True, "required": True}}}
 FORMULAS = ["pl.col('a')", "pl.col('a').str.to_lowercase()", "pl.col('a').cast(pl.Int64).alias('b')", "  pl.lit(1) "]
-NAMES = ["a", "Length (bp)", "gene(s)", "pl.x", "upl.col('a')", "a.b", ""]
+NAMES = ["a", "Length (bp)", "gene(s)", "pl.x", "upl.col('a')", "a.b", "", "pl (mm)", "pl (\u00b5L)", "pl (x10^9/L)", "pl (10^9/L)", "pl (%)", "pl(a)"]
 
 
 @pytest.mark.parametrize("formula", FORMULAS)
