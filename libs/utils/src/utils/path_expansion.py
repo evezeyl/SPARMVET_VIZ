@@ -38,7 +38,7 @@ def expand_deployment_paths(config: dict, where: str) -> list[DeploymentError]:
                 location=f"{label} in {where}",
                 fix="Set the variable before starting the app, or write the path without it.",
                 who="operator",
-                reference="ADR-091 (configuration rename), issue evezeyl/SPARMVET_VIZ#27",
+                reference="issue evezeyl/SPARMVET_VIZ#27 (configuration rename)",
             ))
         else:
             container[key] = new

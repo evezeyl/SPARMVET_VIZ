@@ -35,6 +35,11 @@ CASES = [
 ]
 
 
+def named(place):
+    """HOME's name of a place of this world (D-1766)."""
+    return {"T3:p_steps_t3": "T3: Own steps of p_steps", "T2:c_t2": "T2: C second tier"}.get(place, place.replace(":", ": "))
+
+
 def failing(place, for_plot):
     return [step(place, column="not_a_column", reason=REASON, for_plot=for_plot)]
 
@@ -54,7 +59,7 @@ def test_a_failing_step_at_each_kind_of_place_refuses_the_export_and_names_the_s
     assert text.startswith("EXPORT NOT CREATED")
     assert "audit_" in text.split("Audit step 1:")[1].splitlines()[0], "the step is named by its id"
     assert REASON in text, "the reason given for the step"
-    assert where in text, f"the place: {where}"
+    assert named(where) in text, f"the place: {where}"
     assert "not_a_column" in text, "the step in words or the engine's words name the column"
     shown = text.split("The plots it concerns:")[1].splitlines()[0]
     for plot in plots:
@@ -122,7 +127,7 @@ def test_a_fault_of_the_machine_is_raised_and_never_told_as_a_fault_of_a_step():
     def read():
         raise full_disk
     with pytest.raises(OSError):
-        check_reads([("place T1:T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
+        check_reads([("place T1: T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
 
 
 def test_an_error_nobody_knows_is_raised_not_told_as_a_step():
@@ -156,7 +161,7 @@ def test_a_step_the_copy_refuses_names_its_id_its_reason_its_place_and_its_plots
     assert node["id"] in first[0], "the step is named by its id, not 'not named'"
     assert "not named" not in text and "not known" not in text and "none found" not in text, text
     assert kwargs["reason"] in text, "the reason given for the step"
-    assert f"The place: {place}" in text
+    assert f"The place: {named(place)}" in text
     shown = text.split("The plots it concerns:")[1].splitlines()[0]
     assert shown.strip(), shown
     if for_plot:
@@ -175,7 +180,7 @@ def test_a_machine_fault_that_polars_words_is_not_a_fault_of_a_step(error):
     def read():
         raise error
     with pytest.raises(type(error)):
-        check_reads([("place T1:T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
+        check_reads([("place T1: T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
 
 
 def test_an_error_of_the_audit_that_was_caused_by_the_machine_is_the_machines():
@@ -189,7 +194,7 @@ def test_an_error_of_the_audit_that_was_caused_by_the_machine_is_the_machines():
     def read():
         raise error
     with pytest.raises(AuditRunError):
-        check_reads([("place T1:T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
+        check_reads([("place T1: T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
 
 
 def test_the_notice_names_every_failure_it_is_given_not_only_the_first():
@@ -227,7 +232,7 @@ def test_a_step_that_fails_because_a_valid_step_before_it_took_its_column_names_
     keep = _keep_score("T3:p_steps_t3", "keep the high ones")
     text = refused(tmp_path, monkeypatch, [drop, keep], False).read("EXPORT_NOT_CREATED.txt").decode()
     assert "keep the high ones" in text
-    assert "Column 'score' was removed by the step" in text and "at T3:p_steps_t3" in text, text
+    assert "Column 'score' was removed by the step" in text and f"at {named('T3:p_steps_t3')}" in text, text
     first = text.split("Audit step 2:")[0]
     assert "keep the high ones" in first and "Column 'score' was removed by the step" in first, "the note is on the step that lost its column"
     assert text.count("Column 'score' was removed") == 1, "said once, on the step that lost the column, not on the drop"

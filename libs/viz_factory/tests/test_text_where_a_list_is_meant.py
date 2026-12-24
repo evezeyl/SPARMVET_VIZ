@@ -154,6 +154,7 @@ def test_a_text_in_plotnine_lims_is_refused_at_the_render(aesthetic):
         draw(with_layer("plotnine_lims", **{aesthetic: "cb"}))
     said = str(caught.value)
     assert f"{aesthetic} is the text 'cb', but plotnine_lims takes a list there" in said
+    assert not caught.value.pipeline_error.reference, "no page explains this: none is named"
     assert "[cb]" not in said
 
 

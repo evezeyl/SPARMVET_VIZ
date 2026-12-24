@@ -51,7 +51,7 @@ def world(tmp_path_factory):
 def test_the_record_of_a_step_names_the_place_the_reason_and_the_plots_built_from_it(world):
     n = node()
     (record,) = place_step_records(world["graph"], [n], world["loaded"].raw)
-    assert record["place"] == "T1:ResFinder" and record["place_words"] == "T1: ResFinder" == place_namer(world["graph"], world["loaded"].raw)("T1:ResFinder")
+    assert record["place"] == "T1:ResFinder" and record["place_words"] == "T1: ResFinder" == place_namer(world["loaded"].raw, world["graph"])("T1:ResFinder")
     assert record["started_from"] == "amr_heatmap" and record["reason"].startswith("keep the hits") and record["action"] == "filter_row"
     assert record["params"]["column"] == "identity" and record["id"] == n["id"]
     assert record["plots"] == [p for p in world["graph"].plots() if f"P:{p}" in world["graph"].below("T1:ResFinder")]
@@ -294,7 +294,8 @@ def test_the_report_line_names_the_step_by_its_words_and_the_id_audit_steps_yaml
     copy = audit_copy_for(world["loaded"].raw, nodes, world["plans"])
     audit_graph = build_graph(copy.recipe)
     place = ep.place_file_of(audit_graph, "T1:ResFinder")
-    index = ep.ExportIndex(world["graph"], [ep.WrittenFile(place, True, "ResFinder/T1_audited.tsv", rows=1, columns=1)], lambda t: t, audit_graph)
+    index = ep.ExportIndex(world["graph"], [ep.WrittenFile(place, True, "ResFinder/T1_audited.tsv", rows=1, columns=1)], lambda t: t, audit_graph,
+                           name_of=place_namer(world["loaded"].raw, audit_graph))
     from app.modules.audit_places import node_of_copy_step
     records = place_step_records(world["graph"], nodes, world["loaded"].raw)
     facts = dict(zip([r["id"] for r in records], step_facts(records, [])))

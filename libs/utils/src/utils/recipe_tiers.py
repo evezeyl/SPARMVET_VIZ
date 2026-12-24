@@ -49,7 +49,7 @@ AUDIT_ID = re.compile(r"^audit_[0-9a-f]{8}_\d+$")
 # The two keys of the removed two-list form (D-0329 and D-0332, replaced by D-1280): refused wherever they are written, with `TWO_LIST_REMOVED`.
 OLD_AUDIT_LIST = "audit_steps"
 OLD_AUDIT_REASON = "audit_comment"
-TWO_LIST_REMOVED = (f"{OLD_AUDIT_LIST} and {OLD_AUDIT_REASON} are not used any more (D-1280): an audit step is a plain step in the steps of its tier, with "
+TWO_LIST_REMOVED = (f"{OLD_AUDIT_LIST} and {OLD_AUDIT_REASON} are not used any more: an audit step is a plain step in the steps of its tier, with "
                     "id: audit_<8 hex>_<k> and its reason in comment; the app writes it, and the audit steps of a session have this form. "
                     f"To fix a recipe that still has the old keys: move each step of {OLD_AUDIT_LIST} to the end of steps, write its {OLD_AUDIT_REASON} as comment and keep its id.")
 

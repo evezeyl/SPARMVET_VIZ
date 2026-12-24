@@ -376,3 +376,15 @@ def test_anonymise_says_that_the_columns_could_not_be_read_and_not_that_no_file_
     expect(status).not_to_contain_text("Upload a file first")
     expect(page.locator("#tl_anon_download_ui")).to_contain_text("Nothing to download: no file was made. The reason is above.")
     expect(page.locator("#tl_anon_download")).to_have_count(0)
+
+
+@pytest.mark.parametrize("tool, upload", [("Dummy data", "#tl_dummy_files"), ("Anonymise", "#tl_anon_file")])
+def test_a_file_that_is_not_utf_8_is_told_with_what_to_do(page: Page, shiny_app: ShinyAppProc, tmp_path, tool, upload):
+    source = tmp_path / "town.csv"
+    source.write_bytes("sample_id,town\ns1,Troms\u00f8\n".encode("latin-1"))
+    _open_tool(page, shiny_app, tool, upload)
+    page.set_input_files(upload, str(source))
+    body = page.locator("body")
+    expect(body).to_contain_text("town.csv is not UTF-8 text", timeout=60_000)
+    expect(body).to_contain_text("open 'Prepare and check files'")
+    expect(body).not_to_contain_text("Name another encoding")

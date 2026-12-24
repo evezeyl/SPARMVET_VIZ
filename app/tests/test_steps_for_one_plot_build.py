@@ -195,11 +195,11 @@ def test_the_name_of_the_stored_table_is_its_own(tmp_path):
 
 def test_a_step_that_cannot_run_names_the_place_and_an_error_of_a_value_names_the_plot(world):          # MUTATION B6
     made = world.with_own_steps(audit_filter("no_such_column", "ne", "A"))
-    with pytest.raises(Exception, match="audit_for_p_steps") as caught:
+    with pytest.raises(Exception, match=r"T3: steps for this plot \(p_steps\)") as caught:
         world.table("p_steps")
     assert "no_such_column" in str(caught.value) and world.table("p_steps2").height == 4
     said = plot_read_error_text(made, "p_steps", ValueError("bad value"))
-    assert "'p_steps' has audit steps of its own" in said and "'j3'" in said
+    assert "'p_steps' has audit steps of its own" in said and "T3: Score at least 3 without site" in said
 
 
 def picture(world, plot):

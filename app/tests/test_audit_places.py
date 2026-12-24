@@ -14,9 +14,10 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_places.py -q
 """
 import pytest
 
-from app.modules.audit_places import (audit_copy_for, nodes_reaching_node, nodes_reaching_plot, place_line, place_step_records, place_words, plots_below,
+from app.modules.audit_places import (audit_copy_for, nodes_reaching_node, nodes_reaching_plot, place_step_records, plots_below,
                                       steps_changing_place, steps_changing_table)
 from app.tests.from_s5_recipes import raw
+from utils.place_names import place_name
 from utils.recipe_graph import build_graph
 
 
@@ -80,15 +81,12 @@ def test_the_steps_changing_a_place_are_those_at_it_and_above_it(graph):
         steps_changing_place(graph, nodes, "T2:nope")
 
 
-def test_the_words_and_the_records_name_a_named_place(graph):
-    assert place_words("T1:T") == "Table T (tier 1)" and place_words("T2:t2a") == "Place t2a (tier 2)" and place_words("T3:t3a") == "Place t3a (tier 3)"
-    assert place_words("") == ""
+def test_the_records_name_a_place_as_home_does(graph):
     r = raw()
-    assert place_line("T1:T", r) == "Table T: Table, T1"
-    assert place_line("T3:t3a", r) == "First three of A: Place, T3"
-    assert place_line("T2:gone", r) == "gone: Place, T2", "a place the recipe does not have keeps its readable id"
+    assert place_name(r, "T1:T") == "T1: Table T" and place_name(r, "T3:t3a") == "T3: First three of A (of T)"
+    assert place_name(r, "T2:gone") == "T2:gone", "a place the recipe does not have keeps its id"
     records = place_step_records(graph, [node("T3:t3a", "x1"), node("T1:J", "x2")], r)
-    assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "T3: First three of A", ["p_3", "p_3b"]), ("x2", "T1: Join J", ["p_j"])]
+    assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "T3: First three of A (of T)", ["p_3", "p_3b"]), ("x2", "T1: Join J", ["p_j"])]
 
 
 def test_a_step_at_a_named_t3_is_written_into_that_place_and_nowhere_else():

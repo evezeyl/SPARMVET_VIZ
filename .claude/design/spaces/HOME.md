@@ -470,7 +470,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **One accordion per tier** (D-0779, D-0647; built). A table at T1 has Tier 1; a named place has the places that lead to it ("Tier 1", "T2: <ui_label>", "T3: <ui_label>"); a plot, the places on the path to the place it reads (`audit_tiers.py`). A panel holds the recipe's own steps of that tier (violet), then the audit steps written there (another colour, under "My adjustments" in bold blue). The title counts both. All open when drawn; what the user folds is kept when the panel redraws.
 
-**An audit step card** (D-0670, D-0681, D-0782, D-0920; built, words PROVISIONAL). "Written at <name>: Table, T1" (and for a table how many plots are built from there); the condition in words; the reason; "User verified (time, initials)" or "not marked as verified"; a line when its decision is written at some places only ("Written at 1 of 3 places of this decision; not at: ..."); a bin. When the decision is written at several places, the card says so before the bin is used (D-0920). A filter on a join key carries a key warning on its card and in the report; the operator is kept as the user chose it, never turned into its opposite (ADR-049 as amended, contract section 12g.3 and 12g.5, `app/handlers/audit_stack.py:352`; built).
+**An audit step card** (D-0670, D-0681, D-0782, D-0920; built, words PROVISIONAL). "Written at T1: <table>", "T2: <label> (of <table>)" or "T3: <label> (of <table>)" (the one name of a place in every message, D-1766, `utils.place_names.place_name`; and for a table how many plots are built from there); the condition in words; the reason; "User verified (time, initials)" or "not marked as verified"; a line when its decision is written at some places only ("Written at 1 of 3 places of this decision; not at: ..."); a bin. When the decision is written at several places, the card says so before the bin is used (D-0920). A filter on a join key carries a key warning on its card and in the report; the operator is kept as the user chose it, never turned into its opposite (ADR-049 as amended, contract section 12g.3 and 12g.5, `app/handlers/audit_stack.py:352`; built).
 
 **Removing a step** (D-0780, D-0790, D-0817, D-0684; built). The bin removes the step at that place only; the other places keep it until the user removes it there. No reason is asked. The session is saved, the audit log records the removal, and the notice names where the step is still written.
 
@@ -504,7 +504,7 @@ The file, its records and its copy in every export: `session_register.md` sectio
 
 ## 16. The Data Import panel and the metadata update
 
-**The panel** (D-0034, D-0763, D-0720, D-1034; built, words PROVISIONAL). Gate: `metadata_ingestion_enabled`; the multi-file part also needs `import_helper_enabled` and `data_ingestion_enabled` (section 22). The user uploads files and assigns each to a table.
+**The panel** (D-0034, D-0763, D-0720, D-1034; built, words PROVISIONAL). Gate: `metadata_ingestion_enabled` or `data_ingestion_enabled` (the latter needs `import_helper_enabled`; section 22). With data upload only, the panel takes data files and offers no metadata table. The user uploads files and assigns each to a table.
 
 **The check, before anything is written** (D-0763, D-0965, D-1190; built). Each file is read whole by the ingestion as the data of that table: format by name, declared columns, types, missing-value words. The refusal is the ingestion's reason in plain words; for headers the way out is written for the person who uploads. An undeclared extra column is accepted (D-0374: HOME tells nothing about it).
 
@@ -604,7 +604,7 @@ The flags and their cascades belong to the app features document; the authoritat
 | `comparison_mode_enabled` | The Compare switch in Audit mode; requires the audit (D-0018) |
 | `session_management_enabled` | The Session panel, the session list of a template |
 | `export_enabled` | The Export panel; independent of interactivity |
-| `metadata_ingestion_enabled` | The Data Import panel (metadata) |
+| `metadata_ingestion_enabled` | The Data Import panel (metadata); the panel is also shown with `data_ingestion_enabled` alone (data files only) |
 | `import_helper_enabled`, `data_ingestion_enabled` | The multi-file part of Data Import; a deployment may switch it off |
 | `data_analysis_recipe_selector.visible` | The template list; hidden, the deployment must name the template |
 | `testing_mode` | Pre-fills the data from the template's example data (PROVISIONAL use under D-1057) |

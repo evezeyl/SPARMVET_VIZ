@@ -116,7 +116,7 @@ def test_a_tier2_step_that_names_a_missing_column_is_named_by_table_tier_and_ste
     with pytest.raises(TransformationError) as error:
         world.tier2()
     text = str(error.value)
-    assert "tier 2 'C_t2'" in text and "step 2 ('polars_drop')" in text and "no_such_column" in text, text
+    assert "T2: C two" in text and "step 2 ('polars_drop')" in text and "no_such_column" in text, text
     assert "Resolved plan" not in text and "\n" not in text, "the plan of the engine is left out and the message is one line"
     assert "'C_t2'" in error.value.tip
     assert not any("T2" in name for name in world.stored()), "a table that failed is not stored"
@@ -127,7 +127,7 @@ def test_a_tier1_cast_of_a_value_that_does_not_fit_is_named_by_the_source_table_
     with pytest.raises(TransformationError) as error:
         world.tier1()
     text = str(error.value)
-    assert "tier 1 of the table 'T'" in text and "step 2 ('polars_cast')" in text, text
+    assert "T1: T cannot be built" in text and "step 2 ('polars_cast')" in text, text
     assert "abc" in text and "score" in text, "the engine's own words (the column and the value) are kept"
     assert "Resolved plan" not in text
     assert world.stored() == [], "nothing is stored for a table that failed"
@@ -138,7 +138,7 @@ def test_the_same_cast_in_the_join_is_named_by_the_join(tmp_path):
     with pytest.raises(TransformationError) as error:
         world.tier1()
     text = str(error.value)
-    assert "tier 1 of the join 'C'" in text and "step 2 ('polars_cast')" in text, text
+    assert "T1: C cannot be built" in text and "step 2 ('polars_cast')" in text, text
     assert world.stored() == []
 
 
@@ -147,7 +147,7 @@ def test_a_tier3_cast_of_a_value_that_does_not_fit_is_named_by_the_plot_and_the_
     with pytest.raises(TransformationError) as error:
         world.tier3()
     text = str(error.value)
-    assert "tier 3 'P_t3'" in text and "step 2 ('polars_cast')" in text, text
+    assert "T3: P three" in text and "step 2 ('polars_cast')" in text, text
     assert not any("T3" in name for name in world.stored()), "the table of a plot whose build failed is not stored"
 
 

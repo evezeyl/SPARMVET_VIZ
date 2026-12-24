@@ -13,6 +13,7 @@ import polars as pl
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
+from utils.place_names import place_name
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from transformer.anchor import read_anchor_if_key
@@ -36,7 +37,7 @@ class StoredFileMissing(IngestionError):
         super().__init__(
             f"The data of the table '{ds_id}' in this session is the copy the session holds of the uploaded file '{stored.original_name or stored.rel}' "
             f"({stored.path}), and that copy is no longer there: it was deleted outside the app.",
-            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the recipe's own data.")
+            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the template's own data.")
 
 
 class NoSessionFile(IngestionError):
@@ -77,8 +78,8 @@ def plot_read_error_text(raw_recipe: dict, plot_id: str, error: BaseException) -
     if held is None or held[0] != "tier3" or not place_steps(raw_recipe, source):
         return str(error)
     if place_kind(raw_recipe, source) == PLOT_STEPS:
-        return f"{error}\nThe plot '{plot_id}' has audit steps of its own ('{source}'), applied after the tier 3 '{held[2]['from']}'; if this error is about a value, check them."
-    return (f"{error}\nThe plot '{plot_id}' reads the tier 3 '{source}', which has steps in the data analysis recipe, applied to the table it reads; "
+        return f"{error}\nThe plot '{plot_id}' has audit steps of its own ({place_name(raw_recipe, f"{PLOT_STEPS}:{source}")}), applied after {place_name(raw_recipe, f"T3:{held[2]['from']}")}; if this error is about a value, check them."
+    return (f"{error}\nThe plot '{plot_id}' reads {place_name(raw_recipe, f"T3:{source}")}, which has steps in the data analysis recipe, applied to the table it reads; "
             f"if this error is about a value, check them.")
 
 
@@ -832,7 +833,7 @@ class DataOrchestrator:
                 verdict.append(InputsChanged("the data analysis recipe file is gone"))
                 return False
             if steps_now != steps or engine_then != engine_now:
-                verdict.append(InputsChanged(f"the steps of the tier 2 '{place_id}' changed"))
+                verdict.append(InputsChanged(f"the steps of {place_name(loaded.raw, f'T2:{place_id}')} changed"))
                 return False
             return True
 
@@ -842,7 +843,7 @@ class DataOrchestrator:
         try:
             stored_table = store_table(lf_t2, t2_path, TIER2_KEY_META, key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise explain_tier2_failure(exc, data_analysis_recipe_id, place_id, engine, steps, lf_t1) from exc
+            raise explain_tier2_failure(exc, data_analysis_recipe_id, place_id, engine, steps, lf_t1, raw=loaded.raw) from exc
         return stored_table, key, (verdict[0] if verdict else None)
 
     def materialize_tier3(self, data_analysis_recipe_id: str, place_id: str, anchors_dir: Path,
@@ -910,7 +911,7 @@ class DataOrchestrator:
         if store:
             t3_path.unlink(missing_ok=True)   # not the table of this key (or its inputs changed): removed when found, as the other tiers
         runner = engine.wrangler()
-        for _, lf in tier3_frames(runner, lf, steps, data_analysis_recipe_id, place_id):
+        for _, lf in tier3_frames(runner, lf, steps, data_analysis_recipe_id, place_id, raw=loaded.raw):
             pass
         if not store or change is not None:
             return lf, t3_key, change
@@ -938,7 +939,7 @@ class DataOrchestrator:
         try:
             table_out = store_table(lf, t3_path, TIER3_KEY_META, t3_key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise explain_tier3_failure(exc, data_analysis_recipe_id, place_id, runner, steps, before) from exc
+            raise explain_tier3_failure(exc, data_analysis_recipe_id, place_id, runner, steps, before, raw=loaded.raw) from exc
         return table_out, t3_key, (verdict[0] if verdict else None)
 
     def materialize_plot_table(self, data_analysis_recipe_id: str, plot_id: str, anchors_dir: Path,

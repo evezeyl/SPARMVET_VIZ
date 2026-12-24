@@ -222,6 +222,14 @@ def test_test_lab_is_named_only_for_a_file_that_is_not_utf8(tmp_path):
         assert file_check.HEADERS_WAY_OUT in refused.error and "Test Lab" not in refused.error
 
 
+@pytest.mark.parametrize("name", ["T.csv", "T.xlsx", "T.xls"])
+def test_a_csv_or_excel_file_names_the_test_lab_tool_that_converts_it(tmp_path, name):
+    world = World(tmp_path)
+    off, on = (check_file(tmp_path / name, name, {"T": schema_of(world, "T")}, test_lab_offered=flag) for flag in (False, True))
+    assert "Test Lab" not in off.error
+    assert on.error == off.error + file_check.TEST_LAB_CONVERT_POINTER
+
+
 def test_only_the_metadata_table_is_judged_for_a_repeated_id(tmp_path):
     path, _ = dup.make(tmp_path, "sample_id\tyear\ns1\t1\n", data_text="sample_id\tyear\ns1\t1\ns1\t2\n")
     schemas = DataOrchestrator(tmp_path, example_base=tmp_path / "data").dataset_schemas("w")

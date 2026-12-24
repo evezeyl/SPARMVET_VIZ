@@ -266,7 +266,7 @@ CASES = {
     "at a tier 2": lambda w: ([], [step("T2:hits_by_gene_count", value=w.victim)]),
     "at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", column="identity", op="ge", value=0.0, na="remove")]),
     "at two places of two independent graphs": lambda w: ([], [step("T1:ResFinder", value=w.victim, node_id="two-graphs"), step("T1:Bracken", value=w.victim, node_id="two-graphs")]),
-    # the drop is at T1:Bracken: ResFinder's identity and overlap are read by ST22_Anchor since D-0758, so a drop there would break the join
+    # the drop is at T1: Bracken: ResFinder's identity and overlap are read by ST22_Anchor since D-0758, so a drop there would break the join
     "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "taxon_1"})]),
     "a column drop at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", node_type="drop_column", params={"column": "identity"})]),
     "after two applied steps": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0]), applied_step("T2:hits_by_gene_count", value=w.ids[1])], [step("T1:MLST", value=w.ids[2])]),
@@ -365,7 +365,7 @@ def test_a_step_that_cannot_run_is_told_at_the_trial_as_a_plain_sentence_with_no
     audit, trial = fresh(world, tmp_path)
     tried = [step("T1:ResFinder", params=params)]
     result = trial.try_step(RECIPE_ID, [], tried, world.plans)
-    assert result.error and "T1:ResFinder" in result.error and "cannot be applied" in result.error, what
+    assert result.error and "T1: ResFinder" in result.error and "cannot be applied" in result.error, what
     assert result.effects == () and result.reaches == ()
     assert not trial.trial_dir.exists() and not audit.audit_dir.exists()
     assert trial.trial_place("T1:ResFinder") is None and trial.trial_plot("amr_heatmap") is None

@@ -53,7 +53,7 @@ def test_an_audit_list_with_the_removed_type_is_refused_and_names_the_step():
     with pytest.raises(AuditCopyError) as caught:
         audit_copy_for(small(), [filter_node(), removed_node()])
     text = str(caught.value)
-    assert "The audit step 2" in text and "n9" in text and 'reason: "old fragment"' in text and "at Place t3a (tier 3)" in text, text
+    assert "The audit step 2" in text and "n9" in text and 'reason: "old fragment"' in text and "at T3: First three of A" in text, text
     assert "was removed" in text and "Fix:" in text and "new session" in text, text
 
 

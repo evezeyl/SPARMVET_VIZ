@@ -101,7 +101,7 @@ These features are always available regardless of app features. They require onl
 - Export Results Bundle
 - Data Preview with column selector
 
-## Group B — Exploration and Audit mode (slice B; ADR-085, ADR-086 as changed by D-0016, D-0310)
+## Group B — Exploration and Audit mode
 
 The HOME header strip has two choices (not one combined toggle):
 
@@ -109,7 +109,7 @@ The HOME header strip has two choices (not one combined toggle):
   are both on. Without the audit flag there is no switch and the app is in Exploration.
 - **"Table to view"** (drives the data preview, in Exploration only): Source | T1 | T2 | T3. A second list names the source tables
   that feed the open plot when Source is chosen. In Audit mode the choice is not drawn: the data preview follows the place
-  shown from "Path of the data" (slice 3a).
+  shown from "Path of the data".
 
 `interactivity_enabled` is the master gate for the Filters panel and for the header strip. If it is `false`,
 the Filters panel and the entire header strip are absent: the plots show the Result and the table shows T3.
@@ -138,7 +138,7 @@ t3_sandbox_enabled: true   (together with interactivity_enabled)
 
 **Effect if `interactivity_enabled: false`:** The Filters panel and the whole header strip are
 absent — no mode switch and no table selector at all. `t3_sandbox_enabled` and `session_management_enabled` have no effect even if set to `true` (soft cascade — the
-bootloader forces them to `false` and logs a warning). `comparison_mode_enabled: true` is refused at start instead (the app does not start; D-1535). `export_enabled` is unaffected
+bootloader forces them to `false` and logs a warning). `comparison_mode_enabled: true` is refused at start instead (the app does not start). `export_enabled` is unaffected
 (Group A).
 
 ## Right Sidebar (part of Group B; requires `interactivity_enabled: true`)
@@ -174,10 +174,10 @@ blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: it
                                   (the flags developer_mode_enabled and wrangle_studio_enabled were retired, issue evezeyl/SPARMVET_VIZ#29)
   ├─ data_analysis_recipe_edit_enabled      → YAML escape hatch in Blueprint IDE (editable mode)
   │                                When false: YAML panel is read-only; always visible.
-  │                                FATAL cascade (ADR-077): true requires blueprint_enabled: true.
-  └─ blueprint_agent_enabled    → the Claude helper, a tab of the BLUEPRINT centre panel (ADR-109)
+  │                                FATAL cascade: true requires blueprint_enabled: true.
+  └─ blueprint_agent_enabled    → the Claude helper, a tab of the BLUEPRINT centre panel
                                    When false: the Claude tab is absent.
-                                   FATAL cascade (ADR-077): true requires blueprint_enabled: true.
+                                   FATAL cascade: true requires blueprint_enabled: true.
 ```
 
 ### `blueprint_agent:` config block
@@ -202,13 +202,13 @@ With no block, no `backends` or `enabled: false`, the helper is off and the Clau
 
 ## Dependency Summary Table
 
-**Cascade type** — *Soft*: bootloader silently forces child to false and logs a warning. *Fatal (ADR-077)*: `AppFeaturesValidator` raises a startup error; app refuses to boot until the template is corrected.
+**Cascade type** — *Soft*: bootloader silently forces child to false and logs a warning. *Fatal*: `AppFeaturesValidator` raises a startup error; app refuses to boot until the template is corrected.
 
 | Flag | Depends on | Independent? | Cascade type |
 |---|---|---|---|
 | `interactivity_enabled` | Nothing | ✅ | — |
-| `comparison_mode_enabled` | `interactivity_enabled` and `t3_sandbox_enabled` | — | **Fatal (D-1535)** for `interactivity_enabled`; **Fatal (D-0018)** for `t3_sandbox_enabled` |
-| `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal (D-0018)**: the audit requires comparison, sessions and export; comparison requires the audit |
+| `comparison_mode_enabled` | `interactivity_enabled` and `t3_sandbox_enabled` | — | **Fatal** for `interactivity_enabled`; **Fatal** for `t3_sandbox_enabled` |
+| `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal**: the audit requires comparison, sessions and export; comparison requires the audit |
 | `session_management_enabled` | `interactivity_enabled` | — | Soft |
 | `export_enabled` | Nothing (Group A — always safe, even a read-only app features can export) | ✅ | — |
 | `metadata_ingestion_enabled` | Nothing (semi-standalone) | ✅ | — |
@@ -217,8 +217,8 @@ With no block, no `backends` or `enabled: false`, the helper is off and the Clau
 | `test_lab_enabled` | Nothing | ✅ | — |
 | `gallery_enabled` | Nothing | ✅ | — |
 | `blueprint_enabled` | Nothing | ✅ | — |
-| `data_analysis_recipe_edit_enabled` | `blueprint_enabled` | — | **Fatal (ADR-077)** |
-| `blueprint_agent_enabled` | `blueprint_enabled` | — | **Fatal (ADR-077)** |
+| `data_analysis_recipe_edit_enabled` | `blueprint_enabled` | — | **Fatal** |
+| `blueprint_agent_enabled` | `blueprint_enabled` | — | **Fatal** |
 
 ---
 
@@ -251,13 +251,13 @@ flags:
   gallery_enabled: true
   # Can the user access the Blueprint Architect (data analysis recipe IDE)?
   blueprint_enabled: true
-  # Can the user edit the YAML escape hatch in Blueprint IDE? (ADR-075; depends on blueprint_enabled)
+  # Can the user edit the YAML escape hatch in Blueprint IDE? (depends on blueprint_enabled)
   data_analysis_recipe_edit_enabled: true
-  # Can the user converse with the BLUEPRINT AI Agent helper? (ADR-076; depends on blueprint_enabled)
+  # Can the user converse with the BLUEPRINT AI Agent helper? (depends on blueprint_enabled)
   blueprint_agent_enabled: true
   # Can the user access the Test Lab (data utilities)?
   test_lab_enabled: true
-  # Comparison needs the audit (t3_sandbox_enabled) and the audit needs comparison (D-0018)
+  # Comparison needs the audit (t3_sandbox_enabled) and the audit needs comparison
   comparison_mode_enabled: true
   # Session visibility
   session_management_enabled: true
@@ -285,7 +285,7 @@ automation:
   ghost_save:
     enabled: true
 
-# The Claude helper of BLUEPRINT (ADR-076): offered when features.blueprint_agent_enabled is true and the block names allowed backends.
+# The Claude helper of BLUEPRINT: offered when features.blueprint_agent_enabled is true and the block names allowed backends.
 blueprint_agent:
   enabled: true
   backends: [claude_cli]            # claude_cli, claude_api
@@ -384,7 +384,7 @@ Identical capabilities to `developer`, but `automation.ghost_save: false` disabl
 
 ---
 
-# Sidebar Configuration (ADR-073)
+# Sidebar Configuration
 
 Each app features file declares its sidebar layout per user workspace (Home, Blueprint, Gallery, Test Lab). This replaces the previous hardcoded accordion sequence and adds full configurability without touching Python.
 
@@ -474,7 +474,7 @@ Changing a shared sidebar file propagates to all app features files that `!inclu
 | `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file ingestion |
 | `audit_stack` | `t3_sandbox_enabled` | home (right) | T3 audit trail panel |
 | `gallery_search` | `gallery_enabled` | gallery | Focus mode: search and filter |
-| `notification_log` | — | any (left) | Alert log (ADR-060) |
+| `notification_log` | — | any (left) | Alert log |
 
 ## Sidebar visibility
 
@@ -501,7 +501,7 @@ The script checks: panel types against the registry, `!include` targets exist, g
 ## Adding a new panel type (developer guide)
 
 1. Register it in `app/modules/sidebar_registry.py`: add an entry to `PANEL_REGISTRY` with the renderer function reference and optional gate flag.
-2. Implement the renderer as a function in the relevant handler (Shiny-aware code stays in handlers per ADR-045 Two-Category Law).
+2. Implement the renderer as a function in the relevant handler (Shiny-aware code stays in handlers, not in modules).
 3. Add the panel type to the `!include` sidebar YAML files for any app features/workspace that should show it.
 4. Run `scripts/validate_app_features_config.py --all` to verify no existing templates are broken.
 

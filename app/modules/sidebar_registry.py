@@ -12,13 +12,13 @@ Headless-safe — no Shiny imports at module level.
 
 Each entry in PANEL_REGISTRY:
   gate_flag : str | None
-      Feature flag name to check via bootloader.is_enabled().
+      Feature flag name to check via bootloader.is_enabled(); a tuple of names means "any of them".
       None means the panel is always visible.
   label : str
       Human-readable panel title (used by SidebarValidator diagnostics).
 """
 
-# None gate_flag = always visible; string = bootloader.is_enabled(flag) must be True
+# None gate_flag = always visible; a name = that flag must be on; a tuple of names = one of them must be on
 PANEL_REGISTRY: dict[str, dict] = {
     "data_analysis_recipe_info": {
         "gate_flag": None,
@@ -41,7 +41,7 @@ PANEL_REGISTRY: dict[str, dict] = {
         "label": "Filters",
     },
     "data_import": {
-        "gate_flag": "metadata_ingestion_enabled",
+        "gate_flag": ("metadata_ingestion_enabled", "data_ingestion_enabled"),      # either kind of upload
         "label": "Data Import",
     },
     "export": {
@@ -103,4 +103,4 @@ def is_panel_active(panel_type: str, bootloader) -> bool:
     gate = entry["gate_flag"]
     if gate is None:
         return True
-    return bootloader.is_enabled(gate)
+    return any(bootloader.is_enabled(flag) for flag in ((gate,) if isinstance(gate, str) else gate))

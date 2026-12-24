@@ -558,7 +558,7 @@ class _Check:
             self.add("S01", path, "a schema is a mapping", "write ui_label, source, null_values, strip, input_fields, tier1")
             return
         if "from" in schema:
-            self.add("F10", f"{path}.from", f"{path.rsplit('.', 1)[-1]} is a source table: it reads its file (`source:`), so it writes no from: (D-1515)",
+            self.add("F10", f"{path}.from", f"{path.rsplit('.', 1)[-1]} is a source table: it reads its file (`source:`), so it writes no from:",
                      "remove from: (a source table keeps source:; a named T2 or T3 sits inside the table it reads)")
         self.unknown_keys("schema", schema, path, "S01", {"wrangling": "S06"}, skip={"from"})
         if "ui_label" not in schema and "label" not in schema:   # an old `label` is told as renamed (above), not also as missing
@@ -767,7 +767,7 @@ class _Check:
         example = f"{tier}: {{<name>: {{ui_label: ..., from: " + ("<a named T2 of this table>" if named_t3 else "<this table>") + ", steps: [...]}}"
         if recipe_tiers.is_old_tier_form(held) or not isinstance(held, dict):
             what = "a list" if isinstance(held, list) else ("one list of steps" if isinstance(held, dict) else "not a mapping")
-            self.add("F02", path, f"`{tier}` now holds named places, each with its id, its ui_label and its steps (D-1452); here it is {what}",
+            self.add("F02", path, f"`{tier}` now holds named places, each with its id, its ui_label and its steps; here it is {what}",
                      f"write {example}")
             return
         element = self.spec["named_places"][tier]
@@ -798,7 +798,7 @@ class _Check:
             steps = None
             if "steps" not in place or place["steps"] == []:
                 self.add("F08", where if "steps" not in place else f"{where}.steps",
-                         f"{label} has no steps: a named place is written only with steps (D-1419); without steps the tier equals the one before it",
+                         f"{label} has no steps: a named place is written only with steps; without steps the tier equals the one before it",
                          "remove it, or add its steps")
             elif not isinstance(place["steps"], list):
                 self.add(code, f"{where}.steps", f"the steps of {name} are a list of steps", "write steps: [...]")
@@ -838,7 +838,7 @@ class _Check:
         if not self.from_names_a_place(source, f"{where}.from", name):
             return
         if not t2s:
-            self.add("F05", f"{where}.from", f"{name} is a third-level place, and {table_id} has no second level: a named T3 reads a named T2 of its own table (D-1470)",
+            self.add("F05", f"{where}.from", f"{name} is a third-level place, and {table_id} has no second level: a named T3 reads a named T2 of its own table",
                      f"write these steps as a named T2 of {table_id} (under tier2:, with from: {table_id})")
         elif self.place_kind[source] != "t2" or self.place_table[source] != table_id:
             self.add("F05", f"{where}.from", f"{name} is a named T3 of {table_id}: it reads a named T2 of {table_id}, and {source!r} is {self.kind_words(source)}",
@@ -1210,7 +1210,7 @@ class _Check:
                     self.add("ST08", f"{where}.id", "authors write no step id (the app writes it)", "remove id")
             if last_audit is not None and not recipe_tiers.is_audit_step(step) and self.is_audit_recipe():
                 self.add("ST16", where, f"the step {index} ({step.get('action')}) is one of the recipe's own steps and stands after the audit step {last_audit[1]} (step {last_audit[0]}); "
-                         "an audit step stands after every one of the recipe's own steps of its tier (D-1294)",
+                         "an audit step stands after every one of the recipe's own steps of its tier",
                          "move the audit step to the end of the steps of its tier, or remove it")
             if recipe_tiers.is_audit_step(step):
                 last_audit = (index, step.get("id"))
@@ -1403,7 +1403,7 @@ class _Check:
             if not self.from_names_a_place(name, where, jid):
                 continue
             if self.place_kind[name] != "table":
-                self.add("F05", where, f"{jid} is a joined table: it reads source tables only (D-0344), and {name!r} is {self.kind_words(name)}",
+                self.add("F05", where, f"{jid} is a joined table: it reads source tables only, and {name!r} is {self.kind_words(name)}",
                          "name a table of data_schemas, additional_datasets_schemas or metadata_schema")
                 continue
             if name in ids:
@@ -1701,7 +1701,7 @@ class _Check:
                 judge(name, path, "place id")
                 tables.append(name)
             if name in seen and (kind in named or seen[name][0] in named):
-                self.add("N02", path, f"the id {name!r} names two places, {seen[name][1]} and {path}: tables, joined tables and named places share one name space (D-1463), "
+                self.add("N02", path, f"the id {name!r} names two places, {seen[name][1]} and {path}: tables, joined tables and named places share one name space, "
                          "so a from: would not know which one it reads", "rename one of them")
             seen.setdefault(name, (kind, path))
         clash(tables, "data_schemas", "table and place")
@@ -1763,7 +1763,7 @@ class _Check:
         """A plot entry (D-0237, D-0253): the content of the plot is written in the entry itself, there is no `spec:`. It says what it reads with `from:`
         (D-1425: a table, a named T2 or a named T3) and holds no steps (D-1426, F06)."""
         if not portable_names.is_snake(pid):
-            self.add("P03", path, f"the plot id {pid!r} is not a valid plot id", "start with a lowercase letter (the Nordic ones too), then use lowercase letters, digits, underscores and hyphens; no space (D-1344)")
+            self.add("P03", path, f"the plot id {pid!r} is not a valid plot id", "start with a lowercase letter (the Nordic ones too), then use lowercase letters, digits, underscores and hyphens; no space")
         if not isinstance(plot, dict):
             self.add("P01", path, "a plot is a mapping", "write ui_label, from, mapping and layers")
             return
@@ -1822,7 +1822,7 @@ class _Check:
         for what, suggestion in guides_block_problems(plot.get("guides")):
             self.add("PS06", f"{path}.guides", what, suggestion)
         if "filters" in plot:
-            self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws (D-1426)",
+            self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
 
     def layers(self, layers: list, path: str, *, needs_geom: bool = True, plot_engine: Any = None) -> None:
@@ -1911,8 +1911,8 @@ class _Check:
         for key, why in dead.items():
             if key in defaults:
                 self.add("PD02", f"plot_defaults.{key}",
-                         f"{key} was removed from plot_defaults (REMOVED, {why['decision']}, {why['date']}): the key did nothing, and a key that does nothing is "
-                         f"removed from the recipe (D-0220). {why['why']}.",
+                         f"{key} was removed from plot_defaults (removed on {why['date']}): the key did nothing, and a key that does nothing is "
+                         f"removed from the recipe. {why['why']}.",
                          f"Remove the key. Rewrite tool: {self.spec['old_shapes']['tool']} removes it and prints its old value. "
                          f"Tombstone expires: {self.spec['removed']['tombstone_expires']}")
         # PROVISIONAL (S3): the one seed of the whole recipe, a whole number

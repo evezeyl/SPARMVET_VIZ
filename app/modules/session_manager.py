@@ -48,10 +48,11 @@ from utils import timestamps, zip_check
 from app.modules import session_register as sr
 from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
-from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
+from utils.place_names import place_name
+from utils.step_for_one_plot import with_places_for_plots
 from utils.id_completion import METADATA_ID
 from utils.id_log import log_path as id_log_path
 from utils.links import is_any_link
@@ -166,6 +167,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
+    named_from = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if gate is not None else recipe_raw      # names a made place too
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
@@ -179,7 +181,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
             if is_drop and not problem:
                 problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
+            refused.append({"place": place, "place_words": place_name(named_from, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
     for item in refused:
@@ -229,7 +231,7 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
     for item in refused:
         entry = by_decision.setdefault((item["id"] or f"{item['place']}/{item['column']}", item["column"]),
                                        {"column": item["column"], "places": [], "reason": item["reason"], "problem": item.get("problem", "")})
-        entry["places"].append(place_words(item["place"]))
+        entry["places"].append(item.get("place_words") or item["place"])
         entry["reason"] = entry["reason"] or item["reason"]
     parts = []
     for entry in by_decision.values():
@@ -457,9 +459,9 @@ def found_on_disk_notice(session_record: dict) -> str:
     items = session_record["items"]
     shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
     return notice(
-        f"The data file(s) of this recipe were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
+        f"The data file(s) of this template were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
         "This data is opened as another session; the earlier session and its audit steps are as they were, and its steps are not applied to this data",
-        ["to work on the earlier data again, put the original file back and reopen the recipe: the earlier session is found again",
+        ["to work on the earlier data again, put the original file back and choose the template again: the earlier session is found again",
          "or keep working on this data in its own session"])
 
 
@@ -650,7 +652,7 @@ class SessionManager:
             by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
         same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
-        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
+        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session panel).")
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
@@ -1229,7 +1231,7 @@ class SessionSameRegister(SessionImportRefused):
         files = (stored.get("main_data") or {}).get("files") or {}
         data = "; ".join(sr.file_words(files[t]) for t in sorted(files)) or "no data files recorded"
         self.stored_session_id = stored.get("session_id")
-        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data with the same audit steps: "
+        self.text = (f"The zip was refused and nothing was written: you already have a session for this template on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
                      "Use that session, or delete it in the Session panel and import the zip again.")
         super().__init__(self.text)

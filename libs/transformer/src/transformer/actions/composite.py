@@ -42,7 +42,7 @@ def _schema(label, category, description, example, params, rules=None, calls=Non
 
 @register_action("step_top_n_other", ui_schema=_schema(
     "top n and other", "aggregation",
-    "Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically (ADR-090), rows keep their order. Mirrors top_n_other() of the R code of the APEC study.",
+    "Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically, so the result is the same every time; rows keep their order. Mirrors top_n_other() of the R code of the APEC study.",
     "- action: step_top_n_other\n  column: variant\n  n: 10\n  other_label: Other\n  new_column: variant_top10",
     {"column": {"widget": "column_selector", "multi": False, "label": "Column", "required": True},
      "n": {"widget": "number", "label": "How many values to keep (a whole number of at least 1)", "required": True},

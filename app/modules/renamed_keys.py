@@ -105,7 +105,7 @@ RENAMED_SESSION_KEYS = {
 
 MIGRATION_HINT = "python assets/scripts/migrate_config_vocabulary.py"
 
-_REF = "ADR-091 (configuration rename), issue evezeyl/SPARMVET_VIZ#27"
+_REF = "issue evezeyl/SPARMVET_VIZ#27 (configuration rename)"
 
 
 def renamed_env_var_errors(environ) -> list[DeploymentError]:
@@ -278,7 +278,7 @@ _STEP_NEEDS = {"filter_row": ("column", "op", "value"), "exclusion_row": ("colum
 _NEEDS_WORDS = {"column": "the column", "op": "the operator", "value": "the value"}
 
 # What the user can do in the app (first); a maintainer's pointer to the file comes after it.
-FIX_IN_APP = f"start a new session from the recipe and add the filter or the column removal again with {TRY_LABEL} and {ADD_LABEL}"
+FIX_IN_APP = f"start a new session from the template and add the filter or the column removal again with {TRY_LABEL} and {ADD_LABEL}"
 
 
 def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, place_required: bool = False) -> str | None:

@@ -232,7 +232,7 @@ def test_an_audit_step_on_a_column_the_named_t3_dropped_is_an_error_naming_the_p
     nodes = filter_nodes([{"column": "group", "op": "eq", "value": "A", "dtype": "String", "na": "remove"}])
     with pytest.raises(AuditRunError) as error:
         _audited(world, "p_steps", nodes, f"T3:{T3_ID}")
-    assert f"T3:{T3_ID}" in str(error.value)
+    assert "T3: Own steps of p_steps" in str(error.value)
     assert ids(_audited(world, "p_plain", nodes, "T1:C").collect()) == ["s1", "s2"], "the place before still has the column"
 
 

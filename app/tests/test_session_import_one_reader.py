@@ -468,7 +468,7 @@ def test_row_12_the_same_recipe_data_and_audit_steps_is_a_duplicate_and_names_th
         before = tree_of(manager)
         with pytest.raises(SessionSameRegister) as err:
             manager.import_session_zip(data, limits=BIG)
-        assert "already have a session for this recipe on this data with the same audit steps" in err.value.text and err.value.stored_session_id == sid
+        assert "already have a session for this template on this data with the same audit steps" in err.value.text and err.value.stored_session_id == sid
         assert tree_of(manager) == before, "nothing was written"
 
 

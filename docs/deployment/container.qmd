@@ -138,7 +138,7 @@ What is different from Podman and Docker:
 
 # 7. Choosing the folders, the address and the port with variables
 
-The commands above use the two folders the image expects, `/sparmvet/my_data` and `/sparmvet/recipes`. A server, a cluster or a Galaxy job often wants other places and a port of its own, and cannot always mount a settings file. So **environment variables** set them (D-1096, D-1101); give them with `-e NAME=value` (Podman, Docker) or `--env NAME=value` (Apptainer).
+The commands above use the two folders the image expects, `/sparmvet/my_data` and `/sparmvet/recipes`. A server, a cluster or a Galaxy job often wants other places and a port of its own, and cannot always mount a settings file. So **environment variables** set them; give them with `-e NAME=value` (Podman, Docker) or `--env NAME=value` (Apptainer).
 
 | Variable | Sets | Default in the image |
 |---|---|---|
@@ -156,7 +156,7 @@ The rules, in short:
 - `SPARMVET_PORT` changes the port **inside** the container. Publish it: `-p 127.0.0.1:9000:9000` for `SPARMVET_PORT=9000`.
 - The old location `raw_data` is gone (nothing read it): a settings file that still lists it is refused at the start; delete the line.
 
-**Every export is also written on the server (D-1095, D-1100).** The browser download stays as it was. When an export (the results bundle or the session zip) is complete, the same file is also written to `SPARMVET-VIZ_APP/exports/` inside the user data folder, and the app tells you where. One writable place, the user data folder, then holds the sessions and the exports: on a server or in Galaxy collect them there. A copy that cannot be written is told in one sentence and stops nothing.
+**Every export is also written on the server.** The browser download stays as it was. When an export (the results bundle or the session zip) is complete, the same file is also written to `SPARMVET-VIZ_APP/exports/` inside the user data folder, and the app tells you where. One writable place, the user data folder, then holds the sessions and the exports: on a server or in Galaxy collect them there. A copy that cannot be written is told in one sentence and stops nothing.
 
 **Any user id, and a read-only image.** The image runs as whatever user the system gives it (`--user 12345:12345`, OpenShift's random user, Podman's `--userns=keep-id`). Its home folder, the cache folders and the temporary folder are all in `/tmp`, and the app makes them at the start; add `--read-only --tmpfs /tmp` to run with a read-only image. The folders you mount must be writable by that user (for a folder on a Linux host that you cannot `chown`: `chmod a+w`).
 
@@ -176,7 +176,7 @@ apptainer run --cleanenv --containall --bind "$PWD/my_data:/data/user" --bind "$
   --env SPARMVET_USER_DATA=/data/user --env SPARMVET_RECIPES_DIR=/data/recipes --env SPARMVET_PORT=9000 sparmvet.sif
 ```
 
-**Galaxy and a reverse proxy.** On Galaxy the app is an interactive tool that Galaxy serves on **its own sub-address** (Galaxy's default; D-1099), so the app is at the root of its address and needs no path prefix: set `SPARMVET_PORT` to the port the tool names, keep the address `0.0.0.0`, and point `SPARMVET_USER_DATA` at the folder of the job that Galaxy collects from. **Running the app under a path of a server (`https://host/sparmvet/`) is not supported yet**: the bundled documentation link is relative and so works there, but the app's other files are still addressed from the root. The app also links the [documentation online](https://evezeyl.github.io/SPARMVET_VIZ/) next to the copy inside the image.
+**Galaxy and a reverse proxy.** On Galaxy the app is an interactive tool that Galaxy serves on **its own sub-address** (Galaxy's default), so the app is at the root of its address and needs no path prefix: set `SPARMVET_PORT` to the port the tool names, keep the address `0.0.0.0`, and point `SPARMVET_USER_DATA` at the folder of the job that Galaxy collects from. **Running the app under a path of a server (`https://host/sparmvet/`) is not supported yet**: the bundled documentation link is relative and so works there, but the app's other files are still addressed from the root. The app also links the [documentation online](https://evezeyl.github.io/SPARMVET_VIZ/) next to the copy inside the image.
 
 # 8. Where the folders are, and how to add a recipe
 

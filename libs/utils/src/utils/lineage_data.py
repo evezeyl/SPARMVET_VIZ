@@ -289,8 +289,8 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         if node.kind == "P":
             kind, table_kind, tier = "P", "plot", 3
             target = shown_of(graph.parents(nid)[0])
-            what = f"Figure of plot {shown_of(nid)}: it reads {target}, as it is (a plot holds no step, D-1426). It can be viewed (read-only); the figure is never a place for a step, the place it reads is."
-            choosable, reason = False, "a figure is read-only: it is viewed here and is never a place for a step (the place the plot reads is, D-1456)"
+            what = f"Figure of plot {shown_of(nid)}: it reads {target}, as it is (a plot holds no step). It can be viewed (read-only); the figure is never a place for a step, the place it reads is."
+            choosable, reason = False, "a figure is read-only: it is viewed here and is never a place for a step (the place the plot reads is)"
         else:
             table_kind = "original" if node.collection_kind == "schema" else "joined"
             tier = recipe_tiers.tier_number(node.kind)
