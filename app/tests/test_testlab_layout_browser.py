@@ -56,6 +56,10 @@ def _choose(page: Page, tool: str) -> None:
     _wait(page)
 
 
+# Test Lab's own centre. HOME's centre has the same class and can still be on the page, visible, while HOME is opening.
+TL_CENTRE = '.theater-container-main[data-display-if*="Test Lab"]'
+
+
 def _lines(page: Page) -> list:
     """The grey lines of the banners that are visible in the centre (every tool has one banner; its line says which tool it is). Each banner's first line is "TEST LAB" alone."""
     titles = [t.strip() for t in page.locator(".theater-container-main .spv-tl-titleline:visible").all_inner_texts()]
@@ -154,7 +158,7 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     _wait(page)
     nav.locator(".spv-tl-node:has-text('4 Items')").click()
     _wait(page)
-    expect(page.locator(".theater-container-main:visible")).to_contain_text("Only capitals differ")
+    expect(page.locator(TL_CENTRE)).to_contain_text("Only capitals differ")
     assert _decide_all(page, 2) == 2
     # the decisions are in the RIGHT panel, with Undo, and not in the centre
     right = page.locator("#audit_sidebar .spv-tl-decision")
@@ -214,7 +218,7 @@ def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_b
     _wait(page)
     nav.locator(".spv-tl-node:has-text('4 Items')").click()
     _wait(page)
-    centre = page.locator(".theater-container-main:visible")
+    centre = page.locator(TL_CENTRE)
     expect(centre).to_contain_text("16 items to decide. Decisions made: 0.")
     page.locator(".theater-container-main .spv-tl-choice").first.click()
     _wait(page)
@@ -243,7 +247,7 @@ def test_anonymise_gives_a_folder_to_share_and_a_folder_to_keep(page: Page, shin
     source.write_text("sample_id\tfarmer\tmic\n" + "".join(f"{i}\t{f}\t{n}\n" for n, (i, f) in enumerate(zip(real_ids, farmers), 1)), encoding="utf-8")
     _open_test_lab(page, shiny_app)
     _choose(page, "Anonymise")
-    centre = page.locator(".theater-container-main:visible")
+    centre = page.locator(TL_CENTRE)
     expect(centre).to_contain_text("Do not send the mapping file. Keep it safely.")
     page.set_input_files("#tl_anon_file", str(source))
     _wait(page)
