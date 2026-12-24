@@ -1181,7 +1181,7 @@ Questions 1 to 5 of the coordinator's page:
 
 **428 (recipes and plots; a weight that a trend line ignores, the coordinator's question 13) :** Her answer (Eve, 2026-12-24): option A, with the small fix for `lm`, and re-evaluate at a new release of the plot library. READING, flagged: a weighted `lm` without a formula is made to use the weight (the library has a one-letter fault); wherever a weight would still be ignored (other methods, and "auto") the recipe is refused and the message says why and what to write; no upgrade now; at the next release this is checked again (a test that says when it changes). Facts read in the source: the fault is in 0.15.4 and in 0.15.9, fixed in the unreleased development code; `loess` uses the weight.
 
-**429 (plots; large data that stops the app, the coordinator's question 29) :** Her answer (Eve, 2026-12-24): option A (refuse above a limit). The limit for large data can be adjusted in the configuration settings of the app, because it depends on the computer. READING, flagged: it belongs in the deployment file (a property of the machine). Open: the default value; whether calculating in blocks is studied later.
+**429 (plots; large data that stops the app, the coordinator's question 29) :** Her answer (Eve, 2026-12-24): option A (refuse above a limit). The limit for large data can be adjusted in the configuration settings of the app, because it depends on the computer. READING, flagged: it belongs in the deployment file (a property of the machine). Default value (her answer, same day): 50 000 rows in one group. READING, flagged: calculating in blocks is kept as a later task of low priority.
 
 
 
