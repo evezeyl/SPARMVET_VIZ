@@ -1177,6 +1177,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **426 (recipes; theme "void", the coordinator's question 12a) :** Her answer (Eve, 2026-12-24): option A, the plot is drawn as the recipe says (no axis numbers added). Condition: recipes of ours that use this theme are to be corrected. Checked: no recipe file, Gallery example or configuration of the repository uses it, so nothing to correct.
 
+**427 (HOME, Audit mode; lineage map and the note after removing samples) :** Her answer (Eve, 2026-12-24): option B. The map is good as it is (the "shown" mark is clear): merge. The note is then improved. READING, flagged: the part to improve is "Not checked", which should name the figures that were not checked and say why.
+
 
 
 
